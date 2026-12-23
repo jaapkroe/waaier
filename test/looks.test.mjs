@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { LANDS, OWN, REGIONS, country, region } from '../web/js/engine/looks.js';
+import { LANDS, OWN, REGIONS, SIGNS, country, region, wordsOf } from '../web/js/engine/looks.js';
 import { ANIMALS } from '../web/js/engine/actors.js';
 import { KINDS } from '../web/js/engine/herds.js';
 import { CLASSES, KIND } from '../web/js/engine/scenery.js';
@@ -69,6 +69,13 @@ const LAND = {
 // Every route's world names a region and a country the tables have, the
 // country its own (routes.json); every field of every entry holds what the
 // code that reads it takes, and none is there that no code reads.
+test('every country has as many words for its shops as there are rows for them', () => {
+  for (const land in LANDS) for (const style in REGIONS) {
+    const words = wordsOf(style, land);
+    assert.ok(words.length === SIGNS.all && new Set(words).size === SIGNS.all && SIGNS.eat < SIGNS.all, `${style} ${land}: ${words.length}`);
+  }
+});
+
 test('every route has its region and country in the tables, and every field is one the code reads, valid', () => {
   for (const r of ROUTES) {
     assert.ok(LANDS[r.land], `${r.id}: country ${r.land}`);

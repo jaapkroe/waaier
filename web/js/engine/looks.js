@@ -566,26 +566,28 @@ export function styleOf(land, top) {
 }
 
 // What is written on its shops, by language, as there: their names are no
-// words of the app's own. A region's (words) else its country's.
+// words of the app's own. SIGNS.all of them, the first SIGNS.eat where one
+// eats and drinks. A region's (words) else its country's.
+export const SIGNS = { eat: 4, all: 16 };
 const WORDS = {
-  nl: ['BAKKER', 'SLAGERIJ', 'CAFÉ', 'KAPPER', 'BLOEMEN', 'FIETSEN', 'BOEKEN', 'APOTHEEK', 'DROGIST', 'KAAS & WIJN', 'SNACKBAR', 'EETHUIS', 'IJSSALON', 'BRASSERIE', 'OPTIEK',
+  nl: ['CAFÉ', 'EETHUIS', 'BRASSERIE', 'SNACKBAR', 'BAKKER', 'SLAGERIJ', 'KAPPER', 'BLOEMEN', 'FIETSEN', 'BOEKEN', 'APOTHEEK', 'DROGIST', 'KAAS & WIJN', 'IJSSALON', 'OPTIEK',
     'WONEN'],
-  fr: ['BOULANGERIE', 'BOUCHERIE', 'CAFÉ', 'COIFFURE', 'FLEURS', 'BRASSERIE', 'LIBRAIRIE', 'PHARMACIE', 'TABAC', 'ÉPICERIE', 'PÂTISSERIE', 'RESTAURANT', 'CYCLES', 'BAR',
+  fr: ['CAFÉ', 'BRASSERIE', 'RESTAURANT', 'BAR', 'BOULANGERIE', 'BOUCHERIE', 'COIFFURE', 'FLEURS', 'LIBRAIRIE', 'PHARMACIE', 'TABAC', 'ÉPICERIE', 'PÂTISSERIE', 'CYCLES',
     'OPTIQUE', 'VINS'],
-  de: ['BÄCKEREI', 'METZGEREI', 'CAFÉ', 'FRISEUR', 'BLUMEN', 'GASTHAUS', 'WEINSTUBE', 'APOTHEKE', 'EISCAFÉ', 'WEINGUT', 'BUCHHANDLUNG', 'RESTAURANT', 'RADLADEN', 'GASTHOF',
+  de: ['CAFÉ', 'GASTHAUS', 'WEINSTUBE', 'RESTAURANT', 'BÄCKEREI', 'METZGEREI', 'FRISEUR', 'BLUMEN', 'APOTHEKE', 'EISCAFÉ', 'WEINGUT', 'BUCHHANDLUNG', 'RADLADEN', 'GASTHOF',
     'SPORT', 'OPTIK'],
-  it: ['PANIFICIO', 'MACELLERIA', 'BAR', 'PARRUCCHIERE', 'FIORI', 'TRATTORIA', 'ALIMENTARI', 'FARMACIA', 'GELATERIA', 'ENOTECA', 'PIZZERIA', 'RISTORANTE', 'CICLI', 'TABACCHI',
+  it: ['BAR', 'TRATTORIA', 'PIZZERIA', 'RISTORANTE', 'PANIFICIO', 'MACELLERIA', 'PARRUCCHIERE', 'FIORI', 'ALIMENTARI', 'FARMACIA', 'GELATERIA', 'ENOTECA', 'CICLI', 'TABACCHI',
     'HOTEL', 'SPORT'],
-  es: ['PANADERÍA', 'CARNICERÍA', 'CAFÉ', 'PELUQUERÍA', 'FLORES', 'RESTAURANTE', 'TIENDA', 'DROGUERÍA', 'FERRETERÍA', 'AREPAS', 'FRUTAS', 'ASADERO', 'BICICLETAS', 'BAR',
+  es: ['CAFÉ', 'RESTAURANTE', 'ASADERO', 'BAR', 'PANADERÍA', 'CARNICERÍA', 'PELUQUERÍA', 'FLORES', 'TIENDA', 'DROGUERÍA', 'FERRETERÍA', 'AREPAS', 'FRUTAS', 'BICICLETAS',
     'PAPELERÍA', 'JUGOS'],
-  pt: ['PADARIA', 'AÇOUGUE', 'CAFÉ', 'CABELEIREIRO', 'FLORES', 'LANCHONETE', 'MERCADO', 'FARMÁCIA', 'SORVETES', 'BAR', 'HORTIFRUTI', 'RESTAURANTE', 'BICICLETAS', 'PAPELARIA',
-    'SUCOS', 'PIZZARIA'],
-  sl: ['PEKARNA', 'MESNICA', 'KAVARNA', 'FRIZER', 'CVETLIČARNA', 'GOSTILNA', 'TRGOVINA', 'LEKARNA', 'SLADOLED', 'HOTEL', 'PICERIJA', 'SOBE', 'KOLESA', 'BAR', 'SPOMINKI',
+  pt: ['CAFÉ', 'LANCHONETE', 'RESTAURANTE', 'PIZZARIA', 'PADARIA', 'AÇOUGUE', 'CABELEIREIRO', 'FLORES', 'MERCADO', 'FARMÁCIA', 'SORVETES', 'BAR', 'HORTIFRUTI', 'BICICLETAS',
+    'PAPELARIA', 'SUCOS'],
+  sl: ['KAVARNA', 'GOSTILNA', 'PICERIJA', 'BAR', 'PEKARNA', 'MESNICA', 'FRIZER', 'CVETLIČARNA', 'TRGOVINA', 'LEKARNA', 'SLADOLED', 'HOTEL', 'SOBE', 'KOLESA', 'SPOMINKI',
     'SLAŠČIČARNA'],
-  en: ['BAKERY', 'BUTCHER', 'CAFÉ', 'BARBER', 'FLOWERS', 'GENERAL STORE', 'BOOKS', 'PHARMACY', 'ICE CREAM', 'WINE', 'TAKEAWAY', 'RESTAURANT', 'CYCLES', 'BAR', 'HARDWARE', 'SURF'],
-  rw: ['ALIMENTATION', 'BOUTIQUE', 'SALON', 'RESTAURANT', 'PHARMACY', 'MOBILE MONEY', 'HARDWARE', 'BAR', 'AMATA', 'IMBUTO', 'COFFEE SHOP', 'QUINCAILLERIE', 'BUTCHERY',
+  en: ['CAFÉ', 'RESTAURANT', 'TAKEAWAY', 'BAR', 'BAKERY', 'BUTCHER', 'BARBER', 'FLOWERS', 'GENERAL STORE', 'BOOKS', 'PHARMACY', 'ICE CREAM', 'WINE', 'CYCLES', 'HARDWARE', 'SURF'],
+  rw: ['RESTAURANT', 'BAR', 'COFFEE SHOP', 'AMATA', 'ALIMENTATION', 'BOUTIQUE', 'SALON', 'PHARMACY', 'MOBILE MONEY', 'HARDWARE', 'IMBUTO', 'QUINCAILLERIE', 'BUTCHERY',
     'TAILOR', 'AIRTIME', 'BAKERY'],
-  ja: ['そば', 'うどん', '喫茶', '酒', '理容', '食堂', 'パン', '薬', '花', '旅館', 'ラーメン', '商店', '茶', '自転車', '寿司', '米'],
+  ja: ['そば', 'うどん', '喫茶', '食堂', '酒', '理容', 'パン', '薬', '花', '旅館', 'ラーメン', '商店', '茶', '自転車', '寿司', '米'],
 };
 const SPOKEN = { NL: 'nl', BE: 'nl', FR: 'fr', CH: 'fr', DE: 'de', AT: 'de', IT: 'it', SI: 'sl', ES: 'es', CO: 'es', BR: 'pt', RW: 'rw', JP: 'ja', CA: 'fr' };
 export const wordsOf = (style, land) => WORDS[(style === 'meuse' && 'fr') || (style === 'tyrol' && land === 'CH' && 'de') || SPOKEN[land] || 'en'];

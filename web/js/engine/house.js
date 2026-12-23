@@ -5,11 +5,12 @@
 // triangles (things.js's Pen) and, of what there is much of, fittings
 // (fittings.js). No DOM. docs/world3d.md, "Houses".
 import { FRONTS, area, colourOf, earcut, hash, hex, lookOf, made, parasol, pick } from './things.js';
+import { SIGNS } from './looks.js';
 import { blend } from './world/maths.js';
 
 const BRICK = ['#8f5a49', '#9a5b48', '#7f4b3d', '#a3654f'].map(hex);
 const SLATE = hex('#4a4f57'), THATCH = hex('#8b7a55'), METAL = hex('#7d8790'), ZINC = hex('#8f969a'), DARK = hex('#3b3f44'), WOOD = hex('#7a5a3c'), WHITE = hex('#eae7de');
-const COPPER = hex('#6f9c8a'), SOLAR = [hex('#8d959b'), hex('#1f2a3c')], CONCRETE = hex('#a9a69e'), SLAB = hex('#a49d90');
+const COPPER = hex('#6f9c8a'), SOLAR = [hex('#8d959b'), hex('#1f2a3c')], CONCRETE = hex('#a9a69e'), SLAB = hex('#a49d90'), MASONRY = hex('#8f897c');
 const SHOPS = ['#8e3a34', '#2f5570', '#35604c', '#b08a3c', '#54425e', '#a5573a', '#3b3b3b'].map(hex);
 const AWNINGS = ['#8e2f2f', '#2f5a3e', '#2a4a6e', '#7a2f4f', '#b8923a', '#555c63'].map(hex), CREAM = hex('#e9e2cf');
 const PARASOLS = ['#e8e1cf', '#a83232', '#2f6b4f', '#e0d2aa', '#30455e'].map(hex);
@@ -162,9 +163,10 @@ export function house(ctx, h) {
       // Where the ground lies a floor lower all along a side, that has a floor more, and its foot down there.
       const lies = Math.max(...[0, 0.5, 1].map(t => rise(...s.at(s.w * t, 0.3, 0)))), zp = Math.min(zf + up, zf - lies > 2 ? lies + 0.3 + up : Infinity);
       const l = s.w + o, [a, b] = [s.at(-o, o, 0), s.at(l, o, 0)];
-      // A tall one, down a slope, is masonry.
-      P.rise(a, b, z0, zp, c, made(R.footOf || (zp - z0 > 1.8 ? 'stone' : '')), 1, 0.6);
-      P.face([[a[0], a[1], zp], [b[0], b[1], zp], s.at(s.w, 0, zp + o), s.at(0, 0, zp + o)], c, [s.n[0], s.n[1], 1], 0);
+      // A tall one, down a slope, is masonry, not its paint.
+      const tall = zp - z0 > 1.8, stone = tall ? blend(c, MASONRY, 0.65) : c;
+      P.rise(a, b, z0, zp, stone, made(R.footOf || (tall ? 'stone' : '')), 1, 0.6);
+      P.face([[a[0], a[1], zp], [b[0], b[1], zp], s.at(s.w, 0, zp + o), s.at(0, 0, zp + o)], stone, [s.n[0], s.n[1], 1], 0);
     });
   }
   const facing = sides.map(s => (h.street ? s.n[0] * h.street[0] + s.n[1] * h.street[1] : 0)), front = facing.indexOf(Math.max(...facing));
@@ -172,7 +174,7 @@ export function house(ctx, h) {
   // Half-timbering on the upper floors of most houses, under the windows.
   if (look.timber && !blind && !big && !farm && floors > 1 && hash(seed * 8.3) < 0.65) for (const s of sides) if (!s.party) timber(F, s, zf + STOREY, zt, floors - 1,
     pick(look.timber, seed));
-  const D = { ...O, ctx, zf, floors, storey: Math.min(3.5, (zt - zf) / floors), rise, below, seed, street: h.street, gap: h.gap ?? 5, kind };
+  const D = { ...O, ctx, zf, floors, storey: Math.min(3.5, (zt - zf) / floors), rise, below, belowOf, seed, street: h.street, gap: h.gap ?? 5, kind };
   // What a wall is of at height z, for the depth of its windows.
   D.wallAt = z => (z >= zu - 0.2 ? wall : below);
   sides.forEach((s, i) => {
@@ -189,9 +191,8 @@ export function house(ctx, h) {
     if (shop && isFront) return shopFront(D, s, use || (hash(seed * 41) < 0.25 ? 'cafe' : 'shop'));
     home(D, s, isFront ? 'front' : facing[i] < -0.7 || (shape !== 'gabled' && facing[i] < 0.3) ? 'back' : 'side', i);
   });
-  // In a town the ground before it paved, unless there is a garden.
-  if (h.near < ctx.fine && h.town && R.yards && ctx.yard && (!blind || garage) && !farm && facing[front] > 0.9 && !D.fenced && !sides[front].party) ctx.yard((s, o) =>
-    sides[front].at(s, o, 0).slice(0, 2), sides[front].w);
+  // Before a shop or a café a bigger square.
+  if ((!blind || garage) && !farm && facing[front] > 0.9 && !D.garden) yard(D, sides[front], shop ? 11 : 6);
   // On the roof: chimneys, dormers, windows in it, solar panels; up the gables a window.
   if (lies && !blind && !farm && !wet) onRoof(D, lies, big, flats);
 }
@@ -504,6 +505,9 @@ function cellar(D, side) {
 const joined = D => D.party[0] || D.party[1] || D.party[2] || D.party[3];
 const BLOOMS = ['#b5342c', '#c2467a', '#c9402f', '#d9b23c'].map(hex);
 
+// In a town the ground before a front without a garden is paved, where the street is no further than `most` m; whether it is.
+const yard = ({ h, ctx, R }, side, most) => h.near < ctx.fine && h.town && R.yards && !side.party && !!ctx.yard?.((s, o) => side.at(s, o, 0).slice(0, 2), side.w, most);
+
 // Before a house that stands back from the street, its garden: along the footway and back to its corners a hedge, a wall or a fence
 // as its region has them (looks.js's garden), open at the door (s = doorAt), from which a path of slabs leads out.
 const HEDGES = ['#4d5f2e', '#56682f', '#46572c'].map(hex);
@@ -515,15 +519,16 @@ function garden(D, side, doorAt) {
   let out = D.gap;
   for (let k = 0; k <= n; k++) { const [x, y] = side.at(a + k * step, 0.4, 0); out = Math.min(out, 0.4 + ctx.apart(x, y) - (h.town ? 2.15 : 0.9)); }
   if (out < 0.9) return;
+  const [what, high] = R.garden[Math.floor(hash(own * 33.1) * R.garden.length)] || [];
+  D.garden = true;
+  if (!what && yard(D, side, 6)) return;
   const free = (s, o) => { const [x, y] = side.at(s, o, 0); return ctx.apart(x, y) > 0.5 && !h.covered?.(x, y); };
   // The path, and the way in.
   if (doorAt >= 0) for (let o = 1, l = 1.15; o < Math.min(out + 1.6, D.gap - 0.4); o += l) {
     const [x, y] = side.at(doorAt, o, 0);
     if (free(doorAt, o)) F.box(x, y, D.rise(x, y) - 0.14, 1.05, l - 0.03, 0.2, side.turn, SLAB, SLAB, { of: 'stone', small: true });
   }
-  const [what, high] = R.garden[Math.floor(hash(own * 33.1) * R.garden.length)] || [];
   if (!what) return;
-  D.fenced = true;
   const c = what === 'hedge' ? pick(HEDGES, kin * 3) : what === 'wall' ? look.wall || (made(h.front) === made('brick') ? h.wall : pick(look.plinth || [CONCRETE], kin * 5.1))
     : what === 'pickets' ? WHITE
     : look.fence, brick = what === 'wall' && !look.wall && made(h.front) === made('brick');
@@ -556,7 +561,7 @@ function oriel(D, side, s, w) {
   const { F, zf, look, seed, storey, R } = D, o = 0.75, [x, y] = side.at(s, o / 2 - 0.02, 0), g = D.rise(...side.at(s, o + 0.1, 0).slice(0, 2)),
     c = pick(look.trim || [WHITE], D.kin * 7.7), hi = Math.min(2.75, storey - 0.1);
   if (g > zf + 0.4) return;
-  F.box(x, y, D.h.z0, w, o, zf + 0.62 - D.h.z0, side.turn, D.below, undefined, { of: D.of ? 'brick' : 'stone', small: false });
+  F.box(x, y, D.h.z0, w, o, zf + 0.62 - D.h.z0, side.turn, D.below, undefined, { of: ['brick', 'stone'].find(k => made(k) === D.belowOf) || 'paint', small: false });
   F.box(x, y, zf + 0.62, w - 0.06, o - 0.03, hi - 0.62, side.turn, c, undefined, { small: false });
   F.box(...side.at(s, o / 2 + 0.03, 0).slice(0, 2), zf + hi, w + 0.22, o + 0.18, 0.16, side.turn, c, ZINC, { small: false });
   const [px, py] = side.at(s, o - 0.035, 0);
@@ -609,17 +614,23 @@ function hall(D, side, isFront, turn) {
       continue;
     }
     if (shed) { if (f === floors - 1 && hash(seed + k + side.w) < 0.6) put(D, side, s, D.zt - 1.6, w * 0.62, 0.9, { what: 'ribbon', frame: DARK, band: 0, deep: 0.08 }); continue; }
-    if (shoppy && f === 0) { put(D, side, s, zf + 0.05, w - 0.35, 2.65, { what: 'shop', frame: DARK, leaf: DARK, band: 0, deep: 0.16 }); continue; }
+    if (shoppy && f === 0) { put(D, side, s, zf + 0.05, w - 0.35, 2.65, { what: 'shop', frame: DARK, leaf: DARK, band: 0, deep: 0.16, seed: 0.51 + 0.48 * hash(k) }); continue; }
     put(D, side, s, z + 0.85, w - 0.75, Math.min(1.7, storey - 1.15), { what: 'ribbon', band: 0, frame: hash(D.kin) < 0.5 ? DARK : pick(look.frame, seed) });
   }
   if (isFront && D.whole && /retail|supermarket|commercial/.test(kind)) sign(D, side, side.w / 2, Math.min(side.w - 1, 7), D.zf + 3.05, pick(SHOPS, seed));
 }
-const sign = (D, side, s, w, z, c) => { const light = c[0] + c[1] + c[2] > 380, [x, y] = side.at(s, 0.09, 0);
-  D.F.box(x, y, z, w, 0.12, 0.55, side.turn, c, light ? DARK : CREAM, { of: 'letters', small: false, seed: D.seed + s }); };
+// Its board; which of its country's words is on it (looks.js's SIGNS) is its number.
+const sign = (D, side, s, w, z, c, eats = false) => {
+  const light = c[0] + c[1] + c[2] > 380, [x, y] = side.at(s, 0.09, 0), h = hash(D.seed + s),
+    word = Math.floor(eats ? h * SIGNS.eat : SIGNS.eat + h * (SIGNS.all - SIGNS.eat));
+  D.F.box(x, y, z, w, 0.12, 0.55, side.turn, c, light ? DARK : CREAM, { of: 'letters', small: false, seed: word / 255 });
+};
 
 // A shop's or café's front: panes the width of the wall over a low wall, its sign over them, an awning; a café's terrace before it.
 function shopFront(D, side, use) {
-  const { F, zf, storey, seed, look, R, ctx } = D, c = pick(use === 'cafe' ? AWNINGS : SHOPS, seed * 1.3), z = zf, w = side.w,
+  // Its number says what stands behind the glass (view/shaders/fittings.js): below a half tables, else shelves.
+  const eats = use === 'cafe', inside = n => (0.98 * hash(n) + (eats ? 0 : 1.02)) / 2;
+  const { F, zf, storey, seed, look, R, ctx } = D, c = pick(eats ? AWNINGS : SHOPS, seed * 1.3), z = zf, w = side.w,
     hi = Math.min(2.6, storey - 0.75);
   if (R.stalls && w > 2.6) {
     // Doors of iron under a roof out over the path, wide open by day or closed.
@@ -628,9 +639,9 @@ function shopFront(D, side, use) {
       const s = (k + 0.5) * step, shut = hash(seed * 44.1 + k) < 0.3;
       put(D, side, s, z, Math.min(2.1, step - 0.6), 2.35,
         { what: shut ? 'roller' : 'shop', leaf: shut ? pick([hex('#5f7f9a'), hex('#7a8a74'), hex('#8a8f92'), hex('#8a4a3a')], seed + k) : c,
-          frame: shut ? DARK : pick(look.doors, seed), band: 0, deep: 0.18 });
+          frame: shut ? DARK : pick(look.doors, seed), band: 0, deep: 0.18, seed: inside(seed + k) });
     }
-    if (hash(seed * 45.7) < 0.7) sign(D, side, w / 2, w * 0.86, zf + 2.62, pick(look.shops || SHOPS, seed * 1.7));
+    if (hash(seed * 45.7) < 0.7) sign(D, side, w / 2, w * 0.86, zf + 2.62, pick(look.shops || SHOPS, seed * 1.7), eats);
     if (hash(seed * 46.1) < 0.5 && roomy(D, side, 1.5)) {
       const top = zf + 3.3, col = pick([hex('#8b8d8c'), hex('#8c5a45'), hex('#6f7a80')], seed);
       F.plank(side.at(w / 2, 0, top + 0.12), side.at(w / 2, 1.7, top - 0.24), w + 0.2, 0.05, col, col, { of: 'iron', small: false });
@@ -641,11 +652,12 @@ function shopFront(D, side, use) {
     // A long one is a few shops side by side.
     const n = Math.max(1, Math.round(w / 6.5)), one = w / n;
     for (let k = 0; k < n; k++) {
-      const s = (k + 0.5) * one, own = seed + k * 5.3, paint = k ? pick(use === 'cafe' ? AWNINGS : SHOPS, own * 1.3) : c;
-      if (!put(D, side, s, z, one - 0.5, hi, { what: 'shop', frame: hash(own) < 0.6 ? DARK : pick(look.frame, own), leaf: paint, band: 0, deep: 0.22 })) continue;
-      sign(D, side, s, one - 0.3, z + hi + 0.04, paint);
-      if ((use === 'cafe' || hash(own * 43.3) < 0.45) && roomy(D, side, 1.4)) {
-        const a = side.at(s, 0.05, z + hi + 0.02), b = side.at(s, 1.35, z + hi - 0.5), of = use === 'cafe' ? paint : pick(AWNINGS, own * 7);
+      const s = (k + 0.5) * one, own = seed + k * 5.3, paint = k ? pick(eats ? AWNINGS : SHOPS, own * 1.3) : c;
+      if (!put(D, side, s, z, one - 0.5, hi, { what: 'shop', frame: hash(own) < 0.6 ? DARK : pick(look.frame, own), leaf: paint, band: 0, deep: 0.22,
+        seed: inside(own) })) continue;
+      sign(D, side, s, one - 0.3, z + hi + 0.04, paint, eats);
+      if ((eats || hash(own * 43.3) < 0.45) && roomy(D, side, 1.4)) {
+        const a = side.at(s, 0.05, z + hi + 0.02), b = side.at(s, 1.35, z + hi - 0.5), of = eats ? paint : pick(AWNINGS, own * 7);
         F.plank(a, b, one - 0.5, 0.05, of, hash(own * 47.3) < 0.5 ? of : CREAM, { of: 'stripes', small: false });
         F.plank(side.at(s - one / 2 + 0.25, 1.36, z + hi - 0.6), side.at(s + one / 2 - 0.25, 1.36, z + hi - 0.6), 0.02, 0.2, of, undefined, { small: false });
       }
@@ -658,7 +670,7 @@ function shopFront(D, side, use) {
     put(D, side, ((k + 0.5) * w) / n, zf + f * storey + Math.min(0.92, storey - tall - 0.5), Math.min(ww, w / n - 0.55), tall, { what: pick(R.panes, seed * 1.9) });
   }
   // The terrace: a table under a parasol every 3 m, 2 to 3 m out, not on the road.
-  if (use === 'cafe' && ctx.terrace && ctx.detail > 0) for (let i = 0, k = Math.max(1, Math.min(5, Math.floor((w - 1) / 3))); i < k; i++) {
+  if (eats && ctx.terrace && ctx.detail > 0) for (let i = 0, k = Math.max(1, Math.min(5, Math.floor((w - 1) / 3))); i < k; i++) {
     const [x, y] = side.at(((i + 0.5) * w) / k, 2.4, 0), g = D.rise(x, y);
     if (ctx.terrace(x, y) && Math.abs(g - zf) < 1) parasol(F, x, y, g, pick(PARASOLS, seed + i), ctx.detail);
   }

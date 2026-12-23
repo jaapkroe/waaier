@@ -123,7 +123,7 @@ test('steps go from a door down to the ground', () => {
 // nor where the region's towns stand on earth.
 test('in a town the ground before a front without a garden is paved', () => {
   const yards = (h, more = {}) => {
-    const got = [], { ctx } = ctxAt(1, { yard: (at, w) => got.push([at(0, 0), at(w, 2), w]), apart: () => 8, ...more });
+    const got = [], { ctx } = ctxAt(1, { yard: (at, w) => got.push([at(0, 0), at(w, 2), w]) > 0, apart: () => 8, ...more });
     house(ctx, { ...HOUSE, ang: 0, near: 20, town: true, gap: 3, kind: 'retail', ...h });
     return got;
   };

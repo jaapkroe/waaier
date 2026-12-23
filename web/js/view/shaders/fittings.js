@@ -5,11 +5,12 @@
 // worked out for each pixel, by where one looks from. docs/world3d.md, "Fittings".
 import { EX } from '../../engine/seen.js';
 import { OPENING, STUFF, SURROUNDS } from '../../engine/fittings.js';
+import { SIGNS } from '../../engine/looks.js';
 import { SUNLIT } from '../shadows.js';
 import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, SKY_AT } from './scene.js';
 
 // The words of shops (view/fittings3d.js): so many rows of ROW pixels, WORDS_W wide.
-export const ROWS = 16, ROW = 64, WORDS_W = 1024;
+export const ROWS = SIGNS.all, ROW = 64, WORDS_W = 1024;
 const f3 = v => v.toFixed(3);
 const rgb = c => `vec3(${[1, 3, 5].map(i => f3(parseInt(c.slice(i, i + 2), 16) / 255))})`;
 
@@ -251,7 +252,13 @@ void main() {
           float is = on_shelf * step(0.0, z) * step(z, tall) * step(0.1, fract(x)), sharp = clamp(1.7 - w / (0.6 * wide), 0.0, 1.0);
           vec3 wares = (vec3(0.5, 0.42, 0.34) + 0.2 * cos(6.28 * (hue + vec3(0.0, 0.14, 0.3)))) * (0.5 + 0.7 * fract(one * 13.0));
           vec3 hall = mix(vec3(0.2, 0.185, 0.17), vec3(0.33, 0.27, 0.21), step(z, 0.0) * step(r.y, 2.12)) * (0.7 + 0.5 * smoothstep(0.0, 2.4, r.y));
-          if (what == ${OPENING.shop}) hall = mix(hall, mix(vec3(0.42, 0.35, 0.27) * 0.62, wares, sharp), is * sharp + 0.45 * on_shelf * (1.0 - sharp));
+          if (what == ${OPENING.shop} && vSeed < 0.5) {
+            // Where one eats: a wall in warm light with wood below, lamps hung over tables.
+            float table = abs(fract(r.x / 1.35 + own * 0.21) - 0.5) * 1.35, lamp_ = length(vec2(table, r.y - 1.78));
+            hall = mix(vec3(0.36, 0.29, 0.22), vec3(0.17, 0.12, 0.085), smoothstep(1.02 + w, 1.02 - w, r.y)) * (0.75 + 0.5 * smoothstep(1.0, 0.1, lamp_));
+            hall *= 1.0 - 0.75 * max(max(bar(r.y - 0.72, 0.025, px.y) * step(table, 0.42), step(r.y, 0.72) * bar(table, 0.04, px.x)), step(1.86, r.y) * bar(table, 0.01, px.x));
+            hall += vec3(1.0, 0.78, 0.46) * smoothstep(0.11 + w, 0.09, lamp_) * step(1.72, r.y);
+          } else if (what == ${OPENING.shop}) hall = mix(hall, mix(vec3(0.42, 0.35, 0.27) * 0.62, wares, sharp), is * sharp + 0.45 * on_shelf * (1.0 - sharp));
           inn = hall * mix(uSky * 1.5 + 0.35, vec3(2.0, 1.75, 1.4), max(on_, 0.8 * dark * step(cut, 0.75)));
         } else if (what == ${OPENING.leaded}) inn = mix(vec3(0.06, 0.07, 0.09), vec3(0.16, 0.1, 0.07), rnd(floor(q.y / 0.55) + own)) * (1.0 + 3.0 * on_ * lamp);
         inn = mix(inn, cloth * fold * mix(light(N, s * lit * 0.55, 0.42) * 0.8, lamp * 0.95, on_), hang);
@@ -426,8 +433,12 @@ void main() {
       vec3(a.x > a.y ? vec2(vTurned.x, vTurned.y) : vec2(-vTurned.y, vTurned.x), 0.0))), 3.0);
   } else if (k == ${STUFF.flowers} || k == ${STUFF.leaves}) {
     vec2 g = u * (k == ${STUFF.flowers} ? 11.0 : 9.0);
-    float b = grain(g * 1.7 + vSeed * 30.0), f = rnd(floor(g.x * 1.3) + 13.0 * floor(g.y * 1.3) + vSeed * 77.0);
-    n = normalize(n + 1.1 * vec3(grain(g + 5.0) - 0.5, grain(g + 9.0) - 0.5, grain(g + 13.0) - 0.4));
+    // Leaves of 3 cm, each turned its own way, in tufts; further off the tufts alone.
+    vec2 one = floor(u * 34.0 + vec2(0.5 * mod(floor(u.y * 34.0), 2.0), 0.0) + 0.7 * (grain(g * 2.3) - 0.5));
+    float near = clamp(1.6 - w / 0.02, 0.0, 1.0), own = rnd(one.x + 57.0 * one.y + vSeed * 9.0), tuft = grain(g * 0.8 + vSeed * 30.0),
+      b = mix(0.5, tuft, 0.6) + near * 0.6 * (own - 0.5) + (1.0 - near) * 0.25 * (grain(g * 1.7) - 0.5), f = rnd(floor(g.x * 1.3) + 13.0 * floor(g.y * 1.3) + vSeed * 77.0);
+    n = normalize(n + 0.9 * vec3(grain(g + 5.0) - 0.5, grain(g + 9.0) - 0.5, grain(g + 13.0) - 0.4)
+      + near * 0.7 * vec3(fract(own * 7.0) - 0.5, fract(own * 13.0) - 0.5, 0.3 * own));
     vec3 leaf = k == ${STUFF.leaves} ? c : vec3(0.27, 0.36, 0.17);
     c = leaf * (0.45 + 0.85 * b);
     if (k == ${STUFF.flowers} && f > 0.45) c = vSide * (0.75 + 0.4 * b);

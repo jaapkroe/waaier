@@ -9,8 +9,6 @@ import { EX, M } from './levels.js';
 import { blend, cellKey, hash, hex } from './maths.js';
 import { PAVEMENT } from './sides.js';
 
-export const YARD = 6; // m: a front nearer the pavement than this stands on paved ground, not behind a lawn
-
 // The buildings the map has in parts.
 export function joinParts(W) {
   const { world, near } = W;
@@ -77,14 +75,14 @@ export function planStreets(W) {
   // Free ground for a table on a terrace: off the roads, out of the houses and beside a bus stop.
   const stops = (world.points || []).filter(([kind]) => kind === 'bus_stop');
   const free = (x, y) => { const s = toStreet(x, y, 8); return (!s || s.d > 0.6) && !inHouse(x, y, 0.3) && !stops.some(([, a, b]) => Math.hypot(a - x, b - y) < 3); };
-  // The ground before a front w m wide paved, from its wall to the pavement or the street where that is YARD m off or nearer: in pieces of a
-  // good metre on the ground as it lies. at(s, o): the place s m along it, o m out.
+  // The ground before a front w m wide paved, from its wall to the pavement or the street where that is `most` m off or nearer (else a
+  // lawn): in pieces of a good metre on the ground as it lies; whether it is. at(s, o): the place s m along it, o m out.
   const yards = new Set(), cell = (x, y) => cellKey(Math.round(x), Math.round(y)), onYard = (x, y) => yards.has(cell(x, y));
   const toWalk = (x, y) => { const own = nearRoad(x, y, 8); return Math.min(own.n >= 0 ? own.d - road[own.n].q.w / 2 - PAVEMENT : 8, toStreet(x, y, 8)?.d ?? 8); };
-  const yard = (at, w) => {
+  const yard = (at, w, most) => {
     const n = Math.max(1, Math.round(w / 1.25)), P = penAt(...at(w / 2, 1), 'road'), slabs = hex(SLABS);
     const far = Array.from({ length: n + 1 }, (_, i) => {
-      for (let o = 0.1, d; o <= YARD; o += Math.max(0.15, d)) { d = toWalk(...at((i * w) / n, o)); if (d < 0) return o; }
+      for (let o = 0.1, d; o <= most; o += Math.max(0.15, d)) { d = toWalk(...at((i * w) / n, o)); if (d < 0) return o; }
       return 0;
     });
     for (let i = 0; i < n; i++) {
@@ -96,6 +94,7 @@ export function planStreets(W) {
         for (const [x, y] of q) yards.add(cell(x, y));
       }
     }
+    return far.some((o, i) => o && far[i + 1]);
   };
   const ctx = { yard, pen: penAt, fit: fitAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, whole: DET.whole, furniture: DET.furniture, terrace: free,
     apart: (x, y) => toStreet(x, y, 8)?.d ?? 8,

@@ -312,7 +312,7 @@ rows are alike.
   half-timbering.
 - **Its garden.** Before a house that stands back from the street a hedge, a wall or
   a fence, as its region has them (`garden` in looks.js), along the footway and back to its corners, open where a path of slabs leads to
-  the door. In a town a front without one, `YARD` m from the pavement or nearer, stands on paved ground (`yard` in `world/houses.js`).
+  the door. In a town a front without one, a few metres from the pavement or nearer, stands on paved ground (`yard` in `world/houses.js`).
 
 Houses, lamps and what else stands alone are as high as they
 are, beside the trees and the riders, though the ground is drawn steeper
