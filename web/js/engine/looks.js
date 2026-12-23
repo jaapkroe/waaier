@@ -460,12 +460,15 @@ export const OWN = {
     roofs: ['#5a5653', '#7b4b3c', '#505153', '#6e5546'],
     shapes: ['gabled', 'half_hipped', 'hipped'], shutters: ['#4f6a4a', '#6b4a32'], shuts: 0.45, balcony: ['#dcd8cc', '#5b4532', '#dcd8cc'], balconies: 0.45, flowers: 0.6,
       front: 'plaster' },
-  // Günterstal and the Black Forest: white villas under steep dark or red roofs with clipped gables.
+  // Günterstal and the Black Forest: white villas under steep dark or red roofs with clipped gables; firs and spruces with
+  // beech among them, all spruce at the top.
   'tyrol DE': { walls: ['#e6e1d4', '#e0d9c8', '#e9e4d8', '#d8c79f'], uppers: 0.18, pitch: 48, eaves: 0.65, roofs: ['#4c4643', '#7a4437', '#505153', '#6a4a3c'],
     roofing: 'roof_tiles',
     shapes: ['half_hipped', 'gabled', 'half_hipped', 'hipped'], round: ['sandstone', 'plain', 'white'], shutters: ['#3f6a4a', '#5f6f7a', '#7a4a34'], shuts: 0.7,
       balconies: 0.25, flowers: 0.35,
-    dormers: 0.5, dormer: '#d8d2c4', skylights: 0.3 },
+    dormers: 0.5, dormer: '#d8d2c4', skylights: 0.3,
+    trees: { ...ALPINE, forest: { beech: 0.4, fir: 0.25, spruce: 0.2, broad: 0.15 },
+      high: [[600, { spruce: 0.45, fir: 0.3, beech: 0.25 }], [1000, { spruce: 0.8, beech: 0.2 }]] } },
   // The Stelvio's hotels: cream and white blocks under low roofs.
   'tyrol IT': { walls: ['#d8c9a8', '#e6e1d4', '#dcc9a4', '#e0d9c8'], uppers: 0.25, balconies: 0.45 },
   // The Furka: granite rubble below or all the way up, green shutters (Belvédère, Gletsch).
