@@ -33,12 +33,12 @@ const seat = {
 };
 if (store.get('room')) { if (!seat.get()) seat.set(store.get('room')); store.set('room', undefined); }
 
-// The group I am in, {code, at: when last, gone: its page closed}: for the
-// home screen, once its tab or app is closed without leaving the group. While
-// at goes on, its page is open still. A place waits for BACK (forgetRide in room.go).
+// The group I am in, {code, at: when last}: for the home screen, once its tab
+// or app is closed without leaving the group. A place waits for BACK
+// (forgetRide in room.go).
 const BACK = 30 * 60e3;
-const still = gone => { if (net.online && !net.mate) store.set('last', { code: net.room?.club || net.code, at: Date.now(), ...(gone ? { gone } : {}) }); };
-addEventListener('pagehide', () => still(true));
+const group = () => net.room?.club || net.code;
+const still = () => { if (net.online && !net.mate) store.set('last', { code: group(), at: Date.now() }); };
 
 // As a second screen, {code, key}: the key this phone came in with, its own
 // to come back with (the link's works once), in the tab, not the address.
@@ -90,10 +90,13 @@ export const net = {
   },
   send,
   profile(rider) { if (want) want.rider = rider; send({ t: 'me', rider }); },
-  // The group I was in when its page closed, '' for none; forget: not any more.
-  left() {
-    const x = store.get('last'), ago = Date.now() - x?.at;
-    return x && !this.code && ago < BACK && (x.gone || ago > 90e3) ? x.code : '';
+  // The group I was in when its page closed, '' for none: not one another tab
+  // is in now, which says so when asked. forget: not any more.
+  async left() {
+    const x = store.get('last');
+    if (!x || this.code || Date.now() - x.at > BACK) return '';
+    tabs?.postMessage({ group: x.code });
+    return (await new Promise(ok => { there = ok; setTimeout(ok, 500, false); })) ? '' : x.code;
   },
   forget() { store.set('last', undefined); },
   // The room's address: /ABCD, or a club's /c/<name>.
@@ -103,8 +106,11 @@ export const net = {
 // A duplicated tab has a copy of the other's place: the one that had it
 // keeps it, this one comes in as a rider of its own.
 const tabs = globalThis.BroadcastChannel ? new BroadcastChannel('waaier.seat') : null;
+let there = null; // another tab is in the group asked for (left)
 if (tabs) {
   tabs.onmessage = ({ data }) => {
+    if (data.there) there?.(true);
+    if (data.group && data.group === group() && net.online && !net.mate) tabs.postMessage({ there: true });
     const k = seat.get()?.key;
     if (k && data.ask === k) tabs.postMessage({ mine: k });
     else if (k && data.mine === k && !net.online) seat.set(undefined);
