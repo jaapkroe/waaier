@@ -13,6 +13,7 @@
 // colours; the time of day and the weather are light.js's, a few numbers the
 // shaders (shaders/) have, and may change while one rides (setSky).
 import { bending, leaning } from '../engine/bunch.js';
+import { at } from '../engine/route.js';
 import { BACK, EX, Ground, KINDS, LEVELS, PLANTS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
   acrossAt, liftOf, pathAt, riseAt, placer, room, startLevel, within } from '../engine/scenery.js';
 import { store } from '../store.js';
@@ -516,7 +517,7 @@ export class World3D {
       const roll = leaning(r.v || 0, bending(m => by(m).dir), r.ay);
       const ahead = [Math.sin(dir) * Math.cos(up), Math.cos(dir) * Math.cos(up), Math.sin(up)];
       const look = this.#look(r);
-      out.push({ r, q, at, turned, ahead, look, fine: this.detail > 0 && !this.plain && q[3] > FINE, bones: standing(pose(turned, r.d, r, look), dir, up, roll) });
+      out.push({ r, q, at, off, turned, ahead, look, fine: this.detail > 0 && !this.plain && q[3] > FINE, bones: standing(pose(turned, r.d, r, look), dir, up, roll) });
     }
     return out;
   }
@@ -572,7 +573,8 @@ export class World3D {
     light.write(this.time, this.made.has('wide'));
     for (const k of [...KINDS, 'deco', ...TREES, ...PLANTS, 'riders', 'life']) this.frame[k] = 0;
     const f = new Frame(this, view, W, H, riders);
-    this.actors.frame(cam, { clock: this.clock, time: this.time, riders: riders.map(r => r.at), detail: plain ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,
+    const rides = riders.map(({ at: [x, y], r, off }) => ({ x, y, d: at(this.route, r.d).x, off }));
+    this.actors.frame(cam, { clock: this.clock, time: this.time, riders: rides, detail: plain ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,
       rains: light.L.rain > 0.3 });
     this.#leafy();
     for (const pass of PASSES) pass(f);

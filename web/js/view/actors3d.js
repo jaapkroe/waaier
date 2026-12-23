@@ -268,8 +268,8 @@ export class Actors {
   }
 
   // Who is in sight of cam, now. s: {clock: the ride's, s; time: s of
-  // riding; riders: [[x, y], ...]; detail: the world's, less while frames are
-  // slow; half: rad from the middle of the picture to its side; shaded; rains}.
+  // riding; riders: [{x, y, d, off: m right of the middle of the road}, ...];
+  // detail: the world's, less while frames are slow; half: rad from the middle of the picture to its side; shaded; rains}.
   frame(cam, s) {
     const wide = Math.cos(Math.min(3, s.half + TURN + 0.12)), ahead = [Math.sin(cam.yaw), Math.cos(cam.yaw)], was = this.seen;
     const level = (x, y, k, size) => {
@@ -296,14 +296,14 @@ export class Actors {
     const rows = [], put = (kind, x, y, z, size, dir, seed, extra, lean) => rows.push([kind, x, y, z, size, dir, seed, extra, lean]);
     for (const [key, { life }] of this.parts) {
       for (const c of driving(life.ways, clock, (x, y) => Math.abs(x - cam.x) < 420 && Math.abs(y - cam.y) < 420)) {
-        const up = Math.tan(c.up) * EX, way = life.ways[c.way], [to, there] = way.own ? aside(c, riders, Math.sign(c.off)) : [0, 1];
+        const up = Math.tan(c.up) * EX, way = life.ways[c.way], [to, there] = c.d === null ? [0, 1] : aside(c, riders, Math.sign(c.off));
         if (there) put(c.kind, c.x + Math.cos(c.dir) * to, c.y - Math.sin(c.dir) * to, c.z, 1, c.dir, c.seed, c.gone % 1e4,
           [up * Math.sin(c.dir), up * Math.cos(c.dir), c.fade * there, way.field ? 0 : 1]);
       }
       for (const [i, f] of life.flocks.entries()) {
         const far = Math.hypot(f.x - cam.x, f.y - cam.y), name = `${key} ${i}`;
         if (far > 260) { this.up.delete(name); continue; }
-        if (!this.up.has(name) && riders.some(([x, y]) => startles(f, x, y))) this.up.set(name, time);
+        if (!this.up.has(name) && riders.some(({ x, y }) => startles(f, x, y))) this.up.set(name, time);
         const t = this.up.has(name) ? time - this.up.get(name) : 0;
         if (t > GONE) continue;
         for (let q = 0; q < f.n; q++) {

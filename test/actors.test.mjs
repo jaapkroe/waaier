@@ -122,7 +122,7 @@ test('the finish of a race has an arch over the road and barriers beside it, and
 });
 
 test('cars drive on their own side, each on from where it was, and never on two places at once', () => {
-  const land = flat({ id: 'x' }), ways = A.ways(land), own = ways.filter(w => w.own);
+  const land = flat({ id: 'x' }), ways = A.ways(land), own = ways.filter(w => w.own !== null);
   assert.ok(own.length === 1 && ways.length === 3, `${ways.length} ways, ${own.length} on our road`);
   const seen = new Map();
   let most = 0;
@@ -132,13 +132,14 @@ test('cars drive on their own side, each on from where it was, and never on two 
     for (const c of now) {
       const V = A.VEHICLES[c.kind];
       // Ours is ridden north on the right: a car comes south on the left, clear of the middle.
-      if (ways[c.way].own) assert.ok(c.x + V.wide / 2 < -0.5 && c.x - V.wide / 2 > -3.4 && Math.cos(c.dir) < -0.99, `${c.kind} at ${c.x}`);
-      else assert.ok(Math.abs(c.x + 60) < 2.9);
+      // And it is as far along our road as it says.
+      if (ways[c.way].own !== null) assert.ok(c.x + V.wide / 2 < -0.5 && c.x - V.wide / 2 > -3.4 && Math.cos(c.dir) < -0.99 && Math.abs(c.d - c.y) < 0.01, `${c.kind} at ${c.x}, ${c.y}: ${c.d}`);
+      else assert.ok(c.d === null && Math.abs(c.x + 60) < 2.9);
       const was = seen.get(c.seed);
       if (was) assert.ok(Math.hypot(c.x - was.x, c.y - was.y) < 10, 'it jumps');
       seen.set(c.seed, c);
     }
-    const line = now.filter(c => ways[c.way].own).map(c => c.y).sort((a, b) => a - b);
+    const line = now.filter(c => ways[c.way].own !== null).map(c => c.y).sort((a, b) => a - b);
     for (let i = 1; i < line.length; i++) assert.ok(line[i] - line[i - 1] > 12, 'one in another');
   }
   assert.ok(most > 3 && seen.size > 12, `${seen.size} cars, ${most} at most`);
@@ -151,7 +152,7 @@ test('on a narrow road small cars come, at some distance from who keeps right', 
   const road = flat().road.map(p => ({ ...p, w: 4.6 })), ways = A.ways(flat({ id: 'x', road, half: () => 2.3 })).filter(w => w.own), kinds = new Set();
   assert.equal(ways.length, 1);
   for (let t = 1e6; t < 1e6 + 4000; t += 5) for (const c of A.driving(ways, t)) {
-    const [to, there] = A.aside(c, [[0.6, c.y]]), half = A.VEHICLES[c.kind].wide / 2, x = c.x - to;
+    const [to, there] = A.aside(c, [{ d: c.d, off: 0.6 }]), half = A.VEHICLES[c.kind].wide / 2, x = c.x - to;
     kinds.add(c.kind);
     assert.ok(there === 1 && 0.6 - 0.25 - (x + half) > 0.39 && x - half > -2.3 - 0.5, `a ${c.kind} at ${x}`);
   }
@@ -160,18 +161,18 @@ test('on a narrow road small cars come, at some distance from who keeps right', 
 });
 
 test('a car moves aside for riders by the middle of the road, and is gone where one rides on its side', () => {
-  // Coming south at x = -1.7 on a road of 5.8 m; the riders ride north on the right of it.
-  const car = (y, x = -1.7) => ({ kind: 'suv', x, y, dir: Math.PI }), half = A.VEHICLES.suv.wide / 2;
-  assert.deepEqual(A.aside(car(20), [[1, 0], [0.4, 3]]), [0, 1]);
-  for (let y = 60; y > -40; y -= 0.5) for (const x of [-0.6, -0.2, 0]) {
-    const [to, there] = A.aside(car(y), [[1, 0], [x, 0]]), at = -1.7 - to; // to its own right: west
+  // Coming down a road of 5.8 m, 1.7 m from its middle on its own side; the riders ride up it on the right.
+  const car = d => ({ kind: 'suv', d, off: 1.7 }), half = A.VEHICLES.suv.wide / 2, up = (...offs) => offs.map(off => ({ d: 100, off }));
+  assert.deepEqual(A.aside(car(120), up(1, 0.4)), [0, 1]);
+  for (let d = 160; d > 60; d -= 0.5) for (const off of [-0.6, -0.2, 0]) {
+    const [to, there] = A.aside(car(d), up(1, off)), at = -1.7 - to; // to its own right: our left
     assert.ok(there === 1 && to >= 0 && at - half > -3.2, `off the road at ${at}`);
-    if (Math.abs(y) < 5) assert.ok(x - 0.25 > at + half + 0.3, `${x}, beside a car at ${at}`);
+    if (Math.abs(d - 100) < 5) assert.ok(off - 0.25 > at + half + 0.3, `${off}, beside a car at ${at}`);
   }
-  assert.equal(A.aside(car(8), [[-1.6, 0]])[1], 0);
-  assert.equal(A.aside(car(60), [[-1.6, 0]])[1], 1);
+  assert.equal(A.aside(car(108), up(-1.6))[1], 0);
+  assert.equal(A.aside(car(160), up(-1.6))[1], 1);
   // Where one keeps left, the mirror of it.
-  const [to] = A.aside({ kind: 'suv', x: 1.7, y: 3, dir: Math.PI }, [[0.4, 0]], -1);
+  const [to] = A.aside({ kind: 'suv', d: 103, off: -1.7 }, up(0.4), -1);
   assert.ok(to < 0 && 1.7 - to > 1.7);
 });
 

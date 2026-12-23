@@ -280,12 +280,13 @@ export function parked(land) {
 // The ways cars drive, each a line of points `gap` m apart from its
 // beginning to its end: [x, y, z, dir, s] (s: how long they take to it), at
 // `off` m to its side; every: s between two cars, or 0: one that goes round
-// it; kinds: the shares of what drives there. Along the map's other roads
-// near ours, never over ours nor on it (they end KEEP m from it where they
-// come to it, so none seems to stop in mid-air near by), and on our own road
-// towards the riders where it is WIDE m wide or more (up to ROOMY m only
-// small ones, slower and fewer), not on a path, nor where many stand along
-// it (crowd(d), 0..1) or it is ridden the other way too.
+// it; kinds: the shares of what drives there; own: how far along our own
+// road it begins, m, else null. Along the map's other roads near ours, never
+// over ours nor on it (they end KEEP m from it where they come to it, so none
+// seems to stop in mid-air near by), and on our own road towards the riders
+// where it is WIDE m wide or more (up to ROOMY m only small ones, slower and
+// fewer), not on a path, nor where many stand along it (crowd(d), 0..1) or it
+// is ridden the other way too.
 // land has besides: roads: [[class, surface, points, bridge]], width(road):
 // m, inside(x, y): on the map, mine(x, y): this piece's to draw, far(x, y):
 // some m to our road.
@@ -379,8 +380,8 @@ export function ways(land, crowd = () => 0) {
       const kinds = slow ? { tractor: 1 } : v < 9 ? { ...DRIVEN, bus: 0 } : DRIVEN, two = w >= 5.4 && !slow, off = two ? w / 4 : 0;
       // Now and then a car each way; on a narrow road one at a time.
       const time = (part.length * AHEAD) / (slow ? 7 : v), every = Math.max((slow ? 3 : v > 15 ? 13 : v > 13 ? 20 : 48) * (0.8 + 0.6 * r()), two ? 0 : time * 1.6 + 20);
-      add(up, slow ? 7 : v, keep * off, { every, kinds, seed: Math.floor(r() * 1e9), own: false });
-      if (two) add([...up].reverse(), v, keep * off, { every: every * 1.1, kinds, seed: Math.floor(r() * 1e9), own: false });
+      add(up, slow ? 7 : v, keep * off, { every, kinds, seed: Math.floor(r() * 1e9), own: null });
+      if (two) add([...up].reverse(), v, keep * off, { every: every * 1.1, kinds, seed: Math.floor(r() * 1e9), own: null });
     }
   }
   // On the fields: herds.js's tractor, up one row and back along the next.
@@ -395,7 +396,7 @@ export function ways(land, crowd = () => 0) {
       line.push(back ? to(o.len - f, ROW - g) : to(f, g));
     }
     if (!ours(near(o.x, o.y).at) || !line.every(([x, y]) => open.kind(x, y) === 'farm' && land.free(x, y, 1.6))) continue;
-    add(line.map(([x, y]) => [x, y, z(x, y)]), 2.6, 0, { gap: all / 96, every: 0, field: true, kinds: { tractor: 1 }, seed: Math.floor(chance(i, j, 203) * 1e9), own: false });
+    add(line.map(([x, y]) => [x, y, z(x, y)]), 2.6, 0, { gap: all / 96, every: 0, field: true, kinds: { tractor: 1 }, seed: Math.floor(chance(i, j, 203) * 1e9), own: null });
   }
   // Our own road, against the riders: where another stretch of it lies
   // beside this one, no cars.
@@ -405,24 +406,24 @@ export function ways(land, crowd = () => 0) {
     if (!lone[a]) { a++; continue; }
     let b = a;
     while (b + 1 < road.length && lone[b + 1]) b++;
-    const all = road.slice(a, b + 1), part = all.filter((_, i) => i % Math.round(AHEAD / step) === 0).map(p => [p.x, p.y, p.z]).reverse();
+    const all = road.slice(a, b + 1), part = all.filter((_, i) => i % Math.round(AHEAD / step) === 0).reverse();
     a = b + 1;
     if (part.length < 60) continue;
     const r = dice(seed, 11, Math.round(road[b].d)), w = all.reduce((m, p) => Math.min(m, p.w), 99), narrow = w < ROOMY;
-    add(part, w > 6.6 ? 15 : narrow ? 8.5 : 12.5, keep * (w / 2 - (narrow ? 1.08 : 1.2)), { every: (narrow ? 85 : 60) + 40 * r(),
-      kinds: { ...DRIVEN, bus: w > 6.2 ? 0.05 : 0, ...(narrow ? { van: 0, camper: 0 } : {}) }, seed: Math.floor(r() * 1e9), own: true });
+    add(part.map(p => [p.x, p.y, p.z]), w > 6.6 ? 15 : narrow ? 8.5 : 12.5, keep * (w / 2 - (narrow ? 1.08 : 1.2)), { every: (narrow ? 85 : 60) + 40 * r(),
+      kinds: { ...DRIVEN, bus: w > 6.2 ? 0.05 : 0, ...(narrow ? { van: 0, camper: 0 } : {}) }, seed: Math.floor(r() * 1e9), own: part[0].d });
   }
   return out;
 }
 
 // Where the cars on `ways` are at t, s of the ride's clock (the server's, so
-// the same for all): [{kind, seed, x, y, z, dir, up, gone (m driven), way, off, fade}], where
-// off is what each keeps to its side, and fade 0..1 as it comes and goes at
-// its way's ends. to(x, y): whether one there is wanted.
+// the same for all): [{kind, seed, x, y, z, dir, up, gone (m driven), way, d, off, fade}], where
+// d is how far along our own road it is, or null, off what each keeps to its
+// side, and fade 0..1 as it comes and goes at its way's ends. to(x, y): whether one there is wanted.
 export function driving(list, t, to = () => true) {
   const out = [];
   for (const [w, way] of list.entries()) {
-    const { at, time, every, kinds, seed, off, gap } = way, n = at.length / 5;
+    const { at, time, every, kinds, seed, off, gap, own } = way, n = at.length / 5;
     for (let k = every ? Math.floor(t / every) : 0, first = every ? k - Math.ceil(time / every) - 1 : 0; k >= first; k--) {
       const r = dice(seed, k % 1e6), u = r(), s = every ? t - (k + 0.6 * u) * every : (t + u * time) % time;
       if (s < 0 || s >= time) continue;
@@ -432,24 +433,25 @@ export function driving(list, t, to = () => true) {
       const dir = mix(3), x = mix(0) + Math.cos(dir) * off, y = mix(1) - Math.sin(dir) * off;
       if (!to(x, y)) continue;
       const gone = (lo + f) * gap + (every ? 0 : Math.floor(t / time) * (n - 1) * gap);
-      out.push({ kind: pick(kinds, r() * 0.9999) || 'hatch', seed: r(), x, y, z: mix(2), dir, up: Math.atan2(at[b + 2] - at[a + 2], gap), gone, way: w, off,
-        fade: every ? Math.min(1, gone / 25, ((n - 1) * gap - gone) / 25) : 1 });
+      out.push({ kind: pick(kinds, r() * 0.9999) || 'hatch', seed: r(), x, y, z: mix(2), dir, up: Math.atan2(at[b + 2] - at[a + 2], gap),
+        gone, way: w, d: own === null ? null : own - gone, off, fade: every ? Math.min(1, gone / 25, ((n - 1) * gap - gone) / 25) : 1 });
     }
   }
   return out;
 }
 
 // How a car that comes towards the riders on their own road (one of
-// driving's) keeps clear of them ([[x, y], ...]): [m it moves aside, to its
-// verge, how far it is there, 0..1]. Where that is not room enough (someone
-// rides on its side of the road, on the way back), it is not there: by the
-// time it is near, it is gone.
+// driving's) keeps clear of them ([{d, off}, ...]: m along the road, and right
+// of its middle; all of it along the road, as round a bend who rides on the
+// right is straight ahead of a car): [m it moves aside, to its verge, how far
+// it is there, 0..1]. Where that is not room enough (someone rides on its side
+// of the road), it is not there: by the time it is near, it is gone.
 const ROOM_BY = 0.65, ASIDE = 0.5; // m between them, over half a car and with half a rider; m to the verge at most: not into who stands there
 export function aside(car, riders, keep = 1) {
-  const s = Math.sin(car.dir), c = Math.cos(car.dir), wide = VEHICLES[car.kind].wide / 2 + ROOM_BY;
+  const wide = VEHICLES[car.kind].wide / 2 + ROOM_BY;
   let to = 0, there = 1;
-  for (const [x, y] of riders) {
-    const along = (x - car.x) * s + (y - car.y) * c, right = ((x - car.x) * c - (y - car.y) * s) * keep, near = 1 - smooth(14, 40, Math.abs(along));
+  for (const { d, off } of riders) {
+    const right = -(off + car.off) * keep, near = 1 - smooth(14, 40, Math.abs(d - car.d));
     if (!near || right < -wide || right > wide) continue;
     if (right + wide > ASIDE) there = Math.min(there, 1 - near); else to = Math.max(to, (right + wide) * near);
   }
