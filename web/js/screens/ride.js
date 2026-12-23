@@ -9,7 +9,7 @@ import { lines } from '../engine/lines.js';
 import { nameAt, names } from '../engine/names.js';
 import { Beat } from '../engine/pace.js';
 import { BIKE_LEN } from '../engine/physics.js';
-import { FELT, gaps, leads, standings, wheels } from '../engine/race.js';
+import { FELT, leads, wheels } from '../engine/race.js';
 import { stats } from '../engine/recorder.js';
 import { place, spot } from '../engine/route.js';
 import { BACK, wideBack } from '../engine/world/camera.js';
@@ -39,7 +39,7 @@ import { mapillary, mayPhoto, picture, setPicture, source } from './picture.js';
 import { ask, meaning } from '../words.js';
 import { keyNow, stateNow } from '../worlds.js';
 import { lockToggle, seatActs, watchMe } from './lobby.js';
-import { chatSheet, coachBoard, codesSheet, modeText, ownText, riderBits } from './coach.js';
+import { ceiling, chatSheet, coachBoard, codesSheet, modeText, ownText, riderBits, toGo } from './coach.js';
 
 const HISTORY = 120; // s of power and heart rate behind their numbers
 const LOST_AGAIN = 120_000; // ms: a 3D world that loses the GPU twice within this is too much for the device
@@ -344,7 +344,11 @@ export function rideScreen(app) {
         `${r.name}’s own level: ${ownText(r.own)}, on top of this.`)),
       // A guessed FTP is often off: the coach is the one to see it.
       r.est && h('p', { class: 'hint' }, T(`De FTP van ${r.name} is geschat: ${r.ftp} W. Te zwaar of te licht? Dan helpt dit.`,
-        `${r.name}’s FTP is estimated: ${r.ftp} W. Too hard or too easy? This helps.`))],
+        `${r.name}’s FTP is estimated: ${r.ftp} W. Too hard or too easy? This helps.`)),
+      // And so is the maximum a ceiling of the heart rate is a share of.
+      s.target().hr > 0 && !ceiling(s.clock, s.target().at, r) && h('p', { class: 'hint' },
+        T(`${r.name} vulde geen maximale hartslag in: de grens rekent met een schatting. Zakt het doel te vroeg? Laat ${r.name} het maximum invullen bij Instellingen.`,
+          `${r.name} gave no maximum heart rate: the limit uses an estimate. Does the target drop too early? Have ${r.name} fill in the maximum in Settings.`))],
     !r.ask && group];
   }, { live: () => JSON.stringify([s.clock.adj, s.room?.locked, s.room?.riders.find(x => x.id === was.id)]) });
   // A ceiling of the heart rate is a share of each rider's maximum (hr), or
@@ -684,7 +688,6 @@ export function rideScreen(app) {
 
   // ---------- the race ----------
 
-  const far = m => (m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : fmt.km(m, 1) + ' km');
   // The gap on a rider's tile (race.js, gaps): an arrow up for who is ahead
   // of me, down for who is behind, and the seconds; within a second the
   // metres, which say more there; who is in, their time.
@@ -701,34 +704,24 @@ export function rideScreen(app) {
   let raceKey = '';
   let toldLead = false; // what leading is, said once a ride
 
-  // Where we all are on the road, for the box and the tiles: mine, the
-  // others by id, each with the gap, and my place of how many. Null where
-  // there is no road to be on, for who watches, and in a workout, which is
-  // no race.
-  function onRoad() {
-    if (s.workout || s.watching || s.ride.d == null) return null;
-    const all = s.racers;
-    const mine = all.find(o => o.me);
-    const rest = all.filter(o => !o.me), at = nth(standings(all, s.bunch.order).indexOf(mine) + 1);
-    return { all, mine, by: new Map([...rest.filter(o => o.fin), ...gaps(mine, rest, s.since, s.bunch.order)].map(o => [o.id, o])),
-      place: rest.length ? T(`${at} van ${all.length}`, `${at} of ${all.length}`) : '' };
-  }
+  // My place of how many, for the box and my tile: '' where I am the only one.
+  const placeOf = ({ by }) => { const x = by.get(s.you), at = x && nth(x.place); return x && by.size > 1 ? T(`${at} van ${by.size}`, `${at} of ${by.size}`) : ''; };
 
-  // The box top left: my place of how many, the line, a climb or sprint
-  // under way. What I do at the front, for the line over the road: 'pass',
-  // 'lead' or '', by the shelter each one gets where they ride (race.js,
-  // wheels), as the share out of the wind is.
+  // The box top left: my place of how many (for who watches, who is in
+  // front), the line, a climb or sprint under way. What I do at the front,
+  // for the line over the road: 'pass', 'lead' or '', by the shelter each one
+  // gets where they ride (race.js, wheels), as the share out of the wind is.
   function racing(road) {
     const at = s.splits?.now(s.since)[0];
-    const { all, mine, place } = road || { all: [] };
-    const head = !road ? '' : !mine.fin ? place : place ? T(`Binnen: ${place}`, `In: ${place}`) : T('Binnen', 'In');
-    const lines = !road ? [] : mine.fin ? [fmt.time(mine.fin)]
-      : [s.finish > 0 && T(`finish over ${far(s.finish - mine.d)}`, `finish in ${far(s.finish - mine.d)}`), at && `${stretch(at)} · ${fmt.time(at.secs)}`].filter(Boolean);
+    const { from, by } = road || { by: new Map() }, place = road && placeOf(road);
+    const head = !by.size ? '' : !from ? T('Iedereen is binnen', 'Everyone is in') : s.watching ? T(`Voorop: ${from.name}`, `In front: ${from.name}`)
+      : !from.fin ? place : place ? T(`Binnen: ${place}`, `In: ${place}`) : T('Binnen', 'In');
+    const lines = !from ? [] : from.fin ? [fmt.time(from.fin)] : [s.finish > 0 && toGo(s.finish - from.d), at && `${stretch(at)} · ${fmt.time(at.secs)}`].filter(Boolean);
     const key = [head, ...lines].join('|');
     // A note lies under the race: again when it changes (ui.js, placeNote).
     if (key !== raceKey) { raceKey = key; standing.textContent = head; fill(raceList, lines.map(x => h('span', {}, x))); placeNote(); }
-    if (!road || mine.fin) return '';
-    return s.ride.passing ? 'pass' : leads(mine.id, wheels(all.filter(o => !o.fin).map(o => ({ id: o.id, d: o.d, v: o.speed })))) ? 'lead' : '';
+    if (!from?.me || from.fin) return '';
+    return s.ride.passing ? 'pass' : leads(from.id, wheels([...by.values()].filter(o => !o.fin).map(o => ({ id: o.id, d: o.d, v: o.speed })))) ? 'lead' : '';
   }
 
   // Watts as the screen writes them: in W/kg where the cycle computer shows
@@ -889,7 +882,8 @@ export function rideScreen(app) {
     } else {
       const other = !fields.includes('w') ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
       if (aim.textContent !== other) aim.textContent = other;
-      fill(now, h('strong', {}, fmt.time(s.rec.samples.length)), h('span', {}, which()));
+      // Who watches rides no seconds of their own: since the start.
+      fill(now, h('strong', {}, fmt.time(s.watching ? Math.max(0, s.since) : s.rec.samples.length)), h('span', {}, which()));
     }
 
     // The demo trainer's slide: where I ride, while it is not moved.
@@ -905,9 +899,10 @@ export function rideScreen(app) {
     const places = [...(s.watching ? [] : [{ id: s.you, d: r.d ?? 0 }]), ...s.others];
     const furthest = s.others.length ? places.reduce((a, b) => (b.d > a.d ? b : a)).id : '';
     // On a route each one's gap to me, and on my own tile my place; before
-    // the start there is none yet. In a workout, and for who watches, each
-    // one's share of their FTP, over 3 s, as the coach's screen has it.
-    const road = onRoad();
+    // the start there is none yet. For who watches each one's place, and the
+    // gap to who is in front. In a workout each one's share of their FTP, over
+    // 3 s, as the coach's screen has it.
+    const road = wait > 0 && s.watching ? null : s.field();
     for (const tile of faces.children) {
       const id = tile.dataset.id;
       tile.classList.toggle('first', id === furthest);
@@ -917,7 +912,8 @@ export function rideScreen(app) {
       if (call.lost(id) || rider?.watch) continue;
       if (road) {
         const o = road.by.get(id);
-        fill(live, id === s.you ? road.place : o && (o.fin || p?.power > 0 || p?.speed > 0.5) ? h('span', { class: 'gap' + (o.up ? ' up' : '') }, gapOf(o))
+        fill(live, id === s.you ? placeOf(road) : o && (o.fin || p?.power > 0 || p?.speed > 0.5)
+          ? [s.watching && h('span', { class: 'w' }, nth(o.place)), o !== road.from && h('span', { class: 'gap' + (o.up ? ' up' : '') }, gapOf(o))]
           : s.since > SET_OFF && h('span', { class: 'idle' }, T('rijdt niet', 'not riding')));
         continue;
       }

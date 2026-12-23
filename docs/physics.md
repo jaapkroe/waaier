@@ -300,6 +300,9 @@ From what was kept of each second you rode (`web/js/engine/history.js`):
 ## The group, as the coach sees it
 
 Everyone's watts and share of the FTP are the mean of the last 3 s, not of each
-pedal stroke. On target is as on the bike. After the ride each phone sends its
+pedal stroke. On target is as on the bike, and the target the one on the rider's
+own screen: lowered too where a ceiling of the heart rate holds it back, and the
+screen says so. Without a workout it has each one's place, the gap to who is in
+front, and the time at the finish. After the ride each phone sends its
 own numbers: time, distance, average and normalized watts, heart rate, time on
 target and the seconds in each zone. Not the ride itself.

@@ -10,6 +10,7 @@ import { judge, loose, powerMargin } from '../engine/workout.js';
 import { got, net } from '../net.js';
 import { cue, say } from '../sound.js';
 import { T, ZONES, btn, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
+import { nth, secsOf } from './moments.js';
 import { raceBoard, stretchBoard } from './rides.js';
 import { ask } from '../words.js';
 
@@ -192,8 +193,10 @@ export function riderBits(s, x, close) {
       !x.watch && btn(T('Duim omhoog', 'Thumbs-up'), () => { cheer(x); close(); }, { ic: 'thumb', cls: 'go grow' }),
       s.leads && btn(T(`Bericht aan ${x.name}`, `Message to ${x.name}`), () => { close(); saySheet(x); }, { ic: 'chat', cls: 'grow' })),
     // What is on this tile: on a route the gap; else the word in the list of words.
-    !x.watch && h('p', { class: 'hint' }, s.workout || s.watching ? [pctText(), ask('pct', T(`Op de tegel van ${x.name}: de watts, het % van de eigen FTP en de hartslag.`,
+    !x.watch && h('p', { class: 'hint' }, s.workout ? [pctText(), ask('pct', T(`Op de tegel van ${x.name}: de watts, het % van de eigen FTP en de hartslag.`,
       `On ${x.name}’s tile: the watts, the % of their own FTP and the heart rate.`))]
+      : s.watching ? T(`Op de tegel: de plaats van ${x.name}, en hoe ver achter wie voorop rijdt; wie binnen is, de tijd.`,
+        `On the tile: ${x.name}’s place, and how far behind who is in front; of who is in, the time.`)
       : T(`Op de tegel: hoe ver ${x.name} voor je rijdt (pijl omhoog) of achter je (pijl omlaag), in seconden; binnen een seconde in meters. Op je eigen tegel staat je plaats.`,
         `On the tile: how far ${x.name} rides ahead of you (arrow up) or behind you (arrow down), in seconds; within a second in metres. Your own tile has your place.`)),
     r && leaderOf(r) === x.id && btn(T(`${x.name} leidt de training: wat kan de coach?`, `${x.name} leads the workout: what can the coach do?`),
@@ -203,11 +206,15 @@ export function riderBits(s, x, close) {
 
 // ---------- the coach's screen ----------
 
+// How far the finish is, from m metres before it.
+export const toGo = m => { const x = m < 950 ? `${Math.max(50, Math.round(m / 50) * 50)} m` : fmt.km(m, 1) + ' km'; return T(`finish over ${x}`, `finish in ${x}`); };
+
 // Each rider in a row, with numbers big enough to read from the bike: the
 // watts and the share of the FTP over 3 s, their own target and whether
-// they are on it, in colour and in a word, the cadence, the heart rate and
-// its share of their maximum (of who gave none, in beats only), and their
-// level. A face: the picture large; a row: the rider's level and a word to
+// they are on it, in colour and in a word (without a workout their place, the
+// gap to who is in front, and their time at the finish), the cadence, the
+// heart rate and its share of their maximum (of who gave none, in beats
+// only), and their level. A face: the picture large; a row: the rider's level and a word to
 // them (open). road: back to the road. tools: the extra targets and ERG,
 // top right as on the road, filled by the ride screen.
 export function coachBoard(s, { open, road }) {
@@ -268,12 +275,13 @@ export function coachBoard(s, { open, road }) {
     const free = on && loose(t.at.step) && (t.at.step.max ? T('alles wat je hebt', 'all you have') : T('vrij rijden', 'riding free'));
     const running = on && !free;
     const now = performance.now();
-    const n = { good: 0, low: 0, high: 0, away: 0 };
+    const n = { good: 0, low: 0, high: 0, away: 0, in: 0 };
+    const road = s.wait > 0 ? null : s.field(true);
     for (const x of riders) {
       const e = cells.get(x.id);
       if (!e) continue;
       const v = x.id === s.you ? sensors.now() : null;
-      const p = v ? { power: v.power || 0, cadence: v.cadence, hr: v.hr, aim: Math.round(t.watts) } : s.others.find(o => o.id === x.id);
+      const p = v ? { power: v.power || 0, cadence: v.cadence, hr: v.hr, aim: Math.round(t.watts), held: s.held } : s.others.find(o => o.id === x.id);
       const put = (k, text, j, unit) => {
         if (e[k].textContent !== text) e[k].textContent = text;
         if (unit && e[k + 'u'].textContent !== unit) e[k + 'u'].textContent = unit;
@@ -290,12 +298,16 @@ export function coachBoard(s, { open, road }) {
         e.state.className = 'cb-state' + (j ? ' t-' + j.state : '');
         fill(e.state, ...kids);
       };
+      const two = (word, ...small) => h('span', {}, h('b', {}, word), small.map(k => k && h('small', {}, k)));
+      // On the road: the place, and the time of who is in, whom that says all of.
+      const at = road?.by.get(x.id);
+      if (at?.fin) { n.in++; say(`${at.place} ${at.fin}`, null, icon('flag'), two(nth(at.place), fmt.time(at.fin))); }
       if (!x.on || !p) {
-        if (!x.on) n.away++;
+        if (!x.on && !at?.fin) n.away++;
         for (const k of ['w', 'pct', 'rpm']) put(k, '–');
         put('hr', '–', null, T('hartslag', 'heart rate'));
         const idle = !x.on ? T('even weg', 'away') : T('nog niets', 'nothing yet');
-        say(idle, null, h('span', { class: 'idle' }, idle));
+        if (!at?.fin) say(idle, null, h('span', { class: 'idle' }, idle));
         continue;
       }
       const w = mean.add(x.id, now, p.power);
@@ -305,16 +317,27 @@ export function coachBoard(s, { open, road }) {
       const top = ceiling(c, t.at, x);
       put('hr', p.hr > 0 ? String(p.hr) : '–', top && p.hr > 0 ? judge(p.hr, top, 5, { ceiling: true }) : null,
         !(p.hr > 0) ? T('hartslag', 'heart rate') : x.maxhr > 0 ? fmt.pct(p.hr / x.maxhr) + ' max' : 'bpm');
-      // On target, under or over it: a colour, an arrow and a word.
+      if (road) {
+        if (at?.fin) continue;
+        const alone = road.by.size < 2, word = !at ? T('rijdt niet', 'not riding') : alone ? T('onderweg', 'on the way') : nth(at.place);
+        const gap = !at ? '' : at !== road.from ? (at.secs < 1 ? `+${Math.round(at.m)} m` : `+${secsOf(at.secs)}`)
+          : s.finish > 0 ? toGo(s.finish - at.d) : alone ? '' : T('voorop', 'in front');
+        say(`${word} ${gap}`, null, two(word, gap));
+        continue;
+      }
+      // On target, under or over it: a colour, an arrow and a word; and
+      // whether the heart rate holds that target back, by a maximum the app
+      // guessed where they gave none.
       const j = running && p.aim > 0 ? judge(w, p.aim, powerMargin(p.aim)) : null;
       const word = !j ? T('geen doel', 'no target') : j.state === 'good' ? T('op doel', 'on target') : j.way > 0 ? T('te laag', 'too low') : T('te hoog', 'too high');
-      say(JSON.stringify([word, j?.state, p.aim]), j, j && way(j), h('span', {}, h('b', {}, word), p.aim > 0 && h('small', {}, T(`doel ${p.aim} W`, `target ${p.aim} W`))));
+      const held = running && p.held && T('lager door hartslag', 'lowered by heart rate') + (top ? '' : T(', max geschat', ', max estimated'));
+      say(JSON.stringify([word, j?.state, p.aim, held]), j, j && way(j), two(word, p.aim > 0 && T(`doel ${p.aim} W`, `target ${p.aim} W`), held));
       if (j) n[j.state === 'good' ? 'good' : j.way > 0 ? 'low' : 'high']++;
     }
     const line = [s.wait > 0 && T(`Start over ${Math.ceil(s.wait)} s`, `Starts in ${Math.ceil(s.wait)} s`),
       riders.length && T(`${riders.length} op de fiets`, `${riders.length} on the bike`), free, running && T(`${n.good} op doel`, `${n.good} on target`),
       n.low && T(`${n.low} te laag`, `${n.low} too low`), n.high && T(`${n.high} te hoog`, `${n.high} too high`),
-      n.away && T(`${n.away} even weg`, `${n.away} away`)].filter(Boolean).join(' · ');
+      n.in && T(`${n.in} binnen`, `${n.in} in`), n.away && T(`${n.away} even weg`, `${n.away} away`)].filter(Boolean).join(' · ');
     if (tallyText.data !== line) tallyText.data = line;
   }
   return { el, tools, update, reset: () => { shape = ''; } };
@@ -322,7 +345,7 @@ export function coachBoard(s, { open, road }) {
 
 // A rider's heart rate ceiling: the coach's, else the step's, of their
 // maximum or their threshold; 0, none to judge by, of one they did not give.
-function ceiling(c, at, x) {
+export function ceiling(c, at, x) {
   const own = c.hr || c.lt ? c : at && !at.done ? at.step : {};
   return own.hr ? Math.round(own.hr * x.maxhr) : own.lt ? Math.round(own.lt * (x.lthr || 0.9 * x.maxhr)) : 0;
 }

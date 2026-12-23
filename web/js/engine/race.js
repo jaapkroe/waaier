@@ -66,6 +66,16 @@ export function gaps(me, others, now, order) {
     .map(o => ({ ...o, up: from(order)(o, me) < 0, m: Math.abs(o.d - me.d), secs: o.d > me.d ? gap(o, me, now) : gap(me, o, now) }));
 }
 
+// Where everyone in a ride is, as one screen shows it: from, whom the gaps
+// are to (me; for who watches and on the coach's screen, front, the first
+// still on the road), and of each by id the place, the time of who is in, and
+// the gap (gaps) of who is not. all: as Session.racers.
+export function field(all, now, order, front = false) {
+  const list = standings(all, order), from = (!front && all.find(o => o.me)) || list.find(o => !o.fin) || null;
+  const far = new Map(from ? gaps(from, all.filter(o => o !== from), now, order).map(o => [o.id, o]) : []);
+  return { from, by: new Map(list.map((o, i) => [o.id, { ...o, ...far.get(o.id), place: i + 1 }])) };
+}
+
 // Who sits in whose wheel, by the shelter the physics gives each one where
 // it rides (saving): riders [{id, d, v}] → Map of id → the id of the wheel
 // that takes more than FELT of its air drag, or null. Who stands still

@@ -206,6 +206,25 @@ test('weeks in a row and what riding earns', () => {
   assert.deepEqual(Object.keys(got).filter(b => !X.BADGES.includes(b)), []);
 });
 
+// What a screen shows of everyone in a ride on the road: for a rider the gaps
+// to them, for who watches those to the first who is still on the road.
+test('each one\'s place and gap, for a rider and for who watches', () => {
+  const all = [{ id: 'a', d: 480, speed: 10, fin: 0 }, { id: 'b', d: 460, speed: 10, fin: 0 }, { id: 'c', d: 500, speed: 0, fin: 71 }, { id: 'd', d: 400, speed: 10, fin: 0 }];
+  const seen = X.field(all, 80);
+  assert.equal(seen.from.id, 'a');
+  assert.deepEqual(['c', 'a', 'b', 'd'].map(id => seen.by.get(id).place), [1, 2, 3, 4]);
+  assert.deepEqual(['b', 'd'].map(id => [seen.by.get(id).up, seen.by.get(id).m, seen.by.get(id).secs]), [[false, 20, 2], [false, 80, 8]]);
+  assert.equal(seen.by.get('c').fin, 71);
+  const mine = X.field(all.map(o => (o.id === 'b' ? { ...o, me: true } : o)), 80);
+  assert.equal(mine.from.id, 'b');
+  assert.deepEqual([mine.by.get('a').up, mine.by.get('a').secs, mine.by.get('b').place], [true, 2, 3]);
+  assert.equal(X.field(all.map(o => ({ ...o, me: o.id === 'b' })), 80, null, true).from.id, 'a', 'on the screen of a coach who rides along too');
+  const done = X.field(all.map((o, i) => ({ ...o, fin: 70 + i })), 90);
+  assert.equal(done.from, null, 'all in');
+  assert.equal(done.by.size, 4);
+  assert.equal(X.field([], 0).from, null, 'nobody there');
+});
+
 // The lines across the road lie where the finish and the segments are timed,
 // and at the ends of each stretch of setts: one on one spot.
 test('the lines across the road: the start, the finish, the climbs, the sprint and the cobbles', () => {

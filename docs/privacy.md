@@ -240,8 +240,8 @@ Two things a clever onlooker can still work out:
 
 - your weight, from your power and your speed, in a ride on real watts (a race,
   or any ride that is not on the FTP % level);
-- roughly your estimated maximum heart rate, in a workout on ERG with a ceiling
-  for your heart rate, from the moment your watts drop.
+- roughly your estimated maximum heart rate, in a workout with a ceiling for your
+  heart rate, from the moment your target drops: whoever leads sees that.
 
 The whole group sees the route, a GPX file of your own too. In their rides it is
 kept without its places and without its name.

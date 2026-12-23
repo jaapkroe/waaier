@@ -17,6 +17,7 @@ test: ## the Go and JS tests
 
 ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/group.mjs
+	node test/ui/coach.mjs
 	node test/ui/club.mjs
 	node test/ui/trainer.mjs
 	node test/ui/more.mjs

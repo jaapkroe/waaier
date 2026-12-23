@@ -1,0 +1,135 @@
+// A coach on a laptop without a bike, and three riders on their phones, one in
+// English: a ceiling for the heart rate, the messages, the group she comes
+// back to after her tab closed, a race to its finish as her screen has it.
+// About two minutes: node test/ui/coach.mjs [folder for screenshots]
+import assert from 'node:assert/strict';
+import { mkdirSync } from 'node:fs';
+import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
+
+const out = process.argv[2];
+if (out) mkdirSync(out, { recursive: true });
+const shot = async (r, name) => { if (out) await r.page.screenshot({ path: `${out}/${name}.png` }); };
+const stop = await serve();
+const b = await launch();
+const all = [];
+const until = async (what, fn, ms = 30000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn()) return; throw new Error('never: ' + what); };
+try {
+  const set = { world3d: false };
+  const p = await rider(b, 'Pieter', { kg: 80, color: 0 }, { set, width: 1280, height: 800, touch: false });
+  await p.page.getByRole('button', { name: /Samen rijden/ }).click();
+  const code = (await p.page.textContent('.code')).trim();
+  // Anna gave her maximum heart rate, Bert only his age, Carla speaks English.
+  const phone = (name, me, more) => rider(b, name, me, { set, path: code, ...more });
+  const anna = await phone('Anna', { ftp: 200, kg: 62, color: 2, maxhr: 190 });
+  const bert = await phone('Bert', { ftp: 250, kg: 84, color: 4, age: 50 });
+  const carla = await phone('Carla', { ftp: 220, kg: 66, color: 6, maxhr: 184 }, { lang: 'en', width: 844, height: 390 });
+  all.push(p, anna, bert, carla);
+  const riders = [anna, bert, carla];
+  for (const r of riders) await demo(r.page);
+  await until('three ready', () => peek(p.page, '(app, net) => net.room.riders.filter(x => x.ready).length === 3'));
+  await p.page.getByRole('radio', { name: 'Training' }).click();
+  await p.page.getByRole('button', { name: /Start de rit/ }).click();
+  await p.page.locator('.cboard').waitFor();
+  const board = p.page.locator('.cboard');
+  const row = name => board.locator('.cb-row', { hasText: name }).locator('.cb-state');
+  const says = async name => (await row(name).innerText()).replace(/\s+/g, ' ');
+  const open = r => r.page.locator('dialog[open]').last();
+  const spoken = r => r.page.evaluate(() => document.querySelector('.shout.show strong')?.textContent || '');
+  const aim = r => peek(r.page, '(app) => app.session.target().watts');
+  await until('each on target', async () => { for (const n of ['Anna', 'Bert', 'Carla']) if (!/^op doel doel \d+ W$/.test(await says(n))) return false; return true; });
+
+  // A low ceiling: the app lowers each one's target, and her screen has the
+  // target the rider's own screen asks, that the heart rate lowered it, and
+  // of whom the maximum is a guess.
+  await board.getByRole('button', { name: 'Extra doelen' }).click();
+  const more = open(p).getByRole('button', { name: 'Hartslag: meer' }), less = open(p).getByRole('button', { name: 'Hartslag: minder' });
+  await more.click();
+  for (const x of ['80%', '75%', '70%', '65%', '60%']) { await less.click(); await open(p).getByText(x, { exact: true }).waitFor(); }
+  await p.page.keyboard.press('Escape');
+  const from = await aim(anna);
+  await until('Anna held back', async () => (await aim(anna)) < from * 0.95, 60000);
+  for (const [r, guess] of [[anna, ''], [bert, ', max geschat'], [carla, '']]) {
+    await until(`${r.name}’s own target on her screen`, async () => (await says(r.name)) === `op doel doel ${await aim(r)} W lager door hartslag${guess}`);
+  }
+  console.log('ok  under a ceiling of the heart rate the coach sees the target each rider’s own screen asks, and why it is lower');
+  await shot(p, 'coach-held');
+  await shot(anna, 'phone-held');
+  await shot(carla, 'phone-held-sideways');
+  await board.locator('.cb-row', { hasText: 'Bert' }).locator('.cb-main').click();
+  await open(p).getByText(/^Bert vulde geen maximale hartslag in: de grens rekent met een schatting/).waitFor();
+  await shot(p, 'coach-bert');
+
+  // What she says, to one and to all, stays in the messages: on the
+  // riders' phones and on her own screen, each in their language.
+  await open(p).getByRole('button', { name: 'Bericht aan Bert' }).click();
+  await open(p).getByRole('textbox').fill('Hou je knieën stil');
+  await open(p).getByRole('button', { name: 'Stuur' }).click();
+  await until('Bert reads it', async () => (await spoken(bert)) === 'Hou je knieën stil', 3000);
+  await board.getByRole('button', { name: 'Aan iedereen' }).click();
+  await open(p).getByRole('button', { name: 'Even drinken.' }).click();
+  await until('Carla reads it in English', async () => (await spoken(carla)) === 'Have a drink.', 3000);
+  await anna.page.getByRole('button', { name: 'Berichten' }).click();
+  await open(anna).getByRole('button', { name: 'Lekker bezig!' }).click();
+  const list = async r => (await open(r).locator('.chats li').allInnerTexts()).map(x => x.trim());
+  await until('Anna’s list', async () => (await list(anna)).join('|') === 'Pieter (coach) Even drinken.|Jij Lekker bezig!');
+  await shot(anna, 'phone-messages');
+  await anna.page.keyboard.press('Escape');
+  await bert.page.getByRole('button', { name: 'Berichten' }).click();
+  await until('Bert’s list', async () => (await list(bert)).join('|') === 'Pieter, alleen aan jou Hou je knieën stil|Pieter (coach) Even drinken.|Anna Lekker bezig!');
+  await bert.page.keyboard.press('Escape');
+  await board.getByRole('button', { name: 'Berichten' }).click();
+  await until('her own list', async () => (await list(p)).join('|') === 'Jij, alleen aan Bert Hou je knieën stil|Jij Even drinken.|Anna Lekker bezig!');
+  await shot(p, 'coach-messages');
+  console.log('ok  what the coach says is in the messages of who it was for, and there is a way to them on her screen');
+
+  // Her tab closed, not left: the browser's home screen knows the group, and
+  // it is one tap back to her place beside the road, with her screen.
+  await p.page.close();
+  p.page = await p.ctx.newPage();
+  await p.page.goto(new URL('/', anna.page.url()).href);
+  await p.page.getByText(`Je zit nog in groep ${code}: je ging er niet uit.`).waitFor();
+  await shot(p, 'home-back');
+  await p.page.getByRole('button', { name: 'Terug naar de groep' }).click();
+  await p.page.locator('.ride.watching.boarded .cboard').waitFor();
+  assert.equal(await peek(p.page, '(app, net) => net.room.riders.length'), 4, 'in the same place');
+  await p.page.getByRole('button', { name: 'Stop', exact: true }).click();
+  await p.page.getByRole('button', { name: /Stop de rit voor/ }).click();
+  await until('the group again', () => peek(p.page, '(app, net) => net.room.phase === "lobby"'));
+  await p.page.keyboard.press('Escape');
+  console.log('ok  after her tab closed the home screen leads back to the group that rides on');
+
+  // A race: the ride's clock runs, and each one's place, gap and time at the
+  // finish are on her screen, and on the tiles on the road.
+  for (const r of riders) { await r.page.waitForSelector('.stats'); await r.page.locator('.bar').getByRole('button').first().click(); }
+  await p.page.getByRole('radio', { name: 'Route rijden' }).click();
+  await peek(p.page, '(app, net) => { const plan = { ...net.room.plan, mode: "ride", route: "open", finish: { km: 0.5 }, even: false, together: false }; net.send({ t: "plan", plan }); }');
+  await until('a race', () => peek(p.page, '(app, net) => net.room.plan.finish?.km === 0.5'));
+  await p.page.getByRole('button', { name: /Start de/ }).click();
+  await board.waitFor();
+  await until('the race runs', () => peek(anna.page, '(app) => app.session?.since > 1'));
+  await legs(anna.page, 330);
+  await legs(bert.page, 260);
+  await legs(carla.page, 150);
+  const clock = () => p.page.locator('.plan strong').innerText();
+  await until('the clock runs', async () => /^0:(0[5-9]|[1-5]\d)$/.test(await clock()));
+  await until('who is where', async () => /^1e finish over \d+ m$/.test(await says('Anna')) && /^2e \+\d+ (s|m)$/.test(await says('Bert')) && /^3e \+\d+ (s|m)$/.test(await says('Carla')), 60000);
+  await shot(p, 'coach-race');
+  await board.getByRole('button', { name: 'De weg' }).click();
+  const tile = async name => (await p.page.locator('.faces .tile', { hasText: name }).locator('.live').innerText()).replace(/\s+/g, ' ').trim();
+  await until('on the tiles too', async () => (await tile('Anna')) === '1e' && /^2e \d+ (s|m)$/.test(await tile('Bert')));
+  assert.match(await p.page.locator('.race').innerText(), /^Voorop: Anna\s+finish over \d+ m$/);
+  await shot(p, 'coach-race-road');
+  await p.page.getByRole('button', { name: 'Coachscherm' }).click();
+  await until('Anna in, with her time', async () => /^1e 0:\d\d$/.test(await says('Anna')) || /^1e 1:\d\d$/.test(await says('Anna')), 90000);
+  await until('told how many are in', async () => /1 binnen/.test(await board.locator('.cb-tally').innerText()));
+  await until('all in', async () => /3 binnen/.test(await board.locator('.cb-tally').innerText()), 90000);
+  await shot(p, 'coach-race-end');
+  console.log('ok  in a race the coach sees the clock, the places, the gaps and the times at the finish');
+  assert.deepEqual(all.flatMap(r => r.errors), []);
+} catch (e) {
+  for (const r of all) await r.page.screenshot({ path: `${out || '/tmp'}/coach-fail-${r.name}.png` }).catch(() => {});
+  throw e;
+} finally {
+  await b.close();
+  stop();
+}

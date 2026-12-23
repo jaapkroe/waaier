@@ -7,7 +7,7 @@ import { OnTarget, sumOf } from './engine/group.js';
 import { COLOURS, hues, looksOf, outfit, seeded } from './engine/kit.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, crrOf } from './engine/physics.js';
-import { Splits, Trail, finishLine, record, result, roadKey, segments } from './engine/race.js';
+import { Splits, Trail, field, finishLine, record, result, roadKey, segments } from './engine/race.js';
 import { Ride } from './engine/ride.js';
 import { place, spot, surfaceAt } from './engine/route.js';
 import { next, ridden } from './engine/schedule.js';
@@ -194,10 +194,10 @@ export class Session {
   get own() { return this.test || this.solo ? 1 : this.room.riders.find(r => r.id === this.you)?.own || 1; }
 
   // My watts for a share of FTP as things are now: the levels, mine too, the
-  // guard; guard: the guard's, 1 when it would tell a guessed maximum heart rate.
-  wattsAt(p, { guard = this.hr.x } = {}) {
+  // guard of the heart rate.
+  wattsAt(p) {
     const c = this.clock;
-    return W.watts(myFtp(), p, { level: c.level, adj: (c.adj?.[this.you] || 1) * this.own, guard, map: this.map });
+    return W.watts(myFtp(), p, { level: c.level, adj: (c.adj?.[this.you] || 1) * this.own, guard: this.hr.x, map: this.map });
   }
 
   // ---------- riding ----------
@@ -349,7 +349,7 @@ export class Session {
       w && this.wait === 0 ? W.at(w, at).i : undefined, i => stepCue(w, i, this.reps));
     if (this.wait > 0) return;
     this.others = this.#seen(dt);
-    if (this.watching) { this.#beside(gone); return; }
+    if (this.watching) { this.#beside(gone); this.#trail(this.others); return; }
     if (!this.#place()) return;
     const s = sensors.now();
     const effort = this.company && companyEffort({ at: this.workout && W.at(this.workout, this.elapsed), ...this.like });
@@ -375,11 +375,8 @@ export class Session {
     const t1 = this.since;
     const t0 = this.at ?? t1;
     this.at = t1;
-    for (const o of [{ id: this.you, d: this.ride.d }, ...this.others]) {
-      if (!this.trails.has(o.id)) this.trails.set(o.id, new Trail());
-      this.trails.get(o.id).add(o.d, t1);
-    }
-    if (!this.watching) for (const e of this.splits?.step(d0, this.ride.d, t0, t1) || []) this.#timed(e);
+    this.#trail([{ id: this.you, d: this.ride.d }, ...this.others]);
+    for (const e of this.splits?.step(d0, this.ride.d, t0, t1) || []) this.#timed(e);
     for (const m of crossed(this.route, this.marks, d0, this.ride.d)) this.news.push({ id: m.id, mark: m });
     const rounds = d => (this.route?.lat ? Math.floor(d / this.route.total) : 0);
     if (rounds(this.ride.d) > rounds(d0)) this.news.push({ id: 'round', n: rounds(this.ride.d) });
@@ -389,7 +386,7 @@ export class Session {
       this.told = t;
       const r = this.ride;
       net.send({ t: 'pos', p: [round(r.d, 2), round(r.v, 2), round(r.speed, 2), Math.round(s.power || 0), Math.round(s.cadence || 0),
-        Math.round(s.hr || 0), r.passing ? 2 : 0, this.aim || 0], at: Math.round(net.now()) });
+        Math.round(s.hr || 0), (r.passing ? 2 : 0) + (this.held ? 4 : 0), this.aim || 0], at: Math.round(net.now()) });
     }
   }
 
@@ -400,6 +397,18 @@ export class Session {
     for (let left = Math.min(2, dt); left > 1e-6; left -= 0.1) this.bunch.step(Math.min(0.1, left), all, this.across);
   }
 
+  // Where each was when, for the gaps.
+  #trail(list) {
+    for (const o of list) {
+      if (!this.trails.has(o.id)) this.trails.set(o.id, new Trail());
+      this.trails.get(o.id).add(o.d, this.since);
+    }
+  }
+
+  // Everyone's place and gap on the road (race.js, field); null in a workout, which
+  // is no race, and before I am on it.
+  field(front) { return this.workout || (!this.watching && this.ride.d == null) ? null : field(this.racers, this.since, this.bunch.order, front); }
+
   get grade() { return spot(this.route, this.ride.d || 0).grade; }
   // The road's surface where I am: '' for asphalt (route.js).
   get surface() { return surfaceAt(this.route, this.ride.d || 0); }
@@ -409,9 +418,10 @@ export class Session {
   // A second ridden, that ended `ago` s back.
   #second(s, ago) {
     const goal = this.target();
-    // My target for the coach's board (pos): the one I ride by, of the FTP
-    // the group heard; not lowered by the guard of a guessed maximum heart rate.
-    this.aim = goal.watts ? Math.round(this.wattsAt(goal.at.p, { guard: me.maxhr ? this.hr.x : 1 })) : 0;
+    // My target for the coach's board (pos): the one on my own screen, and
+    // whether my heart rate holds it back.
+    this.aim = goal.watts;
+    this.held = goal.watts > 0 && this.hr.x < 1;
     this.hr.tick(s.hr, goal.hr);
     this.hit.tick(s.power, this.clock.run && goal.at && !goal.at.done ? goal.watts : 0);
     const effort = (s.power || 0) / myFtp();
