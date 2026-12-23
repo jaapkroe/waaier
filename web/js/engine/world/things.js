@@ -1,9 +1,9 @@
 // What stands along the road in the 3D world (scenery.js; things.js draws
 // it): street furniture, lines of the map, streams, lamps, posts and kerbs.
 import { along, lamp, thing } from '../things.js';
-import { GROUND, PAINT_MAT, WATER, WATER_MAT } from './land.js';
+import { FARM, GROUND, PAINT_MAT, WATER, WATER_MAT } from './land.js';
 import { REACH, STREAMS } from './levels.js';
-import { hex } from './maths.js';
+import { hash, hex } from './maths.js';
 
 // What stands on its own: street furniture, towers, monuments.
 export function drawPoints(W) {
@@ -102,6 +102,40 @@ export function drawAlong(W) {
     }
   }
   Object.assign(W, { onGround });
+}
+
+// What stands along the footway of a town: letter boxes, bins, benches, tubs of flowers, racks and bollards; and in a field whose
+// straw is in, its bales.
+const STREET = ['waste_basket', 'planter', 'bench', 'post_box', 'planter', 'bicycle_parking', 'bollards', null];
+export function furnish(W) {
+  const { detail, season, ours, near, cls, road, nearRoad, deck, onRoad, inTown, mouth, bankOf, G, inHouse, offWays, stood, DET, ctx } = W;
+  if (!detail) return;
+  const alone = (x, y, r) => stood.every(([a, b]) => Math.abs(a - x) > r || Math.abs(b - y) > r);
+  for (const e of [-1, 1]) for (let n = 10 + (e > 0 ? 7 : 0); n < road.length; n += 11 + Math.floor(hash(n * 1.3 + e) * 8)) {
+    const p = road[n], side = mouth[e > 0 ? 1 : 0], o = e * (p.q.w / 2 + 1.72), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o,
+      what = STREET[Math.floor(hash(n * 7.1 + e) * STREET.length)];
+    if (!what || !inTown[n] || deck[n] || onRoad[n] || !ours(p.d) || !near.inside(x, y) || [-3, -2, -1, 0, 1, 2, 3].some(k => side[n + k]) || bankOf(n, e).drop > 0.4) continue;
+    if (inHouse(x, y, 0.45) || !offWays(1.2)(x, y) || nearRoad(x, y, 12).d < p.q.w / 2 + 1.4 || !alone(x, y, 2.6)) continue;
+    // Its front (things.js's dir) to the road, a letter box's too.
+    const dir = Math.atan2(e * Math.sin(p.dir), -e * Math.cos(p.dir)) + Math.PI / 2, spots = what === 'bollards' ? [-3, -1.5, 0, 1.5, 3] : [0];
+    for (const f of spots) {
+      const bx = x + Math.sin(p.dir) * f, by = y + Math.cos(p.dir) * f;
+      thing(ctx, what === 'bollards' ? 'bollard' : what, bx, by, G.at(bx, by) - 0.03, 0, 0, 0, dir);
+    }
+    stood.push([x, y]);
+  }
+  if (season !== 'summer' && season !== 'autumn') return;
+  for (const e of [-1, 1]) for (let n = 20; n < road.length; n += 52) {
+    const p = road[n], off = 14 + 26 * hash(n * 3.7 + e), k = 3 + Math.floor(hash(n * 5.9 + e) * 4), turn = hash(n + e) * Math.PI;
+    if (hash(n * 2.3 + e * 1.7) > 0.3 || !ours(p.d) || inTown[n]) continue;
+    for (let i = 0; i < k; i++) {
+      const f = (i - k / 2) * 13 + 4 * hash(n + i), o = e * (p.q.w / 2 + off + (i % 2) * 9), x = p.x + Math.cos(p.dir) * o + Math.sin(p.dir) * f,
+        y = p.y - Math.sin(p.dir) * o + Math.cos(p.dir) * f;
+      if (!near.inside(x, y) || cls.nearest(x, y) !== FARM || nearRoad(x, y, 30).d < p.q.w / 2 + 6 || !offWays(3)(x, y) || inHouse(x, y, 3) || DET.furniture < off) continue;
+      const lies = [[2, 0], [-2, 0], [0, 2], [0, -2]].map(([a, b]) => G.at(x + a, y + b));
+      if (Math.max(...lies) - Math.min(...lies) < 0.5) thing(ctx, 'bale', x, y, G.at(x, y) - 0.05, 0, 0, 0, turn + i);
+    }
+  }
 }
 
 // What its country sets beside our road: lamps, posts, kerbs, wires.

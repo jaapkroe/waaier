@@ -287,3 +287,15 @@ test('the piers of a storm barrier are found by their row', () => {
   assert.equal(across.length, 0);
   assert.ok(Math.max(...v.map(p => p[2])) > 26, 'its cylinders 19 m over the road');
 });
+
+// What we set along the footway of a town and in a field of ourselves
+// (world/things.js's furnish) stands on the ground, no higher than a man.
+test('street furniture and bales stand on the ground', () => {
+  for (const kind of ['waste_basket', 'planter', 'bench', 'post_box', 'bicycle_parking', 'bollard', 'bale']) {
+    const { m, ctx } = ctxAt(1);
+    thing(ctx, kind, 3, 4, 100, 0, 0, 10, 0.7);
+    const all = readBack(m.fits), low = Math.min(...all.map(f => f.z)), high = Math.max(...all.map(f => f.z));
+    assert.ok(all.length && low > 99 && low < 101 && high < 102, `${kind}: ${all.length} pieces from ${low} to ${high}`);
+    assert.ok(all.every(f => Math.hypot(f.x - 3, f.y - 4) < 3), `${kind} stands where it is put`);
+  }
+});

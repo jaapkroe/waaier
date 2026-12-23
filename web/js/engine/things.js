@@ -346,6 +346,24 @@ export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
   if (d < 2 && near > 40) return;
   switch (kind) {
     case 'waste_basket': F.cyl(x, y, z + 0.12, z + 0.85, 0.23, 0.26, 8, hex('#46584b')); post(0, 0.2, 1, 0.03, DARK); F.cyl(x, y, z + 0.85, z + 0.92, 0.28, 0.2, 8, DARK); return;
+    case 'post_box': { // in its country's colour (looks.js), its slot to the footway
+      const c = hex(ctx.land.post);
+      post(0, 0, 0.75, 0.05, DARK);
+      box(0, 0, 0.7, 0.5, 0.36, 0.72, c, { small: false });
+      box(0, 0, 1.42, 0.54, 0.4, 0.05, c.map(v => v * 0.85));
+      box(0, -0.185, 1.2, 0.34, 0.02, 0.05, DARK);
+      box(0, -0.185, 0.86, 0.24, 0.015, 0.2, WHITE, { of: 'print' });
+      return;
+    }
+    case 'planter': // a tub of flowers
+      F.cyl(x, y, z - 0.1, z + 0.55, 0.42, 0.5, 10, STONE, STONE, { of: 'stone', small: false });
+      if (ctx.blooms !== false) F.box(x, y, z + 0.45, 0.72, 0.72, 0.5, dir, hex(hash(x + y) < 0.5 ? '#b5342c' : '#d9b23c'), undefined, { of: 'flowers', small: false });
+      return;
+    case 'bale': { // of straw, round, on its side
+      const l = 0.62;
+      F.pipe([...to(-l, 0), z + 0.68], [...to(l, 0), z + 0.68], 0.72, hex('#c2a45f'), { of: 'slats', small: false });
+      return;
+    }
     case 'bollard': F.cyl(x, y, z, z + 0.85, 0.075, 0.065, 8, hex('#5b5f63')); F.cyl(x, y, z + 0.66, z + 0.76, 0.078, 0.076, 8, WHITE);
       F.cyl(x, y, z + 0.85, z + 0.92, 0.075, 0.03, 8, hex('#5b5f63')); return;
     case 'bicycle_parking': for (let k = -2; k <= 2; k++) {

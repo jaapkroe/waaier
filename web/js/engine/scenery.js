@@ -33,7 +33,7 @@ import { putRails } from './world/barriers.js';
 import { planRails, shapeSides, tiltRoad } from './world/sides.js';
 import { cutSmall, layGround } from './world/small.js';
 import { putSigns } from './world/signs.js';
-import { drawPoints, drawAlong, drawRoadside } from './world/things.js';
+import { drawPoints, drawAlong, drawRoadside, furnish } from './world/things.js';
 import { plantTrees, growPlants } from './world/trees.js';
 import { planSides, joinWays, fileWays, drawWays } from './world/ways.js';
 
@@ -128,6 +128,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   drawOvers(W);
   drawRails(W);
   drawRoadside(W);
+  furnish(W);
   plantTrees(W);
   growPlants(W);
   putSigns(W);

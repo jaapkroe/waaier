@@ -155,9 +155,11 @@ export function house(ctx, h) {
   if (!F || (wet && kind !== 'houseboat')) return;
   // The foot under its walls, a hand out of them, darker, of stone or render; on a slope as high as the ground falls.
   if (whole && look.plinth && !blind && !wet) {
-    const c = pick(look.plinth, kin * 5.1), zp = zf + (R.foot - 0.3) * (0.7 + 0.6 * hash(kin * 6.1)), o = 0.045;
+    const c = pick(look.plinth, kin * 5.1), up = (R.foot - 0.3) * (0.7 + 0.6 * hash(kin * 6.1)), o = 0.045;
     sides.forEach((s, i) => {
       if (s.party) return;
+      // Where the ground lies a floor lower all along a side, that has a floor more, and its foot down there.
+      const lies = Math.max(...[0, 0.5, 1].map(t => rise(...s.at(s.w * t, 0.3, 0)))), zp = Math.min(zf + up, zf - lies > 2 ? lies + 0.3 + up : Infinity);
       const l = s.w + o, [a, b] = [s.at(-o, o, 0), s.at(l, o, 0)];
       // A tall one, down a slope, is masonry.
       P.rise(a, b, z0, zp, c, made(R.footOf || (zp - z0 > 1.8 ? 'stone' : '')), 1, 0.6);
@@ -180,6 +182,7 @@ export function house(ctx, h) {
     if (blind) { if (isFront && s.w > 2 && !['roof', 'silo', 'storage_tank'].includes(kind)) put(D, s, s.w * (0.3 + 0.4 * turn), zf - 0.2, 0.95, 2,
       { what: 'boarded', leaf: pick(look.doors, seed), deep: 0.08 }); return; }
     if (farm) return barn(D, s, isFront, turn);
+    if (whole) cellar(D, s);
     if (big) return hall(D, s, isFront, turn);
     if (flats) return block(D, s, isFront, turn);
     if (shop && isFront) return shopFront(D, s, use || (hash(seed * 41) < 0.25 ? 'cafe' : 'shop'));
@@ -465,15 +468,19 @@ function home(D, side, role, i) {
     }
     if (f > 0 && look.wood && !gable && hash(own * 24.1) < R.balconies && side.w > 4) balcony(D, side, z0, role === 'front');
   }
-  // Where the land falls away under it, the windows of its cellar.
-  if (whole) for (let k = 0; k < n; k += 2) {
-    const s = (k + 0.5) * step, [x, y] = side.at(s, 0.4, 0), drop = zf - D.rise(x, y);
-    if (drop > 2.4 && !D.h.covered?.(...side.at(s, 0.7, 0))) put(D, side, s, zf - Math.min(drop - 0.6, 1.75), 0.95, Math.min(1.1, drop - 1.3), { what: 'pane', band: 0 });
-  }
   // Oriels: a bay window on the ground floor, in a garden deep enough.
   if (whole && role === 'front' && R.oriels && !narrow && bays > 2 && D.gap > 3.5 && hash(own * 27.1) < R.oriels) oriel(D, side, (doorAt < bays / 2 ? bays - 1 : 1) * wide,
     wide * 1.35);
   if (role === 'front') garden(D, side, doorAt < 0 ? -1 : (doorAt + 0.5) * wide);
+}
+// Where the land falls away under a side, the windows of the floor below.
+function cellar(D, side) {
+  const { R, zf } = D, n = Math.max(1, Math.floor((side.w - 0.5) / R.bay));
+  for (let k = 0; k < n; k++) {
+    const s = ((k + 0.5) * side.w) / n, drop = zf - D.rise(...side.at(s, 0.4, 0).slice(0, 2));
+    if (drop > 2.4 && (drop > 3 || k % 2 === 0) && !D.h.covered?.(...side.at(s, 0.7, 0))) put(D, side, s, zf - Math.min(drop - 0.6, 1.95), Math.min(1.05, side.w / n - 0.5),
+      Math.min(1.3, drop - 1.3), { what: pick(R.panes, D.seed * 1.9), band: 0 });
+  }
 }
 const joined = D => D.party[0] || D.party[1] || D.party[2] || D.party[3];
 const BLOOMS = ['#b5342c', '#c2467a', '#c9402f', '#d9b23c'].map(hex);

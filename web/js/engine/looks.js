@@ -454,22 +454,22 @@ for (const k in OWN) OWN[k] = { ...REGIONS[k.split(' ')[0]], ...OWN[k] };
 // town sign [rim, field, letters, in capitals]; kerb: a kerb along our road
 // in town, [colour] or [two colours by turns], or none; wires: poles with
 // wires along our road in town, the poles' colour, or none; masts: a
-// railway under wires; stop: the bus stop's sign; left: one keeps left.
+// railway under wires; stop: the bus stop's sign; post: its letter boxes; left: one keeps left.
 // The rhythm of a dashed line is the country's rule as we know it, not
 // measured from the photos; 3 in every 12 m where we know of none.
 const WHITE = '#dcdcd4', YELLOW = '#d2a13d', STEEL = '#9d9f9d', WOOD = '#7a5a3c', CONCRETE = '#a8a6a0';
 const SIGN = ['#111111', '#ffffff', '#111111'];
 const LAND = { mid: { c: WHITE, dash: [3, 12] }, edge: WHITE, edgeIn: 0.18, rail: STEEL, tubes: false, posts: null, lamp: 'arm', sign: SIGN, kerb: null, wires: null,
-  masts: true, stop: '#e3c23a', left: false };
+  masts: true, stop: '#e3c23a', post: '#d9b02c', left: false };
 // The line down a cycle or foot path: white dashes, whatever the roads
 // have (the Golden Gate's footway has no double yellow, Hawk Hill #4 #5).
 export const PATH = LAND.mid;
 export const LANDS = {
   // White on blue town signs; no poles or wires.
-  NL: { sign: ['#ffffff', '#1d4f91', '#ffffff'] },
+  NL: { sign: ['#ffffff', '#1d4f91', '#ffffff'], post: '#d9762c' },
   // Concrete poles with wires along the roads (Huy #3 #0 #8; Kwaremont #7
   // #1 #3 out of town, where we draw no wires).
-  BE: { sign: ['#c8102e', '#ffffff', '#111111'], wires: CONCRETE },
+  BE: { sign: ['#c8102e', '#ffffff', '#111111'], wires: CONCRETE, post: '#b03a30' },
   // A wall of stone or concrete beside the pass roads (Alpe #0 #4 #3),
   // lanterns, blue bus stops; town signs in capitals with a red rim.
   FR: { mid: { c: WHITE, dash: [3, 13] }, edgeIn: 0.55, rail: 'wall', lamp: 'lantern', sign: ['#c8102e', '#ffffff', '#111111', true], stop: '#2d5d8a' },
@@ -477,7 +477,7 @@ export const LANDS = {
   ES: {},
   // Low stone walls and parapets beside the pass road (Stelvio #0 #1 #2 #3
   // #4 #9; a steel rail at #5 #6).
-  IT: { rail: 'wall' },
+  IT: { rail: 'wall', post: '#b03a30' },
   // A steel rail (Schauinsland #4 #8 #7 #6, Mosel #8 #6), white posts with
   // a black band (Schauinsland #1 #9 #8), black on yellow town signs.
   DE: { mid: { c: WHITE, dash: [6, 18] }, posts: ['#f2f2ee', '#1e1e1e', 1], sign: ['#111111', '#f2c230', '#111111'] },
@@ -499,21 +499,21 @@ export const LANDS = {
   RW: { mid: { c: YELLOW, dash: [3, 12] }, kerb: ['#2a2a2a', '#f0f0ea'], wires: CONCRETE, masts: false },
   // A yellow line along the edges (Chapman #7 #4 #6 #2 #0), stone walls on
   // the sea side (#8 #0 #4).
-  ZA: { edge: YELLOW, rail: 'wall', left: true },
+  ZA: { edge: YELLOW, rail: 'wall', post: '#b03a30', left: true },
   // An orange line, white tube railings (Azami #3 #8 #0 #6, #7 #5 #9),
   // orange and white posts (#9 #1), poles with wires (#6 #5).
-  JP: { mid: { c: '#c88148' }, rail: '#e4e6e2', tubes: true, posts: ['#f2f2ee', '#e8892e', 1], wires: '#8f8a80', left: true },
+  JP: { mid: { c: '#c88148' }, rail: '#e4e6e2', tubes: true, posts: ['#f2f2ee', '#e8892e', 1], wires: '#8f8a80', post: '#b03a30', left: true },
   // White dashes down the middle (Willunga #1 #2 #3 #5 #8 #9; a double line
   // only in a bend, #4), white posts with red reflectors (#4 #2 #3).
-  AU: { posts: ['#f2f2ee', '#c43c32', 1], masts: false, left: true },
+  AU: { posts: ['#f2f2ee', '#c43c32', 1], masts: false, post: '#b03a30', left: true },
   // White dashes down the middle (Crown #0 #2 #5 #7 #8 #9; a yellow line no
   // one may cross beside them only in a bend, #4), white posts with red tops
   // (#0 #4 #5 #9).
-  NZ: { posts: ['#f2f2ee', '#c43c32', 1], masts: false, left: true },
+  NZ: { posts: ['#f2f2ee', '#c43c32', 1], masts: false, post: '#b03a30', left: true },
   // A double yellow line (Hawk Hill #3 #0); wooden poles with wires.
-  US: { mid: { c: YELLOW, double: true }, wires: WOOD, masts: false },
+  US: { mid: { c: YELLOW, double: true }, wires: WOOD, masts: false, post: '#35528a' },
   // A double yellow line (Mont Royal #6 #4 #9), high concrete kerbs (#3).
-  CA: { mid: { c: YELLOW, double: true }, kerb: ['#c9c6be'], masts: false },
+  CA: { mid: { c: YELLOW, double: true }, kerb: ['#c9c6be'], masts: false, post: '#b03a30' },
 };
 for (const k in LANDS) LANDS[k] = { ...LAND, ...LANDS[k] };
 

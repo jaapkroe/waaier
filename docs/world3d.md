@@ -342,7 +342,9 @@ through between, a steel box and two cylinders on them, and a gate from each to 
 **Things of the map.** Where the map has them, not on the road nor on a
 roof: wind turbines facing the south-west, towers, masts, monuments, crosses,
 fountains, benches, bus shelters, traffic lights, lamps; a crossing on our
-road is a zebra. In town a lamp where the map has none.
+road is a zebra. In town a lamp where the map has none, and along the footway letter boxes in
+their country's colour, bins, benches, tubs of flowers and bollards (`furnish`); in some fields
+in summer and autumn bales of straw.
 
 **Lines.** Power lines on pylons or poles, their wires hanging; lifts;
 hedges, walls, fences and guard rails as the map has them; vines in a
