@@ -59,7 +59,9 @@ export { Mesh, unpacked } from './world/mesh.js';
 // the pieces drawn with it, its own and its neighbours': its far ground
 // lies under their near ground (docs/world3d.md, "A world in pieces").
 // lines: those painted across our road (lines.js).
-export function build(world, route, { detail = 1, step, sky, span, held = span && [span], lines = [] } = {}) {
+export const build = (world, route, options) => packWorld(raise(world, route, options));
+// The world as it is made, before it is packed: W (test/odd.mjs measures it).
+export function raise(world, route, { detail = 1, step, sky, span, held = span && [span], lines = [] } = {}) {
   const t0 = Date.now(), DET = LEVELS[detail];
   const [s0, s1] = span || [0, Infinity];
   const within = (d, [a, b]) => d >= a && (d < b || b >= route.total);
@@ -131,5 +133,5 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   growPlants(W);
   putSigns(W);
   fillLife(W);
-  return packWorld(W);
+  return W;
 }

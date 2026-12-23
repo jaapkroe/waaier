@@ -431,5 +431,10 @@ soon, or the browser cannot do WebGL2, the ride goes on on the drawn road.
 - `test/budget.test.mjs` counts the triangles at 40 spots against `LEVELS`.
 - `node test/ui/profile.mjs` measures what it costs: loading, time, memory,
   triangles by kind, and with `--parts hour` whether an hour's ride leaks.
+- `node test/odd.mjs` looks in every world for what cannot be: something that
+  stands on nothing, a road that ends in the air, a step in it, a rail across a
+  lane, land where the height map has none. Its laws are at its top (`LAWS`). It
+  names each place by its metre, the most visible first, and with `--why` the
+  line of the builder that made it.
 - `node test/ten.mjs` sends ten riders over every route and counts what is odd.
 - `test/ui/life.mjs` looks who is along the road at the top of the Alpe.
