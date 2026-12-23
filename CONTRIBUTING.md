@@ -30,6 +30,7 @@ Go (the version in `go.mod` or newer) and Node 22 or newer.
     make textures # and its pictures of what the ground, roads, riders, signs and houses are of, the same way: some 7 minutes
     make plants   # and of the trees and plants: some 3 minutes
     make views    # those worlds at fixed spots of every route, against the pictures approved before
+    make pictures # the README's pictures, made anew from the app as it is; needs the worlds
 
 `make dev` serves `web/` from disk: a reload shows a change. Without a
 trainer, turn on the *Demo trainer* in the trainer sheet: the app pedals for

@@ -7,9 +7,11 @@ hear each other, ride real roads, and sit on each other's wheels.
 
 It runs in the browser, needs no account and costs nothing.
 
-| Home | A workout | Up Alpe d’Huez |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/home.png" width="190" alt="Home: a signpost on a red cycle path"> | <img src="docs/screenshots/training.png" width="190" alt="A workout with three riders"> | <img src="docs/screenshots/route.png" width="420" alt="Riding a route with three others"> |
+<img src="docs/screenshots/alpe.webp" width="840" alt="Six riders round hairpin 7 of the Alpe d’Huez, with the numbers of the ride over the picture">
+
+| Pick a sign and go | Dress your rider |
+|:---:|:---:|
+| <img src="docs/screenshots/home.webp" width="250" alt="The home screen: a signpost beside a red cycle path in a polder"> | <img src="docs/screenshots/outfit.webp" width="250" alt="The settings: a rider in 3D, and the jerseys to choose from"> |
 
 ## What you can do
 
@@ -25,6 +27,10 @@ that stand there. Or load a GPX of your own. You pick the season, the hour and
 the weather, and yes, that includes a shower halfway up the Stelvio. See it in
 3D, drawn flat in 2D for an older phone, or as street photos.
 
+| | |
+|:---:|:---:|
+| <img src="docs/screenshots/kwaremont.webp" width="410" alt="The setts of the Oude Kwaremont in spring"><br>The setts of the Kwaremont | <img src="docs/screenshots/flat.webp" width="410" alt="The road to the Cauberg drawn flat, with cows"><br>The same world in 2D, cows included |
+
 **Feel the wind.** Your speed comes from [real physics](docs/physics.md):
 your watts, the slope, the road and the air. Behind a wheel you catch over a
 third less wind, in a long line nearly half. Your trainer follows the slope, and
@@ -34,6 +40,8 @@ gets heavier on gravel.
 `.zwo`, `.erg` or `.mrc`. A coach can make it harder or easier for everyone or
 for one, set a cadence, and put a word of encouragement on your screen in large
 letters. No idea what your FTP is? There is a test for that, and it hurts.
+
+<img src="docs/screenshots/coach.webp" width="840" alt="The coach's screen: six riders, five on target and one too low">
 
 **Race.** To a line, on real watts and kilos, against your friends or against
 computer riders who jump along when you attack. There is a crowd on the climbs

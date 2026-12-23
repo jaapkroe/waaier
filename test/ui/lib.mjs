@@ -89,8 +89,8 @@ export const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) Ap
 // before(ctx): what else the browser is to have before the app opens, as a bakery's serve.
 // The one-off tips (the wide view, the gears) count as seen, so they crowd
 // out no other note.
-export async function rider(browser, name, me = {}, { width = 390, height = 844, lang = 'nl', path = '', touch = true, set = {}, iphone = false, before } = {}) {
-  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 1, hasTouch: touch, locale: lang, permissions: ['camera', 'microphone'],
+export async function rider(browser, name, me = {}, { width = 390, height = 844, scale = 1, lang = 'nl', path = '', touch = true, set = {}, iphone = false, before } = {}) {
+  const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, locale: lang, permissions: ['camera', 'microphone'],
     ...(iphone ? { userAgent: IPHONE } : {}) });
   if (iphone) await ctx.addInitScript(() => Object.defineProperty(navigator, 'bluetooth', { value: undefined }));
   const errors = [];

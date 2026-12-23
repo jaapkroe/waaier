@@ -44,6 +44,9 @@ textures: ## the pictures of what the 3D world is made of in web/textures/, not 
 plants: ## the pictures of the 3D world's trees and plants in web/plants/, not in git: with a GPU, some 3 minutes (ONLY=broad,grass for some)
 	$(PYTHON) generate/plants.py $(if $(ONLY),--only $(ONLY))
 
+pictures: ## the pictures of the README, from the app as it is (docs/screenshots/make.mjs)
+	node docs/screenshots/make.mjs
+
 views: ## the worlds at fixed spots of every route, against the pictures approved before (test/ui/views.mjs)
 	node test/ui/views.mjs
 
@@ -92,4 +95,4 @@ install: image unit ## build, install the unit and start it
 deploy: image unit ## build, renew the unit and restart
 	systemctl --user restart waaier
 
-.PHONY: help dev test ui worlds skies textures plants views vendor app ios apk image unit install deploy
+.PHONY: help dev test ui worlds skies textures plants pictures views vendor app ios apk image unit install deploy
