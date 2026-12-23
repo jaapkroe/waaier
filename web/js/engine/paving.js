@@ -1,5 +1,5 @@
-// The map's roads as one surface (scenery.js; docs/world3d.md, "Roads as
-// one surface"): each widened to its width, the kerbs where they meet
+// The map's roads as one surface (scenery.js; docs/world3d.md, "The other
+// roads"): each widened to its width, the kerbs where they meet
 // (junction.js), all of it one piece in layers, a road over a path where
 // they lie over each other; cut into the cells of the ground, so that each
 // piece lies on it, and in triangles. Shapes are Clipper2's paths, in cm.

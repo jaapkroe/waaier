@@ -94,8 +94,8 @@ export async function openParquet(readRange, size, codecs = {}) {
   return { size, numRows: f[3], createdBy: f[6] && utf8.decode(f[6]), meta, schema, leaves, rowGroups, readRange, codecs: { ZSTD: unzstd, ...codecs } };
 }
 
-// The files of a plan of GET /api/overture/plan (docs/server.md, "Baking on
-// the device"), each as openParquet gives a file but with only the row
+// The files of a plan of GET /api/overture/plan (docs/server.md, "Worlds of
+// one's own"), each as openParquet gives a file but with only the row
 // groups that meet the plan's box and without statistics: the server read
 // the footers. readRange(path, offset, length) gives a Promise of bytes.
 export function fromPlan(plan, readRange, codecs = {}) {

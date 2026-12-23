@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 
 const web = new URL('../web/', import.meta.url);
 
@@ -53,4 +54,27 @@ test('no line in web/js is longer than 180 characters', () => {
   const long = readdirSync(js, { recursive: true }).filter(f => f.endsWith('.js')).flatMap(f => readFileSync(new URL(f, js), 'utf8')
     .split('\n').flatMap((l, i) => (l.length > 180 ? [`web/js/${f}:${i + 1} (${l.length})`] : [])));
   assert.deepEqual(long, []);
+});
+
+// The docs: each file, picture and heading a link names is there, and each
+// heading the code names, as docs/physics.md, "Racing".
+test('what the docs link to and the code names in them is there', () => {
+  const root = new URL('../', import.meta.url), read = f => readFileSync(new URL(f, root), 'utf8');
+  const git = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n').filter(f => existsSync(new URL(f, root)));
+  const heads = f => [...read(f).replace(/^```.*?^```/gms, '').matchAll(/^#+ (.+)$/gm)].map(m => m[1].replace(/[`*]/g, ''));
+  const anchor = t => t.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replace(/ /g, '-');
+  const lost = [];
+  for (const f of git.filter(x => x.endsWith('.md'))) {
+    for (const [, to] of read(f).matchAll(/(?:\]\(|src="|href=")([^)"\s]+)/g)) {
+      if (/^[a-z]+:/.test(to)) continue;
+      const u = new URL(to, new URL(f, root)), file = u.pathname.slice(root.pathname.length);
+      if (!existsSync(new URL(u.pathname, root)) || (u.hash && !heads(file).map(anchor).includes(decodeURIComponent(u.hash.slice(1))))) lost.push(`${f}: ${to}`);
+    }
+  }
+  for (const f of git.filter(x => /(\.(js|mjs|go|py|md|yml|yaml|swift|java|kt|gradle|css|example|container|frag|vert|glsl)|Makefile|Containerfile)$/.test(x) && !x.startsWith('web/vendor/'))) {
+    for (const [, doc, head] of read(f).matchAll(/((?:docs|routes)\/[a-z0-9A-Z]+\.md),[\s#/*]*"([^"]+)"/g)) {
+      if (!existsSync(new URL(doc, root)) || !heads(doc).includes(head.replace(/\s*\n[\s#/*]*/g, ' '))) lost.push(`${f}: ${doc}, "${head}"`);
+    }
+  }
+  assert.deepEqual(lost, []);
 });

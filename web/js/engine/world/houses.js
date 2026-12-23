@@ -12,8 +12,8 @@ import { PAVEMENT } from './sides.js';
 // The buildings the map has in parts.
 export function joinParts(W) {
   const { world, near } = W;
-  // The parts of buildings, as the map has them (docs/world3d.md, "Parts of
-  // buildings"): a building's parts (those whose boxes touch) together, off
+  // The parts of buildings, as the map has them (docs/world3d.md,
+  // "Houses"): a building's parts (those whose boxes touch) together, off
   // the road as a house is, but only the road and 0.3 m kept clear: a path
   // can squeeze past one (the Golden Gate's round the legs of its towers).
   const buildings = [], touch = (a, b) => a[0] <= b[2] + 0.5 && b[0] <= a[2] + 0.5 && a[1] <= b[3] + 0.5 && b[1] <= a[3] + 0.5;

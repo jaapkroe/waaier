@@ -1291,7 +1291,7 @@ test('bare land is of rock, or of sand where a region has that', () => {
 // The plants along the Kwaremont: beside the road, off its tarmac and its
 // cobbles (some 5 m wide there), out to PLANT_OUT (3.2 m) past its verge,
 // where its land grows them, its edge a sward from the asphalt on; the flowers of summer gone in winter, and no
-// plants at low detail (docs/world3d.md, "Plants"). Those beyond the
+// plants at low detail (docs/world3d.md, "Trees and plants"). Those beyond the
 // route's start or end are measured to no road and left out.
 test('plants grow beside the road, as its land and the season have them', need('kwaremont'), () => {
   const w = load('kwaremont'), sky = season => ({ season, time: 'day', weather: 'clear', lat: 50.8 });

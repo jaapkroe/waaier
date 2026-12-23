@@ -45,7 +45,7 @@ const WIDE = 90;         // m the wide view of --refs goes back (world3d.js's wi
 // Spots looked at on purpose, m along the route of me, and why (the camera
 // stands 7 m behind: at a photo's spot, it is 7 m further).
 const SPOTS = {
-  alpe: [[1770, 'docs/world3d.md, its first picture'], [3600, 'docs/world3d.md, its second picture']],
+  alpe: [[1770, 'towards hairpin 20: its sign, the wall and the trees'], [3600, 'above hairpin 16: the road climbs on, the valley beside it']],
   nk2026: [[3623, 'Beek, Rijksstraatweg 185: the church'], [5095, 'Beek, Nieuwe Holleweg 53: the junction']],
 };
 

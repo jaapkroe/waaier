@@ -1,5 +1,5 @@
-// Where roads meet (scenery.js; docs/world3d.md, "Other roads, as one
-// surface"): between two roads that leave a point a kerb, round, so that
+// Where roads meet (scenery.js; docs/world3d.md, "The other
+// roads"): between two roads that leave a point a kerb, round, so that
 // the corner between them is paved; and which two of them are the main road.
 
 const ARC = Math.PI / 12; // a kerb's points, 15° apart
