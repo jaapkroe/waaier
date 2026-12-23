@@ -202,7 +202,8 @@ export function plantTrees(W) {
 // The plants along our road.
 export function growPlants(W) {
   const {
-    detail, ours, mine, S, now, own, snowAt, cls, road, deck, G, blockAt, grow, colour, twice, onRoad, mouth, across, bankOf, beside, inHouse, onYard, offRoad, offWays, inTown,
+    detail, ours, mine, S, now, own, snowAt, cls, road, deck, G, blockAt, grow, colour, twice, onRoad, mouth, across, bankOf, beside, inHouse, onYard, offRoad, offWays, decks,
+    inTown,
   } = W;
   let plantCount = 0;
   if (detail > 0) {
@@ -238,10 +239,10 @@ export function growPlants(W) {
       return [name, plain.map((v, i) => Math.max(0, k * v + is[i] - k * was[i]))];
     }));
     tint.heather = summer3 ? [126, 100, 104] : [104, 88, 70];
-    const clear = offWays(0.3), clearOfRoad = offRoad(0.08);
+    const clear = offWays(0.3), offRails = offWays(0.5, decks), clearOfRoad = offRoad(0.08);
     // One of a kind at (x, y), size m high. seed: its own.
     const put = (kind, x, y, size, turn, seed) => {
-      if (!mine(x, y) || !clear(x, y) || !clearOfRoad(x, y) || inHouse(x, y, 0.3) || onYard(x, y) || WATERS.includes(cls.nearest(x, y))) return;
+      if (!mine(x, y) || !clear(x, y) || !offRails(x, y) || !clearOfRoad(x, y) || inHouse(x, y, 0.3) || onYard(x, y) || WATERS.includes(cls.nearest(x, y))) return;
       const z = G.at(x, y);
       if (Math.abs(G.at(x + 1, y) - G.at(x - 1, y)) + Math.abs(G.at(x, y + 1) - G.at(x, y - 1)) > 2.2 || snowAt(z) > 0.3) return;
       const green = [0, 0, 0];

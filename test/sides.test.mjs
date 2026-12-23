@@ -703,6 +703,8 @@ test('of a railway out of use only the bridge stands, with the banks up to it; o
   const { s } = world({ z: () => 100, land: 4, rails: [['standard_gauge', [[4, 100], [4, 500]]]] });
   const rails = corners(s, 'mark').filter(([x, y]) => x > 3.4 && x < 8 && y > 110 && y < 490);
   assert.ok(rails.length > 200, `${rails.length} corners of its rails`);
+  const plants = S.PLANTS.flatMap(kind => Array.from({ length: (s.trees[kind]?.length || 0) / 8 }, (_, i) => [...s.trees[kind].subarray(i * 8, i * 8 + 2)])).filter(([, y]) => y > 110 && y < 490);
+  assert.ok(plants.filter(([x]) => x < 0).length > 100 && !plants.some(([x]) => x > 3.6 && x < 6.6), 'plants on the other side, none in the track');
   for (let y = 150; y < 450; y += 7) assert.equal(top(s, 3, y)[1], 'asphalt');
 });
 
