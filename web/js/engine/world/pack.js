@@ -6,6 +6,17 @@ import { PLANTS } from './land.js';
 import { KINDS } from './levels.js';
 import { Packed } from './mesh.js';
 
+// What is in a world as far as it is built that a picture is made of (view/pictures.js): the materials of its corners, by
+// number (Mesh.v), and its kinds of trees and plants, of which `bare` have no leaves now.
+export function usesOf({ blocks, now }) {
+  const mats = new Uint8Array(256), kinds = new Set();
+  for (const b of blocks?.values() || []) {
+    for (const { m, nv } of Object.values(b.m)) for (let i = 0; i < nv * 4; i += 4) mats[m[i]] = 1;
+    for (const k in b.trees) if (b.trees[k].n) kinds.add(k);
+  }
+  return { mats: [...mats.keys()].filter(m => m && mats[m]), trees: [...TREES, ...PLANTS].filter(k => kinds.has(k)), bare: [...now.bare] };
+}
+
 // All in a few arrays for the GPU.
 export function packWorld(W) {
   const {
@@ -74,7 +85,7 @@ export function packWorld(W) {
   return {
     pos: all.pos, nrm: all.nrm, col: all.col, mat: all.mat, idx: all.idx, trees, fits, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, life,
     ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
-    lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '', bare: [...now.bare],
+    lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '', uses: usesOf(W),
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge
     lane: riding * Math.max(0, mid(road.filter(p => ours(p.d))) / 2 - 1.9), leeway: leewayOf(W.place, road.map(p => p.q.w / 2)),
     // How the road falls to its sides at each sample, left and right (riseAt).

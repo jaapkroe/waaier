@@ -261,10 +261,28 @@ export class Painter {
       return map;
     };
     while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost());
-    const out = { n, map: make(gl.RGBA8, 4), slopes: sloping ? make(gl.RG8, 1) : null };
+    const out = { n, layers, map: make(gl.RGBA8, 4), slopes: sloping ? make(gl.RG8, 1) : null };
     if (gl.getError() === gl.NO_ERROR) return out;
     this.drop(out);
     return null;
+  }
+
+  // The layers of `from` as the first of a, which is of the same size. The frame is bound for both: after one bound to
+  // read alone Chrome draws no more on the canvas.
+  copy(from, a) {
+    const { gl } = this;
+    gl.activeTexture(gl.TEXTURE0 + FROM);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame);
+    for (const k of ['map', 'slopes']) if (a[k]) {
+      gl.bindTexture(gl.TEXTURE_2D_ARRAY, a[k]);
+      for (let i = 0; i < from.layers; i++) {
+        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, from[k], 0, i);
+        gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 0, 0, a.n, a.n);
+      }
+    }
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   drop(a) { for (const t of [a?.map, a?.slopes]) if (t) this.gl.deleteTexture(t); }
@@ -335,8 +353,8 @@ export class Painter {
   }
 
   // The paintings (paintings.js's, or of leaves.js, {draw} on a canvas), each
-  // {painting, plain, size}, as the layers of a, one by one, the page free in between. True once all are.
-  async paint(a, list) {
+  // {painting, plain, size}, as the layers of a from `first` on, one by one, the page free in between. True once all are.
+  async paint(a, list, first = 0) {
     const { gl } = this, of = ({ painting: { glsl, strew = [] } }) => (glsl ? [program(gl, VS, ground(glsl)), ...strew.map(s => program(gl, ...strewn(s)))] : []);
     const cloudy = !this.cloudy && program(gl, VS, CLOUDY), programs = list.map(of);
     if (!(await linked(gl, this.layer))) return false;
@@ -351,7 +369,7 @@ export class Painter {
     }
     for (const [i, { painting, plain, size = 1 }] of list.entries()) {
       const goal = plain && wholeOf(painting, plain).map(v => v / 255);
-      if (painting.draw) this.#put(a, i, this.#sheet(a.n, painting.draw(a.n, plain)), { kind: OPEN, goal });
+      if (painting.draw) this.#put(a, first + i, this.#sheet(a.n, painting.draw(a.n, plain)), { kind: OPEN, goal });
       else {
         const sheet = this.#sheet(a.n);
         for (const [k, q] of programs[i].entries()) {
@@ -372,7 +390,7 @@ export class Painter {
         gl.bindTexture(gl.TEXTURE_2D, sheet.map);
         gl.generateMipmap(gl.TEXTURE_2D);
         const { worn, show, relief = 0, wide } = painting;
-        this.#put(a, i, sheet, { kind: worn ? WORN : 0, goal: worn ? undefined : goal, show, steep: (relief * a.n) / size, even: !wide });
+        this.#put(a, first + i, sheet, { kind: worn ? WORN : 0, goal: worn ? undefined : goal, show, steep: (relief * a.n) / size, even: !wide });
       }
       gl.activeTexture(gl.TEXTURE0);
       await this.#keepUp();

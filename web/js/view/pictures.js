@@ -3,8 +3,9 @@
 // ground and the roads, the houses' fronts, the riders' kit, the trees'
 // leaves and barks and the plants, and what is wider than all of them, the
 // wear of the land and the clouds. The app paints them itself while the
-// world builds (paint.js, paintings.js, leaves.js); where the server has a
-// model's picture of one (generate/), that takes its place as it comes.
+// world builds (paint.js, paintings.js, leaves.js), only those that world
+// has, as it is known which (want); where the server has a model's picture of
+// one (generate/), that takes its place as it comes.
 import { MATERIALS, SHEETS, materialPicture, sheetPicture } from '../engine/seen.js';
 import { FRONTS } from '../engine/things.js';
 import { LEAVES } from './leaves.js';
@@ -26,51 +27,72 @@ const KINDS = {
 const PHOTO = { show: 0.45, relief: 0.01 };
 
 export class Pictures {
-  // most: pixels to a side of a layer at most. come: called when there is something new to see.
+  // most: pixels to a side of a layer at most. come(kind): called when there is something new to see.
   constructor(gl, { textures = true, most = 512, come = () => {} } = {}) {
-    Object.assign(this, { gl, most, come, kinds: Object.keys(KINDS).filter(k => textures || k === 'wide' || k === 'sheets') });
+    Object.assign(this, { gl, most, come, textures });
     this.maps = {}; // the arrays there are, by kind
+    // Of each kind, by the place in its list, the layer a picture has in that array, for the shaders (passes.js's use); -1: not painted.
+    this.at = Object.fromEntries(Object.entries(KINDS).map(([k, { list }]) => [k, new Float32Array(list.length).fill(-1)]));
+    this.asked = Object.fromEntries(Object.keys(KINDS).map(k => [k, new Set()]));
     this.painter = new Painter(gl);
-    // Painted, or not to be: no reason to wait any longer.
-    this.done = false;
-    this.painted = this.#paint().catch(e => { this.error = e; }).then(() => { this.done = true; this.come(); });
-    // And with the model's: make views waits for it.
-    this.all = this.painted.then(() => Promise.all(this.kinds.map(k => this.#models(k))));
+    this.left = 0; // how often there is still to paint
+    this.painted = this.all = Promise.resolve(); // all that was asked for is painted; and has its model's picture (make views waits for that)
+    for (const kind of ['wide', 'kit']) this.want(kind, KINDS[kind].list.keys());
   }
 
-  has(kind) { return !!this.maps[kind]; }
-
-  async #paint() {
-    const { gl } = this;
-    for (const kind of this.kinds) {
-      const { list, of, unit, slopes, n } = KINDS[kind], a = this.painter.array(Math.min(n, this.most), list.length, !!slopes);
-      if (!a) continue;
-      if (!(await this.painter.paint(a, list.map(m => ({ ...m, painting: of[m.name] })))) || this.closed) { this.painter.drop(a); return; }
-      for (const [map, u] of [[a.map, unit], [a.slopes, slopes]]) if (map) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D_ARRAY, map); }
-      gl.activeTexture(gl.TEXTURE0);
-      this.maps[kind] = a;
-    }
+  // These of a kind, by their places in its list, are of what is seen from now on: those that are new are painted.
+  want(kind, which) {
+    const asked = this.asked[kind], n = asked.size;
+    if (!this.textures && kind !== 'wide' && kind !== 'sheets') return;
+    for (const i of which) asked.add(i);
+    if (asked.size === n) return;
+    this.left++;
+    const painted = (this.painted = this.painted.then(() => this.#paint(kind)).catch(e => { this.error = e; }).then(more => { this.left--; return more; }));
+    this.all = Promise.all([this.all, painted.then(more => more && this.#models(kind, more))]);
   }
 
-  // The model's pictures of a kind, those there are, over the painted.
-  async #models(kind) {
-    const { gl } = this, { list, of, url } = KINDS[kind], a = this.maps[kind];
-    if (!url || !a) return;
-    const cut = kind === 'sheets' ? { resizeWidth: a.n, resizeHeight: a.n, resizeQuality: 'high' } : {};
-    const imgs = await Promise.all(list.map(m => fetch(url(m)).then(r => (r.ok ? r.blob() : null))
+  // Nothing is left to paint: no reason to wait any longer.
+  get done() { return !this.left; }
+
+  // Those asked for that have no layer yet, in an array of one more for each, which then takes the place of the one
+  // there was. Returns which.
+  async #paint(kind) {
+    const { gl, painter } = this, { list, of, unit, slopes, n } = KINDS[kind], old = this.maps[kind], at = this.at[kind], first = old?.layers || 0;
+    const more = this.closed ? [] : [...this.asked[kind]].filter(i => at[i] < 0), a = more.length && painter.array(Math.min(n, this.most), first + more.length, !!slopes);
+    if (!a) return null;
+    if (old) painter.copy(old, a);
+    if (!(await painter.paint(a, more.map(i => ({ ...list[i], painting: of[list[i].name] })), first)) || this.closed) { painter.drop(a); return null; }
+    for (const [map, u] of [[a.map, unit], [a.slopes, slopes]]) if (map) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D_ARRAY, map); }
+    gl.activeTexture(gl.TEXTURE0);
+    more.forEach((i, k) => { at[i] = first + k; });
+    this.maps[kind] = a;
+    painter.drop(old);
+    this.come(kind);
+    return more;
+  }
+
+  // The model's pictures of these, those there are, over the painted.
+  async #models(kind, which) {
+    const { gl } = this, { list, of, url } = KINDS[kind], { n } = this.maps[kind] || {};
+    if (!url || !n) return;
+    const cut = kind === 'sheets' ? { resizeWidth: n, resizeHeight: n, resizeQuality: 'high' } : {};
+    const imgs = await Promise.all(which.map(i => fetch(url(list[i])).then(r => (r.ok ? r.blob() : null))
       .then(b => b && createImageBitmap(b, { premultiplyAlpha: 'none', ...cut })).catch(() => null)));
-    const ok = !this.closed && !gl.isContextLost() && imgs.some(i => i);
-    imgs.forEach((img, i) => {
-      if (!img) return;
-      if (ok) {
-        if (kind === 'sheets') this.painter.cut(a, i, img);
-        else this.painter.picture(a, i, img, { worn: of[list[i].name].worn, size: list[i].size, ...PHOTO });
-      }
-      img.close();
-    });
-    if (!ok) return;
-    this.painter.finish(a);
-    this.come();
+    if (!imgs.some(i => i)) return;
+    // Not while more are painted, in an array of their own.
+    await (this.painted = this.painted.then(() => {
+      const ok = !this.closed && !gl.isContextLost(), a = this.maps[kind];
+      imgs.forEach((img, k) => {
+        if (!img) return;
+        const m = list[which[k]], layer = this.at[kind][which[k]];
+        if (ok && kind === 'sheets') this.painter.cut(a, layer, img);
+        else if (ok) this.painter.picture(a, layer, img, { worn: of[m.name].worn, size: m.size, ...PHOTO });
+        img.close();
+      });
+      if (!ok) return;
+      this.painter.finish(a);
+      this.come(kind);
+    }).catch(e => { this.error = e; }));
   }
 
   close() {

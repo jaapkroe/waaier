@@ -1,5 +1,6 @@
 // The pictures the 3D world paints itself (docs/world3d.md, "Pictures"), on
-// the GPU of a browser: each has the colour it is to have on the whole, its
+// the GPU of a browser: only those that are asked for, the ones there stay as
+// they are when more come; each has the colour it is to have on the whole, its
 // edges meet, no part of it stands out, the light finds it flat on the whole; a model's takes the place
 // of its own alone; and the sky has the more clouds the more they cover.
 // And every shader program of a world is well, at the low and the normal
@@ -34,8 +35,24 @@ try {
       return px;
     };
     const mean = (map, layer, n) => [...read(map, layer, Math.log2(n), 1)];
-    const m = new Pictures(gl, { most: 256 });
+    const m = new Pictures(gl, { most: 256 }), out = {};
+    // First of the ground the last of all, asphalt and grass, then the rest: the array is as long as what it has.
+    const asphalt = MATERIALS.findIndex(x => x.name === 'asphalt'), some = [MATERIALS.length - 1, asphalt, 0], bytes = i => read(m.maps.ground.map, m.at.ground[i], 0, 256).join();
+    m.want('ground', some);
     await m.painted;
+    out.first = { layers: m.maps.ground.layers, at: [...m.at.ground], done: m.done, kinds: Object.keys(m.maps) };
+    const was = some.map(bytes);
+    for (const [kind, all] of [['ground', MATERIALS], ['sheets', SHEETS], ['fronts', FRONTS]]) m.want(kind, all.keys());
+    m.want('ground', some);
+    out.busy = !m.done;
+    await m.painted;
+    // The canvas is still drawn on.
+    const px = new Uint8Array(4);
+    gl.clearColor(0.2, 0.4, 0.6, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    out.canvas = [...px];
+    out.then = { layers: m.maps.ground.layers, at: [...m.at.ground], done: m.done, same: some.map((i, k) => bytes(i) === was[k]) };
     const all = kind => ({ kind, n: m.maps[kind].n });
     // How unlike two columns or rows of it side by side are: at most within, and where it meets itself.
     const seam = (px, n) => {
@@ -43,16 +60,17 @@ try {
       const across = k => of(i => [i * n + k, i * n + ((k + 1) % n)]), up = k => of(i => [k * n + i, ((k + 1) % n) * n + i]);
       return [across, up].map(q => [q(n - 1), Math.max(...Array.from({ length: n - 1 }, (_, k) => q(k)))]);
     };
-    const { map, slopes, n } = m.maps.ground, out = { kinds: Object.keys(m.maps).map(all), error: String(m.error || '') };
-    const ground = () => MATERIALS.map((x, i) => ({ name: x.name, want: wholeOf(GROUNDS[x.name], x.plain), got: mean(map, i, n) }));
+    const { map, slopes, n } = m.maps.ground, { at } = m;
+    Object.assign(out, { kinds: Object.keys(m.maps).map(all), error: String(m.error || '') });
+    const ground = () => MATERIALS.map((x, i) => ({ name: x.name, want: wholeOf(GROUNDS[x.name], x.plain), got: mean(map, at.ground[i], n) }));
     // How light its sixteen parts are, the lightest to the darkest.
     const parts = (m2, i, k) => { const p = read(m2, i, Math.log2(k) - 2, 4), y = Array.from({ length: 16 }, (_, j) => p[4 * j] + 2 * p[4 * j + 1] + p[4 * j + 2]); return Math.max(...y) / Math.min(...y); };
-    out.ground = ground().map((x, i) => ({ ...x, slope: mean(slopes, i, n).slice(0, 2), seams: seam(read(map, i, 0, n), n), patches: parts(map, i, n) }));
-    out.fronts = FRONTS.map((x, i) => ({ name: x.name, worn: !!WALLS[x.name].worn, got: mean(m.maps.fronts.map, i, m.maps.fronts.n) }));
-    out.kit = KIT.map((x, i) => ({ name: x.name, worn: !!KITS[x.name].worn, got: mean(m.maps.kit.map, i, m.maps.kit.n) }));
+    out.ground = ground().map((x, i) => ({ ...x, slope: mean(slopes, at.ground[i], n).slice(0, 2), seams: seam(read(map, at.ground[i], 0, n), n), patches: parts(map, at.ground[i], n) }));
+    out.fronts = FRONTS.map((x, i) => ({ name: x.name, worn: !!WALLS[x.name].worn, got: mean(m.maps.fronts.map, at.fronts[i], m.maps.fronts.n) }));
+    out.kit = KIT.map((x, i) => ({ name: x.name, worn: !!KITS[x.name].worn, got: mean(m.maps.kit.map, at.kit[i], m.maps.kit.n) }));
     // Of a sheet its colour where there is some.
     out.sheets = SHEETS.map((x, i) => {
-      const px = read(m.maps.sheets.map, i, 0, 256), sum = [0, 0, 0, 0];
+      const px = read(m.maps.sheets.map, at.sheets[i], 0, 256), sum = [0, 0, 0, 0];
       for (let k = 0; k < px.length; k += 4) { for (let c = 0; c < 3; c++) sum[c] += px[k + c] * px[k + 3]; sum[3] += px[k + 3]; }
       return { name: x.name, bark: !!BARKS[x.name], want: x.plain, got: sum.slice(0, 3).map(v => v / sum[3]), full: sum[3] / 255 / 65536 };
     });
@@ -102,7 +120,17 @@ try {
   });
   assert.equal(got.error, '');
   assert.equal(got.gl, 0);
-  assert.deepEqual(got.kinds.map(k => k.kind), ['wide', 'ground', 'sheets', 'fronts', 'kit']);
+  assert.deepEqual(got.first.kinds, ['wide', 'kit', 'ground'], 'what nobody asked for is not painted');
+  assert.equal(got.first.layers, 3);
+  assert.deepEqual(got.first.at.filter(v => v >= 0).sort(), [0, 1, 2]);
+  assert.ok(got.first.done && got.busy && got.then.done, 'done while nothing is left to paint');
+  assert.equal(got.then.layers, got.ground.length, 'none twice');
+  got.first.at.forEach((v, i) => { if (v >= 0) assert.equal(got.then.at[i], v); });
+  assert.deepEqual([...got.then.at].sort((a, b) => a - b), got.ground.map((_, i) => i));
+  assert.deepEqual(got.then.same, [true, true, true], 'those that were there are the same to the byte');
+  assert.deepEqual(got.canvas, [51, 102, 153, 255], 'and the canvas is still drawn on');
+  console.log('ok  only what is asked for is painted, and what comes later beside it');
+  assert.deepEqual(got.kinds.map(k => k.kind), ['wide', 'kit', 'ground', 'sheets', 'fronts']);
   const near = (a, b, most, what) => b.forEach((v, i) => assert.ok(Math.abs(a[i] - v) <= most, `${what}: ${a.slice(0, b.length).map(Math.round)}, not ${b.map(Math.round)}`));
   for (const { name, want, got: c, slope, seams, patches } of got.ground) {
     near(c, want, 4, `${name} on the whole`);

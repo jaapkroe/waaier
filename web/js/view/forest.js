@@ -10,7 +10,7 @@ import { indexed } from './indexed.js';
 import { pause } from './programs.js';
 import { FAR_DEPTH_FS, FAR_FS, FAR_VS, SHOT_FS, SHOT_VS, TREE_DEPTH_FS, TREE_FS, TREE_VS, VIEWS } from './shaders/trees.js';
 import { OPEN, SUNLIT } from './shadows.js';
-import { CORNER, boxOf, leafLayer, model } from './trees3d.js';
+import { CORNER, boxOf, layersOf, leafLayer, model } from './trees3d.js';
 
 const CAST = 112; // m: so far off a tree still throws a shadow into the nearer of the sun's maps (shadows.js's LAYERS)
 const SHOT = 192; // px: the picture of a kind far off, from one side
@@ -20,41 +20,57 @@ export const FOREST_UNITS = { uShots: SHOTS, uShotWays: WAYS };
 export class Forest {
   // program(vs, fs): world3d.js's. shadows: whether there are any. still: the wind does not blow.
   constructor(gl, program, { detail, shadows, still }) {
-    Object.assign(this, { gl, detail, shadows, level: LEVELS[detail], still, buffers: [], near: [], parts: new Map(), at: null, shots: null });
+    Object.assign(this, { gl, detail, shadows, level: LEVELS[detail], still, buffers: [], parts: new Map(), at: null, shots: null });
     this.found = { a: new Float32Array(0), n: 0 }; // for within, over and over
     const both = (vs, fs) => [program(vs, fs.replace(SUNLIT, OPEN)), ...(shadows ? [program(vs, fs)] : [])];
     this.tree = both(TREE_VS, TREE_FS);
     this.far = both(FAR_VS(TREES.length), FAR_FS);
     if (shadows) this.casts = { tree: program(TREE_VS, TREE_DEPTH_FS), far: program(FAR_VS(TREES.length), FAR_DEPTH_FS) };
     this.shot = program(SHOT_VS, SHOT_FS);
-  }
-
-  // Their models, the page free in between. bare: the kinds without leaves now.
-  async grow(bare) {
-    const { gl, detail, shadows } = this;
-    const upload = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); this.buffers.push(b); return b; };
-    this.bare = bare;
-    // Of each kind [near, middle], or a plant's one, each {shape, numbers, n, type}.
-    this.boxes = {};
-    this.models = {};
-    for (const kind of [...TREES, ...PLANTS]) {
-      await pause();
-      gl.bindVertexArray(null);
-      this.models[kind] = (PLANTS.includes(kind) ? [0] : [0, 1]).map(level => {
-        const corners = model(kind, level, detail, bare.has(kind)), { data, idx } = indexed(corners, CORNER);
-        if (!level) this.boxes[kind] = boxOf(corners);
-        return { shape: upload(gl.ARRAY_BUFFER, data), numbers: upload(gl.ELEMENT_ARRAY_BUFFER, idx), n: idx.length,
-          type: idx.BYTES_PER_ELEMENT > 2 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
-      });
-    }
     // Those near, in the middle, and the plants: whichever are in reach and in sight now, all kinds in one buffer; and all
-    // round, those that throw a shadow (cast).
+    // round, those that throw a shadow (cast). of: the kinds that have grown.
     this.near = [['near', TREES, 0], ['mid', TREES, 1], ['plants', PLANTS, 0], ...(shadows ? [['cast', TREES, 1]] : [])].map(([reach, kinds, i]) => {
       const inst = gl.createBuffer();
       this.buffers.push(inst);
-      return { reach, inst, kinds, of: Object.fromEntries(kinds.map(kind => [kind, { vao: this.#array(this.models[kind][i], inst), first: 0, count: 0 }])) };
+      return { reach, inst, kinds, i, of: {} };
     });
-    this.quad = upload(gl.ARRAY_BUFFER, new Float32Array([-1, 0, 1, 0, -1, 1, 1, 1]));
+    this.quad = this.#upload(gl.ARRAY_BUFFER, new Float32Array([-1, 0, 1, 0, -1, 1, 1, 1]));
+    this.boxes = {}; // of each kind of tree that has grown its box (boxOf)
+    this.sheets = new Set(); // the layers of the pictures of their leaves and barks
+    this.grown = Promise.resolve();
+  }
+
+  #upload(target, data) {
+    const { gl } = this, b = gl.createBuffer();
+    gl.bindBuffer(target, b);
+    gl.bufferData(target, data, gl.STATIC_DRAW);
+    this.buffers.push(b);
+    return b;
+  }
+
+  // The models of these kinds, those there are not yet, the page free in between. bare: the kinds without leaves now.
+  grow(kinds, bare) {
+    this.bare = new Set(bare);
+    return (this.grown = this.grown.then(async () => {
+      for (const kind of kinds) if (!this.boxes[kind]) {
+        await pause();
+        this.#model(kind);
+      }
+    }));
+  }
+
+  // A kind's, near and in the middle, or a plant's one, for each of those near it is in.
+  #model(kind) {
+    const { gl } = this;
+    gl.bindVertexArray(null);
+    const models = (PLANTS.includes(kind) ? [0] : [0, 1]).map(level => {
+      const corners = model(kind, level, this.detail, this.bare.has(kind)), { data, idx } = indexed(corners, CORNER);
+      if (!level) this.boxes[kind] = boxOf(corners);
+      layersOf(corners, this.sheets);
+      return { shape: this.#upload(gl.ARRAY_BUFFER, data), numbers: this.#upload(gl.ELEMENT_ARRAY_BUFFER, idx), n: idx.length,
+        type: idx.BYTES_PER_ELEMENT > 2 ? gl.UNSIGNED_INT : gl.UNSIGNED_SHORT };
+    });
+    for (const l of this.near) if (l.kinds.includes(kind)) l.of[kind] = { vao: this.#array(models[l.i], l.inst), first: 0, count: 0 };
     gl.bindVertexArray(null);
   }
 
@@ -109,12 +125,11 @@ export class Forest {
   // The leaves have come, or others: their pictures again.
   come() { this.#forget(); this.at = null; }
 
-  // Before a picture: from cam, which sees `half` rad to each side; sheets: whether the leaves are painted. Who is
+  // Before a picture: from cam, which sees `half` rad to each side; layers: of the leaves' pictures (pictures.js's at). Who is
   // near, again as the camera goes or turns; and the pictures of the kinds far off.
-  frame(cam, half, sheets) {
+  frame(cam, half, layers) {
     const { gl, at } = this;
-    this.sheets = sheets;
-    if (!this.shots) this.#shoot();
+    if (!this.shots) this.#shoot(layers);
     const turned = at ? Math.abs(((cam.yaw - at.yaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) : 9;
     if (at && at.half >= half && turned < TURN && Math.hypot(cam.x - at.x, cam.y - at.y) < STEP) return;
     this.at = { x: cam.x, y: cam.y, yaw: cam.yaw, half: half + 0.05 };
@@ -123,6 +138,7 @@ export class Forest {
       out.n = 0;
       for (const kind of l.kinds) {
         const o = l.of[kind];
+        if (!o) continue;
         o.first = out.n / 8;
         if (r) for (const { p } of this.parts.values()) within(p, kind, cam, r + STEP, out, all ? Math.PI : this.at.half);
         o.count = out.n / 8 - o.first;
@@ -133,11 +149,11 @@ export class Forest {
   }
 
   // The picture of each kind there is, from VIEWS sides, of its near model.
-  #shoot() {
+  #shoot(layers) {
     const { gl } = this, kinds = TREES.filter(kind => [...this.parts.values()].some(({ p }) => p.trees[kind].length));
     this.uKind = new Float32Array(TREES.length * 4).fill(-1);
     this.uPlain = new Float32Array(TREES.length);
-    TREES.forEach((kind, k) => { this.uKind.set([...this.boxes[kind], kinds.indexOf(kind)], k * 4); this.uPlain[k] = leafLayer(kind, this.bare.has(kind)); });
+    TREES.forEach((kind, k) => { if (this.boxes[kind]) this.uKind.set([...this.boxes[kind], kinds.indexOf(kind)], k * 4); this.uPlain[k] = leafLayer(kind, this.bare.has(kind)); });
     const W = SHOT * 4, H = (SHOT * VIEWS) / 4, maps = [SHOTS, WAYS].map(unit => {
       const t = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0 + unit);
@@ -155,7 +171,7 @@ export class Forest {
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, deep);
     const { p, u } = this.shot;
     gl.useProgram(p);
-    gl.uniform1f(u.uSheets, this.sheets ? 1 : 0);
+    gl.uniform1fv(u['uSheetAt[0]'], layers);
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
     gl.depthMask(true);
@@ -190,7 +206,7 @@ export class Forest {
   #some(f, l) {
     const { gl } = this;
     for (const kind of l.kinds) {
-      const { vao, first, count } = l.of[kind];
+      const { vao, first, count } = l.of[kind] || {};
       if (!count) continue;
       gl.bindVertexArray(vao);
       this.#each(l.inst, first);

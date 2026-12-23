@@ -113,9 +113,10 @@ uniform highp float uBase;
 uniform mediump sampler2DArray uMats; // MATERIALS' pictures, in alpha how high they are, and their slopes
 uniform mediump sampler2DArray uMatSlopes;
 uniform float uPhotos; // 1 with them
+uniform float uMatAt[${N}]; // the layer each has there, -1: none (pictures.js)
 uniform mediump sampler2DArray uFronts; // and of FRONTS
 uniform mediump sampler2DArray uFrontSlopes;
-uniform float uFronted;
+uniform float uFrontAt[${FRONTS.length}];
 uniform highp vec2 uOrigin;
 ${HAZED}
 out vec4 o;
@@ -148,7 +149,7 @@ float noise(highp vec2 x) {
 // shows. k: the noise; dx, dy: how the place changes to the next pixel across and down.
 vec4 photo(int m, highp vec2 at, float k, highp vec2 dx, highp vec2 dy, float fine, out vec2 steep) {
   highp vec2 uv = at / SIZE[m], ga = dx / SIZE[m], gb = dy / SIZE[m];
-  float l = k * 8.0, i = floor(l), z = float(m);
+  float l = k * 8.0, i = floor(l), z = uMatAt[m];
   highp vec3 p = vec3(uv + floor(sin(vec2(3.0, 7.0) * i) * STEP[m]) / STEP[m], z), q = vec3(uv + floor(sin(vec2(3.0, 7.0) * (i + 1.0)) * STEP[m]) / STEP[m], z);
   // Which of the two: over most of the ground one alone, which is all that is read there.
   float t = 2.0 * fract(l) - 1.0;
@@ -186,7 +187,7 @@ vec3 front(int k, vec3 c, inout highp vec3 n, highp vec3 dx, highp vec3 dy, floa
   bool level = FRONT_ROOF[k] || n.z > 0.7;
   highp vec3 q = vec3(level ? vec2(-out2.y, out2.x) : along(out2, 32.0), 0.0), o = vec3(uOrigin, uBase * ${f3(EX)}), p = vec3(vW, vZ);
   highp vec3 down = level ? vec3(out2, 0.0) : vec3(0.0, 0.0, -1.0); // the top of a wall as a roof
-  highp vec3 uv = vec3(vec2(dot(p, q) + mod(dot(o, q), s), dot(p, down) + mod(dot(o, down), s)) / s, float(k));
+  highp vec3 uv = vec3(vec2(dot(p, q) + mod(dot(o, q), s), dot(p, down) + mod(dot(o, down), s)) / s, uFrontAt[k]);
   highp vec2 ga = vec2(dot(dx, q), dot(dx, down)) / s, gb = vec2(dot(dy, q), dot(dy, down)) / s;
   vec4 w = textureGrad(uFronts, uv, ga, gb);
   if (fine > 0.0) {
@@ -293,9 +294,9 @@ void main() {
       vec3 own = of3[i];
       vec4 p = vec4(own, 0.5);
       vec2 steep = vec2(0.0);
-      if (m >= 0 && m < ${N}) {
+      if (m >= 0 && m < ${N} && uMatAt[m] >= 0.0) {
         if (near > 0.0) p = photo(m, on, k, ax, ay, fine, steep);
-        if (near < 1.0) p = mix(textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0), p, near);
+        if (near < 1.0) p = mix(textureLod(uMats, vec3(0.5, 0.5, uMatAt[m]), 16.0), p, near);
         // What is lighter than the picture, as snow, hides it (kept): as many times lighter too, its own hues would be pink and
         // blue in the white.
         float s = dot(own, LUMA) / max(dot(PLAIN[m], LUMA), 0.02), kept = 1.0 / max(1.0, s * s);
@@ -325,7 +326,7 @@ void main() {
       c *= vOf.x == ${MATERIALS.findIndex(m => m.name === 'asphalt')} ? 1.0 + (0.09 * on2 - 0.07 * exp(-mid * mid)) * (0.4 + 1.2 * wide.b) : 0.92 + 0.16 * on2;
     }
   }
-  if (uFronted > 0.0 && vOf.w >= 0) c = front(vOf.w, c, lit, ex, ey, fine);
+  if (vOf.w >= 0 && uFrontAt[vOf.w] >= 0.0) c = front(vOf.w, c, lit, ex, ey, fine);
   float s = sunlit(n, 1.0) * shaded(vW + uOrigin);
   vec3 wave = water > 0.0 ? waves(deep, light(n, mix(s, 1.0, ${f3(1 - WATER_SHADOW)}), vAo), s, dx, dy) : vec3(0.0);
   // Wet by the rain, and drying first where it lies high.

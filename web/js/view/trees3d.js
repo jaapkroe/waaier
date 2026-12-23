@@ -8,7 +8,7 @@
 import { CROP, KIND, SHEETS, TREES } from '../engine/seen.js';
 
 export const CORNER = 12; // numbers to a corner (TREE_IN)
-export const LAYER = Object.fromEntries(SHEETS.map((s, i) => [s.name, i]));
+export const LAYERS = SHEETS.length, LAYER = Object.fromEntries(SHEETS.map((s, i) => [s.name, i]));
 // The barks, each a picture and the colour it has: a corner's `what` is its number + 1, 0 a leaf.
 const BARKS = [['bark', [112, 101, 87]], ['bark', [134, 128, 119]], ['birch-bark', [205, 201, 188]], ['pine-bark', [118, 103, 90]], ['bark', [172, 160, 141]],
   ['pine-bark', [124, 96, 78]], ['bark', [128, 117, 102]]];
@@ -349,6 +349,11 @@ export function model(kind, level = 0, detail = 1, bare = false) {
 }
 // Of each kind of tree the layer of its leaves: that of their picture, whose plain colour theirs changes.
 export const leafLayer = (kind, bare) => LAYER[bare ? 'twigs' : SHAPES[kind].leaf || kind];
+
+// The layers of the pictures a model's corners have, its leaves' and its bark's, into a set.
+export function layersOf(corners, into) {
+  for (let i = 0; i < corners.length; i += CORNER) into.add(corners[i + 3] ? LAYER[BARKS[corners[i + 3] - 1][0]] : corners[i + 10]);
+}
 
 // How wide a kind's model is, from its middle, and from where to where it is high: the picture of it far off is of that box.
 export function boxOf(corners) {

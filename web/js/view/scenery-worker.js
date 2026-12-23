@@ -4,15 +4,16 @@
 // In: {url, route, detail, sky, span, held, lines} (span: a piece's [from,
 // to], m along the route; held: those of the pieces drawn with it, its own
 // too; lines: those across the road, engine/lines.js).
-// Out: {progress: {stage, at, to}} as it goes (at and to: how far of all,
-// 0..1, as the stage begins and once it is done), then the meshes, their
+// Out: {progress: {stage, at, to}, uses} as it goes (at and to: how far of
+// all, 0..1, as the stage begins and once it is done; uses: what is built
+// needs a picture of, engine/world/pack.js's usesOf), then the meshes, their
 // buffers handed over, or {error}.
 import { STAGES, build, decode } from '../engine/scenery.js';
 
 // How far of all: the download up to FETCH, unpacking it up to BUILD, the
 // build by the shares of its stages up to UPLOAD, then onto the GPU.
 const FETCH = 0.22, BUILD = 0.28, UPLOAD = 0.97;
-const tell = (stage, at, to) => postMessage({ progress: { stage, at, to } });
+const tell = (stage, at, to, uses) => postMessage({ progress: { stage, at, to }, uses });
 const SPANS = {};
 let c = BUILD;
 for (const [k, share] of STAGES) SPANS[k] = [c, (c += share * (UPLOAD - BUILD))];
@@ -53,7 +54,7 @@ self.onmessage = async ({ data: { url, route, detail, sky, span, held, lines } }
     const kx = 111195.08 * Math.cos((world.lat0 * Math.PI) / 180), i = Math.min(route.n - 1, Math.round((span?.[0] || 0) / route.step));
     const x = (route.lon[i] - world.lon0) * kx, y = (route.lat[i] - world.lat0) * 111195.08;
     if (!world.near.inside(x, y)) throw new Error('the route is not in this world');
-    const out = build(world, route, { detail, sky, span, held, lines, step: k => tell(k, ...SPANS[k]) });
+    const out = build(world, route, { detail, sky, span, held, lines, step: (k, uses) => tell(k, ...SPANS[k], uses) });
     tell('upload', UPLOAD, 1);
     out.stats.load = Math.round(t1 - t0);
     out.stats.ms = Math.round(performance.now() - t1);

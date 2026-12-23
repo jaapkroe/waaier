@@ -325,8 +325,10 @@ Grass, asphalt, brick, bark and skin are pictures of a few metres that go on in
 every direction. The app paints them on the GPU as the world comes: a few lines
 of shader for each (`paintings.js`), the leaves on a canvas (`leaves.js`), and
 `paint.js` puts them on the GPU with how high and how steep each spot is, for
-the light. If the server has a picture by a [model](generate.md), it takes that
-one's place. *Settings → View → Textures* turns them off.
+the light. It paints only what this world has: the build says what that is as it
+goes (`usesOf`), and `pictures.js` keeps where each picture lies. If the server
+has a picture by a [model](generate.md), it takes that one's place. *Settings →
+View → Textures* turns them off.
 
 ### Materials
 

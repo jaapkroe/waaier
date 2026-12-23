@@ -9,6 +9,7 @@ import { skyPicture } from '../../web/js/engine/sky.js';
 import { KIT } from '../../web/js/view/rider3d.js';
 import { SURFACES } from '../../web/js/view/signs3d.js';
 import { FRONTS } from '../../web/js/engine/things.js';
+import { layersOf, model } from '../../web/js/view/trees3d.js';
 import { demo, launch, peek, rider, serve, settings, skip, sleep, world } from './lib.mjs';
 
 const stop = await serve();
@@ -149,7 +150,9 @@ try {
   // Street view: the server has no Mapillary token, so the rider's own, with
   // the steps to get one. Photos where there are some, the 3D world beyond.
   // What the 3D world is built with is kept, for the lines across the road.
-  const keep = () => { const post = Worker.prototype.postMessage; window.builds = []; Worker.prototype.postMessage = function (m, ...more) { if (m?.url) window.builds.push(m); return post.call(this, m, ...more); }; };
+  const keep = () => { const post = Worker.prototype.postMessage; window.builds = []; Worker.prototype.postMessage = function (m, ...more) {
+    if (m?.url) { window.builds.push(m); this.addEventListener('message', e => { if (e.data.uses) window.uses = e.data.uses; }); }
+    return post.call(this, m, ...more); }; };
   const c = await rider(b, 'Foto', { ftp: 250 }, { before: ctx => ctx.addInitScript(keep),
     set: { view: 'street', detail3d: 0, scale3d: 0.25, solo: { plan: { mode: 'ride', route: 'zevenheuvelen', even: false, bots: 0 }, road: null, v: 2 } } });
   all.push(c);
@@ -203,16 +206,20 @@ try {
     // It asks for the picture of its sky, of the ride's time of day and weather: there where make skies made them.
     const sky = await c.page.evaluate(() => window.builds.at(-1).sky), there = existsSync(join('web', skyPicture(sky)));
     await until('the picture of its sky', async () => pictures.includes(`/${skyPicture(sky)} ${there ? 200 : 404}`));
-    // And those of its materials, every one: there where make textures made them. They are asked for once all is
-    // painted (pictures.js), which without a GPU takes a while (the less at the low detail, in few pixels).
-    const asks = MATERIALS.map(m => `/${materialPicture(m)} ${existsSync(join('web', materialPicture(m))) ? 200 : 404}`);
-    await until('the pictures of its materials', async () => asks.every(a => pictures.includes(a)), 120000);
+    // And those of its materials, of all that this world has: there where make textures made them. They are asked for once
+    // they are painted (pictures.js), which without a GPU takes a while (the less at the low detail, in few pixels).
+    const uses = await c.page.evaluate(() => window.uses), leaves = new Set(), ask = list => list.map(p => `/${p} ${existsSync(join('web', p)) ? 200 : 404}`);
+    const has = m => uses.mats.includes(m.at || MATERIALS.indexOf(m) + 1), all = [...MATERIALS, ...FRONTS];
+    assert.ok(all.some(has) && !all.every(has), `some it has, some not: ${uses.mats}`);
+    await until('the pictures of its materials', async () => ask(MATERIALS.filter(has).map(materialPicture)).every(a => pictures.includes(a)), 120000);
     // And those of its trees and plants: there where make plants made them.
-    const sheets = SHEETS.map(s => `/${sheetPicture(s)} ${existsSync(join('web', sheetPicture(s))) ? 200 : 404}`);
-    await until('the pictures of its trees and plants', async () => sheets.every(a => pictures.includes(a)));
+    for (const kind of uses.trees) for (const level of [0, 1]) layersOf(model(kind, level, 0, uses.bare.includes(kind)), leaves);
+    await until('the pictures of its trees and plants', async () => ask([...leaves].map(i => sheetPicture(SHEETS[i]))).every(a => pictures.includes(a)), 60000);
     // And of what its riders, signs and houses are made of: there where make textures made them.
-    const made = [...KIT, ...SURFACES, ...FRONTS].map(materialPicture).map(p => `/${p} ${existsSync(join('web', p)) ? 200 : 404}`);
-    await until('the pictures of its riders, signs and houses', async () => made.every(a => pictures.includes(a)));
+    await until('the pictures of its riders, signs and houses', async () => ask([...KIT, ...SURFACES, ...FRONTS.filter(has)].map(materialPicture)).every(a => pictures.includes(a)));
+    // None of what it has not (a sign's wood or iron may be a roof's too).
+    const others = [...all.filter(m => !has(m) && !SURFACES.some(s => s.name === m.name)).map(materialPicture), ...SHEETS.filter((_, i) => !leaves.has(i)).map(sheetPicture)];
+    assert.deepEqual(others.filter(p => pictures.some(a => a.startsWith(`/${p} `))), [], 'nor any it has not');
   }
   console.log('ok  street view with a Mapillary token of one’s own, where the server has none; photos where there are some, the 3D world beyond, with its lines across the road and the pictures of its sky, materials, trees, plants, riders, signs and houses');
   // The 3D world's shaders grade as sky.js's graded() does (shaders/scene.js's GRADED), with each grade: the world's

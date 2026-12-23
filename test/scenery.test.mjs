@@ -12,6 +12,7 @@ import { bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/rider3d.js';
 import { SURFACES } from '../web/js/view/signs3d.js';
+import { layersOf, model } from '../web/js/view/trees3d.js';
 import { FIT, STUFF } from '../web/js/engine/fittings.js';
 import { bendsAt } from '../web/js/engine/world/line.js';
 import { FRONTS, FRONT_AT } from '../web/js/engine/things.js';
@@ -518,6 +519,32 @@ test('the build tells each of its stages as it begins, in order; their shares ma
   S.build(w.world, w.route, { detail: 0, step: k => told.push(k) });
   assert.deepEqual(told, S.STAGES.map(([k]) => k));
   near(S.STAGES.reduce((t, [, share]) => t + share, 0), 1, 1e-9, 'the shares');
+});
+
+// The app paints only the pictures of what the build says there is
+// (view/pictures.js): all that is in the world it hands over, nothing that is
+// not, and most of it well before the end, so that nobody waits for it.
+test('the build tells what its world has that a picture is made of', need('posbank'), () => {
+  const { world, route } = load('posbank'), told = {};
+  for (const season of ['summer', 'winter']) {
+    const w = S.build(world, route, { detail: 0, sky: { season, lat: world.lat0 }, step: (k, uses) => { told[k] = uses; } }), there = new Set();
+    for (let i = 0; i < w.mat.length; i += 4) for (let k = 0; k < (w.mat[i + 3] < 3 ? 3 : 1); k++) if (w.mat[i + k]) there.add(w.mat[i + k]);
+    assert.deepEqual(w.uses.mats, [...there].sort((a, b) => a - b));
+    assert.deepEqual(w.uses.trees, Object.keys(w.trees).filter(k => w.trees[k].length));
+    assert.equal(w.uses.bare.length > 0, season === 'winter');
+    assert.ok(told.road.mats.length > 5 && told.things.mats.every(m => w.uses.mats.includes(m)) && !told.water.mats.length);
+    assert.deepEqual(told.signs.trees, w.uses.trees, 'its trees, before the meshes are packed');
+  }
+});
+
+// The pictures a model's corners have are those of its leaves and its bark;
+// a tree that is bare has twigs for leaves.
+test('a tree has the pictures of its leaves and its bark', () => {
+  const of = (kind, bare) => { const s = new Set(); for (const level of [0, 1]) layersOf(model(kind, level, 1, bare), s); return [...s].map(i => S.SHEETS[i].name).sort(); };
+  assert.deepEqual(of('birch', false), ['birch', 'birch-bark']);
+  assert.deepEqual(of('birch', true), ['birch-bark', 'twigs']);
+  assert.deepEqual(of('oak', false), ['bark', 'broad']);
+  assert.deepEqual(of('pine', false), ['pine', 'pine-bark']);
 });
 
 // On every road: who rides on, on whatever side of the middle, is drawn as far

@@ -26,7 +26,7 @@ import { sizeTiles, mixColours, drawGround, drawFarGround } from './world/ground
 import { layWater, settleTowns, shapeLand } from './world/heights.js';
 import { joinParts, planStreets, drawHouses } from './world/houses.js';
 import { fillLife } from './world/life.js';
-import { packWorld } from './world/pack.js';
+import { packWorld, usesOf } from './world/pack.js';
 import { drawOvers, liftBridges } from './world/over.js';
 import { drawRails } from './world/rails.js';
 import { drawRoofs } from './world/roofs.js';
@@ -71,8 +71,8 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
     world.own.forEach((x, k) => { if (o + k < route.n) own[o + k] = x; });
     world = { ...world, own };
   }
-  // How far it is: step(stage) as each of STAGES begins.
-  const phase = stage => step?.(stage);
+  // How far it is: step(stage, usesOf()) as each of STAGES begins.
+  const phase = stage => step?.(stage, usesOf(W));
   // How its region looks and its country marks its roads (looks.js).
   const style = world.style || 'nl', S = region(style, world.land), C = country(world.land), hill = S.hill;
   const season = sky?.season || 'summer', lat = sky?.lat ?? world.lat0, now = seasonColours(season, lat, hill, S), snowy = snowLine(season, lat);

@@ -15,9 +15,10 @@
 import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at, place } from '../engine/route.js';
-import { BACK, EX, Ground, KINDS, PLANTS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
+import { BACK, EX, Ground, KINDS, MATERIALS, PLANTS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
   acrossAt, liftOf, pathAt, riseAt, placer, room } from '../engine/seen.js';
 import { FITS } from '../engine/fittings.js';
+import { FRONT_AT } from '../engine/things.js';
 import { wordsOf } from '../engine/looks.js';
 import { Pace, ladder } from '../engine/pace.js';
 import { heat } from '../where.js';
@@ -162,6 +163,7 @@ export class World3D {
     worker.onmessage = e => {
       if (this.job !== job) return;
       if (e.data.progress?.at > 0) this.begin(); // there is a world
+      if (e.data.uses) this.#need(e.data.uses).catch(() => {}); // #take waits for it, and says so
       if (e.data.progress) { this.progress = { ...e.data.progress, t: performance.now() }; return; }
       worker.terminate();
       if (e.data.error) { this.failed = e.data.error; return; }
@@ -221,6 +223,7 @@ export class World3D {
   async #take(job, m) {
     const k = job.i, part = { buffers: [], arrays: [] };
     this.begin();
+    await this.#need(m.uses);
     if (!(await (this.set ||= this.#setup(m)))) return;
     for (const step of this.#steps(m, part)) {
       step();
@@ -228,6 +231,9 @@ export class World3D {
       await pause();
       if (this.job !== job) { this.#free(part); return; }
     }
+    // One that comes later shows with all its pictures, as those before it do.
+    if (this.since) await this.made.painted;
+    if (this.job !== job) { this.#free(part); return; }
     // All pieces in one frame: the route's first point (docs/world3d.md, "A world in pieces").
     if (!this.place) {
       this.place = placer(this.route, m.lat0, m.lon0);
@@ -263,6 +269,15 @@ export class World3D {
     for (const g of signs) if (g.map) gl.deleteTexture(g.map);
   }
 
+  // What a piece has, as far as it is known (engine/world/pack.js's usesOf): the pictures of its materials, its trees' models and
+  // the pictures of their leaves and barks, those there are not yet.
+  async #need({ mats, trees, bare }) {
+    this.made.want('ground', mats.filter(m => m <= MATERIALS.length).map(m => m - 1));
+    this.made.want('fronts', mats.filter(m => m >= FRONT_AT).map(m => m - FRONT_AT));
+    await this.forest.grow(trees, bare);
+    this.made.want('sheets', this.forest.sheets);
+  }
+
   // What every piece draws with is begun while the first is built, so that it
   // is there when that is: the pictures of what the world is made of
   // (pictures.js), painted from now on, and the programs, side by side
@@ -271,9 +286,10 @@ export class World3D {
     if (this.made) return;
     const { gl } = this;
     if (this.textures) this.surfaces = weathered();
-    this.made = new Pictures(gl, { textures: this.textures, most: this.detail ? 512 : 256, come: () => {
+    this.made = new Pictures(gl, { textures: this.textures, most: this.detail ? 512 : 256, come: kind => {
       this.drawn = null;
-      this.forest?.come();
+      if (kind !== 'sheets') return;
+      this.forest.come();
       // The shadows of the crowns again, now with their leaves.
       this.shadows?.layers.forEach(l => { l.key = null; });
     } });
@@ -351,7 +367,6 @@ export class World3D {
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     // Those a model made, as they come (make views waits for them).
     this.pictures = Promise.all([this.letters.come, this.fittings.come, this.light.ask(), this.made.all, ...(this.textures ? [this.#surfaces()] : [])]);
-    await this.forest.grow(new Set(m.bare));
     gl.bindVertexArray(null);
     this.timer = gl.getExtension('EXT_disjoint_timer_query_webgl2');
     this.queries = [];
@@ -490,13 +505,13 @@ export class World3D {
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     const { plain, light } = this;
-    light.write(this.time, this.made.has('wide'));
+    light.write(this.time, !!this.made.maps.wide);
     for (const k of [...KINDS, 'deco', 'trees', ...TREES, ...PLANTS, 'riders', 'life', 'fittings']) this.frame[k] = 0;
     const f = new Frame(this, view, W, H, riders);
     const rides = riders.map(({ at: [x, y], r, off }) => ({ x, y, d: place(this.route, Math.max(0, r.d)).x, off }));
     this.actors.frame(cam, { clock: this.clock, time: this.time, riders: rides, detail: this.fewer ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,
       rains: light.L.rain > 0.3 });
-    this.forest.frame(cam, Math.atan2(w, 2 * view.F), this.made.has('sheets'));
+    this.forest.frame(cam, Math.atan2(w, 2 * view.F), this.made.at.sheets);
     for (const pass of PASSES) pass(f);
     gl.bindVertexArray(null);
     if (timing) { gl.endQuery(this.timer.TIME_ELAPSED_EXT); this.queries.push(timing); }

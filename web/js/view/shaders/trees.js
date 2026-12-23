@@ -3,7 +3,7 @@
 // off a picture of each kind's, made of those same models (FAR_*, SHOT_*).
 import { EX, OVER } from '../../engine/seen.js';
 import { SUNLIT } from '../shadows.js';
-import { LAYER, SHEET } from '../trees3d.js';
+import { LAYER, LAYERS, SHEET } from '../trees3d.js';
 import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, TINT } from './scene.js';
 
 const BARK = 0.9; // m: a bark's picture is so high
@@ -95,25 +95,29 @@ void main() {
   vSunny = shaded(aAt.xy);
 }`;
 
+// The pictures of SHEETS, and the layer each has there; -1: none (pictures.js).
+const LEAVES = `uniform mediump sampler2DArray uLeaves;
+uniform float uSheetAt[${LAYERS}];`;
+
 // A card has the colours of its picture (SHEETS, tint), its tree's as that is
 // from the plain one; what the picture leaves open is open, alpha saying
 // how much of the pixel a leaf covers, the more of it kept the smaller it
-// is. Until the pictures have come (uSheets) a card is a round spot.
+// is. Until its picture has come a card is a round spot.
 const LEAFY = `
 in vec3 vCol;
 in float vTone;
 in vec2 vAt;
 flat in vec2 vOf;
-uniform mediump sampler2DArray uLeaves;
-uniform float uSheets;
+${LEAVES}
 ${SHEET}
 ${TINT}
 float chroma(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
 vec4 leafy() {
   vec3 plain = SHEET[int(vOf.x + 0.5)];
   vec4 to = toward(vCol, plain);
-  if (uSheets < 0.5) { float r = length(vAt - 0.5); return vec4(vCol, vOf.y < 0.5 ? 1.0 : smoothstep(0.5, 0.42, r)); }
-  vec4 t = texture(uLeaves, vec3(vAt, vOf.x));
+  float layer = uSheetAt[int(vOf.x + 0.5)];
+  if (layer < 0.0) { float r = length(vAt - 0.5); return vec4(vCol, vOf.y < 0.5 ? 1.0 : smoothstep(0.5, 0.42, r)); }
+  vec4 t = texture(uLeaves, vec3(vAt, layer));
   if (vOf.y < 0.5) return vec4(tint(t.rgb, to), 1.0);
   highp vec2 at = vAt * vec2(textureSize(uLeaves, 0).xy), x = dFdx(at), y = dFdy(at);
   float a = t.a * (1.0 + 0.25 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
@@ -177,9 +181,11 @@ precision mediump float;
 ${FLECK}
 in vec2 vAt;
 flat in vec2 vOf;
-uniform mediump sampler2DArray uLeaves;
-uniform float uSheets;
-void main() { if (vOf.y > 0.5 && (fleck(1.0) || (uSheets > 0.5 ? texture(uLeaves, vec3(vAt, vOf.x)).a < 0.5 : length(vAt - 0.5) > 0.45))) discard; }`;
+${LEAVES}
+void main() {
+  float layer = uSheetAt[int(vOf.x + 0.5)];
+  if (vOf.y > 0.5 && (fleck(1.0) || (layer >= 0.0 ? texture(uLeaves, vec3(vAt, layer)).a < 0.5 : length(vAt - 0.5) > 0.45))) discard;
+}`;
 
 // The picture of a kind, from one of VIEWS sides (uSide: towards who looks,
 // lying flat; uBox: how wide it is from its middle, and from where to where

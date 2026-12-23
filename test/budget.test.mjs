@@ -20,7 +20,7 @@ for (const [id, detail, season = 'summer'] of [['alpe', 0], ['mook', 0], ['alpe'
     const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
     const route = R.unpack(JSON.parse(readFileSync(new URL(`../web/roads/${id}.json`, import.meta.url), 'utf8')));
     const w = S.build(S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route, { detail, sky: { season, lat: route.lat[0] } }), place = S.placer(route, w.lat0, w.lon0);
-    const models = Object.fromEntries([...S.TREES, ...S.PLANTS].map(kind => [kind, [0, 1].map(level => model(kind, level, detail, w.bare.includes(kind)).length / CORNER / 3)]));
+    const models = Object.fromEntries([...S.TREES, ...S.PLANTS].map(kind => [kind, [0, 1].map(level => model(kind, level, detail, w.uses.bare.includes(kind)).length / CORNER / 3)]));
     let most = [0], draws = 0;
     const each = [];
     for (let i = 0; i < 40; i++) {
