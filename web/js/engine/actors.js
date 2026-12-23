@@ -111,7 +111,7 @@ const ABROAD = ['NL', 'BE', 'FR', 'IT', 'ES', 'DE', 'CO'];
 
 const VERGE = 3;            // m at least from the road's edge to an animal
 const NEAR = 180;           // m from our road's middle: further off none is drawn
-const GENTLE = 0.35, STEEP = 0.7; // the steepest ground (m a m) the big ones stand on, and the others
+const GENTLE = 0.3, STEEP = 0.5; // the steepest ground (m a m) the big ones stand on, and the others
 const MEADOW = new Set(['meadow', 'grass', 'wet']), SHY = new Set(['deer', 'kangaroo', 'stork', 'heron']);
 
 // What herds.js asks of the land, and its fields near our road, [[a, b]].
@@ -153,7 +153,7 @@ function fieldsOf(land) {
 // than all it draws the lowest.
 export function grazing(land) {
   const { seed, region, at, z, free, near, ours } = land, out = [];
-  const steep = (x, y) => Math.max(Math.abs(z(x + 2, y) - z(x - 2, y)), Math.abs(z(x, y + 2) - z(x, y - 2))) / 4;
+  const steep = (x, y) => Math.hypot(z(x + 2, y) - z(x - 2, y), z(x, y + 2) - z(x, y - 2)) / 4;
   const add = (a, name) => {
     const by = near(a.x, a.y), { l, h } = ANIMALS[a.kind];
     if (by.d > NEAR || !ours(by.at) || by.d < land.half(by.at) + VERGE + l / 2) return false;
