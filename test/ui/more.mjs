@@ -42,10 +42,12 @@ try {
   assert.ok(await a.page.evaluate(async () => { await document.fonts.load('17px Overpass'); const g = document.createElement('canvas').getContext('2d'); g.font = '17px Overpass';
     return g.measureText('·').width; }) > 2);
   await a.page.getByRole('button', { name: /Samen rijden/ }).click();
+  // The first time only, and no more than a first ride needs: how one rides
+  // now, in plain words, gives a guess of the FTP that follows the weight; or
+  // one's own FTP. The rest is in the settings.
+  assert.deepEqual(await a.page.locator('dialog .field > b, dialog .field > span > b, dialog [role=radiogroup], dialog [role=switch]')
+    .evaluateAll(l => l.map(e => e.getAttribute('aria-label') || e.textContent)), ['Naam', 'Je renner', 'Gewicht', 'Hoe fiets je nu?', 'Hoe fiets je nu?']);
   await a.page.getByPlaceholder('Je naam').fill('Jaap');
-  // The first time only: how one rides now, in plain words, gives a guess of
-  // the FTP that follows the weight; or one's own FTP. The age guesses the
-  // heart; the FTP % level alone is off.
   const said = () => a.page.locator('dialog p.hint[aria-live]').innerText();
   const mine = () => a.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')));
   assert.match(await said(), / 175 W/, '2.4 W/kg of 75 kg, to 25 W');
@@ -55,26 +57,17 @@ try {
   assert.match(await said(), / 150 W/, 'lighter: less, but not in proportion');
   await a.page.getByRole('radio', { name: /^Getraind/ }).click();
   assert.match(await said(), / 200 W/);
-  // Not set: said in words, not a dash to read as a number.
-  const age = a.page.getByRole('button', { name: /^Leeftijd [^:]/ });
-  assert.equal(await age.getAttribute('aria-label'), 'Leeftijd niet ingevuld');
-  assert.equal(await age.locator('b').evaluate(e => getComputedStyle(e).textDecorationLine), 'none', 'no dotted line under it');
-  await a.page.getByRole('button', { name: 'Leeftijd: meer' }).click();
-  assert.notEqual(await age.locator('b').evaluate(e => getComputedStyle(e).textDecorationLine), 'none', 'a number to tap has it');
-  assert.match(await a.page.getByRole('button', { name: /^Maximale hartslag \d/ }).innerText(), /^180\s+geschat$/, '208 − 0.7 × 40');
-  // A group hears no guess finer than 25 W, and none of the age: they come
-  // from the weight and the age, and would give them back. The FTP is the
-  // one ridden by too, so that the watts on ERG tell no more; no maximum
-  // heart rate, nor a threshold of one.
+  // A group hears no guess finer than 25 W: it comes from the weight, and
+  // would give it back. The FTP is the one ridden by too, so that the watts
+  // on ERG tell no more.
   assert.deepEqual(await a.page.evaluate(async () => {
     const s = await import('/js/session.js');
     const p = s.profile();
     return [p.ftp, p.est, p.maxhr, p.lthr, s.myFtp(), s.myMaxHr()];
-  }), [200, true, 0, 0, 200, 180]);
+  }), [200, true, 0, 0, 200, 185]);
   // Under the weight, the weight: it stays here.
   const kg = a.page.locator('.field', { has: a.page.getByRole('button', { name: /^Gewicht \d/ }) });
   assert.equal(await kg.locator('small').first().innerText(), 'Blijft op je toestel: een groep hoort hem niet.');
-  assert.equal(await a.page.getByRole('switch', { name: /^FTP %-niveau/ }).getAttribute('aria-checked'), 'false');
   // A word explained where it stands, with a ?: the FTP; from there all the
   // words, each to tap, and not the list again from one of them.
   await a.page.getByRole('button', { name: 'Uitleg: FTP', exact: true }).click();
@@ -85,7 +78,7 @@ try {
   await explained.getByText(/alleen eerlijk als ieders FTP klopt/).waitFor();
   assert.equal(await explained.getByRole('button', { name: 'Meer woorden' }).count(), 0);
   for (let i = 0; i < 3; i++) await a.page.keyboard.press('Escape');
-  await a.page.getByRole('switch', { name: /^FTP %-niveau/ }).waitFor();
+  await a.page.getByText('Hoe fiets je nu?').waitFor();
   assert.equal(await a.page.locator('dialog[open]').count(), 1, 'back on the first questions');
   // No street photos asked for here: they are a choice of the picture, with the route.
   assert.equal(await a.page.getByRole('switch', { name: /^Straatfoto’s/ }).count(), 0);
@@ -96,7 +89,7 @@ try {
   assert.equal((await mine()).ftp, 0, 'not an FTP of one’s own');
   await a.page.getByRole('button', { name: 'FTP: meer' }).click();
   const m = await mine();
-  assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr], [61, 'fit', 205, 40, 0]);
+  assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr], [61, 'fit', 205, 0, 0]);
   await a.page.evaluate(() => localStorage.setItem('waaier.view', '"street"'));
   await a.page.getByRole('button', { name: 'Verder' }).click();
   const code = (await a.page.textContent('.code')).trim();
@@ -158,6 +151,15 @@ try {
   await v.page.getByRole('radio', { name: 'Wedstrijd' }).click();
   assert.match(await dial.innerText(), /^300 W\s+geschat$/, '3.9 W/kg of 75 kg, to 25 W');
   assert.equal(await v.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 0);
+  // The age, not set: said in words, not a dash to read as a number. It
+  // guesses the heart, and a group hears none of either, nor a threshold of them.
+  const age = v.page.getByRole('button', { name: /^Leeftijd [^:]/ });
+  assert.equal(await age.getAttribute('aria-label'), 'Leeftijd niet ingevuld');
+  assert.equal(await age.locator('b').evaluate(e => getComputedStyle(e).textDecorationLine), 'none', 'no dotted line under it');
+  await v.page.getByRole('button', { name: 'Leeftijd: meer' }).click();
+  assert.notEqual(await age.locator('b').evaluate(e => getComputedStyle(e).textDecorationLine), 'none', 'a number to tap has it');
+  assert.match(await v.page.getByRole('button', { name: /^Maximale hartslag \d/ }).innerText(), /^180\s+geschat$/, '208 − 0.7 × 40');
+  assert.deepEqual(await v.page.evaluate(async () => { const p = (await import('/js/session.js')).profile(); return [p.maxhr, p.lthr, 'age' in p]; }), [0, 0, false]);
   // The threshold heart rate says what it is, and its ? how to find it.
   await v.page.getByText(/^Je hartslag als je een uur zo hard rijdt als je kunt/).waitFor();
   await v.page.getByRole('button', { name: 'Uitleg: Drempelhartslag' }).click();

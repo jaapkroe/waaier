@@ -10,9 +10,7 @@ import { T, btn, choice, fill, h, note, sheet, toggle } from '../ui.js';
 import { worldOf } from '../view/choice3d.js';
 import { APP } from '../where.js';
 import { ask } from '../words.js';
-import { withWay } from './coach.js';
 import { appSheet, helpSheet, testflight } from './help.js';
-import { soloPlan } from './lobby.js';
 import { mayPhoto, viewField } from './picture.js';
 import { soundFields } from './sounds.js';
 import { wardrobe } from './wardrobe.js';
@@ -132,27 +130,20 @@ export function profileSheet(app, { first = false, then } = {}) {
       number('map', T('Beste minuut', 'Best minute'), 100, 1500, ' W',
       { step: 5, free: 1, show: v => (v ? [v + ' W'] : unset(v)), set: v => { changeMe({ map: Math.round(v) }); fit(); } }));
     const named = h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name);
-    // The first time only: how you ride now, in plain words, or your own FTP;
-    // the heart; and how the road should feel. It does not come back.
+    // The first time only what a first ride needs: a name, the rider, the
+    // weight, and how you ride now, in plain words, or your own FTP. It does
+    // not come back; the rest is in the settings.
     if (first) {
-      const alone = soloPlan();
       return [
         h('p', {}, T('Een paar vragen, zodat trainingen en je snelheid bij je passen. Alles kun je later veranderen bij Instellingen.',
           'A few questions, so that workouts and your speed suit you. You can change it all later in Settings.')),
-        named, closet.view(set), weight, age,
+        named, closet.view(set), weight,
         h('div', { class: 'field tall' }, h('b', {}, T('Hoe fiets je nu?', 'How do you ride now?')),
           choice(T('Hoe fiets je nu?', 'How do you ride now?'),
             [...LEVELS.map(([id]) => [id, ...LEVEL()[id]]), ['own', T('Ik weet mijn FTP', 'I know my FTP'),
             T('Uit een test of een andere app', 'From a test or another app')]], own ? 'own' : me.level,
             v => { own = v === 'own'; if (own) draw(); else set({ level: v, ftp: 0 }); }),
           own ? ftp : guess),
-        maxhr,
-        h('h3', {}, T('Op de fiets', 'On the bike')),
-        steep,
-        toggle(T('FTP %-niveau als je alleen rijdt', 'FTP % level when you ride alone'),
-          T('Aan: je snelheid volgt hoe hard je rijdt voor je eigen FTP. Uit: je gewicht telt, zoals buiten.',
-            'On: your speed follows how hard you ride for your own FTP. Off: your weight counts, as outside.'),
-          alone.plan.even, v => { store.set('solo', { ...alone, plan: withWay(alone.plan, v ? 'even' : 'off') }); draw(); }, ask('even')),
         btn(T('Verder', 'Continue'), () => {
           if (!me.name) {
             name.focus();
