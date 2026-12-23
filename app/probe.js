@@ -1,9 +1,9 @@
 // The probe of the apps (docs/apps.md): run in the page as the app shows it,
 // on GitHub's simulator (ios/UITests) and emulator (android/probe.mjs). What
 // the shell added is there and answers; then a ride alone with the demo
-// trainer, in a 3D world built by the app itself; and in an app with a
-// server, a group on it. What came of it is the text of #probe: "probe: ok"
-// or "probe: failed", and what was found.
+// trainer, in a 3D world built by the app itself, or on the drawn road where
+// probeSet says so; and in an app with a server, a group on it. What came of
+// it is the text of #probe: "probe: ok" or "probe: failed", and what was found.
 (async () => {
   const line = document.createElement('p');
   line.id = 'probe';
@@ -55,22 +55,25 @@
     await press('the start', /^Start$/, await until('the sheet', () => document.querySelector('dialog[open]')));
     const t0 = performance.now();
     await until('the ride', () => app.session);
-    const c = await until('the 3D world', () => {
-      if (found.said) throw new Error('no 3D world');
-      const w = document.querySelector('canvas.world3d');
-      return w && !w.hidden && w;
-    }, 240000);
-    found.built = Math.round(performance.now() - t0);
-    const gl = c.getContext('webgl2'), x = gl.getExtension('WEBGL_debug_renderer_info');
-    found.gpu = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
-    let n = 0;
+    let world = null, gl = null, n = 0;
+    if (store.get('world3d') !== false) {
+      world = await until('the 3D world', () => {
+        if (found.said) throw new Error('no 3D world');
+        const w = document.querySelector('canvas.world3d');
+        return w && !w.hidden && w;
+      }, 240000);
+      found.built = Math.round(performance.now() - t0);
+      gl = world.getContext('webgl2');
+      const x = gl.getExtension('WEBGL_debug_renderer_info');
+      found.gpu = String(gl.getParameter(x ? x.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+    }
     const d0 = app.session.ride.d, t1 = performance.now(), count = () => { n++; requestAnimationFrame(count); };
     count();
     await until('50 m ridden', () => app.session.ride.d - d0 > 50, 120000);
     found.fps = Math.round((n * 1000) / (performance.now() - t1));
     found.size = `${innerWidth}x${innerHeight}@${devicePixelRatio}`;
     found.edges = ['l', 't', 'r', 'b'].map(k => getComputedStyle(document.documentElement).getPropertyValue('--' + k)).join(' ');
-    if (c.hidden || !c.isConnected || gl.isContextLost()) throw new Error('the 3D world went away');
+    if (world && (world.hidden || !world.isConnected || gl.isContextLost())) throw new Error('the 3D world went away');
     say('ok ' + JSON.stringify(found));
   } catch (e) {
     say(`failed: ${e.message} ${JSON.stringify(found)}`);

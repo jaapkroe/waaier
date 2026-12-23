@@ -35,13 +35,8 @@ jobs:
     needs: worlds
     # App Store Connect takes only builds made with the newest iOS SDK, of
     # Xcode 27. GitHub has few machines with that, and gives up on a run that
-    # finds none: what is not for TestFlight runs on the common ones, of which
-    # the older has the iOS before this one.
-    strategy:
-      fail-fast: false
-      matrix:
-        mac: ${{ fromJSON((inputs.testflight || startsWith(github.ref, 'refs/tags/ios-v')) && '["xcode-27"]' || '["macos-26", "macos-15"]') }}
-    runs-on: ${{ matrix.mac }}
+    # finds none: what is not for TestFlight runs on the common one.
+    runs-on: ${{ (inputs.testflight || startsWith(github.ref, 'refs/tags/ios-v')) && 'xcode-27' || 'macos-26' }}
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
@@ -90,50 +85,35 @@ jobs:
           if not udid:
               sys.exit("::error::no iPhone simulator for iOS %s among %s" % (os.environ["SDK"], ", ".join(d)))
           print(udid)')
-          # Booted here, to keep what WebKit says of the page and its GPU process.
-          echo "udid=$udid" >> "$GITHUB_ENV"
-          xcrun simctl boot "$udid" && xcrun simctl bootstatus "$udid" -b | tail -1
-          xcrun simctl spawn "$udid" log stream --style compact --predicate \
-            'process CONTAINS "WebKit" OR subsystem == "com.apple.WebKit" OR eventMessage CONTAINS "WebKit.GPU"' > webkit.log 2>&1 &
           set -o pipefail
           xcodebuild test -project ios/Waaier.xcodeproj -scheme Waaier \
             -resultBundlePath probe.xcresult \
             -destination "id=$udid" CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | tail -40 || {
             grep -E 'error:|failed|XCTAssert|Fatal' test.log | head -20 | sed 's/^/::error::/'; exit 1; }
           grep -m1 'probe: ok' test.log | sed 's/^/::notice::/' || true
-      - name: What the probe saw
-        if: always()
-        run: |
-          xcrun xcresulttool export attachments --path probe.xcresult --output-path shots || true
-          grep -E 'gpuProcessExited|didBecomeUnresponsive|jetsam' webkit.log | cut -c1-300 | head -20 || true
-          python3 - ~/Library/Logs/DiagnosticReports/*.ips <<'EOF' || true
-          import json, sys
-          for f in sys.argv[1:]:
-              if not any(n in f for n in ("SimMetalHost", "WebKit", "Waaier")): continue
-              d = json.loads(open(f).read().split("\n", 1)[1])
-              t = d.get("threads", [{}])[d.get("faultingThread", 0)]
-              at = [d["usedImages"][x["imageIndex"]].get("name", "?") + " " + x.get("symbol", hex(x["imageOffset"])) for x in t.get("frames", [])[:24]]
-              print("CRASH", f.split("/")[-1], json.dumps({k: d.get(k) for k in ("captureTime", "exception", "termination", "asi")}), *at, sep="\n    ")
-          EOF
-          for f in shots/*.png; do sips -Z 480 -s format jpeg -s formatOptions 50 "$f" --out s.jpg >/dev/null && echo "SHOT $f $(base64 < s.jpg | tr -d '\n')"; done || true
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: ios-probe-${{ matrix.mac }}
-          path: |
-            shots
-            server.log
-            webkit.log
-          retention-days: 7
-      # In a simulator WebKit draws through a process of the simulator's own, on
-      # the Mac itself with the Mac's GPU, as on an iPhone with the phone's.
+      # The simulator cannot draw it here (ProbeTests.swift); the Mac's own WebKit
+      # draws with Metal as an iPhone's does, on the Mac's GPU.
       - name: The 3D world in the Mac's own WebKit
         if: ${{ !cancelled() }}
         timeout-minutes: 12
         run: |
           npm i --no-save playwright && npx playwright install webkit
           WAAIER_UI_BROWSER=webkit node test/ui/app.mjs shots
-          sips -Z 480 -s format jpeg -s formatOptions 50 shots/ride.png --out s.jpg >/dev/null && echo "SHOT $(base64 < s.jpg | tr -d '\n')"
+      # The pictures small, as text in the log too (a JPEG in base64).
+      - name: What the probes saw
+        if: always()
+        run: |
+          xcrun xcresulttool export attachments --path probe.xcresult --output-path shots-app || true
+          for f in shots-app/*.png shots/*.png; do sips -Z 480 -s format jpeg -s formatOptions 50 "$f" --out s.jpg >/dev/null && echo "SHOT $f $(base64 < s.jpg | tr -d '\n')"; done || true
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: ios-probe
+          path: |
+            shots
+            shots-app
+            server.log
+          retention-days: 7
       # Also when the probe failed: whether the app is whole is another question.
       - name: Archive for a device, unsigned
         if: ${{ !cancelled() }}

@@ -96,8 +96,10 @@ your team under *Signing*, and run it on your phone. For a server on that Mac,
 `web/`, and by hand. It puts the web app in the app, with the worlds
 (`worlds.yml` bakes those once and keeps them in the cache), rides in it on a
 simulator (`app/probe.js`: the bridge answers, a ride alone with the demo
-trainer in a 3D world, a group on the runner's own server, the rides of the
-app before), and archives it for a device. With *testflight* ticked, or on a
+trainer on the drawn road, a group on the runner's own server, the rides of
+the app before), rides the 3D world in the Mac's own WebKit, as the simulator
+of a virtual Mac cannot draw it, and archives the app for a device. How the 3D
+world runs on an iPhone, only an iPhone shows. With *testflight* ticked, or on a
 tag `ios-v*`, it makes that archive with the server's address, signs it with
 the team's cloud-managed certificate and uploads it.
 
