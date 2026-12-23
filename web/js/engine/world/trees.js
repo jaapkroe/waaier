@@ -26,7 +26,7 @@ const ROW = 260;    // m: so long is a stretch of a road with a row of trees
 // The trees, the bushes and the vines.
 export function plantTrees(W) {
   const {
-    world, detail, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse,
+    world, detail, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse, onYard,
     decks, offWays, stood, beside,
   } = W;
   phase('trees');
@@ -64,7 +64,7 @@ export function plantTrees(W) {
     }
     if (!offWays(size * wide, decks)(x, y)) return false;
     if (dRoad < 30 && Math.hypot(G.at(x + 3, y) - G.at(x - 3, y), G.at(x, y + 3) - G.at(x, y - 3)) > 6.5) return false;
-    if (dRoad < 500 && inHouse(x, y, low ? 0.5 : 1.5)) return false;
+    if (dRoad < 500 && (inHouse(x, y, low ? 0.5 : 1.5) || onYard(x, y))) return false;
     // Nor on the very edge of water, but willows and bushes.
     if (!low && kind !== 'willow' && dRoad < 160 && SHORE.some(([a, b]) => WATERS.includes(cls.nearest(x + a, y + b)))) return false;
     if (!offWays(low ? size * wide : 0.6)(x, y)) return false;
@@ -198,7 +198,7 @@ export function plantTrees(W) {
 // The plants along our road.
 export function growPlants(W) {
   const {
-    detail, ours, mine, S, now, own, snowAt, cls, road, deck, G, blockAt, grow, colour, twice, onRoad, mouth, across, bankOf, beside, inHouse, offRoad, offWays, inTown,
+    detail, ours, mine, S, now, own, snowAt, cls, road, deck, G, blockAt, grow, colour, twice, onRoad, mouth, across, bankOf, beside, inHouse, onYard, offRoad, offWays, inTown,
   } = W;
   let plantCount = 0;
   if (detail > 0) {
@@ -237,7 +237,7 @@ export function growPlants(W) {
     const clear = offWays(0.3), clearOfRoad = offRoad(0.08);
     // One of a kind at (x, y), size m high. seed: its own.
     const put = (kind, x, y, size, turn, seed) => {
-      if (!mine(x, y) || !clear(x, y) || !clearOfRoad(x, y) || inHouse(x, y, 0.3) || WATERS.includes(cls.nearest(x, y))) return;
+      if (!mine(x, y) || !clear(x, y) || !clearOfRoad(x, y) || inHouse(x, y, 0.3) || onYard(x, y) || WATERS.includes(cls.nearest(x, y))) return;
       const z = G.at(x, y);
       if (Math.abs(G.at(x + 1, y) - G.at(x - 1, y)) + Math.abs(G.at(x, y + 1) - G.at(x, y - 1)) > 2.2 || snowAt(z) > 0.3) return;
       const green = [0, 0, 0];

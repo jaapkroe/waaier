@@ -80,8 +80,9 @@ export const BASE = {
   // walls ('brick', or their colour); fences. church: its walls ('brick' or
   // a colour), its roof, the share of towers with a tall spire (else a saddle
   // roof), the share of spires of copper; null: no churches.
-  // garden: what stands round the one before a house, one of these: [hedge, wall, a fence of one of STUFFS or white pickets, how high, m], or null: open.
-  garden: [['hedge', 1], ['wall', 0.8], ['planks', 1], null], brickFarms: false, solar: 0, wall: '#b9b3a7', fence: '#4d5a52',
+  // garden: what stands round the one before a house, one of these: [hedge, wall, a fence of one of STUFFS or white pickets, how high, m], or null: open. yards:
+  // whether in town the ground before the others is paved up to the street (earth, where not).
+  garden: [['hedge', 1], ['wall', 0.8], ['planks', 1], null], yards: true, brickFarms: false, solar: 0, wall: '#b9b3a7', fence: '#4d5a52',
     church: { wall: 'brick', roof: '#4f5560', spire: 0.65, copper: 0.3 },
   // bare: what its bare land is of, where the map has nothing growing: rock, or sand.
   bare: 'rock',
@@ -359,7 +360,7 @@ export const REGIONS = {
   // Kigali: rows of low shops and houses of one floor under hipped iron
   // roofs far out (#7 #2 #4), a few blocks of four or five (#0 #8); red earth
   // (#7 #4); casuarina and gum trees (#9 #6 #3).
-  rwanda: { garden: [['hedge', 1.3], ['wall', 1.4], ['hedge', 1], null],
+  rwanda: { garden: [['hedge', 1.3], ['wall', 1.4], ['hedge', 1], null], yards: false,
     cut: { wall: 0.3, rock: 0 }, soil: '#a5623f',
     row: [5, 7.5], trim: ['#6b5a4a', '#8f8a80'], under: '#6b5a4a', gutter: null, thick: 0.1, barge: 0.5, parapet: 0.35, plinth: ['#55534f', '#4b4a4a', '#6a4a3a'],
     foot: 0.75, footOf: 'stone',

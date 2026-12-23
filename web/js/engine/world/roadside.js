@@ -3,12 +3,11 @@
 // the shoulder, or a kerb and a pavement in town; what holds the land
 // (faces.js), and the land to where the rest of it goes on (small.js).
 import { faces } from './faces.js';
-import { GROUND, MAT, ROCK, WATER, WATER_MAT } from './land.js';
+import { GROUND, MAT, ROCK, SLABS, SNOWY, WATER, WATER_MAT } from './land.js';
 import { EX, ROAD_STEP } from './levels.js';
 import { blend, hex } from './maths.js';
 import { EDGE, FOOT, LAST, LIP, SHOULDER, TOP } from './sides.js';
 
-const SNOW = [236, 240, 243];
 // The points that are drawn, all of them, and at the low detail these (kerbed: those of a side with a kerb).
 const ALL = [...Array(LAST + 1).keys()], FEW = [EDGE, SHOULDER, FOOT, TOP, LAST - 1, LAST], FEW_KERBED = [EDGE, SHOULDER, TOP, TOP + 1, TOP + 2, LAST - 1, LAST];
 const STRIPE = 1; // m
@@ -20,9 +19,9 @@ const TALL = 0.9; // m: a face lower than this is a slope of the ground
 // kerbed(o): whether a side has a kerb.
 export function roadside(W) {
   const { road, beside, small, colour, hill, verge, own, snowAt, meshOf, grow, detail, S, C } = W;
-  const KERBS = (C.kerb || ['#aba79c']).map(hex), SLABS = hex('#8d867d'), GRIT = blend(verge, hex('#7f7565'), 0.6);
+  const KERBS = (C.kerb || ['#aba79c']).map(hex), PAVED = hex(SLABS), GRIT = blend(verge, hex('#7f7565'), 0.6);
   const kerbOf = p => KERBS[Math.floor(p.d / ROAD_STEP) % KERBS.length];
-  const snowed = (c, z) => { const k = snowAt(z) * 0.85; return k ? blend(c, SNOW, k) : c; };
+  const snowed = (c, z) => { const k = snowAt(z) * 0.85; return k ? blend(c, SNOWY, k) : c; };
   const kerbed = o => !!o && o.town && !o.open;
   // A side with the places of its points (X, Y), by the sample p it is at: m
   // from the asphalt's edge as that wanders.
@@ -54,7 +53,7 @@ export function roadside(W) {
   const look = (o, p, j, inside, town) => {
     const x = o.X[j], y = o.Y[j], z = o.Z[j];
     if (j === EDGE) return town && !inside ? [kerbOf(p), 0, 0.62] : [hex(p.q.colour), MAT[p.q.mat], o.open ? 1 : 0.86];
-    if (town && j <= TOP) return j < FOOT || (j === FOOT && inside) ? [snowed(kerbOf(p), z), 0, 1] : [snowed(SLABS, z), MAT.slabs, 1];
+    if (town && j <= TOP) return j < FOOT || (j === FOOT && inside) ? [snowed(kerbOf(p), z), 0, 1] : [snowed(PAVED, z), MAT.slabs, 1];
     if (j === LIP) return [snowed(GRIT, z), MAT.dirt, 0.8];
     if (j === SHOULDER) return [snowed(verge, z), MAT.verge, 1];
     if (o.ditch > 0 && j === TOP + 1) return [GROUND[WATER][0], WATER_MAT, 0.8];

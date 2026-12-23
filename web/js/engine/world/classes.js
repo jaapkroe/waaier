@@ -1,5 +1,5 @@
 // How a road of the map's class and surface looks and rides.
-import { LOOSE, SEA, WATER } from './land.js';
+import { LOOSE, SEA, SLABS, WATER } from './land.js';
 import { placer } from './line.js';
 
 // What the map calls paving stones, in a colour of the region S.
@@ -73,9 +73,9 @@ export function steady(own) {
 export function sideOf([k, surf], S) {
   const hill = S.hill;
   const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass|sand/.test(surf);
-  if (k === 'footway' || k === 'pedestrian' || k === 'steps' || k === 'sidewalk') return { w: 1.6, colour: '#cbc5b9', mat: 'slabs' };
+  if (k === 'footway' || k === 'pedestrian' || k === 'steps' || k === 'sidewalk') return { w: 1.6, colour: SLABS, mat: 'slabs' };
   const soft = hill || loose || !surf;
-  if (k === 'path' || k === 'bridleway') return { w: hill ? 1 : 1.4, colour: hill ? '#aaa684' : soft ? '#c8b48d' : '#cbc5b9', mat: soft ? 'dirt' : 'slabs' };
+  if (k === 'path' || k === 'bridleway') return { w: hill ? 1 : 1.4, colour: hill ? '#aaa684' : soft ? '#c8b48d' : SLABS, mat: soft ? 'dirt' : 'slabs' };
   if (k === 'track') return { w: 2.6, colour: hill ? '#aaa684' : soft ? '#bba57f' : '#8b8e93', mat: soft ? 'dirt' : 'asphalt' };
   return roadOf([k], S, SURFACES.includes(surf) ? surf : '');
 }

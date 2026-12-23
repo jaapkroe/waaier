@@ -35,6 +35,7 @@ const REGION = {
   front: (v, R) => madeOf(v, R.walls, false), roofing: (v, R) => madeOf(v, R.roofs, true),
   uppers: share, row: v => v === null || (v[0] > 3 && v[1] >= v[0] && v[1] < 15), alike: v => typeof v === 'boolean',
   barge: v => v >= 0 && v <= 1.2, thick: v => v > 0 && v < 0.5, trim: colours, under: v => v === null || colour(v), gutter: v => v === null || colours(v),
+  yards: v => typeof v === 'boolean',
   garden: l => l.length > 1 && l.every(g => g === null || (['hedge', 'wall', 'pickets', 'planks', 'slats', 'rails'].includes(g[0]) && g[1] > 0.4 && g[1] < 2)),
   parapet: v => v >= 0 && v < 1.2, cornice: v => typeof v === 'boolean', plinth: colours, foot: v => v >= 0.2 && v <= 1.2,
   footOf: v => v === null || FRONTS.some(f => f.name === v && !f.roof), bay: v => v > 2 && v < 5, window: ([w, h]) => w > 0.6 && w < 2 && h > 0.8 && h < 1.9,

@@ -5,6 +5,7 @@
 // triangles (things.js's Pen) and, of what there is much of, fittings
 // (fittings.js). No DOM. docs/world3d.md, "Houses".
 import { FRONTS, area, colourOf, earcut, hash, hex, lookOf, made, parasol, pick } from './things.js';
+import { blend } from './world/maths.js';
 
 const BRICK = ['#8f5a49', '#9a5b48', '#7f4b3d', '#a3654f'].map(hex);
 const SLATE = hex('#4a4f57'), THATCH = hex('#8b7a55'), METAL = hex('#7d8790'), ZINC = hex('#8f969a'), DARK = hex('#3b3f44'), WOOD = hex('#7a5a3c'), WHITE = hex('#eae7de');
@@ -188,6 +189,9 @@ export function house(ctx, h) {
     if (shop && isFront) return shopFront(D, s, use || (hash(seed * 41) < 0.25 ? 'cafe' : 'shop'));
     home(D, s, isFront ? 'front' : facing[i] < -0.7 || (shape !== 'gabled' && facing[i] < 0.3) ? 'back' : 'side', i);
   });
+  // In a town the ground before it paved, unless there is a garden.
+  if (h.near < ctx.fine && h.town && R.yards && ctx.yard && (!blind || garage) && !farm && facing[front] > 0.9 && !D.fenced && !sides[front].party) ctx.yard((s, o) =>
+    sides[front].at(s, o, 0).slice(0, 2), sides[front].w);
   // On the roof: chimneys, dormers, windows in it, solar panels; up the gables a window.
   if (lies && !blind && !farm && !wet) onRoof(D, lies, big, flats);
 }
@@ -400,20 +404,35 @@ function onRoof(D, lies, big, flats) {
 // How far from another street or its own fence a thing may stand out of side s: whether o m out at s m along is free.
 const roomy = (D, side, o) => side.n[0] * (D.street?.[0] || 0) + side.n[1] * (D.street?.[1] || 0) < 0.3 || D.gap > o + 0.5;
 
-// Steps up to a door whose sill lies up m over the ground before it.
+// Steps up to a door whose sill lies up m over the ground before it: straight out, or, where that is high or the street near, along the
+// wall down from a landing. Laid in courses, each as long as all the steps over it.
 function steps(D, side, s, w, z) {
-  const [gx, gy] = side.at(s, 0.5, 0), up = z - D.rise(gx, gy), n = Math.min(9, Math.round(up / 0.17));
+  const { F, look, kin, rise } = D, ground = (m, o) => rise(...side.at(m, o, 0).slice(0, 2)), up = z - ground(s, 0.5), n = Math.max(1, Math.round(up / 0.17));
   if (up < 0.1) return;
-  const c = pick(D.look.plinth || [CONCRETE], D.kin * 5.1).map(v => v * 1.12), deep = roomy(D, side, 0.3 * n + 0.6) ? 0.29 : 0.2;
-  for (let k = 0; k < n; k++) {
-    const h = z - 0.17 * k - (z - up - 0.1), [x, y] = side.at(s, 0.35 + deep * k - (k ? 0 : 0.17), 0);
-    if (h > 0.05) D.F.box(x, y, z - up - 0.1, w + 0.5, k ? deep + 0.02 : 0.72, h, side.turn, c, c, { of: 'stone', small: true });
+  const c = blend(pick(look.plinth || [CONCRETE], kin * 5.1), CONCRETE, 0.5), turn = side.turn, o1 = 0.72, TREAD = 0.29;
+  const course = (m, o, l, d, z0, z1) => { const [x, y] = side.at(m, o, 0); F.box(x, y, z0, l, d, z1 - z0, turn, c, c, { of: 'stone', small: l * d * (z1 - z0) < 0.4 }); };
+  const rail = (a, b, za, zb) => {
+    F.beam([...side.at(...a, 0).slice(0, 2), za + 0.95], [...side.at(...b, 0).slice(0, 2), zb + 0.95], 0.025, DARK);
+    for (const [q, h] of [[a, za], [b, zb]]) { const [x, y] = side.at(...q, 0); F.cyl(x, y, h - 0.1, h + 0.95, 0.025, 0.025, 6, DARK); }
+  };
+  if (w > 2 || (up < 1.3 && roomy(D, side, o1 + TREAD * n))) {
+    // Not out into the street.
+    const free = roomy(D, side, o1 + TREAD * n), deep = free ? TREAD : 0.18, many = free ? n : Math.max(1, Math.min(n, Math.floor((D.gap - o1) / deep))),
+      out = o1 + deep * (many - 1), foot = ground(s, out) - 0.1;
+    for (let k = 0; k < many; k++) course(s, (o1 + deep * k) / 2, w + 0.5, o1 + deep * k, k < many - 1 ? z - 0.17 * (k + 1) : Math.min(foot, z - 0.17 * many), z - 0.17 * k);
+    if (up > 0.8 && free && w < 2) for (const e of [-1, 1]) rail([s + e * (w / 2 + 0.2), 0.15], [s + e * (w / 2 + 0.2), out - 0.1], z, z - 0.17 * (many - 1));
+    return;
   }
-  if (up > 0.8 && deep > 0.25) for (const e of [-1, 1]) {
-    const m = s + e * (w / 2 + 0.2), far = 0.4 + deep * n;
-    D.F.beam([...side.at(m, 0.1, 0).slice(0, 2), z + 0.95], [...side.at(m, far, 0).slice(0, 2), z - up + 0.95], 0.025, DARK);
-    for (const [o, b] of [[0.1, z], [far, z - up]]) { const [x, y] = side.at(m, o, 0); D.F.cyl(x, y, b, b + 0.95, 0.025, 0.025, 6, DARK); }
+  // Toward the longer end of the wall, till the ground is there.
+  const e = s > side.w / 2 ? -1 : 1, half = w / 2 + 0.3, d = 1.05, at = k => s + e * (half + TREAD * k);
+  let last = 0;
+  while (last < 26 && z - 0.17 * (last + 1) - ground(at(last + 0.5), d / 2) > 0.09) last++;
+  for (let k = 0; k <= last; k++) {
+    const far = half + TREAD * k, m = s + (e * (far - half)) / 2, foot = Math.min(ground(s - e * half, d / 2), ground(at(k), d / 2)) - 0.2;
+    course(m, d / 2, far + half, d, k < last ? z - 0.17 * (k + 1) : Math.min(foot, z - 0.17 * (k + 1)), z - 0.17 * k);
   }
+  if (last) rail([s + e * half, d - 0.05], [at(last), d - 0.05], z, z - 0.17 * last);
+  rail([s - e * (half - 0.05), d - 0.05], [s + e * half, d - 0.05], z, z);
 }
 
 // Down to the ground, a door with what stands round it.
@@ -504,6 +523,7 @@ function garden(D, side, doorAt) {
   }
   const [what, high] = R.garden[Math.floor(hash(own * 33.1) * R.garden.length)] || [];
   if (!what) return;
+  D.fenced = true;
   const c = what === 'hedge' ? pick(HEDGES, kin * 3) : what === 'wall' ? look.wall || (made(h.front) === made('brick') ? h.wall : pick(look.plinth || [CONCRETE], kin * 5.1))
     : what === 'pickets' ? WHITE
     : look.fence, brick = what === 'wall' && !look.wall && made(h.front) === made('brick');

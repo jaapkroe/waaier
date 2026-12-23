@@ -8,6 +8,9 @@ import { blend, hex, noise } from './maths.js';
 export const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] = [...Array(19).keys()];
 // The colours of a road of dirt, and of one unpaved.
 export const LOOSE = { dirt: '#a8916d', unpaved: '#b29c7a' };
+// That of a pavement, a footway and a yard, of slabs.
+export const SLABS = '#8d867d';
+export const SNOWY = [236, 240, 243]; // what lies on roofs and pavements up high
 // m: the ground's photos' tiles fit this a whole number of times, by which
 // the place they are laid from moves with the camera (view/shaders/ground.js).
 export const ORIGIN = 512;

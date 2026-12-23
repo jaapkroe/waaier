@@ -2,10 +2,14 @@
 // draws them), how high, beside what, and the streets they face.
 import { BLIND, FARM, homes, house, isChurch, part } from '../house.js';
 import { DRAW, landmarks, pier, piersOf } from '../landmarks.js';
+import { made } from '../things.js';
 import { sideOf } from './classes.js';
-import { PAVED, TOWN } from './land.js';
+import { MAT, PAVED, SLABS, SNOWY, TOWN } from './land.js';
 import { EX, M } from './levels.js';
 import { blend, cellKey, hash, hex } from './maths.js';
+import { PAVEMENT } from './sides.js';
+
+export const YARD = 6; // m: a front nearer the pavement than this stands on paved ground, not behind a lawn
 
 // The buildings the map has in parts.
 export function joinParts(W) {
@@ -29,7 +33,7 @@ export function joinParts(W) {
 
 // Where the streets run, and where houses stand.
 export function planStreets(W) {
-  const { world, detail, season, DET, S, C, now, near, road, BUCKET, nearRoad, penAt, fitAt, far2 } = W;
+  const { world, detail, season, DET, S, C, near, road, BUCKET, nearRoad, penAt, fitAt, far2, G, snowAt } = W;
   // The other roads, every 4 m in buckets of 25 m, to find the street a
   // house or a bench faces.
   const streets = new Map();
@@ -70,12 +74,33 @@ export function planStreets(W) {
     }
     return false;
   };
-  // Free ground for a table on a terrace: off the roads and out of the houses.
-  const free = (x, y) => { const s = toStreet(x, y, 8); return (!s || s.d > 0.6) && !inHouse(x, y, 0.3); };
-  const ctx = { pen: penAt, fit: fitAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, whole: DET.whole, furniture: DET.furniture, terrace: free,
+  // Free ground for a table on a terrace: off the roads, out of the houses and beside a bus stop.
+  const stops = (world.points || []).filter(([kind]) => kind === 'bus_stop');
+  const free = (x, y) => { const s = toStreet(x, y, 8); return (!s || s.d > 0.6) && !inHouse(x, y, 0.3) && !stops.some(([, a, b]) => Math.hypot(a - x, b - y) < 3); };
+  // The ground before a front w m wide paved, from its wall to the pavement or the street where that is YARD m off or nearer: in pieces of a
+  // good metre on the ground as it lies. at(s, o): the place s m along it, o m out.
+  const yards = new Set(), cell = (x, y) => cellKey(Math.round(x), Math.round(y)), onYard = (x, y) => yards.has(cell(x, y));
+  const toWalk = (x, y) => { const own = nearRoad(x, y, 8); return Math.min(own.n >= 0 ? own.d - road[own.n].q.w / 2 - PAVEMENT : 8, toStreet(x, y, 8)?.d ?? 8); };
+  const yard = (at, w) => {
+    const n = Math.max(1, Math.round(w / 1.25)), P = penAt(...at(w / 2, 1), 'road'), slabs = hex(SLABS);
+    const far = Array.from({ length: n + 1 }, (_, i) => {
+      for (let o = 0.1, d; o <= YARD; o += Math.max(0.15, d)) { d = toWalk(...at((i * w) / n, o)); if (d < 0) return o; }
+      return 0;
+    });
+    for (let i = 0; i < n; i++) {
+      const rows = far[i] && far[i + 1] ? Math.ceil(Math.max(far[i], far[i + 1]) / 1.25) : 0;
+      const on = (a, j) => { const [x, y] = at((a * w) / n, (far[a] * j) / rows); return [x, y, G.at(x, y) + 0.05]; };
+      for (let j = 0; j < rows; j++) {
+        const q = [on(i, j), on(i, j + 1), on(i + 1, j + 1), on(i + 1, j)];
+        P.flat(q, blend(slabs, SNOWY, snowAt(q[0][2]) * 0.85), MAT.slabs);
+        for (const [x, y] of q) yards.add(cell(x, y));
+      }
+    }
+  };
+  const ctx = { yard, pen: penAt, fit: fitAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, whole: DET.whole, furniture: DET.furniture, terrace: free,
     apart: (x, y) => toStreet(x, y, 8)?.d ?? 8,
     blooms: season !== 'winter' };
-  Object.assign(W, { toStreet, facing, built, inHouse, ctx });
+  Object.assign(W, { toStreet, facing, built, inHouse, onYard, ctx });
 }
 
 // The houses and the parts of buildings, where they stand.
@@ -122,7 +147,7 @@ export function drawHouses(W) {
   const coloursAt = (x, y, z, kin = null, S = W.S) => { // kin: the seed of its row, where a region's are alike
     const own = S.alike ? kin : null, i = Math.floor(hash(own ?? x * 0.37 + y * 1.3) * S.walls.length), j = Math.floor(hash(own === null ? x + y : own * 1.9) * S.roofs.length),
       of = (v, k) => (Array.isArray(v) ? v[k] : v);
-    return { wall: hex(S.walls[i]), front: of(S.front, i), roofC: blend(hex(S.roofs[j]), [236, 240, 243], snowAt(z) * 0.85), roofing: of(S.roofing, j) };
+    return { wall: hex(S.walls[i]), front: of(S.front, i), roofC: blend(hex(S.roofs[j]), SNOWY, snowAt(z) * 0.85), roofing: of(S.roofing, j) };
   };
 
   // How far (x, y) is from a ring: 0 in it.

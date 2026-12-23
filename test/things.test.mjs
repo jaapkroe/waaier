@@ -105,6 +105,36 @@ test('no window lies in the ground, nor against another house', () => {
   assert.ok(on(level).some(o => o.x > 4.9) && !on(against).some(o => o.x > 4.9), 'none on the side of its neighbour');
 });
 
+// A door high over the ground has steps all the way down, each as high as one is in life: straight out where there is room, else along the wall.
+test('steps go from a door down to the ground', () => {
+  for (const [floor, gap, straight] of [[1, 6, true], [1, 1.2, false], [2.6, 6, false]]) {
+    const { m, ctx } = ctxAt(1);
+    house(ctx, { ...HOUSE, ang: 0, near: 20, floor, gap, seed: 0.7 });
+    const door = readBack(m.fits, WINDOWS).find(o => /door|boarded/.test(o.what)), courses = readBack(m.fits, ['box', 'bit']).filter(o => o.what === 'stone' && o.y < -4 && o.z + o.h < floor + 0.01
+      && Math.abs(o.x - door.x) < 6).sort((a, b) => b.z + b.h - a.z - a.h), tops = courses.map(o => o.z + o.h);
+    assert.ok(Math.abs(tops[0] - floor) < 0.02 && tops.at(-1) < 0.3, `from ${tops[0]} down to ${tops.at(-1)}`);
+    tops.forEach((z, i) => assert.ok(!i || tops[i - 1] - z < 0.18, `a step of ${tops[i - 1] - z}`));
+    const out = -4 - Math.min(...courses.map(o => o.y - o.w / 2));
+    assert.ok(straight ? out > 1.5 : out < 1.2, `${out.toFixed(1)} m out, ${floor} m up, ${gap} m from the street`);
+  }
+});
+
+// In a town a front on the street stands on paved ground from its wall out, all along it; not out of town, nor behind a garden's hedge,
+// nor where the region's towns stand on earth.
+test('in a town the ground before a front without a garden is paved', () => {
+  const yards = (h, more = {}) => {
+    const got = [], { ctx } = ctxAt(1, { yard: (at, w) => got.push([at(0, 0), at(w, 2), w]), apart: () => 8, ...more });
+    house(ctx, { ...HOUSE, ang: 0, near: 20, town: true, gap: 3, kind: 'retail', ...h });
+    return got;
+  };
+  const [[a, b, w], ...rest] = yards();
+  assert.ok(!rest.length && w === 10, 'one, as wide as its front');
+  assert.deepEqual([a, b].map(p => p.map(v => Math.round(v * 10) / 10)), [[-5, -4], [5, -6]], 'from its wall on the street out');
+  assert.equal(yards({ town: false }).length + yards({ kind: 'farm' }).length + yards({ street: null }).length + yards({}, { region: region('rwanda', 'RW') }).length, 0);
+  const hedged = [1, 2, 3, 4, 5, 6, 7, 8].map(seed => yards({ kind: 'house', seed, gap: 6 }).length);
+  assert.ok(hedged.includes(0) && hedged.includes(1), `some behind a garden: ${hedged}`);
+});
+
 // A house on the map longer than its region's homes are wide is a row of them;
 // a farm, a shop the map names, or a region without rows keeps it one.
 test('a long house is a row of homes, as wide as its region has them', () => {
