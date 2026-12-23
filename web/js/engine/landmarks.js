@@ -85,8 +85,9 @@ export function pier({ P, F }, { x, y, l, w, ang, z0, zr, side, next }) {
   const ca = Math.cos(ang), sa = Math.sin(ang), at = (u, v, z) => [x + u * ca - v * sa, y + u * sa + v * ca, z], b2 = v => at(0, v, 0).slice(0, 2);
   const box = (D, u, v, z, a, b, h, side2, top, o) => { const [px, py] = at(u, v, 0); D.box(px, py, z, a, b, h, ang, side2, top, o); };
   const deep = 2.9, v0 = w / 2 - deep / 2 + 0.2;
-  // Its foot, wider, to just over the water.
-  box(P, 0, 0, z0 - 5, l + 0.6, w + 1.6, 5 + Math.max(0.7, Math.min(1.6, zr - z0 - 1.8)), CONCRETE.map(c => c * 0.8), CONCRETE.map(c => c * 0.9), made('plaster'));
+  // Its foot, wider, to just over the water: there the stairs begin.
+  const foot = z0 + Math.max(0.7, Math.min(1.6, zr - z0 - 1.8));
+  box(P, 0, 0, z0 - 5, l + 0.6, w + 3, 5 + foot - z0, CONCRETE.map(c => c * 0.8), CONCRETE.map(c => c * 0.9), made('plaster'));
   for (const s of [-1, 1]) {
     const [px, py] = b2(s * v0);
     P.box(px, py, z0 + 0.4, l * 0.82, deep, zr + 6 - z0 - 0.4, ang, CONCRETE, CONCRETE, made('plaster'));
@@ -121,17 +122,17 @@ export function pier({ P, F }, { x, y, l, w, ang, z0, zr, side, next }) {
       F.beam(at(s * l * 0.36, w / 2 - deep, zr + 2.7), at(s * l * 0.36, -w / 2 + deep, zr + 5.9), 0.07, TUBE);
     }
     // On the road's side the stairs up, in a cage of white tubes; on the box its mark.
-    const v = side * (w / 2 + 0.95), u0 = -l * 0.3, u1 = l * 0.12;
-    for (let k = 0; k < 3; k++) {
-      const [a, b] = k % 2 ? [u1, u0] : [u0, u1], z = zr + 2.85 * k;
-      F.plank(at(a, v, z + 0.1), at(b, v, z + 2.85), 0.8, 0.16, TUBE, TUBE, { of: 'metal', small: false });
+    const v = side * (w / 2 + 0.95), u0 = -l * 0.3, u1 = l * 0.12, flights = Math.ceil((zr + 8.55 - foot) / 3), up = (zr + 8.55 - foot) / flights;
+    for (let k = 0; k < flights; k++) {
+      const [a, b] = k % 2 ? [u1, u0] : [u0, u1], z = foot + up * k;
+      F.plank(at(a, v, z + 0.1), at(b, v, z + up), 0.8, 0.16, TUBE, TUBE, { of: 'metal', small: false });
       // A rail each side, on to the tubes at both its ends.
-      const s = Math.sign(b - a), rail = o => [at(a - s * 0.9, v + o, z + 1.1), at(a, v + o, z + 1.1), at(b, v + o, z + 3.85), at(b + s * 0.9, v + o, z + 3.85)];
+      const s = Math.sign(b - a), rail = o => [at(a - s * 0.9, v + o, z + 1.1), at(a, v + o, z + 1.1), at(b, v + o, z + up + 1), at(b + s * 0.9, v + o, z + up + 1)];
       for (const pts of [-0.46, 0.46].map(rail)) for (let i = 0; i < 3; i++) F.beam(pts[i], pts[i + 1], 0.03, TUBE);
       const [lx, ly] = at(b + s * 0.5, v, 0);
-      F.box(lx, ly, z + 2.8, 1, 1, 0.1, ang, TUBE, TUBE, { of: 'metal', small: false });
+      F.box(lx, ly, z + up - 0.05, 1, 1, 0.1, ang, TUBE, TUBE, { of: 'metal', small: false });
     }
-    for (const u of [u0 - 0.9, u1 + 0.9]) for (const o of [-0.5, 0.5]) { const [px, py] = at(u, v + o, 0); F.cyl(px, py, z0 - 0.5, zr + 9.5, 0.05, 0.05, 6, TUBE); }
+    for (const u of [u0 - 0.9, u1 + 0.9]) for (const o of [-0.5, 0.5]) { const [px, py] = at(u, v + o, 0); F.cyl(px, py, foot - 0.1, zr + 9.5, 0.05, 0.05, 6, TUBE); }
     const s = l / 2 + 0.04;
     for (const e of [-1, 1]) F.pipe(at(e * (s - 0.02), 0, zr + 7.4), at(e * (s + 0.05), 0, zr + 7.4), 0.55, PALE.map(c => c * 0.8), { small: false });
   }

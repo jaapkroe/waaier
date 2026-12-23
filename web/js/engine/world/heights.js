@@ -3,7 +3,7 @@
 import { Grid, Ground } from './grids.js';
 import { beltAt } from './kinds.js';
 import { layRoads } from './laid.js';
-import { GRASS, PAVED, ROCK, SEA, TOWN, WATER } from './land.js';
+import { FARM, GRASS, PAVED, ROCK, SEA, TOWN, WATER } from './land.js';
 import { EX, ROAD_STEP } from './levels.js';
 import { cellKey, smooth, toLine } from './maths.js';
 import { crossingOf } from './over.js';
@@ -357,14 +357,45 @@ function raiseBanks(W, ground) {
   }
 }
 
+// The fields of the map that are too narrow for one (FIELD) made grass.
+function narrow({ world, road, cls }, data) {
+  const { w, h, cell } = cls, field = Uint8Array.from(data, k => (k === FARM ? 1 : 0));
+  const clear = (x, y) => { const i = Math.floor((x - cls.x0) / cell), j = Math.floor((cls.y1 - y) / cell); if (i >= 0 && j >= 0 && i < w && j < h) field[j * w + i] = 0; };
+  for (const p of road) clear(p.x, p.y);
+  for (const [, , pts] of world.roads || []) for (let n = 1; n < pts.length; n++) {
+    const [[x0, y0], [x1, y1]] = [pts[n - 1], pts[n]], many = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / (cell / 2)) || 1;
+    for (let t = 0; t <= many; t++) clear(x0 + ((x1 - x0) * t) / many, y0 + ((y1 - y0) * t) / many);
+  }
+  // A house with a cell round it.
+  for (const [x, y, len, wid, ang] of world.houses || []) {
+    const ca = Math.cos(ang), sa = Math.sin(ang), [a, b] = [len / 2 + cell, wid / 2 + cell];
+    for (let u = -a; u <= a; u += cell / 2) for (let v = -b; v <= b; v += cell / 2) clear(x + u * ca - v * sa, y + u * sa + v * ca);
+  }
+  // What some square of FIELD by FIELD such cells has in it is field.
+  const kept = new Uint8Array(w * h), square = Array.from({ length: FIELD * FIELD }, (_, i) => Math.floor(i / FIELD) * w + (i % FIELD));
+  for (let j = 0; j + FIELD <= h; j++) for (let i = 0; i + FIELD <= w; i++) {
+    const k = j * w + i;
+    if (field[k] && square.every(o => field[k + o])) for (const o of square) kept[k + o] = 1;
+  }
+  for (let k = 0; k < data.length; k++) if (data[k] === FARM && !kept[k]) data[k] = GRASS;
+}
+
 // The map has land built up along a cliff road for a wall or a lay-by, with no
 // house near: town only where two houses or more stand within 80 m, else
 // rock where it is steep and the land round it where it is not. The other way
 // round no bare rock lies level among houses, but up where nothing grows
-// (looks.js's high): there also what is built on is bare. settled(x, y):
-// whether our road runs through a town there: town or paved land round it.
+// (looks.js's high): there also what is built on is bare. inTown[n]: whether
+// our road runs through a town there: town or paved land round it.
+// walked(n, e): whether it has a pavement on side e.
+// Nobody paves a hillside: what the map has as paved is that only where it
+// lies nearly level (PAVES, over 20 m), else as the rest of the town.
+const PAVES = 0.1; // m a m
+// And a field is as wide as FIELD of its cells somewhere, clear of roads and
+// houses: what is left between those is a verge or a garden.
+const FIELD = 3;
+const PATCH = 40; // m
 export function settleTowns(W) {
-  const { world, S, near, cls, dist, land } = W, B = 40, houses = new Map(), key = (x, y) => cellKey(Math.floor(x / B), Math.floor(y / B));
+  const { world, S, near, cls, dist, land, road } = W, B = 40, houses = new Map(), key = (x, y) => cellKey(Math.floor(x / B), Math.floor(y / B));
   for (const [x, y] of world.houses || []) { const k = key(x, y); (houses.get(k) || houses.set(k, []).get(k)).push([x, y]); }
   const lived = (x, y) => {
     let n = 0;
@@ -376,9 +407,13 @@ export function settleTowns(W) {
   const data = cls.data.slice(), built = k => k === TOWN || k === PAVED;
   for (let j = 0; j < cls.h; j++) for (let i = 0; i < cls.w; i++) {
     const k = j * cls.w + i;
-    if (cls.data[k] !== TOWN && cls.data[k] !== ROCK) continue;
+    if (cls.data[k] !== TOWN && cls.data[k] !== ROCK && cls.data[k] !== PAVED) continue;
     const x = cls.x(i), y = cls.y(j), gi = Math.floor((x - near.x0) / near.cell), gj = Math.floor((near.y1 - y) / near.cell);
     if (gi < 0 || gj < 0 || gi >= near.w || gj >= near.h || dist[gj * near.w + gi] > 1e8) continue;
+    if (cls.data[k] === PAVED) {
+      if (Math.hypot(land.at(x + 10, y) - land.at(x - 10, y), land.at(x, y + 10) - land.at(x, y - 10)) < 20 * PAVES) continue;
+      data[k] = TOWN;
+    }
     const lives = lived(x, y);
     if (cls.data[k] === ROCK && !lives) continue;
     const high = beltAt(S.trees, land.at(x, y))?.[1] === null, steep = Math.abs(land.at(x + 6, y) - land.at(x - 6, y)) + Math.abs(land.at(x, y + 6) - land.at(x, y - 6)) > 9;
@@ -392,7 +427,17 @@ export function settleTowns(W) {
     }
     data[k] = own;
   }
+  narrow(W, data);
   const grid = new Grid(cls, data);
-  const settled = (x, y) => [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15]].filter(([a, b]) => built(grid.nearest(x + a, y + b))).length >= 3;
-  Object.assign(W, { cls: grid, settled });
+  const inTown = Uint8Array.from(road, ({ x, y }) => [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15]].filter(([a, b]) => built(grid.nearest(x + a, y + b))).length >= 3);
+  // A pavement does not come and go: no gap in a town shorter than PATCH, and then no scrap of one.
+  for (const v of [0, 1]) for (let a = 0, N = road.length; a < N;) {
+    let b = a;
+    while (b + 1 < N && inTown[b + 1] === inTown[a]) b++;
+    if (inTown[a] === v && a > 0 && b < N - 1 && (b - a + 1) * ROAD_STEP < PATCH) inTown.fill(1 - v, a, b + 1);
+    a = b + 1;
+  }
+  // Whether a bank stands over it there (stretches.js's banks).
+  const bankedAt = (n, e) => road[n].bank?.[e] > 0.8, walked = (n, e) => !!inTown[n] && road[n].q.w > 4.4 && !bankedAt(n, e) && road[n].has.kerb !== false;
+  Object.assign(W, { cls: grid, inTown, bankedAt, walked });
 }

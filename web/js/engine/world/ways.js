@@ -4,17 +4,19 @@ import { kerbs, mainOf, rankOf, wayOut } from '../junction.js';
 import { band, covers, cutShort, outside, pave, shape } from '../paving.js';
 import { FRONTS } from '../things.js';
 import { sideOf } from './classes.js';
-import { MAT, PAINT_MAT } from './land.js';
+import { GROUND, MAT, PAINT_MAT, PAVED } from './land.js';
 import { LINES, MIN_PIECE, RAIL_DECK, ROAD_STEP, TILE } from './levels.js';
 import { hex, smooth, spot, toLine } from './maths.js';
 import { LEVEL } from './mesh.js';
 import { deckAt, runOf } from './over.js';
+import { PAVEMENT } from './sides.js';
 
-const WALKED = /footway|path|bridleway|steps|track|pedestrian/;
+const WALKED = /footway|path|bridleway|steps|track|pedestrian/, FOOT = /^(footway|sidewalk|path)$/;
+const STRIP = 0.7; // m of grass between a pavement and a footway, at least
 
 // The map's other roads, where they are not ours.
 export function planSides(W) {
-  const { world, overs, DET, S, near, cls, road, nearRoad, wet, deck, byDeck, tips, G, land: L, waterAt, lineBy, lost, bankAt, far2, past } = W;
+  const { world, overs, DET, S, near, cls, road, nearRoad, walked, wet, deck, byDeck, tips, G, land: L, waterAt, lineBy, lost, bankAt, far2, past } = W;
   // Its roads and paths as points, 2 m apart near ours and 6 m elsewhere,
   // the map's own among them (corner): which way, and where they run. Where
   // one runs along ours (its middle on ours, the same way: the same road) it
@@ -148,6 +150,10 @@ export function planSides(W) {
             // A little bridge level across ours lies under it.
             else if (bridge === 1 && Math.abs(p.z - o.z) < 1) p.off = true;
           }
+          // In a town a footway beside ours is its pavement, which it has already; one further off, past a strip of grass, is its own.
+          const aside = (p.x - o.x) * o.ca - (p.y - o.y) * o.sa;
+          const pavement = along && bridge !== 1 && !own && FOOT.test(k) && !deck[hit.n] && walked(hit.n, aside > 0 ? 1 : 0);
+          if (pavement && Math.abs(aside) < o.q.w / 2 + PAVEMENT + hw + STRIP) p.off = p.along = true;
         }
       }
     }
@@ -176,7 +182,8 @@ export function planSides(W) {
   }
   // Its runs. One under 20 m from a stretch of ours to another, or to its
   // road's end within 10 m of ours (the corner of the map's that ours cuts
-  // where it turns; not where a bridge begins), is ours too; and one on a bridge less than 4 m from ours all along. One that crosses ours where ours is no
+  // where it turns; not where a bridge begins), is ours too; and one on a bridge less than 4 m from ours all along, as the
+  // stairs down from our deck. One that crosses ours where ours is no
   // bridge meets it: a crossing, its two halves two arms (not drawn over ours).
   // Where it is on a deck (or on a little bridge of the map's, just before it and after it): there the others go on under it. At
   // the end of a deck they meet it.
@@ -198,7 +205,7 @@ export function planSides(W) {
       let j = i;
       while (j + 1 < n && !P[j + 1].off) j++;
       const a = i > 0 && P[i - 1].along, b = j + 1 < n && P[j + 1].along;
-      const short = P[j].s - P[i].s < 20, close = () => P.slice(i, j + 1).every(p => nearRoad(p.x, p.y, 15).d < 4);
+      const short = P[j].s - P[i].s < 20, close = () => P.slice(i, j + 1).every(p => nearRoad(p.x, p.y, 15).d < 4 || (r.k === 'steps' && byDeck(p.x, p.y)));
       if ((short && ((a && b) || (a && j === n - 1 && near10(P[j])) || (b && i === 0 && near10(P[i])))) || (r.bridge === 1 && close())) {
         for (let t = i; t <= j; t++) P[t].off = P[t].along = true;
       } else if (j > i) r.runs.push({ i, j });
@@ -595,7 +602,7 @@ const RIMS = 32; // m from our road: further off the edge of another is only its
 // The other roads and paths, as one surface, and their lines.
 export function drawWays(W) {
   const {
-    DET, S, mine, phase, near, road, G, upAt, blockAt, meshOf, grow, far2, tileStep, edgeLine, midOf, sides, decked, ways, knots, meet, ourBand,
+    DET, S, mine, phase, near, cls, road, G, upAt, blockAt, meshOf, grow, far2, tileStep, edgeLine, midOf, sides, decked, ways, knots, meet, ourBand,
     stripsAlong, allKerbs, small: near2, reach, verge, offRoad, rough,
   } = W;
   phase('roads');
@@ -641,18 +648,19 @@ export function drawWays(W) {
     const k = Math.round((lattice.y0 - y) / near.cell) * near.w + Math.round((x - lattice.x0) / near.cell);
     return !DET.rough && near2.by[k] & 6 ? 4 : reach[k] < 160 ? 1 : 0;
   }
-  // Its edge, near ours: a hand of grit beside it, down into the ground, so that it lies on the land with a thickness of its own; where it
-  // stands WALLED m or more over that, a wall of stone.
+  // Its edge, near ours: a hand of grit beside it, down into the ground, so that it lies on the land with a thickness of its own (where the
+  // land is paved, of that); where it stands WALLED m or more over that, a wall of stone.
   function rim(l, [x0, y0], [x1, y1]) {
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, len = Math.hypot(x1 - x0, y1 - y0);
     if (DET.rough || len < 0.02 || far2(cx, cy) > RIMS || !mine(cx, cy)) return;
     const { c, mat } = layers[l], b = blockAt(cx, cy), m = meshOf(b, 'close'), nx = (y1 - y0) / len, ny = -(x1 - x0) / len;
+    const [col, grit, sward] = cls.nearest(cx + nx * 0.5, cy + ny * 0.5) === PAVED ? [GROUND[PAVED][0], MAT.slabs, MAT.slabs] : [verge, MAT.dirt, MAT.verge];
     const row = t => {
       const x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t, z = zAt(x, y), at = o => [x + nx * o, y + ny * o];
       const [ex, ey] = at(0.26), low = Math.min(z, G.at(ex, ey) + 0.012), way = (out, up) => [nx * out, ny * out, up], wall = z - low > WALLED;
-      return [[x, y, z, c, mat, way(0, 1), 0.9], [...at(0.04), z - 0.03, ...(wall ? [stone, stoneMat, way(1, 0)] : [verge, MAT.dirt, way(0.7, 1)]), 0.8],
-        [ex, ey, low, ...(wall ? [stone, stoneMat, way(1, 0)] : [verge, MAT.verge, way(0.1, 1)]), 1], [...at(0.32), low - 0.25, verge, MAT.verge, way(1, 0.3), 0.8]]
-        .map(([px, py, pz, col, of, n, ao]) => { grow(b, px, py, pz); return m.v(px, py, pz, n, col, of, ao); });
+      return [[x, y, z, c, mat, way(0, 1), 0.9], [...at(0.04), z - 0.03, ...(wall ? [stone, stoneMat, way(1, 0)] : [col, grit, way(0.7, 1)]), 0.8],
+        [ex, ey, low, ...(wall ? [stone, stoneMat, way(1, 0)] : [col, sward, way(0.1, 1)]), 1], [...at(0.32), low - 0.25, col, sward, way(1, 0.3), 0.8]]
+        .map(([px, py, pz, own, of, n, ao]) => { grow(b, px, py, pz); return m.v(px, py, pz, n, own, of, ao); });
     };
     // Not where the road goes on beyond it, or ours: a hair of an opening between two pieces of it is no edge.
     const off = t => { const x = x0 + (x1 - x0) * t + nx * 0.3, y = y0 + (y1 - y0) * t + ny * 0.3; return near2.offWay(x, y, 0) && free(x, y); };

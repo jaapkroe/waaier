@@ -2,20 +2,35 @@
 import { FRONTS } from '../things.js';
 import { MAT } from './land.js';
 import { EX, LINES, RAIL_CLEAR, RAIL_DECK, RAIL_GRADE } from './levels.js';
-import { hex, spot, toLine } from './maths.js';
+import { cellKey, hex, spot, toLine } from './maths.js';
 import { lifted, piers, runOf } from './over.js';
 
 // m a railway climbs in a metre at most; one of another class (a funicular, a tram, the monorail of a vineyard) climbs as the land does.
 const CLIMBS = { standard_gauge: 0.04, light_rail: 0.07, narrow_gauge: 0.15 };
 const HILL = 15, MOUTH = 4; // m of land over it: with so much somewhere it is in a tunnel there, from where it has MOUTH over it
+const ON = 300;             // m: a tunnel goes on under the houses that stand on its line, each no further than this from the last
 const BED = 1.7;            // m from its middle to the edge of its ballast
 
 // The railways as they lie (W.tracks: {kind, pts, bridge, gone, mouths}), of the map's (world.rails). The worlds do not say where one is in
-// a tunnel, or out of use: a tunnel is where the land goes up as no railway can, and is left out, its ends in mouths, each [x, y] on into the
-// hill. Of the class 'unknown' are those lifted, closed or still to be built (Overture's flags say so): of them only the bridges
+// a tunnel, or out of use: a tunnel is where the land goes up as no railway can, and on from there under the houses (ON); it is left out, its
+// ends in mouths, each [x, y] on into the hill. Of the class 'unknown' are those lifted, closed or still to be built (Overture's flags say so): of them only the bridges
 // stand, and the banks up to those (gone).
 export function layTracks(W) {
-  const { world, near } = W, tracks = [], lines = (world.rails || []).filter(([, pts]) => pts.length > 1);
+  const { world, near } = W, tracks = [], lines = (world.rails || []).filter(([, pts]) => pts.length > 1), CELL = 64;
+  // Whether a house of the map's stands on (x, y).
+  let homes = null;
+  const housed = (x, y) => {
+    if (!homes) {
+      homes = new Map();
+      for (const h of world.houses || []) { const k = cellKey(Math.floor(h[0] / CELL), Math.floor(h[1] / CELL)); (homes.get(k) || homes.set(k, []).get(k)).push(h); }
+    }
+    const i = Math.floor(x / CELL), j = Math.floor(y / CELL);
+    for (let a = i - 1; a <= i + 1; a++) for (let b = j - 1; b <= j + 1; b++) for (const [hx, hy, len, wid, ang] of homes.get(cellKey(a, b)) || []) {
+      const u = x - hx, v = y - hy, ca = Math.cos(ang), sa = Math.sin(ang);
+      if (Math.abs(u * ca + v * sa) < len / 2 && Math.abs(v * ca - u * sa) < wid / 2) return true;
+    }
+    return false;
+  };
   const ends = new Set(lines.filter(r => r[2]).flatMap(([, pts]) => [spot(pts[0]), spot(pts.at(-1))]));
   for (const [kind, pts, bridge] of lines) {
     const gone = kind === 'unknown', climb = CLIMBS[kind];
@@ -35,6 +50,9 @@ export function layTracks(W) {
       let j = i;
       while (j < k && over[j + 1] > MOUTH) j++;
       if (Math.max(...over.slice(i, j + 1)) > HILL) {
+        // On under the houses, either way.
+        for (let t = i - 1; t >= from && run[i][3] - run[t][3] < ON; t--) if (housed(run[t][0], run[t][1])) i = t;
+        for (let t = j + 1; t <= k && run[t][3] - run[j][3] < ON; t++) if (housed(run[t][0], run[t][1])) j = t;
         lay(i, [...before, way(Math.max(0, i - 1), j + 1)]);
         before = [way(i, Math.min(k, j + 1) + 1).reverse()];
         from = j + 1;

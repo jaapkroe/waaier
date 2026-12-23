@@ -409,10 +409,11 @@ function onRoof(D, lies, big, flats) {
 const roomy = (D, side, o) => side.n[0] * (D.street?.[0] || 0) + side.n[1] * (D.street?.[1] || 0) < 0.3 || D.gap > o + 0.5;
 
 // Steps up to a door whose sill lies up m over the ground before it: straight out, or, where that is high or the street near, along the
-// wall down from a landing. Laid in courses, each as long as all the steps over it.
+// wall down from a landing. Laid in courses, each as long as all the steps over it, the lowest down into the ground under all of it.
 function steps(D, side, s, w, z) {
   const { F, look, kin, rise } = D, ground = (m, o) => rise(...side.at(m, o, 0).slice(0, 2)), up = z - ground(s, 0.5), n = Math.max(1, Math.round(up / 0.17));
   if (up < 0.1) return;
+  const under = (a, b, o) => Math.min(...[a, (a + b) / 2, b].flatMap(m => [ground(m, 0.1), ground(m, o)]));
   const c = blend(pick(look.plinth || [CONCRETE], kin * 5.1), CONCRETE, 0.5), turn = side.turn, o1 = 0.72, TREAD = 0.29;
   const course = (m, o, l, d, z0, z1) => { const [x, y] = side.at(m, o, 0); F.box(x, y, z0, l, d, z1 - z0, turn, c, c, { of: 'stone', small: l * d * (z1 - z0) < 0.4 });
     D.ctx.stand?.(side.at(m - l / 2, o, 0), side.at(m + l / 2, o, 0), d / 2); };
@@ -423,7 +424,7 @@ function steps(D, side, s, w, z) {
   if (w > 2 || (up < 1.3 && roomy(D, side, o1 + TREAD * n))) {
     // Not out into the street.
     const free = roomy(D, side, o1 + TREAD * n), deep = free ? TREAD : 0.18, many = free ? n : Math.max(1, Math.min(n, Math.floor((D.gap - o1) / deep))),
-      out = o1 + deep * (many - 1), foot = ground(s, out) - 0.1;
+      out = o1 + deep * (many - 1), foot = under(s - w / 2 - 0.25, s + w / 2 + 0.25, out) - 0.1;
     for (let k = 0; k < many; k++) course(s, (o1 + deep * k) / 2, w + 0.5, o1 + deep * k, k < many - 1 ? z - 0.17 * (k + 1) : Math.min(foot, z - 0.17 * many), z - 0.17 * k);
     if (up > 0.8 && free && w < 2) for (const e of [-1, 1]) rail([s + e * (w / 2 + 0.2), 0.15], [s + e * (w / 2 + 0.2), out - 0.1], z, z - 0.17 * (many - 1));
     return;
@@ -433,7 +434,7 @@ function steps(D, side, s, w, z) {
   let last = 0;
   while (last < 26 && z - 0.17 * (last + 1) - ground(at(last + 0.5), d / 2) > 0.09) last++;
   for (let k = 0; k <= last; k++) {
-    const far = half + TREAD * k, m = s + (e * (far - half)) / 2, foot = Math.min(ground(s - e * half, d / 2), ground(at(k), d / 2)) - 0.2;
+    const far = half + TREAD * k, m = s + (e * (far - half)) / 2, foot = under(s - e * half, at(k), d) - 0.2;
     course(m, d / 2, far + half, d, k < last ? z - 0.17 * (k + 1) : Math.min(foot, z - 0.17 * (k + 1)), z - 0.17 * k);
   }
   if (last) rail([s + e * half, d - 0.05], [at(last), d - 0.05], z, z - 0.17 * last);
@@ -532,11 +533,14 @@ function garden(D, side, doorAt) {
   const over = (s, o, up) => { const [x, y] = side.at(s, o, 0); return [x, y, D.rise(x, y) + up]; };
   const lay = (s0, o0, s1, o1, up, wide, thick, col, top, opt) => F.plank(over(s0, o0, up), over(s1, o1, up), wide, thick, col, top, opt);
   const bank = (s0, o0, s1, o1) => Math.abs(over(s0, o0, 0)[2] - over(s1, o1, 0)[2]) > STEEP * Math.hypot(s1 - s0, o1 - o0);
-  // The path, and the way in.
-  if (doorAt >= 0) for (let o = 1, l = 1.15; o < Math.min(out + 1.6, D.gap - 0.4); o += l) {
-    const ends = [doorAt, o - l / 2 + 0.015, doorAt, o + l / 2 - 0.015];
-    if (free(doorAt, o) && !bank(...ends)) lay(...ends, -0.04, 1.05, 0.2, SLAB, SLAB, { of: 'stone', small: true });
+  // The path, from the door on to the way before it; none where a bank or a wall lies between, so that no slab of it lies by itself.
+  const slabs = [], l = 1.15, last = Math.min(out + 1.6, D.gap - 0.4);
+  let whole = doorAt >= 0;
+  for (let o = 1; whole && o < last && ctx.apart(...side.at(doorAt, o, 0)) > 0.5; o += l) {
+    slabs.push([doorAt, o - l / 2 + 0.015, doorAt, o + l / 2 - 0.015]);
+    whole = free(doorAt, o) && !bank(...slabs.at(-1));
   }
+  if (whole) for (const ends of slabs) lay(...ends, -0.04, 1.05, 0.2, SLAB, SLAB, { of: 'stone', small: true });
   if (!what) return;
   const c = what === 'hedge' ? pick(HEDGES, kin * 3) : what === 'wall' ? look.wall || (made(h.front) === made('brick') ? h.wall : pick(look.plinth || [CONCRETE], kin * 5.1))
     : what === 'pickets' ? WHITE

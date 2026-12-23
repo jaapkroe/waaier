@@ -179,7 +179,7 @@ to meet it (`over.js`): the map says that there is a bridge, not how high. A
 main road on level land stays level, and there our own route dips under it
 (`routes/under.mjs`). Rails do the same (`rails.js`), and where a railway
 crosses ours level its rails go over it, with our sides open there. Where the land goes up as no railway
-can, it is in a tunnel and has a mouth at each end; of one lifted or closed only
+can, and on from there under the houses, it is in a tunnel and has a mouth at each end; of one lifted or closed only
 the bridges and the banks up to them stand. Any other bridge of the map's runs
 straight from the land or the bridge it begins on to where it ends
 (`planSides`), on a deck with a rail and columns of its own; where the land
@@ -208,6 +208,10 @@ on level land (`streams.js`). Under a road, and under what lies higher, it goes 
 as in a pipe; on a steep slope it is not drawn. Its bed comes up at its ends,
 between reeds or grass, and one right beside our road is the ditch of that side.
 
+The map's kinds of land are taken for what they can be (`settleTowns`): what it has
+as paved is that only where it is nearly level, and a crop grows only where a field
+is wide, not in the verge between a road and a path or round a house.
+
 The ground is finest beside the road and coarser the further it lies (`small.js`,
 `cells` in `LEVELS`), and far off the earth curves away, so that of a mountain
 100 km off you see only the top.
@@ -228,8 +232,8 @@ so.
 Near the road a house has everything: a thick roof, gutters, steps, a hedge or a
 wall round its garden with a path to the door. Further off it is walls and a
 roof. A house that the map puts in our road is moved off it, or left out. One
-that stands in another road is set back to its edge, and left out where cars
-would drive through it; a path goes in at its wall. One in the water is a works,
+that stands in another road is set back to its edge, and left out where cars or
+trains would drive through it; a path goes in at its wall. One in the water is a works,
 as at a lock. No parked car or person stands in a hedge, a wall or a pole
 (`life.js`), and no pole of the wires in a street or in water.
 

@@ -33,22 +33,27 @@ export function joinParts(W) {
 
 // Where the streets run, and where houses stand.
 export function planStreets(W) {
-  const { world, detail, season, DET, S, C, near, road, BUCKET, nearRoad, penAt, fitAt, far2, G, snowAt, behind } = W;
+  const { world, detail, season, DET, S, C, near, road, BUCKET, nearRoad, penAt, fitAt, far2, G, snowAt, behind, tracks, offWays } = W;
   // The other roads, every 4 m in buckets of 25 m, to find the street a
-  // house or a bench faces.
-  const streets = new Map();
-  for (const [k, surf, pts, bridge] of world.roads || []) {
-    const hw = sideOf([k, surf], S).w / 2, cars = !bridge && k in DRIVES;
+  // house or a bench faces; and where cars or trains drive.
+  const streets = new Map(), driven = new Map();
+  const file = (at, pts, hw) => {
     for (let i = 0; i + 1 < pts.length; i++) {
       const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0);
       for (let t = 0; t < l; t += 4) {
         const x = x0 + ((x1 - x0) * t) / l, y = y0 + ((y1 - y0) * t) / l;
         if (!near.inside(x, y) || far2(x, y) > 520) continue;
         const key = cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET));
-        (streets.get(key) || streets.set(key, []).get(key)).push([x, y, hw, cars]);
+        (at.get(key) || at.set(key, []).get(key)).push([x, y, hw]);
       }
     }
+  };
+  for (const [k, surf, pts, bridge] of world.roads || []) {
+    const hw = sideOf([k, surf], S).w / 2;
+    file(streets, pts, hw);
+    if (!bridge && k in DRIVES) file(driven, pts, hw);
   }
+  for (const { pts, bridge, gone } of tracks) if (!bridge && !gone) file(driven, pts, 0);
   // The nearest edge of a road within R m of (x, y): how far, and the way to it.
   const toStreet = (x, y, R) => {
     const own = nearRoad(x, y, R);
@@ -80,12 +85,12 @@ export function planStreets(W) {
     }
     return false;
   };
-  // Whether the middle of a road for cars runs through a rectangle len × wid round (x, y), turned ca, sa.
+  // Whether the middle of a road for cars, or of a railway in use, runs through a rectangle len × wid round (x, y), turned ca, sa.
   const drivenThrough = (x, y, len, wid, ca, sa) => {
     const r = Math.hypot(len, wid) / 2, [i0, i1, j0, j1] = [x - r, x + r, y - r, y + r].map(v => Math.floor(v / BUCKET));
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const [px, py, , cars] of streets.get(cellKey(i, j)) || []) {
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const [px, py] of driven.get(cellKey(i, j)) || []) {
       const dx = px - x, dy = py - y;
-      if (cars && Math.abs(dx * ca + dy * sa) < len / 2 && Math.abs(-dx * sa + dy * ca) < wid / 2) return true;
+      if (Math.abs(dx * ca + dy * sa) < len / 2 && Math.abs(-dx * sa + dy * ca) < wid / 2) return true;
     }
     return false;
   };
@@ -95,15 +100,21 @@ export function planStreets(W) {
   // The ground before a front w m wide paved, from its wall to the pavement or the street where that is `most` m off or nearer (else a
   // lawn): in pieces of a good metre on the ground as it lies; whether it is. at(s, o): the place s m along it, o m out.
   const yards = new Set(), cell = (x, y) => cellKey(Math.round(x), Math.round(y)), onYard = (x, y) => yards.has(cell(x, y));
-  const toWalk = (x, y) => { const own = nearRoad(x, y, 8); return Math.min(own.n >= 0 ? own.d - road[own.n].q.w / 2 - PAVEMENT : 8, toStreet(x, y, 8)?.d ?? 8); };
+  const clearOfWays = offWays(0), lawn = (x, y) => { const own = nearRoad(x, y, 12); return (own.n < 0 || own.d > road[own.n].q.w / 2 + PAVEMENT) && clearOfWays(x, y); };
   const yard = (at, w, most) => {
-    const n = Math.max(1, Math.round(w / 1.25)), P = penAt(...at(w / 2, 1), 'road'), slabs = hex(SLABS);
+    const n = Math.max(1, Math.round(w / 1.25)), P = penAt(...at(w / 2, 1), 'road'), slabs = hex(SLABS), STEP = 0.4;
+    // Right up to where the pavement or the street begins.
     const far = Array.from({ length: n + 1 }, (_, i) => {
-      for (let o = 0.1, d; o <= most; o += Math.max(0.15, d)) { d = toWalk(...at((i * w) / n, o)); if (d < 0) return o; }
+      for (let o = 0.1; o <= most; o += STEP) if (!lawn(...at((i * w) / n, o))) {
+        let [a, b] = [Math.max(0, o - STEP), o];
+        for (let k = 0; k < 5; k++) { const m = (a + b) / 2; if (lawn(...at((i * w) / n, m))) a = m; else b = m; }
+        return a;
+      }
       return 0;
     });
-    // Nobody lays slabs on a bank.
-    if (far.some((o, i) => o && Math.abs(G.at(...at((i * w) / n, o)) - G.at(...at((i * w) / n, 0))) * EX > STEEP * Math.max(1, o))) return false;
+    // Nobody lays slabs on a bank, nor up to the brink of one.
+    const lies = (i, o) => G.at(...at((i * w) / n, o));
+    if (far.some((o, i) => { for (let t = 0; o && t <= o; t += STEP) if (Math.abs(lies(i, t + STEP) - lies(i, t)) * EX > STEEP * STEP) return true; return false; })) return false;
     for (let i = 0; i < n; i++) {
       const rows = far[i] && far[i + 1] ? Math.ceil(Math.max(far[i], far[i + 1]) / 1.25) : 0;
       const on = (a, j) => { const [x, y] = at((a * w) / n, (far[a] * j) / rows); return [x, y, G.at(x, y) + 0.05]; };
@@ -230,7 +241,7 @@ export function drawHouses(W) {
   };
   // Nor on another road near ours: a house is a rectangle here, which it often is not in life, and the map does not have the
   // road's width. The side of it that stands in one is set back to its edge, up to SET of it. Gives [x, y, len, wid]; as it was
-  // where that is not enough: a path goes in at its wall, as through a gate; where cars drive through it is no house (drivenThrough).
+  // where that is not enough: a path goes in at its wall, as through a gate; where cars or trains drive through it is no house (drivenThrough).
   const SET = 0.45, setBack = (x, y, len, wid, ca, sa) => {
     let [u0, u1, v0, v1] = [-len / 2, len / 2, -wid / 2, wid / 2];
     const clear = offWays(0.2), row = (a, b, at) => {

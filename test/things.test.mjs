@@ -158,6 +158,14 @@ test('a garden follows the slope it lies on, and none lies on a bank', () => {
   for (const b of along) assert.ok(Math.abs(Math.abs(Math.sin(b.tilt)) - Math.sin(Math.atan(0.25))) < 0.01, `a piece of ${b.what} turned ${b.tilt} up`);
   for (const [i, b] of slope.entries()) assert.ok(Math.abs(b.over - level[i].over) < 0.2, `${b.what} ${b.over} m over the ground, ${level[i].over} on level ground`);
   assert.equal(pieces(0.6).filter(b => b.along).length, 0, 'on a bank');
+  // The path from its door is whole or not there: before a bank no slab of it lies by itself in the lawn.
+  const slabs = drop => [1, 2, 3, 4, 5, 6, 7, 8].map(seed => {
+    const { m, ctx } = ctxAt(1, { apart: (x, y) => y - (HOUSE.y - HOUSE.wid / 2 - 6) });
+    house(ctx, { ...HOUSE, ang: 0, near: 20, gap: 6, kind: 'house', seed, z0: -4, floor: 0.3, rise: (x, y) => (y < HOUSE.y - HOUSE.wid / 2 - 3.6 ? -drop : 0) });
+    return readBack(m.fits, ['bit']).filter(b => b.what === 'stone' && b.w > 1 && b.w < 1.1 && b.h < 0.21).length;
+  });
+  assert.ok(slabs(0).filter(n => n >= 4).length >= 6, `${slabs(0)} slabs`);
+  assert.deepEqual(slabs(1.5), Array(8).fill(0));
 });
 
 // In a town a front on the street stands on paved ground from its wall out, all along it; not out of town, nor behind a garden's hedge,
@@ -377,6 +385,9 @@ test('the piers of a storm barrier are found by their row', () => {
   const { v, t } = m.all.near, across = t.filter(k => k.every(i => Math.abs(v[i][0]) < 1.6 && v[i][2] > 8.5 && v[i][2] < 13.5 && Math.abs(Math.abs(v[i][1]) - 2.6) > 0.7));
   assert.equal(across.length, 0);
   assert.ok(Math.max(...v.map(p => p[2])) > 26, 'its cylinders 19 m over the road');
+  // Its stairs begin on its foot.
+  const stairs = readBack(m.fits).filter(b => b.what === 'metal' && Math.abs(b.tilt % Math.PI) > 0.1), foot = Math.max(...v.map(p => p[2]).filter(z => z < 4 && z > 0.5));
+  assert.ok(stairs.length >= 4 && Math.min(...stairs.map(b => b.z)) < foot + 2, `from ${Math.min(...stairs.map(b => b.z))} m, its foot at ${foot} m`);
 });
 
 // What we set along the footway of a town and in a field of ourselves

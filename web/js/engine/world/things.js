@@ -8,6 +8,7 @@ import { hash, hex } from './maths.js';
 const WIRE = hex('#8b8f90');
 const SPANS = { power_line: 60 }, SPAN = 25; // m between two pylons, two poles, at least: the map has every one within a substation
 const WIRE_CLEAR = 5.5; // m over the land: none of the map's wires hangs lower
+const SCRAP = 12; // m long: a shorter wall of the map holds nothing up
 
 // What stands on its own: street furniture, towers, monuments.
 export function drawPoints(W) {
@@ -62,20 +63,19 @@ export function drawAlong(W) {
     stood.push([x, y]);
     return true;
   };
-  // A line in pieces of 4 m at most, each point on the ground; cut where it
-  // runs on our road (a hedge mapped up to the kerb).
+  // A line in pieces of `step` m at most, each point on the ground; cut to a metre where it may not be (keep: a hedge mapped up to the kerb).
   const onGround = (pts, step, keep = () => true) => {
     const runs = [];
-    let run = [];
+    let run = [], last = null;
+    const put = p => { run.push([...p, G.at(...p)]); last = null; }, end = () => { if (last) put(last); if (run.length > 1) runs.push(run); run = []; };
     for (let i = 0; i + 1 < pts.length; i++) {
-      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(l / step));
-      for (let k = i ? 1 : 0; k <= n; k++) {
-        const x = x0 + ((x1 - x0) * k) / n, y = y0 + ((y1 - y0) * k) / n;
-        if (near.inside(x, y) && keep(x, y)) run.push([x, y, G.at(x, y)]);
-        else { if (run.length > 1) runs.push(run); run = []; }
+      const [x0, y0] = pts[i], [x1, y1] = pts[i + 1], l = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(l / step)), fine = Math.max(1, Math.round(l / n));
+      for (let k = i ? 1 : 0; k <= n * fine; k++) {
+        const p = [x0 + ((x1 - x0) * k) / (n * fine), y0 + ((y1 - y0) * k) / (n * fine)];
+        if (!near.inside(...p) || !keep(...p)) end(); else if (k % fine === 0 || !run.length) put(p); else last = p;
       }
     }
-    if (run.length > 1) runs.push(run);
+    end();
     return runs;
   };
   // The poles between two of a line's, a and b, its wires `high` m up at each: where they would come lowest, less than WIRE_CLEAR m over
@@ -109,7 +109,11 @@ export function drawAlong(W) {
     if (dd > (kind === 'city_wall' ? DET.lines || 320 : DET.lines)) continue;
     // On no road: there is a gate there, or a gap; nor by what holds the land beside ours (sides.js).
     const keep = (x, y) => mine(x, y) && !onFace(kind, x, y) && offRoad(0.6)(x, y) && offWays(kind === 'hedge' ? 0.6 : 0.3)(x, y);
-    for (const run of onGround(pts, 4, keep)) for (const part of cut(run)) along(ctx, kind, part.map(([x, y, z]) => [x, y, z - 0.1]), dd);
+    // Of a wall no scrap by itself, as short as that on the map or left so between two gaps.
+    const long = run => run.reduce((sum, p, i) => sum + (i && Math.hypot(p[0] - run[i - 1][0], p[1] - run[i - 1][1])), 0);
+    for (const run of onGround(pts, 4, keep)) if (!/wall/.test(kind) || long(run) >= SCRAP) {
+      for (const part of cut(run)) along(ctx, kind, part.map(([x, y, z]) => [x, y, z - 0.1]), dd);
+    }
   }
   Object.assign(W, { onGround, poleAt, stood });
 }

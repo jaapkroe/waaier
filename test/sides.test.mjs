@@ -231,6 +231,29 @@ test('the lines across our road lie on top of it, whole, also where it crosses i
   }
 });
 
+// The map has a hillside of a town, or the slope below a car park, as paved.
+test('what the map has as paved is that only where it is nearly level', () => {
+  const houses = Array.from({ length: 30 }, (_, i) => [i % 2 ? 30 : -30, 20 + i * 20, 9, 8, 0, 6]), beside = fall => top(world({ z: x => 60 + fall * Math.max(0, x), land: 13, style: 'nl', country: 'NL', houses, k: 'residential' }).s, 14, 310)[1];
+  assert.equal(beside(0.04), 'slabs');
+  assert.notEqual(beside(0.2), 'slabs');
+});
+
+test('a field is wide: between our road and a path beside it, or round a house, there is no crop but grass', () => {
+  const { s } = world({ z: () => 50, land: 1, style: 'nl', country: 'NL', roads: [['cycleway', null, [[16, 0], [16, 600]]]], own: Array(61).fill(['secondary', null]), houses: [[-40, 300, 9, 8, 0, 6]] });
+  assert.equal(top(s, 60, 300)[1], 'field');
+  for (let y = 100; y < 500; y += 20) assert.notEqual(top(s, 10, y)[1], 'field', `the verge at ${y} m`);
+  assert.notEqual(top(s, -33, 300)[1], 'field', 'its garden');
+});
+
+// The map has a street's pavement as a footway of its own beside it: one paving then, not two with a fin of grass between.
+test('in a town a footway of the map right beside our road is its pavement; one past a strip of grass lies there', () => {
+  const houses = Array.from({ length: 30 }, (_, i) => [i % 2 ? 20 : -20, 20 + i * 20, 9, 8, 0, 6]);
+  const across = off => { const { s } = world({ z: () => 50, land: 7, style: 'nl', country: 'NL', houses, k: 'residential', roads: [['footway', null, [[off, 0], [off, 600]]]] });
+    return [150, 290, 430].map(y => Array.from({ length: 48 }, (_, i) => (top(s, 2.7 + i * 0.1, y)[1] === 'slabs' ? '#' : '.')).join('').replace(/(.)\1*/g, '$1')); };
+  for (const seen of across(5)) assert.equal(seen.replace(/^\./, ''), '#.', 'one pavement');
+  for (const seen of across(5.9)) assert.equal(seen.replace(/^\./, ''), '#.#.', 'a pavement and a footway');
+});
+
 // Where a shop stands back from the pavement a few metres the ground between is paved; before a farm it is not.
 test('before the fronts of a town the ground is paved up to the pavement', () => {
   const at = kind => {
@@ -843,9 +866,18 @@ test('a railway is in a tunnel where the land goes up as none can, with a mouth 
     const high = corners(s, 'near').filter(([x, y, z]) => x * e > 50 && x * e < 110 && Math.abs(y - 300) < 2.6 && z > hill(x) + 3.5);
     assert.ok(high.length > 8, `${high.length} corners of a mouth`);
   }
+  // And on under the houses of a town at the foot of the hill, to where none stands on it.
+  const town = corners(world({ z: hill, land: 4, houses: [[100, 300, 10, 9, 0, 6]], rails: [['standard_gauge', [[-290, 300], [290, 300]]]] }).s, 'mark').filter(([, y]) => Math.abs(y - 300) < 0.9).map(([x]) => x);
+  assert.ok(town.some(x => x > 120) && !town.some(x => x > 60 && x < 100), `rails from ${Math.min(...town.filter(x => x > 5))} m`);
   // Along a slope with no more than a hump in it, it runs on.
   const hump = corners(world({ z: x => 100 + 9 * Math.exp(-(((x - 150) / 60) ** 2)), land: 4, rails: [['standard_gauge', [[20, 300], [290, 300]]]] }).s, 'mark');
   assert.ok(hump.some(([x, y]) => Math.abs(x - 150) < 4 && Math.abs(y - 300) < 0.9));
+});
+
+test('no house stands on the tracks of a railway in use', () => {
+  const at = kind => world({ z: () => 100, land: 4, houses: [[60, 300, 20, 11, 0, 6]], rails: [[kind, [[20, 301], [250, 301]]]] }).W.houses.kept;
+  assert.equal(at('narrow_gauge'), 0);
+  assert.equal(at('unknown'), 1);
 });
 
 test('of a railway out of use only the bridge stands, with the banks up to it; one in use lies beside our road, not on it', () => {

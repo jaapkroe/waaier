@@ -20,7 +20,6 @@ export const [EDGE, LIP, SHOULDER, FOOT, TOP] = [0, 1, 2, 3, 4], LAST = COLUMNS 
 const camberOf = q => (q.mat === 'setts' || q.mat === 'clinkers' ? 0.04 : /gravel|dirt/.test(q.mat) ? 0.03 : 0.02);
 const CANT = 0.055; // and at most to the inside of a bend
 export const KERB = 0.12, PAVEMENT = 1.6; // m high, and wide with its kerb
-const PATCH = 40; // m
 const NARROW = 14; // m from two stretches of our road: nearer to both the land is no higher than they are
 const SHORE = 5;   // samples: how far round about a shore is evened out
 const CLOSE = 5;   // m between two legs of a hairpin: no further apart one stands over the other on a wall or a bank of its own
@@ -68,17 +67,10 @@ export function tiltRoad(W) {
 // The rows of points beside the road, and from them how high the ground lies there.
 export function shapeSides(W) {
   const {
-    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, waterAt, bedAt, small, settled, blendTo, spare, lineBy, offOurs, bankAt, surface, detail, past,
+    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, waterAt, bedAt, small, walked, bankedAt, blendTo, spare, lineBy, offOurs, bankAt, surface, detail, past,
     ditched, quayAt,
   } = W;
-  const N = road.length, inTown = Uint8Array.from(road, p => settled(p.x, p.y));
-  // A pavement does not come and go: no gap in a town shorter than PATCH, and then no scrap of one.
-  for (const v of [0, 1]) for (let a = 0; a < N;) {
-    let b = a;
-    while (b + 1 < N && inTown[b + 1] === inTown[a]) b++;
-    if (inTown[a] === v && a > 0 && b < N - 1 && (b - a + 1) * ROAD_STEP < PATCH) inTown.fill(1 - v, a, b + 1);
-    a = b + 1;
-  }
+  const N = road.length;
   const apart = (a, b) => { const d = Math.abs(a - b); return route.loop ? Math.min(d, route.total - d) : d; };
   const across = (p, off) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off];
   // The land itself, brought to the road's height, d m from the middle of it
@@ -99,8 +91,7 @@ export function shapeSides(W) {
     const lies = l + (to - l) * Math.max(own, its) + bank, line = lineBy(x, y, offOurs(x, y, d, n));
     return line ? lies + (line[1] + bank - lies) * line[0] : lies;
   };
-  // Whether a bank stands over it there (stretches.js's banks).
-  const banked = (n, o) => road[n].bank?.[o.s > 0 ? 1 : 0] > 0.8;
+  const banked = (n, o) => bankedAt(n, o.s > 0 ? 1 : 0);
   const beside = Array.from({ length: N }, () => [null, null]);
   // How far out from each sample another stretch of our road comes nearer, m, on both sides.
   const nearer = [-1, 1].map(s => road.map((p, n) => {
@@ -115,7 +106,7 @@ export function shapeSides(W) {
     const ca = Math.cos(p.dir), sa = Math.sin(p.dir);
     for (const e of [0, 1]) {
       const hw = p.reach[e], s = e ? 1 : -1, o = { n, s, to: OUT, leg: null, water: false, way: null, face: FOOT, open: !!mouth[e][n], h: 0, ditch: 0 };
-      o.town = !!inTown[n] && p.q.w > 4.4 && !banked(n, o) && p.has.kerb !== false;
+      o.town = walked(n, e);
       // Where it joins another stretch of itself there is no side on that one's asphalt.
       const [ex, ey] = across(p, s * (hw + 0.2)), on = small.other(ex, ey, n);
       if (on && Math.abs(on.z - p.z) < 1 && Math.abs((ex - on.x) * on.ca - (ey - on.y) * on.sa) < on.q.w / 2) continue;
@@ -445,7 +436,7 @@ export function shapeSides(W) {
     const a = one(n), b = beside[m][0] ? one(m) : null;
     return a === null ? null : b === null ? a : a + (b - a) * t;
   };
-  Object.assign(W, { beside, inTown, topAt, sideBase: base, levelOf: (o, m) => level(o, m) ?? o.z });
+  Object.assign(W, { beside, topAt, sideBase: base, levelOf: (o, m) => level(o, m) ?? o.z });
 }
 
 // Where a rail or a low wall stands beside the road: what its country has, where the land falls FALL m or more, not
