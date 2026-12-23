@@ -91,7 +91,9 @@ export function roadside(W) {
     const m = meshOf(b, 'close');
     for (let e = 0; e < 2; e++) {
       const o = A.o[e], q = B.o[e];
-      if (!o || !q || o.deck || q.deck) continue;
+      // At the end of a bridge it comes from the deck's edge, but where that is wider than our road (bridges.js).
+      const n = o?.deck ? A.n : B.n;
+      if (!o || !q || (o.deck && q.deck) || ((o.deck || q.deck) && W.wideAt(n, o.s))) continue;
       // Where a kerb ends it goes down into the verge.
       const town = kerbed(o) && kerbed(q), tall = (isTall(o) || isTall(q)) && !o.ditch && !q.ditch;
       const row = detail ? ALL : town ? FEW_KERBED : FEW;

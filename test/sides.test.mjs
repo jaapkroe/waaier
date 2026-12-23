@@ -658,6 +658,14 @@ const river = ({ roads = [], bridges, land = 4, ...more } = {}) => world({
     ['cycleway', null, more.line || [[0, 240], [0, 360]], 1],
     ...bridges || [['primary', null, [[10, 0], [10, 250]]], ['primary', null, [[10, 250], [10, 350]], 1], ['primary', null, [[10, 350], [10, 600]]]], ...roads], ...more });
 
+test('at the end of our bridge the ground beside the road comes up to the deck, also where water lies there', () => {
+  // The harbour lies on beside the road past the end of the bridge.
+  const wet = (x, y) => y > 250 && (y < 350 || x > 4), { s, W } = world({ z: (x, y) => (wet(x, y) ? 95 : 100), runs: () => 100, style: 'nl', country: 'NL', k: 'unclassified',
+    land: (x, y) => (wet(x, y) ? WATER : 4), roads: [['unclassified', null, [[0, 240], [0, 360]], 1]] }), end = W.road.findIndex((p, n) => n && W.deck[n - 1] && !W.deck[n]);
+  const p = W.road[end], hw = p.q.w / 2;
+  for (let y = p.y - 0.5; y < p.y; y += 0.1) assert.ok(top(s, hw + 0.7, y)[0] > 99.2, `${top(s, hw + 0.7, y)} beside the road at ${y.toFixed(1)}, the bridge's end at ${p.y}`);
+});
+
 test('the roads beside ours come onto a bridge without a gap or a step, also where the map begins their bridge elsewhere', () => {
   const { s } = river();
   for (let y = 150; y < 450; y += 1) {
