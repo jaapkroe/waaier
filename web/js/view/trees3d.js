@@ -35,7 +35,7 @@ class Grower {
   }
   span(a, b) { return a + (b - a) * this.rnd(); }
 
-  // A limb along points, r[i] thick at each; how it bends in the wind grows with its height.
+  // A limb along points, r[i] thick at each, dark at its foot and in the shade of the leaves; how it bends in the wind grows with its height.
   limb(pts, r, bark, sides = this.level ? 3 : 7) {
     this.wood ??= bark;
     if (this.level) sides = Math.min(sides, 3);
@@ -48,7 +48,7 @@ class Grower {
     let along = 0;
     const at = (g, a, l) => {
       const n = [0, 1, 2].map(k => g.u[k] * Math.cos(a) + g.v[k] * Math.sin(a)), q = g.p.map((c, k) => c + n[k] * g.r);
-      return [...q, bark + 1, ...n, 0.62 + 0.38 * smooth(0, 0.12, q[2]), 0, l, 0, 0.1 * q[2] * q[2]];
+      return [...q, bark + 1, ...n, (0.62 + 0.38 * smooth(0, 0.12, q[2])) * (this.bare ? 1 : 1 - 0.38 * smooth(0.3, 0.6, q[2])), 0, l, 0, 0.1 * q[2] * q[2]];
     };
     // Its bark as often round it as it is thick.
     const round = Math.max(1, Math.round(r[0] * 2 * Math.PI * 16));
@@ -276,11 +276,11 @@ const SHAPES = {
     g.crown(g.egg(10, 0.58, 0.44, 0.4, 0.42, [0.16, 0.3], OAK, 0.017, 7), 16, 0.115, { dark: 0.42 });
   } },
   gum: { leaf: 'willow', grow: g => {
-    const lumps = [[0.03, 0.02, 0.9, 0.13, 0.085], [0.2, 0.05, 0.79, 0.12, 0.075], [-0.19, 0.08, 0.81, 0.13, 0.08], [0.04, -0.21, 0.74, 0.12, 0.075], [0.22, -0.1, 0.62, 0.1, 0.06],
-      [-0.22, -0.08, 0.63, 0.11, 0.065], [0.02, 0.2, 0.66, 0.12, 0.07], [-0.06, -0.05, 0.71, 0.11, 0.07]];
+    const lumps = [[0.03, 0.02, 0.89, 0.15, 0.1], [0.18, 0.05, 0.78, 0.15, 0.1], [-0.17, 0.08, 0.8, 0.15, 0.1], [0.04, -0.19, 0.73, 0.15, 0.1], [0.2, -0.1, 0.63, 0.13, 0.08],
+      [-0.2, -0.08, 0.64, 0.14, 0.085], [0.02, 0.18, 0.66, 0.15, 0.09], [-0.03, -0.03, 0.62, 0.13, 0.07]];
     g.limb([[0, 0, -0.02], [0.015, 0, 0.2], [0.06, 0.01, 0.5], [0.03, 0.02, 0.88]], [0.021, 0.015, 0.01, 0.003], PALE);
-    if (!g.level) for (const l of lumps.slice(1)) { const z = 0.2 + 0.4 * l[2] * g.span(0.5, 1), b = 0.3; g.limb([[0.03, 0, z], [l[0] * 0.5 + 0.02, l[1] * 0.5,
-      z + (l[2] - z) * (0.5 + b * 0.3)], [l[0], l[1], l[2]]], [0.0085, 0.0055, 0.002], PALE, 5); }
+    if (!g.level) for (const l of lumps.slice(1, 7)) { const z = 0.2 + 0.4 * l[2] * g.span(0.5, 1), b = 0.3; g.limb([[0.03, 0, z], [l[0] * 0.5 + 0.02, l[1] * 0.5,
+      z + (l[2] - z) * (0.5 + b * 0.3)], [l[0], l[1], l[2]]], [0.0075, 0.005, 0.002], PALE, 5); }
     else g.limb([[0.03, 0, 0.3], [-0.19, 0.08, 0.8]], [0.008, 0.002], PALE);
     g.crown(lumps, 21, 0.054, { inside: 0.06, dark: 0.62, wild: 1.6 });
   } },

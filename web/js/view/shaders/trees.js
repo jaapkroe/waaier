@@ -310,14 +310,16 @@ ${GRADED}
 ${PART}
 ${TILE}
 void main() {
-  vec3 at = tile(dither() < vSide ? vOf.y : vOf.x);
-  // How much of it a pixel covers goes by the tree: from one side to the other its place jumps.
+  // Between two sides the one goes over into the other.
   highp vec2 g = vAt.xy * vec2(0.25, 0.5), gx = dFdx(g), gy = dFdy(g), size = vec2(textureSize(uShots, 0).xy), x = gx * size, y = gy * size;
-  vec4 t = textureGrad(uShots, at, gx, gy);
+  vec3 one = tile(vOf.x), two = tile(vOf.y);
+  vec4 t = textureGrad(uShots, one, gx, gy);
+  if (vSide > 0.0) t = mix(t, textureGrad(uShots, two, gx, gy), vSide);
   float a = t.a * (1.0 + 0.2 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
   a = (vOf.z == ${TWIGS} ? part(t.a * 0.999) : clamp((a - 0.42) / max(fwidth(a), 0.25) + 0.5, 0.0, 1.0)) * part(vShow);
   if (a < 0.1) discard;
-  vec4 w = textureGrad(uShotWays, at, gx, gy);
+  vec4 w = textureGrad(uShotWays, one, gx, gy);
+  if (vSide > 0.0) w = mix(w, textureGrad(uShotWays, two, gx, gy), vSide);
   vec3 c = t.rgb / max(t.a, 0.01) / 0.9;
   w.xyz /= max(w.a, 0.01);
   highp vec3 n = vec3(w.xy * 2.0 - 1.0, 0.0);
