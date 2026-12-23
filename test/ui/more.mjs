@@ -809,6 +809,8 @@ try {
   await many.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'zevenheuvelen', even: true, together: false, bots: 9, finish: { laps: 1 } }, road: null, v: 2 })));
   await many.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await many.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await until('the count before the start', async () => (await many.page.locator('.tile').count()) === 10 && (await many.page.locator('.count').textContent()) !== '');
+  assert.equal((await many.page.locator('.tile .live').allTextContents()).join(''), '', 'no gap before the start, and no share of the FTP');
   await until('the gap to each of the nine', async () => (await many.page.locator('.tile:not(.mine) .live').allTextContents()).filter(t => /^(\d+ (s|m)|\d+:\d\d|naast je)$/.test(t)).length === 9, 20000);
   await until('my place, twice', async () => (await many.page.locator('.tile.mine .live').textContent()) === (await many.page.locator('.race strong').textContent()));
   assert.match(await many.page.locator('.race').innerText(), /^\d+e van 10\nfinish over [\d,]+ km$/);

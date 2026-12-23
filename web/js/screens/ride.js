@@ -65,6 +65,8 @@ function spark(cls) {
   };
 }
 
+const SET_OFF = 5; // s after the start in which who stands still may still be setting off
+
 export function rideScreen(app) {
   const s = app.session;
   const worldEl = h('canvas', { class: 'world', 'aria-hidden': 'true' });
@@ -867,9 +869,9 @@ export function rideScreen(app) {
     // The one at the front, ringed yellow, as on the profile; who watches is not on the road.
     const places = [...(s.watching ? [] : [{ id: s.you, d: r.d ?? 0 }]), ...s.others];
     const furthest = s.others.length ? places.reduce((a, b) => (b.d > a.d ? b : a)).id : '';
-    // On a route each one's gap to me, and on my own tile my place. In a
-    // workout, and for who watches, each one's share of their FTP, over 3 s,
-    // as the coach's screen has it.
+    // On a route each one's gap to me, and on my own tile my place; before
+    // the start there is none yet. In a workout, and for who watches, each
+    // one's share of their FTP, over 3 s, as the coach's screen has it.
     const road = onRoad();
     for (const tile of faces.children) {
       const id = tile.dataset.id;
@@ -881,9 +883,10 @@ export function rideScreen(app) {
       if (road) {
         const o = road.by.get(id);
         fill(live, id === s.you ? road.place : o && (o.fin || p?.power > 0 || p?.speed > 0.5) ? h('span', { class: 'gap' + (o.up ? ' up' : '') }, gapOf(o))
-          : h('span', { class: 'idle' }, T('rijdt niet', 'not riding')));
+          : s.since > SET_OFF && h('span', { class: 'idle' }, T('rijdt niet', 'not riding')));
         continue;
       }
+      if (!s.workout && !s.watching) { fill(live); continue; }
       const x = p ? shares.add(id, ms, p.power) : 0;
       fill(live, p && (p.power > 0 || p.speed > 0.5 || id === s.you)
         ? [h('span', { class: 'w' }, Math.round(x) + ' W'), h('span', { class: 'pct' }, fmt.pct(x / (rider?.ftp || 200)) + ' FTP'),
