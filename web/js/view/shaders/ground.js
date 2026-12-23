@@ -254,7 +254,7 @@ void main() {
     highp vec2 on = vW, ax = dx, ay = dy;
     highp vec3 across = vec3(1.0, 0.0, 0.0), up2 = vec3(0.0, 1.0, 0.0);
     if (face) {
-      highp vec2 q = along(dot(n.xy, n.xy) > 1e-4 ? n.xy : f.xy, 8.0);
+      highp vec2 q = along(f.xy, 8.0);
       on = vec2(dot(vW, q) + mod(dot(uOrigin, q), ${f3(ORIGIN)}), vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)}));
       ax = vec2(dot(ex.xy, q), ex.z);
       ay = vec2(dot(ey.xy, q), ey.z);
