@@ -7,7 +7,7 @@ import * as S from '../web/js/engine/scenery.js';
 import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, RED_PATH, REGIONS, region } from '../web/js/engine/looks.js';
-import { MOST, odd, tooMuch } from './odd.mjs';
+import { HELD, MOST, NEAR, odd, tooMuch } from './odd.mjs';
 import { ROADS } from './roads.mjs';
 import { bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
@@ -429,6 +429,20 @@ test('the Alpe world: under its route, in blocks, cut to the road, no house on i
   nothingOnRoads(s, alpe, 'alpe');
   noHoles(s, alpe, 'alpe');
   assert.ok(s.stats.houses.moved > 0 && s.stats.houses.left < s.stats.houses.kept / 100, JSON.stringify(s.stats.houses));
+});
+
+// The script finds what cannot be where it is, and only there: four such things put in a quiet stretch of the Alpe's world.
+test('a box in the air, a wall in the lane, a slab that ends over nothing and grass over the road are each found at their metre', need('alpe'), () => {
+  const W = S.raise(alpe.world, alpe.route, { span: [11900, 12450] }), seen = () => odd(W, HELD, NEAR).filter(f => f.d > 12080 && f.d < 12370 && f.seen > 0.1).map(f => `${f.law} ${Math.round(f.d / 10) * 10}`);
+  assert.deepEqual(seen(), []);
+  const at = (d, off, up) => { const p = W.place(d); return [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off, p.z + up, -p.dir]; }, grey = [120, 120, 120];
+  const put = (d, off, up, kind, draw) => { const [x, y, z, ang] = at(d, off, up); draw(W.penAt(x, y, kind), x, y, z, ang); };
+  const slab = of => (pen, x, y, z) => pen.flat([[x - 2, y - 2, z], [x + 2, y - 2, z], [x + 2, y + 2, z], [x - 2, y + 2, z]], grey, S.MATERIALS.findIndex(m => m.name === of) + 1);
+  put(12100, -5, 4, 'near', (pen, x, y, z) => pen.box(x, y, z, 2, 2, 2, 0, grey));
+  put(12180, 1, 0, 'road', (pen, x, y, z, ang) => pen.box(x, y, z, 2, 0.3, 1, ang, grey));
+  put(12260, 6, 3, 'road', slab('asphalt'));
+  put(12340, 0, 0.3, 'near', slab('grass'));
+  assert.deepEqual([...new Set(seen())].sort(), ['across 12180', 'ends 12260', 'foot 12100', 'foot 12260', 'under 12340']);
 });
 
 for (const id of IDS.filter(id => id !== 'alpe')) {

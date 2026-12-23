@@ -307,7 +307,7 @@ function resting(s, { piece, all }, say) {
     let below = -Infinity;
     s.column(x, y, h => { if (h < b[2] && h > below) below = h; });
     if (size < 0.4) continue;
-    say('foot', { x, y, z: b[2], size, t, by: b[2] - below, what: `${g.length} piece${g.length > 1 ? 's' : ''}, ${size.toFixed(1)} m, ${below > -1e9 ? `${(b[2] - below).toFixed(1)} m over what is under it` : 'over nothing'}` });
+    say('foot', { x, y, z: b[2], size, t, what: `${g.length} piece${g.length > 1 ? 's' : ''}, ${size.toFixed(1)} m, ${below > -1e9 ? `${(b[2] - below).toFixed(1)} m over what is under it` : 'over nothing'}` });
   }
   const sticks = [];
   // Law: a stick reaches what it belongs to. One upright: its foot; one that lies: both ends, where it is longer than the arm of a lamp.
@@ -328,7 +328,7 @@ function resting(s, { piece, all }, say) {
     const like = q => all[q].box.every((v, i) => (i < 3 ? v > p.box[i] - 0.2 : v < p.box[i] + 0.2));
     const [lo, hi] = a[2] < b[2] ? [end(a), end(b)] : [end(b), end(a)], held2 = q => q[2] <= s.land(q[0], q[1]) + TOUCH || s.about(q[0], q[1], TOUCH + thick, t => piece[t] !== k && s.by(t, ...q, TOUCH + thick) && !like(piece[t]));
     const upright = Math.abs(u[2]) > 0.7, open = upright ? (held2(lo) ? null : lo) : l < 4 ? null : !held2(lo) ? lo : !held2(hi) ? hi : null;
-    if (open) sticks.push({ x: open[0], y: open[1], z: open[2], size: Math.min(l, 6) * Math.min(1, thick / 0.08), t: p.tris[0], what: `${upright ? 'the foot' : 'an end'} of one ${l.toFixed(1)} m long` });
+    if (open) sticks.push({ x: open[0], y: open[1], z: open[2], size: Math.min(l, 6) * Math.min(1, thick / 0.08) ** 2, t: p.tris[0], what: `${upright ? 'the foot' : 'an end'} of one ${l.toFixed(1)} m long` });
   });
   for (const g of near(sticks, 32)) { const o = g[0]; say('loose', { ...o, size: o.size * Math.min(3, g.length ** 0.35), what: o.what + (g.length > 1 ? ` (${g.length} of them)` : '') }); }
 }
@@ -363,9 +363,16 @@ function edges(s, say) {
       for (const out of [0.12, 0.3]) s.column(x + nx * out, y + ny * out, h => { if (h < z + 0.3 && h > next) next = h; else if (h >= z + 0.3 && h < z + most) over = true; }, 2, 0.02);
       s.column(x - nx * 0.05, y - ny * 0.05, h => { if (h > z + 0.08 && h < z + 1.5) over = true; }, 2, 0.02);
       if (z - next < (s.lands[t] ? 3 : 1) * DROP || over) continue;
-      // A face that goes down from there closes it: a kerb, the side of a deck, a wall.
-      if (s.about(x, y, 0.5, m => s.up[m] < 0.6 && s.by(m, x + nx * 0.05, y + ny * 0.05, z - 0.25, 0.4))) continue;
-      open.push({ x, y, z, by: Math.min(20, z - next), l: l / n, t, land: s.lands[t] });
+      // The land ends as a brow over what lies lower, or it goes on a little further: then there is a hole in it.
+      if (s.lands[t]) {
+        let on = false;
+        for (let out = 0.6; out < 3.1 && !on; out += 0.5) s.column(x + nx * out, y + ny * out, h => { on ||= Math.abs(h - z) < 0.3 + out * 0.6; });
+        if (!on) continue;
+      }
+      // A face that goes down from there closes it: a kerb, the side of a deck, a wall; and under the verge the bank, that
+      // goes back under its lip.
+      if (s.about(x, y, 0.5, m => s.up[m] < (s.lands[t] ? 0.9 : 0.6) && s.by(m, x + nx * 0.05, y + ny * 0.05, z - 0.25, 0.4))) continue;
+      open.push({ x, y, z, by: Math.min(20, z - next), l: l / n, t, land: s.lands[t], look: [x + nx * 0.2, y + ny * 0.2, z - 0.35] });
     }
   }
   for (const land of [0, 1]) for (const g of near(open.filter(q => q.land === land), 6)) {
@@ -391,25 +398,23 @@ function* lines(W) {
   let own = [];
   for (let d = 0; d < route.total; d++) {
     const n = Math.min(road.length - 1, Math.round(d / 2.5)), p = place(d);
-    const hw = road[n].q.w / 2;
-    // A piece ends where ours goes on on itself, or gets another width.
-    if (onRoad[n] || (own.length && own[0].hw !== hw)) { if (own.length > 4) yield { k: 'ours', hw: own[0].hw, pts: own, ends: [false, false], ours: true, drives: true }; own = []; }
-    if (!onRoad[n]) own.push({ x: p.x, y: p.y, z: p.z, hw, s: d });
+    if (onRoad[n]) { if (own.length > 4) yield { k: 'ours', hw: own[0].hw, pts: own, ours: true, drives: true }; own = []; continue; }
+    own.push({ x: p.x, y: p.y, z: p.z, hw: road[n].q.w / 2, s: d });
   }
-  if (own.length > 4) yield { k: 'ours', hw: own[0].hw, pts: own, ends: [false, false], ours: true, drives: true };
+  if (own.length > 4) yield { k: 'ours', hw: own[0].hw, pts: own, ours: true, drives: true };
   for (const r of sides) for (const { i, j } of r.runs) {
     const pts = [];
     for (let t = i; t < j; t++) {
       const A = r.P[t], B = r.P[t + 1], n = Math.max(1, Math.round(B.s - A.s));
       for (let k = 0; k < n; k++) { const f = k / n, x = A.x + (B.x - A.x) * f, y = A.y + (B.y - A.y) * f; pts.push({ x, y, z: r.bridge === 1 ? r.zOf(x, y) : W.G.at(x, y), hw: r.hw, s: A.s + (B.s - A.s) * f }); }
     }
-    if (pts.length > 4) yield { k: r.k, hw: r.hw, pts, bridge: r.bridge === 1, ends: [i === 0, j === r.P.length - 1], drives: !/footway|path|steps|bridleway|track|pedestrian|cycleway/.test(r.k), steps: /steps/.test(r.k) };
+    if (pts.length > 4) yield { k: r.k, hw: r.hw, pts, drives: !/footway|path|steps|bridleway|track|pedestrian|cycleway/.test(r.k), steps: /steps/.test(r.k) };
   }
 }
 
 function roads(s, say) {
-  const { W, P } = s, found = { across: [], under: [], gap: [], step: [], dips: [], leans: [] };
-  const own = W.road, walls = t => s.up[t] < 0.7;
+  const { W } = s, found = { across: [], under: [], gap: [], step: [], dips: [], leans: [] };
+  const walls = t => s.up[t] < 0.7;
   for (const r of lines(W)) {
     const pts = r.pts, n = pts.length;
     // Its way, and how high its surface lies in the middle: what is level nearest to where it should be; null where there is none.
@@ -420,10 +425,12 @@ function roads(s, say) {
     });
     const top = (p, o) => {
       const x = p.x + p.uy * o, y = p.y - p.ux * o;
-      let z = null, land = -Infinity, at = -1, over = -1;
+      let z = null, land = -Infinity, at = -1, over = -1, laid = false;
       s.column(x, y, (h, t) => {
         if (s.lands[t]) { if (h < p.z + 3 && h > land) { land = h; over = t; } return; }
-        if (s.kind[t] < 2 && Math.abs(h - p.z) < 1.2 && (z === null || h > z)) { z = h; at = t; }
+        // What it is laid with goes before what else lies level there: the top of a wall is no road.
+        const paved = PAVED.has(s.mat[t]);
+        if (s.kind[t] < 2 && Math.abs(h - p.z) < 1.2 && (z === null || paved > laid || (paved === laid && h > z))) { z = h; at = t; laid = paved; }
       });
       return { x, y, z, land, t: at, over };
     };
@@ -445,7 +452,7 @@ function roads(s, say) {
       const a = pts[i - 1], b = pts[i];
       if (!a.top || !b.top || a.top.z === null || b.top.z === null || r.steps) continue;
       const by = Math.abs(b.top.z - a.top.z - (b.z - a.z)), up = Math.abs(b.top.z - a.top.z);
-      if (by > 0.25 && up > 0.25) found.step.push({ ...b.top, z: b.top.z, size: up * 2 * r.hw * (r.drives ? 1.5 : 1), what: `${up.toFixed(2)} m at once in ${r.ours ? 'our road' : `a ${r.k}`}` });
+      if (by > 0.25 && up > 0.25) found.step.push({ ...b.top, z: b.top.z, size: Math.min(2, up) * Math.max(2, 2 * r.hw) * 1.5, what: `${up.toFixed(2)} m at once in ${r.ours ? 'our road' : `a ${r.k}`}` });
     }
     if (!r.steps && !r.ours) for (let i = 8; i < n - 8; i += 4) {
       const [a, b, c] = [pts[i - 8], pts[i], pts[i + 8]];
@@ -465,18 +472,16 @@ function roads(s, say) {
       if (lean > 0.14) found.leans.push({ ...p.top, size: (lean - 0.12) * 2 * r.hw * 4, what: `${(100 * lean).toFixed(0)}% across, a ${r.k} ${(2 * r.hw).toFixed(0)} m wide` });
     }
     // What one would ride into, 2 m at a time, side by side; and the land over the road.
-    const inside = Math.max(0.2, r.hw - (r.ours ? 0.35 : 0.5)), many = Math.max(1, Math.ceil(inside / 0.8));
+    const many = Math.max(1, Math.ceil(r.hw / 0.8));
     for (let k = -many; k <= many; k++) {
-      const o = (inside * k) / many;
       let was = null;
       for (let i = 0; i < n; i += 2) {
-        const p = pts[i], at = p.far < 150 ? top(p, o) : null, on = at && at.z !== null ? at : null;
+        const p = pts[i], at = p.far < 150 ? top(p, (Math.max(0.2, p.hw - (r.ours ? 0.35 : 0.5)) * k) / many) : null, on = at && at.z !== null ? at : null;
         if (on && on.land > on.z + 0.04 && on.land < on.z + 2) found.under.push({ x: on.x, y: on.y, z: on.land, t: on.over, size: (r.ours ? 4 : 2) * Math.min(1, 0.3 + on.land - on.z), what: `${(on.land - on.z).toFixed(2)} m of ${s.mat[on.over] === WATER ? 'water' : 'land'} over ${r.ours ? 'our road' : `a ${r.k}`}` });
         if (on && was) for (const h of HIGH) {
           const t = s.hit([was.x, was.y, was.z + h], [on.x, on.y, on.z + h], m => !walls(m) && !(s.lands[m] && h < 0.5 ? false : s.up[m] < 0.9));
           if (t < 0) continue;
-          const land = s.lands[t];
-          found.across.push({ x: on.x, y: on.y, z: on.z + h, t, size: 2.5 * (r.ours ? 3 : KIND[s.kind[t]] === 'near' ? 0.4 : r.drives ? 1.3 : 0.7), what: `${land ? 'land' : KIND[s.kind[t]] === 'near' ? 'a house or what stands' : KIND[s.kind[t]] === 'road' || KIND[s.kind[t]] === 'close' ? 'a rail, a wall or a pier' : `a fitting (${KIND[s.kind[t]]})`} ${h} m up in ${r.ours ? 'our road' : `a ${r.k}`}`, land, lane: `${r.k}` });
+          found.across.push({ x: on.x, y: on.y, z: on.z + h, t, size: 2.5 * (r.ours ? 3 : KIND[s.kind[t]] === 'near' ? 0.4 : r.drives ? 1.3 : 0.7), what: `${s.lands[t] ? 'land' : KIND[s.kind[t]] === 'near' ? 'a house or what stands' : KIND[s.kind[t]] === 'road' || KIND[s.kind[t]] === 'close' ? 'a rail, a wall or a pier' : `a fitting (${KIND[s.kind[t]]})`} ${h} m up in ${r.ours ? 'our road' : `a ${r.k}`}` });
           break;
         }
         was = on;
@@ -488,7 +493,7 @@ function roads(s, say) {
   for (const r of lines(W)) for (const p of r.pts) if (p.far !== Infinity) { const k = key(p.x, p.y); (cells.get(k) || cells.set(k, []).get(k)).push([p, r]); }
   const stands = (x, y, z, r, what) => {
     for (let a = -1; a < 2; a++) for (let b = -1; b < 2; b++) for (const [p, l] of cells.get(key(x + a * 4, y + b * 4)) || []) {
-      if (Math.abs((x - p.x) * p.uy - (y - p.y) * p.ux) < l.hw - 0.3 + r && Math.abs((x - p.x) * p.ux + (y - p.y) * p.uy) < 0.6 && Math.abs(z - p.z) < 1.5) {
+      if (Math.abs((x - p.x) * p.uy - (y - p.y) * p.ux) < p.hw - 0.3 + r && Math.abs((x - p.x) * p.ux + (y - p.y) * p.uy) < 0.6 && Math.abs(z - p.z) < 1.5) {
         found.across.push({ x, y, z, size: 3 * (l.ours ? 3 : l.drives ? 1.3 : 0.7), what: `${what} in ${l.ours ? 'our road' : `a ${l.k}`}` });
         return;
       }
@@ -502,14 +507,14 @@ function roads(s, say) {
     const o = g.reduce((a, b) => (b.size > a.size ? b : a)), many = law === 'under' && g.length < 3 && o.size < 1.5;
     if (!many) say(law, { ...o, size: o.size * Math.min(3, g.length ** 0.35), what: `${o.what}${g.length > 1 ? ` (${g.length} places)` : ''}` });
   }
-  return P;
 }
 
 // Laws of the land, in rows beside our road: it lies between the height map (moved to our road's height, heights.js's
 // shift) and our road, or the map's other road there, to which it is cut and filled; and beside a level road it does not go up and
 // down as that map does not, in flat country never, but where such a road goes through it (those have the laws dips and leans).
 function ground(s, say) {
-  const { W } = s, { road, land, F, near: grid, deck, onRoad, hill, bankAt } = W, off = [], waves = [], OUTS = [-55, -45, -35, -25, -18, 18, 25, 35, 45, 55];
+  // In the mountains the map's cells of 10 m and our move of them are some metres off.
+  const { W } = s, { road, land, F, near: grid, deck, onRoad, hill, bankAt } = W, most = hill ? 4 : 1.2, off = [], waves = [], OUTS = [-55, -45, -35, -25, -18, 18, 25, 35, 45, 55];
   const mean = (list, i, k, f) => { let t = 0, m = 0; for (let a = Math.max(0, i - k); a <= Math.min(list.length - 1, i + k); a++) if (list[a]?.side === null && !list[a].wet) { t += f(list[a]); m++; } return t / m; };
   // A river, a lake or the sea: that lies as low as it does, whatever the height map has there.
   const wet = (x, y) => W.wet(W.cls.nearest(x, y)), wide = (x, y) => wet(x, y) && [[40, 0], [-40, 0], [0, 40], [0, -40], [28, 28], [-28, 28], [28, -28], [-28, -28]].filter(([a, b]) => wet(x + a, y + b)).length > 3;
@@ -540,7 +545,7 @@ function ground(s, say) {
     row.forEach((q, i) => {
       if (!q) return;
       const lo = Math.min(q.map, deck[q.n] ? Infinity : q.road, q.side ?? Infinity), hi = Math.max(q.map, deck[q.n] ? -Infinity : q.road, q.side ?? -Infinity) + q.bank, by = q.z > hi ? q.z - hi : q.z < lo ? q.z - lo : 0;
-      if (Math.abs(by) > 1.2) off.push({ ...q, size: Math.abs(by) * 6, what: `${Math.abs(by).toFixed(1)} m ${by > 0 ? 'over' : 'under'} both the height map and our road` });
+      if (Math.abs(by) > most) off.push({ ...q, size: Math.abs(by) * 6, what: `${Math.abs(by).toFixed(1)} m ${by > 0 ? 'over' : 'under'} both the height map and our road` });
       if (q.wet || q.side !== null) return;
       const K = 8, w = q.z - mean(row, i, K, v => v.z), r = q.road - mean(row, i, K, v => v.road), m = q.map - mean(row, i, K, v => v.map);
       // More than the map does there, not less.
@@ -609,6 +614,18 @@ function smears(s, say) {
   }
 }
 
+// Whether one sees a point from our road, coming up to sample n or leaving it: from as high as the camera is, with nothing
+// between but in the last metre.
+function inSight(s, n, [x, y, z]) {
+  const { road } = s.W;
+  return [-28, -16, -8, -3, 3, 10].some(k => {
+    const p = road[n + k];
+    if (!p) return false;
+    const eye = [p.x, p.y, p.z + 3 / EX], l = Math.hypot(x - eye[0], y - eye[1], z - eye[2]), t = Math.max(0, 1 - 1 / l);
+    return s.hit(eye, [eye[0] + (x - eye[0]) * t, eye[1] + (y - eye[1]) * t, eye[2] + (z - eye[2]) * t], () => false) < 0;
+  });
+}
+
 export function load(id) {
   const file = new URL(`../web/worlds/${id}.bin`, import.meta.url);
   if (!existsSync(file)) return null;
@@ -624,7 +641,9 @@ export function odd(W, laws = Object.keys(LAWS), far = FAR) {
     const hit = W.nearRoad(o.x, o.y, far + 40), p = road[hit.n];
     if (!p) return;
     const off = (o.x - p.x) * p.ca - (o.y - p.y) * p.sa, away = Math.hypot(hit.d, (o.z ?? p.z) - p.z);
-    found.push({ law, d: Math.round(p.d), off: Math.round(off), size: o.size, seen: Math.min(o.size, 25) / Math.max(5, away), what: o.what, x: o.x, y: o.y, z: o.z, of: o.t >= 0 ? s.of(o.t) : null });
+    // Of what is out of sight from the road, behind a brow or a wall, little counts.
+    const seen = (Math.min(o.size, 25) / Math.max(5, away)) * (inSight(s, hit.n, o.look || [o.x, o.y, (o.z ?? p.z) + 0.3]) ? 1 : 0.2);
+    found.push({ law, d: Math.round(p.d), off: Math.round(off), size: o.size, seen, what: o.what, x: o.x, y: o.y, z: o.z, of: o.t >= 0 ? s.of(o.t) : null });
   };
   if (on('foot', 'loose')) resting(s, pieces(s), say);
   if (on('ends')) edges(s, say);
@@ -639,7 +658,7 @@ export function odd(W, laws = Object.keys(LAWS), far = FAR) {
 // named who asked for them.
 function why({ world, route }, found) {
   const wanted = new Set(found.flatMap(f => (f.of ? [f.of[2]] : []))), by = new Map(), { tri } = S.Mesh.prototype, { add } = Fits.prototype, { prepareStackTrace, stackTraceLimit } = Error;
-  const TOOLS = /\/(mesh|things|fittings|blocks|paving|odd)\.m?js$/, note = (it, n) => {
+  const TOOLS = /(engine\/(things|fittings|paving)|world\/(mesh|blocks)|test\/odd)\.m?js$/, note = (it, n) => {
     if (!wanted.has(n)) return;
     const e = {};
     Error.captureStackTrace(e);
