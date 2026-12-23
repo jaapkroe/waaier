@@ -805,6 +805,9 @@ try {
   await until('the gap to each of the nine', async () => (await many.page.locator('.tile:not(.mine) .live').allTextContents()).filter(t => /^(\d+ (s|m)|\d+:\d\d|naast je)$/.test(t)).length === 9, 20000);
   await until('my place, twice', async () => (await many.page.locator('.tile.mine .live').textContent()) === (await many.page.locator('.race strong').textContent()));
   assert.match(await many.page.locator('.race').innerText(), /^\d+e van 10\nfinish over [\d,]+ km$/);
+  // On a phone upright so many are one line each, and leave the road in sight.
+  const row = await many.page.locator('.faces').evaluate(e => [e.offsetHeight, ...[...e.children].map(t => t.offsetHeight)]);
+  assert.ok(row[0] < 200 && row.slice(1).every(x => x === 44), `ten tiles on a phone: ${row}`);
   const size = many.page.viewportSize();
   for (const [width, height] of [[844, 390], [1180, 820]]) {
     await many.page.setViewportSize({ width, height });

@@ -116,10 +116,14 @@ export function wear(el, group) {
   return o;
 }
 const LOW = 400; // px: a picture lower than this, a phone on its side, is low
-// Its size: a low picture; and, sideways, the numbers beside the riders where
-// they are too tall for under them (css, tight). anew: try that again.
+const SHORT = 600; // px: a screen lower than this, a small phone, has no height to spare
+const ROWS = 5;  // tiles, more than which take too much of a phone's picture; not where a camera is on
+// Its size: a low picture; the riders' tiles in one line each on a phone
+// (css, slim); and, sideways, the numbers beside the riders where they are
+// too tall for under them (css, tight). anew: try that again.
 export function settle(el, anew = true) {
   const [view, dash] = ['.view', '.dash'].map(x => el.querySelector(x));
+  el.classList.toggle('slim', innerHeight < SHORT || (el.querySelectorAll('.tile').length > ROWS && !el.querySelector('.tile video')));
   if (anew) el.classList.remove('tight');
   if (dash.offsetHeight + 8 > view.offsetHeight) el.classList.add('tight');
   el.classList.toggle('low', view.offsetHeight < LOW);
