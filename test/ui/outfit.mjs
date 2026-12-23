@@ -45,6 +45,7 @@ try {
   await pick(a, 'Ontwerp', 'Stippen');
   await pick(a, 'Kleur', 'Geel');
   await pick(a, 'Tweede kleur', 'Rood');
+  assert.ok(await fit.evaluate(e => { const q = e.getBoundingClientRect(); return e.contains(document.elementFromPoint(q.x + q.width / 2, q.y + 8)); }), 'my rider in sight of the last row of colours');
   await pick(a, 'Wat je draagt', 'Sokken');
   await pick(a, 'Hoe hoog', 'Lang');
   await pick(a, 'Kleur', 'Mint');

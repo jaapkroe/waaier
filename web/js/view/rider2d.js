@@ -37,13 +37,16 @@ function design(ctx, name, second, x, y, w, h) {
 // Its sleeves are of the second colour.
 const SLEEVES = ['sides', 'yoke', 'fade'];
 
-// The jersey alone, spread out, in a canvas: a design in two colours.
+// The jersey alone, spread out, in a canvas: a design in two colours, with
+// a line round it, so that a white one is seen on a light ground.
 export function shirt(ctx, w, h, name, main, second) {
   const at = pts => { ctx.beginPath(); pts.forEach(([u, v]) => ctx.lineTo(u * w, v * h)); ctx.closePath(); };
   const sleeve = s => [[0.5 + s * 0.2, 0.06], [0.5 + s * 0.48, 0.34], [0.5 + s * 0.35, 0.48], [0.5 + s * 0.22, 0.34]];
   const body = [[0.38, 0.04], [0.62, 0.04], [0.74, 0.1], [0.74, 0.96], [0.26, 0.96], [0.26, 0.1]];
+  ctx.strokeStyle = 'rgba(20,48,61,.55)';
+  ctx.lineWidth = w / 44;
   ctx.fillStyle = SLEEVES.includes(name) ? second : main;
-  for (const s of [-1, 1]) { at(sleeve(s)); ctx.fill(); }
+  for (const s of [-1, 1]) { at(sleeve(s)); ctx.fill(); ctx.stroke(); }
   ctx.fillStyle = main;
   at(body);
   ctx.fill();
@@ -51,6 +54,8 @@ export function shirt(ctx, w, h, name, main, second) {
   ctx.clip();
   design(ctx, name, second, 0.26 * w, 0.04 * h, 0.48 * w, 0.92 * h);
   ctx.restore();
+  at(body);
+  ctx.stroke();
 }
 
 // A rider from behind, standing on the road at (x, y), k px to a metre; look:
