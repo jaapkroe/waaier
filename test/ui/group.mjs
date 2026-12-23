@@ -457,10 +457,14 @@ try {
   // Bram reloads his page: back on the road, and as fast as he went, not
   // from a standstill; his trainer comes back after it (the demo, again).
   const was = await peek(c.page, '(app) => app.session.ride.v');
+  // Looked at by the page itself, the moment he is back: without his trainer
+  // he slows down, much on a slow machine.
+  await c.page.addInitScript(() => addEventListener('DOMContentLoaded', async () => {
+    const { app } = await import('/js/main.js');
+    const look = setInterval(() => { if (app.session?.ride.d != null) { clearInterval(look); window.backAt = app.session.ride.v; } }, 20);
+  }));
   await c.page.reload();
-  // At the first look: without his trainer he slows down, much on a slow machine.
-  let now;
-  await until('Bram back on the road', async () => (now = await peek(c.page, '(app) => app.session?.ride.d != null && app.session.ride.v')) !== false, 20000);
+  const now = await (await c.page.waitForFunction(() => window.backAt !== undefined && { v: window.backAt })).evaluate(x => x.v);
   assert.ok(was > 3 && now > 0.7 * was, `after the reload ${(now * 3.6).toFixed(1)} km/h, before it ${(was * 3.6).toFixed(1)}`);
   await demo(c.page);
   console.log('ok  a reload in the ride: back on the road as fast as before it');
