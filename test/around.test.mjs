@@ -100,6 +100,17 @@ test('the road lies under its own middle from end to end, and is one where it me
   }
 });
 
+// stretches.js, as in 3D: no line down the middle in Mallorca, none at all high on the Vršič, orange in the bends of Mount Azami and white between them.
+test('each route has its own lines, red lanes and rails', () => {
+  const what = (id, d) => { const land = landOf(ROADS.find(p => p.id === id)); assert.equal(land.id, id); return new Set([-4, 0, 4].flatMap(e => { const { x, y } = land.place(d + e); return land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats.filter(f => f[4] !== undefined).map(([k]) => k); })); };
+  const LINES = ['line mid', 'line edge', 'white', 'path'];
+  for (const [id, d, all] of [['calobra', 5700, ['line edge']], ['vrsic', 9200, []], ['azami', 5000, ['line mid', 'line edge']], ['azami', 2000, ['line edge', 'white']], ['cauberg', 600, ['white', 'path']]]) {
+    const on = what(id, d);
+    assert.deepEqual(LINES.filter(k => on.has(k)), all, `${id} at ${d} m`);
+  }
+  for (const [id, d, rail] of [['stelvio', 9000, 'wall'], ['calobra', 6250, 'logs'], ['angliru', 6000, 'rail']]) assert.ok(what(id, d).has(rail), `${id} at ${d} m`);
+});
+
 // The Waalbrug's lanes beside our cycle path.
 test('a road beside ours over the water lies on a deck, as ours does', () => {
   const land = landOf(ROADS.find(p => p.id === 'nijmegen')), { x, y } = land.place(5290), i = Math.floor(x / CELL), j = Math.floor(y / CELL);

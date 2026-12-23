@@ -13,6 +13,7 @@ import { FIELD, chance, herd, tractor } from './herds.js';
 import { MOUNTAIN, country, region } from './looks.js';
 import { surfaceAt, waterAt } from './route.js';
 import { EARTH, EX, leewayOf, placer } from './scenery.js';
+import { stretchAt } from './stretches.js';
 import { ROAD_STEP } from './world/levels.js';
 
 export const V = 1;        // of how it is packed
@@ -358,9 +359,10 @@ export class Land {
       const a = this.sample(n), b = this.sample(n + 1);
       if (Math.max(a.x, b.x) < i * CELL - 9 || Math.min(a.x, b.x) > (i + 1) * CELL + 9 || Math.max(a.y, b.y) < j * CELL - 9
         || Math.min(a.y, b.y) > (j + 1) * CELL + 9) continue;
-      const own = this.own(a.d), kind = this.surface(a.d), wet = this.wet((a.d + b.d) / 2), street = wet !== 2 && this.street(n), last = runs.at(-1);
-      if (last && last.to === n && last.own === own && last.kind === kind && last.wet === wet && last.street === street) last.to = n + 1;
-      else runs.push({ from: n, to: n + 1, own, kind, wet, street, z: a.z });
+      const own = this.own(a.d), kind = this.surface(a.d), wet = this.wet((a.d + b.d) / 2);
+      const street = wet !== 2 && this.street(n), has = stretchAt(this.id, a.d), last = runs.at(-1);
+      if (last && last.to === n && last.own === own && last.kind === kind && last.wet === wet && last.street === street && last.has === has) last.to = n + 1;
+      else runs.push({ from: n, to: n + 1, own, kind, wet, street, has, z: a.z });
     }
     // Two legs of it on one square: the lower one first. What goes on from
     // one to the next, or comes to another at its height, is one road: all its
@@ -373,7 +375,7 @@ export class Land {
       if (!run.list) lists.push(Object.assign(run.list = [], { z: run.z }));
     }
     lists.sort((a, b) => a.z - b.z);
-    for (const { from, S, own, kind, wet, street, list } of runs) {
+    for (const { from, S, own, kind, wet, street, has, list } of runs) {
       // It begins a little before, under the end of the stretch before it.
       if (from) S[0] = { ...S[0], x: S[0].x - Math.sin(S[0].dir) * 0.3, y: S[0].y - Math.cos(S[0].dir) * 0.3 };
       // From l to r m right of the middle, [dz] over it; l, r: numbers, or one for each sample.
@@ -443,7 +445,8 @@ export class Land {
           foot.push(-last);
           return was;
         });
-        if (Math.max(...drop) > 4 && this.region.hill && !own.path) rails.push([e, 'rail', this.rules.rail === 'wall' ? 0 : 0.45, this.rules.rail === 'wall' ? 0.5 : 0.75]);
+        const { of, side: always } = has.rail || { of: this.rules.rail };
+        if ((Math.max(...drop) > 4 || always === e) && this.region.hill && !own.path) rails.push(of === 'wall' ? [e, of, 0, 0.5] : [e, of === 'logs' ? of : 'rail', 0.45, 0.75]);
         // A fence round a meadow by the road, but where a ditch does for one.
         const out = edge + 2.4, [f] = S, side = [f.x + Math.cos(f.dir) * e * out, f.y - Math.sin(f.dir) * e * out];
         if (this.kind(...side) === 'meadow' && !(this.ditch && e > 0) && chance(Math.floor(side[0] / 80), Math.floor(side[1] / 80), 400) < 0.6) {
@@ -462,7 +465,7 @@ export class Land {
       } else band(wet === 2 ? 'deck' : 'verge', -edge, edge, 0.02, 0.02, S, wet === 2 ? Infinity : 170);
       const what = kind || (own.path ? 'path' : 'road');
       band(what, -half, half);
-      this.#marks(band, each, S, own, kind, street);
+      this.#marks(band, each, S, own, kind, street, has);
       const { posts } = this.rules;
       if (posts && own.lines && !street) each(50, 0.1, ([q]) => { for (const e of [-1, 1]) if (free(q, e * edge)) { upright('post', q, e * edge, 0.07, 0, posts[2], 130);
         upright('band', q, e * edge, 0.07, posts[2] * 0.7, posts[2] * 0.85, 90); } });
@@ -473,14 +476,14 @@ export class Land {
           band(name, at, at, z0, z1, T, 220);
           if (!z0) band('wall top', at, at + e * 0.35, z1, z1, T, 90);
         }
-        if (z0) each(name === 'rail' ? 4 : 3, 0.1, ([q]) => { if (free(q, at)) upright(name, q, at, 0.05, 0, z0, 70); });
+        if (z0) each(name === 'deck rail' ? 3 : 4, 0.1, ([q]) => { if (free(q, at)) upright(name, q, at, 0.05, 0, z0, 70); });
       }
     }
     for (const list of lists) o.flats.push(...list.sort((a, b) => (OVER[a[0]] ?? 5) - (OVER[b[0]] ?? 5)));
   }
 
-  // The lines of our road over samples S, or its setts and stones.
-  #marks(band, each, S, { half, path, lines }, kind, street) {
+  // The lines of our road over samples S, or its setts and stones. has: what that stretch has of its own (stretches.js).
+  #marks(band, each, S, { half, path, lines }, kind, street, has) {
     // Setts: rows of them across the road, a joint between two rows, and half
     // of them darker or lighter than the rest.
     if (kind === 'cobble') {
@@ -503,17 +506,21 @@ export class Land {
       return;
     }
     if (path) { each(3, 1, T => band('white', -0.05, 0.05, 0.06, 0.06, T, 90)); return; }
-    // The Low Countries: a red lane for cyclists along each side.
-    if (this.lanes && half > 2) {
+    // A red lane for cyclists along each side.
+    if (has.red) {
       for (const e of [-1, 1]) band('path', e * (half - 1.15), e * half, 0.055);
       each(3, 1, T => { for (const e of [-1, 1]) band('white', e * (half - 1.2), e * (half - 1.1), 0.06, 0.06, T, 90); });
       return;
     }
-    if (!lines) return;
-    const { mid, edge } = this.rules, middle = mid.double ? [-0.12, 0.12] : [0];
-    if (edge && !street) for (const e of [-1, 1]) band('line edge', e * (half - 0.32), e * (half - 0.2), 0.06, 0.06, S, 130);
-    if (mid.dash) each(mid.dash[1], mid.dash[0], T => { for (const e of middle) band('line mid', e - 0.06, e + 0.06, 0.06, 0.06, T, 140); });
-    else for (const e of middle) band('line mid', e - 0.05, e + 0.05, 0.06, 0.06, S, 140);
+    // The country's lines where the road has any, or those of the stretch.
+    const { rules } = this, mid = has.mid === undefined ? lines && rules.mid : has.mid, edge = has.edge === undefined ? lines && {} : has.edge;
+    const line = (what, { c, dash }, l, to) => {
+      const paint = T => band(!c || c === rules.mid.c ? what : 'white', l - 0.06, l + 0.06, 0.06, 0.06, T, to);
+      if (dash) each(dash[1], dash[0], paint);
+      else paint(S);
+    };
+    if (edge && !street) for (const e of [-1, 1]) if (edge.side !== -e) line('line edge', edge, e * (half - (edge.in ?? rules.edgeIn) - 0.06), 130);
+    if (mid) for (const e of mid.double ? [-0.12, 0.12] : [0]) line('line mid', mid, e, 140);
   }
 
   // What grows on a square: trees by the region (looks.js), bushes, reed, stones.
@@ -573,8 +580,8 @@ const treeline = r => 3600 - 1500 * Math.min(1.8, (r.lat[0] / 46) ** 2);
 class Mapped extends Land {
   constructor(route, a) {
     super(route);
-    Object.assign(this, { region: region(a.style), rules: country(a.land), style: a.style, by: a.by, owns: a.own, country: a.land, treeline: treeline(route), x: a.x, y: a.y,
-      w: a.w });
+    Object.assign(this, { id: a.id, region: region(a.style), rules: country(a.land), style: a.style, by: a.by, owns: a.own, country: a.land, treeline: treeline(route),
+      x: a.x, y: a.y, w: a.w });
     this.place.keep = this.rules.left ? -1 : 1; // which way round one turns at the end
     this.K = new Uint8Array(a.w * a.cls.length);
     a.cls.forEach((s, q) => { [...letters(s)].forEach((c, i) => { this.K[q * a.w + i] = CODES.indexOf(c) + 1; }); });
@@ -619,7 +626,6 @@ class Mapped extends Land {
       const p = this.place(d), e = (this.own(d).half + 1.6) * (this.rules.left ? -1 : 1);
       to(this.S, p.x + Math.cos(p.dir) * e, p.y - Math.sin(p.dir) * e, { what: 'sign', x: p.x + Math.cos(p.dir) * e, y: p.y - Math.sin(p.dir) * e, z: p.z, dir: p.dir, name });
     }
-    this.lanes = ['nl', 'coast', 'marl'].includes(a.style);
     const open2 = (list, unit) => list.map(([far, high]) => ({ far: [...far].map(c => c.charCodeAt(0) - 97), high: sum(numbers(high)).map(v => v * unit) }));
     this.view = { near: open2(a.near, 2), far: open2(a.far, 10), sea: a.sea.map(s => (s
       ? { from: [...letters(s[0])], far: [...letters(s[1])], high: sum(numbers(s[2])).map(v => v * 2) } : null)) };
@@ -675,7 +681,7 @@ class Made extends Land {
   rule(style) {
     Object.assign(this, { region: region(style), rules: country(style === 'alps' ? 'FR' : 'NL'), country: 'NL', style, by: '', owns: [[0, style === 'nl' ? 'p' : 'r']],
       towers: [],
-      tracks: [], lanes: false, Zs: new Map() });
+      tracks: [], Zs: new Map() });
     this.ditch = this.hills < 0.15 && style === 'nl';
   }
 

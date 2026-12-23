@@ -151,7 +151,7 @@ export function around(world, route) {
   const half = Math.max(...own.map(o => OWN[o[1]].half));
   const W = roads => roads.flatMap(([k, , pts]) => (SIDES[k] ? [[[SIDES[k][0], SIDES[k][1]], SIDES[k][2], pts]] : []));
   const out = {
-    v: V, n: route.n, style: world.style, land: world.land, by: world.by, x: I0, y: J1, w, cls, ele, own,
+    v: V, id: world.id, n: route.n, style: world.style, land: world.land, by: world.by, x: I0, y: J1, w, cls, ele, own,
     houses: housesOf(world, road, half),
     roads: cut(W(world.roads), road, half),
     streams: cut((world.streams || []).filter(s => STREAMS[s[0]]).map(([k, pts]) => [[STREAMS[k]], 120, pts]), road, half),

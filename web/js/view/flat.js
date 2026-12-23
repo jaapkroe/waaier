@@ -73,7 +73,8 @@ export function colours(style, rules, hill) {
     'cobble light': lighter(cobble), gravel, track: mix(gravel, '#ffffff', 0.22), 'gravel dark': mix(gravel, '#000000', 0.2),
     white: '#ffffff', 'line edge': line(rules.edge || '#ffffff'), 'line mid': line(rules.mid.c),
     verge: mix(ground.grass[1], '#6d6440', 0.38), pavement: '#bdb9ae', kerb: '#a19d93', deck: '#cfccc4', beam: '#a9a7a0', pier: '#9a978f', 'deck rail': '#eef1f2',
-    rail: rules.rail === 'wall' ? '#b3ac9e' : mix(rules.rail, '#ffffff', 0.15), 'wall top': '#d6d1c5', fence: '#937c5f', post: rules.posts?.[0], band: rules.posts?.[1],
+    rail: mix(rules.rail === 'wall' ? '#9d9f9d' : rules.rail, '#ffffff', 0.15), logs: '#8a7355', wall: '#b3ac9e', 'wall top': '#d6d1c5',
+    fence: '#937c5f', post: rules.posts?.[0], band: rules.posts?.[1],
     stream: '#9fd0e6', ballast: '#b3aca1', steel: '#6b6661', r: '#a9abb0', t: mix(gravel, '#ffffff', 0.12), p: R.red ? '#d08a78' : '#b4b6ba',
   };
   const near = mix(ground.grass[0], '#84adb0', hill ? 0.42 : 0.5);
