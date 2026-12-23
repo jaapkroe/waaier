@@ -14,7 +14,7 @@
 // shaders (shaders/) have, and may change while one rides (setSky).
 import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
-import { at } from '../engine/route.js';
+import { at, place } from '../engine/route.js';
 import { BACK, EX, Ground, KINDS, PLANTS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
   acrossAt, liftOf, pathAt, riseAt, placer, room } from '../engine/seen.js';
 import { FITS } from '../engine/fittings.js';
@@ -493,7 +493,7 @@ export class World3D {
     light.write(this.time, this.made.has('wide'));
     for (const k of [...KINDS, 'deco', 'trees', ...TREES, ...PLANTS, 'riders', 'life', 'fittings']) this.frame[k] = 0;
     const f = new Frame(this, view, W, H, riders);
-    const rides = riders.map(({ at: [x, y], r, off }) => ({ x, y, d: at(this.route, r.d).x, off }));
+    const rides = riders.map(({ at: [x, y], r, off }) => ({ x, y, d: place(this.route, Math.max(0, r.d)).x, off }));
     this.actors.frame(cam, { clock: this.clock, time: this.time, riders: rides, detail: this.fewer ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,
       rains: light.L.rain > 0.3 });
     this.forest.frame(cam, Math.atan2(w, 2 * view.F), this.made.has('sheets'));

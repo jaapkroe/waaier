@@ -9,9 +9,10 @@ import { KINDS, LEVELS } from './levels.js';
 
 // p: a piece {runs, boxes, groves, decos, trees}. How far ahead each of its
 // blocks (p.far.boxes), groves and small blocks (decos) is, seen by view
-// (lens) from cam; Infinity: out of sight. For inSight, until the next.
-export function look(p, view, cam) {
-  p.far ||= Object.fromEntries(['boxes', 'groves', 'decos'].map(k => [k, new Float32Array(p[k].length / 6)]));
+// (lens) from cam; Infinity: out of sight. For inSight, until the next. who:
+// 'eye', or 'sun' for its maps: what the eye saw stays (p.seen.eye).
+export function look(p, view, cam, who = 'eye') {
+  p.far = (p.seen ||= {})[who] ||= Object.fromEntries(['boxes', 'groves', 'decos'].map(k => [k, new Float32Array(p[k].length / 6)]));
   for (const k in p.far) { const far = p.far[k], b = p[k]; for (let n = 0; n < far.length; n++) far[n] = sight(view, cam, b, n * 6); }
 }
 

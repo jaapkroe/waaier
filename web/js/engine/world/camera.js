@@ -1,5 +1,5 @@
 // The camera of the 3D world: where it stands, what it sees, how sharp it draws.
-import { at } from '../route.js';
+import { place } from '../route.js';
 import { EARTH, EX, ROAD_STEP } from './levels.js';
 import { smooth, wrap } from './maths.js';
 
@@ -154,7 +154,7 @@ const TIGHT = 0.8; // m from the middle: as far as that in any bend
 
 // How far from the middle of the road one can ride at d (leeway: both build's).
 export const leewayAt = ({ leeway }, route, d) => {
-  const u = Math.min(leeway.length - 1.001, at(route, d).x / ROAD_STEP), n = Math.floor(u);
+  const u = Math.min(leeway.length - 1.001, place(route, Math.max(0, d)).x / ROAD_STEP), n = Math.floor(u);
   return leeway[n] + (leeway[n + 1] - leeway[n]) * (u - n);
 };
 // Where a rider is at d, m right of the middle of the road: side from the
@@ -168,8 +168,9 @@ export function pathAt(path, route, d, side) {
 export const riseOf = (fall, off) => -fall[off > 0 ? 1 : 0] * (Math.hypot(off, 0.3) - 0.3);
 // And at d of the route (falls: the build's, two to a sample).
 export const riseAt = ({ falls }, route, d, off) => {
-  const u = Math.min(falls.length / 2 - 1.001, at(route, d).x / ROAD_STEP), n = Math.floor(u), k = 2 * n + (off > 0 ? 1 : 0), back = at(route, d).back;
-  if (back) return riseAt({ falls }, route, at(route, d).x, -off);
+  const { x, back } = place(route, Math.max(0, d));
+  if (back) off = -off;
+  const u = Math.min(falls.length / 2 - 1.001, x / ROAD_STEP), n = Math.floor(u), k = 2 * n + (off > 0 ? 1 : 0);
   const f = falls[k] + (falls[k + 2] - falls[k]) * (u - n);
   return riseOf([f, f], off);
 };
@@ -186,7 +187,7 @@ export function acrossAt(path, route, d) {
 // What the camera sees on a w × h screen (CSS px). m: the matrix for the
 // GPU, column by column, of a point relative to the camera with its height
 // already drawn EX higher about cam.ground and lowered by the earth's curve
-// (lift; the shaders do that); project:
+// (lift, in numbers low and curve; the shaders do that); project:
 // the same for one point → [x, y, depth, px per m], or null behind the camera.
 // fr: the part of the screen the picture is made for ({x, y, w, h}), where
 // the numbers over it leave it free; the rest of the screen shows more of
@@ -205,14 +206,14 @@ export function lens(cam, w, h, fr = { x: 0, y: 0, w, h }) {
   // Its middle off the screen's: x and y moved on by that much of the depth.
   const kx = (2 * mx) / w - 1, ky = 1 - (2 * my) / h;
   for (let c = 0; c < 16; c += 4) { m[c] += kx * m[c + 3]; m[c + 1] += ky * m[c + 3]; }
-  const lift = (z, dx = 0, dy = 0) => cam.ground + (z - cam.ground) * EX - cam.z - (dx * dx + dy * dy) / (2 * EARTH);
+  const low = cam.ground * (1 - EX) - cam.z, curve = 1 / (2 * EARTH), lift = (z, dx = 0, dy = 0) => z * EX + low - (dx * dx + dy * dy) * curve;
   const project = (x, y, z) => {
     const dx = x - cam.x, dy = y - cam.y, dz = lift(z, dx, dy);
     const f0 = dx * sy + dy * cy, f = f0 * cp + dz * sp;
     if (f < NEAR) return null;
     return [mx + (F * (dx * cy - dy * sy)) / f, my - (F * (-f0 * sp + dz * cp)) / f, f, F / f];
   };
-  return { m, F, project, lift, horizon: my + F * Math.tan(cam.pitch) };
+  return { m, F, project, lift, low, curve, horizon: my + F * Math.tan(cam.pitch) };
 }
 
 // What turns a point of the screen, (x, y, 1) with x and y of −1..1, into
@@ -246,10 +247,10 @@ export function hidden(ground, cam, x, y, z) {
 // nearest corner; Infinity when it is out of sight: all its corners beyond
 // one edge of the screen, or behind the camera.
 export function sight(view, cam, box, o = 0) {
-  const { m } = view;
+  const { m, low, curve } = view; // no calls: some thousands of boxes a picture
   let left = 0, right = 0, below = 0, above = 0, behind = 0, near = Infinity;
   for (let c = 0; c < 8; c++) {
-    const dx = box[o + (c & 1 ? 3 : 0)] - cam.x, dy = box[o + (c & 2 ? 4 : 1)] - cam.y, dz = view.lift(box[o + (c & 4 ? 5 : 2)], dx, dy);
+    const dx = box[o + (c & 1 ? 3 : 0)] - cam.x, dy = box[o + (c & 2 ? 4 : 1)] - cam.y, dz = box[o + (c & 4 ? 5 : 2)] * EX + low - (dx * dx + dy * dy) * curve;
     const X = m[0] * dx + m[4] * dy + m[8] * dz + m[12], Y = m[1] * dx + m[5] * dy + m[9] * dz + m[13];
     const W = m[3] * dx + m[7] * dy + m[11] * dz + m[15];
     if (X < -W) left++;

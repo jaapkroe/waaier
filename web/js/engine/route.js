@@ -299,7 +299,10 @@ export function at(r, d) {
 // behind d to `len` m ahead: round a loop, and back from the end of a road.
 export function ahead(r, d, { back = 0, len = 2000, step = 20 } = {}) {
   const out = [];
-  for (let x = -back; x <= len + 1e-6; x += step) out.push(at(r, Math.max(0, d + x)).ele);
+  for (let x = -back; x <= len + 1e-6; x += step) {
+    const u = place(r, Math.max(0, d + x)).x / r.step, i = Math.min(r.n - 2, Math.floor(u));
+    out.push(r.ele[i] + (r.ele[i + 1] - r.ele[i]) * (u - i));
+  }
   return out;
 }
 

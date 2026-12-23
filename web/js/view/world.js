@@ -227,18 +227,23 @@ export class World {
       if (D[i] < NEAR) behind++;
     }
     if (behind === n) return;
-    let m = 0, x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, far = 0, by = 0;
-    const to = (a, b, d) => {
-      const u = X[m] = mx + (F * a) / d, v = Y[m++] = my - (F * b) / d;
-      if (u < x0) x0 = u;
-      if (u > x1) x1 = u;
-      if (v < y0) { y0 = v; far = d; }
-      if (v > y1) { y1 = v; by = d; }
-    };
+    // Its corners in the picture, and where its edges come before the eye: X, Y and how far, E.
+    let m = 0;
     for (let i = 0; i < n; i++) {
       const j = i ? i - 1 : n - 1;
-      if (behind && D[i] < NEAR !== D[j] < NEAR) { const t = (NEAR - D[j]) / (D[i] - D[j]); to(A[j] + (A[i] - A[j]) * t, B[j] + (B[i] - B[j]) * t, NEAR); }
-      if (D[i] >= NEAR) to(A[i], B[i], D[i]);
+      if (behind && D[i] < NEAR !== D[j] < NEAR) {
+        const t = (NEAR - D[j]) / (D[i] - D[j]);
+        X[m] = mx + (F * (A[j] + (A[i] - A[j]) * t)) / NEAR; Y[m] = my - (F * (B[j] + (B[i] - B[j]) * t)) / NEAR; E[m++] = NEAR;
+      }
+      if (D[i] >= NEAR) { X[m] = mx + (F * A[i]) / D[i]; Y[m] = my - (F * B[i]) / D[i]; E[m++] = D[i]; }
+    }
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, far = 0, by = 0;
+    for (let i = 0; i < m; i++) {
+      const u = X[i], v = Y[i];
+      if (u < x0) x0 = u;
+      if (u > x1) x1 = u;
+      if (v < y0) { y0 = v; far = E[i]; }
+      if (v > y1) { y1 = v; by = E[i]; }
     }
     if (m < 3 || x1 < 0 || x0 > w || y1 < 0 || y0 > h) return;
     if (typeof colour === 'function') {
@@ -459,7 +464,7 @@ export class World {
     for (let n = levels.length - 1; n >= 0; n--) {
       const { squares, low, over, stands } = levels[n], lie = [];
       for (const o of squares) {
-        const { i, j, z, k } = o, x = i * CELL, y = j * CELL, m = 0.2, far = this.#haze(o.f), water = k === 'water', of = GROWN.has(k) ? 'land' : '';
+        const { i, j, z, k } = o, far = this.#haze(o.f), water = k === 'water', of = GROWN.has(k) ? 'land' : '';
         const snow = water ? 0 : this.snowAt((z[0] + z[2]) / 2);
         let two = look.ground[k];
         // Corn on a field, or grass where it has animals.
@@ -467,11 +472,16 @@ export class World {
           const a = Math.floor(i / 4), b = Math.floor(j / 4);
           two = land.field(a, b, true)?.some(t => t.what === 'animal') ? look.ground.meadow : CROPS[Math.floor(hash(a * 31 + b * 17) * CROPS.length)];
         }
+        // Its corners, and the way it faces, once.
+        if (!o.quad) {
+          const x = i * CELL, y = j * CELL, m = 0.2, e = (z[1] + z[2] - z[0] - z[3]) / 40, u = (z[2] + z[3] - z[0] - z[1]) / 40, l = Math.hypot(e, u, 1);
+          o.quad = [x - m, y - m, z[0], x + CELL + m, y - m, z[1], x + CELL + m, y + CELL + m, z[2], x - m, y + CELL + m, z[3]];
+          o.faces = [-e / l, -u / l, 1 / l];
+        }
         // Lighter and darker by the way it slopes, against the sun of the ride.
-        const e = (z[1] + z[2] - z[0] - z[3]) / 40, u = (z[2] + z[3] - z[0] - z[1]) / 40, l = Math.hypot(e, u, 1);
-        const lit = water ? 1 : Math.min(1.12, Math.max(0.76, 1 + 0.55 * (light([-e / l, -u / l, 1 / l]) / flat - 1)));
+        const lit = water ? 1 : Math.min(1.12, Math.max(0.76, 1 + 0.55 * (light(o.faces) / flat - 1)));
         const even = L.fog && o.f < 120, fill = (p, of) => this.#poly(p, even ? of : of(far)), tint = two[(land.endless ? j : i + j) & 1];
-        fill([x - m, y - m, z[0], x + CELL + m, y - m, z[1], x + CELL + m, y + CELL + m, z[2], x - m, y + CELL + m, z[3]], h => C(tint, of, lit, snow, h));
+        fill(o.quad, h => C(tint, of, lit, snow, h));
         if (o.flats.length) lie.push(() => {
           // One looks up at a leg of our road over us: its bank comes after its surface, and both before the rest of our road.
           const up = ([, , , edge]) => edge && beyond(edge, ex, ey) > 0 && ez < beside(edge, ex, ey), legs = new Set(o.flats.filter(up).map(f => f[4]));
@@ -587,7 +597,7 @@ function onSquare(p, i, j) {
 }
 
 // For #poly, over and over: a shape's points from the camera, right, up and ahead, and on the screen.
-const [A, B, D, X, Y] = Array.from({ length: 5 }, () => new Float64Array(512));
+const [A, B, D, E, X, Y] = Array.from({ length: 6 }, () => new Float64Array(512));
 
 // Rain: streaks that fall, slanting a little, over all of it, the more and
 // the clearer the harder it rains (L.rain). t: s.

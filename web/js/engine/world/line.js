@@ -1,5 +1,5 @@
 // The route's line as the 3D world draws it, and where on it a place is.
-import { at, turn } from '../route.js';
+import { at, place, turn } from '../route.js';
 import { M } from './levels.js';
 import { smooth, wrap } from './maths.js';
 
@@ -192,13 +192,12 @@ export function line(route, lat0, lon0) {
 export function placer(route, lat0, lon0) {
   const c = line(route, lat0, lon0), { X, Y, D, N, h, L, ring, S } = c;
   const fn = d => {
-    const p = at(route, d);
-    const u = p.x / route.step, i = Math.min(route.n - 2, Math.floor(u)), f = u - i;
+    const { x, back } = place(route, Math.max(0, d)), u = x / route.step, i = Math.min(route.n - 2, Math.floor(u)), f = u - i;
     let s = S[i] + (S[i + 1] - S[i]) * f;
     if (ring) s = ((s % L) + L) % L; else s = Math.min(L, Math.max(0, s));
     const v = s / h, j = Math.min(N - 2, Math.floor(v)), t = v - j;
-    const dir = D[j] + wrap(D[j + 1] - D[j]) * t + (p.back ? Math.PI : 0);
-    return { x: X[j] + (X[j + 1] - X[j]) * t, y: Y[j] + (Y[j + 1] - Y[j]) * t, z: p.ele, dir };
+    const dir = D[j] + wrap(D[j + 1] - D[j]) * t + (back ? Math.PI : 0);
+    return { x: X[j] + (X[j + 1] - X[j]) * t, y: Y[j] + (Y[j + 1] - Y[j]) * t, z: route.ele[i] + (route.ele[i + 1] - route.ele[i]) * f, dir };
   };
   fn.loop = route.loop;
   fn.total = route.total;

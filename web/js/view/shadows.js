@@ -145,7 +145,7 @@ export class Shadows {
     const m = this.#matrix(l, [0, 0, 0], 2, 0);
     gl.enable(gl.POLYGON_OFFSET_FILL);
     gl.polygonOffset(l.slope, 3);
-    draw(k, { m, lift: z => z * EX - at[2] }, { x: at[0], y: at[1], z: at[2], ground: 0 }, part);
+    draw(k, { m, low: -at[2], curve: 0 }, { x: at[0], y: at[1], z: at[2], ground: 0 }, part);
     gl.disable(gl.POLYGON_OFFSET_FILL);
   }
 

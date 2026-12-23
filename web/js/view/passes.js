@@ -48,15 +48,15 @@ export class Frame {
     if (u.uSheets) gl.uniform1f(u.uSheets, made.has('sheets') ? 1 : 0);
   }
 
-  // As the sun sees it from cam: what draws in there is of its maps. Then as before.
-  asSun(view, cam, draw) {
+  // As the sun sees it from cam: what draws in there is of its maps; still: also what stands still. Then as before.
+  asSun(view, cam, still, draw) {
     this.from = { view, cam };
     this.sun = true;
-    for (const p of this.parts) look(p, view, cam);
+    if (still) for (const p of this.parts) look(p, view, cam, 'sun');
     draw();
     this.from = { view: this.view, cam: this.cam };
     this.sun = false;
-    for (const p of this.parts) look(p, this.view, this.cam);
+    for (const p of this.parts) p.far = p.seen.eye;
   }
 
   // The blocks in sight of a kind of mesh, from lo to hi m ahead. The far
@@ -127,7 +127,7 @@ function sunMaps(f) {
   const { world } = f, { mesh, rider } = world.casts || {};
   if (!f.cast) return;
   world.shadows.aim(world.light.L.sun);
-  world.shadows.frame(f.cam, [...world.parts.keys()].join(), (k, v, c, part) => f.asSun(v, c, () => {
+  world.shadows.frame(f.cam, [...world.parts.keys()].join(), (k, v, c, part) => f.asSun(v, c, k > 0, () => {
     const actors = what => f.count(world.actors.draw(p => f.use(p), what));
     if (!k) { f.use(rider); f.cyclists(rider, [c.x, c.y, c.z], true); actors('moving'); return; }
     if (part < 2) {
