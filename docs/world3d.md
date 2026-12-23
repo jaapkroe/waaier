@@ -199,7 +199,8 @@ height of the first time, and where the route crosses itself at a junction
 `route.js`). Along it:
 
 - the asphalt as wide as its kind of road, edge lines on the bigger roads
-  (but along a kerb), and the line down the middle as the country paints it;
+  (but along a kerb), and the line down the middle as the country paints it,
+  or as that stretch of the route has them;
 - on a bridge (where the road runs high over the land for a while, and over
   water somewhere on the way) a deck with parapets and piers; another road
   of the map on the same bridge on the same deck; over a wide river a steel
@@ -230,7 +231,13 @@ road leaves through an even gap in it.
 Where the land falls a few metres (`FALL`) beside a road with edge lines, or
 to the water, the country's guard rail or low wall stands
 (`world/barriers.js`), on posts, its ends let down; `planRails` leaves no
-scraps and closes short gaps. A pavement over a drop has its wall in every country.
+scraps and closes short gaps.
+
+What neither the map nor a country's rules say of a stretch of one of our
+routes is in one list, `web/js/engine/stretches.js`, by its metres: other
+lines or none, the kind of rail and the side it stands on, red lanes for
+cyclists, and the banks of a sunken road, which the height map does not
+have (`raiseBanks` in `world/heights.js`). A pavement over a drop has its wall in every country.
 
 **The ground.** The height map and the route's heights differ, so near the
 road the land is moved to the road's height, less and less further off. It

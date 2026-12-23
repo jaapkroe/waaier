@@ -310,7 +310,7 @@ for (const k in REGIONS) REGIONS[k] = { ...BASE, ...REGIONS[k] };
 // The rules of a country's roads. mid: the line down the middle of its
 // roads, {c: its colour, dash: [m of line, in every m] or none (solid),
 // double: two}; a path has PATH's in every country;
-// edge: the colour of the lines along the edges; rail: where the land falls
+// edge: the colour of the lines along the edges, edgeIn: how far in from the asphalt's edge they lie, m; rail: where the land falls
 // away beside a mountain road, 'wall' a low stone wall, else a steel rail of
 // this colour (tubes: of two tubes); posts: a post at the edge every 50 m beside a road with
 // edge lines, [colour, its band, m high], or none; lamp: 'arm' a grey mast
@@ -323,7 +323,7 @@ for (const k in REGIONS) REGIONS[k] = { ...BASE, ...REGIONS[k] };
 // measured from the photos; 3 in every 12 m where we know of none.
 const WHITE = '#dcdcd4', YELLOW = '#d2a13d', STEEL = '#9d9f9d', WOOD = '#7a5a3c', CONCRETE = '#a8a6a0';
 const SIGN = ['#111111', '#ffffff', '#111111'];
-const LAND = { mid: { c: WHITE, dash: [3, 12] }, edge: WHITE, rail: STEEL, tubes: false, posts: null, lamp: 'arm', sign: SIGN, kerb: null, wires: null,
+const LAND = { mid: { c: WHITE, dash: [3, 12] }, edge: WHITE, edgeIn: 0.18, rail: STEEL, tubes: false, posts: null, lamp: 'arm', sign: SIGN, kerb: null, wires: null,
   masts: true, stop: '#e3c23a', left: false };
 // The line down a cycle or foot path: white dashes, whatever the roads
 // have (the Golden Gate's footway has no double yellow, Hawk Hill #4 #5).
@@ -336,7 +336,7 @@ export const LANDS = {
   BE: { sign: ['#c8102e', '#ffffff', '#111111'], wires: CONCRETE },
   // A wall of stone or concrete beside the pass roads (Alpe #0 #4 #3),
   // lanterns, blue bus stops; town signs in capitals with a red rim.
-  FR: { mid: { c: WHITE, dash: [3, 13] }, rail: 'wall', lamp: 'lantern', sign: ['#c8102e', '#ffffff', '#111111', true], stop: '#2d5d8a' },
+  FR: { mid: { c: WHITE, dash: [3, 13] }, edgeIn: 0.55, rail: 'wall', lamp: 'lantern', sign: ['#c8102e', '#ffffff', '#111111', true], stop: '#2d5d8a' },
   // A steel rail (Calobra #6 #7 #8 #9; a stone wall at #1).
   ES: {},
   // Low stone walls and parapets beside the pass road (Stelvio #0 #1 #2 #3

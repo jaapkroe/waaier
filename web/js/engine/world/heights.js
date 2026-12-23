@@ -3,7 +3,7 @@
 import { Grid, Ground } from './grids.js';
 import { GRASS, PAVED, ROCK, SEA, TOWN, WATER } from './land.js';
 import { EX } from './levels.js';
-import { smooth } from './maths.js';
+import { smooth, toLine } from './maths.js';
 
 // How high the water lies.
 export function layWater(W) {
@@ -112,6 +112,7 @@ export function shapeLand(W) {
     const dem = (land[k] = (water ? flat[k] : near.data[k]) + shift.at(near.x(i), near.y(j)));
     ground[k] = Math.min(cap[k], dist[k] > 1e8 || water || bridged[k] ? dem : top[k] + (dem - top[k]) * blendTo(dist[k]));
   }
+  raiseBanks(W, ground);
   // It never comes up through the road: one sample up the bank of a cutting,
   // or by the higher leg of a hairpin, lifts the grass through the road's
   // edge. Where it is less than UNDER below the road, the samples round that
@@ -138,6 +139,32 @@ export function shapeLand(W) {
     return Math.min(...(at.length ? at.map(k => land[k]) : [own.at(x, y) - 0.4]));
   };
   Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, blendTo, upAt });
+}
+
+// The land over a sunken road, which no map has (stretches.js's banks): from BRINK m from its edge up as steep as earth
+// lies, level to 30 m, and down to its own at 70 m; it comes and goes over some 40 m along, and another road goes through it.
+const BRINK = 0.8;
+function raiseBanks(W, ground) {
+  const { world, road, near, nearRoad } = W, N = road.length, through = [];
+  W.bankAt = null;
+  if (!road.some(p => p.has.banks)) return;
+  for (const [n, p] of road.entries()) {
+    p.bank = [0, 1].map(e => { let t = 0; for (let k = -8; k <= 8; k++) t += road[Math.min(N - 1, Math.max(0, n + k))].has.banks?.[e] || 0; return t / 17; });
+  }
+  const high = (x, y) => { const p = road[nearRoad(x, y, 70).n]; return !!p && p.bank[0] + p.bank[1] > 0; };
+  for (const [k, , pts, bridge] of world.roads || []) if (!bridge && !/footway|path|steps|track|bridleway/.test(k)) for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1], pts[i]], hit = nearRoad((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 40);
+    const ours = hit.n >= 0 && hit.d < 4 && Math.abs(Math.cos(road[hit.n].dir - Math.atan2(b[0] - a[0], b[1] - a[1]))) > 0.85;
+    if (!ours && (high(...a) || high(...b))) through.push([a, b]);
+  }
+  W.bankAt = (x, y) => {
+    const hit = nearRoad(x, y, 70), p = road[hit.n], h = p ? p.bank[(x - p.x) * p.ca - (y - p.y) * p.sa > 0 ? 1 : 0] : 0;
+    if (!h) return 0;
+    let up = Math.min(h, Math.max(0, hit.d - p.q.w / 2 - BRINK) / 1.15) * smooth(70, 30, hit.d);
+    for (const [a, b] of through) up = Math.min(up, Math.max(0, toLine(x, y, a, b) - 3.5) / 1.4);
+    return up;
+  };
+  for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) ground[j * near.w + i] += W.bankAt(near.x(i), near.y(j));
 }
 
 // The map has land built up along a cliff road for a wall or a lay-by, with no

@@ -46,6 +46,7 @@ const FILES = [
   '/js/engine/schedule.js',
   '/js/engine/sky.js',
   '/js/engine/sounds.js',
+  '/js/engine/stretches.js',
   '/js/engine/things.js',
   '/js/engine/tiles.js',
   '/js/engine/wkb.js',

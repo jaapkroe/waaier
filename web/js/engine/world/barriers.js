@@ -1,5 +1,5 @@
 // The rails and low walls beside our road in the 3D world (scenery.js), where
-// planRails has them (sides.js), as their country makes them (looks.js's rail).
+// planRails has them (sides.js), of the kind the road has there (road.js's has).
 import { FRONTS } from '../things.js';
 import { EX, ROAD_STEP } from './levels.js';
 import { hash2, hex, noise, wrap } from './maths.js';
@@ -8,16 +8,20 @@ import { TOP } from './sides.js';
 // How a guard rail of steel is bent, seen along it: [m to the road, m up].
 const BEAM = [[0, 0.44], [0.07, 0.5], [0.07, 0.54], [0.01, 0.595], [0.07, 0.65], [0.07, 0.69], [0, 0.75]];
 const POST = 4; // m from post to post
+// Rails that are round: how high their middles, how thick, how far out from the asphalt's edge, and on what posts.
+const ROUND = { tubes: { up: [0.42, 0.72], r: 0.05, post: 0.05 }, bars: { up: [0.28, 0.52, 0.76], r: 0.04, post: 0.06 }, logs: { up: [0.72], r: 0.1, post: 0.09 } };
+const OUT = 0.6;
 
 // The coping of a wall: [m out from the asphalt's edge, m over the wall], and the way each piece of it faces: to the road, up.
 const SLAB = [[0.46, -0.01], [0.46, 0.08], [0.5, 0.11], [0.94, 0.11], [0.96, -0.01]], FACES = [[1, 0], [1, 1], [0, 1], [-1, 0]];
 
 export function putRails(W) {
-  const { road, rails, beside, levelOf, ours, twice, detail, C, S, blockAt, meshOf, grow } = W;
-  const wallMat = FRONTS.find(f => f.name === 'stone').at, stone = hex(S.stone), steel = C.rail === 'wall' ? null : hex(C.rail);
+  const { road, rails, beside, levelOf, ours, twice, detail, S, blockAt, meshOf, grow } = W;
+  const wallMat = FRONTS.find(f => f.name === 'stone').at, stone = hex(S.stone);
   for (const e of [0, 1]) for (let n = 0; n + 1 < road.length; n++) {
     const high = [rails[e][n], rails[e][n + 1]], A = road[n], B = road[n + 1], s = e ? 1 : -1;
     if (!high[0] || !high[1] || twice[n] || !ours(A.d)) continue;
+    const { of, c } = A.has.rail, steel = of === 'wall' ? null : hex(c), round = ROUND[of];
     const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2), m = meshOf(b, 'close'), mix = ([p, q], t) => p + (q - p) * t;
     // It stands on the shoulder, or at the back of a town's pavement: a point
     // o m out from the asphalt's edge and up m over the ground there, t of the way along.
@@ -32,22 +36,26 @@ export function putRails(W) {
     // A band from (o0, up0) to (o1, up1) all along, as high as the rail is there.
     const band = (o0, up0, o1, up1, n3) => quad([pt(0, o0, up0 * high[0]), pt(0, o1, up1 * high[0]), pt(1, o1, up1 * high[1]), pt(1, o0, up0 * high[1])], n3, steel);
     if (steel) {
-      if (C.tubes) for (const up of [0.42, 0.72]) {
-        band(0.55, up, 0.6, up + 0.05, way(1, 1));
-        band(0.6, up + 0.05, 0.65, up, way(-1, 1));
-        band(0.55, up, 0.6, up - 0.05, way(1, -1));
-      } else {
+      if (round) for (const up of round.up) {
+        // Seen from the road, and from over it: four of its six sides.
+        const { r } = round, k = r * 0.87, ring = [[-r / 2, -k], [-r, 0], [-r / 2, k], [r / 2, k], [r, 0]];
+        for (let i = 0; i + 1 < ring.length; i++) band(OUT + ring[i][0], up + ring[i][1], OUT + ring[i + 1][0], up + ring[i + 1][1], way([1, 1, 0, -1][i], [-0.6, 0.6, 1, 0.6][i]));
+      } else for (const down of of === 'double' ? [0, 0.36] : [0]) {
         const line = detail ? BEAM : [BEAM[0], BEAM.at(-1)];
-        for (let i = 0; i + 1 < line.length; i++) band(0.6 - line[i][0], line[i][1], 0.6 - line[i + 1][0], line[i + 1][1], way(1, (line[i][0] - line[i + 1][0]) * 14, 0, 1));
+        for (let i = 0; i + 1 < line.length; i++) {
+          const [[o0, z0], [o1, z1]] = [line[i], line[i + 1]];
+          band(OUT - o0, z0 - down, OUT - o1, z1 - down, way(1, (o0 - o1) * 14, 0, 1));
+        }
       }
-      // Its posts, of channel steel behind it.
+      // Its posts: of channel steel behind it, or under a round one.
       for (let d = Math.ceil(A.d / POST) * POST; d < B.d - 1e-6; d += POST) {
-        const t = (d - A.d) / (B.d - A.d), h = 0.7 * mix(high, t), w = 0.05 / ROAD_STEP, o = C.tubes ? 0.55 : 0.62, dark = steel.map(v => v * 0.86);
+        const t = (d - A.d) / (B.d - A.d), h = 0.7 * mix(high, t), dark = steel.map(v => v * 0.86);
+        const w = (round?.post || 0.05) / ROAD_STEP, deep = round ? 2 * round.post : 0.11, o = round ? OUT - round.post : 0.62;
         if (h < 0.3) continue;
         const side = ([t0, o0], [t1, o1], n3) => quad([pt(t0, o0, -0.3), pt(t1, o1, -0.3), pt(t1, o1, h), pt(t0, o0, h)], n3, dark);
-        side([t - w, o], [t - w, o + 0.11], way(0, 0, -1, 1));
+        side([t - w, o], [t - w, o + deep], way(0, 0, -1, 1));
         side([t - w, o], [t + w, o], way(1, 0));
-        side([t - w, o + 0.11], [t + w, o + 0.11], way(-1, 0));
+        side([t - w, o + deep], [t + w, o + deep], way(-1, 0));
       }
       continue;
     }

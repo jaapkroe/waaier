@@ -13,7 +13,7 @@ const WALKED = /footway|path|bridleway|steps|track|pedestrian/;
 
 // The map's other roads, where they are not ours.
 export function planSides(W) {
-  const { world, overs, DET, S, near, cls, road, nearRoad, wet, deck, G, land: L, far2 } = W;
+  const { world, overs, DET, S, near, cls, road, nearRoad, wet, deck, G, land: L, bankAt, far2 } = W;
   // Its roads and paths as points, 2 m apart near ours and 6 m elsewhere,
   // the map's own among them (corner): which way, and where they run. Where
   // one runs along ours (its middle on ours, the same way: the same road) it
@@ -68,7 +68,7 @@ export function planSides(W) {
       p.rx = dy * k2; p.ry = -dx * k2;
       p.off = !near.inside(p.x, p.y) || (bridge !== 1 && wet(cls.nearest(p.x, p.y)));
       // Nobody walks up a wall: a path the map has over a cut beside our road ends below it, and goes on above.
-      const climb = () => Math.abs(L.at(p.x + dx * 4, p.y + dy * 4) - L.at(p.x - dx * 4, p.y - dy * 4));
+      const level = (x, y) => L.at(x, y) + (bankAt ? bankAt(x, y) : 0), climb = () => Math.abs(level(p.x + dx * 4, p.y + dy * 4) - level(p.x - dx * 4, p.y - dy * 4));
       if (bridge !== 1 && WALKED.test(k) && far2(p.x, p.y) < 60 && climb() > 4) p.off = true;
       p.under = p.along = false;
       if (far2(p.x, p.y) < 30) {

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../web/js/engine/scenery.js';
 import { REGIONS } from '../web/js/engine/looks.js';
+import { STRETCHES, stretchAt } from '../web/js/engine/stretches.js';
 
 // The road's cross-section (web/js/engine/world/sides.js) on small worlds
 // made here: a road 600 m north, of the map's class k, over land of class
@@ -131,4 +132,34 @@ test('a road of the map on a bridge over ours goes clear over it, on a deck the 
   // A footpath's bridge begun beside ours is no bridge over it.
   const low = world({ z: () => 100, land: 5, roads: [['footway', null, [[2, 200], [14, 200]], 1]] });
   assert.ok(over(low.s, 0, 200)[0][0] < 100.1);
+});
+
+test('a stretch of a route has its own lines, rail, red lanes and banks, where its country has others', () => {
+  // The colours of the lines right of the middle, m along; and how much of the road's own triangles is red.
+  const paint = (s, x0, x1) => { let n = 0; const r = s.runs.mark; for (let i = 0; i < r.length; i += 3) for (let k = r[i + 1]; k < r[i + 1] + r[i + 2]; k++) { const x = s.pos[s.idx[k] * 3]; if (x > x0 && x < x1) n++; } return n; };
+  const plain = world({ z: () => 100, style: 'nl', country: 'NL' }).s, half = 3.2;
+  assert.ok(paint(plain, -0.2, 0.2) && paint(plain, half - 0.4, half) && paint(plain, -half, 0.4 - half), 'its country has a middle line and edge lines');
+  // The Stelvio has none down the middle, Angliru none along the edges.
+  const own = id => world({ z: () => 100, style: 'nl', country: 'NL', id }).s;
+  assert.ok(!paint(own('stelvio'), -0.2, 0.2) && paint(own('stelvio'), half - 0.4, half));
+  assert.ok(paint(own('angliru'), -0.2, 0.2) && !paint(own('angliru'), half - 0.4, half));
+  // The Cauberg from 300 m on has red lanes, from 550 m a bank on its right and none on its left, higher than who rides there.
+  const { s } = world({ z: () => 100, style: 'nl', country: 'NL', id: 'cauberg' }), red = (x, y) => { const [, of] = top(s, x, y); return of; };
+  assert.equal(red(2.5, 400), 'asphalt');
+  assert.ok(top(s, 9, 590)[0] > 101.5 && Math.abs(top(s, -9, 590)[0] - 100) < 0.6, `its bank is ${top(s, 9, 590)[0]} m high`);
+  assert.ok(Math.abs(top(s, 9, 400)[0] - 100) < 0.6);
+});
+
+test('the stretches of each route: in order of metres, each of what the build reads', () => {
+  const colour = v => /^#[0-9a-f]{6}$/.test(v), line = v => v === null || ((!v.c || colour(v.c)) && (!v.dash || (v.dash[0] > 0 && v.dash[1] > v.dash[0])));
+  const valid = { mid: line, edge: line, red: v => v === true, banks: v => v.length === 2 && v.every(h => h >= 0 && h < 8),
+    rail: v => ['beam', 'double', 'tubes', 'bars', 'logs', 'wall'].includes(v.of) && (v.of === 'wall' || colour(v.c)) };
+  for (const [id, list] of Object.entries(STRETCHES)) for (const [a, b, what] of list) {
+    assert.ok(a >= 0 && b > a, `${id} ${a}`);
+    for (const [k, v] of Object.entries(what)) assert.ok(valid[k]?.(v), `${id} ${a}: ${k}`);
+  }
+  // The later over the earlier, the same object all along; nothing for a route not here.
+  assert.equal(stretchAt('vrsic', 9000).edge, null);
+  assert.equal(stretchAt('mook', 6700), stretchAt('mook', 6990));
+  assert.deepEqual(stretchAt('gpx', 100), {});
 });
