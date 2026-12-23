@@ -76,6 +76,9 @@ export function shapeSides(W) {
     const q = small.other(x, y, n), far = q ? Math.hypot(q.x - x, q.y - y) : Infinity, own = 1 - blendTo(d - spare(n, x, y)), its = 1 - blendTo(far), z = road[n].z;
     const bank = bankAt ? bankAt(x, y) : 0;
     let l = land.at(x, y);
+    // Out in the water beside it, land lies as low as that.
+    const p = road[n], o = beside[n]?.[(x - p.x) * p.ca - (y - p.y) * p.sa > 0 ? 1 : 0], out = d - p.q.w / 2 - o?.to;
+    if (o?.water && out > 0) return Math.min(l, o.z + o.up + 0.2 * out);
     // Between the two, as inside a hairpin, no hill stands over both.
     if (q) l -= Math.max(0, l - Math.max(z, q.z)) * smooth(NARROW + 6, NARROW, Math.max(d, far));
     const to = its > 0 && own + its > 0 ? (own * own * z + its * its * q.z) / (own * own + its * its) : z;

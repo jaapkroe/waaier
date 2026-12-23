@@ -166,6 +166,13 @@ test('along a lake the side of the road runs on down to the water, whole and eve
   foot.slice(1).forEach((m, i) => near(m, foot[i], 1.7, `the shore ${62.5 + i * 2.5} m on`));
 });
 
+// A square of the map out in the water that is land is as low as the water there, not as high as the road it is near to.
+test('no spike of land stands up out of the water beside the road', () => {
+  const { s } = world({ z: x => (x < -4 ? 94 : 100), runs: () => 100, k: 'residential', land: (x, y) => (x < 0 && !(x > -10 && x < -5 && y > 300 && y < 305) ? 8 : 1) });
+  const lake = top(s, -60, 300)[0];
+  for (let y = 290; y <= 315; y += 1) for (let x = -11; x <= -6; x += 0.5) assert.ok(top(s, x, y)[0] < lake + 0.7, `${top(s, x, y)[0] - lake} m over it at ${x}, ${y}`);
+});
+
 // The waves of a lake are too big for a ditch: between its banks it sees less of the sky, and by that the ground's shader (`waves`) lays it still.
 test('a ditch sees less of the sky than a lake', () => {
   const { s } = world({ z: x => (x > 200 ? 90 : 97), land: x => (x > 200 ? 8 : 1), streams: [['ditch', [[60, 100], [60, 400]]]] }), sky = { ditch: new Set(), lake: new Set() };
