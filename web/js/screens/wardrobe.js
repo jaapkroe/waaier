@@ -65,10 +65,11 @@ export function wardrobe({ first = false } = {}) {
           rounds(T('Haar', 'Hair'), HAIRS, HAIR(), hair - 1, k => set({ hair: k + 1 }))],
       };
       const taken = () => (net.room?.riders || []).filter(r => r.id !== net.you).map(r => r.color);
+      const chance = () => { const { color, kit: worn } = surprise([...taken(), me.color]); set({ color, kit: { ...me.kit, ...worn } }); };
       return h('div', { class: 'wardrobe' + (open ? ' open' : '') },
         h('div', { class: 'fit-box' }, show(),
           h('div', { class: 'fit-row' }, choice(T('Je renner', 'Your rider'), [[false, T('Man', 'Man')], [true, T('Vrouw', 'Woman')]], !!me.woman, v => set({ woman: v })),
-            btn(T('Verras me', 'Surprise me'), () => set(surprise([...taken(), me.color])), { ic: 'dice' }))),
+            btn(T('Verras me', 'Surprise me'), chance, { ic: 'dice' }))),
         h('div', { class: 'closet' }, open ? [h('div', { class: 'thirds' }, choice(T('Wat je draagt', 'What you wear'),
           [['jersey', T('Trui', 'Jersey')], ['shorts', T('Broek', 'Shorts')], ['helmet', T('Helm', 'Helmet')],
             ['socks', T('Sokken', 'Socks')], ['bike', T('Fiets', 'Bike')], ['body', T('Huid, haar', 'Skin, hair')]], part, again)), parts[part]()]

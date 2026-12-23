@@ -47,7 +47,15 @@ try {
   // one's own FTP. The rest is in the settings.
   assert.deepEqual(await a.page.locator('dialog .field > b, dialog .field > span > b, dialog [role=radiogroup], dialog [role=switch]')
     .evaluateAll(l => l.map(e => e.getAttribute('aria-label') || e.textContent)), ['Naam', 'Je renner', 'Gewicht', 'Hoe fiets je nu?', 'Hoe fiets je nu?']);
+  // The name typed changes nothing of the rider drawn.
+  const drawn = () => a.page.evaluate(async () => {
+    const [{ lookFor }, { looksOf }, { myName }, { me }] = await Promise.all(['/js/view/rider3d.js', '/js/engine/kit.js', '/js/session.js', '/js/store.js'].map(f => import(f)));
+    const l = lookFor({ who: myName(), color: '#1f6feb', ...looksOf(me) });
+    return JSON.stringify([l.wear, l.design, l.skin, l.hair, l.glasses, l.cut]);
+  });
+  const unnamed = await drawn();
   await a.page.getByPlaceholder('Je naam').fill('Jaap');
+  assert.equal(await drawn(), unnamed);
   const said = () => a.page.locator('dialog p.hint[aria-live]').innerText();
   const mine = () => a.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')));
   assert.match(await said(), / 175 W/, '2.4 W/kg of 75 kg, to 25 W');

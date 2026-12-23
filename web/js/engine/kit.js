@@ -22,9 +22,12 @@ export const NAMED = 9;
 // A kit's numbers, and how many there are of each: the design, its second
 // colour, the colour of the shorts, the helmet and the socks, how high the
 // socks are (1 short, 2 long) and the bike's colour; from 1, 0 or left out
-// as the rider's name has it (lookOf in view/rider3d.js). The jersey's own
-// colour is the rider's (`color`, from 0).
-export const CHOICES = { design: DESIGNS.length, second: COLOURS.length, shorts: COLOURS.length, helmet: COLOURS.length, socks: COLOURS.length, high: 2, bike: COLOURS.length };
+// as the rider's name has it (lookOf in view/rider3d.js), or in place of
+// the name its seed: a number drawn once for a rider (store.js), so that a
+// name typed later changes nothing. The jersey's own colour is the rider's
+// (`color`, from 0).
+export const CHOICES = { design: DESIGNS.length, second: COLOURS.length, shorts: COLOURS.length, helmet: COLOURS.length, socks: COLOURS.length, high: 2,
+  bike: COLOURS.length, seed: 9999 };
 // A kit from a file or from another's app: what is known of it.
 export const kitOf = x => Object.fromEntries(Object.entries(CHOICES).filter(([k, n]) => Number.isInteger(x?.[k]) && x[k] >= 1 && x[k] <= n).map(([k]) => [k, x[k]]));
 // How a rider looks, of its settings or its profile: what goes to the group and to the pictures.

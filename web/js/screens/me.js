@@ -48,7 +48,7 @@ export function profileSheet(app, { first = false, then } = {}) {
     const set = patch => { changeMe(patch); draw(); };
     const name = h('input', { class: 'text', maxlength: 16, value: me.name, autocomplete: 'given-name', placeholder: T('Je naam', 'Your name'),
       'aria-label': T('Je naam', 'Your name'), oninput: () => changeMe({ name: name.value.trim() }),
-      // A new name may give the rider another look: shown once it is typed.
+      // The rider of who has no number of their own (store.js) is drawn by the name: anew once it is typed.
       onchange: closet.show });
     const number = (key, label, lo, hi, unit, o) => dial({ label, named: false, get: () => me[key], set: v => changeMe({ [key]: Math.round(v) }),
       lo, hi, show: v => [v + unit], ...o });

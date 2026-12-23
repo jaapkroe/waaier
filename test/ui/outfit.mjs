@@ -37,10 +37,12 @@ try {
   await a.page.getByRole('button', { name: /Samen rijden/ }).click();
   await a.page.getByPlaceholder('Je naam').fill('Lotte');
   await pick(a, 'Je renner', 'Vrouw');
+  const { seed } = (await mine(a)).kit;
+  assert.ok(seed >= 1, 'drawn by a number of her own');
   assert.equal(await a.page.getByRole('radiogroup', { name: 'Ontwerp' }).count(), 0, 'what to wear opens at a tap');
   await a.page.getByRole('button', { name: 'Verras me' }).click();
   const by = await mine(a);
-  assert.ok(by.woman && by.color !== 0 && Object.keys(by.kit).length === 7, `a whole kit by chance: ${JSON.stringify(by)}`);
+  assert.ok(by.woman && by.color !== 0 && Object.keys(by.kit).length === 8 && by.kit.seed === seed, `a whole kit by chance: ${JSON.stringify(by)}`);
   await a.page.getByRole('button', { name: 'Kies zelf wat je draagt' }).click();
   await pick(a, 'Ontwerp', 'Stippen');
   await pick(a, 'Kleur', 'Geel');
@@ -51,7 +53,7 @@ try {
   await pick(a, 'Kleur', 'Mint');
   await pick(a, 'Wat je draagt', 'Fiets');
   await pick(a, 'Kleur', 'Limoen');
-  const now = await mine(a), kit = { design: 12, second: 7, high: 2, socks: 18, bike: 15 };
+  const now = await mine(a), kit = { design: 12, second: 7, high: 2, socks: 18, bike: 15, seed };
   assert.deepEqual([now.color, { ...now.kit, shorts: 0, helmet: 0 }], [10, { ...kit, shorts: 0, helmet: 0 }]);
   assert.deepEqual([now.kit.shorts, now.kit.helmet], [by.kit.shorts, by.kit.helmet], 'the rest as it was');
   // The rider in the sheet wears it, and turns.
@@ -68,7 +70,7 @@ try {
   // Henk, in the same yellow: on both screens each knows the other's kit, and the dots differ.
   const h = await rider(b, 'Henk', { ftp: 200, color: 10 }, { path: code, set, width: 844, height: 390 });
   all.push(h);
-  await until('Henk sees her kit', () => peek(h.page, `(app, net) => { const x = net.room.riders.find(r => r.name === 'Lotte'); return x.woman && x.color === 10 && x.kit.design === 12 && x.kit.bike === 15; }`));
+  await until('Henk sees her kit', () => peek(h.page, `(app, net) => { const x = net.room.riders.find(r => r.name === 'Lotte'); return x.woman && x.color === 10 && x.kit.design === 12 && x.kit.bike === 15 && x.kit.seed === ${seed}; }`));
   const colours = r => r.page.evaluate(() => [...document.querySelectorAll('.echelon .rider')].map(e => e.style.getPropertyValue('--c')));
   const [c1, c2] = [await colours(a), await colours(h)];
   assert.deepEqual(c1, c2, 'the same on both');

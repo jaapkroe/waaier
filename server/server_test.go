@@ -1447,8 +1447,8 @@ func TestProfile(t *testing.T) {
 		{profile{Name: "a", Meter: true}, profile{Name: "a", Ftp: 50}},
 		{profile{Name: "a", Woman: true, Skin: 3, Hair: 8}, profile{Name: "a", Ftp: 50, Woman: true, Skin: 3, Hair: 8}},
 		{profile{Name: "a", Skin: 9, Hair: -2}, profile{Name: "a", Ftp: 50, Skin: 7}},
-		{profile{Name: "a", Color: 17, Kit: kit{13, 18, 10, 1, 9, 2, 18}}, profile{Name: "a", Ftp: 50, Color: 17, Kit: kit{13, 18, 10, 1, 9, 2, 18}}},
-		{profile{Name: "a", Color: 18, Kit: kit{14, 19, -1, 3, 99, 3, 0}}, profile{Name: "a", Ftp: 50, Color: 17, Kit: kit{Helmet: 3}}},
+		{profile{Name: "a", Color: 17, Kit: kit{13, 18, 10, 1, 9, 2, 18, 9999}}, profile{Name: "a", Ftp: 50, Color: 17, Kit: kit{13, 18, 10, 1, 9, 2, 18, 9999}}},
+		{profile{Name: "a", Color: 18, Kit: kit{14, 19, -1, 3, 99, 3, 0, 10000}}, profile{Name: "a", Ftp: 50, Color: 17, Kit: kit{Helmet: 3}}},
 	} {
 		if c.in.clean(); c.in != c.want {
 			t.Errorf("%+v, not %+v", c.in, c.want)

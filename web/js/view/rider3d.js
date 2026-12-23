@@ -276,8 +276,8 @@ const DARK_SKIN = 4, GREY_HAIR = '#9a9a96';
 export const HAIRS = ['#1e1612', '#3b2618', '#5b3d28', '#8a5a33', '#b58a52', '#d8bd86', '#8e4325', GREY_HAIR];
 const SOCKS = [0.86, 0.46]; // where short and long ones begin, of the shin from the knee down
 const LENSES = [BLACK, BLACK, '#26314f', '#4a2d5c', '#5e3a14', '#2a4a3a'];
-// How a rider looks, the same on every screen: by who it is (a name, else
-// its id), in its colour (engine/kit.js's COLOURS), and as it is or chose: a
+// How a rider looks, the same on every screen: by who it is (its kit's seed,
+// else a name, else its id), in its colour (engine/kit.js's COLOURS), and as it is or chose: a
 // man or a woman, its weight kg, its skin (1 to 7 of SKINS) and hair (1 to 8
 // of HAIRS), 0 where not known, and its kit (engine/kit.js's CHOICES). Its
 // clothes, skin and hair (wear, a colour each of LOOKS; paint, the same for
@@ -287,12 +287,12 @@ const LENSES = [BLACK, BLACK, '#26314f', '#4a2d5c', '#5e3a14', '#2a4a3a'];
 // (girth: a little more as it is heavier), and how it rides: how its head
 // looks up (nod), its elbows out and its back more or less bent (hunch).
 export function lookOf(who, color, { woman = false, kg = 0, skin = 0, hair = 0, kit } = {}) {
-  const r = seeded(`${who}`), pick = list => list[Math.floor(r() * list.length)], between = (a, b) => lerp(a, b, r());
+  const mine = kitOf(kit), r = seeded(`${mine.seed || who}`), pick = list => list[Math.floor(r() * list.length)], between = (a, b) => lerp(a, b, r());
   woman = !!woman;
   const built = woman ? WOMAN : MAN, girth = kg ? Math.min(1.12, Math.max(0.9, (kg / built.kg) ** 0.3)) : 1;
   const far = (c, from, d) => rgb(c).reduce((s, v, i) => s + Math.abs(v - rgb(from)[i]), 0) > d;
   // A second colour, not one to take for skin; drawn even where it chose its own, so the rest of its kit stays as its name has it.
-  const mine = kitOf(kit), given = pick([WHITE, WHITE, BLACK, NAVY, YELLOW, '#d23a32', SKY, toward(color, 0.55), toward(color, -0.55)]
+  const given = pick([WHITE, WHITE, BLACK, NAVY, YELLOW, '#d23a32', SKY, toward(color, 0.55), toward(color, -0.55)]
     .filter(c => far(c, color, 0.45) && SKINS.every(k => far(c, k, 0.35)))), accent = mine.second ? COLOURS[mine.second - 1] : given;
   // One thing besides the jersey, or none, in its colour; never the shorts, which with the jersey seen from behind are one bulge.
   const own = pick(['frame', 'frame', 'helmet', 'socks', 'shoes', 'gloves', '', '']), or = (k, list) => (own === k ? color : pick(list));

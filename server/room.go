@@ -163,7 +163,7 @@ type profile struct {
 }
 
 // kit is what a rider wears, by the numbers of web/js/engine/kit.js (its
-// CHOICES): each from 1, 0 as their name has it. The jersey's own colour is
+// CHOICES): each from 1, 0 as their seed or else their name has it. The jersey's own colour is
 // the profile's Color.
 type kit struct {
 	Design int `json:"design,omitempty"` // of the jersey
@@ -173,6 +173,7 @@ type kit struct {
 	Socks  int `json:"socks,omitempty"`
 	High   int `json:"high,omitempty"` // the socks: 1 short, 2 long
 	Bike   int `json:"bike,omitempty"`
+	Seed   int `json:"seed,omitempty"` // what the rest is drawn by in place of the name
 }
 
 // How many colours (COLOURS) and designs (DESIGNS) web/js/engine/kit.js has.
@@ -186,7 +187,7 @@ func (k *kit) clean() {
 	for _, x := range []struct {
 		n    *int
 		most int
-	}{{&k.Design, designs}, {&k.Second, colours}, {&k.Shorts, colours}, {&k.Helmet, colours}, {&k.Socks, colours}, {&k.High, 2}, {&k.Bike, colours}} {
+	}{{&k.Design, designs}, {&k.Second, colours}, {&k.Shorts, colours}, {&k.Helmet, colours}, {&k.Socks, colours}, {&k.High, 2}, {&k.Bike, colours}, {&k.Seed, 9999}} {
 		if *x.n < 0 || *x.n > x.most {
 			*x.n = 0
 		}

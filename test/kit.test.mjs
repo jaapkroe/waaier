@@ -55,6 +55,22 @@ test('riders in the same jersey are told apart', () => {
   assert.deepEqual([coached.get('b'), coached.get('a')], [COLOURS[2], apart([2, 2])[1]]);
 });
 
+// Who is new is drawn by a number of their own from the first question on,
+// kept with the first thing saved; who has a name from before is drawn by it still.
+test('who is new has a seed, who has a name keeps the look it gives', async () => {
+  const kept = {};
+  globalThis.localStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; }, removeItem: k => { delete kept[k]; } };
+  const start = async n => (await import(`../web/js/store.js?${n}`));
+  const first = await start(1), { seed } = first.me.kit;
+  assert.ok(Number.isInteger(seed) && seed >= 1 && seed <= CHOICES.seed);
+  first.saveMe({ name: 'Eva' });
+  assert.deepEqual((await start(2)).me.kit, { seed });
+  for (const me of [{ name: 'Jaap', kg: 75 }, { name: 'Jaap', kit: { design: 3 } }]) {
+    kept['waaier.me'] = JSON.stringify(me);
+    assert.deepEqual((await start(JSON.stringify(me))).me.kit, me.kit || {});
+  }
+});
+
 // A kit by chance is whole and one a rider would wear: a second colour that
 // stands out on the jersey and is no skin's, and shorts that are not light;
 // all designs come by, and the jersey is one
@@ -65,7 +81,7 @@ test('a kit by chance goes together', () => {
     const { color, kit } = surprise([1, 2, 3], r);
     assert.ok(color >= 0 && color < COLOURS.length && ![1, 2, 3].includes(color));
     assert.deepEqual(kitOf(kit), kit);
-    assert.deepEqual(Object.keys(kit), Object.keys(CHOICES));
+    assert.deepEqual([...Object.keys(kit), 'seed'], Object.keys(CHOICES), 'all but the number a rider is drawn by, which it keeps');
     assert.ok(gap(of(kit, 'second'), COLOURS[color]) > 0.22 && !['#8a5a2b', '#f8a5bd'].includes(of(kit, 'second')));
     assert.ok(!['#f4f4f2', '#f8a5bd', '#8a5a2b', '#8fd3e8', '#f2c230'].includes(of(kit, 'shorts')), of(kit, 'shorts'));
     seen.add(kit.design);

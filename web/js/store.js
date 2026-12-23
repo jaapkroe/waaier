@@ -1,5 +1,5 @@
 // What stays on this device: settings in localStorage, rides in IndexedDB.
-import { COLOURS } from './engine/kit.js';
+import { CHOICES, COLOURS } from './engine/kit.js';
 
 const P = 'waaier.';
 
@@ -13,7 +13,7 @@ export const store = {
 // street: where street view's photos come from, 'open' or 'google'; 'off'
 // (none chosen) takes the first this server has (source() in
 // screens/picture.js). Whether photos show at all is the picture, store 'view'.
-// woman, skin, hair and kit (engine/kit.js): how I am drawn (view/rider3d.js's lookOf), 0 or none by my name;
+// woman, skin, hair and kit (engine/kit.js): how I am drawn (view/rider3d.js's lookOf), 0 or none by my kit's seed, else my name;
 // color: my jersey's, of COLOURS there.
 const DEFAULT = { name: '', kg: 75, level: 'some', ftp: 0, maxhr: 0, age: 0, lthr: 0, map: 0, color: Math.floor(Math.random() * COLOURS.length), steep: 1, erg: true, street: 'off',
   woman: false, skin: 0, hair: 0, kit: {} };
@@ -34,6 +34,9 @@ if (!store.get('steep.real')) {
   store.set('steep.real', true);
 }
 export const me = { ...DEFAULT, ...saved };
+// Who has no name yet is drawn by a number, once (engine/kit.js), not by the
+// name typed later: what someone did not choose stays as it was.
+if (!me.name && !me.kit?.seed) me.kit = { ...me.kit, seed: 1 + Math.floor(Math.random() * CHOICES.seed) };
 export const saveMe = patch => { Object.assign(me, patch); store.set('me', me); };
 
 const open = () => new Promise((ok, no) => {

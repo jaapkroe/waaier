@@ -221,6 +221,11 @@ test('a rider wears the kit it chose', () => {
   }
   const me = { who: 'Eva', color: COLOURS[2], kit: { design: 12 } };
   assert.ok(lookFor(me) === lookFor({ ...me, kit: { design: 12 } }) && lookFor(me) !== lookFor({ ...me, kit: { design: 11 } }) && lookFor({ ...me, kit: { design: 11 } }).design === 10);
+  // With a seed of its own the name changes nothing, and another seed is another rider.
+  const drawn = (who, seed) => lookOf(who, COLOURS[2], { kit: { seed } });
+  assert.deepEqual(drawn('?', 1234), drawn('Eva', 1234));
+  assert.notDeepEqual(drawn('Eva', 1234), drawn('Eva', 1235));
+  assert.deepEqual(drawn('Eva', 0), lookOf('Eva', COLOURS[2]), 'none: by the name');
   // The shader knows every design by name.
   for (const [i, k] of DESIGNS.entries()) assert.ok(DRESS.includes(`const int D_${k.toUpperCase()} = ${i};`) && (k === 'plain' || DRESS.includes(`d == D_${k.toUpperCase()}`)), k);
 });
