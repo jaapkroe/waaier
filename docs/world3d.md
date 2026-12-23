@@ -320,11 +320,13 @@ too steep for them; besides them storks, herons and geese in the meadows,
 hens by a farm, and birds that circle over the hills and the water. Cars
 stand along a village's streets, on the drives of its houses and, with a
 camper, at a viewpoint and where the verge of a hill road is level. What is
-wild keeps away from a crowd (`SHY`). People come to
-watch where a crowd is (`crowds`): near the top, on the steepest ramps and
-in the hairpins of the climbs everyone knows (`FAME`), where they also paint
-names and cheers on the road (`painted`), at the timed lines and most of all
-at the finish, with an arch and barriers; elsewhere hardly anyone. None
+wild keeps away from a crowd (`SHY`). A ride with a finish is a race, and
+then people come to watch (`crowds`): near the top, on the steepest ramps
+and in the hairpins of the climbs everyone knows (`FAME`), at the timed
+lines and more and more towards the finish, with barriers beside it. On any
+other ride one or two stand here and there on such a climb, and a few at
+the end of the route and at a viewpoint. The arch over the finish and the
+names and cheers on those climbs (`painted`) are there on any day. None
 stands on a road, in a house, a tree or, but those that swim, in water. A
 lower detail has fewer of the same ones (`life` in `LEVELS`). What moves
 has a way and a time: `driving` says where the cars are at a time of the

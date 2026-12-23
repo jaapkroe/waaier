@@ -1,9 +1,10 @@
 // Who is along the road of the 3D world (docs/world3d.md, "Life along the
-// road"), on the GPU of a browser, at the top of the Alpe: a crowd and the
-// arch are drawn, fewer at a lower detail and while frames are slow, within
-// the triangles there is room for; they move while nobody rides, but not at
-// the low detail; a rider's own name is among the words on the road; the
-// sound has what is near; and WebGL has no fault to say of it.
+// road"), on the GPU of a browser, at the end of a race up the Alpe: a crowd
+// and the arch are drawn, fewer at a lower detail and while frames are slow,
+// within the triangles there is room for; they move while nobody rides, but
+// not at the low detail; a rider's own name is among the words on the road;
+// the sound has what is near; and WebGL has no
+// fault to say of it.
 // node test/ui/life.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -26,7 +27,7 @@ try {
       box.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647';
       const c = box.appendChild(document.createElement('canvas')), fill = 'position: absolute; left: 0; top: 0; width: 100%; height: 100%';
       c.style.cssText = fill;
-      const w = new World3D(new World(c), 'alpe', route, null, lines(route, 0, packed.land)), d = route.total - 45, { gl } = w;
+      const w = new World3D(new World(c), 'alpe', route, null, lines(route, route.total, packed.land)), d = route.total - 45, { gl } = w;
       w.c.style.cssText = fill;
       for (w.go(d); !w.ready && !w.failed; w.go(d)) await new Promise(r => setTimeout(r, 100));
       if (w.failed) return { failed: w.failed };

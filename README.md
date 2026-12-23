@@ -133,9 +133,9 @@ roads, and a wheel to sit on. A web app, in Dutch and English.
   a woman, with the skin and the hair you pick in the settings; the known
   riders who come along are as they are: a man or a woman, with their own
   skin and hair. Animals of the region stand in the fields, cars come by on
-  their own side of the road, and on the climbs everyone knows a crowd
-  cheers and names are painted on the road, your group's among them, up to
-  the arch over the finish. Its textures, the pictures
+  their own side of the road, and on the climbs everyone knows names are
+  painted on the road, your group's among them. In a race a crowd cheers on
+  those climbs and at the finish. Its textures, the pictures
   of what the ground, the roads, the houses, the signs and the riders are
   made of, can be turned off in the settings, and how sharp it is drawn is
   chosen there too: by your screen, coarser for a weak device, or finer.

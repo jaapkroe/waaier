@@ -446,11 +446,13 @@ export function aside(car, riders, keep = 1) {
 
 // ---------- people ----------
 
-// How full the roadside is at d, 0..1 a side: near the top of a climb
-// everyone knows, where it is at its steepest and in its hairpins, along its
-// cobbles, at the lines across the road and most of all at the finish; and
-// hardly anyone on a quiet lane.
-export function crowds(route, id, lines = [], hairpins = []) {
+// How full the roadside is at d, 0..1 a side. In a race: near the top of a
+// climb everyone knows, where it is at its steepest and in its hairpins,
+// along its cobbles, at the lines across the road, and more and more towards
+// the finish. On any other ride one or two people here and there on such a
+// climb, and a small group at the finish and at a viewpoint (views: m along
+// the route).
+export function crowds(route, id, { lines = [], hairpins = [], views = [], race = false }) {
   const fame = FAME[id] ?? FEW, climbs = segments(route).filter(s => s.kind === 'kom'), most = Math.max(1, ...climbs.map(c => c.gain));
   const loop = route.loop, total = route.total, high = d => { const u = Math.min(route.n - 1.001, Math.max(0, d / route.step)), i = Math.floor(u);
     return route.ele[i] + (route.ele[i + 1] - route.ele[i]) * (u - i); };
@@ -460,6 +462,11 @@ export function crowds(route, id, lines = [], hairpins = []) {
   const from = lines.filter(l => l.kind === 'cobbles' && !l.end).map(l => l.at),
     cobbles = lines.filter(l => l.kind === 'cobbles' && l.end).map(l => [Math.max(...from.filter(a => a < l.at)), l.at]);
   const by = (d, x) => { const u = d - x; return loop ? u - total * Math.round(u / total) : u; }; // m past x
+  if (!race) return d => {
+    const group = (at, k) => k * (1 - smooth(8, 20, Math.abs(by(d, at))));
+    return Math.max(climbs.some(c => d > c.from && d < c.to) ? 0.01 * fame : 0, ...views.map(v => group(v, 0.1)),
+      ...lines.filter(l => l.kind === 'line' && l.end).map(l => group(l.at, 0.25)));
+  };
   return d => {
     let k = 0;
     for (const [i, c] of climbs.entries()) {
@@ -471,7 +478,7 @@ export function crowds(route, id, lines = [], hairpins = []) {
     if (fame >= PAINTED && cobbles.some(([a, b]) => d > a && d < b)) k = Math.max(k, 0.42 * fame);
     for (const { at, kind, end } of lines) {
       const m = by(d, at), finish = kind === 'line' && end;
-      if (finish) k = Math.max(k, (0.55 + 0.45 * fame) * smooth(-170, -30, m) * smooth(35, 15, m));
+      if (finish) k = Math.max(k, (0.55 + 0.45 * fame) * (0.3 * smooth(-600, -170, m) + 0.7 * smooth(-170, -30, m)) * smooth(35, 15, m));
       else if (end) k = Math.max(k, (0.25 + 0.5 * fame) * smooth(-70, -10, m) * smooth(25, 10, m));
       else if (kind === 'line') k = Math.max(k, 0.35 * smooth(-25, -5, m) * smooth(45, 15, m));
     }
@@ -515,13 +522,14 @@ export function people(land, crowd) {
 // ---------- what fans leave on the road ----------
 
 // The arch over the finish, or as near to it as its legs have room beside the
-// road (ROOM m), and the barriers before and after it: gates [{x, y, z, dir,
-// w (m between its legs), d}], fences [{x, y, z, dir, d, side}] of BAR m each.
+// road (ROOM m), and in a race the barriers before and after it: gates [{x,
+// y, z, dir, w (m between its legs), d}], fences [{x, y, z, dir, d, side}] of
+// BAR m each.
 export const BAR = 2.4;
 const ROOM = [0.75, 1.3, 2];
 export function finish(land, lines) {
   const { road, step, z } = land, gates = [], fences = [];
-  for (const { at, kind, end } of lines) {
+  for (const { at, kind, end, race } of lines) {
     if (kind !== 'line' || !end || !land.ours(at)) continue;
     const on = d => road[Math.min(road.length - 2, Math.max(1, Math.round((land.loop ? (d + land.total) % land.total : d) / step)))];
     const room = (p, o) => [-1, 1].every(e => land.free(p.x + Math.cos(p.dir) * e * (p.w / 2 + o), p.y - Math.sin(p.dir) * e * (p.w / 2 + o), 0.3));
@@ -529,7 +537,7 @@ export function finish(land, lines) {
       const p = on(at + (k % 2 ? -1 : 1) * Math.ceil(k / 2) * step), o = land.again(p.d) ? 0 : ROOM.find(o => room(p, o));
       if ((found = !!o)) gates.push({ x: p.x, y: p.y, z: p.z, dir: p.dir, w: p.w + 2 * o, d: p.d });
     }
-    for (const side of [-1, 1]) for (let m = -62; m <= 26; m += BAR) {
+    if (race) for (const side of [-1, 1]) for (let m = -62; m <= 26; m += BAR) {
       let d = at + m;
       if (land.loop) d = (d + land.total) % land.total;
       const i = Math.round(d / step), q = road[i];
@@ -577,9 +585,11 @@ export function painted(route, land, lines, crowd) {
 // animals, parked cars, people), flocks (herds.js's), birds, ways, gates, fences, painted, and near. Of
 // what stands still, share (0..1) of the ranks: how much the detail draws.
 export function actors(route, land, lines, hairpins, share = 1) {
-  const crowd = crowds(route, land.id, lines, hairpins), line = lines.find(l => l.kind === 'line' && l.end)?.at ?? -1e9;
-  const by = d => { const u = d - line; return land.loop ? u - land.total * Math.round(u / land.total) : u; };
-  const L = { ...land, fence: d => by(d) > -63 && by(d) < 27 };
+  const end = lines.find(l => l.kind === 'line' && l.end), race = !!end?.race;
+  const views = (land.views || []).map(v => land.near(v.x, v.y)).filter(v => v.d < 60).map(v => v.at);
+  const [crowd, full] = [race, true].map(race => crowds(route, land.id, { lines, hairpins, views, race }));
+  const by = d => { const u = d - end.at; return land.loop ? u - land.total * Math.round(u / land.total) : u; };
+  const L = { ...land, fence: d => race && by(d) > -63 && by(d) < 27 };
   const most = a => a.rank < share;
   // What is wild keeps away from a crowd.
   const calm = d => [-60, 0, 60].every(m => crowd(d + m) < 0.12);
@@ -592,7 +602,7 @@ export function actors(route, land, lines, hairpins, share = 1) {
   const flown = flocks(sits, L.place, L.total).filter(f => L.ours(f.d) && !L.again(f.d)).map(f => ({ ...f, z: L.z(f.x, f.y), side: sideAt(L.place(f.d), f.x, f.y) }));
   return {
     still: [...animals, ...cars, ...folk].filter(most), flocks: flown, birds, ways: drives, gates, fences,
-    painted: painted(route, L, lines, crowd), near: nearby([...animals, ...folk, ...birds], land.streams),
+    painted: painted(route, L, lines, full), near: nearby([...animals, ...folk, ...birds], land.streams),
   };
 }
 

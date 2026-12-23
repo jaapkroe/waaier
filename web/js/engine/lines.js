@@ -21,14 +21,14 @@ export function marks(route, land) {
 
 // Where they lie, m along the route (as route.js's place), and which:
 // [{at, kind, end}]. The finish is where the ride ends (finish, m as
-// ridden, 0: it does not), else the end of the route; of a loop that is the
-// start, then the one line is the finish. Of two on one spot the first
-// here is painted. land: the route's country. Without a route on the map,
+// ridden, 0: it does not; race: there is one, so this is a race), else the
+// end of the route; of a loop that is the start, then the one line is the
+// finish. Of two on one spot the first here is painted. land: the route's country. Without a route on the map,
 // m as ridden.
 export function lines(route, finish = 0, land) {
   if (!route?.lat) return [{ at: 0, kind: 'line', end: false }, ...(finish > 0 ? [{ at: finish, kind: 'line', end: true }] : [])];
   const { loop, total } = route;
-  const all = [{ at: finish > 0 ? place(route, finish).x : total, kind: 'line', end: true }, { at: 0, kind: 'line', end: false }];
+  const all = [{ at: finish > 0 ? place(route, finish).x : total, kind: 'line', end: true, race: finish > 0 }, { at: 0, kind: 'line', end: false }];
   for (const { kind, from, to } of marks(route, land)) all.push({ at: from, kind, end: false }, { at: to, kind, end: true });
   const out = [];
   for (const l of all) {

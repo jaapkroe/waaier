@@ -34,7 +34,7 @@ const flat = (over = {}) => {
 };
 // A route that climbs all the way, as crowds and the paint ask of it.
 const climb = { id: 'alpe', loop: false, total: 3000, step: 10, n: 301, lat: Array.from({ length: 301 }, (_, i) => 45 + i * 9e-5), lon: Array(301).fill(6), ele: Array.from({ length: 301 }, (_, i) => i * 0.8), flat: false };
-const LINES = [{ at: 3000, kind: 'line', end: true }, { at: 0, kind: 'line', end: false }];
+const LINES = [{ at: 3000, kind: 'line', end: true, race: true }, { at: 0, kind: 'line', end: false }], QUIET = LINES.map(({ race, ...l }) => l);
 
 test('a die gives the same numbers for the same seeds, spread over 0 to 1', () => {
   const a = A.dice(3, 1, 4), b = A.dice(3, 1, 4), all = Array.from({ length: 2000 }, a);
@@ -74,10 +74,10 @@ test('no car stands on a bank, and nothing wild by a crowd', () => {
   assert.ok(wild.length > 5 && wild.every(a => a.d < 2940 && a.d > 40), wild.map(a => Math.round(a.d)).join());
 });
 
-test('the crowd is full near the top of a climb everyone knows, and thin on any other', () => {
-  const famous = A.crowds(climb, 'alpe', LINES), other = A.crowds(climb, 'gpx:x', LINES);
+test('in a race the crowd is full near the top of a climb everyone knows, and thin on any other', () => {
+  const [famous, other] = ['alpe', 'gpx:x'].map(id => A.crowds(climb, id, { lines: LINES, race: true }));
   assert.ok(famous(2900) > 0.6 && famous(1000) < 0.1, `${famous(2900)}, ${famous(1000)}`);
-  assert.ok(other(2700) < 0.12);
+  assert.ok(other(2000) < 0.12 && other(2700) < 0.2 && other(2700) > other(2500), 'more of them towards the finish');
   // More of them the higher the detail; those of a lower one are all in a higher.
   const count = share => A.actors(climb, flat(), LINES, [], share).still;
   const [low, all] = [count(0.35), count(1)];
@@ -86,7 +86,19 @@ test('the crowd is full near the top of a climb everyone knows, and thin on any 
   assert.ok(low.every(a => have.has(key(a))));
 });
 
-test('the finish has an arch over the road and barriers beside it, and the climb words on it', () => {
+// A ride without a finish is no race: nobody cheers in every bend, but there are some to see.
+test('on an ordinary ride one or two people stand here and there, and a few at the end and at a viewpoint', () => {
+  const life = A.actors(climb, flat({ views: [{ x: 20, y: 500 }] }), QUIET, []), folk = life.still.filter(a => a.kind === 'person' && a.d < 2000);
+  const near = (d, m) => life.still.filter(a => a.kind === 'person' && Math.abs(a.d - d) < m).length;
+  assert.ok(near(500, 25) > 1 && near(500, 25) < 14 && near(3000, 25) > 3 && near(3000, 25) < 20, `${near(500, 25)} at the viewpoint, ${near(3000, 25)} at the end`);
+  const most = Math.max(...folk.filter(a => Math.abs(a.d - 500) > 25).map(a => near(a.d, 10)));
+  assert.ok(folk.length > 5 && folk.length < 40 && most < 5, `${folk.length} on 2 km, ${most} together`);
+  // The arch says where the road ends; the paint of the last race is still there.
+  assert.ok(life.gates.length === 1 && !life.fences.length);
+  assert.deepEqual(life.painted, A.actors(climb, flat(), LINES, []).painted);
+});
+
+test('the finish of a race has an arch over the road and barriers beside it, and the climb words on it', () => {
   const life = A.actors(climb, flat(), LINES, []);
   assert.equal(life.gates.length, 1);
   assert.ok(life.fences.length > 30 && life.fences.every(f => Math.abs(f.x) > 3.5));
@@ -185,7 +197,7 @@ for (const id of ['posbank', 'kwaremont']) {
 // The legs of a hairpin lie near each other, but are not one road ridden there and back.
 test('up the Alpe cars come down towards the riders all the way, but where the crowd is thick', has('alpe') ? {} : { skip: 'no world of alpe: make worlds' }, () => {
   const b = gunzipSync(readFileSync(new URL('../web/worlds/alpe.bin', import.meta.url))), packed = ROADS.find(r => r.id === 'alpe'), route = R.unpack(packed);
-  const { life } = S.build(S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route, { detail: 0, lines: lines(route, 0, packed.land) });
+  const { life } = S.build(S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route, { detail: 0, lines: lines(route, route.total, packed.land) });
   const long = life.ways.filter(w => w.own).reduce((s, w) => s + (w.at.length / 5) * w.gap, 0);
   assert.ok(long > route.total * 0.75 && long < route.total * 0.97, `on ${Math.round(long)} of ${Math.round(route.total)} m`);
 });
