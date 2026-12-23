@@ -337,15 +337,16 @@ function noHouseOn(s, w, id, by = 3.5) {
 }
 
 // The ground is whole beside our road: seen from above there is something at every half metre within 14 m of it; and none of it lies over
-// the road itself, 1 m to each side of its middle.
+// the road itself, 1 m to each side of its middle, nor stands beside it as a needle, over the road and 3 m over every corner next to it.
 const LAND = new Set(['grass', 'meadow', 'field', 'forest', 'heath', 'sand', 'rock', 'snow', 'marsh', 'soil', 'verge'].map(name => S.MATERIALS.findIndex(m => m.name === name) + 1));
 function noHoles(s, { route }, id) {
-  const Q = 0.5, OUT = 14, place = S.placer(route, s.lat0, s.lon0), key = (i, j) => i * 4194304 + j, bare = new Map(), lane = new Map();
+  const Q = 0.5, OUT = 14, place = S.placer(route, s.lat0, s.lon0), key = (i, j) => i * 4194304 + j, bare = new Map(), lane = new Map(), tall = new Map();
   for (let d = 2; d < route.total - 2; d += Q) {
     const p = place(d), ca = Math.cos(p.dir), sa = Math.sin(p.dir);
     for (let o = -OUT; o <= OUT; o += Q) {
       const at = key(Math.floor((p.x + ca * o) / Q), Math.floor((p.y - sa * o) / Q));
       bare.set(at, d);
+      tall.set(at, { d, z: p.z, corners: new Map() });
       if (Math.abs(o) <= 1) lane.set(at, { d, z: p.z, land: -Infinity, road: -Infinity });
     }
   }
@@ -353,6 +354,11 @@ function noHoles(s, { route }, id) {
     const [A, B, C] = [0, 1, 2].map(k => s.idx[n + k] * 3), P = s.pos, ax = P[A], ay = P[A + 1], bx = P[B], by = P[B + 1], cx = P[C], cy = P[C + 1];
     const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     if (Math.abs(area) < 1e-7) continue;
+    if (LAND.has(s.mat[s.idx[n] * 4])) [A, B, C].forEach((a, t, all) => {
+      const on = tall.get(key(Math.floor(P[a] / Q), Math.floor(P[a + 1] / Q))), name = `${P[a].toFixed(1)} ${P[a + 1].toFixed(1)}`;
+      const next = all.filter(b => Math.hypot(P[b] - P[a], P[b + 1] - P[a + 1]) > 0.5).map(b => P[b + 2]);
+      if (on && P[a + 2] > on.z + 1) on.corners.set(name, Math.min(on.corners.get(name) ?? Infinity, P[a + 2] - Math.max(...next)));
+    });
     for (let i = Math.floor(Math.min(ax, bx, cx) / Q); i <= Math.max(ax, bx, cx) / Q; i++) for (let j = Math.floor(Math.min(ay, by, cy) / Q); j <= Math.max(ay, by, cy) / Q; j++) {
       const k = key(i, j), on = lane.get(k);
       if (!bare.has(k) && !on) continue;
@@ -364,6 +370,8 @@ function noHoles(s, { route }, id) {
     }
   }
   const under = [...lane.values()].filter(on => on.land > on.road);
+  const needles = [...tall.values()].filter(on => [...on.corners.values()].some(up => up > 3 && up < 100));
+  assert.equal(needles.length, 0, `${id}: a needle of land at ${needles[0]?.d} m`);
   assert.ok(under.length < 4, `${id}: land over our road at ${under.length} places, the first at ${under[0]?.d} m`);
   assert.ok(bare.size < 4, `${id}: ${bare.size} holes, the first at ${[...bare.values()][0]} m`);
 }

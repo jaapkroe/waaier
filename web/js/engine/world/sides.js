@@ -235,7 +235,8 @@ export function shapeSides(W) {
       const m0 = E[j0], off = u - (o.leg ? u : o.at(m0));
       for (let j = j0 + 1; j < LAST; j++) {
         const t = (j - j0) / (LAST - 1 - j0), m = m0 + (to - m0) * t ** 1.35;
-        set(j, m, o.leg ? u + (o.up - u) * t : o.at(m) + off * (1 - smooth(m0, to, m)));
+        // Where only a corner of the water comes up to it, the land beyond that is not lifted as far as the water lies low.
+        set(j, m, o.leg ? u + (o.up - u) * t : Math.min(o.at(m) + off * (1 - smooth(m0, to, m)), Math.max(u, o.at(m)) + 0.3));
       }
       dive();
     };
