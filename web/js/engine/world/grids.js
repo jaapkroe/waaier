@@ -58,5 +58,10 @@ export class Ground extends Grid {
     const i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j, k = j * this.w + i, c = k + this.w + 1;
     return u >= v ? [k, 1 - u, k + 1, u - v, c, v] : [k, 1 - v, c - 1, v - u, c, u];
   }
-  at(x, y) { const [a, p, b, q, c, r] = this.round(x, y), g = this.data; return g[a] * p + g[b] * q + g[c] * r; }
+  // Its height there: by the same three, without a list of them, as it is asked some millions of times.
+  at(x, y) {
+    const fi = Math.min(this.w - 1.001, Math.max(0, (x - this.x0) / this.cell - 0.5)), fj = Math.min(this.h - 1.001, Math.max(0, (this.y1 - y) / this.cell - 0.5));
+    const i = Math.floor(fi), j = Math.floor(fj), u = fi - i, v = fj - j, g = this.data, k = j * this.w + i, c = k + this.w + 1;
+    return u >= v ? g[k] * (1 - u) + g[k + 1] * (u - v) + g[c] * v : g[k] * (1 - v) + g[c - 1] * (v - u) + g[c] * u;
+  }
 }

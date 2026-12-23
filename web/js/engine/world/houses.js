@@ -66,9 +66,12 @@ export function planStreets(W) {
   const built = new Map();
   const inHouse = (x, y, pad = 0, but = null) => { // but: one that does not count
     const bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
-    for (let i = bx - 1; i <= bx + 1; i++) for (let j = by - 1; j <= by + 1; j++) for (const one of built.get(cellKey(i, j)) || []) {
-      const [hx, hy, ca, sa, l, w] = one, dx = x - hx, dy = y - hy;
-      if (one !== but && Math.abs(dx * ca + dy * sa) < l + pad && Math.abs(-dx * sa + dy * ca) < w + pad) return true;
+    for (let i = bx - 1; i <= bx + 1; i++) for (let j = by - 1; j <= by + 1; j++) {
+      const all = built.get(cellKey(i, j));
+      if (all) for (const one of all) {
+        const dx = x - one[0], dy = y - one[1], ca = one[2], sa = one[3];
+        if (one !== but && Math.abs(dx * ca + dy * sa) < one[4] + pad && Math.abs(-dx * sa + dy * ca) < one[5] + pad) return true;
+      }
     }
     return false;
   };

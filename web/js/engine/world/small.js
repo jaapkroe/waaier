@@ -47,7 +47,7 @@ export function cutSmall(W) {
   };
   road.forEach((p, n) => {
     if (!onRoad[n] && deck[n] !== 2) round(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, (v, x, y) => {
-      const d = Math.hypot(x - p.x, y - p.y);
+      const dx = x - p.x, dy = y - p.y, d = Math.sqrt(dx * dx + dy * dy);
       if (d < far[v]) { far[v] = d; from[v] = n; }
     });
   });
@@ -60,7 +60,7 @@ export function cutSmall(W) {
   const far2 = new Float32Array(many16).fill(1e9), from2 = new Int32Array(many16).fill(-1);
   road.forEach((p, n) => {
     if (!onRoad[n] && deck[n] !== 2) round(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, (v, x, y) => {
-      const d = Math.hypot(x - p.x, y - p.y);
+      const dx = x - p.x, dy = y - p.y, d = Math.sqrt(dx * dx + dy * dy);
       if (d < far2[v] && apart(n, from[v])) { far2[v] = d; from2[v] = n; }
     });
   });
@@ -112,7 +112,7 @@ export function cutSmall(W) {
 class Drawn extends Ground {
   constructor(g, data, small, topAt) { super(g, data); Object.assign(this, { small, topAt }); }
   at(x, y) {
-    const { slots, own, by } = this.small, fi = (x - this.x0) / this.cell - 0.5, fj = (this.y1 - y) / this.cell - 0.5;
+    const { by } = this.small, fi = (x - this.x0) / this.cell - 0.5, fj = (this.y1 - y) / this.cell - 0.5;
     const i = Math.floor(fi), j = Math.floor(fj);
     if (i < 0 || j < 0 || i >= this.w - 1 || j >= this.h - 1) return super.at(x, y);
     const k = j * this.w + i;
@@ -121,8 +121,13 @@ class Drawn extends Ground {
     // In the small cell's two triangles, as Ground's.
     const a = Math.min(FINE - 1, Math.floor((fi - i) * FINE)), b = Math.min(FINE - 1, Math.floor((fj - j) * FINE));
     const u = (fi - i) * FINE - a, v = (fj - j) * FINE - b;
-    const z = (p, q) => { const s = slots[(j + (q >> 2)) * this.w + i + (p >> 2)]; return own[s * 16 + (q & 3) * 4 + (p & 3)]; };
-    return u >= v ? z(a, b) * (1 - u) + z(a + 1, b) * (u - v) + z(a + 1, b + 1) * v : z(a, b) * (1 - v) + z(a, b + 1) * (v - u) + z(a + 1, b + 1) * u;
+    return u >= v ? this.#own(k, a, b) * (1 - u) + this.#own(k, a + 1, b) * (u - v) + this.#own(k, a + 1, b + 1) * v
+      : this.#own(k, a, b) * (1 - v) + this.#own(k, a, b + 1) * (v - u) + this.#own(k, a + 1, b + 1) * u;
+  }
+  // The height of point p, q of the small ones of cell k.
+  #own(k, p, q) {
+    const { slots, own } = this.small;
+    return own[slots[k + (q >> 2) * this.w + (p >> 2)] * 16 + (q & 3) * 4 + (p & 3)];
   }
 }
 
