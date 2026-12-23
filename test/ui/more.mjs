@@ -685,9 +685,10 @@ try {
   await z.page.getByText('Om te proberen.').waitFor();
   await zap('Start');
   await until('the file’s own words, at their second: the very first', async () => (await z.page.locator('#note').innerText()) === 'Daar gaan we', 30000);
+  const flag = () => z.page.locator('.moment.show').innerText();
+  await until('a flag that says that the trainer lets go', async () => /^Vrij rijden · .*\nDe trainer laat je even los$/.test(await flag()));
   await until('riding free', () => peek(z.page, '(app) => app.session.elapsed > 20.5 && app.session.elapsed < 27 && !app.session.erg && !app.session.target().watts'), 30000);
   assert.equal(await z.page.locator('.dash .aim').innerText(), 'Vrij rijden');
-  await until('the trainer let go, and said so', async () => /^Vrij rijden: geen doel.*De trainer laat je even los\.$/.test(await z.page.locator('#note').innerText()));
   await until('all out', async () => (await z.page.locator('.dash .aim').innerText()) === 'Alles wat je hebt!');
   assert.equal(await peek(z.page, '(app) => app.session.erg'), false);
   await until('a target again', () => peek(z.page, '(app) => app.session.erg && app.session.target().watts > 0'));
@@ -701,7 +702,7 @@ try {
   await z.page.getByRole('button', { name: /^Los/ }).first().click();
   await z.page.locator('dialog[aria-label="Trainingen"]').waitFor({ state: 'detached' });
   await zap('Start');
-  await until('words and riding free, at once', async () => /^Welkom\. Vrij rijden: geen doel.*De trainer laat je even los\.$/.test(await z.page.locator('#note').innerText()), 15000);
+  await until('words and riding free, at once', async () => (await flag()) === 'Vrij rijden · 0:30\nDe trainer laat je even los' && (await z.page.locator('#note').innerText()) === 'Welkom.', 15000);
   console.log('ok  workout files: .zwo with ramps, free, all out, words and its description; .erg in watts; out as .zwo and FIT; ridden free with the trainer let go, from the first second on');
 
   // A plan: the next workout ready in the list; ridden for the most part,

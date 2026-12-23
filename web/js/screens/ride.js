@@ -627,7 +627,6 @@ export function rideScreen(app) {
   let whole = null, wholeSec = -1; // the ride's numbers so far, and their second
   let planKey = ''; // the plan's lines as drawn
   let heardAt = null; // the workout's second up to which its words were said
-  let stepNow;        // the step, to say once that it has no target; -1 before the start and after the end
   const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
   const shares = new Mean();
   // Which session it is: the workout's name, or what kind of ride (to a
@@ -844,18 +843,12 @@ export function rideScreen(app) {
       // The workout's own words at their second, as it runs; not those skipped
       // over. After the countdown or a jump, from where the clock was just
       // set: the words at the very start of the workout, or of a step skipped
-      // to, are said too. A step without a target says so as it starts, the
-      // first one too.
+      // to, are said too.
       const tw = s.elapsed;
       const c = s.clock;
       const from = heardAt !== null && tw >= heardAt && tw - heardAt < 2 ? heardAt : tw - c.pos < 2 ? c.pos - 0.01 : null;
       if (from !== null && wait === 0) says.push(...words(s.workout, from, tw).map(x => [x, 10000]));
       heardAt = wait === 0 ? tw : null;
-      if (!a.done && a.i !== stepNow && stepNow !== undefined && free && s.clock.run && wait === 0) {
-        says.push([(a.step.max ? T('Alles wat je hebt!', 'All you have!') : T('Vrij rijden: geen doel, rij zoals je wilt.', 'Ride free: no target, ride as you like.'))
-          + (me.erg && sensors.controls ? T(' De trainer laat je even los.', ' The trainer lets go for now.') : ''), 6000]);
-      }
-      stepNow = a.done || wait > 0 ? -1 : a.i;
     } else {
       const other = !fields.includes('w') ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
       if (aim.textContent !== other) aim.textContent = other;

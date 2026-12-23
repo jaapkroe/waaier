@@ -44,7 +44,8 @@ your place. The lines and the flags come from one list (`marks` in
 `engine/lines.js`), and `crossed` says which were passed.
 
 In a workout a flag shows the next step, its watts and its length in the
-colour of its zone, just before it begins; after an interval your average against its target;
+colour of its zone, just before it begins, and that the trainer lets go for
+a step without a target; after an interval your average against its target;
 and at the end how long you rode and how much of it on target. The last three
 seconds of a step count down large in the place of its time.
 

@@ -2,6 +2,7 @@
 // its times and what they are against, before each step of a workout and
 // after each interval, and at the end; the cues with them, the voice, and
 // the sound of the surroundings. docs/sound.md.
+import { sensors } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { against } from '../engine/history.js';
 import { COLOUR, marks } from '../engine/lines.js';
@@ -11,7 +12,7 @@ import { rainOf } from '../engine/sky.js';
 import { ambience, birds, heard, loudest, stepCue } from '../engine/sounds.js';
 import { at, length, loose, zone } from '../engine/workout.js';
 import { cue, duck, ride, say, surround } from '../sound.js';
-import { store } from '../store.js';
+import { me, store } from '../store.js';
 import { T, ZONES, fill, fmt, h, icon } from '../ui.js';
 import { confetti } from '../view/confetti.js';
 
@@ -167,15 +168,17 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
 
   let step;       // the one under way, as last seen
   let shown = -1; // the one whose flag was shown
+  // A step without a target: the trainer that held the watts lets go.
+  const lets = x => loose(x) && me.erg && sensors.controls && T('De trainer laat je even los', 'The trainer lets go for now');
   const what = x => (loose(x) ? (x.max ? T('Alles wat je hebt!', 'All you have!') : T('Vrij rijden', 'Ride free')) : aimOf(x));
   function announce(i, ms) {
     const x = s.workout.steps[i];
     shown = i;
     const n = s.reps.findIndex(([a, b]) => i >= a && i < b);
     const z = zone(Math.max(...[x.p].flat())), ic = { go: 'up', up: 'up', same: 'target' }[stepCue(s.workout, i, s.reps)] || 'down';
-    flag.show({ ic, title: `${what(x)} · ${fmt.time(x.s)}`, colour: ZONES[z], ink: z < 6 ? 'var(--ink)' : undefined, ms, w: WEIGHT.step,
-      more: [[n >= 0 && T(`Interval ${n + 1} van ${s.reps.length}`, `Interval ${n + 1} of ${s.reps.length}`),
-        x.rpm && `${x.rpm} rpm`].filter(Boolean).join(' · ')] });
+    flag.show({ ic, title: x.max ? what(x) : `${what(x)} · ${fmt.time(x.s)}`, colour: ZONES[z], ink: z < 6 ? 'var(--ink)' : undefined, ms, w: WEIGHT.step,
+      more: [[x.max && fmt.time(x.s), n >= 0 && T(`Interval ${n + 1} van ${s.reps.length}`, `Interval ${n + 1} of ${s.reps.length}`),
+        x.rpm && `${x.rpm} rpm`].filter(Boolean).join(' · '), lets(x)] });
   }
   const tell = x => {
     if (x.s < SHORT) return;
@@ -194,7 +197,7 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
       more: [!x.aim ? '' : x.state === 'good' ? T(`Op doel (${watts(x.aim)})`, `On target (${watts(x.aim)})`)
         : x.watts > x.aim ? T(`${watts(off)} boven je doel van ${watts(x.aim)}`, `${watts(off)} over your target of ${watts(x.aim)}`)
           : T(`${watts(off)} onder je doel van ${watts(x.aim)}`, `${watts(off)} under your target of ${watts(x.aim)}`),
-      T(`Nu ${fmt.time(next.s)} ${loose(next) ? '' : 'op '}${aimOf(next)}`, `Now ${fmt.time(next.s)} ${loose(next) ? '' : 'at '}${aimOf(next)}`)] });
+      T(`Nu ${fmt.time(next.s)} ${loose(next) ? '' : 'op '}${aimOf(next)}`, `Now ${fmt.time(next.s)} ${loose(next) ? '' : 'at '}${aimOf(next)}`), lets(next)] });
     return true;
   }
   function over() {
