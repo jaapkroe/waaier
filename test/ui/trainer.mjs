@@ -11,6 +11,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { URL, demo, launch, peek, rider, serve, settings, skip, sleep, world } from './lib.mjs';
 
+// ms: a 3D world is there by then, and what a tap in one does, without a GPU and beside other work too.
+const BUILT = 240000, SLOW = 120000;
 const fake = kind => {
   const long = n => (typeof n === 'number' ? `0000${n.toString(16)}-0000-1000-8000-00805f9b34fb` : n);
   window.wrote = [];
@@ -351,12 +353,35 @@ try {
   await solo.getByRole('button', { name: 'Start', exact: true }).waitFor({ timeout: 3000 });
   assert.deepEqual(e.errors, []);
   console.log('ok  ride alone: Start shows once the demo trainer is on, without going back');
+  // The code of the 3D world comes as a ride in it is planned (view/choice3d.js), not with the home page. Where it does not
+  // come, the ride says so and goes on on the drawn road. Without the service worker, that may have it.
+  let asked = 0;
+  const plan = { plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null, v: 2 };
+  const g = await rider(b, 'Jaap', { ftp: 260 }, { set: { solo: plan }, before: async ctx => {
+    await ctx.addInitScript(() => { delete Navigator.prototype.serviceWorker; });
+    await ctx.route('**/js/view/world3d.js', r => { asked++; return r.abort(); });
+  } });
+  await demo(g.page);
+  await g.page.getByRole('button', { name: /^Alleen rijden/ }).waitFor();
+  assert.equal(asked, 0, 'not with the home page');
+  await g.page.getByRole('button', { name: /^Alleen rijden/ }).click();
+  const start = g.page.getByRole('button', { name: 'Start', exact: true });
+  await start.waitFor();
+  assert.ok(asked > 0, 'as the ride is planned');
+  await start.click();
+  await g.page.waitForFunction(() => /^De 3D-wereld kon niet geladen worden/.test(document.querySelector('#note')?.textContent), null, { timeout: 8000 });
+  await g.page.waitForFunction(() => document.querySelector('.ride') && !document.querySelector('.ride.dark3d, .loading'), null, { timeout: 5000 });
+  assert.equal(await g.page.evaluate(() => localStorage.getItem('waaier.view')), null, 'the picture chosen stays 3D');
+  await g.ctx.close();
+  console.log('ok  the code of the 3D world comes with a ride in it, and where it does not, the drawn road goes on');
   if (!world('alpe')) skip('alpe', 'the 3D world on the Alpe, its detail and the meter');
   else {
     // The 3D world on the Alpe, on by default: built meanwhile, then drawn; the
     // meter, switched on in the settings on the way, says what it costs; 2D
     // there too, and street view, and back. Photos asked for in street view alone.
-    const f = await rider(b, 'Jaap', { ftp: 260, street: 'open' });
+    // At the low detail first and with a quarter of the pixels, as there is no GPU here.
+    const f = await rider(b, 'Jaap', { ftp: 260, street: 'open' }, { set: { detail3d: 0, scale3d: 0.5 } });
+    f.page.setDefaultTimeout(SLOW);
     const photos = () => f.outside.filter(u => /panoramax|mapillary/.test(u)).length;
     // The pictures of what the world is made of that a page asks for (web/textures).
     const textured = page => { const asked = []; page.on('request', r => /\/textures\//.test(r.url()) && asked.push(r.url())); return asked; };
@@ -365,11 +390,11 @@ try {
     await f.page.reload();
     await f.page.getByRole('button', { name: /^Alleen rijden/ }).click();
     await f.page.getByRole('dialog', { name: 'Alleen rijden' }).getByRole('button', { name: 'Trainer verbinden' }).click();
-    await f.page.getByRole('switch', { name: /Proeftrainer/ }).click({ noWaitAfter: true, timeout: 4000 });
+    await f.page.getByRole('switch', { name: /Proeftrainer/ }).click({ noWaitAfter: true, timeout: SLOW });
     await f.page.keyboard.press('Escape');
     await f.page.getByRole('button', { name: 'Start', exact: true }).click();
     // While it is first built: dark under its bar, not the drawn road (docs/world3d.md, "While it builds").
-    await f.page.waitForFunction(() => document.querySelector('.ride.dark3d') && document.querySelector('.loading'), null, { timeout: 5000 });
+    await f.page.waitForFunction(() => document.querySelector('.ride.dark3d') && document.querySelector('.loading'), null, { timeout: SLOW });
     const [bg, ink] = await f.page.evaluate(() => {
       const probe = document.body.appendChild(Object.assign(document.createElement('i'), { style: 'color: var(--ink)' }));
       const out = [getComputedStyle(document.querySelector('.ride > .scene')).backgroundColor, getComputedStyle(probe).color];
@@ -383,15 +408,15 @@ try {
     await settings(f.page, 'Scherm');
     await f.page.getByRole('switch', { name: /^Resourcemeter/ }).click();
     await f.page.keyboard.press('Escape');
-    await f.page.waitForSelector('canvas.world3d:not([hidden])', { timeout: 20000 });
-    await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
+    await f.page.waitForSelector('canvas.world3d:not([hidden])', { timeout: BUILT });
+    await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: SLOW });
     assert.equal(await f.page.evaluate(() => document.querySelector('.ride').classList.contains('photos')), false, 'no photos meanwhile');
     assert.equal(photos(), 0, 'none asked for while the 3D world was built or shown');
     assert.ok(fTextures.length > 0, 'its textures asked for');
     // Another detail: the world before is drawn until the new one is ready, never the drawn road nor dark,
     // under one bar of how far the new one is, done only when it is ready.
     await view();
-    await f.page.getByRole('radio', { name: 'Hoog' }).click();
+    await f.page.getByRole('radio', { name: 'Normaal' }).click();
     await f.page.keyboard.press('Escape');
     for (let t0 = Date.now(), two = false; ; await sleep(50)) {
       const now = await f.page.evaluate(() => ({ all: document.querySelectorAll('canvas.world3d').length, shown: document.querySelectorAll('canvas.world3d:not([hidden])').length,
@@ -401,16 +426,16 @@ try {
       assert.ok(now.bars <= 1 && (now.all < 2 || now.done === 0), `one bar, not done while it builds: ${JSON.stringify(now)}`);
       two ||= now.all === 2;
       if (two && now.all === 1) break;
-      assert.ok(Date.now() - t0 < 30000, 'the new one ready');
+      assert.ok(Date.now() - t0 < BUILT, 'the new one ready');
     }
     // Back to the detail before, and to this one again while that builds: this one is drawn on, and none built anew.
-    for (const name of ['Normaal', 'Hoog']) {
+    for (const name of ['Laag', 'Normaal']) {
       await view();
       await f.page.getByRole('radio', { name }).click();
       await f.page.keyboard.press('Escape');
-      if (name === 'Normaal') await f.page.waitForFunction(() => document.querySelectorAll('canvas.world3d').length === 2, null, { timeout: 5000 });
+      if (name === 'Laag') await f.page.waitForFunction(() => document.querySelectorAll('canvas.world3d').length === 2, null, { timeout: SLOW });
     }
-    await f.page.waitForFunction(() => document.querySelectorAll('canvas.world3d').length === 1, null, { timeout: 2000 });
+    await f.page.waitForFunction(() => document.querySelectorAll('canvas.world3d').length === 1, null, { timeout: SLOW });
     for (let t0 = Date.now(); Date.now() - t0 < 1500; await sleep(50)) {
       const now = await f.page.evaluate(() => ({ all: document.querySelectorAll('canvas.world3d').length, building: document.querySelectorAll('.loading:not(.done)').length }));
       assert.ok(now.all === 1 && now.building === 0, `the one before taken again: ${JSON.stringify(now)}`);
@@ -418,7 +443,7 @@ try {
     await view();
     await f.page.getByRole('radio', { name: '2D' }).click();
     await f.page.keyboard.press('Escape');
-    await f.page.waitForFunction(() => !document.querySelector('canvas.world3d') && /^2D/.test(document.querySelector('.meter')?.textContent), null, { timeout: 5000 });
+    await f.page.waitForFunction(() => !document.querySelector('canvas.world3d') && /^2D/.test(document.querySelector('.meter')?.textContent), null, { timeout: SLOW });
     await sleep(1500);
     assert.equal(photos(), 0, 'none in 2D');
     await view();
@@ -434,7 +459,7 @@ try {
     await f.page.getByRole('radio', { name: '3D' }).click();
     await f.page.keyboard.press('Escape');
     const asked = photos(), t3d = Date.now();
-    await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 20000 });
+    await f.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: BUILT });
     // The photos asked for in street view failed here; a street left open asks again
     // within 5 s (after 5, 10 and 15 s), so that long is waited for.
     await sleep(Math.max(1500, t3d + 6000 - Date.now()));
@@ -444,6 +469,7 @@ try {
     // Before the ride, in the settings: the world, its detail and the meter.
     // On a phone with a rider along, the meter says all it measures.
     const g = await rider(b, 'Jaap', { ftp: 260 });
+    g.page.setDefaultTimeout(SLOW);
     await g.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null })));
     await g.page.reload();
     await g.page.getByRole('button', { name: /^Jaap/ }).click();
@@ -451,7 +477,7 @@ try {
     assert.equal(await g.page.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true', '3D by default');
     assert.equal(await g.page.getByRole('radio', { name: 'Normaal' }).getAttribute('aria-checked'), 'true', 'normal detail by default');
     await g.page.getByRole('radio', { name: '2D' }).click();
-    await g.page.getByRole('radio', { name: 'Hoog' }).waitFor({ state: 'detached', timeout: 2000 });
+    await g.page.getByRole('radio', { name: 'Hoog' }).waitFor({ state: 'detached', timeout: SLOW });
     await g.page.getByRole('radio', { name: '3D' }).click();
     await g.page.getByRole('radio', { name: 'Hoog' }).click();
     // The textures on by default; off, the 3D world asks for none of its pictures.
@@ -465,7 +491,7 @@ try {
     await demo(g.page);
     await g.page.getByRole('button', { name: /^Alleen rijden/ }).click();
     await g.page.getByRole('button', { name: 'Start', exact: true }).click();
-    await g.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: 25000 });
+    await g.page.waitForFunction(() => /^3D · \d+ fps/.test(document.querySelector('.meter')?.textContent), null, { timeout: BUILT });
     assert.deepEqual(pictures, [], 'no textures asked for');
     // In one go: $$eval finds the lines before it reads them, and a slow frame may replace them between.
     const lines = await g.page.evaluate(() => [...document.querySelectorAll('.meter span')].filter(e => e.offsetHeight).map(e => e.textContent));
@@ -490,13 +516,13 @@ try {
     for (const [name, x] of [['2×', 2], ['0,5×', 0.5]]) {
       await sharp.getByRole('radio', { name, exact: true }).click();
       assert.equal(await g.page.evaluate(() => localStorage.getItem('waaier.scale3d')), String(x));
-      if (x < 1) await g.page.waitForFunction(() => document.querySelector('.meter span:nth-child(3)')?.textContent.includes('· ×0,5 ·'), null, { timeout: 8000 });
-      else for (const t0 = Date.now(); Math.abs(await wide() - x) > 0.01; await sleep(50)) assert.ok(Date.now() - t0 < 8000, `drawn ${name}: ${await wide()}`);
+      if (x < 1) await g.page.waitForFunction(() => document.querySelector('.meter span:nth-child(3)')?.textContent.includes('· ×0,5 ·'), null, { timeout: SLOW });
+      else for (const t0 = Date.now(); Math.abs(await wide() - x) > 0.01; await sleep(50)) assert.ok(Date.now() - t0 < SLOW, `drawn ${name}: ${await wide()}`);
     }
     // On again in the ride: the world is built anew, with them.
     await g.page.getByRole('switch', { name: /^Texturen/ }).click();
     await g.page.keyboard.press('Escape');
-    for (const t0 = Date.now(); !pictures.length; await sleep(200)) assert.ok(Date.now() - t0 < 20000, 'textures asked for once on');
+    for (const t0 = Date.now(); !pictures.length; await sleep(200)) assert.ok(Date.now() - t0 < SLOW, 'textures asked for once on');
     assert.deepEqual(g.errors, []);
     console.log('ok  the world, its detail, its textures (off: none asked for; on in the ride: built anew with them) and the meter chosen before the ride; the meter says all it measures, the race box under it; the sharpness chosen in the settings, above the screen too');
   }
@@ -630,7 +656,7 @@ try {
   console.log('ok  without Bluetooth to use the sheet says why: the switch in Chrome on Linux, Firefox, no Bluetooth LE (a dongle, not ANT+) '
     + 'or not allowed, and narrows it on a tap; the app points to its Settings');
 } catch (e) {
-  console.error('FAILED', e.message);
+  console.error('FAILED', e.stack || e.message);
   process.exitCode = 1;
 }
 await Promise.race([b.close(), sleep(4000)]);
