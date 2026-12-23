@@ -645,9 +645,10 @@ into the sky's colours; just over the horizon it has the haze's.
 Each material has its [picture](#pictures) seen from above and
 a plain colour: the one the world gives that land in summer, or that road
 where nothing changes it. A point of the ground shows the pictures of its
-triangle's corners' materials, each changed as the colours of its corners are
-from its plain one (`toward`, `tint`): as much lighter or darker, and what
-of their colour that leaves added, as much as a spot is light. So a picture shows its own colours in
+triangle's corners' materials, each changed as the colours of its own corners
+are from its plain one (`toward`, `tint`): as much lighter or darker, and what
+of their colour that leaves added, as much as a spot is light; under what is
+lighter, as snow, its own hues fade. So a picture shows its own colours in
 summer, also where it borders another land, and the season and the region
 change it as they change the world's colour, its details as they are. Where two
 meet, the higher spots of each stand over the lower of the other: grass over

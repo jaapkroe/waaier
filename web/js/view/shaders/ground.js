@@ -29,7 +29,6 @@ uniform vec3 uCam;
 uniform float uBase;
 uniform float uLift;
 uniform highp vec2 uOrigin;
-out vec3 vCol;
 out float vAo;
 out highp vec3 vN;
 out float vFog; // how far into the haze
@@ -40,16 +39,11 @@ out vec3 vP; // where from the eye, for SUNLIT
 // house's face what it is made of, of FRONTS (-1: not one).
 flat out ivec4 vOf;
 out vec3 vPart; // how much of each of those three
-out vec4 vTo; // toward: this corner's colour from its material's plain one
+out highp mat3 vCols; // and their colours, each times that
 out vec3 vWet; // how much darker the rain makes it, how much of the sky it then shows; 1 on water
 out highp vec2 vOwn; // Mesh.v's a and b
 ${HAZE}
 ${CURVE}
-${TINT}
-${list('vec3', 'PLAIN', MATERIALS.map(m => `vec3(${m.plain.map(v => f3(v / 255))})`))}
-// 0 for a material that lies under what stands over it (MATERIALS), whose corner is its plain colour as light as the corner's, else 1; from
-// 200 to 500 m off that goes over into the corner's own: of a wood one sees the crowns there, not its floor.
-${list('float', 'HUE', MATERIALS.map(m => (m.under ? '0.0' : '1.0')))}
 ${list('vec2', 'WET', WET)}
 void main() {
   vZ = (aPos.z - uBase) * ${f3(EX)};
@@ -61,7 +55,6 @@ void main() {
   gl_Position = uM * vec4(p, 1.0);
   vP = p;
   vW = aPos.xy - uOrigin;
-  vCol = aCol.rgb;
   vAo = aCol.a;
   vN = aN.w > 0.5 && dot(aN.xyz, p) > 0.0 ? -aN.xyz : aN.xyz;
   ivec4 of = ivec4(aMat);
@@ -69,8 +62,7 @@ void main() {
   if (of.w >= 3) { vOf = ivec4(m - 1, -1, of.w == 4 ? -2 : -1, m - ${FRONT_AT}); vPart = vec3(1.0, 0.0, 0.0); vOwn = vec2(aMat.yz) / 255.0; }
   else { vOf = ivec4(of.xyz - 1, -1); vPart = vec3(equal(ivec3(0, 1, 2), ivec3(of.w))); vOwn = vec2(0.0); }
   vWet = vec3(WET[m], m == ${WATER_MAT} ? 1.0 : 0.0);
-  vTo = m < 1 || m > ${N} ? vec4(0.0, 0.0, 0.0, 1.0)
-    : toward(mix(PLAIN[m - 1] * dot(aCol.rgb, LUMA) / max(dot(PLAIN[m - 1], LUMA), 0.02), aCol.rgb, max(HUE[m - 1], smoothstep(200.0, 500.0, length(p)))), PLAIN[m - 1]);
+  vCols = outerProduct(aCol.rgb, vPart);
 }`;
 
 // A shadow on water, as a part of one on land: most of what water shows is
@@ -79,7 +71,7 @@ const WATER_SHADOW = 0.35;
 
 // The ground in its materials (docs/world3d.md, "Materials"): the pictures
 // of those of the triangle's corners, each changed as its corners' colours
-// are from its plain one (vTo, tint), the higher over the lower where they
+// are from its plain one (toward, tint), the higher over the lower where they
 // meet. Each picture twice, shifted by a noise fixed to the ground (Quilez,
 // "Texture repetition", 3) by whole stones where it has a bond (STEP): the
 // higher of the two where both are as near. From PHOTO_FAR / 2 to PHOTO_FAR
@@ -101,7 +93,6 @@ const groundFs = far => `#version 300 es
 precision mediump float;
 precision mediump int;
 ${SCENE}
-in vec3 vCol;
 in float vAo;
 in highp vec3 vN;
 in float vFog;
@@ -109,7 +100,7 @@ in highp vec2 vW;
 in highp float vZ;
 flat in ivec4 vOf;
 in vec3 vPart;
-in vec4 vTo;
+in highp mat3 vCols;
 in vec3 vWet;
 in highp vec2 vOwn;
 uniform highp float uBase;
@@ -128,6 +119,10 @@ ${GRADED}
 ${SKY_AT}
 ${CLOUDS}
 ${TINT}
+${list('vec3', 'PLAIN', MATERIALS.map(m => `vec3(${m.plain.map(v => f3(v / 255))})`))}
+// 0 for a material that lies under what stands over it (MATERIALS), that is its plain colour as light as the corner's, else 1; from
+// 200 to 500 m off that goes over into the corner's own: of a wood one sees the crowns there, not its floor.
+${list('float', 'HUE', MATERIALS.map(m => (m.under ? '0.0' : '1.0')))}
 ${list('float', 'SIZE', MATERIALS.map(m => f6(m.size)))}
 ${list('vec2', 'STEP', MATERIALS.map(m => v2(...(GROUNDS[m.name]?.step || [512, 512]))))}
 ${list('vec2', 'WORN', MATERIALS.map(m => v2(...(WORN[m.name] || [0, 1]))))}
@@ -202,13 +197,16 @@ void main() {
   float away = length(vP);
   ${far ? 'const float near = 0.0, fine = 0.0;' : `float near = 1.0 - smoothstep(${f3(PHOTO_FAR / 2)}, ${f3(PHOTO_FAR)}, away);
   float fine = 1.0 - smoothstep(${f3(FINE_FAR / 2)}, ${f3(FINE_FAR)}, away);`}
-  vec3 c = vCol;
+  vec3 c = vCols[0] + vCols[1] + vCols[2];
   float water = vWet.z, shore = 1.0;
   if (uPhotos > 0.0 && vOf.x < ${N} && vOf.w < 0) {
-    // The same material twice is one.
+    // The same material twice is one, of the colour between its corners'. Another has its own right up to where they meet:
+    // what brings the brown of a wood to snow would make snow pink.
     vec3 w = vPart;
-    if (vOf.y == vOf.x) { w.x += w.y; w.y = 0.0; }
-    if (vOf.z == vOf.x) { w.x += w.z; w.z = 0.0; } else if (vOf.z == vOf.y) { w.y += w.z; w.z = 0.0; }
+    highp mat3 of3 = vCols;
+    if (vOf.y == vOf.x) { w.x += w.y; w.y = 0.0; of3[0] += of3[1]; }
+    if (vOf.z == vOf.x) { w.x += w.z; w.z = 0.0; of3[0] += of3[2]; } else if (vOf.z == vOf.y) { w.y += w.z; w.z = 0.0; of3[1] += of3[2]; }
+    for (int i = 0; i < 3; i++) of3[i] /= max(w[i], 1e-4);
     float k = near > 0.0 ? noise(vW / ${f3(CELL)}) : 0.0, all = 0.0;
     // A steep face has them against it, its rows level, not from above: seen along x or y, which it faces more.
     // By the way the triangle itself faces: n is the mean of those round it. What is laid in rows on our road
@@ -253,12 +251,16 @@ void main() {
     vec2 slope = vec2(0.0);
     for (int i = 0; i < 3; i++) if (w[i] > 0.0) {
       int m = vOf[i];
-      vec4 p = vec4(sea[i] > 0.0 && half2 < 1.0 ? WATER : vCol, 0.5);
+      vec3 own = of3[i];
+      vec4 p = vec4(sea[i] > 0.0 && half2 < 1.0 ? WATER : own, 0.5);
       vec2 steep = vec2(0.0);
       if (m >= 0 && m < ${N}) {
         if (near > 0.0) p = photo(m, on, k, ax, ay, fine, steep);
         if (near < 1.0) p = mix(textureLod(uMats, vec3(0.5, 0.5, float(m)), 16.0), p, near);
-        p.rgb = tint(p.rgb, vTo);
+        // What is lighter than the picture, as snow, hides it (kept): as many times lighter too, its own hues would be pink and
+        // blue in the white.
+        float s = dot(own, LUMA) / max(dot(PLAIN[m], LUMA), 0.02), kept = 1.0 / max(1.0, s * s);
+        p.rgb = tint(p.rgb, toward(mix(PLAIN[m] * s, own, max(HUE[m], max(1.0 - kept, smoothstep(200.0, 500.0, away)))), PLAIN[m], s * kept));
         vec2 of = WORN[m];
         float dry = (wide.b + 0.5 * worn.b - 0.75) * of.y;
         p.rgb *= (1.0 + of.x * (0.55 * old * (2.0 * worn.r - 1.0) + 0.5 * (2.0 * wide.g - 1.0))) * (1.0 + of.y * (0.7 * (2.0 * worn.g - 1.0) + 1.1 * (2.0 * wide.g - 1.0)))

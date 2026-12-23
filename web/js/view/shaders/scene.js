@@ -39,10 +39,11 @@ vec3 light(highp vec3 n, float s, float ao) { return light(n, s, ao, 0.0); }`;
 
 // A picture's colour p where the world's colour is w and the picture
 // shows plain (docs/world3d.md, "Materials"): toward gives w's lightness
-// over plain's, and what of w that leaves; tint, p times the one and the
+// over plain's (or s, of how much p's own hues are to count), and what of w that leaves; tint, p times the one and the
 // other added, as much as p is light, what would come out lighter than white as light as white.
 export const TINT = `const vec3 LUMA = vec3(${LUMA});
-vec4 toward(vec3 w, vec3 plain) { float y = max(dot(plain, LUMA), 0.02), s = dot(w, LUMA) / y; return vec4((w - s * plain) / y, s); }
+vec4 toward(vec3 w, vec3 plain, float s) { return vec4((w - s * plain) / max(dot(plain, LUMA), 0.02), s); }
+vec4 toward(vec3 w, vec3 plain) { return toward(w, plain, dot(w, LUMA) / max(dot(plain, LUMA), 0.02)); }
 vec3 tint(vec3 p, vec4 t) { vec3 c = max(t.a * p + t.rgb * dot(p, LUMA), 0.0); return c / max(1.0, max(c.r, max(c.g, c.b))); }`;
 
 // The grade (sky.js's graded, by g): of the world's own colours, lit,
