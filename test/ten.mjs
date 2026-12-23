@@ -1,14 +1,17 @@
 // Ten riders on a random stretch of every route, and over the turn at its end
 // where it has one: how they move is measured on what the 3D world would draw,
-// and what is odd is counted, per route, with the metre of the worst.
-//   node test/ten.mjs [--routes alpe,posbank] [--secs 90] [--seed 1] [--jobs 4]
+// and what is odd is counted, per route, with the metre of the worst. And the
+// road itself, all of it, where they ride: every stretch of it that is odd is
+// named with --road.
+//   node test/ten.mjs [--routes alpe,posbank] [--secs 90] [--seed 1] [--jobs 4] [--road]
 // Not in `make test`: it says what it finds and fails on nothing. Where the
-// worlds are built (make worlds) it rides on their road, with its width and
-// what stands by it; else on a road of 6 m.
+// worlds are built (make worlds) it rides on their road, with its width, the
+// cars that come and what stands by it; else on a road of 6 m.
 import { existsSync, readFileSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { gunzipSync } from 'node:zlib';
+import { aside, driving, makeWay } from '../web/js/engine/actors.js';
 import { Bunch } from '../web/js/engine/bunch.js';
 import { Company, RIDERS, companyEffort, likeYou } from '../web/js/engine/company.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
@@ -28,10 +31,13 @@ const ODD = {
   aside: 'times sideways faster than 0.8 m/s',
   back: 'times rolling backwards',
   off: 'times off the asphalt',
+  car: 'cars that came towards them and were gone for want of room',
   object: 'metres of road where something stands where one rides, 0.4 to 1.8 m up',
   speed: 'metres drawn at under 0.5 (but in the turn at the end) or over 1.5 of the speed ridden',
   turn: 'metres turning more than 35 degrees a metre, but in that turn',
+  step: 'metres where the road goes up or down by over 30%',
 };
+const LINES = [-0.95, 0.1, 0.75]; // where they ride, m from their path toward the verge: the others from .. to, and I
 
 // The nine beside me: the company like me, the company at a level of its own,
 // or nine who each ride as they like, some 60 to 85% of FTP with a dig now and then.
@@ -60,7 +66,7 @@ function world(id, route) {
   const file = new URL(`../web/worlds/${id}.bin`, import.meta.url);
   if (!existsSync(file)) return null;
   const b = gunzipSync(readFileSync(file)), w = S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), s = S.build(w, route, { detail: 1 });
-  return { lat0: s.lat0, lon0: s.lon0, lane: s.lane, leeway: s.leeway, solid: solid(s) };
+  return { lat0: s.lat0, lon0: s.lon0, lane: s.lane, leeway: s.leeway, solid: solid(s), cars: s.life.ways.filter(x => x.own !== null) };
 }
 // What stands up out of the ground, in cells of 2 m: the corners of every
 // mesh but the ground and the roads, and the trunks. (x, y, z, r) => is something there?
@@ -97,11 +103,12 @@ function part(id, { secs, seed }) {
   const starts = [['like', rnd() * (T - 1500)], ['level', rnd() * (T - 1500)], ['own', rnd() * (T - 1500)], ...(end ? [['own', T - 260]] : [])];
   let mins = 0;
   for (const [how, d0] of starts) {
-    const all = riders(how, seed + k, Math.max(0, d0)), bunch = new Bunch({ keep }), was = new Map();
+    const all = riders(how, seed + k, Math.max(0, d0)), bunch = new Bunch({ keep }), was = new Map(), gone = new Set();
     for (let t = 0; t < secs; t += DT) {
       all.step(t, road);
       const now = all.seen();
-      bunch.step(DT, now.map(r => ({ ...r, me: r.id === 'me' })), d => S.acrossAt(path, route, d));
+      const cars = driving(w?.cars || [], 1000 * seed + t), x = d => (route.loop ? ((d % T) + T) % T : d);
+      bunch.step(DT, now.map(r => ({ ...r, me: r.id === 'me' })), d => makeWay(S.acrossAt(path, route, d), x(d), cars));
       if (t < 5) continue;
       mins += DT / 60;
       const drawn = now.map(r => { const b = bunch.of(r.id, r.d); return { ...r, ...b, off: S.pathAt(path, route, b.d, b.side) }; });
@@ -109,25 +116,48 @@ function part(id, { secs, seed }) {
         const x = Math.abs(a.d - b.d), y = Math.abs(a.off - b.off);
         if (x < BIKE_LEN && y < 0.5) add('through', DT / 60 * 60, a.d, (1 - x / BIKE_LEN) * (1 - y / 0.5), how);
       }
+      for (const c of cars) {
+        const near = drawn.map(r => ({ d: x(r.d), off: r.off }));
+        if (near.some(r => Math.abs(r.d - c.d) < 14) && !aside(c, near, keep)[1] && !gone.has(c.seed)) { gone.add(c.seed); add('car', 1, c.d, 1, how); }
+      }
       for (const r of drawn) {
         const p = place.ride(r.d, r.off), l = was.get(r.id);
         was.set(r.id, { ...p, d: r.d, side: r.side });
         if (Math.abs(r.off - (r.side + path.lane)) > 0.1) add('off', 1, r.d, Math.abs(r.off - r.side - path.lane), how);
         if (!l) continue;
-        const gone = r.d - l.d, aside = Math.abs(r.side - l.side) / DT;
-        if (aside > 0.8) add('aside', 1, r.d, aside, how);
-        if (gone < -1e-6) add('back', 1, r.d, -gone, how);
-        if (gone > 0.02) {
-          const round = place.turn(r.d, 8) !== null, rate = Math.hypot(p.x - l.x, p.y - l.y) / gone, turned = Math.abs(wrap(p.dir - l.dir)) * 57.3 / gone;
-          if ((rate < 0.5 && !round) || rate > 1.5) add('speed', gone / 10, r.d, rate > 1 ? rate : 1 / Math.max(0.01, rate), rate.toFixed(2));
-          if (turned > 35 && !round) add('turn', gone / 10, r.d, turned);
-        }
-        const what = w?.solid(p.x, p.y, p.z);
-        if (what) add('object', gone / 10, r.d, 1, what);
+        const by = r.d - l.d, across = Math.abs(r.side - l.side) / DT;
+        if (across > 0.8) add('aside', 1, r.d, across, how);
+        if (by < -1e-6) add('back', 1, r.d, -by, how);
       }
     }
   }
-  return { id, mins, odd, world: !!w };
+  return { id, mins, odd, world: !!w, road: along(route, place, path, keep, w, add) };
+}
+
+// The road itself, every STEP m of it, on each of the lines they ride: [[what, from, to, the worst of it, on which line], ...].
+const STEP = 0.5;
+function along(route, place, path, keep, w, add) {
+  const found = [];
+  for (const line of LINES) {
+    let was = null;
+    const odd = (what, d, how, say) => {
+      add(what, STEP / LINES.length, d, how, say);
+      const l = found.findLast(f => f[0] === what && f[4] === line);
+      if (l && d - l[2] < 5) { l[2] = d; if (how > l[5]) [l[3], l[5]] = [say, how]; } else found.push([what, d, d, say, line, how]);
+    };
+    for (let d = 1; d < route.total; d += STEP) {
+      const p = place.ride(d, S.pathAt(path, route, d, keep * line)), l = was;
+      was = p;
+      const what = w?.solid(p.x, p.y, p.z);
+      if (what) odd('object', d, 1, what);
+      if (!l) continue;
+      const round = place.turn(d, 8) !== null, rate = Math.hypot(p.x - l.x, p.y - l.y) / STEP, turned = (Math.abs(wrap(p.dir - l.dir)) * 57.3) / STEP, up = (p.z - l.z) / STEP;
+      if ((rate < 0.5 && !round) || rate > 1.5) odd('speed', d, rate > 1 ? rate : 1 / Math.max(0.01, rate), rate.toFixed(2));
+      if (turned > 35 && !round) odd('turn', d, turned, turned.toFixed(0));
+      if (Math.abs(up) > 0.3) odd('step', d, Math.abs(up), `${(100 * up).toFixed(0)}%`);
+    }
+  }
+  return found;
 }
 
 if (!isMainThread) {
@@ -150,6 +180,9 @@ if (!isMainThread) {
     const n = k => (k === 'through' ? r.odd[k].n / r.mins : r.odd[k].n);
     const where = names.filter(k => r.odd[k].n && (k !== 'through' || n(k) > 0.5)).map(k => `${k} ${r.odd[k].at} m${r.odd[k].what ? ` (${r.odd[k].what})` : ''}`);
     console.log([(r.id + (r.world ? '' : ' *')).padEnd(14), ...names.map(k => (r.odd[k].n ? said(n(k), k) : '-').padStart(8))].join(' '), where.join(', '));
+  }
+  if (process.argv.includes('--road')) for (const r of ids.map(id => rows.find(x => x.id === id))) for (const [what, from, to, say, line] of r.road.sort((a, b) => a[1] - b[1])) {
+    console.log(`${r.id.padEnd(14)} ${what.padEnd(7)} ${Math.round(from)}${to - from > 1 ? `-${Math.round(to)}` : ''} m, ${line} m: ${say}`);
   }
   if (rows.some(r => !r.world)) console.log('* no world of it here: on a road of 6 m, with nothing beside it');
 }
