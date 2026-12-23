@@ -211,10 +211,13 @@ const SLATE = hex('#4a4f57');
 const WHITE = hex('#e6e6e1'), STEEL = hex('#8d959b'), DARK = hex('#3b3f44'), WOOD = hex('#7a5a3c'), STONE = hex('#b0aa9e');
 const NAMED = { white: '#ebe8e0', black: '#333333', grey: '#9a9a9a', gray: '#9a9a9a', red: '#9a4a3e', brown: '#7a5a3c', yellow: '#d9c385',
   beige: '#d9ccb0', green: '#5f7f5a', blue: '#5c6f8a', orange: '#c08048' };
+// Those words as the code of a web page, as Overture gives them where a mapper wrote the word: no house is as red as #ff0000.
+const CODED = { '#ffffff': 'white', '#000000': 'black', '#808080': 'grey', '#ff0000': 'red', '#a52a2a': 'brown', '#8b4513': 'brown', '#ffff00': 'yellow', '#f5f5dc': 'beige',
+  '#008000': 'green', '#00ff00': 'green', '#0000ff': 'blue', '#ffa500': 'orange' };
 // A colour as the map gives it, a hex code or one of NAMED's words; else null.
 export const colourOf = s => {
   if (!s) return null;
-  const t = String(s).toLowerCase().trim();
+  const said = String(s).toLowerCase().trim(), t = CODED[said] || said;
   if (/^#[0-9a-f]{6}$/.test(t)) return hex(t);
   return NAMED[t] ? hex(NAMED[t]) : null;
 };

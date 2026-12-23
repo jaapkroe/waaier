@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { FACE_TRIS, FIT, FITS, Fits, Fitter, OPENINGS, STUFFS, TRIS } from '../web/js/engine/fittings.js';
 import { homes, house, part } from '../web/js/engine/house.js';
 import { DRAW, LANDMARKS, pier, piersOf } from '../web/js/engine/landmarks.js';
-import { FRONTS, FRONT_AT, Pen, area, earcut, thing, along } from '../web/js/engine/things.js';
+import { FRONTS, FRONT_AT, Pen, area, colourOf, earcut, thing, along } from '../web/js/engine/things.js';
 import { MATERIALS } from '../web/js/engine/scenery.js';
 import { OWN, REGIONS, country, region } from '../web/js/engine/looks.js';
 import { models } from '../web/js/view/fittings3d.js';
@@ -32,6 +32,13 @@ const readBack = (fits, kinds = FITS) => kinds.flatMap(kind => {
 });
 const WINDOWS = ['window', 'shuttered'];
 const top = mesh => Math.max(...mesh.v.map(v => v[2]));
+
+test('a colour of the map: its code, its word, and a word the map gives as a code is that word', () => {
+  assert.deepEqual(colourOf('#C0362C'), [0xc0, 0x36, 0x2c]);
+  assert.deepEqual(colourOf('#FF0000'), colourOf('red'));
+  assert.ok(colourOf('red')[0] < 180);
+  assert.equal(colourOf('striped'), null);
+});
 
 test('a ring is cut into triangles that fill it, also one with a corner inward', () => {
   // An L: 10 × 10 with a 5 × 5 bite out of a corner.
