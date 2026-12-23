@@ -1,9 +1,12 @@
 // The pictures the 3D world paints itself (docs/world3d.md, "Pictures"), on
 // the GPU of a browser: each has the colour it is to have on the whole, its
 // edges meet, no part of it stands out, the light finds it flat on the whole; a model's takes the place
-// of its own alone; and the sky has the more clouds the more they cover.
+// of its own alone; and the sky has the more clouds the more they cover. And
+// each shader of the 3D world compiles, which a run without the worlds would
+// not find out otherwise.
 // node test/ui/pictures.mjs
 import assert from 'node:assert/strict';
+import { readdirSync } from 'node:fs';
 import { URL as APP, launch, serve } from './lib.mjs';
 
 const stop = await serve();
@@ -119,6 +122,25 @@ try {
   const [none, few, more, full] = got.sky;
   assert.ok(none < 0.02 && few > none + 0.02 && more > few + 0.1 && full > 0.95, `the clouds in the sky: ${got.sky.map(v => v.toFixed(2))}`);
   console.log('ok  the sky has the more clouds the more they cover, none to all of it');
+  const wrong = await page.evaluate(async files => {
+    const gl = new OffscreenCanvas(8, 8).getContext('webgl2'), out = [];
+    let n = 0;
+    for (const file of files) {
+      const { treeFs, ...own } = await import('/js/view/shaders/' + file);
+      for (const of of treeFs ? ['wood', 'leaves', 'bare'] : []) own[`treeFs(${of})_FS`] = treeFs(of);
+      for (const [name, src] of Object.entries(own)) {
+        if (!/_[VF]S$/.test(name)) continue;
+        const s = gl.createShader(name.endsWith('VS') ? gl.VERTEX_SHADER : gl.FRAGMENT_SHADER);
+        gl.shaderSource(s, src);
+        gl.compileShader(s);
+        n++;
+        if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) out.push(`${file} ${name}: ${gl.getShaderInfoLog(s)}`);
+      }
+    }
+    return n > 15 ? out : [`only ${n} shaders found`];
+  }, readdirSync('web/js/view/shaders'));
+  assert.deepEqual(wrong, [], 'the 3D world’s shaders compile');
+  console.log('ok  the shaders of the 3D world compile');
   assert.deepEqual(faults, []);
 } finally {
   await b.close();
