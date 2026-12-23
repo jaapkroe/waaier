@@ -38,6 +38,8 @@ export const LANDMARKS = [
     look: { church: { wall: '#b1a793', of: 'stone', roof: '#5b5a57', roofOf: 'slate', spire: 1, copper: 0 } } } },
   // Monte Sante Marie, all of brick.
   { at: [43.28150, 11.54834], dress: { r: 260, look: { walls: ['#a5694c', '#9a6048', '#ad7354'], front: 'brick', wall: '#a5694c' } } },
+  // The name of the slope of the sundial, in white letters among the vines over the Moselle.
+  { at: [49.947023, 7.040172], ang: -25, draw: 'letters', text: 'WEHLENER SONNENUHR' },
   // The cross on Mount Royal.
   { at: [45.5086, -73.5874], ang: 35, draw: 'cross' },
 ];
@@ -48,12 +50,14 @@ const BENDS = [{ at: [45.09, 6.07], r: 8000, look: 'alpe' }, { at: [46.53, 10.5]
 export const bendsAt = (lat, lon) => BENDS.find(b => Math.hypot(lat - b.at[0], (lon - b.at[1]) * Math.cos((lat * Math.PI) / 180)) * 111195 < b.r) || null;
 
 // Bridges as they are, within r m of a place. ours: how the arch over the river goes on a bridge of our road ('truss': two ribs of lattice;
-// 'rib': one, on splayed legs), of colour c. over: one of the map's over ours, hung from cables between two gates of colour over.
+// 'rib': one, on splayed legs), of colour c. over: one of the map's over ours, hung from cables between two gates of colour over. girder: the steel of a
+// railway's, of that colour.
 // dark: no lamps there. rail: at the edge of its deck bars or tubes one looks through, of that colour; without, what is there is as its region's (world/bridges.js).
 const BRIDGES = [
   { at: [51.8525, 5.8712], r: 700, ours: 'truss', c: '#c9bea6', rail: ['bars', '#d2c8b2'] }, // the Waalbrug
   { at: [51.8566, 5.8395], r: 700, ours: 'rib', c: '#e3e5e2', rail: ['bars', '#b9bdbc'] }, // De Oversteek
   { at: [49.9437, 7.0461], r: 300, over: '#56705a' }, // at Wehlen, over the Moselle
+  { at: [50.38986, 3.42236], r: 150, girder: '#7d4b3a' }, // the mine's, over the Trouée d'Arenberg
   { at: [37.8199, -122.4786], r: 1500, rail: ['bars', '#a14744'] }, // the Golden Gate
   { at: [51.62, 3.69], r: 9000, dark: true, rail: ['tubes', '#e9ebea'] }, // the barrier in the Oosterschelde
 ];
@@ -152,6 +156,13 @@ export function pier({ P, F }, { x, y, l, w, ang, z0, zr, side, next }) {
 // Each: D: {P, F (null far from the route)}, l: {x, y, ang (rad), z0 (the lowest ground round it), rise(x, y): the ground's height there}.
 const place = ({ x, y, ang }) => { const ca = Math.cos(ang), sa = Math.sin(ang); return (u, v, z = 0) => [x + u * ca - v * sa, y + u * sa + v * ca, z]; };
 const PLASTER = made('plaster'), STONE = made('stone'), ROOF = made('roof_tiles');
+
+// Letters of straight strokes: each line x, y, x, y ..., 0..1.
+const STROKES = { W: [[0, 1, 0.25, 0, 0.5, 0.7, 0.75, 0, 1, 1]], E: [[1, 0, 0, 0, 0, 1, 1, 1], [0, 0.5, 0.8, 0.5]], H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 0.5, 1, 0.5]],
+  L: [[0, 1, 0, 0, 0.9, 0]],
+  N: [[0, 0, 0, 1, 1, 0, 1, 1]], R: [[0, 0, 0, 1, 0.8, 1, 1, 0.85, 1, 0.62, 0.8, 0.48, 0, 0.48], [0.45, 0.48, 1, 0]],
+    O: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.8, 1, 1, 0.8, 1, 0.2, 0.8, 0, 0.2, 0]],
+  S: [[1, 0.85, 0.8, 1, 0.2, 1, 0, 0.85, 0, 0.62, 0.2, 0.5, 0.8, 0.5, 1, 0.38, 1, 0.15, 0.8, 0, 0.2, 0, 0, 0.15]], U: [[0, 1, 0, 0.2, 0.2, 0, 0.8, 0, 1, 0.2, 1, 1]] };
 
 export const DRAW = {
   // The Ventoux's: square, on a flared foot, a wider head, and a mast in red and white.
@@ -294,6 +305,16 @@ export const DRAW = {
     tower(-6, 9, 4.6, 17, 7, 4);
     tower(38, -10, 4, 10, 6, 10);
     tower(-41, -8, 3.6, 9, 5.5, 10);
+  },
+  // White letters 3.4 m high, each on the ground where it stands, read from the side the y axis comes from (their back to ang + 90 degrees).
+  letters({ P }, l) {
+    const at = place(l), high = 3.4, wide = 2.3, step = 3.1, c = hex('#eeece2'), n = l.text.length;
+    [...l.text].forEach((ch, i) => {
+      const u = (i - (n - 1) / 2) * step - wide / 2, z = Math.max(l.rise(...at(u, 0).slice(0, 2)), l.rise(...at(u + wide, 0).slice(0, 2))) + 0.5;
+      if (STROKES[ch]) for (const t of [0.15, 0.85]) P.beam(at(u + t * wide, 0.1, z - 1.5), at(u + t * wide, 0.1, z + high * 0.6), 0.07, DARK);
+      for (const line of STROKES[ch] || []) for (let k = 0; k + 3 < line.length; k += 2) P.beam(at(u + line[k] * wide, 0, z + line[k + 1] * high),
+        at(u + line[k + 2] * wide, 0, z + line[k + 3] * high), 0.2, c);
+    });
   },
   // A cross of iron lattice, 31 m high.
   cross({ P }, l) {

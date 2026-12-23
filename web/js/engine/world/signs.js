@@ -81,6 +81,18 @@ export function putSigns(W) {
       for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) h += (built.get(`${Math.floor(p.x / BUCKET) + i},${Math.floor(p.y / BUCKET) + j}`) || []).length;
       return n >= 3 && h >= 8;
     };
+    // Where the first of its houses stand by the road, 60 m or less from one to the next, at most 400 m back from n; the sign just before.
+    const housed = p => {
+      const i0 = Math.floor(p.x / BUCKET), j0 = Math.floor(p.y / BUCKET);
+      for (let i = i0 - 1; i <= i0 + 1; i++) for (let j = j0 - 1; j <= j0 + 1; j++)
+        if ((built.get(`${i},${j}`) || []).some(([x, y]) => Math.hypot(x - p.x, y - p.y) < 32)) return true;
+      return false;
+    };
+    const before = n => {
+      let k = Math.max(0, n);
+      for (let i = k; i >= Math.max(0, n - 160) && i >= k - 24; i -= 4) if (housed(road[i])) k = i;
+      return Math.max(0, k - 12);
+    };
     let out = 400, inRun = 0, last = '', lastD = -1e9;
     for (let n = 0; n < road.length; n += 8) {
       const p = road[n];
@@ -88,7 +100,7 @@ export function putSigns(W) {
       if (!builtUp(p)) { out += 20; inRun = 0; continue; }
       inRun += 20;
       if (out >= 400 && inRun >= 60 && p.d > 150) {
-        const at0 = road[Math.max(0, n - 24)];
+        const at0 = road[before(n - 24)];
         let best = null, bd = 3000;
         for (const t of towns) { const dd = Math.hypot(t[0] - at0.x, t[1] - at0.y); if (dd < bd) { bd = dd; best = t; } }
         if (best && !(best[2] === last && p.d - lastD < 2500)) {

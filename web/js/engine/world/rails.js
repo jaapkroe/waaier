@@ -5,12 +5,12 @@ import { lifted, piers, runOf } from './over.js';
 
 // The railways, their bridges and their banks.
 export function drawRails(W) {
-  const { world, detail, mine, C, near, road, nearRoad, G, blockAt, meshOf, grow, penAt, cut, far2, colour, onGround, offRoad } = W;
+  const { world, detail, mine, C, near, road, nearRoad, G, blockAt, meshOf, grow, penAt, cut, far2, colour, onGround, offRoad, known } = W;
   // Railways: a bed of ballast, two rails, and masts for the wires in the
   // Netherlands. Over a bridge on a deck on piers, at heights straight from
   // end to end; one over our road RAIL_CLEAR m clear of it, and the railway
   // beside it up to that at 1 in RAIL_GRADE, on a bank.
-  const BALLAST = hex('#8f877b'), RAILC = hex('#5a5550'), DECKC = hex('#6b6058'), [DW, DH] = RAIL_DECK;
+  const BALLAST = hex('#8f877b'), RAILC = hex('#5a5550'), [DW, DH] = RAIL_DECK;
   // The bridges first: where one ends raised for ours, the railway on rises to it.
   const rails = (world.rails || []).filter(([, pts]) => pts.length > 1).sort((a, b) => !!b[2] - !!a[2]), raised = new Map();
   const joined = new Set(rails.filter(r => !r[2]).flatMap(([, pts]) => [spot(pts[0]), spot(pts.at(-1))]));
@@ -35,8 +35,21 @@ export function drawRails(W) {
       if (runs[0].length < 2 || !mine(runs[0][0][0], runs[0][0][1])) continue;
       // With the roads: over ours it is a road over a road. Its railings.
       const pen = penAt(...runs[0][0].slice(0, 2), 'road');
-      pen.band(runs[0].map(([x, y, z]) => [x, y, z - DH]), DW, DH, DECKC);
-      for (const e of [-1, 1]) pen.ribbon(offset(runs[0], e * (DW / 2 - 0.05)), 1.1, DECKC);
+      const steel = hex(known(...runs[0][0])?.girder || '#6b6058'), post = steel.map(v => v * 0.85);
+      pen.band(runs[0].map(([x, y, z]) => [x, y, z - DH * 0.7]), DW, DH * 0.7, steel.map(v => v * 0.8));
+      // At each side a girder: a plate with a lip along its top and its foot, ribs on it, and a thin railing.
+      for (const e of [-1, 1]) {
+        const at = (o, dz) => offset(runs[0], e * (DW / 2 + o), dz), posts = [];
+        pen.band(at(0, -DH - 0.1), 0.1, DH + 0.3, steel);
+        for (const dz of [-DH - 0.16, 0.16]) pen.band(at(0, dz), 0.4, 0.07, steel);
+        for (const dz of [0.6, 1.05]) pen.ribbon(at(0, dz), 0.05, post);
+        at(0, 0).forEach((p, i, all) => {
+          const q = all[i + 1], n = q ? Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2) : 1;
+          for (let j = 0; j < n; j++) posts.push(q ? [p, q].reduce((a, b) => a.map((v, m) => v + ((b[m] - v) * j) / n)) : p);
+        });
+        const [A, B] = [runs[0][0], runs[0].at(-1)], turn = Math.atan2(B[1] - A[1], B[0] - A[0]);
+        for (const [x, y, z] of posts) { pen.box(x, y, z - DH - 0.1, 0.07, 0.3, DH + 0.3, turn, steel); pen.box(x, y, z + 0.2, 0.05, 0.05, 0.88, turn, post); }
+      }
       piers(W, up, DW, DH);
       // Where it ends raised with no railway on (the map's ends there), its
       // bank ends: straight on, down at 2 in 3 to the ground, its top of ballast.

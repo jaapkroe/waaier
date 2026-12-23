@@ -30,6 +30,9 @@ export function drawPoints(W) {
     // foot is mapped as a building of its own.
     const tall = kind === 'wind_turbine' || kind === 'water_tower' || kind === 'lighthouse' || ht >= 40;
     if ((!tall && inHouse(x, y, 0.5)) || !mine(x, y)) continue;
+    // Nor on the face of a cut or a wall beside our road, where the map has the ground level.
+    const lies = [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].map(([a, b]) => G.at(x + a, y + b));
+    if (!tall && Math.max(...lies) - Math.min(...lies) > 0.8) continue;
     thing(ctx, kind, x, y, G.at(x, y) - 0.05, ht, more, far2(x, y), facing(x, y));
   }
   // Monuments of the places list, without a building of their own.

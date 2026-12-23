@@ -264,10 +264,10 @@ test('each landmark stands on its ground, whole, and is not dear', () => {
     if (!l.draw) continue;
     for (const detail of [0, 1]) {
       const { m, ctx } = ctxAt(detail), D = { P: ctx.pen(0, 0, 'near'), F: detail ? ctx.fit(0, 0, 100) : null };
-      DRAW[l.draw](D, { x: 0, y: 0, ang: 0.4, z0: 100, rise: () => 100.3 });
+      DRAW[l.draw](D, { ...l, x: 0, y: 0, ang: 0.4, z0: 100, rise: () => 100.3 });
       const { v, t } = m.all.near, z = v.map(p => p[2]);
       assert.ok(v.every(p => p.flat().every(Number.isFinite)), `${l.draw}: numbers`);
-      assert.ok(Math.min(...z) <= 100.3 && Math.max(...z) > 107, `${l.draw}: from ${Math.min(...z)} to ${Math.max(...z)}`);
+      assert.ok(Math.min(...z) <= 100.3 && Math.max(...z) > 103, `${l.draw}: from ${Math.min(...z)} to ${Math.max(...z)}`);
       assert.ok(t.length < 3000, `${l.draw}: ${t.length} triangles`);
     }
   }

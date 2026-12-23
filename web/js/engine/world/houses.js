@@ -297,12 +297,13 @@ export function drawHouses(W) {
     pier({ P: penAt(x, y, 'near', z0), F: off < DET.glass ? fitAt(x, y, z0) : null }, { x, y, l: along ? len : wid, w: along ? wid : len, ang: a, z0,
       zr: z0 + (p.z - z0) * EX, side: (x - p.x) * Math.cos(p.dir) - (y - p.y) * Math.sin(p.dir) > 0 ? 1 : -1, next });
   }
-  for (const { x, y, ang = 0, draw: how, clear } of marks) {
+  for (const { x, y, ang = 0, draw: how, clear, text } of marks) {
     if (!how || !mine(x, y)) continue;
     const spots = [[0, 0], [5, 0], [-5, 0], [0, 5], [0, -5]].map(([a, b]) => G.at(x + a, y + b)), z0 = Math.min(...spots) - 0.3, turn = (ang * Math.PI) / 180;
     if (clear < 20) { const key = `${Math.floor(x / BUCKET)},${Math.floor(y / BUCKET)}`;
       (built.get(key) || built.set(key, []).get(key)).push([x, y, 1, 0, clear * 0.7, clear * 0.7]); }
-    DRAW[how]({ P: penAt(x, y, 'near', z0), F: far2(x, y) < 2 * DET.glass ? fitAt(x, y, z0) : null }, { x, y, ang: turn, z0, rise: (px, py) => z0 + (G.at(px, py) - z0) * EX });
+    DRAW[how]({ P: penAt(x, y, 'near', z0), F: far2(x, y) < 2 * DET.glass ? fitAt(x, y, z0) : null },
+      { x, y, ang: turn, z0, text, rise: (px, py) => z0 + (G.at(px, py) - z0) * EX });
   }
   Object.assign(W, { partsOf, houses });
 }

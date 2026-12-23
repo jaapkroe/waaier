@@ -159,7 +159,8 @@ export function house(ctx, h) {
     sides.forEach((s, i) => {
       if (s.party) return;
       const l = s.w + o, [a, b] = [s.at(-o, o, 0), s.at(l, o, 0)];
-      P.rise(a, b, z0, zp, c, made(R.footOf), 1, 0.6);
+      // A tall one, down a slope, is masonry.
+      P.rise(a, b, z0, zp, c, made(R.footOf || (zp - z0 > 1.8 ? 'stone' : '')), 1, 0.6);
       P.face([[a[0], a[1], zp], [b[0], b[1], zp], s.at(s.w, 0, zp + o), s.at(0, 0, zp + o)], c, [s.n[0], s.n[1], 1], 0);
     });
   }
@@ -591,7 +592,7 @@ const sign = (D, side, s, w, z, c) => { const light = c[0] + c[1] + c[2] > 380, 
 
 // A shop's or café's front: panes the width of the wall over a low wall, its sign over them, an awning; a café's terrace before it.
 function shopFront(D, side, use) {
-  const { F, zf, storey, seed, look, R, ctx } = D, c = pick(use === 'cafe' ? AWNINGS : SHOPS, seed * 1.3), open = hash(seed * 43.3), z = zf, w = side.w,
+  const { F, zf, storey, seed, look, R, ctx } = D, c = pick(use === 'cafe' ? AWNINGS : SHOPS, seed * 1.3), z = zf, w = side.w,
     hi = Math.min(2.6, storey - 0.75);
   if (R.stalls && w > 2.6) {
     // Doors of iron under a roof out over the path, wide open by day or closed.
@@ -610,14 +611,19 @@ function shopFront(D, side, use) {
     }
     steps(D, side, w / 2, w - 0.8, zf);
   } else {
-    put(D, side, w / 2, z, w - 0.5, hi, { what: 'shop', frame: hash(seed) < 0.6 ? DARK : pick(look.frame, seed), leaf: c, band: 0, deep: 0.22 });
-    sign(D, side, w / 2, w - 0.3, z + hi + 0.04, c);
-    if ((use === 'cafe' || open < 0.45) && roomy(D, side, 1.4)) {
-      const a = side.at(w / 2, 0.05, z + hi + 0.02), b = side.at(w / 2, 1.35, z + hi - 0.5), of = use === 'cafe' ? c : pick(AWNINGS, seed * 7);
-      F.plank(a, b, w - 0.5, 0.05, of, hash(seed * 47.3) < 0.5 ? of : CREAM, { of: 'stripes', small: false });
-      F.plank(side.at(0.25, 1.36, z + hi - 0.6), side.at(w - 0.25, 1.36, z + hi - 0.6), 0.02, 0.2, of, undefined, { small: false });
+    // A long one is a few shops side by side.
+    const n = Math.max(1, Math.round(w / 6.5)), one = w / n;
+    for (let k = 0; k < n; k++) {
+      const s = (k + 0.5) * one, own = seed + k * 5.3, paint = k ? pick(use === 'cafe' ? AWNINGS : SHOPS, own * 1.3) : c;
+      if (!put(D, side, s, z, one - 0.5, hi, { what: 'shop', frame: hash(own) < 0.6 ? DARK : pick(look.frame, own), leaf: paint, band: 0, deep: 0.22 })) continue;
+      sign(D, side, s, one - 0.3, z + hi + 0.04, paint);
+      if ((use === 'cafe' || hash(own * 43.3) < 0.45) && roomy(D, side, 1.4)) {
+        const a = side.at(s, 0.05, z + hi + 0.02), b = side.at(s, 1.35, z + hi - 0.5), of = use === 'cafe' ? paint : pick(AWNINGS, own * 7);
+        F.plank(a, b, one - 0.5, 0.05, of, hash(own * 47.3) < 0.5 ? of : CREAM, { of: 'stripes', small: false });
+        F.plank(side.at(s - one / 2 + 0.25, 1.36, z + hi - 0.6), side.at(s + one / 2 - 0.25, 1.36, z + hi - 0.6), 0.02, 0.2, of, undefined, { small: false });
+      }
+      if (D.whole) steps(D, side, s, 1.2, zf);
     }
-    if (D.whole) steps(D, side, w / 2, 1.2, zf);
   }
   // Its upper floors are a home's.
   for (let f = 1, n = Math.max(1, Math.floor((w - 0.5) / R.bay)); f < D.floors; f++) for (let k = 0; k < n; k++) {

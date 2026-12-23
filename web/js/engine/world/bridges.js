@@ -1,6 +1,6 @@
 // Our bridges in the 3D world (scenery.js): their decks, piers, cables and arches.
 import { bridgeAt } from '../landmarks.js';
-import { colourOf } from '../things.js';
+import { colourOf, made } from '../things.js';
 import { sideOf } from './classes.js';
 import { WATER } from './land.js';
 import { EX, JOIN, M, ROAD_STEP } from './levels.js';
@@ -163,6 +163,7 @@ export function drawBridges(W) {
     arch(d0, L, known(at.x, at.y) || {});
   }
   railings();
+  knots();
   for (const { run, wide } of overs.values()) {
     const over = run.length && known(run[0][0], run[0][1])?.over;
     if (over && W.mine(run[0][0], run[0][1])) hangOver(run.filter(([x, y]) => W.near.inside(x, y)), wide / 2 + 0.7, hex(over));
@@ -247,6 +248,50 @@ export function drawBridges(W) {
         F.box(...up(a, 0.2), 0.09, 0.09, 0.92, Math.atan2(b[1] - a[1], b[0] - a[0]), c, c);
       }
     }
+  }
+
+  // Where our road goes over itself (a knot, as at Cals Reis on Mallorca): an arch of rubble over the lower road, as thick as the upper one is wide.
+  function knots() {
+    const cells = new Map(), HIGH = 4.5, done = [];
+    road.forEach((p, n) => {
+      const cx = Math.floor(p.x / 4), cy = Math.floor(p.y / 4), key = `${cx},${cy}`;
+      for (let i = cx - 1; i <= cx + 1; i++) for (let j = cy - 1; j <= cy + 1; j++) for (const m of cells.get(`${i},${j}`) || []) {
+        const q = road[m], [lo, hi] = q.z < p.z ? [q, p] : [p, q];
+        if (n - m < 20 || hi.z - lo.z < HIGH || Math.hypot(p.x - q.x, p.y - q.y) > 1.8 || Math.abs(Math.sin(p.dir - q.dir)) < 0.6
+          || done.some(d => Math.hypot(d.x - p.x, d.y - p.y) < 30)) continue;
+        done.push(lo);
+        if (ours(lo.d)) masonry(lo, hi);
+      }
+      (cells.get(key) || cells.set(key, []).get(key)).push(n);
+    });
+  }
+  function masonry(lo, hi) {
+    const ux = Math.sin(hi.dir), uy = Math.cos(hi.dir), P = penAt(lo.x, lo.y, 'near', lo.z), at = (u, v, h) => [lo.x + ux * u - uy * v, lo.y + uy * u + ux * v, lo.z + h];
+    const a = (lo.q.w / 2 + 0.9) / Math.abs(Math.sin(hi.dir - lo.dir)), H = (hi.z - lo.z) * EX - 0.3, crown = Math.min(H - 1.1, a + 5), foot = Math.max(1.5, crown - a),
+      T = hi.q.w / 2 + 0.8;
+    const E = a + 8, N = 14, of = made('stone'), c = hex(S.stone), pale = c.map(v => v * 1.14),
+      arc = k => { const t = (k / N) * Math.PI; return [-a * Math.cos(t), foot + (crown - foot) * Math.sin(t)]; };
+    for (const s of [-1, 1]) {
+      const face = (pts, col, out = 0) => { const q = pts.map(([u, h]) => at(u, s * (T + out), h)); P.flat(s > 0 ? q.reverse() : q, col, of); };
+      face([[-E, -2], [-a, -2], [-a, H], [-E, H]], c);
+      face([[a, -2], [E, -2], [E, H], [a, H]], c);
+      for (let k = 0; k < N; k++) {
+        const [p, q] = [arc(k), arc(k + 1)], r = 0.75, over = ([u, h]) => { const l = Math.hypot(u / a, (h - foot) / (crown - foot)) || 1;
+          return [u * (1 + r / a / l), h + (r * (h - foot)) / (crown - foot) / l]; };
+        face([p, q, [q[0], H], [p[0], H]], c);
+        // The stones of the arch, a hand proud.
+        face([p, q, over(q), over(p)], k % 2 ? pale : pale.map(v => v * 0.93), 0.09);
+      }
+      // Pilasters beside it, and the parapet on it.
+      for (const u of [-a - 1.1, a + 1.1]) P.box(...at(u, s * T, -2), 0.9, 0.5, H + 2.9, Math.atan2(uy, ux), pale, pale, of);
+      P.box(...at(0, s * (T - 0.12), H - 0.2), 2 * E, 0.42, 1.25, Math.atan2(uy, ux), c, pale, of);
+      P.flat(s > 0 ? [at(E, -T, -2), at(E, T, -2), at(E, T, H), at(E, -T, H)] : [at(-E, T, -2), at(-E, -T, -2), at(-E, -T, H), at(-E, T, H)], c, of);
+      P.flat(s > 0 ? [at(a, T, -2), at(a, -T, -2), at(a, -T, foot), at(a, T, foot)] : [at(-a, -T, -2), at(-a, T, -2), at(-a, T, foot), at(-a, -T, foot)], c.map(v => v * 0.85),
+        of, 0.7);
+    }
+    for (let k = 0; k < N; k++) { const [p, q] = [arc(k), arc(k + 1)]; P.flat([at(p[0], T, p[1]), at(q[0], T, q[1]), at(q[0], -T, q[1]), at(p[0], -T, p[1])].reverse(),
+      c.map(v => v * 0.8), of, 0.6); }
+    P.flat([at(-E, -T, H), at(E, -T, H), at(E, T, H), at(-E, T, H)], c, of);
   }
 
   // One of the map's bridges over ours, hung from two cables over two gates, each at the bank it goes over the water from; deck half `half` m wide.

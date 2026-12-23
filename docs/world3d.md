@@ -206,7 +206,8 @@ height of the first time, and where the route crosses itself at a junction
 - on a bridge (where the road runs high over the land for a while, and over
   water somewhere on the way) a deck on piers, at its edge a railing, or in the hills a parapet; another road
   of the map on the same bridge on the same deck; over a wide river a steel
-  arch, of lattice on the Waalbrug and one rib on De Oversteek (`BRIDGES` in `landmarks.js`); where its deck runs through two or more of the map's towers (tall
+  arch, of lattice on the Waalbrug and one rib on De Oversteek (`BRIDGES` in `landmarks.js`); where
+  it goes over itself (the knot on Mallorca) an arch of rubble; where its deck runs through two or more of the map's towers (tall
   parts of buildings), a suspension bridge: a cable on each side over their
   tops, sagging between them and down to the deck beyond them, with hangers
   to it and no piers under it;
@@ -332,7 +333,7 @@ of its country (`wordsOf`). The smallest are drawn only near (`bits` in
 which the map has a bare outline or nothing, each at its place on the earth (`LANDMARKS`), so
 also beside a road of one's own: the tower on the Ventoux, the Belvédère on the
 Furka, the memorial on the Fuscher Törl, the island church and the castle of Bled, the winding towers of
-Arenberg, the cross on Mount Royal. The map's buildings there make room (`clear`), or look
+Arenberg, the name of the sundial's slope in white letters over the Moselle, the cross on Mount Royal. The map's buildings there make room (`clear`), or look
 as they do in life (`dress`: Monte Sante Marie of brick, the inn on the Ballon
 clad in slate). The piers of the barrier in the Oosterschelde are found by how
 they stand, square ones in the water in a row (`piersOf`): two pillars one looks

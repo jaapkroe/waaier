@@ -449,8 +449,9 @@ export function along(ctx, kind, pts, near) {
     }
     case 'vines': { // a row: leaves on wires between posts, of the season (scenery.js)
       if (!F) return;
-      const c = ctx.vine || VINE;
-      run(0.95, 0.45, 0.95, c, c.map(v => v * 1.18), { of: 'leaves' });
+      // In the sun as light as the leaves are, which lie in their own shade.
+      const c = (ctx.vine || VINE).map(v => v * 1.3);
+      run(0.95, 0.45, 0.95, c, c.map(v => v * 1.15), { of: 'leaves' });
       for (const [x, y, z] of pts) F.box(x, y, z - 0.2, 0.07, 0.07, 1.75, 0, WOOD);
       return;
     }
