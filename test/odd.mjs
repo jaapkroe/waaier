@@ -509,9 +509,10 @@ function roads(s, say) {
   }
 }
 
-// Laws of the land, in rows beside our road: it lies between the height map (moved to our road's height, heights.js's
-// shift) and our road, or the map's other road there, to which it is cut and filled; and beside a level road it does not go up and
-// down as that map does not, in flat country never, but where such a road goes through it (those have the laws dips and leans).
+// Laws of the land, in rows beside our road: it lies between the height map (moved to our road's height round about, or so that it
+// goes through our road right here: heights.js moves it so by turns) and our road, or the map's other road there, to which it is
+// cut and filled; and beside a level road it does not go up and down as that map does not, in flat country never, but where such a
+// road goes through it (those have the laws dips and leans).
 function ground(s, say) {
   // In the mountains the map's cells of 10 m and our move of them are some metres off.
   const { W } = s, { road, land, F, near: grid, deck, onRoad, hill, bankAt } = W, most = hill ? 4 : 1.2, off = [], waves = [], OUTS = [-55, -45, -35, -25, -18, 18, 25, 35, 45, 55];
@@ -540,11 +541,11 @@ function ground(s, say) {
     const row = [];
     for (let n = 0; n < road.length; n += 2) {
       const p = road[n], x = p.x + p.ca * o, y = p.y - p.sa * o, hit = W.nearRoad(x, y, 80), z = onRoad[n] || hit.d < Math.abs(o) - 6 || !grid.inside(x, y) || shore(x, y) ? -Infinity : s.land(x, y);
-      row.push(z === -Infinity ? null : { x, y, z, map: grid.at(x, y) + moved[n - (n % 8)], road: p.z, bank: bankAt?.(x, y) || 0, wet: wet(x, y), side: side(x, y), n });
+      row.push(z === -Infinity ? null : { x, y, z, map: grid.at(x, y) + moved[n - (n % 8)], through: deck[n] ? null : grid.at(x, y) + p.z - grid.at(p.x, p.y), road: p.z, bank: bankAt?.(x, y) || 0, wet: wet(x, y), side: side(x, y), n });
     }
     row.forEach((q, i) => {
       if (!q) return;
-      const lo = Math.min(q.map, deck[q.n] ? Infinity : q.road, q.side ?? Infinity), hi = Math.max(q.map, deck[q.n] ? -Infinity : q.road, q.side ?? -Infinity) + q.bank, by = q.z > hi ? q.z - hi : q.z < lo ? q.z - lo : 0;
+      const ends = [q.map, q.through, deck[q.n] ? null : q.road, q.side].filter(z => z !== null), lo = Math.min(...ends), hi = Math.max(...ends) + q.bank, by = q.z > hi ? q.z - hi : q.z < lo ? q.z - lo : 0;
       if (Math.abs(by) > most) off.push({ ...q, size: Math.abs(by) * 6, what: `${Math.abs(by).toFixed(1)} m ${by > 0 ? 'over' : 'under'} both the height map and our road` });
       if (q.wet || q.side !== null) return;
       const K = 8, w = q.z - mean(row, i, K, v => v.z), r = q.road - mean(row, i, K, v => v.road), m = q.map - mean(row, i, K, v => v.map);

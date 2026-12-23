@@ -179,11 +179,12 @@ comes up to it, as on a ramp or a dike, its road lies on the land.
 
 ### The ground
 
-The height map and the route's own heights never quite agree. So near the road
-the land is moved to the road, and further off it is its own again. Between two
-legs of a hairpin it stays below the lower one, and under a bridge clear of the
-deck. Where a route begins or ends the land goes on from the road, and the map's
-road with it.
+The height map and the route's own heights never quite agree. So the land is
+moved to the road's height, over a wide stretch and then in each bend, and
+further off it is its own again (`heights.js`): one looks out over the valley,
+not at a wall of land that is not there. Between two legs of a hairpin it stays
+below the lower one, and under a bridge clear of the deck. Where a route begins
+or ends the land goes on from the road, and the map's road with it.
 
 Water lies level, each lake, pond or river at its own height: a pond in a park does
 not go down to the river beside it, and a brook falls as its valley does

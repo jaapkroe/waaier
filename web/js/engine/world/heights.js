@@ -121,49 +121,46 @@ export function shapeLand(W) {
       }
     }
   }
+  // Where a road of the map's goes over ours: our sample there, and its line.
+  const over = (W.world.roads || []).filter(r => r[3] === 1).map(r => [crossingOf(W, r[2]), r[2]]).filter(([n]) => n >= 0);
+  // Not from a bridge, nor from its ramps (within 150 m), nor from where
+  // ours goes down under another: their height is not the land's.
+  const counts = new Uint8Array(road.length).fill(1), not = n => counts.fill(0, Math.max(0, n - 60), n + 61);
+  for (let n = 0; n < road.length; n++) if (deck[n] === 1) not(n);
+  for (const [n] of over) not(n);
   // The height map and the route's own heights can differ by tens of
   // metres over a stretch (a map of 10 m to 30 m on a steep face; a route's
   // heights from elsewhere): the land round the road is moved to the road's
-  // height, smoothly, and less and less up to 300 m from it. On a grid of
-  // 50 m of the frame (so the same in every piece of a world), from the
-  // difference every 25 m of road, each weighed by how near.
-  // Where a road of the map's goes over ours: our sample there, and its line.
-  const over = (W.world.roads || []).filter(r => r[3] === 1).map(r => [crossingOf(W, r[2]), r[2]]).filter(([n]) => n >= 0);
-  const [shift, near300] = (() => {
-    const C = 50, sx = Math.floor(near.x0 / C) * C, sy = Math.ceil(near.y1 / C) * C;
-    const cw = Math.ceil((near.x0 + near.w * near.cell - sx) / C) + 1, ch = Math.ceil((sy - near.y1 + near.h * near.cell) / C) + 1;
-    const B = 300, bins = new Map();
-    // Not from a bridge, nor from its ramps (within 150 m), nor from where
-    // ours goes down under another: their height is not the land's.
-    const own = new Uint8Array(road.length).fill(1), not = n => own.fill(0, Math.max(0, n - 60), n + 61);
-    for (let n = 0; n < road.length; n++) if (deck[n] === 1) not(n);
-    for (const [n] of over) not(n);
-    for (const p of road.filter((_, n) => n % 10 === 0 && own[n])) {
-      const key = cellKey(Math.floor(p.x / B), Math.floor(p.y / B));
-      (bins.get(key) || bins.set(key, []).get(key)).push([p.x, p.y, p.z - near.at(p.x, p.y)]);
-    }
-    const out = new Float32Array(cw * ch), close = new Float32Array(cw * ch);
-    for (let j = 0; j < ch; j++) for (let i = 0; i < cw; i++) {
-      const x = sx + i * C, y = sy - j * C, bx = Math.floor(x / B), by = Math.floor(y / B);
-      let sw = 0, so = 0, dmin = Infinity;
-      for (let a = bx - 1; a <= bx + 1; a++) for (let b = by - 1; b <= by + 1; b++) for (const [px, py, o] of bins.get(cellKey(a, b)) || []) {
-        const q = (px - x) ** 2 + (py - y) ** 2;
-        if (q > 90000) continue;
-        const w = Math.exp(-q / 12800);
-        sw += w; so += w * o;
-        if (q < dmin) dmin = q;
+  // height, smoothly: over a wide stretch first (near300: how much so, 1 to 0 at 300 m from it), and then what that leaves in a
+  // bend or at a corner of the slope. Else the road lies in a trench of it, or on a dike, on both its sides. Water moves only with the first.
+  // [m of the grid, of the frame so that it is the same in every piece of a world; m that a sample of the road weighs over;
+  // m from the road to where it goes in full; to where not at all].
+  const WIDE = [50, 80, 100, 300], FINE = [20, 20, 30, 130];
+  const moving = ([C, wide, all, none], lies) => {
+    const x0 = Math.floor(near.x0 / C) * C, y1 = Math.ceil(near.y1 / C) * C;
+    const w = Math.ceil((near.x0 + near.w * near.cell - x0) / C) + 1, h = Math.ceil((y1 - near.y1 + near.h * near.cell) / C) + 1;
+    const by = new Float32Array(w * h), weight = new Float32Array(w * h), least = new Float32Array(w * h).fill(Infinity);
+    // From the difference every 10 m of road, each weighed by how near.
+    for (const p of road.filter((_, n) => n % 4 === 0 && counts[n])) {
+      const rest = p.z - lies(p.x, p.y);
+      for (let j = Math.max(0, Math.ceil((y1 - p.y - none) / C)); j <= Math.min(h - 1, (y1 - p.y + none) / C); j++) {
+        for (let i = Math.max(0, Math.ceil((p.x - none - x0) / C)); i <= Math.min(w - 1, (p.x + none - x0) / C); i++) {
+          const q = (x0 + i * C - p.x) ** 2 + (y1 - j * C - p.y) ** 2, k = j * w + i, v = Math.exp(-q / (2 * wide * wide));
+          weight[k] += v; by[k] += v * rest;
+          if (q < least[k]) least[k] = q;
+        }
       }
-      close[j * cw + i] = sw > 0 ? smooth(300, 100, Math.sqrt(dmin)) : 0;
-      out[j * cw + i] = sw > 0 ? (so / sw) * close[j * cw + i] : 0;
     }
-    const g = { x0: sx - C / 2, y1: sy + C / 2, cell: C, w: cw, h: ch };
-    return [new Grid(g, out), new Grid(g, close)];
-  })();
+    const g = { x0: x0 - C / 2, y1: y1 + C / 2, cell: C, w, h }, close = least.map((q, k) => (weight[k] > 0 ? smooth(none, all, Math.sqrt(q)) : 0));
+    return [new Grid(g, by.map((v, k) => (close[k] ? (v / weight[k]) * close[k] : 0))), new Grid(g, close)];
+  };
+  const [first, near300] = moving(WIDE, (x, y) => near.at(x, y)), [rest] = moving(FINE, (x, y) => near.at(x, y) + first.at(x, y));
+  const shift = (x, y) => first.at(x, y) + rest.at(x, y);
   // Beyond an end of our road the land goes on from its height, and is its own again R m on, so that the map's road that goes
   // on there does so without a step: of a cell there, how high.
   const last = road.length - 1, beyond = (k, x, y, dem, z) => {
     const n = from[k] === 0 ? 0 : from[k] === Math.fround(road[last].d) ? last : -1, on = n < 0 ? 0 : past(n, x, y) / Math.max(1, dist[k]), p = road[n];
-    return on < 0.2 ? z : z + (dem + (p.z - near.at(p.x, p.y) - shift.at(p.x, p.y)) * smooth(R, 5, dist[k]) - z) * smooth(0.2, 0.8, on);
+    return on < 0.2 ? z : z + (dem + (p.z - near.at(p.x, p.y) - shift(p.x, p.y)) * smooth(R, 5, dist[k]) - z) * smooth(0.2, 0.8, on);
   };
   // Where ours goes down there, the water beside it lies lower than ours is just there, and at its own height again 60 m aside and 150 m
   // off: how much lower than z.
@@ -172,7 +169,10 @@ export function shapeLand(W) {
     return n < 0 ? 0 : Math.max(0, z + 0.6 - road[n].z) * by * smooth(60, 40, d);
   };
   const land = new Float32Array(N), ground = new Float32Array(N);
-  for (let k = 0; k < N; k++) land[k] = (isWet[k] ? flat[k] : near.data[k]) + shift.at(near.x(k % near.w), near.y(Math.floor(k / near.w)));
+  for (let k = 0; k < N; k++) {
+    const x = near.x(k % near.w), y = near.y(Math.floor(k / near.w));
+    land[k] = isWet[k] ? flat[k] + first.at(x, y) : near.data[k] + shift(x, y);
+  }
   // A lake stays level: moved as a whole, as its part nearest our road is; but not where the land round it moves by APART m more in one place
   // than in another (a route whose heights are not the map's).
   const APART = 8;
@@ -241,7 +241,7 @@ export function shapeLand(W) {
   // as up the bank of a cutting; one narrower than the samples a little under its land, as that was before any road was laid in it.
   const own = new Ground(near, land), waterAt = (x, y) => {
     if (!wet(cls.nearest(x, y)) || !near.inside(x, y)) return null;
-    const z = levelBy(x, y) ?? near.at(x, y) + shift.at(x, y) - 0.4;
+    const z = levelBy(x, y) ?? near.at(x, y) + shift(x, y) - 0.4;
     return G.at(x, y) < z - 0.3 ? null : z;
   };
   Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, levelBy, lineBy, lift, uneven, offOurs, blendTo, spare, upAt });

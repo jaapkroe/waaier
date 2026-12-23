@@ -101,6 +101,16 @@ test('where the land rises beside a hill road there is a face, where it falls a 
   assert.ok(high.length > 400 && Math.max(...high) < 0.75, `a rail of ${high.length} corners, ${Math.max(...high)} m high`);
 });
 
+test("where the route's heights are not the map's the land comes along with the road: one still looks out to the valley", () => {
+  // A slope of 45 %, up to the left; between 250 and 350 m the route has our road up to 12 m lower, and further on as much higher than the map.
+  const z = (x, y) => 800 - 0.45 * x + y * 0.05, wave = y => (y > 200 && y < 440 ? Math.sin(((y - 200) / 120) * Math.PI) : 0);
+  const { s } = world({ z, runs: (x, y) => z(x, y) - 12 * wave(y) });
+  for (let y = 100; y <= 540; y += 20) for (const [x, way] of [[10, -1], [16, -1], [24, -1], [40, -1], [-16, 1], [-24, 1], [-40, 1]]) {
+    const up = top(s, x, y)[0] - (z(0, y) - 12 * wave(y));
+    assert.ok(way * up > 0.5 && Math.abs(up) < 0.45 * Math.abs(x) + 6, `${up} m at ${x}, ${y}`);
+  }
+});
+
 test('in a town the road has a kerb and a pavement; land built up with no house on it is no town', () => {
   const houses = Array.from({ length: 30 }, (_, i) => [i % 2 ? 14 : -14, 20 + i * 20, 9, 8, 0, 6]), town = world({ z: () => 50, land: 7, style: 'nl', country: 'NL', houses, k: 'residential' });
   let kerbs = 0;
