@@ -8,7 +8,7 @@
 //
 // others: [{id, d, v, power}] at this moment: where, how fast and its watts
 // (0: not pedalling).
-import { BIKE_KG, BIKE_LEN, CRR, EVEN, HOLD, RHO, cda, saving, step } from './physics.js';
+import { BIKE_KG, BIKE_LEN, CRR, EVEN, HOLD, RHO, cda, saving, speedAt, step } from './physics.js';
 
 const IDLE = 3;           // s: who has not pedalled for this long is out of the band
 
@@ -46,18 +46,24 @@ export function band(riders) {
 // GAP m behind it: no faster than that wheel and what is left to there in S s
 // (BACK m at most to go back; and half its speed at the least, so that nobody
 // stands still for it on a steep climb). It only brakes, by A m/s² at most, and
-// pulls nobody on.
-export const FULL = { N: 4, GAP: 0.3, S: 0.8, BACK: 0.4, A: 2.5 };
+// pulls nobody on. It is for who is about as fast as they are: the more one's
+// watts, alone in the wind, take one past them, the less it holds, and from
+// FASTER on (a share of the fastest of them) not at all: they make room (bunch.js).
+export const FULL = { N: 4, GAP: 0.3, S: 0.8, BACK: 0.4, A: 2.5, FASTER: 0.05 };
 
-// How fast me may go for want of room, m/s, among others [{d, v}]: only those
-// ahead of me count, so of a row too full the last one gives way. Side by side
-// at a wheel ride who overlap it from behind: all of those overlap each other.
-export function mostSpeed(me, others) {
+// How fast me may go for want of room, m/s, among others [{d, v}], when my
+// watts hold `alone` m/s without them: only those ahead of me count, so of a
+// row too full the last one gives way. Side by side at a wheel ride who
+// overlap it from behind: all of those overlap each other.
+export function mostSpeed(me, others, alone = 0) {
   const ahead = others.filter(o => o.d > me.d);
   let most = Infinity;
   for (const w of ahead) {
-    const n = ahead.filter(o => o.d <= w.d && w.d - o.d < BIKE_LEN).length;
-    if (n >= FULL.N) most = Math.min(most, Math.max(w.v / 2, w.v + (Math.max(-FULL.BACK, w.d - BIKE_LEN - me.d) - FULL.GAP) / FULL.S));
+    const row = ahead.filter(o => o.d <= w.d && w.d - o.d < BIKE_LEN);
+    if (row.length < FULL.N) continue;
+    const held = Math.max(w.v / 2, w.v + (Math.max(-FULL.BACK, w.d - BIKE_LEN - me.d) - FULL.GAP) / FULL.S);
+    const past = Math.max(0, (alone / Math.max(...row.map(o => o.v)) - 1) / FULL.FASTER);
+    if (past < 1) most = Math.min(most, held + (alone - held) * past);
   }
   return most;
 }
@@ -83,9 +89,12 @@ export class Ride {
   watts(p) { return this.even ? (p / this.ftp) * EVEN.ftp : p * this.eta; }
   // ... and back: the watts that move the physics' rider as w.
   real(w) { return this.even ? (w / EVEN.ftp) * this.ftp : w / this.eta; }
-  // My watts in the wind: what I ride and what my shelter saves me; not what
-  // those behind me save me in front, as whoever comes past gets that too.
-  get wind() { return this.watts(this.power) + this.S * 0.5 * RHO * cda(this.body) * this.v ** 3; }
+  // My watts in the wind: what I ride and what my shelter saves me (spare); not
+  // what those behind me save me in front, as whoever comes past gets that too.
+  // And the share of them that it saves (saved).
+  get spare() { return this.S * 0.5 * RHO * cda(this.body) * this.v ** 3; }
+  get wind() { return this.watts(this.power) + this.spare; }
+  get saved() { return this.spare / (this.wind || 1); }
 
   // grade and crr: the slope and the rolling resistance where I am.
   step(dt, { power, grade, crr = CRR, others = [] }) {
@@ -98,7 +107,8 @@ export class Ride {
     this.cf = cf;
     this.band = this.together ? this.#band(seen, power) : 0;
     const v = step(this.v, this.watts(this.power), grade, kg, this.cf, dt, crr, this.band);
-    this.v = Math.min(v, Math.max(mostSpeed(this, seen), this.v - FULL.A * dt));
+    const most = mostSpeed(this, seen, speedAt(this.watts(this.power), grade, kg, 1, crr));
+    this.v = Math.min(v, Math.max(most, this.v - FULL.A * dt));
     this.d += this.v * dt;
     this.passing = seen.some(o => o.d > this.d && o.d - BIKE_LEN < this.d && this.v > o.v);
     return this;

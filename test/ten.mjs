@@ -54,7 +54,7 @@ function riders(how, seed, d) {
   const co = new Company(Object.keys(RIDERS).slice(0, 9), { ftp, kg, even: false, wkg: how === 'like' ? 0 : 2.6, random: seeded(seed) });
   for (const b of co.bots) b.ride.d += d;
   return { seen: () => [{ id: 'me', d: me.d, v: me.v }, ...co.seen()], step(t, road) {
-    if (t >= next) { next++; mine = 0.7 * ftp + (rnd() - 0.5) * 12; like = likeYou(like, mine / ftp, me.cf); }
+    if (t >= next) { next++; mine = 0.7 * ftp + (rnd() - 0.5) * 12; like = likeYou(like, mine / ftp, me.saved); }
     const others = co.seen();
     co.step(DT, { effort: companyEffort(like), road, me: { id: 'me', d: me.d, v: me.v, power: mine, wind: me.wind, ftp } });
     me.step(DT, { power: mine, ...road(me.d), others });

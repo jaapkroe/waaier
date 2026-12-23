@@ -84,14 +84,16 @@ What that comes to, behind one rider on 213 W at 35 km/h:
 | 300 | past in 9 s |
 
 **No room, no pass.** Where four already ride side by side at the wheel ahead,
-there is no room for a fifth. Your speed is then at most
+there is no room for a fifth who is about as fast. Your speed is then at most
 
     v_wheel + (c − 0.3 m) / 0.8 s
 
 so you wait right behind until one of the four moves on or drops back
-(`mostSpeed` in `ride.js`). This is a light brake, never a pull, and the numbers
-are ours. It is the same on every phone, whatever the width of the road, so that
-all phones agree.
+(`mostSpeed` in `ride.js`). It holds less the more your own watts take you past
+them, and from 5% faster than the fastest of the four not at all: then they make
+room for you. This is a light brake, never a pull, and the numbers are ours. It
+is the same on every phone, whatever the width of the road, so that all phones
+agree.
 
 **Across the road** each rider has a line of its own, and leaves it only to go
 round someone (`bunch.js`). They move out in time, make room for each other and
@@ -137,11 +139,15 @@ FTP and your weight, each on the slope where it is (`company.js`). Each has an
 
 - in a workout, the step as it is written;
 - on the road, your own watts over the last minute you rode in the wind. Sitting
-  on their wheel does not count, so it makes them neither slower nor faster;
+  on a wheel that saves you more than a tenth does not count, so it makes them
+  neither slower nor faster. Up a climb it saves next to nothing, so there every
+  second counts;
 - or a level you set, in W/kg or watts. Then they do not wait for you.
 
 Like you, they ease off when you fall behind and work a little harder when they
-do. At a level of their own they do neither. A mood that changes now and then,
+do; behind you up a wall they do not crawl on after an easy minute of yours, but
+keep to 5.8 km/h while their strength holds it. At a level of their own they do
+neither. A mood that changes now and then,
 up to 2.5%, keeps them from riding like clockwork.
 
 They sit on a wheel while their aim holds it. They come past when the one ahead

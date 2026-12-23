@@ -48,7 +48,7 @@ const MARGIN = 0.06; // it comes past one that rides, in the wind, this much und
 const DIG = 1.2;     // it closes a gap to a wheel it can hold on up to this much of its aim
 const W0 = 0.4;      // /s: how fast it settles on a wheel
 const EASE = 0.8;    // ... easing to no less than this much of what the wheel needs
-const WALK = 1.6;    // m/s: waiting or easing it goes no slower than this up a climb, while its aim holds it: slower, nobody stays upright
+const WALK = 1.6;    // m/s: up a climb it goes no slower than this while its aim holds it, and behind me while its strength does: slower, nobody stays upright
 const RAMP = 0.4;   // of FTP a second: its legs push no sooner harder or softer than this
 // A race (docs/physics.md, "The company"). What legs have over their own
 // strength (W′): LEGS s of it, by the rider's PUNCH more or less; under KEEP
@@ -56,8 +56,9 @@ const RAMP = 0.4;   // of FTP a second: its legs push no sooner harder or softer
 // hold a wheel that goes too hard for its aim it gives up to HARD times its
 // strength; to the line, from about SPRINT s before it, KICK times it more.
 const LEGS = 80, PUNCH = 0.25, KEEP = 1 / 3, HARD = 1.75, SPRINT = 14, KICK = 1.5;
-// "Like you" counts the seconds I ride with this much of the wind or more.
-export const LIKE_CF = 0.9;
+// "Like you" counts the seconds in which a wheel ahead saves me no more than
+// this much of my watts in the wind (Ride.saved).
+export const LIKE_SAVED = 0.1;
 
 // What the company rides at, of FTP: in a workout its step as written (at),
 // not the level, which is mine to change; on the open road my effort over
@@ -73,12 +74,13 @@ export function companyEffort({ at, avg, secs }) {
 export const lastMinute = (avg, effort, n) => (avg == null || n <= 1 ? effort : avg + (effort - avg) / Math.min(60, n));
 
 // "Like you" one second on (docs/physics.md, "The company"): {avg, secs} as
-// companyEffort takes them, with this second's effort, of FTP, and my share of
-// the wind (cf). Only a second in the wind counts, so that sitting in their
-// wheel neither slows nor speeds them; and none before I first pedal, so that
-// waiting at the start is not one.
-export function likeYou({ avg, secs }, effort, cf) {
-  if (cf >= LIKE_CF && (effort || avg != null)) return { avg: lastMinute(avg, effort, secs + 1), secs: secs + 1 };
+// companyEffort takes them, with this second's effort, of FTP, and what a
+// wheel saves me (saved). Only a second in the wind counts, so that sitting in
+// their wheel neither slows nor speeds them, and every one up a climb, where a
+// wheel saves next to nothing; and none before I first pedal, so that waiting
+// at the start is not one.
+export function likeYou({ avg, secs }, effort, saved) {
+  if (saved <= LIKE_SAVED && (effort || avg != null)) return { avg: lastMinute(avg, effort, secs + 1), secs: secs + 1 };
   return { avg, secs };
 }
 
@@ -136,7 +138,7 @@ export class Company {
       const others = [me, ...seen.filter(o => o.id !== b.id)];
       const here = road(b.ride.d);
       const r = b.ride;
-      const least = Math.min(r.watts(r.ftp * full), powerAt(WALK, here.grade, r.body, 1, here.crr));
+      const least = Math.min(r.watts(r.ftp * (ahead < 0 ? Math.max(full, this.able) : full)), powerAt(WALK, here.grade, r.body, 1, here.crr));
       const push = r.real(Math.max(least, this.#watts(b, r.watts(r.ftp * mine), others, here)));
       b.watts = clamp(push, b.watts - RAMP * r.ftp * dt, b.watts + RAMP * r.ftp * dt);
       if (this.line) this.#tire(b, dt);

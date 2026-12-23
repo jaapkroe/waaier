@@ -119,13 +119,26 @@ test('two with no room between them for who comes up there make room', () => {
   }
 });
 
+// Four side by side as the physics leaves them, and I come past at twice to
+// three times their speed (ride.js, FULL): they make room, on 3 m of road.
+test('four side by side make room for who comes past clearly faster: none in another', () => {
+  for (const [v, mine] of [[0.75, 2.1], [3.6, 4.5], [9.4, 10.4]]) {
+    let secs = 0;
+    ride([...['a', 'b', 'c', 'd'].map((id, i) => ({ id, d: 100 + 0.1 * i, v })), { id: 'me', d: 94, v: mine, me: true }], 30, { room: road(-1.5, 1.5, 0), each: (t, p) => {
+      const all = Object.values(p);
+      if (t > 1) for (const [i, a] of all.entries()) for (const q of all.slice(i + 1)) if (through(a, q)) secs += 0.05;
+    } });
+    assert.ok(secs < 0.5, `${(3.6 * mine).toFixed(0)} km/h past four at ${(3.6 * v).toFixed(0)}: ${secs.toFixed(1)} s in each other`);
+  }
+});
+
 test('the company of nine on the road, a minute and a half: nobody through another for long, nobody jumps', () => {
   for (const [seed, wkg, grade] of [[7, 0, 0], [8, 2.6, 0], [9, 0, 0.07]]) {
     const ftp = 265, noise = seeded(seed + 101), me = new Ride({ ftp, kg: 72, d: 7.7 }), co = new Company(Object.keys(RIDERS).slice(0, 9), { ftp, kg: 72, even: false, wkg, random: seeded(seed) });
     const bunch = new Bunch(), dt = 0.05, was = new Map();
     let like = { avg: null, secs: 0 }, power = 0, through1 = 0, jump = 0, hid = 0, n = 0;
     for (let k = 0; k * dt < 90; k++) {
-      if (k % 20 === 0) { power = 0.7 * ftp + (noise() - 0.5) * 12; like = likeYou(like, power / ftp, me.cf); }
+      if (k % 20 === 0) { power = 0.7 * ftp + (noise() - 0.5) * 12; like = likeYou(like, power / ftp, me.saved); }
       const others = co.seen();
       co.step(dt, { effort: companyEffort(like), grade, me: { id: 'me', d: me.d, v: me.v, power, wind: me.wind, ftp } });
       me.step(dt, { power, grade, others });

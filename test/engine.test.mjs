@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BIKE_KG, BIKE_LEN, CRR, DRIVE, EVEN, ROLLING, cda, crrOf, powerAt, saving, shelter, speedAt, step } from '../web/js/engine/physics.js';
-import { Company, LIKE_CF, MOST, RIDERS, companyEffort, lastMinute, likeYou, pickRiders } from '../web/js/engine/company.js';
+import { Company, LIKE_SAVED, MOST, RIDERS, companyEffort, lastMinute, likeYou, pickRiders } from '../web/js/engine/company.js';
 import { BAND, FULL, Ride, band, mostSpeed } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
 import * as R from '../web/js/engine/route.js';
@@ -213,19 +213,19 @@ test('coming up faster, one goes past without slowing down', () => {
 });
 
 // No room, no pass: a row of `n` side by side at 32 km/h, each a little further
-// on, and one from 20 m behind at 45 km/h, on the watts for that.
-function upTo(n, secs = 40) {
-  const v = 32 / 3.6, legs = 45 / 3.6, row = Array.from({ length: n }, (_, i) => rolling(100 + 0.1 * i, v, powerAt(v, 0, 75))), me = rolling(80, legs, powerAt(legs, 0, 75));
-  let hardest = 0, was = legs;
-  race([...row, me], secs, id => powerAt(id < n ? v : legs, 0, 75), { act: () => { hardest = Math.max(hardest, (was - me.v) / 0.1); was = me.v; } });
+// on, and one from 8 m behind at 40 km/h, on the watts for `legs` km/h.
+function upTo(n, { legs = 32.5, secs = 40 } = {}) {
+  const v = 32 / 3.6, watts = powerAt(legs / 3.6, 0, 75), row = Array.from({ length: n }, (_, i) => rolling(100 + 0.1 * i, v, powerAt(v, 0, 75))), me = rolling(90, 40 / 3.6, watts);
+  let hardest = 0, was = me.v;
+  race([...row, me], secs, id => (id < n ? powerAt(v, 0, 75) : watts), { act: () => { hardest = Math.max(hardest, (was - me.v) / 0.1); was = me.v; } });
   return { row, me, v, hardest };
 }
 
-test('where four ride side by side one more waits behind them: braked lightly, and pulled by nothing', () => {
+test('where four ride side by side one more, about as fast, waits behind them: braked lightly, and pulled by nothing', () => {
   const three = upTo(3);
-  assert.ok(three.me.d > three.row[2].d + 50, 'three leave room: past');
+  assert.ok(three.me.d > three.row[2].d, 'three leave room: past');
   const four = upTo(4), c = four.row[3].d - BIKE_LEN - four.me.d;
-  near(c, FULL.GAP, 0.05, 'four do not: this far behind the wheel of the first of them');
+  near(c, FULL.GAP, 0.1, 'four do not: this far behind the wheel of the first of them');
   near(four.me.v, four.v, 0.05, 'as fast as they go');
   assert.ok(four.hardest > 1 && four.hardest <= FULL.A + 1e-9, `braked by ${four.hardest.toFixed(2)} m/s²`);
   four.row.forEach(r => near(r.v, four.v, 0.1, 'and they ride on as they did'));
@@ -248,6 +248,25 @@ test('where four ride side by side one more waits behind them: braked lightly, a
   line.forEach(me => assert.equal(mostSpeed(me, line), Infinity));
   // Up a wall at 3 km/h the last of five gives way, but does not stand still.
   assert.ok(mostSpeed({ d: 0, v: 0.9 }, [0.1, 0.2, 0.3, 0.4].map(d => ({ d, v: 0.8 }))) === 0.4);
+  // The faster my own watts, the less it holds, without a leap; from FASTER on nothing.
+  const at = x => mostSpeed({ d: 0, v: 9 }, [0.1, 0.2, 0.3, 0.4].map(d => ({ d, v: 9 })), 9 * (1 + x * FULL.FASTER)), steps = Array.from({ length: 11 }, (_, i) => at(i / 10));
+  assert.ok(steps.slice(0, 10).every((v, i) => v < steps[i + 1]) && steps[9] > 9 && steps[10] === Infinity, steps.map(v => v.toFixed(2)).join(' '));
+});
+
+test('who is clearly faster is past four side by side within seconds, and not held behind them', () => {
+  // 260 W up 15% behind four at 90 W (2.6 km/h), and up 6% and on the flat behind four at 200 W.
+  for (const [grade, them, mine, within] of [[0.15, 90, 260, 5], [0.06, 200, 260, 7], [0, 200, 260, 8]]) {
+    const v = speedAt(them, grade, 75), row = Array.from({ length: 4 }, (_, i) => rolling(100 + 0.1 * i, v, them)), me = rolling(94, v, mine), alone = rolling(0, v, mine);
+    let up = null, past = null, held = 1;
+    race([...row, me], 40, id => (id < 4 ? them : mine), { grade, act: t => {
+      alone.step(0.1, { power: mine, grade });
+      if (up === null && me.d > row[0].d - BIKE_LEN - 0.5) up = t;
+      if (up !== null && past === null) held = Math.min(held, me.v / alone.v);
+      if (past === null && me.d - BIKE_LEN > Math.max(...row.map(r => r.d))) past = t;
+    } });
+    assert.ok(past !== null && past - up < within, `${100 * grade}%, ${mine} W behind four at ${them} W: past in ${(past - up).toFixed(1)} s`);
+    assert.ok(held > 0.95, `never under ${(100 * held).toFixed(0)}% of the speed I have alone`);
+  }
 });
 
 test('twelve on the same watts ride in one bunch, four side by side, and a fifth gives way', () => {
@@ -432,9 +451,31 @@ test('the company rides the workout as written, or my last minute', () => {
   near(avg, 0.5, 0.01, 'a minute on, only the last one counts');
   // Of the seconds in the wind, from the first I pedal.
   assert.deepEqual(likeYou({ avg: null, secs: 0 }, 0, 1), { avg: null, secs: 0 }, 'standing at the start: none');
-  assert.deepEqual(likeYou({ avg: 0.8, secs: 90 }, 0.5, LIKE_CF - 0.01), { avg: 0.8, secs: 90 }, 'on a wheel: none');
-  const wind = likeYou({ avg: 0.8, secs: 90 }, 0.5, LIKE_CF);
+  assert.deepEqual(likeYou({ avg: 0.8, secs: 90 }, 0.5, LIKE_SAVED + 0.01), { avg: 0.8, secs: 90 }, 'on a wheel: none');
+  const wind = likeYou({ avg: 0.8, secs: 90 }, 0.5, LIKE_SAVED);
   assert.ok(wind.secs === 91 && Math.abs(wind.avg - 0.795) < 1e-9, 'in the wind: one more');
+  // On a wheel 0.5 m ahead: at 35 km/h it saves me a third, up 10% next to nothing, so there each second counts.
+  for (const [grade, counts] of [[0, false], [0.1, true]]) {
+    const v = speedAt(200, grade, 75), w = rolling(100, v, 200), me = rolling(100 - BIKE_LEN - 0.5, v, 200);
+    me.step(0.1, { power: 200, grade, others: [{ id: 0, d: w.d, v: w.v }] });
+    assert.equal(likeYou({ avg: 0.8, secs: 90 }, 0.5, me.saved).secs === 91, counts, `${100 * grade}%: it saves ${(100 * me.saved).toFixed(0)}%`);
+  }
+});
+
+test('after a soft minute I ride hard up a wall: past the company at once, and it comes after me, not at a walk', () => {
+  // Six in no mood, up 15%: a minute at 90 W, then 260 W.
+  let past = null, gap = 0;
+  const slow = [];
+  withCompany(6, { grade: 0.15, watts: t => (t < 60 ? 90 : 260), secs: 120, calm: true, each: (t, { me, company }) => {
+    const all = company.seen();
+    if (t > 60 && past === null && all.every(o => o.d < me.d)) past = t - 60;
+    if (past === null) return;
+    if (t - 60 > past + 5) slow.push(...all.map(o => o.v));
+    gap = me.d - Math.max(...all.map(o => o.d));
+  } });
+  assert.ok(past !== null && past < 25, `past all six in ${past} s`);
+  assert.ok(Math.min(...slow) > 1.5, `behind me no slower than ${(3.6 * Math.min(...slow)).toFixed(1)} km/h`);
+  assert.ok(gap < 25, `a minute on the first of them is ${gap.toFixed(0)} m behind`);
 });
 
 // Alone with company, as the session rides it: the legs of a demo trainer
@@ -456,7 +497,7 @@ function withCompany(n, { grade = 0, watts, wkg = 0, line = 0, secs = 300, seed 
       company.step(0.1, { effort, grade, me: mine(me, power) });
       me.step(0.1, { power, grade, others });
     }
-    like = likeYou(like, power / ftp, me.cf);
+    like = likeYou(like, power / ftp, me.saved);
     each(t + 1, { me, company, like });
   }
   return { me, company, like };
@@ -511,8 +552,8 @@ test('"like you" counts only my seconds in the wind: sitting in their wheel neit
       company.step(0.1, { effort, me: mine(me, power) });
       me.step(0.1, { power, grade: 0, others });
     }
-    like = likeYou(like, sum / 10 / ftp, me.cf);
-    if (t < 300 && me.cf < LIKE_CF - 0.1 && company.seen().every(o => o.d > me.d)) sheltered++;
+    like = likeYou(like, sum / 10 / ftp, me.saved);
+    if (t < 300 && me.saved > LIKE_SAVED + 0.1 && company.seen().every(o => o.d > me.d)) sheltered++;
     if (t === 299) aim = companyEffort(like) * ftp;
   }
   near(aim, 200, 2, `${sheltered} of 300 s at the back of their line: their aim is still my 200 W in the wind`);

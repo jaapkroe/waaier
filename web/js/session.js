@@ -425,7 +425,7 @@ export class Session {
     this.hr.tick(s.hr, goal.hr);
     this.hit.tick(s.power, this.clock.run && goal.at && !goal.at.done ? goal.watts : 0);
     const effort = (s.power || 0) / myFtp();
-    this.like = likeYou(this.like, effort, this.ride.cf);
+    this.like = likeYou(this.like, effort, this.ride.saved);
     const ease = this.ease.tick(s.cadence);
     const r = this.ride;
     // Settings changed on the way count from now.
