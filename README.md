@@ -29,7 +29,8 @@ the weather, and yes, that includes a shower halfway up the Stelvio. See it in
 
 | | |
 |:---:|:---:|
-| <img src="docs/screenshots/kwaremont.webp" width="410" alt="The setts of the Oude Kwaremont in spring"><br>The setts of the Kwaremont | <img src="docs/screenshots/flat.webp" width="410" alt="The road to the Cauberg drawn flat, with cows"><br>The same world in 2D, cows included |
+| <img src="docs/screenshots/strade.webp" width="410" alt="A white gravel road in Tuscany in the evening"><br>Tuscany's white roads | <img src="docs/screenshots/golden.webp" width="410" alt="On the Golden Gate Bridge"><br>The Golden Gate, on the way to Hawk Hill |
+| <img src="docs/screenshots/kwaremont.webp" width="410" alt="The setts of the Oude Kwaremont in spring"><br>The setts of the Kwaremont. That is your name on the road | <img src="docs/screenshots/flat.webp" width="410" alt="The road to the Cauberg drawn flat, with cows"><br>The same world in 2D, cows included |
 
 **Feel the wind.** Your speed comes from [real physics](docs/physics.md):
 your watts, the slope, the road and the air. Behind a wheel you catch over a
@@ -46,6 +47,8 @@ letters. No idea what your FTP is? There is a test for that, and it hurts.
 **Race.** To a line, on real watts and kilos, against your friends or against
 computer riders who jump along when you attack. There is a crowd on the climbs
 and confetti at the finish, and Waaier remembers your best time up every climb.
+
+<img src="docs/screenshots/finish.webp" width="840" alt="The last metres to the finish at the top of the Alpe d’Huez, between the crowd">
 
 **Look the part.** Choose your jersey, helmet, socks and bike. Everyone in the
 group sees you ride in it.

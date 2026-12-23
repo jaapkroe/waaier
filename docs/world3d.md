@@ -20,6 +20,8 @@ Three steps:
 Numbers live in the code: what each level of detail builds and draws is one
 table, `LEVELS` in `web/js/engine/world/levels.js`.
 
+<img src="screenshots/strade.webp" width="600" alt="Four riders on a white gravel road in Tuscany, in the evening sun">
+
 ## From the map to the app
 
     route.py    Overture's roads → routes/<id>.gpx, for a route over them

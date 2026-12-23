@@ -30,16 +30,17 @@ const CREW = [
 // the host watches, and has the coach's screen.
 const RIDES = {
   alpe: { route: 'alpe', at: 8947, with: [3.2, 6.6, 10, 14, 19], watts: 268, v: 4.3, sky: {}, size: { ...LAPTOP, height: 640 } },
-  mosel: { route: 'mosel', at: 5700, with: [3.5, 7, 11], watts: 205, v: 9.4, sky: { season: 'autumn' }, set: { zen: true } },
+  mosel: { route: 'mosel', at: 4326, with: [1.2, 5, 9], watts: 205, v: 9.4, sky: { season: 'autumn' }, set: { zen: true } },
   zeeland: { route: 'zeeland', at: 3000, with: [2.5, 5, 7.5, 10, 12.5], watts: 236, v: 10.8, sky: { weather: 'clouds' }, set: { zen: true } },
   kwaremont: { route: 'kwaremont', at: 2100, with: [3, 5, 9], watts: 291, v: 5.8, sky: { season: 'spring' }, set: { zen: true } },
   bled: { route: 'bled', at: 1500, with: [4, 9], watts: 176, v: 8.6, sky: { season: 'autumn', time: 'evening' }, set: { zen: true } },
-  stelvio: { route: 'stelvio', at: 14200, with: [3.2, 7, 12], watts: 248, v: 4.1, sky: { weather: 'rain' }, set: { zen: true } },
-  strade: { route: 'strade', at: 5000, with: [3, 6.5, 10], watts: 233, v: 8.1, sky: { time: 'evening' }, set: { zen: true } },
-  finish: { route: 'alpe', at: -60, with: [4, 7, 12, -4], watts: 402, v: 7.9, plan: { even: false, together: false, finish: { laps: 1 } }, sky: {} },
+  stelvio: { route: 'stelvio', at: 6000, with: [1.2, 5, 9], watts: 248, v: 4.1, sky: { weather: 'rain' }, set: { zen: true } },
+  golden: { route: 'hawkhill', at: 1500, with: [1.2, 5, 9, 14], watts: 224, v: 9.1, sky: {}, set: { zen: true } },
+  strade: { route: 'strade', at: 5000, with: [1.2, 5, 9], watts: 233, v: 8.1, sky: { time: 'evening' }, set: { zen: true } },
+  finish: { route: 'alpe', at: -60, with: [1.2, 5, 9, 13], watts: 402, v: 7.9, plan: { even: false, together: false, finish: { laps: 1 } }, sky: {} },
   coach: { route: 'posbank', at: 1400, with: [0, 3, 6, 8, 11, 14], watts: 300, v: 8.4, sky: {}, coach: true, workout: ['vo2', 1040], size: { ...LAPTOP, height: 760 }, set: { view: '2d' } },
   workout: { route: 'lavaux', at: 2700, with: [4, 8], watts: 291, v: 8.6, sky: { season: 'autumn', time: 'evening' }, workout: ['vo2', 1010], size: PHONE },
-  flat: { route: 'cauberg', at: 2200, with: [4, 8, 12], watts: 219, v: 8.2, sky: {}, set: { view: '2d' } },
+  flat: { route: 'cauberg', at: 2200, with: [1.2, 5, 9], watts: 219, v: 8.2, sky: {}, set: { view: '2d' } },
 };
 
 const args = process.argv.slice(2), at = args.indexOf('--out'), out = at < 0 ? 'docs/screenshots' : args.splice(at, 2)[1];
@@ -143,7 +144,7 @@ async function ride(name) {
     rec.laps = [0, n];
   }`);
   if (o.workout) await peek(page, `app => app.session.op('seek', ${o.workout[1]})`);
-  await sleep(4000); // the flags of the start gone, the heart at work
+  await sleep(o.set?.view === '2d' ? 12000 : 4000); // the flags of the start gone, the heart at work
   if (!o.coach) await until('the crew is near', () => peek(page, 'app => app.session.others.every(x => Math.abs(x.d - app.session.ride.d) < 25)'), 300000);
   const n = await page.evaluate(() => window.drawn || 0);
   if (o.set?.view !== '2d') await until('drawn', () => page.evaluate(was => window.drawn > was + 2, n), 300000);
