@@ -209,6 +209,16 @@ export function shapeSides(W) {
       if (!o.along && !o.deck && !o.leg) o.to = Math.min(o.to, Math.max(MOUTH, o.way[0] - 0.3));
     });
   });
+  // Where the other leg of a hairpin comes nearer, it does so in steps: no end of a side there stands up as a needle over those before and after it.
+  along(list => {
+    const ends = list.map(o => (o?.meets && !o.leg ? o.z + o.at(o.to) : -Infinity));
+    list.forEach((o, n) => {
+      const by = Math.max(ends[n - 1] ?? -Infinity, ends[n + 1] ?? -Infinity) + 0.5;
+      if (by === -Infinity || ends[n] <= by) return;
+      const { at } = o, most = by - o.z;
+      Object.assign(o, { at: m => Math.min(at(m), most), up: Math.min(o.up, most) });
+    });
+  });
   const roomOf = o => Math.min(o.to, o.room);
   // How high the face or the bank beside it is: where a hill road was cut into the slope, a face that takes most of the
   // rise (up); where it falls away, a wall or a bank down. Even along the road, so it comes and goes slowly.

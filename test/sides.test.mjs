@@ -262,6 +262,22 @@ test('a hairpin tighter than the road is wide is one surface of asphalt, with no
   assert.ok(seen > 30);
 });
 
+test('where the legs of a hairpin go apart no end of the side between them stands up as a needle', () => {
+  const pts = [...Array(28).keys()].map(i => [0, i * 10]);
+  for (let a = 0; a <= 8; a++) pts.push([9 - 9 * Math.cos((a * Math.PI) / 8), 274 + 9 * Math.sin((a * Math.PI) / 8)]);
+  for (let i = 27; i >= 0; i--) pts.push([18 + (27 - i) * 0.15, i * 10]);
+  const { world: w, route } = world({ z: x => 100 + x, land: 1, pts }), W = S.raise(w, route, { detail: 1 });
+  let by = 0;
+  for (const e of [0, 1]) for (let n = 1; n + 1 < W.road.length; n++) {
+    const its = [n - 1, n, n + 1].map(k => W.beside[k][e]);
+    if (!its.every(o => o?.E && o.meets && !o.leg)) continue;
+    const [a, b, c] = its.map(o => o.Z[o.Z.length - 2]);
+    by++;
+    assert.ok(b < Math.max(a, c) + 1, `${(b - Math.max(a, c)).toFixed(1)} m over both beside it at ${W.road[n].d} m`);
+  }
+  assert.ok(by > 30, `${by} ends on the other leg`);
+});
+
 // The map has a shore in steps, now nearer our road and now further off: beside it one wall or bank runs on down into the water, and
 // nothing comes and goes.
 test('along a lake the side of the road runs on down to the water, whole and even, with no piece of a bridge beside it', () => {
