@@ -1000,7 +1000,7 @@ export function rideScreen(app) {
     raf = requestAnimationFrame(loop);
     if (t - last < 30) return;
     const t0 = performance.now();
-    const dt = last ? Math.min(0.2, (t - last) / 1000) : 0;
+    const past = last ? (t - last) / 1000 : 0, dt = Math.min(0.2, past);
     last = t;
     if (mo.due() || t - slow > 250) { slow = t; numbers(); refresh(); }
     // Positions move on 20 times a second; drawn more often, each is carried
@@ -1033,7 +1033,7 @@ export function rideScreen(app) {
     // back as far as who rides behind me, gliding there and back.
     const moved = s.others.map(o => ({ ...o, d: o.d + (o.speed || 0) * since }));
     const view = three && !bare ? shown : world;
-    if (turns) weather(dt);
+    if (turns) weather(past);
     view.setSky(sky);
     worldEl.sky = sky; // for the checks
     s.across = view.across && (d => view.across(d)); // the room the road in this picture has
