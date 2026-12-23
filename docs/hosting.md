@@ -48,8 +48,9 @@ far. A drop-in with `Exec=-games ""` turns it off.
 **With compose**, docker's or podman's:
 
     cp deploy/waaier.env.example deploy/waaier.env   # fill in what you use
-    docker compose -f deploy/compose.yaml up -d --build
+    GIT_SHA=$(git rev-parse --short HEAD) docker compose -f deploy/compose.yaml up -d --build
 
+`GIT_SHA` has the app say which version runs.
 [The compose file](../deploy/compose.yaml) keeps no game log.
 
 ## The reverse proxy

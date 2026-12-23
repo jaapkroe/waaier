@@ -276,9 +276,10 @@ The settings are environment variables, each explained in
 to who takes it (`gzip.go`).
 
 **Street photos** come straight from Mapillary, Panoramax or Google to who chose
-them, and the Content-Security-Policy in `main.go` lets only those hosts in.
-`STREET_PHOTOS=off` keeps Mapillary and Panoramax out, and Google is there only
-with a `GOOGLE_MAPS_KEY`.
+them. The Content-Security-Policy in `main.go` lets the app ask only those hosts,
+and show pictures of any, as the photos lie on many. `STREET_PHOTOS=off` keeps
+Mapillary, Panoramax and all other pictures out, and Google is there only with a
+`GOOGLE_MAPS_KEY`.
 
 ## Limits
 

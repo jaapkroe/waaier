@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"runtime/debug"
 	"slices"
 	"strings"
 	"sync/atomic"
@@ -550,13 +551,28 @@ func TestNoStreetPhotos(t *testing.T) {
 		res, _ = http.Get(s.URL + "/")
 		csp := res.Header.Get("Content-Security-Policy")
 		s.Close()
-		if c.Photos != photos || (c.Mapillary != "") != photos || strings.Contains(csp, "panoramax") != photos || !strings.Contains(csp, "connect-src 'self' wss:") {
+		if c.Photos != photos || (c.Mapillary != "") != photos || strings.Contains(csp, "panoramax") != photos || strings.Contains(csp, "blob: https:") != photos || !strings.Contains(csp, "connect-src 'self' wss:") {
 			t.Errorf("photos %v: %+v, %s", photos, c, csp)
 		}
 	}
 	t.Setenv("STREET_PHOTOS", "Off")
 	if fromEnv().Photos || off("") || off("on") {
 		t.Error("STREET_PHOTOS")
+	}
+}
+
+// A plain go build says which commit it is of; with changes of one's own, dev.
+func TestBuiltFrom(t *testing.T) {
+	is := func(revision, modified string) []debug.BuildSetting {
+		return []debug.BuildSetting{{Key: "vcs.revision", Value: revision}, {Key: "vcs.modified", Value: modified}}
+	}
+	for want, info := range map[string][]debug.BuildSetting{"307664a": is("307664a79a1f4a9c", "false"), "dev": is("307664a79a1f4a9c", "true")} {
+		if got := builtFrom(info); got != want {
+			t.Errorf("%v: %s, not %s", info, got, want)
+		}
+	}
+	if got := builtFrom(nil); got != "dev" {
+		t.Errorf("without git: %s", got)
 	}
 }
 

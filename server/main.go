@@ -16,6 +16,7 @@ import (
 	"net/netip"
 	"os"
 	"os/signal"
+	"runtime/debug"
 	"slices"
 	"strconv"
 	"strings"
@@ -26,17 +27,31 @@ import (
 	"waaier"
 )
 
+// The commit it was built from: put in by make image, else as Go wrote it in
+// the binary. dev for one built with changes, or that serves a folder's files.
 var version = "dev"
 
-// cspFor: the street photos' two hosts only where the server offers them.
+func builtFrom(info []debug.BuildSetting) string {
+	said := map[string]string{}
+	for _, s := range info {
+		said[s.Key] = s.Value
+	}
+	if len(said["vcs.revision"]) < 7 || said["vcs.modified"] != "false" {
+		return "dev"
+	}
+	return said["vcs.revision"][:7]
+}
+
+// cspFor: the street photos' two hosts, and pictures from any (Mapillary's and
+// Panoramax' come from many), only where the server offers them.
 func cspFor(photos bool) string {
-	street := ""
+	street, pictures := "", ""
 	if photos {
-		street = " https://graph.mapillary.com https://api.panoramax.xyz"
+		street, pictures = " https://graph.mapillary.com https://api.panoramax.xyz", " https:"
 	}
 	return "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; " +
 		"connect-src 'self' wss:" + street + "; " +
-		"img-src 'self' data: blob: https:; media-src 'self' blob: mediastream:; frame-src 'self'; " +
+		"img-src 'self' data: blob:" + pictures + "; media-src 'self' blob: mediastream:; frame-src 'self'; " +
 		"frame-ancestors 'self'; base-uri 'self'; object-src 'none'; form-action 'none'"
 }
 
@@ -65,6 +80,9 @@ func main() {
 		web = os.DirFS(*dir)
 	} else {
 		web, _ = fs.Sub(waaier.Web, "web")
+		if info, ok := debug.ReadBuildInfo(); ok && version == "dev" {
+			version = builtFrom(info.Settings)
+		}
 	}
 	// No ReadTimeout: a connection that becomes a WebSocket lasts. An upload
 	// has its own (upFor), and a connection idle between requests goes.
