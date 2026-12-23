@@ -86,9 +86,6 @@ export function roadside(W) {
         const j = row[k], i = row[k + 1];
         if (j === o.face && tall) { face(A, B, e); continue; }
         if (o.E[i] - o.E[j] < 1e-3 && q.E[i] - q.E[j] < 1e-3 && Math.abs(o.Z[i] - o.Z[j]) < 1e-3) continue;
-        // All of it under another road: not seen.
-        const both = o.low & q.low;
-        if ((both >> j) & (both >> i) & 1) continue;
         m.quad(corner(m, b, shared, A, e, j, j, town), corner(m, b, shared, A, e, i, j, town),
           corner(m, b, shared, B, e, i, j, town), corner(m, b, shared, B, e, j, j, town));
       }

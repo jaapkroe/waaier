@@ -334,6 +334,27 @@ function noHouseOn(s, w, id, by = 3.5) {
   assert.ok(s.stats.houses.left <= Math.max(1, s.stats.houses.kept / 50), `${id}: ${JSON.stringify(s.stats.houses)}`);
 }
 
+// The ground is whole beside our road: seen from above there is something at every half metre within 14 m of it.
+function noHoles(s, { route }, id) {
+  const Q = 0.5, OUT = 14, place = S.placer(route, s.lat0, s.lon0), key = (i, j) => i * 4194304 + j, bare = new Map();
+  for (let d = 2; d < route.total - 2; d += Q) {
+    const p = place(d), ca = Math.cos(p.dir), sa = Math.sin(p.dir);
+    for (let o = -OUT; o <= OUT; o += Q) bare.set(key(Math.floor((p.x + ca * o) / Q), Math.floor((p.y - sa * o) / Q)), d);
+  }
+  for (const kind of ['road', 'near', 'deco']) for (const [, n] of triangles(s, kind)) {
+    const [A, B, C] = [0, 1, 2].map(k => s.idx[n + k] * 3), P = s.pos, ax = P[A], ay = P[A + 1], bx = P[B], by = P[B + 1], cx = P[C], cy = P[C + 1];
+    const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+    if (Math.abs(area) < 1e-7) continue;
+    for (let i = Math.floor(Math.min(ax, bx, cx) / Q); i <= Math.max(ax, bx, cx) / Q; i++) for (let j = Math.floor(Math.min(ay, by, cy) / Q); j <= Math.max(ay, by, cy) / Q; j++) {
+      const k = key(i, j);
+      if (!bare.has(k)) continue;
+      const x = (i + 0.5) * Q, y = (j + 0.5) * Q, u = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / area, v = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / area;
+      if (u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6) bare.delete(k);
+    }
+  }
+  assert.ok(bare.size < 4, `${id}: ${bare.size} holes, the first at ${[...bare.values()][0]} m`);
+}
+
 // Nothing stands on a road, ours or the map's within 60 m of it: no post,
 // lamp, tree, house, wall, sign, car or person. The roads: what is drawn of a
 // road's materials, facing up, in squares of 0.5 m, those whole in it (so half a
@@ -383,6 +404,7 @@ test('the Alpe world: under its route, in blocks, cut to the road, no house on i
   cutTo(s, alpe, 'alpe');
   noHouseOn(s, alpe, 'alpe');
   nothingOnRoads(s, alpe, 'alpe');
+  noHoles(s, alpe, 'alpe');
   assert.ok(s.stats.houses.moved > 0 && s.stats.houses.left < s.stats.houses.kept / 100, JSON.stringify(s.stats.houses));
 });
 
@@ -419,6 +441,7 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     cutTo(s, w, id, 1.5);
     noHouseOn(s, w, id, 2.5);
     nothingOnRoads(s, w, id);
+    noHoles(s, w, id);
     const want = new Set((SIGNS[id] || '').split(' '));
     // A board at each hairpin, on the roads that have them (landmarks.js).
     const board = bendsAt(w.world.lat0, w.world.lon0), bends = s.signs.filter(g => g.kind === 'bend');

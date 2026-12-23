@@ -144,6 +144,8 @@ export function layGround(W) {
       const last = Math.min(step.length - 1, Math.ceil((to + 1) * 2));
       for (let q = 0; q <= last; q++) step[q] = at(q / 2);
       const wide = Math.max(0, -p.bend * o.s);
+      // As far out as the sides just before and after it are there too.
+      const least = [-2, -1, 1, 2].reduce((t, q) => { const b = beside[n + q]?.[k]; return !b || b.deck || onRoad[n + q] ? 0 : Math.min(t, b.to); }, to);
       for (let J = Math.floor(cj) - r; J <= cj + r + 1; J++) for (let I = Math.floor(ci) - r; I <= ci + r + 1; I++) {
         const dx = (I - ci) * e, dy = (cj - J) * e, off = (dx * ca - dy * sa) * o.s, m = off - hw;
         if (off < 0 || m > to || Math.abs(dx * sa + dy * ca) > 1.4 * (1 + wide * off)) continue;
@@ -154,7 +156,7 @@ export function layGround(W) {
         for (let q = Math.max(0, Math.ceil((m - l) * 2)), end = Math.min(last, Math.floor((m + l) * 2)); q <= end; q++) z = Math.min(z, step[q]);
         cap[v] = Math.min(cap[v], z - 0.32 * Math.min(1, l / EDGE));
         // Not beside another road: between its edge and the road's sides the ground can show.
-        if (m < to - 1.2 && way[v] > 2.5) hid[v] = 1;
+        if (m < least - 1.2 && way[v] > 2.5) hid[v] = 1;
       }
     }
   });
