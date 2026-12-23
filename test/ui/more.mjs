@@ -357,15 +357,15 @@ try {
   await until('normal numbers', () => s.page.evaluate(() => !document.querySelector('.ride').classList.contains('big')));
   console.log('ok  what lies over the ride: each part off and on, in the settings\' drawing too, large numbers, a dark look, a number of the cycle computer from the list');
   // What I ride over the highest bar shows as well: the graph makes room.
-  const [box, line] = await s.page.evaluate(async () => {
+  const [graphBox, ridden] = await s.page.evaluate(async () => {
     const { bars, ridden } = await import('/js/screens/graphs.js'), w = { steps: [{ s: 60, p: 0.5 }, { s: 60, p: 1.2 }] }, g = bars(w);
     ridden(g, w, [[[2.5, 0.5], [62.5, 1.8], [67.5, 1.7]]]);
     return [g.getAttribute('viewBox').split(' ').map(Number), [...g.querySelector('.ridden').getAttribute('d').matchAll(/[ML][\d.]+ (-?[\d.]+)/g)].map(m => +m[1])];
   });
-  assert.ok(box[1] === -50 && box[3] === 150 && line[1] >= box[1] && line[1] < line[2] && line[2] < 0, `150% of the highest bar: ${line} in ${box}`);
+  assert.ok(graphBox[1] === -50 && graphBox[3] === 150 && ridden[1] >= graphBox[1] && ridden[1] < ridden[2] && ridden[2] < 0, `150% of the highest bar: ${ridden} in ${graphBox}`);
   // The bar keeps its size and its graph its place as the steps go by, from
   // the rest into the interval and into the rest after it, on a phone either way and on a tablet.
-  const was = await peek(s.page, '(app) => app.session.elapsed');
+  const secs0 = await peek(s.page, '(app) => app.session.elapsed');
   for (const [width, height] of [[844, 390], [1180, 820], [390, 844]]) {
     await s.page.setViewportSize({ width, height });
     await sleep(500);
@@ -380,7 +380,7 @@ try {
     const sizes = await s.page.evaluate(() => { clearInterval(window.looks); return [...window.sizes]; });
     assert.equal(sizes.length, 1, `at ${width}x${height} the plan and its graph (height, left, width): ${sizes.join(' | ')}`);
   }
-  await peek(s.page, `(app) => app.session.op('seek', ${was})`);
+  await peek(s.page, `(app) => app.session.op('seek', ${secs0})`);
   await until('back in the first rest', async () => (await step()) === 2);
   // On into the second: the count under way, and no average of the rest
   // with it while the session begins the new one; its own comes after 3 s.
