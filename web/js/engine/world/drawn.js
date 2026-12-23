@@ -75,7 +75,7 @@ export function within(p, kind, cam, r, out, half = Math.PI) {
     const [b, first, n] = [runs[i] * 6, runs[i + 1], runs[i + 2]];
     if (Math.hypot(Math.max(0, g[b] - cam.x, cam.x - g[b + 3]), Math.max(0, g[b + 1] - cam.y, cam.y - g[b + 4])) > r) continue;
     for (let o = first * 8; o < (first + n) * 8; o += 8) {
-      const dx = a[o] - cam.x, dy = a[o + 1] - cam.y, d = Math.hypot(dx, dy);
+      const dx = a[o] - cam.x, dy = a[o + 1] - cam.y, d = Math.sqrt(dx * dx + dy * dy);
       if (d < r && (d < BY || dx * sy + dy * cy > least * d)) for (let k = 0; k < 8; k++) out.push(a[o + k]);
     }
   }

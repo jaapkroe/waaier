@@ -87,7 +87,7 @@ export function cutSmall(W) {
     if (v < 0 || from[v] < 0) return -1;
     let n = from[v], best = Infinity;
     for (let k = Math.max(0, n - 3), to = Math.min(road.length - 1, n + 3); k <= to; k++) {
-      const d = onRoad[k] ? Infinity : Math.hypot(road[k].x - x, road[k].y - y);
+      const dx = road[k].x - x, dy = road[k].y - y, d = onRoad[k] ? Infinity : dx * dx + dy * dy;
       if (d < best) { best = d; n = k; }
     }
     return n;
