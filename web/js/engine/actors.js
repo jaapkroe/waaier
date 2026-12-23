@@ -114,13 +114,12 @@ function fieldsOf(land) {
     names.add(`${a},${b},`);
     for (let i = a - R; i <= a + R; i++) for (let j = b - R; j <= b + R; j++) if (!names.has(`${i},${j}`)) { names.add(`${i},${j}`); fields.push([i, j]); }
   }
-  const homes = new Map(), key = (i, j) => `${i},${j}`;
-  for (const [x, y] of land.homes) { const k = key(Math.floor(x / FIELD), Math.floor(y / FIELD)); homes.set(k, (homes.get(k) || 0) + 1); }
-  const town = (x, y) => {
-    let n = 0;
-    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) n += homes.get(key(Math.floor(x / FIELD) + i, Math.floor(y / FIELD) + j)) || 0;
-    return n >= HOMES;
-  };
+  const homes = new Map(); // of a field: how many on it and those round it
+  for (const [x, y] of land.homes) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+    const k = `${Math.floor(x / FIELD) + i},${Math.floor(y / FIELD) + j}`;
+    homes.set(k, (homes.get(k) || 0) + 1);
+  }
+  const town = (x, y) => homes.get(`${Math.floor(x / FIELD)},${Math.floor(y / FIELD)}`) >= HOMES;
   const kind = (x, y) => { const k = at(x, y) || ''; return !WATER.has(k) && town(x, y) ? '' : k; };
   const clear = (x, y, r) => (wet(x, y) ? round(x, y, r).every(p => wet(...p)) : free(x, y, r));
   return { fields, open: { region, ele: z, off: (x, y) => near(x, y).d, kind, clear } };
