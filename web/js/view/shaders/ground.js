@@ -198,11 +198,12 @@ vec3 front(int k, vec3 c, inout highp vec3 n, highp vec3 dx, highp vec3 dy, floa
   c = mix(c, vec3(y), max(0.0, 0.5 - w.b) * 1.2) * mix(vec3(1.0), vec3(1.25, 0.95, 0.75), max(0.0, w.b - 0.5));
   return 2.0 * w.r * mix(c, mix(y, 0.72, 0.5) * vec3(1.03, 1.0, 0.95), 0.75 * w.g);
 }
-// How much of a road's paint is left here: worn at its edges (vOwn.x, across a line where vOwn.y is 1) and where the stones stand out.
+// How much of a road's paint is left here: worn at its edges (vOwn.x, across a line where vOwn.y is 1) and where the stones stand out;
+// not where the line is but a few pixels wide, or it would be worn away whole.
 float paint(float near) {
-  float n = noise(vW * 9.0) * 0.6 + noise(vW * 2.3) * 0.4, side = vOwn.y > 0.5 ? min(vOwn.x, 1.0 - vOwn.x) * 2.0 : 1.0;
-  float w = max(0.12, fwidth(side) * 1.5);
-  return mix(0.85, smoothstep(0.32 * n - 0.02, 0.32 * n + w, side) * (1.0 - 0.5 * smoothstep(0.6, 0.85, n)), near);
+  float n = noise(vW * 9.0) * 0.6 + noise(vW * 2.3) * 0.4, side = vOwn.y > 0.5 ? min(vOwn.x, 1.0 - vOwn.x) * 2.0 : 1.0, px = fwidth(side);
+  float left = smoothstep(0.32 * n - 0.02, 0.32 * n + max(0.12, px * 1.5), side) * (1.0 - 0.5 * smoothstep(0.6, 0.85, n));
+  return mix(0.85, left, near * (1.0 - smoothstep(0.12, 0.4, px)));
 }
 // Water of the colour c in the light l, as far in the sun as s: its waves, warped by the wear's noise, mirror the sky,
 // the more the flatter one looks along it, and the sun. Those too small to see from here turn the mirror still, this
