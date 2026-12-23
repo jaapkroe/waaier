@@ -347,31 +347,34 @@ have the colour of the ground they stand in, a little darker; ferns and
 reeds their own, changed as their land (`LAND_OF`) is now from summer.
 They are kept with the trees, each kind as a kind of tree.
 
-**Life along the road** (`web/js/engine/actors.js`, from `world/life.js`).
-Who lives, stands and drives there, from the map, the route and a seed that
-comes of them, so every rider sees the same cow at the same place. The
-herds, the flocks that fly up and the tractors on the land are those of the
-drawn road (`web/js/engine/herds.js`), field by field, on ground that is not
-too steep for them, and not in a town (`HOMES`); besides them storks, herons and geese in the meadows,
-hens by a farm, and birds that circle over the hills and the water, gulls
-low where the road runs along it. Cars
-stand along a village's streets, on the drives of its houses and, with a
-camper, at a viewpoint and where the verge of a hill road is level. What is
-wild keeps away from a crowd (`SHY`). A ride with a finish is a race, and
-then people come to watch (`crowds`): near the top, on the steepest ramps
-and in the hairpins of the climbs everyone knows (`FAME`), at the timed
-lines and more and more towards the finish, with barriers beside it. On any
-other ride one or two stand here and there on such a climb, and a few at
-the end of the route and at a viewpoint. The arch over the finish and the
-names and cheers on those climbs (`painted`) are there on any day. None
-stands on a road, in a house, a tree or, but those that swim, in water. A
-lower detail has fewer of the same ones (`life` in `LEVELS`). What moves
-has a way and a time: `driving` says where the cars are at a time of the
-ride's clock, on the roads near ours but never over it, and towards the
-riders on our own road, on their own side, but not where a crowd stands or
-on a path; where it is narrow (`ROOMY`) only small ones, slowly. They move aside for
-a rider by the middle of the road, the riders make room for them (`makeWay`),
-and one is not there where a rider is on its side all the same (`aside`). `near` lists for the sound what is near the road.
+**Life along the road** (`web/js/engine/actors.js`, from `world/life.js`). Who
+lives, stands and drives there, from the map, the route and a seed that comes
+of them, so every rider sees the same cow at the same place. The herds, the
+flocks that fly up and the tractors on the land are those of the drawn road
+(`web/js/engine/herds.js`), field by field, on ground that is not too steep for
+them, and not in a town (`HOMES`); besides them storks, herons and geese in the
+meadows, hens by a farm, and birds that circle over the hills and the water,
+gulls low where the road runs along it. Cars stand along a village's streets,
+on the drives of its houses and, with a camper, at a viewpoint and where the
+verge of a hill road is level. What is wild keeps away from a crowd (`SHY`). A
+ride with a finish is a race, and then people come to watch (`crowds`): near
+the top, on the steepest ramps and in the hairpins of the climbs everyone knows
+(`FAME`), at the timed lines and more and more towards the finish, with
+barriers beside it. On any other ride one or two stand here and there on such a
+climb, and a few at the end of the route and at a viewpoint. The arch over the
+finish and the names and cheers on those climbs (`painted`) are there on any
+day. None stands on a road, in a house, a tree or, but those that swim, in
+water; an animal and a car lean as the ground lies under their feet or wheels
+(`leanOn`), and people stand upright. A lower detail has fewer of the same ones
+(`life` in `LEVELS`). What moves has a way and a time: `driving` says where the
+cars are at a time of the ride's clock, on the roads near ours but never over
+it, and towards the riders on our own road, on their own side, but not where a
+crowd stands or on a path; where it is narrow (`ROOMY`) only small ones,
+slowly. They drive at the height of the road on their side of it and lean as it
+does, and not where a road hangs over far (`HANG`). They move aside for a rider
+by the middle of the road, the riders make room for them (`makeWay`), and one
+is not there where a rider is on its side all the same (`aside`). `near` lists
+for the sound what is near the road.
 
 **Materials.** Each corner of the ground and the roads has its material
 beside its colour (`MATERIALS`), for its picture ([below](#materials)): the

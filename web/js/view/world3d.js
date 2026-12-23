@@ -264,7 +264,7 @@ export class World3D {
       Object.assign(this, { path: { lane: m.lane, leeway: m.leeway, falls: m.falls }, land: m.land, by: m.by, bare: new Set(m.bare) });
     }
     this.parts.set(k, part);
-    this.actors.add(k, m.life, part.ground);
+    this.actors.add(k, m.life);
     this.letters.add(k, m.life, this.place);
     this.nears = null;
     this.light.far = m.fog;

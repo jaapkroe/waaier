@@ -27,7 +27,7 @@ const flat = (over = {}) => {
   return {
     id: 'alpe', code: 'FR', seed: 7, region: REGIONS.nl, keep: 1, total, loop: false, step: STEP, road, houses, yards: [], views: [],
     place: d => ({ x: 0, y: d, z: 0, dir: 0 }), half: () => 3.2, ours: () => true, again: () => false, town: n => n * STEP > 2000, bare: (n, e) => !!road[n] && !wet(e * 13, n * STEP),
-    both: () => false, wheels: () => true, at: (x, y) => (wet(x, y) ? 'water' : y > 2000 ? 'town' : 'meadow'), z: () => 0, mine: () => true, inside: (x, y) => y >= 0 && y <= total && Math.abs(x) < 400,
+    rise: () => 0, both: () => false, wheels: () => true, at: (x, y) => (wet(x, y) ? 'water' : y > 2000 ? 'town' : 'meadow'), z: () => 0, mine: () => true, inside: (x, y) => y >= 0 && y <= total && Math.abs(x) < 400,
     far: x => Math.abs(x), near: (x, y) => (y < 0 || y > total ? { d: 1e3, at: -1e9 } : { d: Math.abs(x), at: y }), width: () => 5.8, roads: [['tertiary', null, side, 0]], homes: houses.map(h => [h.x, h.y]),
     free: (x, y, r) => !wet(x, y) && !inHouse(x, y, r) && Math.abs(x) > 3.2 + r && Math.abs(x + 60) > 2.9 + r,
     street: (x, y) => ({ d: Math.abs(x) - 3.2, u: [-Math.sign(x), 0] }), inHouse, wet, ...over,
@@ -147,6 +147,22 @@ test('cars drive on their own side, each on from where it was, and never on two 
   assert.deepEqual(A.driving(ways, 123456.7), A.driving(A.ways(flat({ id: 'x' })), 123456.7));
 });
 
+// On land that hangs over to one side, and a road that falls to its edges: all wheels and feet on it.
+test('all lean as the ground lies under them, and no car drives where a road hangs over far', () => {
+  const at = over => A.actors(climb, flat({ id: 'x', z: x => over * x, rise: (n, off) => -0.04 * Math.abs(off) }), QUIET, []), life = at(0.06), kinds = new Set();
+  for (const a of life.still) if (a.kind !== 'person') {
+    const { swims } = A.ANIMALS[a.kind] || {};
+    kinds.add(A.VEHICLES[a.kind] ? 'car' : swims ? 'swims' : 'animal');
+    assert.ok(Math.abs(a.lean[0] - (swims ? 0 : 0.06)) < 1e-6 && Math.abs(a.lean[1]) < 1e-6, `${a.kind} leans ${a.lean}`);
+  }
+  assert.equal(kinds.size, 3);
+  for (let t = 1e6; t < 1e6 + 300; t += 3) for (const c of A.driving(life.ways, t)) {
+    const { own } = life.ways[c.way], over = c.over * Math.cos(c.dir);
+    assert.ok(Math.abs(c.z - (own ? 0.04 * c.x : 0.06 * c.x + 0.04)) < 1e-3 && Math.abs(over - (own ? 0.04 : 0.06)) < 1e-3, `${c.kind} at ${c.x}, ${c.z} high, leans ${over}`);
+  }
+  assert.ok(at(0.06).ways.length > 1 && at(0.5).ways.every(w => w.own));
+});
+
 // Where the road is narrow only small cars come, slowly, and between one and
 // a rider on the right of the road there is half a metre and more.
 test('on a narrow road small cars come, at some distance from who keeps right', () => {
@@ -218,7 +234,7 @@ for (const id of ['posbank', 'kwaremont']) {
       assert.equal(S.WATERS.includes(name(a.x, a.y)), !!A.ANIMALS[a.kind]?.swims, `${a.kind} in the water`);
     }
     // And no way of a car comes onto ours but those that are ours.
-    for (const w of life.ways) if (!w.own) for (let i = 0; i < w.at.length; i += 15) {
+    for (const w of life.ways) if (!w.own) for (let i = 0; i < w.at.length; i += 3 * A.POINT) {
       assert.ok(!G.some(p => Math.hypot(p.x - w.at[i], p.y - w.at[i + 1]) < 2.4), 'a car on our road');
     }
   });
@@ -228,7 +244,7 @@ for (const id of ['posbank', 'kwaremont']) {
 test('up the Alpe cars come down towards the riders all the way, but where the crowd is thick', has('alpe') ? {} : { skip: 'no world of alpe: make worlds' }, () => {
   const b = gunzipSync(readFileSync(new URL('../web/worlds/alpe.bin', import.meta.url))), packed = ROADS.find(r => r.id === 'alpe'), route = R.unpack(packed);
   const { life } = S.build(S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route, { detail: 0, lines: lines(route, route.total, packed.land) });
-  const long = life.ways.filter(w => w.own).reduce((s, w) => s + (w.at.length / 5) * w.gap, 0);
+  const long = life.ways.filter(w => w.own).reduce((s, w) => s + (w.at.length / A.POINT) * w.gap, 0);
   assert.ok(long > route.total * 0.75 && long < route.total * 0.97, `on ${Math.round(long)} of ${Math.round(route.total)} m`);
 });
 
@@ -238,7 +254,7 @@ test('of a world in pieces each has its own: nobody twice, nobody missing, and n
   const whole = life(), [one, two] = [[0, m], [m, route.total]].map((span, i, all) => life({ span, held: [all[1 - i]] }));
   const key = a => `${a.kind} ${a.x.toFixed(2)} ${a.y.toFixed(2)}`;
   assert.deepEqual([...one.still, ...two.still].map(key).sort(), whole.still.map(key).sort());
-  const at = life => life.ways.filter(w => !w.own).flatMap(w => Array.from({ length: w.at.length / 5 }, (_, i) => `${Math.round(w.at[i * 5] / 6)},${Math.round(w.at[i * 5 + 1] / 6)}`));
+  const at = life => life.ways.filter(w => !w.own).flatMap(w => Array.from({ length: w.at.length / A.POINT }, (_, i) => `${Math.round(w.at[i * A.POINT] / 6)},${Math.round(w.at[i * A.POINT + 1] / 6)}`));
   const first = new Set(at(one)), twice = at(two).filter(k => first.has(k)).length;
   assert.ok(twice < 12, `${twice} places where both have cars`); // where one ends and the next begins
 });

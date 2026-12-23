@@ -142,9 +142,9 @@ export class Actors {
     colours.forEach((c, i) => { u[o + 12 + i] = packed(c); });
   }
 
-  // A piece of the world, and who is there (engine/scenery.js's life). ground: its Ground, for how it slopes.
-  add(key, life, ground) {
-    this.parts.set(key, { life, ground, dry: null, wet: null });
+  // A piece of the world, and who is there (engine/scenery.js's life).
+  add(key, life) {
+    this.parts.set(key, { life, dry: null, wet: null });
     this.seen = null;
     // The models it will ask for, made one a picture, before they come in sight.
     const kinds = new Set([...life.still.map(a => a.kind), ...life.ways.flatMap(w => Object.keys(w.kinds)), ...life.birds.map(b => `fly ${b.bird}`),
@@ -158,7 +158,7 @@ export class Actors {
     return (part[name] ||= this.#rows(part, rains));
   }
 
-  #rows({ life, ground }, wet) {
+  #rows({ life }, wet) {
     const list = [];
     for (const a of life.still) {
       const dry = !wet || a.kind !== 'person' || a.flag || (a.seed * 531.7) % 1 > 0.55;
@@ -176,10 +176,9 @@ export class Actors {
       kinds[n] = k;
       big[n++] = size;
     };
-    const slope = (x, y, m) => [((ground.at(x + m, y) - ground.at(x - m, y)) / (2 * m)) * EX, ((ground.at(x, y + m) - ground.at(x, y - m)) / (2 * m)) * EX, 1, 0];
     for (const a of list) {
-      const person = /^(person|flag|umbrella)/.test(a.kind);
-      put(a.kind, a, a.size, person ? POSES.indexOf(a.pose) : 0, person ? [0, 0, 1, 0] : slope(a.x, a.y, 1), a.kind.startsWith('flag') ? FLAGS[a.flag] : null);
+      const { lean: [lx, ly] = [0, 0] } = a; // a person stands upright
+      put(a.kind, a, a.size, a.pose ? POSES.indexOf(a.pose) : 0, [lx * EX, ly * EX, 1, 0], a.kind.startsWith('flag') ? FLAGS[a.flag] : null);
     }
     for (const a of life.fences) put('barrier', a, 1, 0, [0, 0, 1, 0]);
     for (const a of life.gates) put('arch', a, 1, a.w / 2, [0, 0, 1, 0]);
@@ -297,10 +296,11 @@ export class Actors {
     this.coming = [];
     for (const [key, { life }] of this.parts) {
       for (const c of driving(life.ways, clock, (x, y) => Math.abs(x - cam.x) < 420 && Math.abs(y - cam.y) < 420)) {
-        const up = Math.tan(c.up) * EX, way = life.ways[c.way], [to, there] = c.d === null ? [0, 1] : aside(c, riders, Math.sign(c.off));
+        const [up, over] = [c.up * EX, c.over * EX], [s, k] = [Math.sin(c.dir), Math.cos(c.dir)], way = life.ways[c.way];
+        const [to, there] = c.d === null ? [0, 1] : aside(c, riders, Math.sign(c.off));
         if (c.d !== null) this.coming.push(c);
-        if (there) put(c.kind, c.x + Math.cos(c.dir) * to, c.y - Math.sin(c.dir) * to, c.z, 1, c.dir, c.seed, c.gone % 1e4,
-          [up * Math.sin(c.dir), up * Math.cos(c.dir), c.fade * there, way.field ? 0 : 1]);
+        if (there) put(c.kind, c.x + k * to, c.y - s * to, c.z + c.over * to, 1, c.dir, c.seed, c.gone % 1e4,
+          [up * s + over * k, up * k - over * s, c.fade * there, way.field ? 0 : 1]);
       }
       for (const [i, f] of life.flocks.entries()) {
         const far = Math.hypot(f.x - cam.x, f.y - cam.y), name = `${key} ${i}`;
