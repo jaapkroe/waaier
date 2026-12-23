@@ -141,6 +141,22 @@ test('water does not climb a steep shore', () => {
   assert.equal(dry, 0);
 });
 
+// The map has a shore in steps, now nearer our road and now further off: beside it one wall or bank runs on down into the water, and
+// nothing comes and goes.
+test('along a lake the side of the road runs on down to the water, whole and even, with no piece of a bridge beside it', () => {
+  const shore = y => [-5, -10, -7, -5, -12, -5][Math.floor(y / 15) % 6], { s } = world({ z: x => (x < -11 ? 94 : 100), land: (x, y) => (x < shore(y) ? 8 : 1) });
+  const edge = -3.2, foot = [];
+  for (let y = 60; y < 540; y += 2.5) {
+    // But for its rail, 0.6 m from the asphalt; and the wall has a coping.
+    const down = Array.from({ length: 60 }, (_, i) => over(s, edge - i / 5, y, ['close']).find(([, of]) => of !== 'plain')).filter(Boolean);
+    assert.ok(over(s, edge - 1.1, y, ['close']).every(([z]) => z < 100.05), `${y} m: nothing stands there`);
+    down.slice(1).forEach(([z], i) => assert.ok(z < Math.max(94, down[i][0]) + 0.25, `${y} m: it goes down to the water`));
+    foot.push(down.findIndex(([z]) => z < 95) / 5);
+  }
+  assert.ok(Math.min(...foot) > 0, `down in the water everywhere, ${foot}`);
+  foot.slice(1).forEach((m, i) => near(m, foot[i], 1.7, `the shore ${62.5 + i * 2.5} m on`));
+});
+
 // The waves of a lake are too big for a ditch: between its banks it sees less of the sky, and by that the ground's shader (`waves`) lays it still.
 test('a ditch sees less of the sky than a lake', () => {
   const { s } = world({ z: x => (x > 200 ? 90 : 97), land: x => (x > 200 ? 8 : 1), streams: [['ditch', [[60, 100], [60, 400]]]] }), sky = { ditch: new Set(), lake: new Set() };

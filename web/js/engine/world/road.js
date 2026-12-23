@@ -161,7 +161,7 @@ export function cutRoad(W) {
     const [o, p, q] = [n, a, c].map(k => beside[k][e]), t = (n - a) / (c - a);
     if (!o || !p || !q) return !o === !p && !p === !q;
     // The edge of a deck too.
-    if (o.deck && deck[n]) {
+    if (o.deck) {
       const [f, g, h] = [n, a, c].map(k => rimAt(k, o.s));
       if (Math.hypot(g[0] + (h[0] - g[0]) * t - f[0], g[1] + (h[1] - g[1]) * t - f[1]) > 0.12) return false;
     }
