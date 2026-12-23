@@ -1,7 +1,7 @@
 // What stands along the road in the 3D world (scenery.js; things.js draws
 // it): street furniture, lines of the map, streams, lamps, posts and kerbs.
 import { along, lamp, thing } from '../things.js';
-import { FARM, GROUND, PAINT_MAT, WATER, WATER_MAT } from './land.js';
+import { FARM, GROUND, MAT, PAINT_MAT, WATER, WATER_MAT } from './land.js';
 import { REACH, STREAMS } from './levels.js';
 import { hash, hex } from './maths.js';
 
@@ -83,14 +83,14 @@ export function drawAlong(W) {
   }
   // Ditches, streams and canals: water on the ground, under the roads that
   // cross them; near our road in a bed (ways.js's bedAt), which it fills in part.
-  const DITCH = GROUND[WATER][0], BANK = hex('#7e9f63');
+  const DITCH = GROUND[WATER][0], BANK = hex('#5d6038');
   for (const [kind, pts] of world.streams || []) {
     const w = STREAMS[kind];
     if (!w || pts.length < 2 || !pts.some(([x, y]) => far2(x, y) <= DET.roads)) continue;
     for (const whole of onGround(pts, 4, (x, y) => !wet(cls.nearest(x, y)) && mine(x, y) && offRoad(0.5)(x, y))) for (const run of cut(whole)) {
       const m = penAt(run[0][0], run[0][1], 'road'), middle = run[run.length >> 1];
       if (DET.rough || far2(...middle) > DET.small - 4) {
-        m.strip(run.map(([x, y, z]) => [x, y, z + 0.03]), w + 1.2, BANK);
+        m.strip(run.map(([x, y, z]) => [x, y, z + 0.03]), w + 1.2, BANK, MAT.verge);
         m.strip(run.map(([x, y, z]) => [x, y, z + 0.06]), w, DITCH, WATER_MAT);
         continue;
       }

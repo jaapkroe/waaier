@@ -78,22 +78,23 @@ export function mixColours(W) {
       if (wet(k)) water++;
       ks[n++] = k;
     }
-    const land = ks[4], mat = LAND_MAT[land];
+    // In water or by more of it than of land it is water, of only its colours.
+    const land = ks[4], sea = wet(land) || water > 4, mat = sea ? 0 : LAND_MAT[land];
     n = 0;
     for (const k of ks) if (LAND_MAT[k] === mat) n++;
     for (const k of ks) if (LAND_MAT[k] === mat) paint(acc, k, k === FARM ? n70 : n25, 1 / n, own, now.fields);
     const steep = 1 - nz;
-    let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : water < 5 ? smooth(1.5, 4, cut) * smooth(0.06, 0.2, steep) : 0;
+    let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : !sea ? smooth(1.5, 4, cut) * smooth(0.06, 0.2, steep) : 0;
     if (outside) rock = Math.max(rock, Math.min(1, smooth(2250, 2500, z) + smooth(0.35, 0.6, steep)) * (outside / 9));
     // No snow on the water.
-    const snow = water > 4 ? 0 : snowAt(z, steep);
+    const snow = sea ? 0 : snowAt(z, steep);
     // The place's own rock, in its two tones.
     const [ra, rb] = own[ROCK];
     for (let i = 0; i < 3; i++) {
       acc[i] += (ra[i] + (rb[i] - ra[i]) * n25 - acc[i]) * rock;
       acc[i] += (243 - acc[i]) * snow;
     }
-    return [acc[0], acc[1], acc[2], water > 4 ? WATER_MAT : LAND_MAT[snow > 0.5 ? SNOW : rock > 0.5 ? ROCK : land]];
+    return [acc[0], acc[1], acc[2], sea ? WATER_MAT : LAND_MAT[snow > 0.5 ? SNOW : rock > 0.5 ? ROCK : land]];
   };
   Object.assign(W, { colour });
 }

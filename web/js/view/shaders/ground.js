@@ -1,6 +1,6 @@
 // The ground, the roads and the houses: all of the 3D world (world3d.js)
 // that is not a tree, a rider or a sign. docs/world3d.md, "A corner" and "Materials".
-import { EX, GROUND, LAID, MATERIALS, ORIGIN, PAINT_MAT, WATER, WATER_MAT, liftOf } from '../../engine/scenery.js';
+import { EX, LAID, MATERIALS, ORIGIN, PAINT_MAT, WATER_MAT, liftOf } from '../../engine/scenery.js';
 import { FRONTS, FRONT_AT } from '../../engine/things.js';
 import { GROUNDS } from '../paintings.js';
 import { OPEN, SUNLIT } from '../shadows.js';
@@ -68,6 +68,9 @@ void main() {
 // A shadow on water, as a part of one on land: most of what water shows is
 // the sky it mirrors.
 const WATER_SHADOW = 0.35;
+// Its waves: how many times each goes over ORIGIN m to x and to y, and in the hour uTime goes round in (as fast as
+// waves of that length go on deep water), and how steep it is.
+const WAVES = [[61, 40, 1702, 0.055], [-131, 101, 2563, 0.06], [331, 223, 3990, 0.06], [-541, 640, 5790, 0.05]];
 
 // The ground in its materials (docs/world3d.md, "Materials"): the pictures
 // of those of the triangle's corners, each changed as its corners' colours
@@ -80,9 +83,12 @@ const WATER_SHADOW = 0.35;
 // cells, CELL m, repeat over ORIGIN m, which uOrigin moves by; so does the
 // wear laid over all (paintings.js's WIDE.wear), read some 13, 88 and 360 m
 // wide, turned by whole steps. A wet road shows the sky, the more the
-// flatter one looks along it. FAR_FS is the same for what lies far off
-// (scenery.js's FAR_AT): without the pictures' detail, whose means it has, and
-// without shadows, as there are none there; so it costs a fraction.
+// flatter one looks along it, and like a mirror where water stands on it: in
+// its low spots (uWet, vWet). Where land meets water a corner is of the one
+// or the other, and the shore runs between them, not along the triangles.
+// FAR_FS is the same for what lies far off (scenery.js's FAR_AT): without the
+// pictures' detail, whose means it has, and without shadows, as there are
+// none there; so it costs a fraction.
 const PHOTO_FAR = 300, FINE_FAR = 70, CELL = 8;
 // Of each material how much of the road's wear (its cracks and seals) it shows, and of the land's.
 const WORN = { asphalt: [1, 0], setts: [0, 0.5], clinkers: [0, 0.5], slabs: [0, 0.5], gravel: [0, 0.6], dirt: [0, 0.8], verge: [0, 0.8], snow: [0, 0.2], sand: [0, 0.5] };
@@ -126,7 +132,6 @@ ${list('float', 'HUE', MATERIALS.map(m => (m.under ? '0.0' : '1.0')))}
 ${list('float', 'SIZE', MATERIALS.map(m => f6(m.size)))}
 ${list('vec2', 'STEP', MATERIALS.map(m => v2(...(GROUNDS[m.name]?.step || [512, 512]))))}
 ${list('vec2', 'WORN', MATERIALS.map(m => v2(...(WORN[m.name] || [0, 1]))))}
-const vec3 WATER = vec3(${GROUND[WATER][0].map(v => f3(v / 255))});
 ${list('bool', 'ROWS', MATERIALS.map(m => ROWS.includes(m.name)))}
 highp float hash(highp vec2 c) {
   highp vec3 p = fract(vec3(mod(c, ${f3(ORIGIN / CELL)}).xyx) * 0.1031);
@@ -198,6 +203,28 @@ float paint(float near) {
   float w = max(0.12, fwidth(side) * 1.5);
   return mix(0.85, smoothstep(0.32 * n - 0.02, 0.32 * n + w, side) * (1.0 - 0.5 * smoothstep(0.6, 0.85, n)), near);
 }
+// Water of the colour c in the light l, as far in the sun as s: its waves, warped by the wear's noise, mirror the sky,
+// the more the flatter one looks along it, and the sun. Those too small to see from here turn the mirror still, this
+// way and that (rough: how much): so far off it shows the sky higher up, and a wide path towards a low sun.
+const highp vec4 WAVES[${WAVES.length}] = vec4[](${WAVES.map(w => `vec4(${w.map(f3)})`)});
+vec3 waves(vec3 c, vec3 l, float s, highp vec2 dx, highp vec2 dy) {
+  highp vec3 v = normalize(vP);
+  highp vec2 t = vW / ${f3(ORIGIN)}, slope = vec2(0.0);
+  vec4 warp = textureGrad(uWide, vec3(t * 7.0, 0.0), dx * ${f6(7 / ORIGIN)}, dy * ${f6(7 / ORIGIN)});
+  float pixel = max(length(dx), length(dy)) / ${f3(ORIGIN)}, rough = 0.0015 + 0.004 * uRain;
+  for (int i = 0; i < ${WAVES.length}; i++) {
+    highp vec4 w = WAVES[i];
+    float seen = 1.0 - smoothstep(0.15, 0.5, pixel * length(w.xy)), a = w.w * (0.5 + warp.b);
+    slope += normalize(w.xy) * a * seen * cos(6.2831853 * fract(dot(t, w.xy) - uTime / 3600.0 * w.z + 2.0 * warp.g));
+    rough += 0.5 * a * a * (1.0 - seen * seen);
+  }
+  highp vec3 n = normalize(vec3(-slope, 1.0)), r = reflect(v, n), h = normalize(uToSun - v);
+  r = normalize(vec3(r.xy, abs(r.z) + 1.2 * rough / max(abs(v.z), 0.05)));
+  float f = 0.02 + 0.98 * pow(1.0 - max(-dot(v, n), 0.02), 5.0) * (1.0 - min(25.0 * rough, 0.5));
+  // How much steeper a wave has to stand here to show the sun.
+  highp vec2 tilt = h.xy / max(h.z, 0.05) + slope;
+  return min(mix(graded(c * l), skyAt(r, 3.0), f) + uSun * uShine * s * min(0.007 / rough, 1.6) * exp(-dot(tilt, tilt) / (2.0 * rough)) * (0.15 + f), 1.0);
+}
 void main() {
   highp vec2 dx = dFdx(vW), dy = dFdy(vW);
   highp vec3 ex = vec3(dx, dFdx(vZ)), ey = vec3(dy, dFdy(vZ)), n = normalize(vN), lit = n;
@@ -205,8 +232,10 @@ void main() {
   ${far ? 'const float near = 0.0, fine = 0.0;' : `float near = 1.0 - smoothstep(${f3(PHOTO_FAR / 2)}, ${f3(PHOTO_FAR)}, away);
   float fine = 1.0 - smoothstep(${f3(FINE_FAR / 2)}, ${f3(FINE_FAR)}, away);`}
   vec3 c = vCols[0] + vCols[1] + vCols[2];
-  float water = vWet.z, shore = 1.0;
-  if (uPhotos > 0.0 && vOf.x < ${N} && vOf.w < 0) {
+  // How much of this pixel is water, and of what colour; how high its spot lies in the picture of what it is, and in the wear.
+  float water = vWet.z, shore = 1.0, high = 0.5, low = 0.0;
+  vec3 deep = c;
+  if (uPhotos > 0.0 && (vOf.x < ${N} || max(vOf.y, vOf.z) >= 0) && vOf.w < 0) {
     // The same material twice is one, of the colour between its corners'. Another has its own right up to where they meet:
     // what brings the brown of a wood to snow would make snow pink.
     vec3 w = vPart;
@@ -250,15 +279,18 @@ void main() {
     if (half2 > 0.0 && half2 < 1.0) {
       float s = max(0.04, fwidth(half2) * 0.8), at = half2 + near * 0.28 * (noise(vW * 0.8) - 0.5);
       water = smoothstep(0.5 - s, 0.5 + s, at);
-      w *= mix(vec3((1.0 - water) / (1.0 - half2)), vec3(water / half2), sea);
+      deep = vCols * sea / half2;
+      w *= (1.0 - sea) / max(1.0 - half2, 1e-4);
       shore = 1.0 - 0.4 * smoothstep(0.2, 0.5, at); // the land dark where it is wet
     }
     vec3 g = vec3(0.0);
     vec2 slope = vec2(0.0);
+    high = 0.0;
+    low = 0.5 - 0.35 * worn.r - 0.65 * wide.g;
     for (int i = 0; i < 3; i++) if (w[i] > 0.0) {
       int m = vOf[i];
       vec3 own = of3[i];
-      vec4 p = vec4(sea[i] > 0.0 && half2 < 1.0 ? WATER : own, 0.5);
+      vec4 p = vec4(own, 0.5);
       vec2 steep = vec2(0.0);
       if (m >= 0 && m < ${N}) {
         if (near > 0.0) p = photo(m, on, k, ax, ay, fine, steep);
@@ -276,9 +308,12 @@ void main() {
       float at = w[i] * exp2(6.0 * near * (p.a - 0.5));
       g += at * p.rgb;
       slope += at * steep;
+      high += at * p.a;
       all += at;
     }
+    all = max(all, 1e-6);
     c = g / all;
+    high /= all;
     slope /= all;
     highp vec3 to = slope.x * across + slope.y * up2;
     lit = normalize(n - to + n * dot(to, n));
@@ -291,14 +326,17 @@ void main() {
   }
   if (uFronted > 0.0 && vOf.w >= 0) c = front(vOf.w, c, lit, ex, ey, fine);
   float s = sunlit(n, 1.0) * shaded(vW + uOrigin);
-  c *= (1.0 - uWet * vWet.x) * light(lit, mix(s, 1.0, ${f3(1 - WATER_SHADOW)} * water), vAo);
-  c = graded(c);
-  if (uWet * vWet.y > 0.0) {
+  vec3 wave = water > 0.0 ? waves(deep, light(n, mix(s, 1.0, ${f3(1 - WATER_SHADOW)}), vAo), s, dx, dy) : vec3(0.0);
+  // Wet by the rain, and drying first where it lies high.
+  float damp = smoothstep(0.0, 0.1, uWet) * smoothstep(0.0, 0.35, uWet * 1.35 - 0.5 + 2.5 * low);
+  c = graded(c * (1.0 - damp * vWet.x) * light(lit, s, vAo));
+  if (damp * vWet.y > 0.0) {
     highp vec3 v = normalize(vP);
-    vec3 sky = skyAt(vec3(v.xy, -v.z), 4.0);
-    c = mix(c, sky, uWet * vWet.y * (0.04 + 0.5 * pow(1.0 - abs(v.z), 5.0)));
+    // Water stands in the low spots of a level road, and mirrors what is over it; elsewhere it shows the sky blurred.
+    float pool = smoothstep(0.0, 0.03, low + 0.2 * (0.5 - high) - 0.11 + 0.1 * uWet) * smoothstep(0.985, 0.998, n.z) * near, mirror = pow(1.0 - abs(v.z), 5.0);
+    c = mix(c, skyAt(vec3(v.xy, -v.z), mix(4.0, 1.0, pool)), damp * mix(vWet.y * (0.05 + 0.65 * mirror), 0.05 + 0.9 * mirror, pool));
   }
-  o = vec4(hazed(c, vFog, vP), vOf.x == ${PAINT_MAT - 1} ? paint(near) : 1.0);
+  o = vec4(hazed(mix(c, wave, water), vFog, vP), vOf.x == ${PAINT_MAT - 1} ? paint(near) : 1.0);
 }`;
 export const GROUND_FS = groundFs(false), FAR_FS = groundFs(true).replace(SUNLIT, OPEN);
 

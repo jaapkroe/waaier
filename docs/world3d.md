@@ -519,7 +519,8 @@ built again.
   their sum (`light`, in `scene.js` and, for Node, `shade` in `sky.js`). The
   eye goes along with less light (`EYE`), so an evening is darker than noon
   but not as much as it is.
-- **Wet**, each material is darker (`dark` in `MATERIALS`), and a road shows the sky.
+- **Wet**, each material is darker (`dark` in `MATERIALS`), and a road shows
+  the sky, with puddles in its low spots; it dries from the high ones.
 - **The haze** thins with height
   above the eye: looking up at a peak it is thinner than on the level,
   looking down into a valley thicker (`HAZE`). Towards a low sun it is
@@ -732,7 +733,14 @@ are not drawn out. Near by the light falls on their stones and
 furrows by how steep they are; some hundred metres off a picture goes over
 into its mean colour, which the far ground has too. In the rain a road shows
 the sky, blurred, the more the flatter one looks along it, as much as its
-material shines.
+material shines; where it lies low, by the wear and its picture's height,
+stands water, a mirror.
+
+Water (`waves` in `GROUND_FS`) is its own colour under what it mirrors: the
+sky, the more the flatter one looks along it, on waves of a few lengths that
+go as fast as such waves do, and a low sun, in a path as wide as the waves are
+steep. The far ones are too small to see; there they make the mirror rougher
+instead.
 
 Paving stones are clinkers of baked brick, in herringbone, where a region has
 those (`paving` in `engine/looks.js`), else setts.
