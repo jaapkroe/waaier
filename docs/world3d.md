@@ -156,6 +156,14 @@ ours on top, so that no two lie in the same place and flicker. The likeliest
 main road keeps its lines through a junction, since the map does not say who
 gives way. The shapes are done by Clipper2 and earcut, in `web/vendor/`.
 
+In life a road is level from side to side and even along, and the land is cut and
+filled to it. So are they (`laid.js`): each has a line of its own in height, which
+follows the land but not its bumps, comes from our road where it leaves that, and
+runs level with who lies beside it. The land is then as high as that line, and its
+own again a few metres on. A path and a track follow the land closer. Where two
+roads lie close by at different heights, as the legs of a hairpin, the ground is
+finer there.
+
 A road that crosses over ours gets a bridge that clears it, with the land rising
 to meet it (`over.js`): the map says that there is a bridge, not how high. A
 main road on level land stays level, and there our own route dips under it
@@ -175,8 +183,9 @@ road with it.
 
 Water lies level, each lake, pond or river at its own height: a pond in a park does
 not go down to the river beside it, and a brook falls as its valley does
-(`layWater`). None lies up the bank of a cutting of ours. A stream goes down, never
-up: under what lies higher it goes on as in a pipe (`things.js`).
+(`layWater`). It gives way to a road beside it, and none lies up the bank of a
+cutting of ours. A stream goes down, never up: under what lies higher it goes on as
+in a pipe (`things.js`).
 
 The ground is finest beside the road and coarser the further it lies (`small.js`,
 `cells` in `LEVELS`), and far off the earth curves away, so that of a mountain

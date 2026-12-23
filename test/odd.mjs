@@ -34,6 +34,10 @@ export const LAWS = {
 // What a route has of these, near the road (NEAR m) and well in sight, as one number: the first number after its name here.
 export const HELD = ['foot', 'loose', 'ends', 'step', 'under', 'across'], NEAR = 100;
 export const heavy = found => found.reduce((sum, f) => sum + (HELD.includes(f.law) && f.seen >= 0.5 ? f.seen : 0), 0);
+// The most a route may have of what the land and the map's other roads do (heights.js, laid.js), each law's together: some more than the worst
+// of alpe, angliru, bled, lavaux, mosel, nijmegen, nk2026 and patios. test/scenery.test.mjs holds two of them to it; this script says which is over it.
+export const MOST = { leans: 4, dips: 10, waves: 13, step: 8, water: 6 };
+export const tooMuch = found => Object.entries(MOST).map(([law, most]) => [law, found.reduce((sum, f) => sum + (f.law === law ? f.seen : 0), 0), most]).filter(([, is, most]) => is > most);
 const FAR = 250;     // m from our road: what lies further off is not looked at, unless odd is told otherwise
 const TOUCH = 0.35;  // m: nearer than this one thing rests on, or hangs from, another
 const DROP = 0.35;   // m that it goes down beyond the edge of what one rides or walks on, with nothing under that
@@ -440,12 +444,12 @@ function roads(s, say) {
       const by = Math.abs(b.top.z - a.top.z - (b.z - a.z)), up = Math.abs(b.top.z - a.top.z);
       if (by > 0.25 && up > 0.25) found.step.push({ ...b.top, z: b.top.z, size: up * 2 * r.hw * (r.drives ? 1.5 : 1), what: `${up.toFixed(2)} m at once in ${r.ours ? 'our road' : `a ${r.k}`}` });
     }
-    if (r.drives && !r.ours) for (let i = 8; i < n - 8; i += 4) {
+    if (!r.steps && !r.ours) for (let i = 8; i < n - 8; i += 4) {
       const [a, b, c] = [pts[i - 8], pts[i], pts[i + 8]];
       if ([a, b, c].some(q => !q.top || q.top.z === null)) continue;
       const by = b.top.z - (a.top.z + c.top.z) / 2, dem = W.land.at(b.x, b.y) - (W.land.at(a.x, a.y) + W.land.at(c.x, c.y)) / 2;
-      // Up in the hills a side road does go down steeply from ours.
-      const much = Math.abs(by) - (W.hill ? 1.2 : 0.7);
+      // Up in the hills a side road does go down steeply from ours, and a path follows the land.
+      const much = Math.abs(by) - (W.hill ? 1.2 : 0.7) - (r.drives ? 0 : 0.5 * Math.abs(dem));
       if (much > 0) found.dips.push({ ...b.top, size: much * 12, what: `${by > 0 ? 'a hump' : 'a dip'} of ${Math.abs(by).toFixed(1)} m in 16 m of ${r.k} (the height map: ${dem.toFixed(1)})` });
     }
     // Over sideways.
@@ -499,25 +503,40 @@ function roads(s, say) {
 }
 
 // Laws of the land, in rows beside our road: it lies between the height map (moved to our road's height, heights.js's
-// shift) and our road; and beside a level road it does not go up and down as that map does not, in flat country never.
+// shift) and our road, or the map's other road there, to which it is cut and filled; and beside a level road it does not go up and
+// down as that map does not, in flat country never, but where such a road goes through it (those have the laws dips and leans).
 function ground(s, say) {
   const { W } = s, { road, land, F, near: grid, deck, onRoad, hill, bankAt } = W, off = [], waves = [], OUTS = [-55, -45, -35, -25, -18, 18, 25, 35, 45, 55];
-  const mean = (list, i, k, f) => { let t = 0, m = 0; for (let a = Math.max(0, i - k); a <= Math.min(list.length - 1, i + k); a++) if (list[a]) { t += f(list[a]); m++; } return t / m; };
-  // The height map as heights.js moves it to our road: by how much, the middle of what it is round about, as a bank raised there is in it too.
-  const moved = road.map((p, n) => (n % 8 ? 0 : [-110, -80, -55, 55, 80, 110].map(o => land.at(p.x + p.ca * o, p.y - p.sa * o) - F.at(p.x + p.ca * o, p.y - p.sa * o)).sort((a, b) => a - b)[3]));
+  const mean = (list, i, k, f) => { let t = 0, m = 0; for (let a = Math.max(0, i - k); a <= Math.min(list.length - 1, i + k); a++) if (list[a]?.side === null && !list[a].wet) { t += f(list[a]); m++; } return t / m; };
   // A river, a lake or the sea: that lies as low as it does, whatever the height map has there.
   const wet = (x, y) => W.wet(W.cls.nearest(x, y)), wide = (x, y) => wet(x, y) && [[40, 0], [-40, 0], [0, 40], [0, -40], [28, 28], [-28, 28], [28, -28], [-28, -28]].filter(([a, b]) => wet(x + a, y + b)).length > 3;
+  // The map's other roads: the height of the nearest within SIDE m of (x, y), or null.
+  const SIDE = 18, sides = new Map(), key = (x, y) => `${Math.floor(x / SIDE)},${Math.floor(y / SIDE)}`;
+  for (const r of lines(W)) if (!r.ours) for (const p of r.pts) { const k = key(p.x, p.y); (sides.get(k) || sides.set(k, []).get(k)).push(p); }
+  const side = (x, y) => {
+    let best = SIDE, z = null;
+    for (const a of [-SIDE, 0, SIDE]) for (const b of [-SIDE, 0, SIDE]) for (const p of sides.get(key(x + a, y + b)) || []) { const d = Math.hypot(p.x - x, p.y - y); if (d < best) { best = d; z = p.z; } }
+    return z;
+  };
+  // The height map as heights.js moves it to our road: by how much, the middle of what it is round about, as a bank raised there is in it too,
+  // but not by those roads, to which the land is cut.
+  const moved = road.map((p, n) => {
+    const at = n % 8 ? [] : [-110, -80, -55, 55, 80, 110].map(o => [p.x + p.ca * o, p.y - p.sa * o]), clear = at.filter(q => side(...q) === null), by = (clear.length ? clear : at).map(q => land.at(...q) - F.at(...q));
+    return by.sort((a, b) => a - b)[by.length >> 1] || 0;
+  });
+  // Nor its shore, which a map of 30 m has as high as the land.
+  const shore = (x, y) => [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]].some(([a, b]) => wide(x + a, y + b));
   for (const o of OUTS) {
     const row = [];
     for (let n = 0; n < road.length; n += 2) {
-      const p = road[n], x = p.x + p.ca * o, y = p.y - p.sa * o, hit = W.nearRoad(x, y, 80), z = onRoad[n] || hit.d < Math.abs(o) - 6 || !grid.inside(x, y) || wide(x, y) ? -Infinity : s.land(x, y);
-      row.push(z === -Infinity ? null : { x, y, z, map: grid.at(x, y) + moved[n - (n % 8)], road: p.z, bank: bankAt?.(x, y) || 0, wet: wet(x, y), n });
+      const p = road[n], x = p.x + p.ca * o, y = p.y - p.sa * o, hit = W.nearRoad(x, y, 80), z = onRoad[n] || hit.d < Math.abs(o) - 6 || !grid.inside(x, y) || shore(x, y) ? -Infinity : s.land(x, y);
+      row.push(z === -Infinity ? null : { x, y, z, map: grid.at(x, y) + moved[n - (n % 8)], road: p.z, bank: bankAt?.(x, y) || 0, wet: wet(x, y), side: side(x, y), n });
     }
     row.forEach((q, i) => {
       if (!q) return;
-      const lo = Math.min(q.map, deck[q.n] ? Infinity : q.road), hi = Math.max(q.map, deck[q.n] ? -Infinity : q.road) + q.bank, by = q.z > hi ? q.z - hi : q.z < lo ? q.z - lo : 0;
+      const lo = Math.min(q.map, deck[q.n] ? Infinity : q.road, q.side ?? Infinity), hi = Math.max(q.map, deck[q.n] ? -Infinity : q.road, q.side ?? -Infinity) + q.bank, by = q.z > hi ? q.z - hi : q.z < lo ? q.z - lo : 0;
       if (Math.abs(by) > 1.2) off.push({ ...q, size: Math.abs(by) * 6, what: `${Math.abs(by).toFixed(1)} m ${by > 0 ? 'over' : 'under'} both the height map and our road` });
-      if (q.wet) return;
+      if (q.wet || q.side !== null) return;
       const K = 8, w = q.z - mean(row, i, K, v => v.z), r = q.road - mean(row, i, K, v => v.road), m = q.map - mean(row, i, K, v => v.map);
       if (Math.abs(w) > 1 && Math.abs(r) < 0.4 && (!hill || Math.abs(w - m) > 0.6 * Math.abs(w))) waves.push({ ...q, size: Math.abs(w) * (Math.abs(w - m) > 0.6 * Math.abs(w) ? 8 : 3), what: `${w > 0 ? 'a hump' : 'a hollow'} of ${Math.abs(w).toFixed(1)} m; the height map ${m.toFixed(1)}` });
     });
@@ -569,7 +588,7 @@ function smears(s, say) {
       const out = nl > 0.01 ? [n[0] / nl, n[1] / nl] : [1, 0], level = kind?.roof || n[2] / Math.hypot(...n) > 0.7;
       u = level ? [-out[1], out[0], 0] : [...snap(...out, 32), 0];
       v = level ? [...out, 0] : [0, 0, -1];
-    } else if (Math.abs(f[2]) / 2 <= 0.66 * area) { u = [...snap(f[0], f[1], 8), 0]; v = [0, 0, 1]; } else { u = [1, 0, 0]; v = [0, 1, 0]; }
+    } else if (Math.abs(f[2]) / 2 <= 0.66 * area) { u = [...(nl > 1e-2 ? snap(n[0], n[1], 8) : snap(f[0], f[1], 8)), 0]; v = [0, 0, 1]; } else { u = [1, 0, 0]; v = [0, 1, 0]; }
     // The picture's area on the face over the face's: 1 over how much it is stretched.
     const dot = (p, q) => p[0] * q[0] + p[1] * q[1] + p[2] * q[2], laid = Math.abs(dot(e1, u) * dot(e2, v) - dot(e1, v) * dot(e2, u)) / 2, by = area / Math.max(laid, area / 50);
     if (by <= 4) continue;
@@ -650,6 +669,7 @@ if (!isMainThread && workerData?.odd) {
       if (!r.found) console.log(`${r.id}: no world: make worlds`);
       else {
         console.log(`${r.id}: ${heavy(r.found).toFixed(1)}, ${r.found.length} (${r.secs.map(v => v.toFixed(0)).join(' + ')} s) ${laws.map(k => [k, r.found.filter(f => f.law === k).length]).filter(x => x[1]).map(x => x.join(' ')).join(', ')}`);
+        for (const [law, is, most] of tooMuch(r.found)) console.log(`  too much of ${law}: ${is.toFixed(1)}, at most ${most}`);
         for (const f of r.found.slice(0, top)) console.log(`  ${f.seen.toFixed(2).padStart(6)} ${f.law.padEnd(7)}${String(f.d).padStart(6)} m ${`${Math.abs(f.off)} m ${f.off < 0 ? 'left' : 'right'}`.padStart(11)}  ${f.what}${f.line ? `  [${f.line}]` : ''}`);
       }
       next();

@@ -603,7 +603,7 @@ export function drawWays(W) {
   // Beside ours in the ground's small cells; far off it need not lie as flat on them (passes.js draws it a little nearer).
   function small(x, y) {
     const k = Math.round((lattice.y0 - y) / near.cell) * near.w + Math.round((x - lattice.x0) / near.cell);
-    return !DET.rough && near2.by[k] & 6 ? 4 : reach[k] < 90 ? 1 : 0;
+    return !DET.rough && near2.by[k] & 6 ? 4 : reach[k] < 160 ? 1 : 0;
   }
   // Its edge, near ours: a hand of grit beside it, down into the ground, so that it lies on the land with a thickness of its own.
   function rim(l, [x0, y0], [x1, y1]) {

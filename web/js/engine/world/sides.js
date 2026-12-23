@@ -56,7 +56,7 @@ export function tiltRoad(W) {
 // The rows of points beside the road, and from them how high the ground lies there.
 export function shapeSides(W) {
   const {
-    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, waterAt, bedAt, small, settled, blendTo, spare, bankAt, surface, detail, past,
+    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, waterAt, bedAt, small, settled, blendTo, spare, lineBy, offOurs, bankAt, surface, detail, past,
   } = W;
   const N = road.length, inTown = Uint8Array.from(road, p => settled(p.x, p.y));
   // A pavement does not come and go: no gap in a town shorter than PATCH, and then no scrap of one.
@@ -82,7 +82,8 @@ export function shapeSides(W) {
     // Between the two, as inside a hairpin, no hill stands over both.
     if (q) l -= Math.max(0, l - Math.max(z, q.z)) * smooth(NARROW + 6, NARROW, Math.max(d, far));
     const to = its > 0 && own + its > 0 ? (own * own * z + its * its * q.z) / (own * own + its * its) : z;
-    return l + (to - l) * Math.max(own, its) + bank;
+    const lies = l + (to - l) * Math.max(own, its) + bank, line = lineBy(x, y, offOurs(x, y, d, n));
+    return line ? lies + (line[1] + bank - lies) * line[0] : lies;
   };
   // Whether a bank stands over it there (stretches.js's banks).
   const banked = (n, o) => road[n].bank?.[o.s > 0 ? 1 : 0] > 0.8;

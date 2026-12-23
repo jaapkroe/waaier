@@ -257,6 +257,28 @@ test('no slit shows where a street leaves ours in a bend, nor between two paths 
   for (let y = 100; y < 500; y += 97) for (let x = 20.7; x < 20.95; x += 0.01) assert.notEqual(top(two, x, y)[1], 'between two', `at ${x.toFixed(2)}, ${y}`);
 });
 
+// Before, they lay on the land as it is: 40 % over sideways here, and with a hump where the land rises beside ours.
+test('along a slope the map\'s other roads lie level from side to side, without a hump from ours on, and the land is its own again beside them', () => {
+  const lines = [[[0, 300], [30, 335], [30, 420], [0, 455]], [[60, 100], [60, 500]]], { s } = world({ z: x => 200 + 0.4 * x, roads: lines.map(pts => ['residential', null, pts]) });
+  for (let y = 120; y <= 480; y += 15) near(top(s, 61.8, y)[0], top(s, 58.2, y)[0], 0.3, `level at ${y}, 60 m from ours`);
+  for (let y = 345; y <= 410; y += 5) near(top(s, 31.8, y)[0], top(s, 28.2, y)[0], 0.3, `level at ${y}, 30 m from ours`);
+  const up = Array.from({ length: 21 }, (_, i) => top(s, (30 * (i + 2)) / 23, 300 + (35 * (i + 2)) / 23)[0]);
+  for (let i = 4; i < 17; i++) near(up[i], (up[i - 4] + up[i + 4]) / 2, 0.8, `even ${2 * i} m up from ours`);
+  for (const [x, z] of [[85, 234], [140, 256]]) near(top(s, x, 300)[0], z, 0.2, `the land ${x} m from ours`);
+});
+
+test('two streets close by up a slope, as the legs of a hairpin, each lie level at their own height', () => {
+  const { s } = world({ z: x => 200 + 0.4 * x, roads: [60, 74].map(x => ['residential', null, [[x, 100], [x, 500]]]) });
+  for (let y = 120; y <= 480; y += 9) for (const x of [60, 74]) near(top(s, x + 1.8, y)[0], top(s, x - 1.8, y)[0], 0.25, `level at ${x}, ${y}`);
+  near(top(s, 74, 300)[0] - top(s, 60, 300)[0], 5.6, 1, 'the one over the other');
+});
+
+test('a canal by a street does not pull it over', () => {
+  const { s } = world({ z: x => (x > 65 && x < 85 ? 94 : 97), land: x => (x > 65 && x < 85 ? 8 : 4), style: 'nl', country: 'NL', roads: [['residential', null, [[60, 100], [60, 500]]]] });
+  for (let y = 120; y <= 480; y += 15) for (const x of [58, 60, 62]) near(top(s, x, y)[0], 97, 0.25, `the street at ${y}`);
+  near(top(s, 75, 305)[0], 94, 0.1, 'the canal');
+});
+
 test('a street up the slope beside ours is whole at low detail too, whose ground has only large cells', () => {
   const { s } = world({ z: (x, y) => 200 + Math.max(0, x) * 0.25 + 1.5 * Math.sin(y / 14) * Math.min(1, Math.abs(x) / 12), detail: 0,
     roads: [['residential', null, [[0, 300], [30, 312], [90, 340]]]] });
@@ -429,13 +451,10 @@ test("a railway's bank that comes to its bridge over ours is closed there by a w
   }
 });
 
-test("a railway along a slope lies on a bank on its low side, and its masts stand on the ground", () => {
-  const { s } = world({ z: x => 100 - 0.4 * x, land: 4, style: 'nl', country: 'NL', rails: [['standard_gauge', [[60, 100], [60, 500]]]] }), low = [];
-  for (let r = s.runs.road, i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n++) {
-    const [x, y, z] = s.pos.subarray(s.idx[n] * 3, s.idx[n] * 3 + 3);
-    if (x > 61.8 && x < 65 && y > 110 && y < 490) low.push(z - (100 - 0.4 * x));
-  }
-  assert.ok(low.length > 100 && low.every(z => z < 0.4), `${low.length} corners of a bank, down to ${Math.min(...low)} m over the land`);
+test('a railway along a slope lies level too, the land cut and filled to it', () => {
+  const { s } = world({ z: x => 100 - 0.4 * x, land: 4, style: 'nl', country: 'NL', rails: [['standard_gauge', [[60, 100], [60, 500]]]] });
+  for (let y = 120; y <= 480; y += 15) for (const x of [57.8, 62.2]) near(top(s, x, y)[0], 76, 0.3, `the land ${x - 60} m aside at ${y}`);
+  near(top(s, 90, 300)[0], 64, 0.2, 'and its own again further on');
 });
 
 test('a railway level with our road crosses it with its rails', () => {

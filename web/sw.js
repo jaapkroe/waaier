@@ -70,6 +70,7 @@ const FILES = [
   '/js/engine/world/ground.js',
   '/js/engine/world/heights.js',
   '/js/engine/world/houses.js',
+  '/js/engine/world/laid.js',
   '/js/engine/world/land.js',
   '/js/engine/world/levels.js',
   '/js/engine/world/life.js',

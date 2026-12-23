@@ -7,6 +7,7 @@ import * as S from '../web/js/engine/scenery.js';
 import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, RED_PATH, REGIONS, region } from '../web/js/engine/looks.js';
+import { MOST, odd, tooMuch } from './odd.mjs';
 import { ROADS } from './roads.mjs';
 import { bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
@@ -1091,6 +1092,15 @@ test('a street that leaves ours is one piece with it: round kerbs, no verge acro
   // not on ours, and nothing is paved between.
   const n = at(0, -9), d = built([['secondary', null, [at(-60, -9), n]], ['secondary', null, [n, at(10, -4.5), at(60, -4.5)]], ['secondary', null, [n, at(0, -60)]]]);
   assert.equal(over(d, -2, -5), 'verge', 'nothing between');
+});
+
+// What test/odd.mjs measures, of a town on a slope by a lake and one on level land with ditches: no road leans over or goes up and down
+// as none does, no land beside a level road, and no water lies on a slope, more than MOST.
+test('the map\'s other roads lie level and even in the land, and water flat', need('bled', 'nijmegen'), () => {
+  for (const id of ['bled', 'nijmegen']) {
+    const { world, route } = load(id);
+    assert.deepEqual(tooMuch(odd(S.raise(world, route), Object.keys(MOST))), [], id);
+  }
 });
 
 test('the drawn road knows where water lies on both sides: a dam, a bridge, and a ditch is no water', () => {
