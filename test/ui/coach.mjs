@@ -122,6 +122,10 @@ try {
   await until('on the tiles too', async () => (await tile('Anna')) === '1e' && /^2e \d+ (s|m)$/.test(await tile('Bert')));
   assert.match(await p.page.locator('.race').innerText(), /^Voorop: Anna\s+finish over \d+ m$/);
   await shot(p, 'coach-race-road');
+  await p.page.setViewportSize({ width: 390, height: 844 });
+  await until('places that fit a phone', () => p.page.evaluate(() => [...document.querySelectorAll('.faces .live')].every(e => e.textContent && e.scrollWidth <= e.clientWidth + 1)));
+  await shot(p, 'coach-race-phone');
+  await p.page.setViewportSize({ width: 1280, height: 800 });
   await p.page.getByRole('button', { name: 'Coachscherm' }).click();
   await until('Anna in, with her time', async () => /^1e \d:\d\d$/.test(await says('Anna')), 120000);
   await until('all in', async () => /3 binnen/.test(await board.locator('.cb-tally').innerText()), 120000);

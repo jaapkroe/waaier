@@ -306,7 +306,7 @@ export function coachBoard(s, { open, road }) {
         if (!x.on && !at?.fin) n.away++;
         for (const k of ['w', 'pct', 'rpm']) put(k, '–');
         put('hr', '–', null, T('hartslag', 'heart rate'));
-        const idle = !x.on ? T('even weg', 'away') : T('nog niets', 'nothing yet');
+        const idle = !x.on ? T('even weg', 'away') : at ? T('rijdt niet', 'not riding') : T('nog niets', 'nothing yet');
         if (!at?.fin) say(idle, null, h('span', { class: 'idle' }, idle));
         continue;
       }
@@ -320,7 +320,7 @@ export function coachBoard(s, { open, road }) {
       if (road) {
         if (at?.fin) continue;
         const alone = road.by.size < 2, word = !at ? T('rijdt niet', 'not riding') : alone ? T('onderweg', 'on the way') : nth(at.place);
-        const gap = !at ? '' : at !== road.from ? (at.secs < 1 ? `+${Math.round(at.m)} m` : `+${secsOf(at.secs)}`)
+        const gap = !at ? '' : at.id !== road.from.id ? (at.secs < 1 ? `+${Math.round(at.m)} m` : `+${secsOf(at.secs)}`)
           : s.finish > 0 ? toGo(s.finish - at.d) : alone ? '' : T('voorop', 'in front');
         say(`${word} ${gap}`, null, two(word, gap));
         continue;

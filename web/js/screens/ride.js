@@ -915,7 +915,7 @@ export function rideScreen(app) {
       if (road) {
         const o = road.by.get(id);
         fill(live, id === s.you ? placeOf(road) : o && (o.fin || p?.power > 0 || p?.speed > 0.5)
-          ? [s.watching && h('span', { class: 'w' }, nth(o.place)), o !== road.from && h('span', { class: 'gap' + (o.up ? ' up' : '') }, gapOf(o))]
+          ? [s.watching && h('span', { class: 'gap' }, nth(o.place)), o.id !== road.from?.id && h('span', { class: 'gap' + (o.up ? ' up' : '') }, gapOf(o))]
           : s.since > SET_OFF && h('span', { class: 'idle' }, T('rijdt niet', 'not riding')));
         continue;
       }
