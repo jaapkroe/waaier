@@ -94,7 +94,8 @@ export function roadside(W) {
       const row = detail ? ALL : town ? FEW_KERBED : FEW;
       for (let k = 0; k + 1 < row.length; k++) {
         const j = row[k], i = row[k + 1];
-        if (j === o.face && tall) { face(A, B, e); continue; }
+        // Under a roof (roofs.js) that has a face of its own.
+        if (j === o.face && tall) { if (A.p.has.roof?.side !== o.s) face(A, B, e); continue; }
         if (o.E[i] - o.E[j] < 1e-3 && q.E[i] - q.E[j] < 1e-3 && Math.abs(o.Z[i] - o.Z[j]) < 1e-3) continue;
         if (town && KERBS.length > 1 && i <= FOOT) { striped(m, A, B, e, j, i, b); continue; }
         m.quad(corner(m, b, shared, A, e, j, j, town), corner(m, b, shared, A, e, i, j, town),

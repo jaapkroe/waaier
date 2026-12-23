@@ -250,11 +250,27 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   assert.ok(Math.abs(top(s, 9, 400)[0] - 100) < 0.6);
 });
 
+test('a road hewn into a cliff has a roof over it, clear of who rides there, and no rail under it', t => {
+  STRETCHES.hewn = [[0, 600, { rail: { of: 'wall', side: 1 } }], [100, 300, { roof: { of: 'gallery', side: -1 }, rail: {} }], [300, 500, { roof: { of: 'rock', side: -1 }, rail: {} }]];
+  t.after(() => { delete STRETCHES.hewn; });
+  // The cliff to the left, the sea far below on the right.
+  const { s } = world({ z: x => (x < -3 ? 100 + Math.min(60, -3 * (x + 3)) : x > 4 ? Math.max(60, 100 - 2 * (x - 4)) : 100), style: 'cape', country: 'ZA', id: 'hewn' });
+  for (const [y, high] of [[60, 0], [150, 1], [250, 1], [350, 1], [450, 1], [540, 0]]) for (const x of [-2.5, 0, 2.5]) {
+    const up = over(s, x, y).map(([z]) => z - 100).filter(z => z > 0.6);
+    assert.equal(up.length > 0, !!high, `at ${y} m, ${x} m aside`);
+    if (high) assert.ok(Math.min(...up) > 4.2, `${Math.min(...up)} m over the road at ${y} m, ${x} m aside`);
+  }
+  // Its rail (over the shoulder, waist high) stands before the roof, not under it.
+  const railed = y => [3.8, 3.9, 4].some(x => over(s, x, y).some(([z]) => z > 100.4 && z < 101.5));
+  assert.ok(railed(61) && !railed(151.2) && !railed(400));
+});
+
 test('the stretches of each route: in order of metres, each of what the build reads', () => {
   const colour = v => /^#[0-9a-f]{6}$/.test(v), line = v => v === null || ((!v.c || colour(v.c)) && (!v.dash || (v.dash[0] > 0 && v.dash[1] > v.dash[0])));
   const valid = { mid: line, edge: line, red: v => v === true, kerb: v => v === false, open: v => [-1, 0, 1].includes(v), bare: v => v in CLASS,
     banks: v => v.length === 2 && v.every(h => h >= 0 && h < 8), cut: v => v.wall >= 0 && v.rock >= 0 && v.wall + v.rock <= 1,
-    rail: v => ['beam', 'double', 'tubes', 'bars', 'logs', 'wall'].includes(v.of) && (v.of === 'wall' || colour(v.c)) };
+    roof: v => ['gallery', 'rock'].includes(v.of) && [-1, 1].includes(v.side),
+    rail: v => !Object.keys(v).length || ['beam', 'double', 'tubes', 'bars', 'logs', 'wall'].includes(v.of) && (v.of === 'wall' || colour(v.c)) };
   for (const [id, list] of Object.entries(STRETCHES)) for (const [a, b, what] of list) {
     assert.ok(a >= 0 && b > a, `${id} ${a}`);
     for (const [k, v] of Object.entries(what)) assert.ok(valid[k]?.(v), `${id} ${a}: ${k}`);

@@ -80,6 +80,7 @@ const FILES = [
   '/js/engine/world/pack.js',
   '/js/engine/world/pieces.js',
   '/js/engine/world/rails.js',
+  '/js/engine/world/roofs.js',
   '/js/engine/world/road.js',
   '/js/engine/world/roadside.js',
   '/js/engine/world/sides.js',

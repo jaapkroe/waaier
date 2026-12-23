@@ -29,6 +29,7 @@ import { fillLife } from './world/life.js';
 import { packWorld } from './world/pack.js';
 import { drawOvers, liftBridges } from './world/over.js';
 import { drawRails } from './world/rails.js';
+import { drawRoofs } from './world/roofs.js';
 import { sampleRoad, planMarks, cutRoad, drawRoad, drawLines } from './world/road.js';
 import { putRails } from './world/barriers.js';
 import { planRails, shapeSides, tiltRoad } from './world/sides.js';
@@ -123,6 +124,7 @@ export function build(world, route, { detail = 1, step, sky, span, held = span &
   drawAlong(W);
   drawOvers(W);
   drawRails(W);
+  drawRoofs(W);
   drawRoadside(W);
   furnish(W);
   plantTrees(W);

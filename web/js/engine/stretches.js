@@ -13,10 +13,11 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //   edge  the lines along the edges, {c, dash, in: m in from the asphalt's edge, side: -1 only left, 1 only right}, or null;
 //         both in the country's colour where they have no c
 //   rail  what stands where the land falls away, {of: 'beam', 'double' (two of them), 'tubes', 'bars' (three round ones), 'logs' or
-//         'wall', c: its colour, side: -1 or 1, there also where it does not fall}
+//         'wall', c: its colour, side: -1 or 1, there also where it does not fall}, or {}: nothing
+//   roof  what hangs over it, {of: 'gallery' (concrete on columns) or 'rock' (half a tunnel), side: -1 or 1, where the cliff is}
 //   kerb  false: no kerb and pavement, though houses stand there
 //   red   a red lane for cyclists down each side, a broken white line along it
-//   banks how high the land stands over a sunken road, left and right, m
+//   banks how high the land stands over a sunken road, left and right, m: earth, or what it was cut into (cut)
 //   cut   of what the slopes it was cut into are, where its region (looks.js) has another
 //   open  no trees beside it, though the map has a wood there: -1 left, 1 right, 0 on both sides
 //   bare  what the bare land round the route is of, where its region (looks.js) has another; of all of it
@@ -28,6 +29,7 @@ export const STRETCHES = {
   bled: [[0, END, { edge: null, rail: { of: 'logs', c: '#4a4036' } }]],
   calobra: [[0, END, { mid: null, rail: { of: 'logs', c: LOGS } }]],
   cauberg: [[300, 1080, RED], [550, 850, { banks: [0, 4] }]],
+  chapman: [[6490, 6640, { roof: { of: 'gallery', side: -1 }, rail: {} }], [6640, 6890, { roof: { of: 'rock', side: -1 }, rail: {} }]],
   chinesa: [[2000, END, { mid: { c: YELLOW }, edge: null }]],
   crown: [[0, 2500, { rail: { of: 'logs', c: '#8a7355' } }]],
   glockner: [[13343, END, { rail: { of: 'beam', c: '#6f93b4' } }]],
@@ -37,9 +39,10 @@ export const STRETCHES = {
   kitzhorn: [[0, END, NONE]],
   kwaremont: [[1150, 1350, { banks: [1.8, 1.8] }], [2200, 2400, { banks: [1.8, 1.8] }], [5950, 6350, { open: 0 }]],
   lavaux: [[4260, 8880, NONE]],
+  montroyal: [[1640, 1720, { banks: [7, 7], cut: { wall: 0, rock: 1 } }]],
   mosel: [[300, 12000, { rail: { of: 'beam', c: STEEL, side: -1 } }]],
   mook: [[6700, 8700, RED], [6650, 7000, { banks: [5.5, 5.5] }], [14300, 16200, RED]],
-  nk2026: [[1900, 2300, { banks: [5, 5] }], [3810, 4640, RED], [5000, 5700, { ...NONE, banks: [5, 5] }]],
+  nk2026: [[1900, 2300, { banks: [5, 5] }], [1970, 2040, { banks: [5, 0] }], [3810, 4640, RED], [5000, 5700, { ...NONE, banks: [5, 5] }]],
   posbank: [[800, 2700, RED], [2950, 4900, RED]],
   schauinsland: [[0, END, { rail: { of: 'double', c: STEEL } }]],
   stelvio: [[0, END, { mid: null }]],

@@ -181,7 +181,7 @@ export function shapeSides(W) {
     const cut = cutOf(n), r = Math.min(0.999, (noise(road[n].d, o.s * 77 + 13, 90) - 0.5) * 1.5 + 0.5), high = Math.abs(o.h);
     const wall = o.h < 0 ? (road[n].has.rail.of === 'wall' ? 0.6 : 0.25) : cut.wall;
     const steep = o.h < 0 && o.leg && (o.to - 0.9) / high < 0.7;
-    o.of = o.town ? 'wall' : high < 1 || banked(n, o) ? 'earth' : steep || r < wall ? 'wall' : r < wall + cut.rock ? 'rock' : 'earth';
+    o.of = o.town ? 'wall' : high < 1 || (banked(n, o) && !road[n].has.cut) ? 'earth' : steep || r < wall ? 'wall' : r < wall + cut.rock ? 'rock' : 'earth';
   }));
   // No scrap of a wall: under WALL_LEAST m it is as the face before it or after it, or else what most of the land's faces are.
   along(list => {
@@ -315,6 +315,7 @@ export function planRails(W) {
     const list = road.map((p, n) => {
       const o = beside[n][e];
       if (!o || onRoad[n] || deck[n] || o.deck || mouth[e][n]) return false;
+      if (!p.has.rail.of) return false;
       if (o.town) return o.h < -1;
       // As the stretch has it on this side, also where it is flat; else where it falls away.
       if (p.has.rail.side) return p.has.rail.side === o.s && !(o.h > 0) && !o.leg && !o.way;

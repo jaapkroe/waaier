@@ -101,7 +101,7 @@ names the photos its values rest on.
 
 What neither says about one stretch of one route is in
 `web/js/engine/stretches.js`, by its metres: no lines here, a rail on that side
-there, red lanes for cyclists.
+there, red lanes for cyclists, a roof of rock.
 
 ## Building it
 
@@ -134,7 +134,9 @@ stands or rides on it follows that (`riseOf`).
 In the hills the road was cut into the slope. Where the land rises beside it
 there is a face of rock, a bank of earth or a wall of stone (`faces.js`), as the
 region has them, and where it drops there is one below you. Over a drop or by
-the water stands the country's guard rail or wall (`barriers.js`).
+the water stands the country's guard rail or wall (`barriers.js`). Over a road
+hewn into a cliff, as Chapman's Peak Drive, hangs a gallery or the rock itself
+(`roofs.js`).
 
 ### The other roads
 
