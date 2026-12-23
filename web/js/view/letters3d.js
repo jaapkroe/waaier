@@ -6,7 +6,7 @@
 // of the group (names).
 import { ARCH } from './models3d.js';
 import { dice } from '../engine/actors.js';
-import { EX } from '../engine/scenery.js';
+import { EX } from '../engine/seen.js';
 import { WORD_FS, WORD_VS } from './shaders/actors.js';
 import { OPEN, SUNLIT } from './shadows.js';
 

@@ -1,7 +1,7 @@
 // The shaders of who lives, stands and drives along the road
 // (view/actors3d.js), each as many times as there are of it, and of the
 // words painted on the road (view/letters3d.js).
-import { EX, liftOf } from '../../engine/scenery.js';
+import { EX, liftOf } from '../../engine/seen.js';
 import { ELBOW, FIXED_AT, JOINTS, PAINTS, SHOULDER, fixed } from '../models3d.js';
 import { SUNLIT } from '../shadows.js';
 import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE } from './scene.js';

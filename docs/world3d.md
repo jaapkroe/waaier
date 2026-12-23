@@ -554,6 +554,11 @@ the grade, which is of the 3D world's colours. Night is not among the times.
 
 ## Drawing it (`web/js/view/world3d.js`)
 
+Its code comes with the first ride in 3D that is planned or begins
+(`load3d` in `web/js/view/choice3d.js`): the home page and a ride on the drawn
+road load neither this nor what builds the world, which only the worker does
+(`test/files.test.mjs` holds them to it).
+
 One WebGL2 canvas fills the screen, under the drawn world's 2D canvas, on
 which the names and the rain are drawn as on the drawn road. Its shaders are
 in `view/shaders/`, by what they draw: the ground, roads and houses, the
@@ -925,7 +930,7 @@ which are there. It is there to read: a tap on it is one on the picture.
 ### Sharpness
 
 How many pixels are drawn to a CSS pixel is chosen under *Settings → View →
-Sharpness* (`SCALES` in `world3d.js`), the next frame has it. *Automatic*
+Sharpness* (`SCALES` in `choice3d.js`), the next frame has it. *Automatic*
 is the screen's own, up to 2; a choice above that is drawn finer than the screen and
 shown smaller, which smooths the edges and costs that much more.
 

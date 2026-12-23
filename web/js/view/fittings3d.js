@@ -3,7 +3,7 @@
 // it in the blocks in sight. Where they are comes with the world
 // (engine/fittings.js). docs/world3d.md, "Fittings".
 import { FACE_TRIS, FIT, FITS } from '../engine/fittings.js';
-import { LEVELS, inSight, reachOf } from '../engine/scenery.js';
+import { LEVELS, inSight, reachOf } from '../engine/seen.js';
 import { ROW, ROWS, SOLID_FS, SOLID_VS, WINDOW_FS, WINDOW_VS, WORDS_W } from './shaders/fittings.js';
 import { DEPTH_FS } from './shaders/ground.js';
 import { OPEN, SUNLIT } from './shadows.js';

@@ -3,7 +3,7 @@
 // stands still is drawn in them once and again only when the camera has come
 // some way, a part each picture; the riders every picture, in a layer of
 // their own.
-import { EX } from '../engine/scenery.js';
+import { EX } from '../engine/seen.js';
 
 const SIZE = 2048; // pixels to a side of each layer
 const DEEP = 700;  // m towards the sun and away from it

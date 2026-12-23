@@ -29,6 +29,23 @@ test('the image has every file the bake imports', () => {
   assert.deepEqual([...files].map(f => f.slice(root.href.length)).filter(f => !copied.some(c => f === c || (c.endsWith('/') && f.startsWith(c)))), []);
 });
 
+// What the page loads before the home page shows: every file main.js imports,
+// and what they do. Not what builds the 3D world (the worker's) nor what draws
+// it (view/choice3d.js fetches that for a ride in 3D): an import of one of
+// those puts all of it before the first screen of who rides in 2D too.
+test('the home page and the drawn road load without the 3D world', () => {
+  const all = new Set(), add = u => {
+    if (all.has(u.href)) return;
+    all.add(u.href);
+    for (const [, f] of readFileSync(u, 'utf8').matchAll(/^(?:import|export)\s[^;]*?from '(\.[^']+)'/gm)) add(new URL(f, u));
+  };
+  add(new URL('js/main.js', web));
+  const files = [...all].map(f => f.slice(web.href.length)), size = files.reduce((a, f) => a + readFileSync(new URL(f, web)).length, 0);
+  assert.ok(files.includes('js/screens/ride.js') && files.includes('js/view/world.js'));
+  assert.deepEqual(files.filter(f => /vendor|3d\.js|shaders|scenery|seen|landmarks|engine\/things/.test(f) && !['js/view/choice3d.js', 'js/view/rider3d.js'].includes(f)), []);
+  assert.ok(size < 1.2e6, `${Math.round(size / 1000)} kB`);
+});
+
 // No build step and no linter, but at least each line of the app's code can
 // be read without scrolling sideways.
 test('no line in web/js is longer than 180 characters', () => {

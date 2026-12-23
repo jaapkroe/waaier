@@ -3,7 +3,7 @@
 // one flat face: how deep it sits in its wall, its frame, bars and panes, the
 // curtains and the room behind, and what of the sky its glass shows are
 // worked out for each pixel, by where one looks from. docs/world3d.md, "Fittings".
-import { EX } from '../../engine/scenery.js';
+import { EX } from '../../engine/seen.js';
 import { OPENING, STUFF, SURROUNDS } from '../../engine/fittings.js';
 import { SUNLIT } from '../shadows.js';
 import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, SKY_AT } from './scene.js';

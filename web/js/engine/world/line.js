@@ -17,6 +17,11 @@ export function hairpins(route) {
 }
 // ... with the number (n) on their boards: up from the foot, else down to the top.
 export const numbered = (route, up) => hairpins(route).map((b, i, all) => ({ ...b, n: up ? i + 1 : all.length - i }));
+// The roads whose hairpins have a board each (view/signs3d.js draws it): look: how it is there; up: counted from the foot, not down to the top; within r m.
+const BENDS = [{ at: [45.09, 6.07], r: 8000, look: 'alpe' }, { at: [46.53, 10.5], r: 9000, look: 'stelvio' }, { at: [46.44, 13.76], r: 9000, look: 'vrsic', up: true },
+  { at: [47.13, 12.82], r: 9000, look: 'glockner', up: true }, { at: [47.47, 12.42], r: 5000, look: 'kitzhorn', up: true }];
+export const bendsAt = (lat, lon) => BENDS.find(b => Math.hypot(lat - b.at[0], (lon - b.at[1]) * Math.cos((lat * Math.PI) / 180)) * 111195 < b.r) || null;
+
 export const TURN_R = 1;        // m: who rides near the middle turns back at the end no tighter than this
 
 // The road's line: straight where the road is straight, round in its

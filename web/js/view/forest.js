@@ -5,7 +5,7 @@
 // leaves are painted, two triangles each, the light on it as on them. One
 // goes over into the next pixel by pixel, so nothing pops.
 // docs/world3d.md, "Trees and plants".
-import { LEVELS, PLANTS, STEP, TREES, TURN, inSight, within, woodsOf } from '../engine/scenery.js';
+import { LEVELS, PLANTS, STEP, TREES, TURN, inSight, within, woodsOf } from '../engine/seen.js';
 import { indexed } from './indexed.js';
 import { pause } from './programs.js';
 import { FAR_DEPTH_FS, FAR_FS, FAR_VS, SHOT_FS, SHOT_VS, TREE_DEPTH_FS, TREE_FS, TREE_VS, VIEWS } from './shaders/trees.js';

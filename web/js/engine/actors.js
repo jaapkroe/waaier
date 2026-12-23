@@ -12,6 +12,7 @@
 // (world/life.js makes it; each function here says what it asks of it).
 import { FIELD, KINDS, chance, flocks, herd, tractor } from './herds.js';
 import { segments } from './race.js';
+import { nearby } from './sounds.js';
 
 // ---------- chance that is the same everywhere ----------
 
@@ -663,20 +664,4 @@ export function actors(route, land, lines, hairpins, share = 1) {
     still: [...animals, ...cars, ...folk].filter(most), flocks: flown, birds, ways: drives, gates, fences,
     painted: painted(route, L, lines, full), near: nearby([...animals, ...folk, ...birds], land.streams),
   };
-}
-
-// What makes a sound near the road, for the sound of the ride (sounds.js):
-// [{d, side, kind, n}], d in m along the route and side in m to the right of
-// it, in order: each herd, the crowd every 25 m of road and side, the gulls,
-// and the streams ([{d, side}]). kind: who is heard, by HEARD, or the animal.
-const HEARD = { brown: 'cow', highland: 'cow', longhorn: 'cow', goat: 'sheep', person: 'crowd' };
-export function nearby(list, streams = []) {
-  const all = new Map();
-  for (const a of list) {
-    const who = a.kind || a.bird, kind = HEARD[who] || who, key = kind === 'crowd' ? `${Math.floor(a.d / 25)},${a.side > 0}` : a.herd || `${who}${a.d}`;
-    const o = all.get(key) || all.set(key, { d: 0, side: 0, kind, n: 0, m: 0 }).get(key);
-    o.d += a.d; o.side += a.side; o.n += a.n || 1; o.m++;
-  }
-  return [...all.values()].map(({ d, side, kind, n, m }) => ({ d: Math.round(d / m), side: Math.round(side / m), kind, n })).filter(o => o.kind !== 'crowd' || o.n > 2)
-    .concat(streams.map(({ d, side }) => ({ d: Math.round(d), side: Math.round(side), kind: 'stream', n: 1 }))).sort((a, b) => a.d - b.d);
 }

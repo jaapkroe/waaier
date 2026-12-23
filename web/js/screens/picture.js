@@ -7,9 +7,9 @@
 import { SEASONS, TIMES, WEATHERS, course, keep, skyOf } from '../engine/sky.js';
 import { me, saveMe, store } from '../store.js';
 import { T, btn, choice, h, note, sheet, toggle } from '../ui.js';
+import { SCALES, detail3d, scale3d, screenScale, textures3d } from '../view/choice3d.js';
 import { sharp } from '../view/meter.js';
 import { palette } from '../view/world.js';
-import { SCALES, detail3d, scale3d, screenScale, textures3d } from '../view/world3d.js';
 
 export const VIEWS = ['2d', '3d', 'street'];
 

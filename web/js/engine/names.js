@@ -1,9 +1,8 @@
 // The names along a route, said on the ride where one passes them: each
 // village at its sign, as web/roads/<id>.json has them, and each hairpin of
 // a climb whose bends have a number on a board (docs/world3d.md, "Signs").
-import { bendsAt } from './landmarks.js';
 import { place } from './route.js';
-import { numbered } from './world/line.js';
+import { bendsAt, numbered } from './world/line.js';
 
 const SHOWN = 60; // m past its sign a name is said
 

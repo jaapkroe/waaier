@@ -1,10 +1,9 @@
 // The signs along our road in the 3D world (scenery.js).
-import { bendsAt } from '../landmarks.js';
 import { hex } from '../things.js';
 import { camera, hidden } from './camera.js';
 import { PAVED, TOWN } from './land.js';
 import { ROAD_STEP } from './levels.js';
-import { numbered } from './line.js';
+import { bendsAt, numbered } from './line.js';
 import { cellKey, wrap } from './maths.js';
 
 // How big a sign is, m: its board, wide and high, and how far up it hangs (a stone: 0); a town's as long as its name.

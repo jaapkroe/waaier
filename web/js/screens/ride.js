@@ -11,7 +11,7 @@ import { BIKE_LEN } from '../engine/physics.js';
 import { FELT, gaps, leads, standings, wheels } from '../engine/race.js';
 import { stats } from '../engine/recorder.js';
 import { place, spot } from '../engine/route.js';
-import { BACK, wideBack } from '../engine/scenery.js';
+import { BACK, wideBack } from '../engine/world/camera.js';
 import { skyNow, skyOf } from '../engine/sky.js';
 import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zoneOf }
   from '../engine/workout.js';
@@ -25,13 +25,13 @@ import { GEARS, myFtp, myMaxHr, myName, setOwn } from '../session.js';
 import { cue } from '../sound.js';
 import { me, store } from '../store.js';
 import { T, ZONES, btn, choice, fill, fmt, h, icon, inkOn, note, placeNote, relive, sheet, stepper } from '../ui.js';
+import { World3D, detail3d, load3d, textures3d, worldOf } from '../view/choice3d.js';
 import { Course } from '../view/course.js';
 import { Loading, bakeBar } from '../view/loading.js';
 import { Meter } from '../view/meter.js';
 import { Google, Street } from '../view/street.js';
 import { World } from '../view/world.js';
 import { riding } from '../view/rider3d.js';
-import { World3D, detail3d, textures3d, worldOf } from '../view/world3d.js';
 import { bars, ridden } from './graphs.js';
 import { cornerMap } from './map.js';
 import { mapillary, mayPhoto, picture, setPicture, source } from './picture.js';
@@ -192,6 +192,7 @@ export function rideScreen(app) {
   // ready (was). And the meter of what drawing costs, for who wants to see.
   let world3d = null;
   let was = null;
+  let loads = false; // its code is on its way
   let broken = false; // the 3D world failed on this device: not again this ride
   let lost = -LOST_AGAIN; // when the device last took the GPU away from it
   let meter = null;
@@ -212,7 +213,14 @@ export function rideScreen(app) {
       world3d.close();
       world3d = null;
     }
-    if (id && !world3d) world3d = new World3D(world, id, s.route, sky, across);
+    loads = !!id && !World3D;
+    if (loads) {
+      load3d().then(ok => {
+        if (ok || broken) return;
+        broken = true;
+        note(T('De 3D-wereld kon niet geladen worden; de getekende weg gaat door.', 'The 3D world could not be loaded; the drawn road goes on.'));
+      });
+    } else if (id && !world3d) world3d = new World3D(world, id, s.route, sky, across);
     if (world3d?.failed) {
       note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',
         'This server has no 3D world of this route; the drawn road goes on.')
@@ -1033,7 +1041,7 @@ export function rideScreen(app) {
     was?.go(d);
     const shown = world3d?.ready ? world3d : was, three = !!shown?.ready;
     // Not built here yet (at first, or after a jump): dark under its bar, not the drawn road.
-    const dark = !three && !!world3d && !world3d.waiting && !world3d.failed;
+    const dark = !three && (loads || (!!world3d && !world3d.waiting && !world3d.failed));
     if (dark !== el.classList.contains('dark3d')) { el.classList.toggle('dark3d', dark); world.clear(); }
     if (loading && world3d?.ready) { loading.done(); loading = null; }
     else if (loading) loading.update(world3d.progress, t0);

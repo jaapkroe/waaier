@@ -25,7 +25,8 @@ import { routeMap, sketchOf, traceOf } from './map.js';
 import { bars, profileLine } from './graphs.js';
 import { WAYS, codesSheet, groupSheet, leadSheet, ownText, raceText, wayOf, wayText, withWay } from './coach.js';
 import { profileSheet } from './me.js';
-import { skyRow } from './picture.js';
+import { picture, skyRow } from './picture.js';
+import { World3D, load3d, worldOf } from '../view/choice3d.js';
 import { bakeBar } from '../view/loading.js';
 import { HOME } from '../where.js';
 import { keyNow, make, stateNow } from '../worlds.js';
@@ -42,6 +43,8 @@ function planBoard(app, ctx) {
   const { plan, road, wait, set, can, solo } = ctx;
   const train = plan.mode === 'workout';
   const w = plan.workout;
+  // The code of the 3D world, beforehand: so it is there as the ride begins.
+  if (!World3D && picture() !== '2d' && worldOf(plan.route, road)) load3d();
   const most = w && watts(myFtp(), top(w), { map: me.map });
   const guess = me.ftp ? '' : T(' (je FTP is geschat)', ' (your FTP is estimated)');
   const line = train ? 0 : finishLine(plan.finish, road);

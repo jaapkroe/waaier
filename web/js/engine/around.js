@@ -8,13 +8,15 @@
 //
 // All in metres east and north of the route's first point; heights at the
 // squares' corners.
-import { nearby } from './actors.js';
 import { FIELD, chance, herd, tractor } from './herds.js';
 import { MOUNTAIN, country, region } from './looks.js';
 import { surfaceAt, waterAt } from './route.js';
-import { EARTH, EX, beltAt, leewayOf, likeOf, pickOf, placer } from './scenery.js';
+import { nearby } from './sounds.js';
 import { stretchAt } from './stretches.js';
-import { ROAD_STEP } from './world/levels.js';
+import { leewayOf } from './world/camera.js';
+import { beltAt, likeOf, pickOf } from './world/kinds.js';
+import { EARTH, EX, ROAD_STEP } from './world/levels.js';
+import { placer } from './world/line.js';
 
 export const V = 1;        // of how it is packed
 export const CELL = 20;

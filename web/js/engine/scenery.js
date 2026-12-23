@@ -9,7 +9,8 @@
 // 160 m, of 10 m cells near the road and of 80 m ones far from it. A tile
 // hangs a skirt from its edges, so no gap shows where it meets a coarser one.
 //
-// This is its door: all of it is in world/, by what it makes. build() goes
+// This is its door for who builds it, and seen.js for who draws it: all of it
+// is in world/, by what it makes. build() goes
 // through its stages in turn. Each is a function of W, the world being made:
 // it takes from W, at its top, what the stages before it left there, and
 // leaves there, at its end, what those after it need.
@@ -37,20 +38,14 @@ import { drawPoints, drawAlong, drawRoadside, furnish } from './world/things.js'
 import { plantTrees, growPlants } from './world/trees.js';
 import { planSides, joinWays, fileWays, drawWays } from './world/ways.js';
 
+export * from './seen.js';
 export { DETAIL } from './things.js';
-export { BACK, UP, LOOK, DOWN, NEAR, FAR, camera, half, WIDE, wideBack, tailOf, upFor, leewayOf, pathAt, acrossAt,
-  riseAt, liftOf, lens, rays, room, hidden, sight, Pace } from './world/camera.js';
-export { steady, waters, SURFACES, surfaces } from './world/classes.js';
-export { decode, Grid, Ground } from './world/grids.js';
-export { KIND, TREES, BARE, LOW, CROP, beltAt, likeOf, pickOf } from './world/kinds.js';
-export { GROUND, WATER } from './world/land.js';
-export { ORIGIN, MATERIALS, materialPicture, WATERS, PAINT_MAT, WATER_MAT, CLASSES, PLANTS, SHEETS, sheetPicture, seasonColours } from './world/land.js';
-export { EX, LAID, EARTH, TILE, LEVELS, FAR_AT, KINDS, STAGES, startLevel } from './world/levels.js';
-export { OVER, STEP, TURN, inSight, look, reachOf, trianglesOf, within, woodsOf } from './world/drawn.js';
 export { cutBlocks } from './world/blocks.js';
-export { hairpins, line, placer } from './world/line.js';
+export { steady, waters, SURFACES, surfaces } from './world/classes.js';
+export { decode } from './world/grids.js';
+export { STAGES } from './world/levels.js';
+export { hairpins, line } from './world/line.js';
 export { Mesh, unpacked } from './world/mesh.js';
-export { firstTime, nearestD, heldAt, drawnWith } from './world/pieces.js';
 
 // world: decode()'s; route: unpacked (engine/route.js). Returns typed arrays
 // for the GPU, and what is drawn over it (signs) and needs the ground.

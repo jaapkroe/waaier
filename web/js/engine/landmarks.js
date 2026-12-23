@@ -44,11 +44,6 @@ export const LANDMARKS = [
   { at: [45.5086, -73.5874], ang: 35, draw: 'cross' },
 ];
 
-// The roads whose hairpins have a board each (view/signs3d.js draws it): look: how it is there; up: counted from the foot, not down to the top; within r m.
-const BENDS = [{ at: [45.09, 6.07], r: 8000, look: 'alpe' }, { at: [46.53, 10.5], r: 9000, look: 'stelvio' }, { at: [46.44, 13.76], r: 9000, look: 'vrsic', up: true },
-  { at: [47.13, 12.82], r: 9000, look: 'glockner', up: true }, { at: [47.47, 12.42], r: 5000, look: 'kitzhorn', up: true }];
-export const bendsAt = (lat, lon) => BENDS.find(b => Math.hypot(lat - b.at[0], (lon - b.at[1]) * Math.cos((lat * Math.PI) / 180)) * 111195 < b.r) || null;
-
 // Bridges as they are, within r m of a place. ours: how the arch over the river goes on a bridge of our road ('truss': two ribs of lattice;
 // 'rib': one, on splayed legs), of colour c. over: one of the map's over ours, hung from cables between two gates of colour over. girder: the steel of a
 // railway's, of that colour.

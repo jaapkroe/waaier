@@ -2,7 +2,6 @@
 import { at } from '../route.js';
 import { EARTH, EX, ROAD_STEP } from './levels.js';
 import { smooth, wrap } from './maths.js';
-import { riseOf } from './sides.js';
 
 export const BACK = 7;   // m behind me, along the road
 export const UP = 2.4;   // m above the road
@@ -164,9 +163,10 @@ export function pathAt(path, route, d, side) {
   const most = leewayAt(path, route, d);
   return Math.min(most, Math.max(-most, side + path.lane));
 }
-// How high the road's surface lies off m right of its middle at d, over its
-// middle (falls: the build's, two to a sample: how it falls to the left and to
-// the right, sides.js's riseOf).
+// How high the road's surface lies off m right of its middle, over its middle: fall, [left, right], m a m down from its crown,
+// which is round.
+export const riseOf = (fall, off) => -fall[off > 0 ? 1 : 0] * (Math.hypot(off, 0.3) - 0.3);
+// And at d of the route (falls: the build's, two to a sample).
 export const riseAt = ({ falls }, route, d, off) => {
   const u = Math.min(falls.length / 2 - 1.001, at(route, d).x / ROAD_STEP), n = Math.floor(u), k = 2 * n + (off > 0 ? 1 : 0), back = at(route, d).back;
   if (back) return riseAt({ falls }, route, at(route, d).x, -off);

@@ -13,7 +13,7 @@ import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/rider3d.js';
 import { SURFACES } from '../web/js/view/signs3d.js';
 import { FIT, STUFF } from '../web/js/engine/fittings.js';
-import { bendsAt } from '../web/js/engine/landmarks.js';
+import { bendsAt } from '../web/js/engine/world/line.js';
 import { FRONTS, FRONT_AT } from '../web/js/engine/things.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);

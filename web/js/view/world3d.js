@@ -16,13 +16,13 @@ import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at } from '../engine/route.js';
 import { BACK, EX, Ground, KINDS, PLANTS, Pace, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
-  acrossAt, liftOf, pathAt, riseAt, placer, room, startLevel } from '../engine/scenery.js';
+  acrossAt, liftOf, pathAt, riseAt, placer, room } from '../engine/seen.js';
 import { FITS } from '../engine/fittings.js';
 import { wordsOf } from '../engine/looks.js';
-import { store } from '../store.js';
 import { heat } from '../where.js';
-import { pieces, served } from '../worlds.js';
+import { pieces } from '../worlds.js';
 import { Actors } from './actors3d.js';
+import { SCALES, detail3d, scale3d, screenScale, textures3d } from './choice3d.js';
 import { Fittings } from './fittings3d.js';
 import { FOREST_UNITS, Forest } from './forest.js';
 import { Letters } from './letters3d.js';
@@ -40,47 +40,11 @@ import { OPEN, SUNLIT, Shadows } from './shadows.js';
 import { PX, SURFACES, boardOf, surfaceOf, weathered } from './signs3d.js';
 import { rain, tag } from './world.js';
 
-// The routes of routes.json that have a world (web/worlds/<id>.bin).
-const WORLDS = new Set(['alpe', 'ballon', 'mook', 'nijmegen', 'zeeland', 'zevenheuvelen', 'nk2026', 'cauberg', 'posbank', 'kwaremont', 'huy', 'ventoux',
-  'arenberg', 'angliru', 'calobra', 'stelvio', 'strade', 'furka', 'lavaux', 'schauinsland', 'mosel', 'vrsic', 'bled', 'glockner', 'kitzhorn',
-  'patios', 'chinesa', 'chapman', 'kigali', 'azami', 'japancup', 'willunga', 'crown', 'hawkhill', 'montroyal']);
-// A route of one's own has the world the server baked for it, once it is
-// there (worlds.js): 'gpx:' and its key.
-export const worldOf = (id, route) => (WORLDS.has(id) ? id : id === 'gpx' ? served(route) : null);
 // The pieces of a world, [{from, to, url}]: one of ours is one; of one the
 // server still bakes, those not baked yet have no url.
 const piecesOf = (id, route) => (id.startsWith('gpx:') ? pieces(id.slice(4), route)
   : [{ from: 0, to: Infinity, url: new URL(`../../worlds/${id}.bin`, import.meta.url).href }]);
 
-// How sharp: pixels to a CSS pixel. Unless chosen the screen's own, 1 to 2; a
-// choice goes above the screen's too, and is then drawn finer than it shows
-// (smoother edges). Below 1 for a weak GPU; while frames are slow it goes
-// coarser by itself (Pace).
-export const SCALES = [0.5, 0.75, 1, 1.5, 2];
-export const screenScale = () => Math.min(SCALES.at(-1), Math.max(1, devicePixelRatio || 1));
-// The one chosen (the nearest of SCALES, as an older app kept others too), or 0: by the screen.
-export function scale3d() {
-  const v = store.get('scale3d');
-  return v > 0 ? SCALES.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)) : 0;
-}
-// How much is drawn (LEVELS, engine/things.js's DETAIL): 0 low, 1 normal, 2
-// high. Unless the rider chose, as the device can (startLevel).
-let start = null;
-export function detail3d() {
-  const d = store.get('detail3d');
-  if ([0, 1, 2].includes(d)) return d;
-  const { hardwareConcurrency: cores, deviceMemory: memory } = navigator, touch = matchMedia('(pointer: coarse)').matches;
-  return (start ??= startLevel({ touch, cores, memory, gpu: touch ? '' : gpuName() }));
-}
-// What the browser calls its GPU; '' where it does not say.
-function gpuName() {
-  const gl = document.createElement('canvas').getContext('webgl2'), ext = gl?.getExtension('WEBGL_debug_renderer_info');
-  const name = (gl && String(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER))) || '';
-  gl?.getExtension('WEBGL_lose_context')?.loseContext();
-  return name;
-}
-// Whether the pictures of what the world is made of (generate/textures.py's) are drawn: unless turned off.
-export const textures3d = () => store.get('textures3d') !== false;
 // CSS px a metre: a rider drawn larger than this (some 60 px tall) is drawn
 // fine (rider3d.js), except at the low detail and while frames are slow.
 const FINE = 35;
@@ -151,7 +115,7 @@ export class World3D {
   // Whether its season is one for a coat.
   get #cold() { return this.sky.season === 'winter' || this.sky.season === 'autumn'; }
 
-  // What makes a sound near the road, for the sound of the ride (engine/actors.js's nearby).
+  // What makes a sound near the road, for the sound of the ride (engine/sounds.js's nearby).
   get near() { return (this.nears ||= [...this.parts.values()].flatMap(p => p.heard).sort((a, b) => a.d - b.d)); }
 
   // The light over it now (engine/sky.js's lightOf).

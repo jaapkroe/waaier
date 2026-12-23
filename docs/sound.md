@@ -73,7 +73,7 @@ What stands beside the road is heard from its own side, the nearer the
 louder (`heard`): cows, with bells up in the mountains, sheep, gulls, ducks,
 a stream, and people. The 3D world and the drawn road each give a list of what
 they show there: `[{d, side, kind, n}]`, in metres along the route and to the
-right of it, what it is and how many (`nearby` in `engine/actors.js`). At the
+right of it, what it is and how many (`nearby` in `engine/sounds.js`). At the
 finish there are always some people.
 
 ## In a call, and beside your music

@@ -3,6 +3,7 @@
 // (docs/world3d.md, "The road's cross-section"). Of each sample of the road,
 // each side, a row of COLUMNS points; road.js draws the rows as one ground
 // along the road, and the ground round it (ground.js) stays under that.
+import { riseOf } from './camera.js';
 import { FARM, FOREST, GRASS, HEATH, MEADOW, PAVED, TOWN } from './land.js';
 import { ROAD_STEP } from './levels.js';
 import { noise, smooth, wrap } from './maths.js';
@@ -23,10 +24,6 @@ const CLOSE = 5;   // m between two legs of a hairpin: no further apart one stan
 const FALL = 3;    // m the land falls beside a road before it has a rail or a wall
 const WALL_LEAST = 20; // m
 const RAIL_LEAST = 20, RAIL_GAP = 25; // m: no shorter piece of one, no shorter gap in one
-
-// How high the road's surface lies off m right of its middle, over its middle: fall, [left, right], m a m down from its crown,
-// which is round.
-export const riseOf = (fall, off) => -fall[off > 0 ? 1 : 0] * (Math.hypot(off, 0.3) - 0.3);
 
 // How the road lies: round, and over to the inside of its bends.
 export function tiltRoad(W) {

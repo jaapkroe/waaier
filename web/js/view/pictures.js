@@ -5,7 +5,7 @@
 // wear of the land and the clouds. The app paints them itself while the
 // world builds (paint.js, paintings.js, leaves.js); where the server has a
 // model's picture of one (generate/), that takes its place as it comes.
-import { MATERIALS, SHEETS, materialPicture, sheetPicture } from '../engine/scenery.js';
+import { MATERIALS, SHEETS, materialPicture, sheetPicture } from '../engine/seen.js';
 import { FRONTS } from '../engine/things.js';
 import { LEAVES } from './leaves.js';
 import { Painter } from './paint.js';

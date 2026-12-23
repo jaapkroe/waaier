@@ -195,3 +195,19 @@ export function heard(near, route, d, finish = 0) {
   if (finish > 0 && line < REACH && !out.some(o => o.kind === 'crowd')) out.push({ kind: 'crowd', n: FANS, m: line, pan: 0 });
   return out.sort((a, b) => a.m - b.m).slice(0, MOST).map(({ m, ...o }) => ({ ...o, gain: (1 - m / REACH) ** 2 }));
 }
+
+// What makes a sound near the road, in the drawn world and the 3D one, for the sound of the ride:
+// [{d, side, kind, n}], d in m along the route and side in m to the right of
+// it, in order: each herd, the crowd every 25 m of road and side, the gulls,
+// and the streams ([{d, side}]). kind: who is heard, by HEARD, or the animal.
+const HEARD = { brown: 'cow', highland: 'cow', longhorn: 'cow', goat: 'sheep', person: 'crowd' };
+export function nearby(list, streams = []) {
+  const all = new Map();
+  for (const a of list) {
+    const who = a.kind || a.bird, kind = HEARD[who] || who, key = kind === 'crowd' ? `${Math.floor(a.d / 25)},${a.side > 0}` : a.herd || `${who}${a.d}`;
+    const o = all.get(key) || all.set(key, { d: 0, side: 0, kind, n: 0, m: 0 }).get(key);
+    o.d += a.d; o.side += a.side; o.n += a.n || 1; o.m++;
+  }
+  return [...all.values()].map(({ d, side, kind, n, m }) => ({ d: Math.round(d / m), side: Math.round(side / m), kind, n })).filter(o => o.kind !== 'crowd' || o.n > 2)
+    .concat(streams.map(({ d, side }) => ({ d: Math.round(d), side: Math.round(side), kind: 'stream', n: 1 }))).sort((a, b) => a.d - b.d);
+}

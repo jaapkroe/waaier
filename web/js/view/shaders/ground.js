@@ -1,6 +1,6 @@
 // The ground, the roads and the houses: all of the 3D world (world3d.js)
 // that is not a tree, a rider or a sign. docs/world3d.md, "A corner" and "Materials".
-import { EX, LAID, MATERIALS, ORIGIN, PAINT_MAT, WATER_MAT, liftOf } from '../../engine/scenery.js';
+import { EX, LAID, MATERIALS, ORIGIN, PAINT_MAT, WATER_MAT, liftOf } from '../../engine/seen.js';
 import { FRONTS, FRONT_AT } from '../../engine/things.js';
 import { GROUNDS } from '../paintings.js';
 import { OPEN, SUNLIT } from '../shadows.js';

@@ -5,7 +5,7 @@
 // by the ride's clock. docs/world3d.md, "Life along the road".
 import { FLAGS, aside, driving } from '../engine/actors.js';
 import { GONE, bird, startles } from '../engine/herds.js';
-import { EX } from '../engine/scenery.js';
+import { EX } from '../engine/seen.js';
 import { indexed } from './indexed.js';
 import { CORNER, LEVELS, SHAPES, modelOf } from './models3d.js';
 import { ACTOR_FS, ACTOR_VS, FOOT_FS, FOOT_VS, HAS, POSES } from './shaders/actors.js';

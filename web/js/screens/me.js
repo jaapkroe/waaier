@@ -7,7 +7,7 @@ import { myFtp, myMaxHr } from '../session.js';
 import { screenTab } from '../hud.js';
 import { me, store } from '../store.js';
 import { T, btn, choice, fill, h, note, sheet, toggle } from '../ui.js';
-import { worldOf } from '../view/world3d.js';
+import { worldOf } from '../view/choice3d.js';
 import { APP } from '../where.js';
 import { ask } from '../words.js';
 import { withWay } from './coach.js';

@@ -5,7 +5,7 @@
 // all over them and darker within. Two levels, `near` and `mid`: the second
 // has the same bunches of fewer, larger cards, so that one goes over into the
 // other. A plant is cards that stand on their foot. Each the same every time.
-import { CROP, KIND, SHEETS, TREES } from '../engine/scenery.js';
+import { CROP, KIND, SHEETS, TREES } from '../engine/seen.js';
 
 export const CORNER = 12; // numbers to a corner (TREE_IN)
 export const LAYER = Object.fromEntries(SHEETS.map((s, i) => [s.name, i]));

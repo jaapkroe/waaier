@@ -36,7 +36,8 @@ test('the app asks the server it was made for, and no log says which', async () 
     // What the page names is there, and what is for a site only is not.
     for (const [, f] of page.matchAll(/(?:href|src)="([^"/][^"]*)"/g)) assert.ok(existsSync(join(dir, f)), f);
     for (const f of ['sw.js', 'manifest.webmanifest', 'streetview.html']) assert.ok(!existsSync(join(dir, f)), f);
-    assert.ok(page.includes('modulepreload" href="js/view/world3d.js"'));
+    assert.ok(page.includes('modulepreload" href="js/view/world.js"'));
+    assert.ok(existsSync(join(dir, 'js/view/world3d.js')) && !page.includes('world3d.js'), 'the 3D world is in the app, and loads with a ride in it');
     for (const v of ['http://secret.example', 'secret.example', 'https://secret.example/waaier', 'https://me:secret@example.org']) {
       const r = await bundle(v, join(dir, 'x'));
       assert.equal(r.status, 1, v);

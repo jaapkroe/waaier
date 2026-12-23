@@ -1,7 +1,7 @@
 // The trees, the bushes and the plants of the 3D world (forest.js), each
 // as many times as there are of it: trees3d.js's models near by, and further
 // off a picture of each kind's, made of those same models (FAR_*, SHOT_*).
-import { EX, OVER } from '../../engine/scenery.js';
+import { EX, OVER } from '../../engine/seen.js';
 import { SUNLIT } from '../shadows.js';
 import { LAYER, SHEET } from '../trees3d.js';
 import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, TINT } from './scene.js';

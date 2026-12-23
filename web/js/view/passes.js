@@ -2,7 +2,7 @@
 // other. Who has something new to draw adds a pass of its own there: a
 // function of the Frame, which knows what is seen and from where, uses the
 // programs, and counts. docs/world3d.md, "A picture, pass by pass".
-import { EX, FAR_AT, KINDS, LEVELS, ORIGIN, inSight, look, rays, reachOf } from '../engine/scenery.js';
+import { EX, FAR_AT, KINDS, LEVELS, ORIGIN, inSight, look, rays, reachOf } from '../engine/seen.js';
 import { hex } from '../engine/things.js';
 
 export class Frame {

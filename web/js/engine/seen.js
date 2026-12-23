@@ -1,0 +1,15 @@
+// What drawing the 3D world needs of it, apart from what builds it
+// (scenery.js, which the worker loads): the camera, the levels of detail, the
+// kinds and materials, and what of a built world is in sight. The page loads
+// this for a ride in 3D; the drawn road takes only world/camera.js, levels.js
+// and line.js.
+export { BACK, UP, LOOK, DOWN, NEAR, FAR, camera, half, WIDE, wideBack, tailOf, upFor, leewayOf, pathAt, acrossAt,
+  riseAt, liftOf, lens, rays, room, hidden, sight, Pace } from './world/camera.js';
+export { OVER, STEP, TURN, inSight, look, reachOf, trianglesOf, within, woodsOf } from './world/drawn.js';
+export { Grid, Ground } from './world/grids.js';
+export { KIND, TREES, BARE, LOW, CROP, beltAt, likeOf, pickOf } from './world/kinds.js';
+export { ORIGIN, MATERIALS, materialPicture, GROUND, WATER, WATERS, PAINT_MAT, WATER_MAT, CLASSES, PLANTS, SHEETS, sheetPicture,
+  seasonColours } from './world/land.js';
+export { EX, LAID, EARTH, TILE, LEVELS, FAR_AT, KINDS, startLevel } from './world/levels.js';
+export { placer } from './world/line.js';
+export { firstTime, nearestD, heldAt, drawnWith } from './world/pieces.js';

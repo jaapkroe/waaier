@@ -7,7 +7,7 @@
 import { T, h, lang } from '../ui.js';
 
 const num = (v, d = 1) => (lang() === 'nl' ? v.toFixed(d).replace('.', ',') : v.toFixed(d));
-// A sharpness (world3d.js's SCALES), 0.75, 1, 1.5: as many decimals as it has.
+// A sharpness (choice3d.js's SCALES), 0.75, 1, 1.5: as many decimals as it has.
 export const sharp = v => num(v, Math.round(v * 100) % 10 ? 2 : Math.round(v * 10) % 10 ? 1 : 0);
 
 export class Meter {

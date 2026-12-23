@@ -1,7 +1,7 @@
 // What the shaders of the 3D world (view/world3d.js) share: the scene's
 // light and weather, one block of uniforms that light.js writes once a
 // frame, and the functions that use it. docs/world3d.md, "The light".
-import { EARTH, EX } from '../../engine/scenery.js';
+import { EARTH, EX } from '../../engine/seen.js';
 import { LUMA, SOFT } from '../../engine/sky.js';
 
 // The block, by name (light.js's SCENE has the same, in the same order):
