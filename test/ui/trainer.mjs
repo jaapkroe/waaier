@@ -76,7 +76,7 @@ try {
     if (kind === 'ftms') {
       await page.getByRole('button', { name: 'Hulp bij verbinden' }).click();
       await page.getByRole('dialog', { name: 'Je trainer verbinden' })
-        .getByText(/^Sturen \(Zwift Ride, Elite Sterzo\) en de knoppen van een Zwift Ride, Click of Play werken in Waaier niet.*zet Virtuele versnellingen aan/).waitFor({ timeout: 4000 });
+        .getByText(/^Een stuurplaat en de knoppen van een Zwift Ride, Click of Play werken niet in Waaier.*zet Virtuele versnellingen aan/).waitFor({ timeout: 4000 });
       await page.keyboard.press('Escape');
       console.log('ok  the trainer sheet has its help a tap away: steering and the Zwift buttons do not work, and how to shift instead');
     }

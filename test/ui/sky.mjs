@@ -182,10 +182,10 @@ try {
   await own.getByRole('button', { name: 'Bewaar' }).click();
   await own.getByText(/Je eigen Mapillary-token staat erin/).waitFor();
   await c.page.keyboard.press('Escape');
-  // What goes where, in the help, says so too.
+  // Who sees what, in the help, says so too.
   await c.page.getByRole('button', { name: 'Hulp en uitleg' }).click();
-  await c.page.getByRole('button', { name: /^Wat gaat waarheen/ }).click();
-  await c.page.getByText(/Met een eigen Mapillary-token weet Mapillary ook dat jij het bent\. Ze staan aan\.$/).waitFor();
+  await c.page.getByRole('button', { name: /^Wie ziet wat/ }).click();
+  await c.page.getByText(/Met een eigen Mapillary-token weet Mapillary ook dat jij het bent\. Dat staat nu aan\.$/).waitFor();
   await c.page.keyboard.press('Escape'); await c.page.keyboard.press('Escape');
   await demo(c.page);
   await c.page.getByRole('button', { name: /Alleen rijden/ }).click();

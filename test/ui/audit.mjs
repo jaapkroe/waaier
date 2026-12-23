@@ -108,8 +108,9 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Hulp en uitleg'); await see('help');
   await tap(/^Wat betekent wat/); await see('words'); await page.locator('dialog[open] .pick').last().click(); await see('word');
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
-  for (const [topic, name] of [[/^Je trainer verbinden/, 'help-trainer'], [/^Op een iPhone of iPad/, 'help-iphone'], [/^Je ritten/, 'help-rides'], [/^Wat gaat waarheen/, 'help-where']]) {
-    await tap(topic); await see(name); await page.keyboard.press('Escape');
+  for (const [topic, name] of [[/^Zo begin je/, 'help-start'], [/^Je trainer verbinden/, 'help-trainer'], [/^Op een iPhone of iPad/, 'help-iphone'], [/^Op de fiets/, 'help-ride'],
+    [/^Samen rijden/, 'help-together'], [/^Beeld, geluid/, 'help-look'], [/^Je ritten/, 'help-rides'], [/^Wie ziet wat/, 'help-where']]) {
+    await page.locator('dialog[open]').getByRole('button', { name: topic }).click(); await see(name); await page.keyboard.press('Escape');
   }
   await page.keyboard.press('Escape');
   // Koppelen: each way out, Endurain, and intervals.icu linked: its rides

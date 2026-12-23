@@ -82,7 +82,7 @@ try {
   await a.page.getByRole('button', { name: 'Meer woorden' }).click();
   await a.page.getByRole('dialog', { name: 'Wat betekent wat?' }).getByRole('button', { name: /^FTP %-niveau/ }).click();
   const explained = a.page.getByRole('dialog', { name: 'FTP %-niveau' });
-  await explained.getByText(/alleen als ieders FTP klopt/).waitFor();
+  await explained.getByText(/alleen eerlijk als ieders FTP klopt/).waitFor();
   assert.equal(await explained.getByRole('button', { name: 'Meer woorden' }).count(), 0);
   for (let i = 0; i < 3; i++) await a.page.keyboard.press('Escape');
   await a.page.getByRole('switch', { name: /^FTP %-niveau/ }).waitFor();
@@ -223,17 +223,17 @@ try {
   assert.equal(await notice.count(), 0, 'told once');
   assert.equal(await view('Straatbeeld').getAttribute('aria-checked'), 'true');
   await o.page.keyboard.press('Escape');
-  // What goes where, in the help, says all of it: the call, the threshold,
+  // Who sees what, in the help, says all of it: the call, the threshold,
   // the numbers after a group ride, and the photos, whether chosen or not.
   await o.page.getByRole('button', { name: 'Hulp en uitleg' }).click();
-  await o.page.getByRole('button', { name: /^Wat gaat waarheen/ }).click();
+  await o.page.getByRole('button', { name: /^Wie ziet wat/ }).click();
   await o.page.getByText(/de STUN-server \(stun\.nextcloud\.com, stun\.linphone\.org\) ook/).waitFor();
-  await o.page.getByText(/^Je groep ziet je naam, FTP, maximale hartslag en drempelhartslag/).waitFor();
-  await o.page.getByText(/^Na een rit in een groep krijgt de groep je rit in een paar getallen/).waitFor();
-  await o.page.getByText(/^Straatfoto’s, als je bij Wereld Straatbeeld kiest: .* Ze staan aan\.$/).waitFor();
+  await o.page.getByText(/^Je groep ziet je naam, je renner, je FTP, maximale hartslag en drempelhartslag/).waitFor();
+  await o.page.getByText(/^Na de rit krijgt de groep hem in een paar getallen/).waitFor();
+  await o.page.getByText(/^Mapillary en Panoramax krijgen dan je IP-adres.* Dat staat nu aan\.$/).waitFor();
   assert.equal(await o.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.view'))), 'street');
   await o.page.keyboard.press('Escape'); await o.page.keyboard.press('Escape');
-  console.log('ok  street photos: nothing asked as the app opens; told what they send the first time they are chosen; 2D, 3D or street view; the help says what goes where');
+  console.log('ok  street photos: nothing asked as the app opens; told what they send the first time they are chosen; 2D, 3D or street view; the help says who sees what');
 
   const s = await rider(b, 'Solo', { ftp: 250 });
   all.push(s);
@@ -297,7 +297,7 @@ try {
   assert.equal(await peek(s.page, '(app) => app.session.clock.level'), 1.03);
   assert.match(await s.page.getByRole('group', { name: 'Niveau voor iedereen' }).innerText(), /Training\s*103%/);
   await s.page.getByRole('button', { name: 'Niveau voor iedereen 103%: wat is dat?' }).click();
-  await s.page.getByRole('dialog', { name: 'De training in procenten' }).getByText(/niet de weerstand van je trainer/).waitFor();
+  await s.page.getByRole('dialog', { name: 'De training in procenten' }).getByText(/elk doel 5% meer watt/).waitFor();
   await s.page.keyboard.press('Escape');
   // ERG off with a tap, and on again: as the setting.
   const erg = s.page.locator('.erg-btn');
