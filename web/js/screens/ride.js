@@ -927,9 +927,10 @@ export function rideScreen(app) {
     mo.tick(a, (v.cadence || 0) > 0 || w > 20);
     const lead = !line && front ? (front === 'lead' ? T('Jij trekt', 'You lead') : T('Je gaat naar voren', 'You go to the front')) : '';
     if (lead) line = lead;
-    // How to hand over, once on the way, and not over another note.
+    // How to hand over, once on the way, and not over another note; not up a
+    // climb, where the wheel saves little and the lead is no burden.
     const busy = says.length || mo.on || document.getElementById('note').classList.contains('show');
-    if (front === 'lead' && !toldLead && wait === 0 && !busy) {
+    if (front === 'lead' && !toldLead && wait === 0 && !busy && s.grade < 0.04) {
       toldLead = true;
       says.push([T('Jij trekt: er zit iemand in je wiel. Kop afgeven? Rij een poosje 10% rustiger, dan komt de volgende voorbij.',
         'You lead: someone sits on your wheel. Hand it over? Ride 10% easier for a while, and the next one comes past.'), 9000]);
