@@ -386,6 +386,14 @@ test('a water too small or too steep for the land to have it level is left out',
   assert.notEqual(pond(x => 100 + 0.12 * Math.max(0, x - 20), 120, 350), nameOf(WATER_MAT));
 });
 
+// The height map is too coarse for the bank of a river: laid as low as it is, the water had a cliff of one cell round it, in steps.
+test('the bank of a water goes down to it with the land over some cells, not at once', () => {
+  const { s } = world({ z: x => (x < 60 ? 108 : Math.max(100, 108 - (x - 60) / 10)), runs: () => 108, land: x => (x > 60 ? 8 : 1) });
+  const at = [15, 25, 35, 45, 55, 65].map(x => top(s, x, 300)[0]);
+  near(at.at(-1), 100, 0.3, 'the water');
+  for (let i = 1; i < at.length; i++) assert.ok(at[i - 1] - at[i] < 4 && at[i - 1] > at[i] - 0.01, `${at.map(z => z.toFixed(1))}`);
+});
+
 // The shore of a river in a town was a bank of grass, ragged as the map's cells are.
 test('a town has a quay by a large water, and open land a bank', () => {
   const by = (of, shore = 60) => {

@@ -88,6 +88,31 @@ export function layWater(W) {
   dryClasses(W);
 }
 
+// How much lower the banks of the water lie than the map has them, by their sample. Where the water lies lower than the map has it, also a
+// cell out from its shore, the map is too coarse for the bank, and that would be a cliff of one cell, in steps: it goes down with it, less
+// and less so over BANK cells. Not in a town, which holds it with a quay.
+const BANK = 3, SHARE = [0.75, 0.4, 0.15];
+function banksOf({ near, cls, flat, isWet }) {
+  const { w, h, data } = near, out = new Map(), built = k => { const c = cls.nearest(near.x(k % w), near.y(Math.floor(k / w))); return c === TOWN || c === PAVED; };
+  let edge = [];
+  for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
+    const k = j * w + i;
+    if (!isWet[k] || (isWet[k - 1] && isWet[k + 1] && isWet[k - w] && isWet[k + w])) continue;
+    let down = Infinity;
+    for (const q of [k, k - 1, k + 1, k - w, k + w]) if (isWet[q]) down = Math.min(down, data[q] - flat[q]);
+    if (down > 0.5) edge.push([k, down]);
+  }
+  for (let ring = 0; ring < BANK; ring++) {
+    const next = new Map();
+    for (const [k, down] of edge) for (const q of [k - 1, k + 1, k - w, k + w, k - w - 1, k - w + 1, k + w - 1, k + w + 1]) {
+      if (q >= 0 && q < isWet.length && !isWet[q] && !out.has(q) && !built(q)) next.set(q, Math.max(next.get(q) || 0, down));
+    }
+    for (const [k, down] of next) out.set(k, down * SHARE[ring]);
+    edge = [...next];
+  }
+  return out;
+}
+
 // The map's classes without the water that is left out, which no cell of the land's is wet by: from its shore in, the land beside it.
 function dryClasses(W) {
   const { near, cls, wet, isWet } = W, { w, h, cell } = near, data = cls.data.slice(), left = [];
@@ -202,10 +227,10 @@ export function shapeLand(W) {
     const { n } = nearRoad(x, y, 60);
     return n >= 0 && z > road[n].z + 0.1;
   };
-  const land = new Float32Array(N), ground = new Float32Array(N);
+  const land = new Float32Array(N), ground = new Float32Array(N), sunk = banksOf(W);
   for (let k = 0; k < N; k++) {
     const x = near.x(k % near.w), y = near.y(Math.floor(k / near.w));
-    land[k] = isWet[k] ? flat[k] + first.at(x, y) : near.data[k] + shift(x, y);
+    land[k] = isWet[k] ? flat[k] + first.at(x, y) : near.data[k] - (sunk.get(k) || 0) + shift(x, y);
   }
   // A lake stays level: moved as a whole, as its part nearest our road is; but not where the land round it moves by APART m more in one place
   // than in another (a route whose heights are not the map's).
