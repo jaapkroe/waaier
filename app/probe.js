@@ -3,12 +3,14 @@
 // the shell added is there and answers; then a ride alone with the demo
 // trainer, in a 3D world built by the app itself, or on the drawn road where
 // probeSet says so; and in an app with a server, a group on it. What came of
-// it is the text of #probe: "probe: ok" or "probe: failed", and what was found.
+// it is the text of #probe: "probe: ok" or "probe: failed", and what was
+// found; the iPhone's shell gets it too, for its test.
 (async () => {
   const line = document.createElement('p');
   line.id = 'probe';
   line.style.cssText = 'position:fixed;top:40%;left:0;right:0;z-index:2147483647;margin:0;background:#fff;color:#000;font-size:11px;pointer-events:none;overflow-wrap:anywhere';
-  const say = text => { line.textContent = 'probe: ' + text; (document.querySelector('dialog[open]') || document.body).append(line); };
+  const say = text => { line.textContent = 'probe: ' + text; (document.querySelector('dialog[open]') || document.body).append(line);
+    window.webkit?.messageHandlers?.waaier?.postMessage({ op: 'probe', text: line.textContent }).catch(() => {}); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let doing = '';
   const until = async (what, fn, ms = 60000) => {

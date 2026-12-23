@@ -300,6 +300,13 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         guard let m = message.body as? [String: Any], let op = m["op"] as? String else {
             return replyHandler(nil, "TypeError: A call without op.")
         }
+        #if DEBUG
+        // What came of the probe, for the test: `-probe file` (UITests).
+        if op == "probe", let file = Shell.argument("-probe") {
+            try? (m["text"] as? String ?? "").write(toFile: file, atomically: true, encoding: .utf8)
+            return replyHandler(nil, nil)
+        }
+        #endif
         switch op {
         case "hello":
             replyHandler(["platform": "ios", "version": Shell.version, "news": [heat]], nil)
