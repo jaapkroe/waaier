@@ -206,13 +206,7 @@ export class World {
     }
     // Who was drawn where, for the checks.
     c.riders = riders.map(({ rider, q }) => ({ id: rider.id, x: q[0], y: q[1], k: q[3] }));
-    // Names: mine first (only the wide view gives me one), the front
-    // rider's, then from near to far, where there is room; in the wide view
-    // also of who is small.
-    const taken = [], least = more > 5 ? 4 : 9;
-    for (const { rider: r, q } of riders.sort((a, b) => !!b.rider.me - !!a.rider.me || !!b.rider.lead - !!a.rider.lead || a.q[2] - b.q[2])) {
-      if (r.name && (r.me || q[3] >= least)) tag(ctx, q[0], q[1], q[3], r, taken);
-    }
+    names(ctx, riders.map(({ rider, q }) => ({ r: rider, q })), w, more > 5);
     if (!s.bare) rain(ctx, w, h, this.p.L, this.time);
   }
 
@@ -637,32 +631,58 @@ export function rain(ctx, w, h, L, t) {
   ctx.stroke();
 }
 
-// A rider's name over their head, where no other is yet (taken), after a dot
-// of the colour the rider has on the tiles and the profile (hue).
-export function tag(ctx, x, y, k, r, taken) {
-  const size = Math.max(12, Math.min(17, 0.2 * k));
-  ctx.font = `600 ${size}px Overpass, sans-serif`;
+// Where the names go, over [{x, y, k, w, h}], the ones that come first first:
+// where a rider's wheels are in the picture, k px to the metre, and how large
+// the name is (w none: no name, a head only). Right over its own head, HEAD m
+// up; where another's head or name is, over that. [the top of each, or null
+// where that is off the picture or further than LIFT m from its own head].
+const HEAD = 1.6, BROAD = 0.17, LIFT = 1.6;
+export function namesAt(list) {
+  const heads = list.map(({ x, y, k }) => ({ a: x - BROAD * k, b: x + BROAD * k, top: y - HEAD * k, low: y - (HEAD - 0.3) * k })), taken = [];
+  return list.map(({ x, y, k, w, h, at = x }, i) => {
+    if (!w) return null;
+    const a = at - w / 2 - 1, b = at + w / 2 + 1, first = y - HEAD * k - h;
+    let top = first;
+    for (let hit; (hit = [...taken, ...heads.filter((_, j) => j !== i)].find(t => t.a < b && t.b > a && t.top < top + h && t.low > top)); ) top = hit.top - h - 1;
+    if (top < 0 || first - top > LIFT * k) return null;
+    taken.push({ a, b, top, low: top + h });
+    return top;
+  });
+}
+
+// The riders' names, each over its own head (namesAt), after a dot of the colour
+// the rider has on the tiles and the profile (hue), and on a line down to that
+// head where it had to go higher. riders: [{r, q: the place in the picture}];
+// mine first (only the wide view gives me one), the front rider's, then from
+// near to far; in the wide view (small) also of who is small.
+export function names(ctx, riders, room, small) {
+  const least = small ? 4 : 9, list = riders.filter(({ q }) => q[0] >= 0 && q[0] <= room)
+    .sort((a, b) => !!b.r.me - !!a.r.me || !!b.r.lead - !!a.r.lead || a.q[2] - b.q[2]).map(({ r, q: [x, y, , k] }) => {
+      if (!r.name || (!r.me && k < least)) return { r, x, y, k };
+      const size = Math.max(12, Math.min(17, 0.2 * k));
+      ctx.font = `600 ${size}px Overpass, sans-serif`;
+      const w = ctx.measureText(r.name).width + size * (r.hue ? 1.85 : 1);
+      return { r, x, y, k, size, w, h: size * 1.45, at: Math.max(w / 2 + 4, Math.min(room - w / 2 - 4, x)) };
+    });
   ctx.textAlign = 'center';
-  const dot = r.hue ? size * 0.85 : 0, w = ctx.measureText(r.name).width + size + dot;
-  const top = y - 1.85 * k - size;
-  // Wholly in the picture, over a rider who is in it.
-  const room = ctx.canvas.clientWidth || Infinity;
-  if (x < 0 || x > room) return;
-  x = Math.max(w / 2 + 4, Math.min(room - w / 2 - 4, x));
-  if (taken.some(t => Math.abs(t.x - x) < (t.w + w) / 2 + 2 && Math.abs(t.top - top) < size * 1.6)) return;
-  taken.push({ x, w, top });
-  ctx.fillStyle = r.lead ? '#ffd23f' : '#fff';
-  ctx.beginPath();
-  ctx.roundRect(x - w / 2, top, w, size * 1.45, 4);
-  ctx.fill();
-  ctx.fillStyle = '#14303d';
-  ctx.fillText(r.name, x + dot / 2, top + size * 1.06);
-  if (!dot) return;
-  ctx.fillStyle = r.hue;
-  ctx.strokeStyle = 'rgba(20,48,61,.55)';
-  ctx.lineWidth = 1;
-  ctx.beginPath();
-  ctx.arc(x - w / 2 + size * 0.75, top + size * 0.72, size * 0.34, 0, 7);
-  ctx.fill();
-  ctx.stroke();
+  namesAt(list).forEach((top, i) => {
+    if (top === null) return;
+    const { r, x, y, k, size, w, h, at } = list[i], head = y - HEAD * k;
+    ctx.fillStyle = r.lead ? '#ffd23f' : '#fff';
+    if (head - top - h > 1) ctx.fillRect(x - 1, top + h, 2, head - top - h);
+    ctx.beginPath();
+    ctx.roundRect(at - w / 2, top, w, h, 4);
+    ctx.fill();
+    ctx.fillStyle = '#14303d';
+    ctx.font = `600 ${size}px Overpass, sans-serif`;
+    ctx.fillText(r.name, at + (r.hue ? size * 0.42 : 0), top + size * 1.06);
+    if (!r.hue) return;
+    ctx.fillStyle = r.hue;
+    ctx.strokeStyle = 'rgba(20,48,61,.55)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.arc(at - w / 2 + size * 0.75, top + size * 0.72, size * 0.34, 0, 7);
+    ctx.fill();
+    ctx.stroke();
+  });
 }

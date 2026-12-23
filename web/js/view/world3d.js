@@ -40,7 +40,7 @@ import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
 import { SKY_FS, SKY_VS } from './shaders/sky.js';
 import { OPEN, SUNLIT, Shadows } from './shadows.js';
 import { PX, SURFACES, boardOf, surfaceOf, weathered } from './signs3d.js';
-import { rain, tag } from './world.js';
+import { names, rain } from './world.js';
 
 // The pieces of a world, [{from, to, url}]: one of ours is one; of one the
 // server still bakes, those not baked yet have no url.
@@ -539,13 +539,7 @@ export class World3D {
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
     ctx.clearRect(0, 0, w, h);
     c.riders = riders.map(({ r, q }) => ({ id: r.id, x: q[0], y: q[1], k: q[3] })); // who was drawn where, for the checks
-    // Names: mine first (only the wide view gives me one), the front
-    // rider's, then from near to far, where there is room; in the wide view
-    // also of who is small.
-    const taken = [], least = (s.wider || 0) > 5 ? 4 : 9;
-    for (const { r, q } of [...riders].sort((a, b) => !!b.r.me - !!a.r.me || !!b.r.lead - !!a.r.lead || a.q[2] - b.q[2])) {
-      if (r.name && (r.me || q[3] >= least)) tag(ctx, q[0], q[1], q[3], r, taken);
-    }
+    names(ctx, riders, w, (s.wider || 0) > 5);
     this.time += s.dt || 0;
     rain(ctx, w, h, this.L, this.time);
   }

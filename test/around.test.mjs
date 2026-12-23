@@ -427,3 +427,24 @@ test('what was painted before is painted anew as the sky or the way to it change
     }
   }
 });
+
+test('each name is over its own rider, on no other\'s head, and all of a close bunch have one', async () => {
+  const { namesAt } = await import('../web/js/view/world.js');
+  // Seven of a bunch as the camera sees them, 7 to 14 m on: x and y of the wheels, px to the metre.
+  const list = [[420, 505, 120], [300, 420, 86], [395, 412, 84], [480, 418, 85], [350, 380, 66], [440, 372, 63], [520, 368, 60]]
+    .map(([x, y, k]) => ({ x, y, k, w: 70, h: 24 }));
+  const tops = namesAt(list), head = o => o.y - 1.6 * o.k;
+  assert.ok(tops.every(t => t !== null), `each has one: ${tops}`);
+  tops.forEach((t, i) => {
+    assert.ok(t + 24 <= head(list[i]) + 1e-9, 'over its own head');
+    list.forEach((o, j) => {
+      if (j !== i) assert.ok(Math.abs(o.x - list[i].x) > 35 || t + 24 <= head(o) || t >= head(o) + 0.3 * o.k, `the name of ${i} on the head of ${j}`);
+      if (j < i) assert.ok(Math.abs(o.x - list[i].x) >= 70 || Math.abs(tops[j] - t) >= 24, `the names of ${i} and ${j} on each other`);
+    });
+  });
+  // Alone: right over the head. Who has no name keeps a head that no name covers.
+  assert.deepEqual(namesAt([{ x: 100, y: 200, k: 50, w: 40, h: 20 }]), [100]);
+  assert.deepEqual(namesAt([{ x: 100, y: 200, k: 50, w: 40, h: 20 }, { x: 110, y: 185, k: 50 }]), [84, null]);
+  // Off the top of the picture: none.
+  assert.deepEqual(namesAt([{ x: 100, y: 60, k: 50, w: 40, h: 20 }]), [null]);
+});
