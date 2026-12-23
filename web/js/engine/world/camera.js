@@ -27,7 +27,8 @@ export const FAR = 160000; // m: nothing farther is drawn, past the far view's c
 export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back = BACK, half = null) {
   // At the start: on a loop, on the end of the lap, if that runs on into
   // the start; else (a road, a lap that ends back down its stem) on the
-  // line back from the road's first metre. Just past the end of a road
+  // line back from the road's first metre, before any house that stands
+  // on that (place.free m back). Just past the end of a road
   // ridden back, those behind me ride on both sides of where the camera
   // would stand: then it stands below us all, as far beyond the furthest
   // from the end as WIDE.spare, on the way back, and looks back up at us
@@ -43,8 +44,8 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
   const on = round ? (x, off = eye) => place.ride(x, off) : place;
   let c = turned ? place(end + Math.max(d - end, Math.abs(d - tailOf(back) - end)) + WIDE.spare) : d >= back ? on(d - back, wide) : null;
   if (!c) {
-    const s = place(0), end = place.loop ? place(d - back + place.total) : null;
-    c = end && Math.abs(wrap(end.dir - s.dir)) < 1 ? end : { ...s, x: s.x - Math.sin(s.dir) * (back - d), y: s.y - Math.cos(s.dir) * (back - d) };
+    const s = place(0), m = Math.min(back - d, place.free ?? Infinity), end = place.loop ? place(d - back + place.total) : null;
+    c = end && Math.abs(wrap(end.dir - s.dir)) < 1 ? end : { ...s, x: s.x - Math.sin(s.dir) * m, y: s.y - Math.cos(s.dir) * m };
   }
   const t = on(d + LOOK), me = on(d);
   const tail = tailOf(back), k = Math.min(1, tail / 10);
@@ -125,6 +126,12 @@ export function wideBack(d, others) {
   const end = x => { for (const y of back) if (y < x) { if (x - y > WIDE.group) break; x = y; } return x; };
   const mine = end(d), next = back.find(x => x < mine);
   return Math.min(WIDE.max, d - (next !== undefined && d - next <= WIDE.reach ? end(next) : mine) + WIDE.spare);
+}
+// How far back from our road's first metre the camera has room, m: to 1.5 m before the first house on that line, or null.
+export function freeBack({ place, inHouse }) {
+  const { x, y, dir } = place(0);
+  for (let m = 1; m <= WIDE.max; m++) if (inHouse(x - Math.sin(dir) * m, y - Math.cos(dir) * m, 1.5)) return m - 1;
+  return null;
 }
 // How far behind me the last one in the wide view is, the camera back m.
 export const tailOf = back => Math.max(0, back - WIDE.spare);

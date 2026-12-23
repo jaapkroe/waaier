@@ -238,6 +238,7 @@ export class World3D {
     if (!this.place) {
       this.place = placer(this.route, m.lat0, m.lon0);
       this.place.keep = m.lane < 0 ? -1 : 1;
+      this.place.free = m.free ?? Infinity;
       this.place.rise = (d, off) => riseAt(this.path, this.route, d, off);
       Object.assign(this, { path: { lane: m.lane, leeway: m.leeway, falls: m.falls }, land: m.land, by: m.by });
     }
