@@ -219,9 +219,13 @@ test('the sound gets what is near, in order along the road', () => {
 });
 
 // On real worlds: nobody on a road, in a house or, unless it swims, in water.
+const toLine = ({ x, y }, [x0, y0], [x1, y1]) => {
+  const dx = x1 - x0, dy = y1 - y0, t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(x0 + dx * t - x, y0 + dy * t - y);
+};
 const has = id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url));
-for (const id of ['posbank', 'kwaremont']) {
-  test(`on ${id} all of them stand on free ground`, has(id) ? {} : { skip: `no world of ${id}: make worlds` }, () => {
+for (const id of ['furka', 'kwaremont']) {
+  test(`on ${id} all of them stand on free ground, and none by the tracks of a railway`, has(id) ? {} : { skip: `no world of ${id}: make worlds` }, () => {
     const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url))), packed = ROADS.find(r => r.id === id), route = R.unpack(packed);
     const world = S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), { life } = S.build(world, route, { detail: 2, lines: lines(route, 0, packed.land) });
     const place = S.placer(route, world.lat0, world.lon0), G = Array.from({ length: Math.floor(route.total / 5) }, (_, i) => place(i * 5));
@@ -232,6 +236,7 @@ for (const id of ['posbank', 'kwaremont']) {
       const least = (A.VEHICLES[a.kind]?.wide || 0.4) / 2 + 1.5; // the narrowest of our roads is 3 m wide
       assert.ok(off > least, `${a.kind} ${off.toFixed(1)} m from the road's middle`);
       assert.equal(S.WATERS.includes(name(a.x, a.y)), !!A.ANIMALS[a.kind]?.swims, `${a.kind} in the water`);
+      if (!A.ANIMALS[a.kind]?.swims) assert.ok(world.rails.every(([, pts]) => pts.every((p, i) => !i || toLine(a, pts[i - 1], p) > 7)), `${a.kind} by the rails at ${a.d}`);
     }
     // And no way of a car comes onto ours but those that are ours.
     for (const w of life.ways) if (!w.own) for (let i = 0; i < w.at.length; i += 3 * A.POINT) {
