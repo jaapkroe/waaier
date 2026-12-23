@@ -137,7 +137,7 @@ try {
   // line over the road, until the next. Timed on the phone itself, which a
   // busy machine does not make shorter.
   const noteOf = r => r.page.evaluate(() => { const n = document.getElementById('note'); return n.classList.contains('show') ? n.textContent : ''; });
-  const held = a.page.evaluate(() => new Promise(ok => {
+  const stays = a.page.evaluate(() => new Promise(ok => {
     const n = document.getElementById('note'), on = () => n.classList.contains('show') && n.textContent === 'Coach: iedereen 99%';
     let from = 0;
     const look = setInterval(() => { if (on()) from ||= performance.now(); else if (from) { clearInterval(look); ok(performance.now() - from); } }, 50);
@@ -147,7 +147,7 @@ try {
   await until('99% of that', async () => (await want(a)) === 296);
   await until('the coach says it', async () => (await noteOf(a)) === 'Coach: iedereen 99%', 3000);
   await shot(a, 'coach-says-phone');
-  const ms = await held;
+  const ms = await stays;
   assert.ok(ms > 5000, `still there after 5 s, not gone after ${Math.round(ms)} ms`);
   await until('then in the line over the road', () => a.page.evaluate(() => document.querySelector('.shelter').textContent === 'Coach: iedereen 99%'), 6000);
   await s.page.getByRole('button', { name: /Niveau van Bram/ }).click();
