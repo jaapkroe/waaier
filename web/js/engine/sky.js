@@ -143,7 +143,7 @@ const TOP = 49;
 // Cloudy is broken cloud: blue between, the sun out most of the time, and the clouds' shadows over the land.
 // Overcast, all of it grey, is no choice of its own: it is on the way to rain. In fog no cloud is seen, but its own light.
 const WEATHER = {
-  clear: { grey: 0, cover: 0.32, n: 8, sky: null, far: Infinity, sun: 1, open: 0, sat: 1, dim: 1 },
+  clear: { grey: 0, cover: 0.25, n: 8, sky: null, far: Infinity, sun: 1, open: 0, sat: 1, dim: 1 },
   clouds: { grey: 0.2, cover: 0.43, n: 22, sky: ['#9fb4c6', '#d4dbe0', '#d2d9dd'], far: 30000, sun: 0.95, open: 0.38, sat: 0.98, dim: 0.99 },
   overcast: { grey: 0.8, cover: 0.74, n: 24, sky: ['#a9b7c3', '#d4dbe0', '#d2d9dd'], far: 9000, sun: 0.06, open: 0.36, sat: 0.9, dim: 0.93 },
   fog: { grey: 0.92, cover: 0, n: 4, sky: ['#cfd6da', '#e4e8ea', '#e1e5e7'], far: 240, sun: 0, open: 0.42, sat: 0.78, dim: 0.97 },
