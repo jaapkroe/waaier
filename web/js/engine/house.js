@@ -84,6 +84,7 @@ export function house(ctx, h) {
   // A shrine or a temple where there are no churches (Japan) is a house of its own.
   if (use === 'church' && !wet && look.church && isChurch(kind, more, len * wid)) return church(ctx, h, P, F, look, kind === 'chapel' || len * wid < 150);
   if (kind === 'windmill' && !wet) return mill(h, P);
+  if (kind === 'houseboat' && wet) return boat(h, P, F, { look, R, kin, seed });
   const ca = Math.cos(ang), sa = Math.sin(ang), at = (u, v, z) => [x + u * ca - v * sa, y + u * sa + v * ca, z], at2 = (u, v) => at(u, v, 0).slice(0, 2);
   const blind = BLIND.has(kind), farm = FARM.has(kind), big = BIG.has(kind) || (len * wid > 600 && !PITCHED.has(roof)),
     flats = kind === 'apartments' || (!big && !blind && (more.f || 0) > 3);
@@ -103,7 +104,7 @@ export function house(ctx, h) {
   }
   if (kind === 'greenhouse') [wall, roofC, walling, roofing] = [hex('#cfdfe2'), hex('#cfdfe2'), null, null];
   if (rc) roofC = rc; else if (more.rm === 'thatch') roofC = THATCH; else if (more.rm === 'slate') roofC = SLATE; else if (more.rm === 'metal') roofC = METAL;
-  if (wet) [wall, roofC, walling, roofing] = [hex(kind === 'houseboat' ? '#6d5a46' : '#c9c6bd'), hex('#8e8c86'), null, null];
+  if (wet) [wall, roofC, walling, roofing] = [hex('#c9c6bd'), hex('#8e8c86'), null, null];
   // No two next to each other of quite the same paint or clay.
   const tone = 0.94 + 0.12 * hash(seed * 11.3), warm = 1 + 0.03 * (hash(seed * 17.9) - 0.5);
   wall = [wall[0] * tone * warm, wall[1] * tone, wall[2] * tone / warm];
@@ -175,7 +176,7 @@ export function house(ctx, h) {
   const D = { ...O, ctx, zf, floors, storey: Math.min(3.5, (zt - zf) / floors), rise, below, belowOf, seed, street: h.street, gap: h.gap ?? 5, kind };
   // What a wall is of at height z, for the depth of its windows.
   D.wallAt = z => (z >= zu - 0.2 ? wall : below);
-  if (wet && kind !== 'houseboat') { works(D, facing[front] > 0.3 ? front : 0); return; }
+  if (wet) { works(D, facing[front] > 0.3 ? front : 0); return; }
   // Half-timbering on the upper floors of most houses, under the windows.
   if (look.timber && !blind && !big && !farm && floors > 1 && hash(seed * 8.3) < 0.65) for (const s of sides) if (!s.party) timber(F, s, zf + STOREY, zt, floors - 1,
     pick(look.timber, seed));
@@ -681,6 +682,27 @@ function shopFront(D, side, use) {
     ctx.stand?.([x, y], [x, y], 1.2);
   }
 }
+
+// A boat to live or eat on: a hull with a bow, a white band along it, and on its deck a cabin with windows all round under a flat roof.
+function boat(h, P, F, { look, R, kin, seed }) {
+  const { x, y, len, wid, ang, z0 } = h, ca = Math.cos(ang), sa = Math.sin(ang), L = len / 2, B = wid / 2, bow = Math.min(5, len * 0.2), up = z0 + 1.5;
+  const at = ([u, v], z) => [x + u * ca - v * sa, y + u * sa + v * ca, z], hull = pick(HULLS, kin * 5.3), deck = hex('#8a7a62'), white = hex('#e4e0d4');
+  const ring = [[-L, -B], [L - bow, -B], [L, 0], [L - bow, B], [-L, B]], band = (r, a, b, c) => r.forEach((p, i) => P.wall(at(p), at(r[(i + 1) % r.length]), a, b, c));
+  band(ring, z0, up - 0.25, hull);
+  band(ring, up - 0.25, up, white);
+  P.face(ring.map(p => at(p, up - 0.02)), deck, [0, 0, 1]);
+  const [u0, u1, v] = [-L + len * 0.08, L - bow - len * 0.06, B - 0.6], zt = up + 2.4, cabin = [[u0, -v], [u1, -v], [u1, v], [u0, v]];
+  band(cabin, up - 0.02, zt, white);
+  P.face(cabin.map(([a, b]) => at([a + Math.sign(a - u0 - 1) * 0.25, b * 1.08], zt + 0.02)), hex('#6f7478'), [0, 0, 1]);
+  if (!F) return;
+  const D = { F, h, look, R, kin, seed, rise: () => z0, wallAt: () => white };
+  cabin.forEach((p, i) => {
+    const s = new Side(at(p), at(cabin[(i + 1) % 4])), n = Math.max(1, Math.round(s.w / 2.4)), w = s.w / n;
+    for (let k = 0; k < n; k++) put(D, s, (k + 0.5) * w, up + 0.85, w - 0.6, 1, { what: 'ribbon', frame: hull, band: 0, deep: 0.06 });
+    F.plank(s.at(-0.25, 0, zt), s.at(s.w + 0.25, 0, zt), 0.5, 0.14, white, undefined, { small: false });
+  });
+}
+const HULLS = ['#2c3e46', '#34402f', '#5a2f2a', '#2f3238'].map(hex);
 
 // A building in the water or by it, a lock's or a pumping station's: a foot of stone at the waterline, a slab for a roof out over its walls,
 // louvres up under that, and in front a door of steel.

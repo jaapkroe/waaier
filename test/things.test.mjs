@@ -123,6 +123,14 @@ test('a building in the water is a works with a door, louvres and a roof slab, a
   assert.deepEqual([roof('nl', 'garage'), roof('alps', 'garage') === 'flat', roof('alps', 'garages')], ['flat', false, 'flat']);
 });
 
+test('a houseboat is a low hull with a bow and a cabin on it, not a block of flats', () => {
+  const { m, ctx } = ctxAt(1);
+  house(ctx, { x: 0, y: 0, len: 38, wid: 6, ang: 0, ht: 6.5, roof: '', kind: 'houseboat', z0: 10, wet: true, wall: [200, 180, 160], roofC: [90, 90, 90], street: [0, -1], seed: 0.3, near: 30 });
+  assert.ok(top(m.all.near) < 14.2 && top(m.all.near) > 13, `${top(m.all.near)} m`);
+  assert.ok(m.all.near.v.filter(v => v[0] > 18.9).every(v => Math.abs(v[1]) < 0.1), 'it has a bow');
+  assert.ok(readBack(m.fits).filter(f => f.what === 'ribbon').length > 20, 'windows all round');
+});
+
 test('steps go from a door down to the ground', () => {
   for (const [floor, gap, straight] of [[1, 6, true], [1, 1.2, false], [2.6, 6, false]]) {
     const { m, ctx } = ctxAt(1);
