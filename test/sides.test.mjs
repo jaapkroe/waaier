@@ -103,6 +103,27 @@ test('in a town the road has a kerb and a pavement; land built up with no house 
   assert.notEqual(top(empty.s, 3.6, 300)[1], 'slabs');
 });
 
+// Where a shop stands back from the pavement a few metres the ground between is paved; before a farm it is not.
+test('before the fronts of a town the ground is paved up to the pavement', () => {
+  const at = kind => {
+    const { s } = world({ z: () => 50, land: 7, style: 'meuse', country: 'BE', k: 'residential', houses: Array.from({ length: 30 }, (_, i) => [i % 2 ? 11 : -11, 20 + i * 20, 9, 12, 0, 6, '', kind]) });
+    let paved = 0;
+    for (let i = 4; i < 26; i++) for (const o of [4.6, 5.4, 6]) paved += top(s, i % 2 ? o : -o, 20 + i * 20)[1] === 'slabs';
+    return paved;
+  };
+  assert.equal(at('retail'), 66);
+  assert.equal(at('farm'), 0);
+});
+
+// The map has the open ground of a dry village for bare rock, and what is built on a bare summit for a town.
+test('bare rock among houses is grass, but up where nothing grows it is rock, with houses on it too', () => {
+  const houses = Array.from({ length: 30 }, (_, i) => [i % 2 ? 16 : -16, 20 + i * 20, 9, 8, 0, 6]), beside = o => top(world({ style: 'med', k: 'secondary', houses, ...o }).s, 8.5, 300)[1];
+  assert.equal(beside({ z: () => 450, land: 6 }), 'grass');
+  assert.equal(beside({ z: () => 450, land: 6, houses: [] }), 'rock');
+  assert.equal(beside({ z: () => 1900, land: 6 }), 'rock');
+  assert.equal(beside({ z: () => 1900, land: 7 }), 'rock');
+});
+
 test('another road lies on the land with a thickness, level from side to side, and nothing over it', () => {
   // A street that leaves ours to the right, on a slope of 12 % down to the north, and a path beside ours.
   const { s } = world({ z: (x, y) => 200 - 0.12 * y + Math.sin(x / 9) * 0.8, roads: [['residential', null, [[0, 300], [60, 300], [120, 300]]], ['cycleway', null, [[-9, 40], [-9, 560]]]] });

@@ -1,6 +1,7 @@
 // How high the ground of the 3D world lies (scenery.js): the water flat, the
 // land brought to our road.
 import { Grid, Ground } from './grids.js';
+import { beltAt } from './kinds.js';
 import { GRASS, PAVED, ROCK, SEA, TOWN, WATER } from './land.js';
 import { EX } from './levels.js';
 import { cellKey, smooth, toLine } from './maths.js';
@@ -177,10 +178,12 @@ function raiseBanks(W, ground) {
 
 // The map has land built up along a cliff road for a wall or a lay-by, with no
 // house near: town only where two houses or more stand within 80 m, else
-// rock where it is steep and the land round it where it is not. settled(x, y):
+// rock where it is steep and the land round it where it is not. The other way
+// round no bare rock lies level among houses, but up where nothing grows
+// (looks.js's high): there also what is built on is bare. settled(x, y):
 // whether our road runs through a town there: town or paved land round it.
 export function settleTowns(W) {
-  const { world, near, cls, dist, land } = W, B = 40, houses = new Map(), key = (x, y) => cellKey(Math.floor(x / B), Math.floor(y / B));
+  const { world, S, near, cls, dist, land } = W, B = 40, houses = new Map(), key = (x, y) => cellKey(Math.floor(x / B), Math.floor(y / B));
   for (const [x, y] of world.houses || []) { const k = key(x, y); (houses.get(k) || houses.set(k, []).get(k)).push([x, y]); }
   const lived = (x, y) => {
     let n = 0;
@@ -192,10 +195,15 @@ export function settleTowns(W) {
   const data = cls.data.slice(), built = k => k === TOWN || k === PAVED;
   for (let j = 0; j < cls.h; j++) for (let i = 0; i < cls.w; i++) {
     const k = j * cls.w + i;
-    if (cls.data[k] !== TOWN) continue;
+    if (cls.data[k] !== TOWN && cls.data[k] !== ROCK) continue;
     const x = cls.x(i), y = cls.y(j), gi = Math.floor((x - near.x0) / near.cell), gj = Math.floor((near.y1 - y) / near.cell);
-    if (gi < 0 || gj < 0 || gi >= near.w || gj >= near.h || dist[gj * near.w + gi] > 1e8 || lived(x, y)) continue;
-    if (Math.abs(land.at(x + 6, y) - land.at(x - 6, y)) + Math.abs(land.at(x, y + 6) - land.at(x, y - 6)) > 9) { data[k] = ROCK; continue; }
+    if (gi < 0 || gj < 0 || gi >= near.w || gj >= near.h || dist[gj * near.w + gi] > 1e8) continue;
+    const lives = lived(x, y);
+    if (cls.data[k] === ROCK && !lives) continue;
+    const high = beltAt(S.trees, land.at(x, y))?.[1] === null, steep = Math.abs(land.at(x + 6, y) - land.at(x - 6, y)) + Math.abs(land.at(x, y + 6) - land.at(x, y - 6)) > 9;
+    if (cls.data[k] === ROCK) { if (!high && !steep) data[k] = GRASS; continue; }
+    if (high || (steep && !lives)) { data[k] = ROCK; continue; }
+    if (lives) continue;
     let own = GRASS;
     look: for (let r = 2; r < 24; r += 2) for (let a = 0; a < 8; a++) {
       const o = cls.nearest(x + Math.cos(a * 0.785) * r * cls.cell, y + Math.sin(a * 0.785) * r * cls.cell);

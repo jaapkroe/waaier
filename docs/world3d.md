@@ -267,7 +267,9 @@ photo of the place shows of it in the full sun by day, as measured on photos
 along the routes; the light, the shade and the rain on it are the shaders'
 ([below](#the-light)). A corner's land is that
 round it of its own material, so a corner of wood beside a meadow has the
-wood's colour, which its picture is changed by.
+wood's colour, which its picture is changed by. The map's land is set right by its houses
+(`settleTowns` in `world/heights.js`): built up without one it is no town, bare rock among them is
+grass, and above the last plants (`high` in `looks.js`) what is built on is as bare as the rest.
 
 **Houses.** From the map, which can lie a little off the route's line. A
 house in the road, or on its verge, is moved straight off it (`moveOff`), or
