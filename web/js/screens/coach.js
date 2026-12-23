@@ -54,6 +54,7 @@ export function shout(m) {
   const hide = () => { clearInterval(shoutTimer); shoutEl.classList.remove('show'); };
   shoutEl.classList.add('show');
   if (m.k !== 'count') {
+    log(m);
     fill(shoutEl, h('small', {}, who), h('strong', {}, words(m)));
     if (m.from !== net.you) { cue('word'); say(words(m)); }
     const end = Date.now() + 8000;
@@ -84,18 +85,26 @@ function quiet() {
 // The ride over, its words go too.
 export const hush = () => { quiet(); shoutEl?.classList.remove('show'); };
 
-// The riders' own words: a note, and the last few in the messages sheet;
-// those of this group only, not of one left before.
+// What was said, the last few, for the messages sheet: the riders' own words
+// and the coach's, to all or to one; those of this group only, not of one
+// left before.
 let chats = [];
 let chatList = null;
 const here = () => (chats = chats.filter(c => c.code === net.code));
-export function heard(m) {
+function log(m) {
   here().push({ ...m, code: net.code });
   if (chats.length > 20) chats.shift();
-  if (m.from !== net.you) note(`${m.name}: ${words(m)}`, { ms: 6000 });
   if (chatList) drawChats();
 }
-const drawChats = () => fill(chatList, here().length ? chats.slice(-8).map(c => h('li', {}, h('b', {}, c.from === net.you ? T('Jij', 'You') : c.name), ' ', words(c)))
+// The riders' own words: a note as well.
+export function heard(m) {
+  log(m);
+  if (m.from !== net.you) note(`${m.name}: ${words(m)}`, { ms: 6000 });
+}
+// Who said it, and to whom: of the coach's words; whom: the name of the one I wrote to.
+const whose = c => (c.from === net.you ? T('Jij', 'You') + (c.whom ? T(`, alleen aan ${c.whom}`, `, to ${c.whom} alone`) : '')
+  : c.name + (c.to ? T(', alleen aan jou', ', to you alone') : c.t === 'say' ? ' (coach)' : ''));
+const drawChats = () => fill(chatList, here().length ? chats.slice(-8).map(c => h('li', {}, h('b', {}, whose(c)), ' ', words(c)))
   : h('li', { class: 'hint' }, T('Nog niemand zei iets.', 'Nobody said anything yet.')));
 
 export const cheered = m => {
@@ -117,7 +126,11 @@ function typed(label, send) {
 // The coach's word, to everyone or to one rider (to): big on their screen.
 export function saySheet(to = null) {
   sheet(to ? T(`Bericht aan ${to.name}`, `Message to ${to.name}`) : T('Aan iedereen', 'To everyone'), (_, close) => {
-    const send = m => { net.send({ t: 'say', ...m, ...(to ? { to: to.id } : {}) }); close(); };
+    const send = m => {
+      net.send({ t: 'say', ...m, ...(to ? { to: to.id } : {}) });
+      if (to) log({ ...m, from: net.you, whom: to.name }); // to one alone goes to that one's screen, not to mine
+      close();
+    };
     return [
       h('p', { class: 'hint' }, to ? T(`Groot op het scherm van ${to.name}, en alleen daar.`, `Big on ${to.name}’s screen, and only there.`)
         : T('Groot op ieders scherm, in ieders eigen taal.', 'Big on everyone’s screen, in their own language.')),
@@ -214,6 +227,7 @@ export function coachBoard(s, { open, road }) {
     fill(head, h('h2', {}, T('De groep', 'The group')),
       h('div', { class: 'cb-acts' },
         btn(T('Aan iedereen', 'To everyone'), () => saySheet(), { ic: 'chat', cls: 'go' }),
+        btn(T('Berichten', 'Messages'), chatSheet),
         call.supported() && (call.in
           ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'),
             { ic: call.mic ? 'mic' : 'micOff', bare: true, disabled: call.busy, cls: call.mic ? '' : 'off' }),
