@@ -134,7 +134,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/^Volg een schema/); await see('plans'); await tap('Begin met dit schema'); await see('workouts-plan');
   await tap(/Maak je eigen/); await see('editor'); await page.getByRole('button', { name: 'Warming-up', exact: true }).click(); await tap('Meer opties'); await tap('Trappen: meer'); await tap('Hartslag: meer'); await tap(/^Duur \d/); await see('editor-ramp'); for (let i = 0; i < 3; i++) await page.keyboard.press('Escape'); // the number, the editor, the list
  
-  await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await see('routes'); await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await tap(/^Nederland/); await see('routes'); await page.keyboard.press('Escape'); // our longest names
   // The weather, with the route.
   await tap(/Seizoen, tijd en weer/); await see('sky'); await page.keyboard.press('Escape');
   await tap('Start', { exact: true }); await sleep(4500); await see('solo-training');
