@@ -152,7 +152,7 @@ void main() {
       c *= mix(1.0, mix(0.82, mix(0.45, 1.0, smoothstep(0.0, 0.35, slat)), sharp), on) * (0.93 + 0.14 * rnd(vSeed + sign(vAt.x)));
     }
     c *= light(n, sunlit(n, 1.0) * vSunny, 0.85) * wet;
-    o = vec4(hazed(graded(c), vFog), 1.0);
+    o = vec4(hazed(graded(c), vFog, vP), 1.0);
     return;
   }
   float at = inside(vAt), frontAo = 0.95;
@@ -306,7 +306,7 @@ void main() {
   }
   c = graded(c * wet);
   c = mix(c, glassy, isGlass);
-  o = vec4(hazed(c, vFog), 1.0);
+  o = vec4(hazed(c, vFog, vP), 1.0);
 }`;
 
 export const SOLID_VS = `#version 300 es
@@ -475,5 +475,5 @@ void main() {
       q.z)) + uShine * uSun * shine * 0.7 * pow(max(dot(q, uToSun), 0.0), 60.0);
   }
   c = mix(c, vec3(1.0, 0.9, 0.7), glow * 0.9);
-  o = vec4(hazed(c, vFog), open);
+  o = vec4(hazed(c, vFog, vP), open);
 }`;

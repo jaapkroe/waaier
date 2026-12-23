@@ -522,13 +522,16 @@ built again.
 - **Wet**, each material is darker (`dark` in `MATERIALS`), and a road shows the sky.
 - **The haze** thins with height
   above the eye: looking up at a peak it is thinner than on the level,
-  looking down into a valley thicker (`HAZE`). Clear air
+  looking down into a valley thicker (`HAZE`). Towards a low sun it is
+  warmer and lighter, away from it cooler (`hazeTo`). Clear air
   dims blue more than red, so what lies far off turns blue before it fades;
   a grey sky's droplets dim them alike (`AIR` in `sky.js`).
 - **A colour grade** of the time of day and the weather (`GRADE`), as a
   camera has: how light, how contrasty and how colourful the world's own
   colours come out, lit, along an S from black to white that keeps both ends'
-  detail. It does little, as the colours are photos' own. The sky is a
+  detail. It does little, as the colours are photos' own. Before it what is
+  lit past `SOFT` gets lighter ever slower, so a white wall in a low sun is no
+  white patch. The sky is a
   picture made like a photo and the haze meets it at the horizon: both are
   only made lighter or darker, as fitted on photos
   ([generated](generate.md#the-grade)). The names and the rain on the canvas

@@ -13,12 +13,14 @@ uniform vec3 uSide;
 uniform vec3 uUp;
 out vec2 vXY;
 out float vFog;
+out highp vec3 vP;
 ${HAZE}
 void main() {
   vec3 p = uAt + uSide * aXY.x + uUp * aXY.y;
   gl_Position = uM * vec4(p, 1.0);
   vXY = aXY;
   vFog = haze(p);
+  vP = p;
 }`;
 export const PATCH_FS = `#version 300 es
 precision mediump float;
@@ -31,6 +33,7 @@ precision mediump float;
 ${SCENE}
 in vec2 vXY;
 in float vFog;
+in highp vec3 vP;
 uniform sampler2D uPicture;
 ${HAZED}
 uniform vec3 uFace; // the way its picture faces
@@ -42,6 +45,6 @@ void main() {
   vec4 c = texture(uPicture, vec2(vXY.x + 0.5, 1.0 - vXY.y));
   if (c.a < 0.02) discard;
   vec3 seen = gl_FrontFacing ? c.rgb / c.a : uBack;
-  o = vec4(hazed(graded(seen * light(gl_FrontFacing ? uFace : -uFace, 1.0, 1.0)), vFog), c.a);
+  o = vec4(hazed(graded(seen * light(gl_FrontFacing ? uFace : -uFace, 1.0, 1.0)), vFog, vP), c.a);
 }`;
 

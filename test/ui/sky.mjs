@@ -217,7 +217,7 @@ try {
   // The 3D world's shaders grade as sky.js's graded() does (shaders/scene.js's GRADED), with each grade: the world's
   // colours (graded, a row below) and the sky's (lifted, a row above), within a step of 255 or two.
   const apart = await c.page.evaluate(async () => {
-    const [{ GRADED }, { CONTRAST, GRADE, graded }] = await Promise.all([import('/js/view/shaders/scene.js'), import('/js/engine/sky.js')]);
+    const [{ GRADED }, { CONTRAST, GRADE, graded, soft }] = await Promise.all([import('/js/view/shaders/scene.js'), import('/js/engine/sky.js')]);
     const cs = [[0, 0, 0], [1, 1, 1], [0.5, 0.3, 0.2], [0.1, 0.5, 0.75], [0.05, 0.1, 0.01], [0.9, 0.85, 0.7], [0.3, 0.3, 0.32], [1, 0.95, 0.2]];
     const gl = new OffscreenCanvas(cs.length, 2).getContext('webgl2'), p = gl.createProgram();
     for (const [kind, src] of [[gl.VERTEX_SHADER, 'void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }'],
@@ -238,7 +238,7 @@ void main() { vec3 c = uC[int(gl_FragCoord.x)]; o = vec4(gl_FragCoord.y < 1.0 ? 
       const px = new Uint8Array(8 * cs.length);
       gl.readPixels(0, 0, cs.length, 2, gl.RGBA, gl.UNSIGNED_BYTE, px);
       for (const [row, by] of [[0, g.slice(0, 3)], [1, [1, g[3], 1]]]) {
-        cs.forEach((c, i) => graded(by, c).forEach((v, k) => { most = Math.max(most, Math.abs(v * 255 - px[4 * (row * cs.length + i) + k])); }));
+        cs.forEach((c, i) => graded(by, row ? c : soft(c)).forEach((v, k) => { most = Math.max(most, Math.abs(v * 255 - px[4 * (row * cs.length + i) + k])); }));
       }
     }
     return most;

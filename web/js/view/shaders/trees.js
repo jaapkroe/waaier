@@ -104,8 +104,8 @@ ${of === 'leaves' ? `  vec4 t = texture(uLeaves, vLeaf.xyw);
   }
 `}  // A bare crown's twigs (uBare 2) of one light all over: no faces to be seen in the haze.
   highp vec3 n = normalize(vN);
-  c *= uBare > 1.5 ? 0.8 * sqrt(0.5 * uSun + uSky) : vTone * light(n, vSunny * sunlit(n, vLeaf.z < -0.5 ? 1.0 : 4.0), 1.0, vLeaf.z < -0.5 ? 0.0 : 0.3);
-  c = hazed(graded(c), vFog);
+  c *= uBare > 1.5 ? 0.8 * sqrt(0.5 * uSun + uSky) : vTone * light(n, vSunny * sunlit(n, vLeaf.z < -0.5 ? 1.0 : 4.0), 1.0, vLeaf.z < -0.5 ? 0.0 : 0.4);
+  c = hazed(graded(c), vFog, vP);
   o = vec4(c, uBare > 1.5 ? ${TWIGS.toFixed(2)} : a);
 }`;
 

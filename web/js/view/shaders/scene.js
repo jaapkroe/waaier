@@ -2,7 +2,7 @@
 // light and weather, one block of uniforms that light.js writes once a
 // frame, and the functions that use it. docs/world3d.md, "The light".
 import { EARTH, EX } from '../../engine/scenery.js';
-import { LUMA } from '../../engine/sky.js';
+import { LUMA, SOFT } from '../../engine/sky.js';
 
 // The block, by name (light.js's SCENE has the same, in the same order):
 // uSun, uSky, uGround: the light of the sun on what faces it, of the sky from above
@@ -30,10 +30,10 @@ export const SCENE = `layout(std140) uniform Scene {
 // The light on what faces n (of length 1), to be multiplied by its colour (a
 // sum of light, so its root for a colour as a screen has it, near enough 2.2):
 // s of the sun reaches it (sunlit), and it lies open to the sky and the ground for ao;
-// through: how much of the sun on its other side comes through it, as through a leaf.
+// through: how much of the sun on its other side comes through it, as through a leaf: yellower and greener than it is.
 export const LIGHT = `vec3 light(highp vec3 n, float s, float ao, float through) {
   highp float f = dot(n, uToSun);
-  return sqrt(uSun * (max(f, -through * f) * s) + mix(uGround, uSky, n.z * 0.5 + 0.5) * ao);
+  return sqrt(uSun * s * (max(f, 0.0) + through * max(-f, 0.0) * vec3(1.0, 1.08, 0.5)) + mix(uGround, uSky, n.z * 0.5 + 0.5) * ao);
 }
 vec3 light(highp vec3 n, float s, float ao) { return light(n, s, ao, 0.0); }`;
 
@@ -46,15 +46,18 @@ vec4 toward(vec3 w, vec3 plain, float s) { return vec4((w - s * plain) / max(dot
 vec4 toward(vec3 w, vec3 plain) { return toward(w, plain, dot(w, LUMA) / max(dot(plain, LUMA), 0.02)); }
 vec3 tint(vec3 p, vec4 t) { vec3 c = max(t.a * p + t.rgb * dot(p, LUMA), 0.0); return c / max(1.0, max(c.r, max(c.g, c.b))); }`;
 
-// The grade (sky.js's graded, by g): of the world's own colours, lit,
-// before the haze and what the wet road shows of the sky (graded); of the
-// sky and the haze (lifted). Of uGrade: lightOf's grade.
+// The grade (sky.js's graded, by g): of the world's own colours, lit (and
+// soft: sky.js's), before the haze and what the wet road shows of the sky
+// (graded); of the sky and the haze (lifted). Of uGrade: lightOf's grade.
 export const GRADED = `vec3 curve(vec3 c, vec3 g) {
   highp float y = clamp(dot(c, vec3(${LUMA})), 1e-4, 1.0 - 1e-4);
   highp float k = 1.0 / (1.0 + exp(-g.y) * pow((1.0 - y) / y, g.x)) / y;
   return clamp(k * mix(vec3(y), c, g.z), 0.0, 1.0);
 }
-vec3 graded(vec3 c) { return curve(c, uGrade.xyz); }
+vec3 graded(vec3 c) {
+  float y = dot(c, vec3(${LUMA}));
+  return curve(y > ${SOFT} ? c * ((1.0 - ${(1 - SOFT).toFixed(2)} * exp((${SOFT} - y) / ${(1 - SOFT).toFixed(2)})) / y) : c, uGrade.xyz);
+}
 vec3 lifted(vec3 c) { return curve(c, vec3(1.0, uGrade.w, 1.0)); }`;
 
 // How far into the haze a point p m from the eye is, as drawn (EX higher) before the earth's curve
@@ -67,9 +70,15 @@ export const HAZE = `float haze(highp vec3 p) {
   return 1.0 - exp(-length(p) * k / uFog);
 }`;
 
-// How the haze hides a colour c as far into it as f (HAZE's haze): red,
-// green and blue each as the air dims them (sky.js's lightOf, air).
-export const HAZED = 'vec3 hazed(vec3 c, float f) { return mix(c, uHaze, 1.0 - pow(vec3(max(1.0 - f, 1e-4)), uAir)); }';
+// The haze the way d looks (of any length): while a low sun is out warmer
+// and lighter on its side, cooler on the other; and how it hides a colour c
+// as far into it as f (HAZE's haze): red, green and blue each as the air
+// dims them (sky.js's lightOf, air).
+export const HAZED = `vec3 hazeTo(highp vec3 d) {
+  highp float a = dot(d.xy, uToSun.xy) / max(length(d.xy) * length(uToSun.xy), 1e-4), low = uShine * (1.0 - uToSun.z) * (1.0 - uToSun.z);
+  return uHaze * mix(vec3(1.0), mix(vec3(0.84, 0.92, 1.06), vec3(1.09, 0.99, 0.82), 0.5 + 0.5 * a), low);
+}
+vec3 hazed(vec3 c, float f, highp vec3 d) { return mix(c, min(hazeTo(d), 1.0), 1.0 - pow(vec3(max(1.0 - f, 1e-4)), uAir)); }`;
 
 // How much lower the earth's curve draws what lies p m off, seen from
 // above (EARTH); riders and signs are near, and take none.
@@ -97,14 +106,14 @@ float shaded(highp vec2 at) {
 }`;
 
 // The sky's picture (uSkyMap) the way d looks, at mip level lod,
-// lifted (after GRADED), or where there is none its colours without clouds;
+// lifted (after GRADED; HAZED), or where there is none its colours without clouds;
 // docs/world3d.md, "The sky".
 export const SKY_AT = `uniform sampler2D uSkyMap;
 vec3 blue(highp vec3 d) {
   float up = max(d.z, 0.0), s = max(dot(d, uToSun), 0.0);
   vec3 top = uTop.rgb * mix(vec3(1.0), uTop.rgb, 0.9 * uShine), c = mix(uLow.rgb, top, 1.0 - exp2(-4.5 * up));
   c += uShine * uSun * (0.1 * pow(s, 6.0) + 0.16 * pow(s, 60.0)) * (1.0 - c);
-  return mix(c, uHaze, exp2(-22.0 * up));
+  return mix(c, hazeTo(d), exp2(-22.0 * up));
 }
 vec3 skyAt(highp vec3 d, float lod) {
   if (uSpan.x <= 0.0) return mix(blue(d), 0.5 * (uLow.rgb + uTop.rgb), 0.6 * uTop.a);

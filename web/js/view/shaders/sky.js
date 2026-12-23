@@ -1,5 +1,5 @@
 // The sky of the 3D world (world3d.js).
-import { CLOUDS, GRADED, SCENE, SKY_AT } from './scene.js';
+import { CLOUDS, GRADED, HAZED, SCENE, SKY_AT } from './scene.js';
 
 // The sky: one triangle over the whole screen, behind all else, drawn last
 // so only what nothing covers is coloured, by the way each pixel looks
@@ -19,6 +19,7 @@ in vec3 vWay;
 uniform float uHorizon;
 uniform highp vec2 uEye; // where the camera is, m, over which these clouds lie
 ${GRADED}
+${HAZED}
 ${SKY_AT}
 ${CLOUDS}
 out vec4 o;
@@ -45,11 +46,11 @@ vec3 painted(vec3 d) {
   vec3 cloud = mix(foot, mix(uLow.rgb, sun, 0.35 + 0.65 * uShine), lit);
   // Thin edges before the sun shine.
   cloud += uShine * sun * 0.5 * pow(s, 10.0) * (1.0 - k);
-  return mix(c, mix(uHaze, cloud, far), smoothstep(0.0, 0.42, k) * mix(0.35, 1.0, far) * smoothstep(0.0, 0.05, up));
+  return mix(c, mix(hazeTo(d), cloud, far), smoothstep(0.0, 0.42, k) * mix(0.35, 1.0, far) * smoothstep(0.0, 0.05, up));
 }
 void main() {
   vec3 d = normalize(vWay), c;
   if (uSpan.x > 0.0) c = mix(skyAt(d, 0.0), blue(d), smoothstep(0.75, 1.0, asin(d.z) / uSpan.x));
   else c = min(painted(d), 1.0);
-  o = vec4(vY < uHorizon ? uHaze : c, 1.0);
+  o = vec4(min(vY < uHorizon ? hazeTo(d) : c, 1.0), 1.0);
 }`;

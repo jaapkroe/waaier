@@ -27,7 +27,7 @@ test('the light: low and warm in the evening, grey and from above when overcast,
   assert.deepEqual(day0.tint, [1, 1, 1]);
   // Flat ground in the sun then keeps its own colour, also graded: the tables' colours are what a photo shows of it.
   for (const c of [[0.49, 0.54, 0.29], [0.49, 0.48, 0.46]]) {
-    const seen = K.graded(day0.grade, K.shade(day0, [0, 0, 1]).map((v, i) => v * c[i]));
+    const seen = K.graded(day0.grade, K.soft(K.shade(day0, [0, 0, 1]).map((v, i) => v * c[i])));
     assert.ok(seen.every((v, i) => Math.abs(v - c[i]) < 0.04), `${c} is seen as ${seen.map(v => v.toFixed(2))}`);
   }
   assert.ok(eve.sun[2] < 0.25 && eve.sun[0] < -0.8, 'the evening sun low in the west');
@@ -221,6 +221,10 @@ test('a colour grade of each time of day and weather: lightness along an S from 
     assert.ok(K.graded([K.CONTRAST, ...g], c).every(v => v >= 0 && v <= 1), `${g} of ${c}`);
   }
   assert.ok(y(K.graded([1, 0.5, 1], [0.5, 0.55, 0.6])) > 0.6, 'the sky lighter by h');
+  // What is lit past white still differs from what is lit less, and is not white; what is darker stays as it is.
+  near(K.soft([0.6, 0.7, 0.5]), [0.6, 0.7, 0.5]);
+  const lit = [0.7, 0.8, 1, 1.2, 1.4].map(v => K.soft([v, v, v])[0]);
+  assert.ok(lit.every((v, i) => v < 0.98 && (!i || v > lit[i - 1] + 0.01)), `lit: ${lit}`);
   // The drawn road: as it is by a clear day; greyer and darker in the rain, and tinted.
   near(K.tone(K.lightOf({}), [180, 214, 146]), [180, 214, 146]);
   const L = K.lightOf({ time: 'evening', weather: 'rain' }), wet = K.tone(L, [180, 214, 146]), m = y(wet);

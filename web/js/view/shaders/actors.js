@@ -232,7 +232,7 @@ void main() {
   }
   // Under a grey sky and a low sun they drive with their lamps on.
   c = mix(c, min(vCol.rgb * 1.5, 1.0), vLit * (1.0 - uShine * smoothstep(0.15, 0.4, uToSun.z)));
-  o = vec4(hazed(min(c, 1.0), vFog * (1.0 - 0.4 * vLit)), vThere); // as much of each pixel (actors3d.js's draw)
+  o = vec4(hazed(min(c, 1.0), vFog * (1.0 - 0.4 * vLit), vP), vThere); // as much of each pixel (actors3d.js's draw)
 }`;
 
 // The dim patch under each of them, where little of the sky's light comes: 6 corners, no buffer of their own.
@@ -325,5 +325,5 @@ void main() {
   a = clamp(a, 0.0, 1.0) * (1.0 - 0.25 * worn);
   if (a < 0.02) discard;
   vec3 c = vN.z > 0.5 ? mix(vec3(0.95, 0.94, 0.91), vec3(0.82, 0.81, 0.78), worn) : vec3(0.93);
-  o = vec4(hazed(graded(c * light(vN, sunlit(vN, 1.0) * vSunny, 1.0)), vFog), a);
+  o = vec4(hazed(graded(c * light(vN, sunlit(vN, 1.0) * vSunny, 1.0)), vFog, vP), a);
 }`;

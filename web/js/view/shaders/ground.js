@@ -298,7 +298,7 @@ void main() {
     vec3 sky = skyAt(vec3(v.xy, -v.z), 4.0);
     c = mix(c, sky, uWet * vWet.y * (0.04 + 0.5 * pow(1.0 - abs(v.z), 5.0)));
   }
-  o = vec4(hazed(c, vFog), vOf.x == ${PAINT_MAT - 1} ? paint(near) : 1.0);
+  o = vec4(hazed(c, vFog, vP), vOf.x == ${PAINT_MAT - 1} ? paint(near) : 1.0);
 }`;
 export const GROUND_FS = groundFs(false), FAR_FS = groundFs(true).replace(SUNLIT, OPEN);
 

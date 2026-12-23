@@ -114,19 +114,19 @@ const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 // drawn road's own top, low and haze, where they are not these.
 const TIME = {
   morning: { top: '#9cc4e6', low: '#f2e2cc', haze: '#e8e0d4', tint: [1.02, 0.99, 0.93], high: 14, from: 110,
-    sun: 0.6, light: [1.1, 0.98, 0.8], sky: 0.62, shade: [0.9, 1, 1.16] },
-  day: { drawn: ['#8fc4e8', '#dcecf4', '#dfe9ee'], top: '#4f8fd0', low: '#bcd9ee', haze: '#d3e2ec', tint: [1, 1, 1], high: null, from: 212.5,
-    sun: 1, light: [1.01, 1, 0.97], sky: 1, shade: [0.92, 1, 1.13] },
+    sun: 0.68, light: [1.12, 0.98, 0.78], sky: 0.62, shade: [0.88, 0.99, 1.2] },
+  day: { drawn: ['#8fc4e8', '#dcecf4', '#dfe9ee'], top: '#4c93d2', low: '#b4d6ef', haze: '#d3e2ec', tint: [1, 1, 1], high: null, from: 212.5,
+    sun: 1, light: [1.03, 1, 0.94], sky: 1, shade: [0.88, 1, 1.18] },
   evening: { top: '#7d9fcf', low: '#f7cf9f', haze: '#efd6bb', tint: [1.06, 0.95, 0.82], high: 11, from: 252,
-    sun: 0.55, light: [1.25, 0.96, 0.66], sky: 0.55, shade: [0.95, 0.99, 1.14] },
+    sun: 0.66, light: [1.3, 0.95, 0.6], sky: 0.6, shade: [0.98, 0.98, 1.12] },
 };
 // How strong the sun of TIME's by day is on what faces it, and the sky above:
 // the two add up to about 1 on flat ground, which so has its own colour.
-const SUN = 1, SKY = 0.36;
+const SUN = 1.02, SKY = 0.29;
 // Of the sun's light that the land throws back up at what faces down, and its colour.
 const BACK = 0.32, LAND = [1.04, 1, 0.86];
 // How far the eye goes along with less light: 0 not, 1 all the way, so that flat ground is as light at every hour.
-const EYE = 0.72;
+const EYE = 0.78;
 // Where the sun stands overhead at noon (its declination: the latitude, in
 // degrees), on average over each season as the north has them; south of the
 // equator the seasons are the other way round, and so is this.
@@ -203,6 +203,14 @@ export function graded([p, b, s], rgb) {
   const y = Math.min(Math.max(LUMA[0] * rgb[0] + LUMA[1] * rgb[1] + LUMA[2] * rgb[2], 1e-4), 1 - 1e-4);
   const k = 1 / (1 + Math.exp(-b) * ((1 - y) / y) ** p) / y;
   return rgb.map(v => Math.min(1, Math.max(0, k * (y + s * (v - y)))));
+}
+
+// What is lit more than SOFT of white goes on getting lighter ever slower, as on film, so that a white wall in a low
+// sun keeps its shape: of the world's own colours, before the grade.
+export const SOFT = 0.7;
+export function soft(rgb) {
+  const y = luma(rgb);
+  return y > SOFT ? rgb.map(v => (v * (1 - (1 - SOFT) * Math.exp((SOFT - y) / (1 - SOFT)))) / y) : rgb;
 }
 
 // The light of a sky (skyOf's, or skyNow's between two): colours as [r, g, b] of 0..1.
