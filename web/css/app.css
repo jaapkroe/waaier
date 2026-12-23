@@ -881,9 +881,10 @@ button.metric { min-height: 44px; }
   .training .step .mode { grid-column: 1 / -1; }
   /* Tight: the numbers and 'bpm · zone 2' stay on the pane, their rims off
      the profile beside it. A label may take two lines: the pane keeps to
-     its column. */
-  .dash { gap: 1.5vh; padding: 6px 6px 4px; }
-  .metrics { gap: 4px; }
+     its column. The gap is twice the rim that reaches into it, so that no
+     two numbers one can tap lie over each other. */
+  .dash { gap: 1.5vh; padding: 6px 2px 4px 6px; }
+  .metrics { gap: 8px; }
   .metric { margin: -4px; padding: 2px 2px 0; min-width: 44px; }
   .metric span { font-size: 13px; white-space: normal; line-height: 1.15; }
   .top { padding-top: calc(4px + var(--t)); }

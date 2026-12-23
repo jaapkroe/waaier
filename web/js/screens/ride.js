@@ -793,7 +793,7 @@ export function rideScreen(app) {
       rpm: () => [v.cadence === undefined ? none : String(Math.round(v.cadence)), jr, t.rpm ? T(`doel ${t.rpm}`, `aim ${t.rpm}`) + (jr ? '' : ' rpm') : undefined],
       // Under a ceiling, the ceiling; else the zone, of the threshold when it is known.
       hr: () => [v.hr === undefined ? none : String(v.hr), jh, t.hr ? T(`tot ${t.hr}`, `max ${t.hr}`) + (jh ? '' : ' bpm')
-        : v.hr && 'bpm · zone ' + hrZone(v.hr, { max: myMaxHr(), lthr: me.lthr })],
+        : v.hr && 'bpm · zone\u00a0' + hrZone(v.hr, { max: myMaxHr(), lthr: me.lthr })],
       kmh: () => [fmt.num(r.speed * 3.6, 1)], vam: () => [vam === null ? none : String(Math.round(vam))], vavg: () => [fmt.num((whole?.v || 0) * 3.6, 1)],
       slope: () => [course?.grade === undefined ? none : fmt.num(course.grade * 100, 1)],
       km: () => [fmt.km((r.d || 0) - (s.rec.samples[0]?.[5] ?? r.d ?? 0), 2)], time: () => [fmt.time(sec)], clock: () => [fmt.clock(new Date())],
