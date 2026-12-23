@@ -88,7 +88,7 @@ const CHEERS = {
   CO: ['VAMOS', '¡DALE!', 'VAMOS'], RW: ['KOMERA', 'ALLEZ', 'KOMERA!'], JP: ['ファイト', '頑張れ', 'GO GO'], CA: ['ALLEZ', 'LET’S GO', 'GO GO GO'],
 };
 const NAMES = {
-  NL: ['JIP', 'SANNE', 'TEUN', 'FLEUR', 'MEES', 'NOOR', 'OPA JAN', 'ROOS'], BE: ['JEF', 'LIEN', 'STAF', 'AMBER', 'WARD', 'JOKE', 'MIEL', 'LORE'],
+  NL: ['JIP', 'SANNE', 'TEUN', 'FLEUR', 'MEES', 'NOOR', 'OPA JAN', 'ROOS'], BE: ['JEF', 'LIEN', 'STAF', 'AMBER', 'WARD', 'ELKE', 'MIEL', 'LORE'],
   FR: ['LUCAS', 'CHLOÉ', 'HUGO', 'MANON', 'PAPA', 'LÉA', 'JULES', 'ZOÉ'], IT: ['LUCA', 'GIULIA', 'NONNO', 'CHIARA', 'PIPPO', 'SARA'],
   ES: ['PABLO', 'LUCÍA', 'IKER', 'CARMEN', 'PACO', 'NEREA'], CH: ['URS', 'NINA', 'BEAT', 'LENA'], AT: ['SEPP', 'LENA', 'HANNES', 'RESI'],
   DE: ['MAX', 'LENA', 'OTTO', 'MIA'], RW: ['KEZA', 'MANZI', 'GANZA'], JP: ['ユイ', 'ハル', 'ケン'], CA: ['MAËL', 'ZOE', 'LIAM'], SI: ['MIHA', 'ANJA', 'JAKA'],
