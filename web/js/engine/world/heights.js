@@ -9,6 +9,7 @@ import { cellKey, smooth, toLine } from './maths.js';
 import { crossingOf } from './over.js';
 
 const POND = 300, NEAR_WATER = 150; // m
+const LEAST = 4, STEEP = 0.05; // cells; m a m: a water of less, or on land that falls more, cannot lie level there and is left out
 const UNDER_DECK = 1.3; // m that the land stays under a deck of ours, at least
 
 // How high the water lies: flat, which the map's heights do not know. They can be older than its water (a channel dug since), and a
@@ -16,6 +17,8 @@ const UNDER_DECK = 1.3; // m that the land stays under a deck of ours, at least
 // of it hangs together (body: of a cell, the first of it): no pond in a park goes down to the river beside it. One less than POND m
 // long and no brook is as low as its lowest cells; of a longer one each cell as low as the lowest within NEAR_WATER m, and of a
 // river or a brook that falls, from there up by as much as it falls. lakes: the cells of each that lies at one height, a lake too.
+// One too small for the land's cells, or on a slope, would be a puddle with straight edges, a pit or a tongue up the bank: there lies
+// the land that is round it.
 export function layWater(W) {
   const { phase, near, cls } = W, { w, h, cell } = near;
   const wet = k => k === WATER || k === SEA;
@@ -39,6 +42,10 @@ export function layWater(W) {
     // How long it is, how high its cells lie, and how steeply it falls: from the highest but a few to the lowest.
     const long = Math.hypot(i1 - i0 + 1, j1 - j0 + 1) * cell, sorted = data => Float32Array.from(its, k => data[k]).sort(), map = sorted(near.data);
     const share = (f, of = map) => of[Math.floor(f * (its.length - 1))];
+    if (i0 && j0 && i1 < w - 1 && j1 < h - 1 && (its.length < LEAST || share(0.95) - share(0.05) > STEEP * long)) {
+      for (const k of its) isWet[k] = 0;
+      continue;
+    }
     if (long < POND && long * long < 4 * cell * cell * its.length) {
       const z = share(0.2);
       for (const k of its) flat[k] = z;
@@ -78,11 +85,32 @@ export function layWater(W) {
   }
   const F = new Grid(near, flat);
   Object.assign(W, { wet, N, flat, isWet, body, lakes, F });
+  dryClasses(W);
+}
+
+// The map's classes without the water that is left out, which no cell of the land's is wet by: from its shore in, the land beside it.
+function dryClasses(W) {
+  const { near, cls, wet, isWet } = W, { w, h, cell } = near, data = cls.data.slice(), left = [];
+  for (let k = 0; k < data.length; k++) if (wet(data[k])) {
+    const i = Math.floor((cls.x(k % cls.w) - near.x0) / cell), j = Math.floor((near.y1 - cls.y(Math.floor(k / cls.w))) / cell);
+    if (i < 1 || j < 1 || i >= w - 1 || j >= h - 1) continue;
+    let some = 0;
+    for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) some |= isWet[(j + y) * w + i + x];
+    if (!some) left.push(k);
+  }
+  if (!left.length) return;
+  for (let todo = left, was = Infinity; todo.length < was;) {
+    was = todo.length;
+    const by = todo.map(k => [k - 1, k + 1, k - cls.w, k + cls.w].map(q => data[q]).find(v => v !== undefined && !wet(v)));
+    todo.forEach((k, i) => { if (by[i] !== undefined) data[k] = by[i]; });
+    todo = todo.filter((_, i) => by[i] === undefined);
+  }
+  W.cls = new Grid(cls, data);
 }
 
 // How high the ground is drawn: the map's, brought to our road's.
 export function shapeLand(W) {
-  const { phase, near, cls, hill, wet, road, nearRoad, N, flat, isWet, body, lakes, deck, edgeOf, tips, tipAt, past } = W;
+  const { phase, near, hill, wet, road, nearRoad, N, flat, isWet, body, lakes, deck, edgeOf, tips, tipAt, past } = W;
   phase('land');
   // The ground under and beside the road follows the road's height (cut and
   // fill): flat to 8 m, the land itself from 40 m; from 5 m to 15 m in a hill
@@ -168,11 +196,11 @@ export function shapeLand(W) {
     const n = from[k] === 0 ? 0 : from[k] === Math.fround(road[last].d) ? last : -1, on = n < 0 ? 0 : past(n, x, y) / Math.max(1, dist[k]), p = road[n];
     return on < 0.2 ? z : z + (dem + (p.z - near.at(p.x, p.y) - shift(p.x, p.y)) * smooth(R, 5, dist[k]) - z) * smooth(0.2, 0.8, on);
   };
-  // Where ours goes down there, the water beside it lies lower than ours is just there, and at its own height again 60 m aside and 150 m
-  // off: how much lower than z.
-  const sunk = (x, y, z) => {
-    const by = Math.max(0, ...over.map(([n]) => smooth(150, 90, Math.hypot(x - road[n].x, y - road[n].y)))), { n, d } = by ? nearRoad(x, y, 60) : { n: -1 };
-    return n < 0 ? 0 : Math.max(0, z + 0.6 - road[n].z) * by * smooth(60, 40, d);
+  // Where ours goes down there, no water lies beside it that would stand over it: a brook goes on under it, in a pipe.
+  const drains = (x, y, z) => {
+    if (!over.some(([n]) => Math.hypot(x - road[n].x, y - road[n].y) < 150)) return false;
+    const { n } = nearRoad(x, y, 60);
+    return n >= 0 && z > road[n].z + 0.1;
   };
   const land = new Float32Array(N), ground = new Float32Array(N);
   for (let k = 0; k < N; k++) {
@@ -196,7 +224,13 @@ export function shapeLand(W) {
     const up = Math.min(sum / all, its.length < LARGE ? Infinity : Math.max(0, quay - UNDER_QUAY - flat[its[0]]));
     for (const k of its) land[k] = flat[k] + up;
   }
-  if (over.length) for (let k = 0; k < N; k++) if (isWet[k]) land[k] -= sunk(near.x(k % near.w), near.y(Math.floor(k / near.w)), land[k]);
+  let drained = false;
+  if (over.length) for (let k = 0; k < N; k++) if (isWet[k]) {
+    const x = near.x(k % near.w), y = near.y(Math.floor(k / near.w));
+    if (drains(x, y, land[k])) { isWet[k] = 0; land[k] = near.data[k] + shift(x, y); drained = true; }
+  }
+  if (drained) dryClasses(W);
+  const { cls } = W;
   // How far (x, y) lies from our road's edge, d m from its middle at sample n: beyond its end and under its bridges there is none.
   const offOurs = (x, y, d, n) => (past(n, x, y) > 0 || deck[n] === 1 ? Infinity : d - road[n].q.w / 2);
   const railsOver = W.tracks.filter(({ pts, bridge }) => bridge && crossingOf(W, pts) >= 0).map(({ pts }) => pts);
@@ -252,11 +286,11 @@ export function shapeLand(W) {
     return all ? sum / all : null;
   };
   // The land itself, flat between its samples as the ground is drawn; and how high the water lies at (x, y), null where there is none,
-  // as up the bank of a cutting; one narrower than the samples a little under its land, as that was before any road was laid in it.
+  // as up the bank of a cutting.
   const own = new Ground(near, land), waterAt = (x, y) => {
     if (!wet(cls.nearest(x, y)) || !near.inside(x, y)) return null;
-    const z = levelBy(x, y) ?? near.at(x, y) + shift(x, y) - 0.4;
-    return G.at(x, y) < z - 0.3 ? null : z;
+    const z = levelBy(x, y);
+    return z === null || G.at(x, y) < z - 0.3 ? null : z;
   };
   Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, levelBy, lineBy, lift, uneven, offOurs, blendTo, spare, upAt });
 }

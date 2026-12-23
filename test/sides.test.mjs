@@ -355,6 +355,14 @@ test('a street goes on to its bridge over a river, and a stream into its pipe', 
   for (const [x, y, z] of m.filter(v => Math.abs(v[0]) < out + 0.5)) assert.ok(z < pipe.W.G.at(x, y) - 0.2, `its water ${(z - pipe.W.G.at(x, y)).toFixed(2)} m over the ground ${x} m from the middle of ours`);
 });
 
+// Ponds of a few metres and stretches of a brook on a slope were flat pieces with straight edges on the grass, or dug a pit.
+test('a water too small or too steep for the land to have it level is left out', () => {
+  const pond = (z, x1, y1) => { const s = world({ z, land: (x, y) => (x > 60 && x < x1 && y > 290 && y < y1 ? 8 : 1) }).s; return top(s, (60 + x1) / 2, (290 + y1) / 2)[1]; };
+  assert.equal(pond(() => 100, 120, 350), nameOf(WATER_MAT));
+  assert.notEqual(pond(() => 100, 75, 305), nameOf(WATER_MAT));
+  assert.notEqual(pond(x => 100 + 0.12 * Math.max(0, x - 20), 120, 350), nameOf(WATER_MAT));
+});
+
 // In level land the ground beside ours is as high as it for 8 m: a path went down at once, and up again onto that.
 test('a path that leaves ours goes down from the land beside it, without a hump', () => {
   const { s } = world({ z: x => 100 - 5 * Math.min(1, Math.abs(x) / 25), land: 4, style: 'nl', country: 'NL', roads: [['footway', null, [[0, 300], [70, 300]]]] });
@@ -659,12 +667,10 @@ test('on level land ours dips under a main road, which stays level; no hill is b
   const { s } = world({ ...flat, runs: (x, y) => 100 - lower[Math.round(y / 10)], roads: lines('primary') });
   for (let x = -240; x <= 240; x += 5) near(over(s, x, 300).find(([, of]) => of === 'asphalt')[0], 100, 0.6, `the main road ${x} m aside`);
   for (const x of [-120, 120]) for (const y of [280, 320]) near(top(s, x, y)[0], 100, 0.5, `the land at ${x}, ${y}`);
-  // A ditch beside it lies lower than who rides there, and no water runs down to us.
+  // A ditch beside it would stand over who rides there: it goes on in a pipe, and is there again where ours is as high as it.
   const wet = world({ ...flat, land: (x, y) => (x > 16 && x < 42 && y > 200 && y < 400 ? WATER : 4), runs: (x, y) => 100 - lower[Math.round(y / 10)], roads: lines('primary') }).s;
-  for (let y = 270; y <= 330; y += 10) {
-    const water = over(wet, 30, y).at(-1)[0], ours = 100 - lower[y / 10];
-    assert.ok(water < ours - 0.05 && water > ours - 1.5, `water at ${water} m, ours at ${ours}`);
-  }
+  for (const y of [260, 270, 280, 320, 330, 340]) assert.notEqual(over(wet, 30, y).at(-1)[1], nameOf(WATER_MAT), `at ${y} m`);
+  assert.equal(top(wet, 30, 205)[1], nameOf(WATER_MAT));
 });
 
 test("a railway's bank that comes to its bridge over ours is closed there by a wall", () => {
