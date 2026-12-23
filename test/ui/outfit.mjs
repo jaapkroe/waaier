@@ -106,7 +106,7 @@ try {
 
   // Without WebGL2 the rider is the flat one, dressed alike; and for who
   // asked for less motion it stands still until it is turned.
-  const f = await rider(b, 'Vlak', { ftp: 200, color: 0, kit: { design: 2, second: 11 } }, { before: ctx => ctx.addInitScript(() => {
+  const f = await rider(b, 'Vlak', { ftp: 200, color: 0, kit: { design: 2, second: 11 } }, { width: 360, height: 640, before: ctx => ctx.addInitScript(() => {
     const get = HTMLCanvasElement.prototype.getContext;
     HTMLCanvasElement.prototype.getContext = function (k, ...x) { return k === 'webgl2' ? null : get.call(this, k, ...x); };
   }) });
@@ -116,6 +116,9 @@ try {
   await until('flat, in blue', async () => (await share(f.page, await flat.screenshot(), '#1f6feb')) > 0.006);
   assert.ok((await share(f.page, await flat.screenshot(), '#f2c230')) > 0.002, 'with a yellow band');
   await shot(f, 'flat');
+  // On a small phone the colours are in rows close together.
+  const rows = await f.page.locator('.jerseys').first().evaluate(e => [...new Set([...e.children].map(x => Math.round(x.getBoundingClientRect().y)))]);
+  assert.ok(rows.length > 1 && rows.length < 6 && rows.every((y, i) => !i || y - rows[i - 1] < 60), `the rows of colours at ${rows}`);
   const s = await rider(b, 'Stil', { ftp: 200, color: 0 }, { before: ctx => ctx.addInitScript(() => {
     const ask = window.matchMedia;
     window.matchMedia = q => (/reduced-motion/.test(q) ? { matches: true, addEventListener() {} } : ask.call(window, q));

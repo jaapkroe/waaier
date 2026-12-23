@@ -835,7 +835,7 @@ button.metric { min-height: 44px; }
 @media (max-width: 360px) {
   .mark { width: 34px; height: 27px; }
   .tagline { font-size: 15px; }
-  .sheet .field { flex-wrap: wrap; }
+  .sheet .field:not(.tall) { flex-wrap: wrap; }
 }
 
 /* Sideways, and on a tablet: the riders in a row at the top, from the left
