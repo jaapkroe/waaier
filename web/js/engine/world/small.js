@@ -61,16 +61,17 @@ export function cutSmall(W) {
     });
   });
   // And the nearest of another stretch of the road, as the other leg of a hairpin, or -1: far from it along the route, and nearer as
-  // the crow flies, else it is this one a little further on.
+  // the crow flies, else it is this one a little further on. One before it and, `many16` on, one after it: round a bend there is both.
   const apart = (a, b) => {
     const p = road[a], q = road[b], d = Math.abs(p.d - q.d), along = route.loop ? Math.min(d, route.total - d) : d;
     return along > APART && Math.hypot(p.x - q.x, p.y - q.y) < along * 0.8;
   };
-  const far2 = new Float32Array(many16).fill(1e9), from2 = new Int32Array(many16).fill(-1);
+  const far2 = new Float32Array(2 * many16).fill(1e9), from2 = new Int32Array(2 * many16).fill(-1);
   road.forEach((p, n) => {
     if (!onRoad[n] && deck[n] !== 2) round(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, (v, x, y) => {
       const dx = x - p.x, dy = y - p.y, d = Math.sqrt(dx * dx + dy * dy);
-      if (d < far2[v] && apart(n, from[v])) { far2[v] = d; from2[v] = n; }
+      const u = n < from[v] ? v : v + many16;
+      if (d < far2[u] && apart(n, from[v])) { far2[u] = d; from2[u] = n; }
     });
   });
   const segment = (a, b, hw) => {
@@ -95,20 +96,24 @@ export function cutSmall(W) {
   }
   // The point nearest (x, y), or -1; the road's sample nearest it, as far as OUT and a bit beside the road, or -1.
   const at = (x, y) => id(Math.round((x - X0) / e), Math.round((Y0 - y) / e));
-  const sample = (x, y) => {
-    const v = at(x, y);
-    if (v < 0 || from[v] < 0) return -1;
-    let n = from[v], best = Infinity;
-    for (let k = Math.max(0, n - 3), to = Math.min(road.length - 1, n + 3); k <= to; k++) {
+  const nearest = (x, y, by, ok = () => true) => {
+    let n = by, best = Infinity;
+    for (let k = Math.max(0, by - 3), to = Math.min(road.length - 1, by + 3); k <= to; k++) {
       const dx = road[k].x - x, dy = road[k].y - y, d = onRoad[k] ? Infinity : dx * dx + dy * dy;
-      if (d < best) { best = d; n = k; }
+      if (d < best && ok(k)) { best = d; n = k; }
     }
     return n;
   };
-  // Another stretch of the road by (x, y) than that of sample n, or null.
+  const sample = (x, y) => { const v = at(x, y); return v < 0 || from[v] < 0 ? -1 : nearest(x, y, from[v]); };
+  // The nearest of another stretch of the road by (x, y) than that of sample n, or null.
   const other = (x, y, n) => {
-    const v = at(x, y), k = v < 0 || from[v] < 0 ? -1 : apart(from[v], n) ? from[v] : from2[v];
-    return k < 0 ? null : road[k];
+    const v = at(x, y);
+    let q = null, best = Infinity;
+    if (v >= 0) for (const k of [from[v], from2[v], from2[v + many16]]) if (k >= 0) {
+      const m = nearest(x, y, k, i => apart(i, n)), d = apart(m, n) ? Math.hypot(road[m].x - x, road[m].y - y) : Infinity;
+      if (d < best) { best = d; q = road[m]; }
+    }
+    return q;
   };
   // Whether (x, y) lies pad m or more off the other roads: as offWays, but asked there only close by.
   const offWay = (x, y, pad) => { const v = at(x, y); return v < 0 || way[v] > pad + e * 0.75 || offWays(pad)(x, y); };

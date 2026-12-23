@@ -93,9 +93,13 @@ export function shapeSides(W) {
   };
   const banked = (n, o) => bankedAt(n, o.s > 0 ? 1 : 0);
   const beside = Array.from({ length: N }, () => [null, null]);
-  // How far out from each sample another stretch of our road comes nearer, m, on both sides.
+  // How far out from each sample another stretch of our road comes nearer, m, on both sides: halfway to that, a line as even as the two are.
   const nearer = [-1, 1].map(s => road.map((p, n) => {
-    if (!onRoad[n]) for (let m = 0.5; m <= OUT; m += 0.5) { const k = small.sample(...across(p, s * (p.q.w / 2 + m))); if (k >= 0 && apart(road[k].d, p.d) > APART) return m; }
+    if (!onRoad[n]) for (let m = 0.5, last = Infinity; m <= OUT; m += 0.5) {
+      const [x, y] = across(p, s * (p.q.w / 2 + m)), q = small.other(x, y, n), left = q ? Math.hypot(q.x - x, q.y - y) - p.q.w / 2 - m : Infinity;
+      if (left < 0) return m - (last < Infinity ? (0.5 * -left) / (last - left) : 0);
+      last = left;
+    }
     return Infinity;
   }));
   // What a side is like, before its points: how far it goes (to), what lies there (leg: another stretch of our road; water),
@@ -107,8 +111,9 @@ export function shapeSides(W) {
     for (const e of [0, 1]) {
       const hw = p.reach[e], s = e ? 1 : -1, o = { n, s, to: OUT, leg: null, water: false, way: null, face: FOOT, open: !!mouth[e][n], h: 0, ditch: 0 };
       o.town = walked(n, e);
-      // Where it joins another stretch of itself there is no side on that one's asphalt, but where that only lies a little aside.
-      const [ex, ey] = across(p, s * (hw + 0.6)), on = small.other(ex, ey, n), [dx, dy] = on ? [ex - on.x, ey - on.y] : [];
+      // Where it joins another stretch of itself there is no side on that one's asphalt, but where that only lies a little aside, or is this
+      // one on round a bend.
+      const [ex, ey] = across(p, s * (hw + 0.6)), on = p.gap[e] < Infinity ? null : small.other(ex, ey, n), [dx, dy] = on ? [ex - on.x, ey - on.y] : [];
       if (on && Math.abs(on.z - p.z) < 1 && Math.abs(dx * on.ca - dy * on.sa) < on.q.w / 2 && Math.abs(dx * on.sa + dy * on.ca) < 2 * ROAD_STEP) continue;
       beside[n][e] = o;
       o.open ||= !deck[n] && !small.offWay(...across(p, s * (hw + 0.2)), 0.05);
@@ -128,12 +133,14 @@ export function shapeSides(W) {
         if (far < best) { best = far; o.leg = { far: Math.max(0.05, far), up: q.z - p.z }; }
       });
       if (o.leg && o.leg.far > CLOSE) o.leg = null;
+      // Inside a tight bend the stretch across can lie aslant: its asphalt begins gap m out (road.js).
+      if (!o.leg && p.gap[e] && p.gap[e] < CLOSE) o.leg = { far: Math.max(0.05, p.gap[e]), up: 2 * p.rise[e] };
       o.meets = !!o.leg; // its end is the side of another stretch
       // Where the two touch they are one surface: no kerb nor lip between.
       if (o.leg && o.leg.far < 0.8 && Math.abs(o.leg.up) < 1) o.open = o.hard = true;
       // Where another stretch comes nearer (the other leg of a hairpin, a junction of ours with ours), the ground is that one's.
       // How much room there is for a face is how much there is for some metres along.
-      if (!o.leg && nearer[e][n] <= o.to) { o.to = Math.max(0.3, nearer[e][n] - 0.4); o.short = o.meets = true; }
+      if (!o.leg && nearer[e][n] <= o.to) { o.to = nearer[e][n] + 0.2; o.short = o.meets = true; }
       o.room = Math.min(...[-2, -1, 0, 1, 2].map(k => nearer[e][n + k] ?? Infinity)) - 0.4;
       // Cut short under a bridge of our own, or in a sunken road: there the land beyond comes up from its end no steeper than so (small.js).
       const cut = o.short || o.leg?.up > 1;
@@ -210,16 +217,6 @@ export function shapeSides(W) {
       if (!o || o.deck || o.leg) return;
       const from = Math.min(...[-1, 0, 1].map(k => list[n + k]).map(q => (q?.way && !q.along ? q.way[0] - 0.3 : Infinity)));
       if (from < o.to) Object.assign(o, { to: Math.min(o.to, Math.max(MOUTH, from)), cut: true, shut: from < MOUTH });
-    });
-  });
-  // Where the other leg of a hairpin comes nearer, it does so in steps: no end of a side there stands up as a needle over those before and after it.
-  along(list => {
-    const ends = list.map(o => (o?.meets && !o.leg ? o.z + o.at(o.to) : -Infinity));
-    list.forEach((o, n) => {
-      const by = Math.max(ends[n - 1] ?? -Infinity, ends[n + 1] ?? -Infinity) + 0.5;
-      if (by === -Infinity || ends[n] <= by) return;
-      const { at } = o, most = by - o.z;
-      Object.assign(o, { at: m => Math.min(at(m), most), up: Math.min(o.up, most) });
     });
   });
   const roomOf = o => Math.min(o.to, o.room);

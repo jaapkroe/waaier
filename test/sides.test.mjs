@@ -302,6 +302,32 @@ test('inside a hairpin the land goes from the one leg to the other, with no hill
   for (let y = 60; y <= 260; y += 8) for (let x = 5; x <= 17; x += 2) assert.ok(top(s, x, y)[0] < 102.5, `${top(s, x, y)[0]} m at ${x}, ${y}`);
 });
 
+test('between two legs of a hairpin that part their sides meet halfway, along an even line and with no pit between them', () => {
+  // From 11 m apart to 25 m, the one some 5 m over the other.
+  const pts = [...Array(28).keys()].map(i => [0, i * 10]);
+  for (let a = 0; a <= 8; a++) pts.push([5.5 - 5.5 * Math.cos((a * Math.PI) / 8), 274 + 5.5 * Math.sin((a * Math.PI) / 8)]);
+  for (let i = 27; i >= 0; i--) pts.push([11 + (270 - i * 10) * 0.055, i * 10]);
+  const far = y => 11 + (270 - y) * 0.055, { s, W } = world({ z: (x, y) => 100 + (5 * x) / far(y), land: 1, pts });
+  const to = W.road.map((p, n) => ({ p, o: W.beside[n][1] })).filter(({ p, o }) => p.d > 60 && p.d < 180 && o.meets && !o.leg).map(({ o }) => o.to);
+  assert.ok(to.length > 20);
+  to.forEach((m, i) => { if (i) near(m, to[i - 1], 0.35, 'the end of our side goes from'); });
+  for (let y = 80; y <= 170; y += 0.7) for (let x = 5; x < far(y) - 5; x += 0.4) assert.ok(top(s, x, y)[0] > 99.5, `${(100 - top(s, x, y)[0]).toFixed(1)} m under the lower leg at ${x.toFixed(1)}, ${y.toFixed(1)}`);
+});
+
+test('inside a sharp bend the ground goes from the one leg to the edge of the other, though that lies aslant', () => {
+  // The bend of the national championships of 2026 at 2,000 m, down round a hill.
+  const round = [[0, 0], [-2, 4.4], [-3.9, 8.8], [-5.8, 13.2], [-7.6, 17.5], [-9.5, 21.9], [-11.4, 26.3], [-13.2, 30.8], [-14.4, 35.4], [-13.3, 39.6], [-8.7, 39.5], [-4.1, 38.4]];
+  const pts = [...Array.from({ length: 20 }, (_, i) => [1.9 * (20 - i), -4.4 * (20 - i)]), ...round, ...Array.from({ length: 20 }, (_, i) => [-4.1 + 4.65 * (i + 1), 38.4 - 1.1 * (i + 1)])];
+  const { W } = world({ z: () => 104, runs: () => 100, land: 1, k: 'unclassified', pts });
+  let seen = 0;
+  for (const { p, o: [, o] } of W.stops) if (p.d > 110 && p.d < 170 && o && !o.seam) for (const q of W.road) if (Math.abs(q.d - p.d) > 6 && Math.abs(q.d - p.d) < 30) {
+    const off = Math.hypot(o.X[8] - q.x, o.Y[8] - q.y) - q.q.w / 2;
+    seen++;
+    assert.ok(off > 0.25, `the ground of ${p.d.toFixed(1)} m ends ${off.toFixed(1)} m from the asphalt of ${q.d} m`);
+  }
+  assert.ok(seen > 50);
+});
+
 test('where the legs of a hairpin lie close the higher stands on walls, whole along the road, and no land comes through them', () => {
   // The one 13 m beside the other and 5 m higher.
   const pts = [...Array(28).keys()].map(i => [0, i * 10]);
@@ -336,6 +362,8 @@ test('a hairpin tighter than the road is wide is one surface of asphalt, with no
     seen++;
   }
   assert.ok(seen > 30);
+  // Round it our road has a side everywhere, outside and in, of no width where the legs are one.
+  for (const r of [2.4, 3.1, 3.4, 4]) { const { W } = hairpin(r, 0.1); W.road.forEach((p, n) => { if (Math.abs(p.d - TURN) < 40) assert.ok(W.beside[n][0] && W.beside[n][1], `at ${p.d} m of one of ${r} m`); }); }
   // Where its legs part a wall begins at once; up in the snow too, which lies on what that is of.
   assert.ok(hairpin(2.8, 0.12, 3200, 1).s.stats.triangles > 1000);
 });

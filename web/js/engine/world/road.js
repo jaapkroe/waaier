@@ -113,7 +113,8 @@ export function sampleRoad(W) {
       let least = Infinity, z = null;
       for (const q of line) { const d = Math.hypot(q.x - x, q.y - y); if (d < Math.min(m, q.half) - 0.03 && d < least) { least = d; z = q.z; } }
       if (z === null) continue;
-      if (m < hw) { p.reach[e] = m; p.rise[e] = (z - p.z) / 2; }
+      if (m < hw) p.reach[e] = m;
+      p.rise[e] = (z - p.z) / 2;
       p.gap[e] = Math.max(0, m - hw);
       return;
     }
