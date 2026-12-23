@@ -99,9 +99,9 @@ export function putSigns(W) {
       if (!builtUp(p)) { out += 20; inRun = 0; continue; }
       inRun += 20;
       if (out >= 400 && inRun >= 60 && p.d > 150) {
-        const at0 = road[before(n - 24)];
+        const at0 = road[before(n - 24)], here = road[Math.max(0, n - 24)];
         let best = null, bd = 3000;
-        for (const t of towns) { const dd = Math.hypot(t[0] - at0.x, t[1] - at0.y); if (dd < bd) { bd = dd; best = t; } }
+        for (const t of towns) { const dd = Math.hypot(t[0] - here.x, t[1] - here.y); if (dd < bd) { bd = dd; best = t; } }
         if (best && !(best[2] === last && p.d - lastD < 2500)) {
           const w = riding * (at0.q.w / 2 + 1.2);
           if (ours(p.d)) add({ kind: 'town', name: best[2], x: at0.x + Math.cos(at0.dir) * w, y: at0.y - Math.sin(at0.dir) * w, z: at0.z, dir: at0.dir });

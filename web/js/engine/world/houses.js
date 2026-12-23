@@ -207,9 +207,11 @@ export function drawHouses(W) {
   // where the last of them stands.
   const houseOffs = (world.houses || []).map(h => (near.inside(h[0], h[1]) ? far2(h[0], h[1]) : 1e9)).sort((a, b) => a - b);
   const housesTo = houseOffs.length > DET.houses ? houseOffs[DET.houses - 1] : Infinity;
+  let taken = 0;
   for (const its of world.houses || []) {
     const [mx, my] = its;
-    if (!near.inside(mx, my) || far2(mx, my) > housesTo || cleared(mx, my)) continue;
+    if (!near.inside(mx, my) || far2(mx, my) > housesTo || taken >= DET.houses || cleared(mx, my)) continue;
+    taken++;
     const mark = dressAt(mx, my), { len: long = its[2], wid: across = its[3], ht = its[5], roof = its[6], kind = its[7] } = mark?.dress || {}, ang = its[4],
       more = mark?.dress.more ? { ...its[8], ...mark.dress.more } : its[8] || {};
     const ca = Math.cos(ang), sa = Math.sin(ang);

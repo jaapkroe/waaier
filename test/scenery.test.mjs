@@ -13,6 +13,7 @@ import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/rider3d.js';
 import { SURFACES } from '../web/js/view/signs3d.js';
 import { FIT, STUFF } from '../web/js/engine/fittings.js';
+import { bendsAt } from '../web/js/engine/landmarks.js';
 import { FRONTS, FRONT_AT } from '../web/js/engine/things.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
@@ -419,7 +420,10 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     noHouseOn(s, w, id, 2.5);
     nothingOnRoads(s, w, id);
     const want = new Set((SIGNS[id] || '').split(' '));
-    assert.equal(s.signs.filter(g => g.kind === 'bend').length, 0, `${id}: no numbered bends`);
+    // A board at each hairpin, on the roads that have them (landmarks.js).
+    const board = bendsAt(w.world.lat0, w.world.lon0), bends = s.signs.filter(g => g.kind === 'bend');
+    assert.equal(bends.length, board ? S.hairpins(w.route).length : 0, `${id}: a board at each hairpin, or none`);
+    assert.ok(bends.every(g => g.look === board.look), `${id}: as there`);
     assert.equal(s.signs.filter(g => g.kind === 'km').length, want.has('km') ? Math.floor(w.route.total / 1000) : 0, `${id}: km posts`);
     // The places it rides into, by name; the windmills of Zeeland, as tall
     // as the map has them.

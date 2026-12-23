@@ -245,7 +245,7 @@ export function drawBridges(W) {
         F.pipe(up(a, 1.12), up(b, 1.12), 0.05, c, { small: false });
         if (how === 'tubes') for (const h of [0.52, 0.82]) F.pipe(up(a, h), up(b, h), 0.032, c);
         else F.box(...up(mid, 0.24), l, 0.04, 0.84, Math.atan2(b[1] - a[1], b[0] - a[0]), c, c, { of: 'rails', small: false });
-        F.box(...up(a, 0.2), 0.09, 0.09, 0.92, Math.atan2(b[1] - a[1], b[0] - a[0]), c, c);
+        F.box(...up(a, 0.2), 0.09, 0.09, 0.92, Math.atan2(b[1] - a[1], b[0] - a[0]), c, c, { small: false });
       }
     }
   }
@@ -266,7 +266,7 @@ export function drawBridges(W) {
     });
   }
   function masonry(lo, hi) {
-    const ux = Math.sin(hi.dir), uy = Math.cos(hi.dir), P = penAt(lo.x, lo.y, 'near', lo.z), at = (u, v, h) => [lo.x + ux * u - uy * v, lo.y + uy * u + ux * v, lo.z + h];
+    const ux = Math.sin(hi.dir), uy = Math.cos(hi.dir), P = penAt(lo.x, lo.y, 'road', lo.z), at = (u, v, h) => [lo.x + ux * u - uy * v, lo.y + uy * u + ux * v, lo.z + h];
     const a = (lo.q.w / 2 + 0.9) / Math.abs(Math.sin(hi.dir - lo.dir)), H = (hi.z - lo.z) * EX - 0.3, crown = Math.min(H - 1.1, a + 5), foot = Math.max(1.5, crown - a),
       T = hi.q.w / 2 + 0.8;
     const E = a + 8, N = 14, of = made('stone'), c = hex(S.stone), pale = c.map(v => v * 1.14),
