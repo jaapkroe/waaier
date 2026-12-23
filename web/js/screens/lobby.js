@@ -499,8 +499,9 @@ function routeSheet(app, done, chosen) {
           close();
           done(p.id || 'gpx', q);
         } },
-        h('span', { class: 'grow' }, h('b', {}, r.name), h('small', {}, (on ? T('Gekozen. ', 'Chosen. ') : '') + `${fmt.km(r.total)} km, ${r.gain} m${steep}. ${hint}`)),
-        !r.flat && (p.lat ? profileLine(r, { small: true }) : p.shape && profileLine(shapeOf(p), { small: true })), on && icon('check')),
+        h('span', { class: 'grow' }, h('b', { class: p.id ? null : 'own' }, r.name),
+          h('small', {}, (on ? T('Gekozen. ', 'Chosen. ') : '') + `${fmt.km(r.total)} km, ${r.gain} m${steep}. ${hint}`)),
+        !r.flat && (p.lat ? profileLine(r, { small: true }) : p.shape && profileLine(shapeOf(p), { small: true }))),
       trace?.length >= 4 && h('button', { type: 'button', class: 'sketch-btn', 'aria-label': T(`Kaart van ${r.name}`, `Map of ${r.name}`),
         title: T('Op de kaart', 'On the map'), onclick: () => routeMap(p, app.config.tiles) }, sketchOf(trace)), extra);
     };
@@ -550,8 +551,7 @@ function routeSheet(app, done, chosen) {
         h('div', { class: 'list-row' + (chosen === 'open' ? ' chosen' : '') }, h('button',
           { type: 'button', class: 'pick', 'aria-current': chosen === 'open' ? 'true' : null, onclick: () => { close(); done('open', null); } },
           h('span', { class: 'grow' }, h('b', {}, T('Open weg', 'Open road')),
-            h('small', {}, (chosen === 'open' ? T('Gekozen. ', 'Chosen. ') : '') + T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'))),
-          chosen === 'open' && icon('check'))),
+            h('small', {}, (chosen === 'open' ? T('Gekozen. ', 'Chosen. ') : '') + T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'))))),
       ] : lands,
       h('p', { class: 'hint' }, 'Routes: © OpenStreetMap'),
     ];

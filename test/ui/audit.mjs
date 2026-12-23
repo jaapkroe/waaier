@@ -34,6 +34,7 @@ const check = () => {
       if (q.width && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) bad.push(`${name(e)} overlaps ${name(o)}`);
     }
   }
+  for (const e of top.querySelectorAll('.list-row > *')) if (e.getBoundingClientRect().right > e.parentElement.getBoundingClientRect().right + 1) bad.push(`sticks out of its row ${name(e)}`);
   const walk = document.createTreeWalker(top, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
     const e = walk.currentNode.parentElement;

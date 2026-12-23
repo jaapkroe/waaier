@@ -200,12 +200,16 @@ a.btn { text-decoration: none; }
 .pick { display: flex; align-items: center; gap: 14px; min-height: 62px; width: 100%; padding: 6px 0; }
 .pick em { font-style: normal; font-weight: 600; color: var(--go-text); }
 .list-row { display: flex; align-items: center; border-top: 2px solid var(--sky); }
+/* A row keeps to its width: its picture gives way to a long word, and an own name breaks. */
+.list-row > .pick { min-width: 0; }
+.list-row > .pick:has(> .graph) > .grow { min-width: min-content; }
+.list-row > .pick > .graph { flex-shrink: 1; min-width: 0; }
+.list-row .own { overflow-wrap: anywhere; }
 .list-row.board { flex-direction: row; border: 0; padding: 4px 4px 4px 16px; }
 .pick:has(> .about) { flex-wrap: wrap; row-gap: 2px; }
 .pick > .about { flex: 1 0 100%; color: var(--ink); }
 /* The route chosen, marked in the list; a country that opens on a tap. */
 .list-row.chosen { box-shadow: inset 4px 0 0 var(--go); background: var(--tint); padding-left: 10px; }
-.list-row.chosen .icon { color: var(--go-text); }
 .land-head { display: flex; align-items: center; gap: 14px; min-height: 60px; width: 100%; padding: 6px 0; border-top: 2px solid var(--sky); }
 .land-head b, .land-head small { display: block; }
 .land > h3 { margin: 8px 0 4px; }
