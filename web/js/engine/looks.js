@@ -393,6 +393,7 @@ export const REGIONS = {
   // South Australia: weatherboard and sandstone under iron, golden grass,
   // grey-green gum trees (Willunga #4 #2 #9 #3 #8); as the style was.
   dry: { garden: [['pickets', 0.95], ['rails', 1.1], ['hedge', 0.9], null],
+    church: { wall: '#b9a27c', of: 'stone', roof: '#6b6e70', roofOf: 'iron', spire: 0, copper: 0 },
     cut: { wall: 0.05, rock: 0.5 }, stone: '#b3a78c', soil: '#a3855c',
     pitch: 27, eaves: 0.45, trim: ['#dcd8cd', '#4a5a50', '#6a3a34'], plinth: ['#8f8778'], foot: 0.35, floors: [1, 1, 2], shapes: ['gabled', 'hipped', 'hipped'],
     window: [1.05, 1.5],
