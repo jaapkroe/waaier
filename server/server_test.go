@@ -1193,7 +1193,7 @@ func TestGoingOnOnAnotherScreen(t *testing.T) {
 		r := h.find(a.code)
 		r.mu.Lock()
 		defer r.mu.Unlock()
-		r.nay[lotte] = time.Now().Add(-askAgain)
+		r.nay[hashed(lotte)] = time.Now().Add(-askAgain)
 	}()
 	l, _ = enter(t, s, a.code, "", lotte, "Sanne", `,"as":"`+b.me+`"`)
 	a.until("asked again", func(v *view) bool { return v.ask(b.me) == "Sanne" })
@@ -2083,7 +2083,7 @@ func gone(t *testing.T, h *hub, code, id string, d time.Duration) {
 	away(h, code, id, d)
 }
 
-// roleOf: whose the host's and the coach's roles are, as persons.
+// roleOf: whose the host's and the coach's roles are, as persons (hashed).
 func roleOf(h *hub, code string) (host, coach string) {
 	r := h.find(code)
 	r.mu.Lock()
@@ -2138,7 +2138,7 @@ func TestACoachForNowStaysForNow(t *testing.T) {
 	f.until("for now", func(v *view) bool { return v.Room.Coach == f.me })
 	f.say(`{"t":"coach","id":"` + f.me + `"}`)
 	f.said()
-	if host, coach := roleOf(h, d.code); host != jaap || coach != sanne {
+	if host, coach := roleOf(h, d.code); host != hashed(jaap) || coach != hashed(sanne) {
 		t.Errorf("host %q, coach %q", host, coach)
 	}
 	e2, _ := enter(t, s, d.code, e.key, sanne, "Sanne")
@@ -2164,7 +2164,7 @@ func TestAskingGivesNoHostsRole(t *testing.T) {
 	seat := b2.until("the place", func(v *view) bool { return v.T == "seat" })
 	b2.say(`{"t":"join","code":"` + seat.Code + `","key":"` + seat.Key + `","person":"` + sanne + `","rider":{"name":"Sanne"}}`)
 	b2.me = b2.until("joined", func(v *view) bool { return v.T == "joined" }).You
-	if host, _ := roleOf(h, a.code); host != jaap {
+	if host, _ := roleOf(h, a.code); host != hashed(jaap) {
 		t.Errorf("the host's role is %q's", host)
 	}
 	j, _ := enter(t, s, a.code, a.key, jaap, "Jaap")
@@ -2199,7 +2199,7 @@ func TestAskingGivesNoHostsRole(t *testing.T) {
 	seat = x.until("the place", func(v *view) bool { return v.T == "seat" })
 	x.say(`{"t":"join","code":"` + seat.Code + `","key":"` + seat.Key + `","person":"` + bram + `","rider":{"name":"Jaap"}}`)
 	x.until("joined", func(v *view) bool { return v.T == "joined" })
-	if host, _ := roleOf(h, a.code); host != jaap {
+	if host, _ := roleOf(h, a.code); host != hashed(jaap) {
 		t.Errorf("the host's role is %q's", host)
 	}
 	// Jaap, with his own browser, comes in though it is locked, hosts, and
@@ -2263,14 +2263,14 @@ func TestTheKeyOfAClubOfCLUBS(t *testing.T) {
 	if v = j.until("the room", func(v *view) bool { return v.T == "room" && v.on(j.me) }); v.Room.Host != n.me {
 		t.Errorf("Jaap back with the key: the host is %s, not Sanne", v.Room.Host)
 	}
-	if host, _ := roleOf(h, "wtc-de-waaier"); host != sanne {
+	if host, _ := roleOf(h, "wtc-de-waaier"); host != hashed(sanne) {
 		t.Errorf("Jaap back with the key: the host is %q", host)
 	}
 	j.conn.CloseNow()
 	j, _ = enter(t, s, "wtc-de-waaier", j.key, jaap, "Jaap", `,"own":"`+key+`","take":true`)
 	j.until("Jaap hosts again", func(v *view) bool { return v.Room.Host == j.me })
 	enter(t, s, "wtc-de-waaier", "", lotte, "Lotte", `,"own":"wrong-key-of-lotte","take":true`)
-	if host, _ := roleOf(h, "wtc-de-waaier"); host != jaap {
+	if host, _ := roleOf(h, "wtc-de-waaier"); host != hashed(jaap) {
 		t.Errorf("the host is %q", host)
 	}
 	// Without a key: whoever comes first stands in, and nobody is its host.

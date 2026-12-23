@@ -6,6 +6,7 @@ import (
 	"crypto/hmac"
 	"crypto/rand"
 	"crypto/sha1"
+	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
@@ -57,6 +58,7 @@ const (
 type hub struct {
 	cfg    config
 	games  *gameLog     // nil: no game log
+	kept   *clubFile    // nil: no file of clubs (CLUBS_FILE)
 	known  func() known // what the app has of its own, read once (knownOf); nil: none
 	mu     sync.Mutex
 	rooms  map[string]*room // by code, and a club's by its name too
@@ -97,6 +99,9 @@ func newHub(cfg config) *hub {
 		h.rooms[r.code], h.rooms[c.name] = r, r
 		h.clubs++
 	}
+	if cfg.ClubsFile != "" {
+		h.loadClubs(cfg.ClubsFile)
+	}
 	return h
 }
 
@@ -115,6 +120,14 @@ func norm(code string) string {
 		return strings.ToLower(code)
 	}
 	return strings.ToUpper(code)
+}
+
+// hashed: the number a browser sends to be known again (join), as the server
+// keeps it, in a room and in the file of clubs: who sees it there cannot
+// come in as that browser.
+func hashed(person string) string {
+	s := sha256.Sum256([]byte(person))
+	return hex.EncodeToString(s[:16])
 }
 
 func randomHex(n int) string {
@@ -205,17 +218,9 @@ func (h *hub) name(r *room, name, ip string) string {
 // after newClub; those of CLUBS stay. Each room is looked at under its own
 // lock, before the hub's.
 func (h *hub) sweep(now time.Time) {
-	h.mu.Lock()
-	var clubs []*room
-	for k, r := range h.rooms {
-		if k != r.code {
-			clubs = append(clubs, r)
-		}
-	}
-	h.mu.Unlock()
-	for _, r := range clubs {
+	for _, r := range h.appClubs() {
 		r.mu.Lock()
-		if r.idle && !r.fixed && (now.Sub(r.empty) > clubSleep || !r.rode && now.Sub(r.empty) > newClub) {
+		if r.idle && (now.Sub(r.empty) > clubSleep || !r.rode && now.Sub(r.empty) > newClub) {
 			r.idle = false
 			r.closed.Store(true) // who follows it goes their own way; who just found it, finds nothing
 			h.mu.Lock()
@@ -224,6 +229,7 @@ func (h *hub) sweep(now time.Time) {
 			delete(h.namers, r.club)
 			h.clubs--
 			h.mu.Unlock()
+			h.kept.touch()
 		}
 		r.mu.Unlock()
 	}

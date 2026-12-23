@@ -608,7 +608,7 @@ export function lobby(app) {
             h('small', {}, r.club ? T('Vaste link van de club', 'The club’s fixed link') : T('Code om mee te doen', 'Code to join')),
             r.club ? h('strong', { class: 'code club' }, r.club) : h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)),
             btn(T('Deel link', 'Share link'), () => share(HOME + net.path()), { ic: 'share', cls: 'go' })),
-          r.club ? clubBoard(r, keeps) : boss && btn(T('Maak er een vaste clublink van', 'Make it a fixed club link'), clubSheet, { ic: 'link', cls: 'wide quiet' }),
+          r.club ? clubBoard(r, keeps) : boss && btn(T('Maak er een vaste clublink van', 'Make it a fixed club link'), () => clubSheet(app), { ic: 'link', cls: 'wide quiet' }),
           boss && !keeps && h('p', { class: 'hint' },
             T('Je neemt het over tot de host van de club er is. De vaste tijd, de open rit, meerijden en wie eruit moet, laat je aan de club zelf.',
               'You stand in until the club’s host is here. The fixed time, the open ride, riding along and who must leave are for the club itself.')),
@@ -952,7 +952,7 @@ function followSheet() {
 }
 
 // The room becomes the club's: a name that stays, and a link that always works.
-function clubSheet() {
+function clubSheet(app) {
   sheet(T('Vaste clublink', 'Fixed club link'), (_, close) => {
     const input = h('input', { class: 'text wide', maxlength: 24, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'wtc-de-waaier',
       'aria-label': T('Naam van de club', 'Name of the club'),
@@ -965,10 +965,10 @@ function clubSheet() {
       'Give your group a name of 6 to 24 letters, digits or dashes. The link keeps working, every week: '
         + 'the group stays open when everyone has gone, with its plan, route and coach.')),
       input,
-      // Rooms live in memory: only the clubs the admin names (CLUBS) come back after a restart.
-      h('p', { class: 'hint' }, T('De link werkt tot de server opnieuw opstart, of tot er acht weken niemand komt '
+      // Does this server keep its clubs over a restart (CLUBS_FILE)?
+      h('p', { class: 'hint' }, T(`De link werkt tot ${app.config.clubs ? '' : 'de server opnieuw opstart, of tot '}er acht weken niemand komt `
         + '(een week en een dag, zolang er nog niet gereden is). Moet hij altijd blijven? Vraag de beheerder van deze server hem vast te zetten.',
-      'The link works until the server restarts, or until nobody comes for eight weeks (a week and a day, as long as nobody rode yet). '
+      `The link works until ${app.config.clubs ? '' : 'the server restarts, or until '}nobody comes for eight weeks (a week and a day, as long as nobody rode yet). `
         + 'Should it stay for good? Ask the admin of this server to make it fixed.')),
       h('p', { class: 'hint' }, T('Wie de link heeft, kan meedoen. Kies een naam die niet zomaar te raden is, of zet de groep op slot als iedereen er is.',
         'Whoever has the link can join. Pick a name that is not easy to guess, or lock the group once everyone is in.')),

@@ -121,6 +121,10 @@ type when struct {
 	Min int `json:"min"`
 }
 
+func (w *when) ok() bool {
+	return w == nil || w.Day >= 0 && w.Day <= 6 && w.Min >= 0 && w.Min < 24*60
+}
+
 // ran is a place that went during the ride, with its times: still in the
 // ride's result, until the next start. Whose it was stays here.
 type ran struct {
@@ -909,7 +913,7 @@ func (c *client) handle(m *message) {
 		}
 		r.club = name
 	case "when": // a club's ride each week, or none
-		if !r.keeps(p) || r.club == "" || m.When != nil && (m.When.Day < 0 || m.When.Day > 6 || m.When.Min < 0 || m.When.Min >= 24*60) {
+		if !r.keeps(p) || r.club == "" || !m.When.ok() {
 			return
 		}
 		r.when = m.When
@@ -1384,9 +1388,9 @@ func (c *client) join(m *message) {
 		c.asked = nil
 	}
 	m.Rider.clean()
-	person := m.Person
-	if len(person) < 16 || len(person) > 64 {
-		person = ""
+	person := ""
+	if len(m.Person) >= 16 && len(m.Person) <= 64 {
+		person = hashed(m.Person)
 	}
 	var r *room
 	code := norm(m.Code)

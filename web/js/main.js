@@ -143,15 +143,8 @@ net.on('joined', () => {
   if (net.mate) { go('mate'); return; }
   call.joined();
   net.profile(profile()); // a trainer may have come on meanwhile
-  // In the ride, back in another place: mine was freed meanwhile, or taken
-  // up on another screen. My roles come along, from the server.
-  const s = app.session;
-  if (s && !s.solo && s.you !== net.you) {
-    s.you = net.you;
-    note(T('Je plek was intussen vrijgegeven. Je rijdt verder als nieuwe rijder.', 'Your place was freed meanwhile. You ride on as a new rider.'), { ms: 8000 });
-  }
   rejoined = true;
-  if (s && !s.solo) cue('back');
+  if (app.session && !app.session.solo) cue('back');
   if (app.screen !== 'ride' && app.screen !== 'summary') go('lobby');
 });
 // My name, away: perhaps me, on a screen that is gone. Asked before I am in.
@@ -162,7 +155,28 @@ net.on('room', () => {
   if (net.mate) { shown?.refresh?.(); return; } // a second screen rides nothing itself
   const r = net.room;
   call.state(r);
-  if (rejoined) { rejoined = false; app.session?.resend(); }
+  if (rejoined) {
+    rejoined = false;
+    const s = app.session;
+    // A server that started anew has our club again, but not our ride (it
+    // counts them from 1): who rides goes on alone.
+    if (s && !s.solo && !net.watch && r.ride < s.rideNo) {
+      s.alone();
+      net.leave();
+      call.hangup(false);
+      note(T('De server is opnieuw gestart en kent deze rit niet meer. Je rijdt alleen verder, je rit loopt door.',
+        'The server restarted and no longer knows this ride. You ride on alone, and your ride goes on.'), { ms: 10000, kind: 'bad' });
+      shown?.refresh?.();
+      return;
+    }
+    // Back in another place: mine was freed meanwhile, or taken up on
+    // another screen. My roles come along, from the server.
+    if (s && !s.solo && s.you !== net.you) {
+      s.you = net.you;
+      note(T('Je plek was intussen vrijgegeven. Je rijdt verder als nieuwe rijder.', 'Your place was freed meanwhile. You ride on as a new rider.'), { ms: 8000 });
+    }
+    s?.resend();
+  }
   const riding = r.phase === 'ride';
   if (riding && !app.session && (was?.ride !== r.ride || was?.phase !== 'ride') && sameRoute(r)) {
     start(false, r.plan, net.road(r.plan));

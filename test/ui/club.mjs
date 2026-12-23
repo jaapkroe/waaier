@@ -2,10 +2,13 @@
 // sockets: a fixed name and link, a ride each week, a newcomer who watches
 // and coaches from her screen, levels set before the start, the club on the
 // home screen; an open ride,
-// a group that rides along with it, and a phone beside a laptop.
+// a group that rides along with it, and a phone beside a laptop; and the
+// server restarted, after which the club is there again (CLUBS_FILE).
 // About a minute: node test/ui/club.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PORT, demo, launch, peek, rider, serve, sleep } from './lib.mjs';
 
 const out = process.argv[2];
@@ -14,7 +17,9 @@ const shot = async (r, name) => { if (out) await r.page.screenshot({ path: `${ou
 // Five places: four riders without a browser fill the room. A club of
 // CLUBS, with the key of its host.
 const KEY = '0123456789abcdef0123';
-const stop = await serve({ MAX_RIDERS: '5', CLUBS: `dinsdag-team host=${KEY}` });
+const dir = mkdtempSync(join(tmpdir(), 'waaier-clubs-'));
+const env = { MAX_RIDERS: '5', CLUBS: `dinsdag-team host=${KEY}`, CLUBS_FILE: join(dir, 'clubs.jsonl') };
+let stop = await serve(env);
 const b = await launch();
 const all = [];
 const until = async (what, fn, ms = 15000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn()) return; throw new Error('never: ' + what); };
@@ -31,11 +36,17 @@ try {
   all.push(h);
   await h.page.getByRole('button', { name: /Samen rijden/ }).click();
   await h.page.waitForSelector('.code');
-  await h.page.getByRole('button', { name: 'Maak er een vaste clublink van' }).click();
+  // How long the link lasts: on a server that keeps no clubs until a restart.
+  for (const [keeps, says] of [[false, /De link werkt tot de server opnieuw opstart, of tot er acht weken niemand komt/], [true, /De link werkt tot er acht weken niemand komt/]]) {
+    assert.equal(await peek(h.page, '(app) => app.config.clubs'), true, 'this one keeps them');
+    await peek(h.page, `(app) => { app.config.clubs = ${keeps}; }`);
+    await h.page.getByRole('button', { name: 'Maak er een vaste clublink van' }).click();
+    assert.match(await h.page.textContent('dialog'), says, 'how long it lasts');
+    if (!keeps) { await h.page.keyboard.press('Escape'); await peek(h.page, '(app) => { app.config.clubs = true; }'); }
+  }
   await h.page.getByRole('textbox', { name: 'Naam van de club' }).fill('WTC de Waaier!');
   assert.equal(await h.page.getByRole('textbox', { name: 'Naam van de club' }).inputValue(), 'wtcdewaaier');
   await h.page.getByRole('textbox', { name: 'Naam van de club' }).fill('wtc-de-waaier');
-  assert.match(await h.page.textContent('dialog'), /De link werkt tot de server opnieuw opstart, of tot er acht weken niemand komt/, 'how long it lasts');
   await shot(h, 'club-sheet');
   await h.page.getByRole('button', { name: 'Maak de link' }).click();
   await until('a club', async () => (await h.page.textContent('.code')) === 'wtc-de-waaier');
@@ -461,7 +472,52 @@ try {
   console.log('ok  a coach without a trainer coaches from the side, sees each row anew after a silence, a heart rate of no maximum in beats only, '
     + 'comes back so after a closed tab, sees the group after, and rides along with one');
 
-  assert.deepEqual(all.flatMap(r => r.errors), []);
+  // The server restarted with a club in the lobby: it is there again, and
+  // Nora its host, though Emma is there first. Restarted during a ride: that
+  // ride is gone, each rides on alone, and the club's link still works.
+  const restart = async () => { stop(); await sleep(500); stop = await serve(env); };
+  const nora = await rider(b, 'Nora', { ftp: 210, color: 2 }, { set });
+  const emma = await rider(b, 'Emma', { ftp: 220, color: 6 }, { set, lang: 'en', path: '' });
+  all.push(nora, emma);
+  await nora.page.getByRole('button', { name: /Samen rijden/ }).click();
+  await nora.page.getByRole('button', { name: 'Maak er een vaste clublink van' }).click();
+  await nora.page.getByRole('textbox', { name: 'Naam van de club' }).fill('donderdagclub');
+  await nora.page.getByRole('button', { name: 'Maak de link' }).click();
+  await nora.page.getByRole('button', { name: 'Kies een vaste tijd' }).click();
+  await nora.page.getByRole('button', { name: 'Bewaar' }).click();
+  await nora.page.getByRole('radio', { name: 'Training' }).click();
+  await until('her workout, on the server', () => peek(nora.page, '(app, net) => net.room.plan.mode === "workout" && !!net.room.when'));
+  await nora.page.goto(`http://localhost:${PORT}/api/health`); // away
+  await restart();
+  await emma.page.goto(`http://localhost:${PORT}/c/donderdagclub`);
+  await until('Emma in the club', async () => /Next ride: .*Every \w+, at /s.test(await emma.page.textContent('.lobby').catch(() => '')));
+  assert.equal(await peek(emma.page, '(app, net) => net.room.plan.mode + net.room.stands'), 'workout' + await peek(emma.page, '(app, net) => net.you'), 'for now, she stands in');
+  await shot(emma, 'club-restarted-guest');
+  await nora.page.goto(`http://localhost:${PORT}/c/donderdagclub`);
+  const hosts = '(app, net) => net.room?.riders.length === 2 && net.room.host === net.you && !net.room.stands';
+  await until('Nora its host', () => peek(nora.page, hosts));
+  await shot(nora, 'club-restarted-host');
+  await restart();
+  await until('both back by themselves', async () => await peek(nora.page, hosts) && await peek(emma.page, '(app, net) => net.online && net.room.riders.length === 2'), 25000);
+  for (const r of [nora, emma]) await demo(r.page);
+  await nora.page.getByRole('button', { name: /Start de rit/ }).click();
+  for (const r of [nora, emma]) await until(`${r.name} rides`, () => peek(r.page, '(app) => app.session?.ride.d > 10'), 25000);
+  await restart();
+  for (const [r, says] of [[nora, /^De server is opnieuw gestart en kent deze rit niet meer\. Je rijdt alleen verder/], [emma, /^The server restarted and no longer knows this ride\. You ride on alone/]]) {
+    await until(`${r.name} alone`, () => peek(r.page, '(app, net) => app.screen === "ride" && app.session?.solo && !net.room'), 25000);
+    assert.match(await r.page.textContent('#note'), says);
+    const d = await peek(r.page, '(app) => app.session.ride.d');
+    await until(`${r.name} rides on`, () => peek(r.page, `(app) => app.session.ride.d > ${d} + 10`));
+    await shot(r, 'club-ride-restarted-' + r.name);
+  }
+  await emma.ctx.close();
+  await nora.page.evaluate(() => { onbeforeunload = null; });
+  nora.page.on('dialog', d => d.accept());
+  await nora.page.goto(`http://localhost:${PORT}/c/donderdagclub`);
+  await until('Nora back in her club', () => peek(nora.page, '(app, net) => net.room?.club === "donderdagclub" && net.room.host === net.you && !net.room.stands && net.room.phase === "lobby"'));
+  console.log('ok  the server restarted: the club is there with its time, plan and host, also for who opens its link; who rode rides on alone');
+
+  assert.deepEqual(all.flatMap(r => r.errors).filter(e => !/ERR_CONNECTION_REFUSED/.test(e)), [], 'but that the server was away');
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');
   console.log('ok  no errors in any browser, and nothing asked of another site');
 } catch (e) {
@@ -472,3 +528,4 @@ try {
 }
 await b.close();
 stop();
+rmSync(dir, { recursive: true, force: true });

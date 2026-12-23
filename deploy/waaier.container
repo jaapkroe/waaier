@@ -12,6 +12,9 @@
 # do the 3D worlds the server bakes of riders' own routes, not who asked
 # (WORLD_CACHE_MB, 1 GB at most), and what it read of Overture Maps for them
 # (some 35 MB of index, and 1 GB at most of its parts).
+# The clubs made in the app go to the volume waaier-clubs (CLUBS_FILE),
+# without who rides in them, so that their links go on working. To keep them
+# in memory alone, a drop-in with `Environment=CLUBS_FILE=`.
 #   logs: journalctl --user -u waaier
 #   game log: podman volume inspect waaier-games --format '{{.Mountpoint}}'
 [Unit]
@@ -38,6 +41,8 @@ EnvironmentFile=%h/.config/waaier.env
 Volume=waaier-games:/data:U
 Exec=-games /data
 Volume=waaier-tiles:/cache:U
+Volume=waaier-clubs:/clubs:U
+Environment=CLUBS_FILE=/clubs/clubs.jsonl
 ReadOnly=true
 # Rooms and uploads live in memory, and a bake has up to BAKE_MB (4096) of
 # it: past this it restarts, the machine does not swap.

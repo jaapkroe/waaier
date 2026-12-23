@@ -15,7 +15,7 @@ COPY web/ web/
 RUN go vet ./... && go test ./...
 ARG GIT_SHA=dev
 RUN go build -trimpath -ldflags "-s -w -X main.version=${GIT_SHA}" -o /out/waaier ./server
-RUN mkdir -p /out/cache && chown 65532:65532 /out/cache
+RUN mkdir -p /out/cache /out/clubs && chown 65532:65532 /out/cache /out/clubs
 
 FROM docker.io/library/node:22-alpine AS node
 
@@ -31,8 +31,9 @@ COPY web/vendor/ /bake/web/vendor/
 # Node runs here, with all the bake imports: else the build stops.
 RUN ["/usr/local/bin/node", "-e", "import('/bake/routes/bake.mjs')"]
 COPY --from=build /out/waaier /waaier
-# The map's tiles and the worlds, kept in a volume there (deploy/): the server's user's own.
+# The map's tiles and the worlds, and the clubs, each kept in a volume there (deploy/): the server's user's own.
 COPY --from=build --chown=65532:65532 /out/cache /cache
+COPY --from=build --chown=65532:65532 /out/clubs /clubs
 ENV TILE_DIR=/cache BAKE_DIR=/bake BAKE_NODE=/usr/local/bin/node
 USER 65532:65532
 EXPOSE 8111

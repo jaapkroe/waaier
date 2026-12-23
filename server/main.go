@@ -95,6 +95,7 @@ func main() {
 			h.tidy(now)
 		}
 	}()
+	go h.keepClubs(saveEvery)
 	srv := &http.Server{Addr: *addr, Handler: routes(h, web), ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 2 * time.Minute}
 	go func() {
 		stop := make(chan os.Signal, 1)
@@ -109,6 +110,7 @@ func main() {
 		log.Fatal(err)
 	}
 	h.games.close() // what is queued, written
+	h.saveClubs()
 }
 
 // config is what the environment sets; everything is optional.
@@ -124,6 +126,7 @@ type config struct {
 	AndroidApp          string         // ANDROID_APP_URL: where the Android app is offered, its apk or a page about it
 	Riders              int            // MAX_RIDERS: riders to a room, see riders
 	Clubs               []clubConf     // CLUBS: club rooms there from the start, see clubs
+	ClubsFile           string         // CLUBS_FILE: where the clubs made in the app are kept (clubs.go), "" for nowhere
 	NoOpen              bool           // OPEN_RIDES=off: no group is on the list of open rides
 	TileURL             string         // TILE_URL: the map's tiles, CyclOSM's when not set; "" with TILES=off: none
 	TileCredit          string         // TILE_CREDIT: the name of their source, beside OpenStreetMap's
@@ -148,7 +151,7 @@ func fromEnv() config {
 		Mapillary: os.Getenv("MAPILLARY_TOKEN"), Google: os.Getenv("GOOGLE_MAPS_KEY"),
 		TurnURL: os.Getenv("TURN_URL"), TurnSecret: os.Getenv("TURN_SECRET"),
 		IOSApp: address(os.Getenv("IOS_APP_URL")), AndroidApp: address(os.Getenv("ANDROID_APP_URL")),
-		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")),
+		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")), ClubsFile: strings.TrimSpace(os.Getenv("CLUBS_FILE")),
 		NoOpen:  off(os.Getenv("OPEN_RIDES")),
 		TileURL: tileSource(os.Getenv("TILES"), os.Getenv("TILE_URL")), TileDir: tileDir(os.Getenv("TILE_DIR")), TileMB: tileSize(os.Getenv("TILE_CACHE_MB")),
 		Overture: overtureOf(os.Getenv("OVERTURE_RELEASE")), Bake: bakeOf(os.Getenv),
@@ -203,8 +206,8 @@ func riders(v string) int {
 // last the key of its host, as "host=<16 to 64 letters and digits>": who
 // opens /c/<name>#host=<key> is its host. They are there after a restart
 // too, with that time and key; the rest a club keeps (its plan, route,
-// coach) only until a restart. Without a key nobody is its host for good:
-// who comes first only stands in, after every restart.
+// coach) only until a restart, CLUBS_FILE or not. Without a key nobody is
+// its host for good: who comes first only stands in, after every restart.
 func clubs(v string) []clubConf {
 	var out []clubConf
 	for _, s := range strings.Split(v, ",") {
@@ -317,7 +320,7 @@ func routes(h *hub, web fs.FS) http.Handler {
 		}
 		writeJSON(w, map[string]any{"photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
 			"stun": h.cfg.Stun, "ios": h.cfg.IOSApp, "android": h.cfg.AndroidApp, "app": oldestApp, "version": version,
-			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen, "games": h.games != nil,
+			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen, "games": h.games != nil, "clubs": h.kept != nil,
 			"tiles": tl.about(), "worlds": ws != nil})
 	})
 	// The open rides, for everyone's home screen.

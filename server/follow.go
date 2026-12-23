@@ -65,6 +65,9 @@ func (r *room) publish() {
 	k := r.clock
 	k.Adj = nil
 	r.led.Store(&led{plan: r.plan, shows: r.shows, route: r.route, named: r.named, routeV: r.routeV, ride: r.ride, phase: r.phase, clock: k, said: r.said, saidN: r.saidN})
+	if r.club != "" {
+		r.hub.kept.touch()
+	}
 }
 
 // trailList: the rooms that follow this one, for its state.

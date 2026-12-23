@@ -208,7 +208,10 @@ function where(app) {
       'For twelve months it keeps who rode, when, which route and workout, and how far: your name, your IP address and your browser. That is for each group ride, '
         + 'and each ride alone that you keep. Not the name of a route or workout of your own. Who only watches or coaches is not in it.')
       : T('Deze server bewaart niets van je ritten. Een groep staat alleen in zijn geheugen, zolang hij bestaat.',
-        'This server keeps nothing of your rides. A group is only in its memory, for as long as it lasts.')],
+        'This server keeps nothing of your rides. A group is only in its memory, for as long as it lasts.'),
+    // Clubs that outlive a restart (CLUBS_FILE).
+    app.config.clubs && T('Van een club bewaart hij de naam, de vaste tijd, het plan en de route, zodat de link blijft werken. Niet wie erin reden.',
+      'Of a club it keeps the name, the weekly time, the plan and the route, so that the link keeps working. Not who rode in it.')],
     [T('Bellen', 'The call'), T('Het gesprek gaat versleuteld van toestel naar toestel. Wie meebelt, ziet je IP-adres',
       'The call goes encrypted from device to device. Whoever is in it sees your IP address')
       + (stun ? T(`, en de STUN-server (${stun}) ook.`, `, and so does the STUN server (${stun}).`) : '.')],

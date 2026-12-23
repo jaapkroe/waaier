@@ -6,8 +6,9 @@ fetch itself. The riding happens on the phones: each moves its own rider
 ([physics](physics.md)) and says where it is.
 
 Rooms live in memory. There are no accounts and there is no database. On disk it
-keeps map tiles, the 3D worlds it made for riders' own routes, and with `-games`
-a [log of the rides](#game-log).
+keeps map tiles, the 3D worlds it made for riders' own routes, with `CLUBS_FILE`
+the [clubs](#clubs) made in the app, and with `-games` a
+[log of the rides](#game-log).
 
 Browser and server talk JSON over a websocket at `/ws`. `t` says what a message
 is. The code of a message is in `room.go` and `hub.go`, on the app's side in
@@ -119,11 +120,22 @@ A room with a name of its own, at `/c/<name>`. When the last one leaves it
 sleeps instead of closing: its plan, route, roles, coach's levels and weekly
 ride are there next time.
 
-Made in the app, a club lasts until the server restarts, or until eight weeks
-went by without anyone (a week and a day when nobody ever rode in it). Whoever
-comes to one that is gone is told so, and *Join in* says it too, until the next
-time one taps it there. `CLUBS`
-names clubs that are always there, with the key of their host:
+Made in the app, a club lasts until eight weeks went by without anyone (a week
+and a day when nobody ever rode in it). Whoever comes to one that is gone is told
+so, and *Join in* says it too, until the next time one taps it there.
+
+**Over a restart** those clubs go on when `CLUBS_FILE` names a file for them
+(`clubs.go`); without it they go. It has a line of JSON for each: its name, code,
+weekly time, plan and route, whether it is on the list of open rides, how long it
+sleeps, and its host and coach as a hash of the number their browser sends. No
+names, addresses or levels of riders, and no rides. The server reads it as it
+starts and writes it when a club is made, changed or gone, whole, beside the old
+one and then in its place. Lines that are no club are left out, and the file as
+it was stays beside it as `.bad`. A ride that was going on is not in it: the app
+sees that, and who rides goes on alone.
+
+`CLUBS` names clubs that are always there, and go first, with the key of their
+host:
 
     CLUBS=wtc-de-waaier thu 19:30 host=<key>, dinsdagteam
 

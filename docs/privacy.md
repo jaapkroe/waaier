@@ -25,7 +25,8 @@ willekeurig nummer mee. Daaraan herkent de groep je als je terugkomt: je krijgt
 je plek en je rol (host, coach) terug, en wie eruit is gezet blijft eruit. De
 anderen zien dat nummer niet, en het verdwijnt met de groep.
 
-Op schijf bewaart de server alleen stukjes kaart, 3D-werelden [en het spellog].
+Op schijf bewaart de server alleen stukjes kaart, 3D-werelden, de clubs
+(hieronder) [en het spellog].
 Een toegangslog houdt hij niet bij. [Onze reverse proxy bewaart IP-adressen en
 bezochte adressen [zo lang] / bewaart niets.]
 
@@ -75,12 +76,19 @@ De host of de coach kan de rit open zetten. Dan ziet iedereen op deze server de
 groep, met de naam van de host, de route en de training, en kan iedereen zonder
 code meedoen.
 
-Een club slaapt als hij leeg is. Zijn naam, plan, route, vaste tijd en wie er
-host en coach zijn (dat willekeurige nummer) blijven in het geheugen van de
-server, tot die opnieuw start of er acht weken niemand kwam (acht dagen, als er
-nog nooit gereden werd). Van wie de club een naam gaf, houdt hij zolang het
-netwerk bij (de eerste drie getallen van een IPv4-adres, van een IPv6-adres de
-/48), niet het adres.
+Een club slaapt als hij leeg is. Hij blijft tot er acht weken niemand kwam (acht
+dagen, als er nog nooit gereden werd). Zijn naam, code, plan, route en vaste tijd
+staan zolang ook in een klein bestand op de server, met of er gereden werd en
+wanneer de laatste wegging, zodat de link na een herstart blijft werken. Er staat
+niet in wie er reed, en geen naam of adres van een rijder. Van de host en de
+coach staat er alleen een code in, berekend uit dat willekeurige nummer van hun
+browser. Een eigen route staat er wel in, met waar hij begint. [Bewaart jouw
+server de clubs niet, zonder `CLUBS_FILE`? Schrijf dan: dat alles blijft in het
+geheugen, tot de server opnieuw start.]
+
+Alleen in zijn geheugen houdt de server bij vanaf welk netwerk een club zijn naam
+kreeg (de eerste drie getallen van een IPv4-adres, van een IPv6-adres de /48),
+niet het adres.
 
 ### Het spellog
 
@@ -208,7 +216,8 @@ random number along. By that the group knows you when you come back: you get
 your place and your role (host, coach) back, and whoever was put out stays out.
 The others do not see that number, and it goes when the group goes.
 
-On disk the server keeps only pieces of map, 3D worlds [and the game log]. It
+On disk the server keeps only pieces of map, 3D worlds, the clubs (below) [and
+the game log]. It
 keeps no access log. [Our reverse proxy keeps IP addresses and the addresses
 asked for [for how long] / keeps nothing.]
 
@@ -258,11 +267,19 @@ The host or the coach can open the ride. Then everyone on this server sees the
 group, with the host's name, the route and the workout, and can join without a
 code.
 
-A club sleeps when it is empty. Its name, plan, route, weekly time and who its
-host and coach are (that random number) stay in the server's memory, until it
-restarts or nobody came for eight weeks (eight days, when nobody ever rode in
-it). Of whoever named the club it keeps the network for that long (the first
-three numbers of an IPv4 address, the /48 of an IPv6 address), not the address.
+A club sleeps when it is empty. It stays until nobody came for eight weeks (eight
+days, when nobody ever rode in it). For that long its name, code, plan, route and
+weekly time are also in a small file on the server, with whether anyone rode and
+when the last one left, so that the link keeps working after a restart. It does
+not say who rode, and has no name or address of a rider. Of the host and the
+coach it has only a code, worked out from that random number of their browser. A
+route of your own is in it, with where it starts. [Does your server not keep the
+clubs, without `CLUBS_FILE`? Then write: all that stays in its memory, until the
+server restarts.]
+
+Only in its memory the server keeps from which network a club got its name (the
+first three numbers of an IPv4 address, the /48 of an IPv6 address), not the
+address.
 
 ### The game log
 
