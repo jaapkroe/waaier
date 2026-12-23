@@ -85,6 +85,8 @@ export function mixColours(W) {
     for (const k of ks) if (LAND_MAT[k] === mat) paint(acc, k, k === FARM ? n70 : n25, 1 / n, own, now.fields);
     const steep = 1 - nz;
     let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : !sea ? smooth(1.5, 4, cut) * smooth(0.06, 0.2, steep) : 0;
+    // Nothing grows on a face: beside a road in the hills too it is rock.
+    if (hill && !sea && dRoad <= 45) rock = Math.max(rock, smooth(0.32, 0.5, steep));
     if (outside) rock = Math.max(rock, Math.min(1, smooth(2250, 2500, z) + smooth(0.35, 0.6, steep)) * (outside / 9));
     // No snow on the water.
     const snow = sea ? 0 : snowAt(z, steep);

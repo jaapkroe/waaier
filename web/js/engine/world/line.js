@@ -38,6 +38,7 @@ export const LINE_TOL = 1.2;
 export const CORNER = 2;
 export const TURN = 8;
 const EVEN = 5; // the route's points
+const ONTO = 0.3; // m aside in each m along
 export function line(route, lat0, lon0) {
   const kx = M * Math.cos((lat0 * Math.PI) / 180), n = route.n;
   const X = Float64Array.from(route.lon, v => (v - lon0) * kx), Y = Float64Array.from(route.lat, v => (v - lat0) * M);
@@ -124,10 +125,11 @@ export function line(route, lat0, lon0) {
   // Ridden twice (out and back, a stretch of a lap ridden again): onto the
   // first time's line, within 2.5 m and running the same way or back.
   {
-    const B = 5, grid = new Map();
+    const B = 5, grid = new Map(), moving = [];
+    let sx = 0, sy = 0;
     const far = (a, b) => (ring ? Math.min(Math.abs(a - b), N - 1 - Math.abs(a - b)) : Math.abs(a - b)) * h > 40;
     for (let j = 0; j < N; j++) {
-      let best = 2.5, bk = -1;
+      let best = 2.5, bk = -1, tx = 0, ty = 0;
       const gx = Math.floor(CX[j] / B), gy = Math.floor(CY[j] / B);
       for (let a = gx - 1; a <= gx + 1; a++) for (let b = gy - 1; b <= gy + 1; b++) for (const k of grid.get(a * 100003 + b) || []) {
         if (!far(j, k) || Math.abs(Math.cos(CD[j] - CD[k])) < 0.9) continue;
@@ -139,12 +141,18 @@ export function line(route, lat0, lon0) {
         const k2 = bk + 1 < N ? bk + 1 : bk - 1, ex = CX[k2] - CX[bk], ey = CY[k2] - CY[bk], el = ex * ex + ey * ey || 1;
         const t = ((CX[j] - CX[bk]) * ex + (CY[j] - CY[bk]) * ey) / el, px = CX[bk] + ex * t, py = CY[bk] + ey * t;
         const w = smooth(2.5, 1, best), back = Math.cos(CD[j] - CD[bk]) < 0 ? Math.PI : 0;
-        CX[j] += (px - CX[j]) * w; CY[j] += (py - CY[j]) * w;
+        tx = (px - CX[j]) * w; ty = (py - CY[j]) * w;
         CD[j] += wrap(CD[bk] + back - CD[j]) * w;
       }
+      // It goes onto that line, and off it, over some metres: no more than ONTO m aside in each.
+      const gx2 = tx - sx, gy2 = ty - sy, g = Math.hypot(gx2, gy2), k3 = g > ONTO * h ? (ONTO * h) / g : 1;
+      sx += gx2 * k3; sy += gy2 * k3;
+      CX[j] += sx; CY[j] += sy;
+      if (k3 < 1) moving.push(j);
       const key = gx * 100003 + gy;
       (grid.get(key) || grid.set(key, []).get(key)).push(j);
     }
+    for (const j of moving) if (j > 0 && j < N - 1) CD[j] = Math.atan2(CX[j + 1] - CX[j - 1], CY[j + 1] - CY[j - 1]);
   }
   // Where each route point lies along it: the nearest sample, going on.
   const S = new Float64Array(n);

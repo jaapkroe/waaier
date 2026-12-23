@@ -153,7 +153,8 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
 
 test('the stretches of each route: in order of metres, each of what the build reads', () => {
   const colour = v => /^#[0-9a-f]{6}$/.test(v), line = v => v === null || ((!v.c || colour(v.c)) && (!v.dash || (v.dash[0] > 0 && v.dash[1] > v.dash[0])));
-  const valid = { mid: line, edge: line, red: v => v === true, open: v => [-1, 0, 1].includes(v), bare: v => v in CLASS, banks: v => v.length === 2 && v.every(h => h >= 0 && h < 8),
+  const valid = { mid: line, edge: line, red: v => v === true, kerb: v => v === false, open: v => [-1, 0, 1].includes(v), bare: v => v in CLASS,
+    banks: v => v.length === 2 && v.every(h => h >= 0 && h < 8),
     rail: v => ['beam', 'double', 'tubes', 'bars', 'logs', 'wall'].includes(v.of) && (v.of === 'wall' || colour(v.c)) };
   for (const [id, list] of Object.entries(STRETCHES)) for (const [a, b, what] of list) {
     assert.ok(a >= 0 && b > a, `${id} ${a}`);

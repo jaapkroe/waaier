@@ -1098,6 +1098,18 @@ test('a road ridden again is as high as the first time, and a road beside it kee
   near(R.at(r, 500).ele, 10, 0.1, 'the road out');
 });
 
+test('a lap whose later pass comes through the start is as high there as the start', () => {
+  // Down a street of 6 % from 100 m before the start on, twice: the points of the second pass lie 6 m before and 4 m past it.
+  const M0 = 111195, kx = M0 * Math.cos((51 * Math.PI) / 180), pts = [], z = x => 100 - 0.06 * x;
+  const go = (x0, y0, x1, y1, up) => { const n = Math.round(Math.hypot(x1 - x0, y1 - y0) / 10); for (let i = 0; i < n; i++) { const x = x0 + ((x1 - x0) * i) / n; pts.push({ lat: 51 + (y0 + ((y1 - y0) * i) / n) / M0, lon: 5 + x / kx, ele: z(x) + up }); } };
+  go(0, 0, 200, 0, 0); go(200, 0, 200, 100, 0); go(200, 100, -106, 100, 0); go(-106, 100, -106, 0, 0); go(-106, 0, 204, 0, 3); go(204, 0, 204, -100, 3); go(204, -100, 0, -100, 0);
+  const r = R.build('x', pts, { smooth: 0 }), at = d => R.at(r, d);
+  let best = [1e9, 0];
+  for (let d = 400; d < r.total - 50; d++) { const p = at(d), e = Math.hypot((p.lon - 5) * kx, (p.lat - 51) * M0); if (e < best[0]) best = [e, d]; }
+  assert.ok(best[0] < 1);
+  near(at(best[1]).ele, at(0).ele, 0.15, 'as high as the start');
+});
+
 test('a route that crosses itself at a junction meets itself there; over a bridge it keeps its height', () => {
   // East 1 km, north 500 m, west 500 m, then south 1 km across the first
   // kilometre at 500 m, and `more` m on, which moves where its points fall

@@ -154,6 +154,11 @@ function oneHeight(r, ele, across = false) {
       // Ridden before in this stretch of its own (the route came back over itself): as it is up to there.
       if (back) { spread(first + 2, true); own = first + 2; }
       out[i] = out[first] + (out[first + 1] - out[first]) * ft;
+      // It comes onto the first of the road there is, between its last point and this one: so high there as that begins.
+      if (own < i && first === 0 && across) {
+        const fx = X[i] - X[i - 1], fy = Y[i] - Y[i - 1], s = ((X[0] - X[i - 1]) * fx + (Y[0] - Y[i - 1]) * fy) / (fx * fx + fy * fy || 1);
+        if (s > 0 && s < 0.8 && dx * (X[1] - X[0]) + dy * (Y[1] - Y[0]) > 0) { out[i - 1] = (out[0] - out[i] * s) / (1 - s); spread(i - 1); own = i; }
+      }
       if (own < i) spread(i);
       own = i + 1;
     }

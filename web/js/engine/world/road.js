@@ -5,7 +5,7 @@ import { PATH } from '../looks.js';
 import { stretchAt } from '../stretches.js';
 import { roadOf, steady, surfaces } from './classes.js';
 import { MAT, PAINT_MAT } from './land.js';
-import { EX, LAID, ROAD_STEP } from './levels.js';
+import { EX, LAID, OVER_SELF, ROAD_STEP } from './levels.js';
 import { placer } from './line.js';
 import { cellKey, hex, wrap } from './maths.js';
 import { LEVEL } from './mesh.js';
@@ -48,7 +48,7 @@ export function sampleRoad(W) {
     if (!has.has(own)) has.set(own, new Map());
     const at = has.get(own), key = `${mid} ${edge} ${bare}`;
     if (!at.has(key)) {
-      at.set(key, { rail, ...own, mid: marks(bare ? null : mid === 'path' ? PATH : own.mid === undefined ? mid && C.mid : own.mid, C.mid.c),
+      at.set(key, { rail, ...own, mid: marks(bare || own.mid === null ? null : mid === 'path' ? PATH : own.mid || (mid && C.mid), C.mid.c),
         edge: marks(bare ? null : own.edge === undefined ? edge && {} : own.edge, C.edge) });
     }
     p.has = at.get(key);
@@ -108,16 +108,17 @@ export function planMarks(W) {
   const atZebra = (a, b) => zebras.some(d => a < d + 2.5 && b > d - 2.5);
   // Where the road has been ridden before, more than 40 m back (out and
   // back, or a lap's end on its start): it is there already, drawn once.
-  const twice = road.map(A => { let hit = false; around(A.x, A.y, 2, p => { if (!hit && p.d < A.d - 40 && Math.hypot(p.x - A.x, p.y - A.y) < 1) hit = true; }); return hit; });
+  const before = (A, r, within) => {
+    let hit = false;
+    around(A.x, A.y, r, p => { hit ||= p.d < A.d - 40 && Math.abs(p.z - A.z) < OVER_SELF && Math.hypot(p.x - A.x, p.y - A.y) < within(p); });
+    return hit;
+  };
+  const twice = road.map(A => before(A, 2, () => 1));
   // And where it lies on that road, off its middle (a lap that joins it, or
   // leaves it, at an angle): only its surface is drawn, a hand under that
   // road; the lines, the verges and what stands along it are that road's.
   // Else where laps part, the edge lines of both cross over each other.
-  const onRoad = road.map((A, n) => {
-    let hit = twice[n];
-    around(A.x, A.y, 8, p => { if (!hit && p.d < A.d - 40 && Math.hypot(p.x - A.x, p.y - A.y) < p.q.w / 2) hit = true; });
-    return hit;
-  });
+  const onRoad = road.map((A, n) => twice[n] || before(A, 8, p => p.q.w / 2));
   Object.assign(W, { verge, edgeLine, midOf, zebra, sampleAt, painted, atZebra, twice, onRoad });
 }
 
@@ -271,7 +272,8 @@ export function drawRoad(W) {
       const wall = (o0, o1, p0, p1, z0, z1, way, col = CONCRETE) => m.quad(...[[A, o0, z0], [A, o1, z1], [B, p1, z1], [B, p0, z0]]
         .map(([p, off, z]) => put(m, [...across(p, off), p.z + z], way, col)));
       wall(e * wa, e * (wa + 0.45), e * wb, e * (wb + 0.45), 0, 0, LEVEL, DECK);
-      if (!o?.deck || !q?.deck) continue;
+      // Over itself it has an arch with a parapet (bridges.js).
+      if (!o?.deck || !q?.deck || deck[a] === 2) continue;
       const w0 = e * (ea - 0.15), w1 = e * (ea + 0.05), v0 = e * (eb - 0.15), v1 = e * (eb + 0.05);
       // Of concrete all the way up, or a kerb under a railing (bridges.js).
       const up = railing(a) ? 0.24 : 1.05;
@@ -301,7 +303,7 @@ export function drawRoad(W) {
     side.plain(a, c, b);
     for (const e of [0, 1]) {
       const s = e ? 1 : -1, decked = beside[a][e]?.deck && beside[c][e]?.deck, out = [A.ca * s, -A.sa * s, 0, 1];
-      if (!decked && !(rails[e][a] && rails[e][c])) continue;
+      if (deck[a] === 2 || (!decked && !(rails[e][a] && rails[e][c]))) continue;
       const [ea, eb] = decked ? [edgeOf(a, s), edgeOf(c, s)] : [wa + 0.6, wb + 0.6];
       if (decked) flat(s * wa, s * ea, s * wb, s * eb, 0, 0, null, DECK);
       flat(s * ea, s * ea, s * eb, s * eb, decked || wall ? -1.1 : 0.45, decked ? (railing(a) ? 0.24 : 1.05) : 0.75, out, decked ? CONCRETE : hex(wall ? S.stone : rail.c));

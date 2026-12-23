@@ -14,6 +14,7 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //         both in the country's colour where they have no c
 //   rail  what stands where the land falls away, {of: 'beam', 'double' (two of them), 'tubes', 'bars' (three round ones), 'logs' or
 //         'wall', c: its colour, side: -1 or 1, there also where it does not fall}
+//   kerb  false: no kerb and pavement, though houses stand there
 //   red   a red lane for cyclists down each side, a broken white line along it
 //   banks how high the land stands over a sunken road, left and right, m
 //   open  no trees beside it, though the map has a wood there: -1 left, 1 right, 0 on both sides
@@ -31,7 +32,7 @@ export const STRETCHES = {
   glockner: [[13343, END, { rail: { of: 'beam', c: '#6f93b4' } }]],
   hawkhill: [[0, 2700, NONE]],
   japancup: [[1300, 2800, { rail: { of: 'beam', c: '#56765c', side: -1 } }], [0, END, { mid: every(5, 10, { c: WORN }), edge: { c: WORN } }]],
-  kigali: [[2980, 3380, NONE]],
+  kigali: [[2980, 3380, { ...NONE, kerb: false }]],
   kitzhorn: [[0, END, NONE]],
   kwaremont: [[1150, 1350, { banks: [1.8, 1.8] }], [2200, 2400, { banks: [1.8, 1.8] }], [5950, 6350, { open: 0 }]],
   lavaux: [[4260, 8880, NONE]],

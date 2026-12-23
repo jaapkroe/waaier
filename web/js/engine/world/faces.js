@@ -50,7 +50,8 @@ export function faces(W, snowed) {
       const l = span(at(t - dt, v), at(t + dt, v)), w = span(at(t, Math.max(0, v - dv)), at(t, Math.min(1, v + dv)));
       let n = [l[1] * w[2] - l[2] * w[1], l[2] * w[0] - l[0] * w[2], l[0] * w[1] - l[1] * w[0]];
       if ((n[0] * u[0] + n[1] * u[1] > 0) === up) n = n.map(k => -k);
-      const d = PA.d + len * t, n1 = noise(d + s * 9, P[2] * 1.4, 3), n2 = noise(d * 1.3, P[2] * 2.2, 1.1), grass = smooth(0.42, 0.72, 0.75 * v + 0.62 * n1 - 0.1);
+      const d = PA.d + len * t, n1 = noise(d + s * 9, P[2] * 1.4, 3), n2 = noise(d * 1.3, P[2] * 2.2, 1.1);
+      const grass = Math.max(smooth(0.42, 0.72, 0.75 * v + 0.62 * n1 - 0.1), 1 - (A.own + (B.own - A.own) * t));
       const [col, mat] = wall ? [STONE.map(k => k * (0.88 + 0.2 * noise(d, s * 5, 5))), wallMat]
         : of === 'rock' ? [blend(rockA, rockB, n1).map(k => k * (0.86 + 0.24 * n2)), MAT.rock]
           : [blend(EARTH, verge, grass).map(k => k * (0.86 + 0.24 * n2)), grass > 0.5 ? MAT.verge : MAT.dirt];

@@ -11,6 +11,7 @@ import { EDGE, FOOT, LAST, LIP, SHOULDER, TOP } from './sides.js';
 const SNOW = [236, 240, 243];
 // The points that are drawn, all of them, and at the low detail these (kerbed: those of a side with a kerb).
 const ALL = [...Array(LAST + 1).keys()], FEW = [EDGE, SHOULDER, FOOT, TOP, LAST - 1, LAST], FEW_KERBED = [EDGE, SHOULDER, TOP, TOP + 1, TOP + 2, LAST - 1, LAST];
+const STRIPE = 1; // m
 const TALL = 0.9; // m: a face lower than this is a slope of the ground
 
 // strips(A, B, b, shared): both sides from stop A to stop B (road.js's
@@ -36,8 +37,8 @@ export function roadside(W) {
     return o;
   };
   // Of each sample's sides, which points another road lies over (low, a bit
-  // each), and how much of its own shape its face has: none where another kind of face begins.
-  const kindOf = (n, e) => (beside[n]?.[e]?.h ? beside[n][e].of : null);
+  // each), and how much of its own shape its face has: none where another kind of face begins, or none is.
+  const kindOf = (n, e) => (Math.abs(beside[n]?.[e]?.h || 0) >= TALL ? beside[n][e].of : null);
   for (let n = 0; n < road.length; n++) for (const e of [0, 1]) {
     const o = beside[n][e];
     if (!o) continue;
@@ -74,6 +75,16 @@ export function roadside(W) {
     shared.set(key, (v = m.v(o.X[i], o.Y[i], z, [p.up[0] - g * p.ca, p.up[1] + g * p.sa, 1], l[0], l[1], l[2])));
     return v;
   };
+  // A kerb painted in turns, from its point j to i: a piece of STRIPE m in each colour.
+  const striped = (m, A, B, e, j, i, b) => {
+    const [o, q, len] = [A.o[e], B.o[e], B.p.d - A.p.d], g = Math.max(-8, Math.min(8, ((o.Z[i] - o.Z[j]) * EX) / Math.max(0.01, o.E[i] - o.E[j]))) * o.s;
+    const way = [A.p.up[0] - g * A.p.ca, A.p.up[1] + g * A.p.sa, 1], at = (k, t) => ['X', 'Y', 'Z'].map(v => o[v][k] + (q[v][k] - o[v][k]) * t);
+    for (let d = A.p.d; d < B.p.d - 1e-6;) {
+      const n = Math.floor(d / STRIPE + 1e-6), to = Math.min(B.p.d, (n + 1) * STRIPE), [t0, t1] = [d, to].map(v => (v - A.p.d) / len), c = KERBS[n % KERBS.length];
+      m.quad(...[at(j, t0), at(i, t0), at(i, t1), at(j, t1)].map((P, k) => { grow(b, ...P); return m.v(...P, way, c, 0, j === EDGE && (k === 0 || k === 3) ? 0.62 : 1); }));
+      d = to;
+    }
+  };
   const strips = (A, B, b, shared) => {
     const m = meshOf(b, 'close');
     for (let e = 0; e < 2; e++) {
@@ -86,6 +97,7 @@ export function roadside(W) {
         const j = row[k], i = row[k + 1];
         if (j === o.face && tall) { face(A, B, e); continue; }
         if (o.E[i] - o.E[j] < 1e-3 && q.E[i] - q.E[j] < 1e-3 && Math.abs(o.Z[i] - o.Z[j]) < 1e-3) continue;
+        if (town && KERBS.length > 1 && i <= FOOT) { striped(m, A, B, e, j, i, b); continue; }
         m.quad(corner(m, b, shared, A, e, j, j, town), corner(m, b, shared, A, e, i, j, town),
           corner(m, b, shared, B, e, i, j, town), corner(m, b, shared, B, e, j, j, town));
       }

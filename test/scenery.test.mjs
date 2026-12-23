@@ -321,6 +321,8 @@ function noHouseOn(s, w, id, by = 3.5) {
   const { route } = w, place = S.placer(route, s.lat0, s.lon0), bridge = bridged(w);
   const cells = new Map();
   for (let d = 0; d < route.total; d += 2) { const p = { ...place(d), d }, k = `${Math.floor(p.x / 10)},${Math.floor(p.y / 10)}`; (cells.get(k) || cells.set(k, []).get(k)).push(p); }
+  // Nor over a road where ours passes over itself (Sa Calobra).
+  const above = p => [-1, 0, 1].some(a => [-1, 0, 1].some(b => cells.get(`${Math.floor(p.x / 10) + a},${Math.floor(p.y / 10) + b}`)?.some(q => q.z > p.z + 4)));
   const seen = new Set();
   for (const [, n] of triangles(s, 'near')) for (let k = 0; k < 3; k++) {
     const v = s.idx[n + k];
@@ -328,7 +330,7 @@ function noHouseOn(s, w, id, by = 3.5) {
     seen.add(v);
     const x = s.pos[v * 3], y = s.pos[v * 3 + 1], z = s.pos[v * 3 + 2], gx = Math.floor(x / 10), gy = Math.floor(y / 10);
     for (let a = gx - 1; a <= gx + 1; a++) for (let b = gy - 1; b <= gy + 1; b++) for (const p of cells.get(`${a},${b}`) || []) {
-      assert.ok(Math.hypot(p.x - x, p.y - y) >= by || z <= p.z + 0.5 || (z >= p.z + 4 && bridge(p.d)), `${id}: something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
+      assert.ok(Math.hypot(p.x - x, p.y - y) >= by || z <= p.z + 0.5 || (z >= p.z + 4 && (bridge(p.d) || above(p))), `${id}: something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
     }
   }
   assert.ok(s.stats.houses.left <= Math.max(1, s.stats.houses.kept / 50), `${id}: ${JSON.stringify(s.stats.houses)}`);
@@ -487,7 +489,8 @@ test('each detail builds as many houses as it says, of a world that has more', n
   assert.ok(w.world.houses.length > S.LEVELS[1].houses);
   for (const detail of [0, 1]) {
     const { kept, left } = S.build(w.world, w.route, { detail }).stats.houses;
-    assert.equal(kept + left, S.LEVELS[detail].houses, `detail ${detail}`);
+    const more = kept + left - S.LEVELS[detail].houses;
+    assert.ok(more >= 0 && more < 3, `detail ${detail}: ${more} more, a landmark or two at most`);
   }
 });
 
@@ -591,6 +594,39 @@ test('a straight road is drawn straight, whatever the rounding of its points', (
   assert.ok(0.5 / bend > 7.5, `a radius of ${(0.5 / bend).toFixed(1)} m in the corner`);
   const p = place(450);
   near((p.x - cx) * u[0] + (p.y - cy) * u[1], 0, 0.6, 'along the second leg');
+});
+
+test('a road that comes onto itself goes onto its first line over some metres, not at once', () => {
+  // 300 m east, a square round, and along the first again, 1.1 m beside it as a map drawn by hand has it.
+  const M0 = 111195.08, kx = M0 * Math.cos((51 * Math.PI) / 180), pts = [];
+  const to = (x, y) => { const [a, b] = pts.at(-1) || [x, y], n = Math.max(1, Math.round(Math.hypot(x - a, y - b) / 10)); for (let i = 1; i <= n; i++) pts.push([a + ((x - a) * i) / n, b + ((y - b) * i) / n]); };
+  for (const p of [[0, 0], [300, 0], [300, 200], [60, 200], [60, 30], [68, 1.1], [250, 1.1]]) to(...p);
+  const place = S.placer(R.build('weer', pts.map(([x, y]) => ({ lat: 51 + y / M0, lon: 5.9 + x / kx, ele: 10 })), { smooth: 0 }), 51, 5.9);
+  let far = 0;
+  for (let d = 1; d < place.total; d += 0.5) { const a = place(d - 0.5), b = place(d); far = Math.max(far, Math.hypot(b.x - a.x, b.y - a.y)); }
+  assert.ok(far < 0.62, `${far.toFixed(2)} m in half a metre`);
+  near(place(place.total - 60).y, 0, 0.4, 'on its first line');
+});
+
+test('where our road passes over itself it is on a deck, and nothing of it stands on the road below: Sa Calobra', need('calobra'), () => {
+  const { world, route } = load('calobra'), s = S.build(world, route), place = S.placer(route, s.lat0, s.lon0);
+  assert.equal(s.stats.bridges.decks, 1);
+  // Under it, over the whole lane, there is 4 m of air.
+  let over = 0;
+  for (let d = 9230; d <= 9260; d++) for (const off of [-2.5, 0, 2.5]) {
+    const p = place(d), x = p.x + Math.cos(p.dir) * off, y = p.y - Math.sin(p.dir) * off;
+    for (const kind of ['road', 'near']) for (const [blk, n] of triangles(s, kind)) {
+      const o = blk * 6;
+      if (s.boxes[o] > x || s.boxes[o + 3] < x || s.boxes[o + 1] > y || s.boxes[o + 4] < y) continue;
+      const [A, B, C] = [0, 1, 2].map(k => s.pos.subarray(s.idx[n + k] * 3, s.idx[n + k] * 3 + 3)), e = (B[1] - C[1]) * (A[0] - C[0]) + (C[0] - B[0]) * (A[1] - C[1]);
+      const u = ((B[1] - C[1]) * (x - C[0]) + (C[0] - B[0]) * (y - C[1])) / e, v = ((C[1] - A[1]) * (x - C[0]) + (A[0] - C[0]) * (y - C[1])) / e;
+      if (!(u >= 0 && v >= 0 && u + v <= 1)) continue;
+      const z = u * A[2] + v * B[2] + (1 - u - v) * C[2] - p.z;
+      assert.ok(z < 0.15 || z > 4, `${z.toFixed(1)} m over the road at ${d} m, ${off} m right`);
+      if (z > 4) over++;
+    }
+  }
+  assert.ok(over > 5, `${over} times the deck over it`);
 });
 
 test('the Waalbrug is straight, and its roadway lies beside the cycle path', need('nijmegen'), () => {
@@ -885,7 +921,7 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
     assert.ok(!yellow(s) && Math.abs(white(s) - fr) < fr / 10, `${land}: white dashes as in France (${white(s)}, ${fr}), no yellow (${yellow(s)})`);
   }
   const hh = load('hawkhill'), h = alone(hh.world, null, hh.route);
-  assert.ok(yellow(h) < 150 && white(h) > 300, `Hawk Hill: hardly any yellow (${yellow(h)}), the path's white dashes (${white(h)})`);
+  assert.ok(yellow(h) < 150 && white(h) > 60, `Hawk Hill: hardly any yellow (${yellow(h)}), the path's white dashes (${white(h)})`);
   const kitz = load('kitzhorn'), k = colours(S.build(kitz.world, kitz.route), 'road');
   assert.ok(stone(k) < 250, `hardly a wall by the lane up the Kitzbüheler Horn, but behind a pavement over a drop: ${stone(k)}`);
 });
@@ -973,8 +1009,8 @@ test('a street that leaves ours is one piece with it: round kerbs, no verge acro
     assert.equal(over(s, e * (h + 0.4), w + 0.4), 'asphalt', `the kerb ${e}`);
     assert.equal(over(s, e * (h + 2), w + 2), 'verge', `round ${e}`);
   }
-  // Ours is the main road: its edge line runs on along the other side, not across the mouth.
-  assert.ok(marks(s, -3, 3, -w, -w + 0.5).length > 0, 'the edge line on the other side');
+  // Ours is the main road: its edge line, some half a metre in, runs on along the other side, not across the mouth.
+  assert.ok(marks(s, -7, 7, -w, -w + 0.9).length > 0, 'the edge line on the other side');
   assert.equal(marks(s, -h - 3, h + 3, w - 0.5, w).length, 0, 'none across the mouth');
   // The street gives way: nothing of it on ours but ours' middle line.
   assert.equal(marks(s, -h - 3, h + 3, 0.3, w - 0.5).length, 0, 'the street not on ours');

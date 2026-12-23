@@ -3,12 +3,12 @@ import { bridgeAt } from '../landmarks.js';
 import { colourOf, made } from '../things.js';
 import { sideOf } from './classes.js';
 import { WATER } from './land.js';
-import { EX, JOIN, M, ROAD_STEP } from './levels.js';
+import { EX, JOIN, M, OVER_SELF, ROAD_STEP } from './levels.js';
 import { hex } from './maths.js';
 
 // Where our road is a bridge, and how wide its deck is.
 export function findDecks(W) {
-  const { world, S, cls, road, nearRoad, wet, F } = W;
+  const { world, S, cls, road, around, nearRoad, wet, F } = W;
   // Bridges: where the road runs 3 m or more over the land, or over water,
   // for 20 m or more, and over water somewhere on the way. There the land
   // is not filled up to the road (else a bridge is a dike): it stays, under
@@ -21,6 +21,19 @@ export function findDecks(W) {
     for (; b < road.length && over(road[b]); b++) water ||= wet(cls.nearest(road[b].x, road[b].y));
     if (water && road[b - 1].d - road[a].d >= 20) deck.fill(1, a, b);
     a = b;
+  }
+  // And where it passes over itself (Sa Calobra's knot): 2, from where its middle is over that road up to 2 m beyond it.
+  const above = (p, within) => {
+    let hit = false;
+    around(p.x, p.y, 8, q => { hit ||= p.z - q.z > OVER_SELF && Math.hypot(q.x - p.x, q.y - p.y) < within(q); });
+    return hit;
+  };
+  for (const [n, p] of road.entries()) if (!deck[n] && above(p, () => 1.5)) {
+    const on = k => road[k] && !deck[k] && above(road[k], q => q.q.w / 2 + 2);
+    let lo = n, hi = n;
+    while (on(lo - 1)) lo--;
+    while (on(hi + 1)) hi++;
+    deck.fill(2, lo, hi + 1);
   }
 
   // A bridge's other roads beside ours (the cars on the Waalbrug, a path on
@@ -135,7 +148,7 @@ export function drawBridges(W) {
   let piers = 0;
   for (let n = 0, last = -Infinity; n < road.length; n++) {
     const p = road[n];
-    if (!deck[n] || hung[n] || twice[n] || p.d - last < 40 || spans.some(([d0, L]) => p.d > d0 - 5 && p.d < d0 + L + 5)) continue;
+    if (deck[n] !== 1 || hung[n] || twice[n] || p.d - last < 40 || spans.some(([d0, L]) => p.d > d0 - 5 && p.d < d0 + L + 5)) continue;
     const z1 = p.z - 1.1, z0 = G.at(p.x, p.y) - 0.5;
     if (z1 - z0 < 2) continue;
     last = p.d;
@@ -236,7 +249,7 @@ export function drawBridges(W) {
   // The railing along our decks, on their kerb: in pieces of 5 m tubes on posts, or bars one sees through.
   function railings() {
     for (let n = 0; n + 2 < road.length; n += 2) {
-      if (!deck[n] || !deck[n + 2] || twice[n] || !ours(road[n].d) || !railing(n)) continue;
+      if (deck[n] !== 1 || !deck[n + 2] || twice[n] || !ours(road[n].d) || !railing(n)) continue;
       const [how, colour] = railing(n), c = hex(colour), [A, B] = [road[n], road[n + 2]];
       for (const e of [-1, 1]) {
         if (mouth[e > 0 ? 1 : 0][n] || mouth[e > 0 ? 1 : 0][n + 2]) continue;

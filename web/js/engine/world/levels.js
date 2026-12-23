@@ -11,6 +11,7 @@ export const FAR_BLOCK = 6400; // m: the far ground's blocks
 export const VIEW_BLOCK = 25600; // m: the far view's
 export const ROAD_STEP = 2.5;  // m between the road's cross-sections
 export const STREAMS = { stream: 2.2, ditch: 1.6, drain: 1.3, canal: 5 }, BED = 0.7; // m wide, as the map has them, and how deep their beds lie near our road
+export const OVER_SELF = 4;    // m: our road this much higher than where it lies itself is on a bridge over it, else on the same road
 export const LAID = 10;        // m along our road after which what it is laid of begins anew (Mesh.v's b)
 export const MIN_PIECE = 20;  // m: a scrap of a side road left between cuts is not drawn
 export const LINES = 150;     // m from ours: further, another road's lines and a railway's rails are thinner than a pixel, and not drawn

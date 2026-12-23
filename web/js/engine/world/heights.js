@@ -49,7 +49,7 @@ export function shapeLand(W) {
   const R = 45, blendTo = d => smooth(hill ? 5 : 8, hill ? 15 : 40, d);
   const dist = new Float32Array(N).fill(1e9), top = new Float32Array(N), from = new Float32Array(N);
   const zn = new Float32Array(N), bridged = new Uint8Array(N);
-  for (const [n, p] of road.entries()) {
+  for (const [n, p] of road.entries()) if (deck[n] !== 2) {
     const ci = (p.x - near.x0) / near.cell - 0.5, cj = (near.y1 - p.y) / near.cell - 0.5, r = Math.ceil(R / near.cell);
     for (let j = Math.max(0, Math.floor(cj) - r); j <= Math.min(near.h - 1, Math.ceil(cj) + r); j++) {
       for (let i = Math.max(0, Math.floor(ci) - r); i <= Math.min(near.w - 1, Math.ceil(ci) + r); i++) {
@@ -86,7 +86,7 @@ export function shapeLand(W) {
     // Not from a bridge, nor from its ramps (within 150 m): their height is
     // the bridge's, not the land's.
     const nearDeck = new Uint8Array(road.length);
-    for (let n = 0; n < road.length; n++) if (deck[n]) for (let k = Math.max(0, n - 60); k <= Math.min(road.length - 1, n + 60); k++) nearDeck[k] = 1;
+    for (let n = 0; n < road.length; n++) if (deck[n] === 1) for (let k = Math.max(0, n - 60); k <= Math.min(road.length - 1, n + 60); k++) nearDeck[k] = 1;
     for (const p of road.filter((_, n) => n % 10 === 0 && !nearDeck[n])) {
       const key = cellKey(Math.floor(p.x / B), Math.floor(p.y / B));
       (bins.get(key) || bins.set(key, []).get(key)).push([p.x, p.y, p.z - near.at(p.x, p.y)]);

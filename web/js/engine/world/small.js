@@ -19,7 +19,7 @@ const ROUGH = { [ROCK]: 0.5, [SCRUB]: 0.34, [FOREST]: 0.3, [HEATH]: 0.36, [MEADO
 // 2, and near the road's sides, 4, and with the bed of another road; far, from: how far the road's middle is, and its sample there; way: how far the edge of another
 // road, less than 0 on it, and mid the place on its line; own: how high the ground is, drawn: and is drawn, under what lies on it, hid: 1 where that hides it.
 export function cutSmall(W) {
-  const { near, reach, route, road, onRoad, DET, ways, selves, allKerbs, offWays } = W, w = near.w, N = w * near.h, e = near.cell / FINE;
+  const { near, reach, route, road, deck, onRoad, DET, ways, selves, allKerbs, offWays } = W, w = near.w, N = w * near.h, e = near.cell / FINE;
   const X0 = near.x0 + near.cell / 2, Y0 = near.y1 - near.cell / 2;
   const by = new Uint8Array(N), slots = new Int32Array(N).fill(-1);
   // The cells it takes: those with a corner nearer the road than DET.small. Of each its points but those on its far edges, which the next have.
@@ -44,7 +44,7 @@ export function cutSmall(W) {
     }
   };
   road.forEach((p, n) => {
-    if (!onRoad[n]) round(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, (v, x, y) => {
+    if (!onRoad[n] && deck[n] !== 2) round(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, (v, x, y) => {
       const d = Math.hypot(x - p.x, y - p.y);
       if (d < far[v]) { far[v] = d; from[v] = n; }
     });
@@ -53,7 +53,7 @@ export function cutSmall(W) {
   const apart = (a, b) => { const d = Math.abs(road[a].d - road[b].d); return (route.loop ? Math.min(d, route.total - d) : d) > APART; };
   const far2 = new Float32Array(many16).fill(1e9), from2 = new Int32Array(many16).fill(-1);
   road.forEach((p, n) => {
-    if (!onRoad[n]) round(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, (v, x, y) => {
+    if (!onRoad[n] && deck[n] !== 2) round(p.x - REACH, p.y - REACH, p.x + REACH, p.y + REACH, (v, x, y) => {
       const d = Math.hypot(x - p.x, y - p.y);
       if (d < far2[v] && apart(n, from[v])) { far2[v] = d; from2[v] = n; }
     });
@@ -148,6 +148,12 @@ export function layGround(W) {
       const least = [-2, -1, 1, 2].reduce((t, q) => { const b = beside[n + q]?.[k]; return !b || b.deck || onRoad[n + q] ? 0 : Math.min(t, b.to); }, to);
       for (let J = Math.floor(cj) - r; J <= cj + r + 1; J++) for (let I = Math.floor(ci) - r; I <= ci + r + 1; I++) {
         const dx = (I - ci) * e, dy = (cj - J) * e, off = (dx * ca - dy * sa) * o.s, m = off - hw;
+        // Beyond the end of a side cut short (sides.js) the land comes up no steeper than so.
+        if (o.short && off >= 0 && m > to && m < to + 4 && Math.abs(dx * sa + dy * ca) < 2) {
+          const v = id(I, J);
+          if (v >= 0) cap[v] = Math.min(cap[v], at(to) - 0.3 + 1.2 * Math.max(0, m - to - 1.2));
+          continue;
+        }
         if (off < 0 || m > to || Math.abs(dx * sa + dy * ca) > 1.4 * (1 + wide * off)) continue;
         const v = id(I, J);
         if (v < 0) continue;

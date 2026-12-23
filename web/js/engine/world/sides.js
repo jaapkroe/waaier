@@ -84,17 +84,18 @@ export function shapeSides(W) {
     const hw = p.q.w / 2, ca = Math.cos(p.dir), sa = Math.sin(p.dir);
     for (const e of [0, 1]) {
       const s = e ? 1 : -1, o = { n, s, to: OUT, leg: null, water: false, way: null, face: FOOT, open: !!mouth[e][n], h: 0, ditch: 0 };
-      o.town = !!inTown[n] && p.q.w > 4.4 && !banked(n, o);
+      o.town = !!inTown[n] && p.q.w > 4.4 && !banked(n, o) && p.has.kerb !== false;
       beside[n][e] = o;
       o.open ||= !deck[n] && !small.offWay(...across(p, s * (hw + 0.2)), 0.05);
       o.hard = o.town || o.open || !!deck[n];
       const turn = p.bend * s;
       if (turn > 0.02) o.to = Math.min(o.to, Math.max(0.5, 1 / turn - hw - 0.4));
+      o.short = o.to < OUT;
       // Where the road is a bridge, or a quay, its deck ends there (road.js).
       o.deck = !!deck[n] || wet(cls.nearest(...across(p, s * (hw + 1.45))));
       let best = Infinity;
       around(p.x, p.y, hw + CLOSE + 6, (q, k) => {
-        if (onRoad[k] || apart(q.d, p.d) <= 8) return;
+        if (onRoad[k] || deck[k] === 2 || apart(q.d, p.d) <= 8) return;
         const dx = q.x - p.x, dy = q.y - p.y, off = (dx * ca - dy * sa) * s;
         if (off <= 0 || Math.abs(dx * sa + dy * ca) > 1.8) return;
         const far = off - hw - q.q.w / 2;
@@ -104,8 +105,12 @@ export function shapeSides(W) {
       // Where another stretch comes nearer (the other leg of a hairpin, a junction of ours with ours), the ground is that one's.
       if (!o.leg) for (let m = 0.5; m <= o.to; m += 0.5) {
         const k = small.sample(...across(p, s * (hw + m)));
-        if (k >= 0 && apart(road[k].d, p.d) > APART) { o.to = Math.max(0.3, m - 0.4); o.met = true; break; }
+        if (k >= 0 && apart(road[k].d, p.d) > APART) { o.to = Math.max(0.3, m - 0.4); o.short = true; break; }
       }
+      // Cut short under a bridge of our own, or in a sunken road: there the land beyond comes up from its end no steeper than so (small.js).
+      const cut = o.short || o.leg?.up > 1;
+      o.short &&= !!p.bank;
+      if (cut) around(p.x, p.y, 12, (_, k) => { o.short ||= deck[k] === 2; });
       const z = (o.z = surface(p, s * hw));
       const at = m => { const [x, y] = across(p, s * (hw + m)); return base(x, y, hw + m, n) - z; };
       if (!o.deck) for (let m = 1; m <= o.to; m += 1) {
@@ -121,9 +126,9 @@ export function shapeSides(W) {
         else if (o.leg.up < -1) o.to = Math.min(o.to, Math.max(0.9, o.leg.far - 0.6));
         else o.to = Math.min(o.to, o.leg.far / 2);
       }
-      o.up = o.leg ? (o.leg.up > 1 ? -0.1 : o.leg.up < -1 ? o.leg.up - 0.05 : o.leg.up / 2) : at(o.to);
-      o.mid = o.leg ? o.up / 2 : at(o.to * 0.55);
-      o.at = at;
+      // On a side cut short there is no room for a face: the land comes up from the road no steeper than so.
+      o.at = o.short && o.to < 3.2 ? m => Math.min(at(m), 1.1 * Math.max(0, m - 0.6)) : at;
+      o.up = o.leg ? (o.leg.up > 1 ? -0.1 : o.leg.up < -1 ? o.leg.up - 0.05 : o.leg.up / 2) : o.at(o.to);
     }
   }
   // Where a house stands by the road, its door at the street: no wall before it.

@@ -196,7 +196,9 @@ thinned and its corners rounded: straight stays straight, and a hairpin is
 a curve. The route's distance is carried over to it, so the camera and the
 riders ride the same line; the metres a rounded corner is shorter are spread
 over the road round it. A stretch ridden again is drawn once, at the
-height of the first time, and where the route crosses itself at a junction
+height of the first time, whose line the later one comes onto over some
+metres (`ONTO`); where it passes high over itself, as at Sa Calobra's knot,
+it is a bridge over it (`OVER_SELF`); and where the route crosses itself at a junction
 (not a bridge, `CROSS`) the later pass meets the first there (`oneHeight` in
 `route.js`). Along it:
 
