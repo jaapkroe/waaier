@@ -46,7 +46,7 @@ try {
   // now, in plain words, gives a guess of the FTP that follows the weight; or
   // one's own FTP. The rest is in the settings.
   assert.deepEqual(await a.page.locator('dialog .field > b, dialog .field > span > b, dialog [role=radiogroup], dialog [role=switch]')
-    .evaluateAll(l => l.map(e => e.getAttribute('aria-label') || e.textContent)), ['Naam', 'Je renner', 'Gewicht', 'Hoe fiets je nu?', 'Hoe fiets je nu?']);
+    .evaluateAll(l => l.map(e => e.getAttribute('aria-label') || e.textContent)), ['Naam', 'Je renner', 'Gewicht', 'Leeftijd', 'Hoe fiets je nu?', 'Hoe fiets je nu?']);
   // The name typed changes nothing of the rider drawn.
   const drawn = () => a.page.evaluate(async () => {
     const [{ lookFor }, { looksOf }, { myName }, { me }] = await Promise.all(['/js/view/rider3d.js', '/js/engine/kit.js', '/js/session.js', '/js/store.js'].map(f => import(f)));

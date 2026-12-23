@@ -131,13 +131,14 @@ export function profileSheet(app, { first = false, then } = {}) {
       { step: 5, free: 1, show: v => (v ? [v + ' W'] : unset(v)), set: v => { changeMe({ map: Math.round(v) }); fit(); } }));
     const named = h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name);
     // The first time only what a first ride needs: a name, the rider, the
-    // weight, and how you ride now, in plain words, or your own FTP. It does
-    // not come back; the rest is in the settings.
+    // weight, the age (without it the guess of the FTP and of the heart's
+    // maximum is far too high for who is 60), and how you ride now, in plain
+    // words, or your own FTP. It does not come back; the rest is in the settings.
     if (first) {
       return [
         h('p', {}, T('Een paar vragen, zodat trainingen en je snelheid bij je passen. Alles kun je later veranderen bij Instellingen.',
           'A few questions, so that workouts and your speed suit you. You can change it all later in Settings.')),
-        named, closet.view(set), weight,
+        named, closet.view(set), weight, age,
         h('div', { class: 'field tall' }, h('b', {}, T('Hoe fiets je nu?', 'How do you ride now?')),
           choice(T('Hoe fiets je nu?', 'How do you ride now?'),
             [...LEVELS.map(([id]) => [id, ...LEVEL()[id]]), ['own', T('Ik weet mijn FTP', 'I know my FTP'),
