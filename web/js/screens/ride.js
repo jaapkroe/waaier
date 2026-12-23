@@ -780,7 +780,7 @@ export function rideScreen(app) {
       const cls = (i ? `metric m-${f}` : 'watts') + (j ? ' t-' + j.state : '') + (text.length > 5 ? ' long' : '');
       if (cell.className !== cls) cell.className = cls;
       const key = JSON.stringify([label, j?.state, j?.way]);
-      if (labels[i] !== key) { labels[i] = key; fill(unit, j && way(j), (i && label) || all[f][1]); } // beside the large one there is room for its unit
+      if (labels[i] !== key) { labels[i] = key; fill(unit, j && way(j), i || t[f] ? label : all[f][1]); } // beside the large one there is room for its unit, or its target
     }
 
     // Power and heart rate over the last two minutes, behind their numbers.

@@ -266,6 +266,11 @@ try {
   await s.page.getByRole('button', { name: /Hartslag: meer/ }).click();
   await shot(s, 'targets-sideways');
   await until('targets', () => peek(a.page, '(app) => { const t = app.session.target(); return t.rpm === 90 && t.hr === Math.round(188 * 0.85); }'));
+  // A target reads at its number, also where that is the large one of the cycle computer.
+  const wears = fields => a.page.evaluate(async x => { (await import('/js/hud.js')).setHud({ fields: x }); (await import('/js/main.js')).app.refresh(); }, fields);
+  await wears(['hr', 'rpm', 'w', 'kmh', 'km']);
+  await until('the ceiling at the large number', async () => /tot 160/.test(await a.page.locator('#app .watts').innerText()));
+  await wears(['w', 'rpm', 'hr', 'kmh', 'km']);
   await s.page.keyboard.press('Escape');
   assert.equal(await a.page.getByRole('button', { name: 'Volgende stap' }).count(), 0, 'only the coach runs the workout');
   // Who is not the coach taps another's tile, and there its ? for what its % is.

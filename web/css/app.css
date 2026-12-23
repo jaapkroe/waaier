@@ -720,6 +720,8 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 button.metric { min-height: 44px; }
 .power { font-size: clamp(44px, 15vw, 80px); line-height: .92; letter-spacing: -.03em; }
 .watts span { font-size: 20px; }
+/* A target beside the large number: the arrow over it, narrow and no taller than the number. */
+.ride .watts[class*=' t-'] span { display: flex; flex-direction: column; font-size: clamp(14px, 1.9vw, 24px); line-height: 1.1; white-space: nowrap; }
 .aim { font-size: 16px; min-height: 22px; }
 .goal { white-space: nowrap; display: inline-flex; align-items: center; gap: 5px; margin-left: -8px; padding: 2px 8px 0 5px; border: 2px solid transparent; border-radius: 8px; }
 .goal .icon, .metric span .icon { width: 18px; height: 18px; stroke-width: 3; }
@@ -816,6 +818,7 @@ button.metric { min-height: 44px; }
   .ride.training { grid-template: "faces faces" auto "dash view" minmax(0, 1fr) "plan plan" auto "controls controls" auto / minmax(150px, 21%) minmax(0, 1fr); }
   .dash { align-self: end; flex-direction: column; align-items: flex-start; justify-content: center; gap: 3vh; margin: 8px 0 8px 8px; border-top: 0; border-left: 6px solid var(--zone, var(--line)); border-radius: 8px; padding: 8px 10px 6px; }
   .power { font-size: clamp(44px, min(6.5vw, 18vh), 120px); }
+  .ride:not(.big) .watts[class*=' t-'] .power { font-size: clamp(40px, min(5.6vw, 16vh), 100px); }
   .watts span { font-size: clamp(16px, 2vw, 28px); }
   .metric { font-size: clamp(20px, min(3vw, 8vh), 46px); }
   .metrics { gap: 6px 14px; }
