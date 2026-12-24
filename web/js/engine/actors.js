@@ -244,7 +244,7 @@ export function parked(land) {
   // On the drives: beside a house, its nose to the street or away from it.
   for (const h of land.houses) {
     const by = near(h.x, h.y);
-    if (by.d > 75 || h.l * h.w > 120 || h.l * h.w < 14 || !land.ours(by.at)) continue;
+    if (by.d > 75 || h.l * h.w > 120 || h.l * h.w < 14) continue;
     const r = dice(seed, 7, Math.round(h.x * 2), Math.round(h.y * 2)), to = land.street(h.x, h.y);
     if (r() > 0.42 || !to || to.d < 5.5 || to.d > 30) continue;
     const kind = pick(PARKED, r()) || 'estate', V = VEHICLES[kind], [ux, uy] = to.u, e = r() < 0.5 ? 1 : -1;
@@ -253,8 +253,9 @@ export function parked(land) {
     const s = e * (wide + V.wide / 2 + 0.7), f = Math.max(0, deep - 1.5) * r(), x = h.x - uy * s + ux * f, y = h.y + ux * s + uy * f, dir = Math.atan2(ux, uy);
     const l = V.long / 2 - 0.3;
     if (![-1, 0, 1].every(i => free(x + ux * l * i, y + uy * l * i, V.wide / 2 + 0.25)) || !level(x, y, dir, V.long, V.wide, 0.05)) continue; // a drive may slope
+    // Of the piece it stands in itself, which knows the trees there; its house may lie in the next.
     const by2 = near(x, y), p = land.place(by2.at);
-    if (by2.d < land.half(by2.at) + V.long / 2 + 0.4) continue;
+    if (!land.ours(by2.at) || by2.d < land.half(by2.at) + V.long / 2 + 0.4) continue;
     car(kind, x, y, dir + (r() < 0.3 ? Math.PI : 0), r, by2.at, (x - p.x) * Math.cos(p.dir) - (y - p.y) * Math.sin(p.dir) > 0 ? 1 : -1);
   }
   // Up to four at a viewpoint, and one now and then by itself in the hills,
