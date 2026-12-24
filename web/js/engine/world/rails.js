@@ -1,7 +1,7 @@
 // The railways of the 3D world (scenery.js).
-import { FRONTS } from '../things.js';
+import { FRONTS, thing } from '../things.js';
 import { MAT } from './land.js';
-import { EX, LINES, RAIL_CLEAR, RAIL_DECK, RAIL_GRADE } from './levels.js';
+import { EX, LINES, RAIL_CLEAR, RAIL_DECK, RAIL_GRADE, ROAD_STEP } from './levels.js';
 import { cellKey, hex, spot, toLine } from './maths.js';
 import { lifted, overAt, piers, runOf } from './over.js';
 
@@ -74,7 +74,7 @@ const offOurs = ({ road, nearRoad }, x, y) => {
 // is off ours to there on the other side. There our sides open as at a street's mouth, with no wall or kerb over the track.
 export function crossRails(W) {
   const { tracks, road, nearRoad, deck, onRoad, mouth } = W, crossings = [];
-  for (const { pts, bridge, gone } of tracks) {
+  for (const { kind, pts, bridge, gone } of tracks) {
     if (bridge || gone) continue;
     const line = runOf(pts, () => 0);
     let last = null;
@@ -85,7 +85,7 @@ export function crossRails(W) {
       if (!a || !last || !a.off || a.off * off > 0 || Math.abs(n - a.n) > 8 || deck[n] || onRoad[n]) continue;
       const l = Math.hypot(x - a.x, y - a.y) || 1, ux = (x - a.x) / l, uy = (y - a.y) / l, cos = Math.abs(ux * p.ca - uy * p.sa);
       if (cos < 0.35) continue; // it runs along ours
-      const t = (l * Math.abs(a.off)) / Math.max(0.01, Math.abs(a.off) + Math.abs(off)), at = { x: a.x + ux * t, y: a.y + uy * t, cos };
+      const t = (l * Math.abs(a.off)) / Math.max(0.01, Math.abs(a.off) + Math.abs(off)), at = { x: a.x + ux * t, y: a.y + uy * t, cos, kind, n };
       let [i0, i1] = [i - 1, i];
       while (i0 > 0 && !offOurs(W, line[i0][0], line[i0][1])) i0--;
       while (i1 < line.length - 1 && !offOurs(W, line[i1][0], line[i1][1])) i1++;
@@ -103,7 +103,7 @@ export function crossRails(W) {
 // The railways, their bridges and their banks.
 export function drawRails(W) {
   const { tracks, crossings, detail, DET, mine, C, near, road, nearRoad, surface, G, blockAt, meshOf, grow, penAt, cut, far2, colour, onGround, offRoad, offWays, decks,
-    known } = W;
+    known, riding, ctx } = W;
   // Railways: a bed of ballast, two rails, and masts for the wires in the
   // Netherlands. Over a bridge on a deck on piers, at heights straight from
   // end to end; one over our road RAIL_CLEAR m clear of it, and the railway
@@ -258,6 +258,14 @@ export function drawRails(W) {
     };
     for (const o of [-1.3, -0.43, 0.43]) flat(o, o + 0.87, 0.022, hex('#85827a'));
     for (const o of [-0.78, 0.66]) flat(o, o + 0.12, 0.032, RAILC);
+  }
+  // The barriers before it, but a tram's, each on the side one keeps to: of two tracks before the first one comes to.
+  const barred = crossings.filter(c => c.kind !== 'tram'), free = offWays(0.3);
+  if (detail > 0) for (const c of barred) for (const e of [1, -1]) {
+    const before = c.n - e * Math.round((BED + 1.8) / c.cos / ROAD_STEP), p = road[before];
+    if (!p || barred.some(o => o !== c && (c.n - o.n) * e > 0 && Math.abs(o.n - c.n) < 12)) continue;
+    const o = riding * e * (p.q.w / 2 + 0.75), x = p.x + p.ca * o, y = p.y - p.sa * o;
+    if (mine(x, y) && free(x, y)) thing(ctx, 'level_crossing', x, y, G.at(x, y) - 0.05, 0, -riding, far2(x, y), Math.atan2(-p.sa * e, p.ca * e));
   }
   // The mouth of a tunnel: a box of stone, open in front, from there on into the hill to where the land lies over it; none where a road comes first.
   function mouth(way) {

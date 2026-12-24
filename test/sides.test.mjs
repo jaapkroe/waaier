@@ -1330,3 +1330,13 @@ test('far out what the map has as sea is water only as low as the sea', () => {
   assert.equal(of(0), WATER_MAT);
   assert.notEqual(of(40), WATER_MAT);
 });
+
+// Where a railway crosses our road level a barrier stands before it on each side, on the right of who comes there, and none for a tram.
+test('a level crossing has its barriers, a tram none', () => {
+  const at = kind => { const { W } = world({ z: () => 2, style: 'nl', country: 'NL', rails: [[kind, [[-200, 300], [0, 300], [200, 300]]]] });
+    return [W.crossings.length, fitted(W, 'box').filter(f => Math.abs(f.w - 0.45) < 0.01 || Math.abs(f.l - 0.45) < 0.01).filter(f => Math.abs(f.y - 300) < 9)]; };
+  const [crossings, posts] = at('standard_gauge');
+  assert.equal(crossings, 1);
+  assert.deepEqual(posts.map(f => [Math.sign(f.x), Math.sign(f.y - 300)]).sort(), [[-1, 1], [1, -1]], JSON.stringify(posts));
+  assert.equal(at('tram')[1].length, 0);
+});

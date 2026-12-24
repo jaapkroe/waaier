@@ -343,6 +343,18 @@ export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
         box(0, -0.17, 2.96 - k * 0.3, 0.2, 0.12, 0.02, DARK); }
       return;
     }
+    // A level crossing's barrier, up; its lamps and its cross to who comes, and its beam on the side of the road (more: -1 to his left, 1 to his right).
+    case 'level_crossing': {
+      const RED = hex('#b5302a'), PALE = hex('#eceae2'), of = k => (k % 2 ? PALE : RED), up = k => [...to(more * (0.25 + k * 0.07), 0.12), z + 1.05 + k * 0.62];
+      box(0, 0.12, 0, 0.45, 0.4, 1.15, hex('#b9bcbc'), { small: false });
+      for (let k = 0; k < 8; k++) F.plank(up(k), up(k + 1), 0.13, 0.07, of(k), of(k), { small: false });
+      post(-more * 0.45, -0.1, 3, 0.05, hex('#d5d5cf'));
+      const arm = (a, up2) => [...to(a - more * 0.45, -0.17), z + 2.62 + up2];
+      for (const e of [-1, 1]) F.plank(arm(-0.42, -e * 0.32), arm(0.42, e * 0.32), 0.04, 0.17, PALE, PALE, { small: false });
+      box(-more * 0.45, -0.15, 1.75, 0.62, 0.08, 0.34, hex('#26282a'), { small: false });
+      for (const e of [-1, 1]) box(-more * 0.45 + e * 0.17, -0.2, 1.84, 0.16, 0.04, 0.16, hex('#5a1f1c'), { of: 'lamp' });
+      return;
+    }
     case 'artwork': case 'statue': case 'monument': memorial(F, kind, x, y, z, dir, seed); return;
     case 'fountain': F.cyl(x, y, z - 0.2, z + 0.5, 2.5, 2.4, 10, STONE, STONE, { of: 'stone' }); F.cyl(x, y, z + 0.4, z + 0.52, 2.15, 2.15, 10, hex('#5f8896'), hex('#5f8896'),
       { of: 'glass' });
