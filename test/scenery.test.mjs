@@ -1255,6 +1255,8 @@ test('the surface of the road: stretches of a kind, from the map at each point',
     ...run('track', 'gravel', 5), ...run('path', null, 4), ...run('residential', null, 20), ...run('track', 'gravel', 5), ...run('path', null, 20)];
   const trail = { n: wild.length, step: 10, total: (wild.length - 1) * 10 };
   assert.deepEqual(S.surfaces({ own: wild }, trail), [[200, 400, 'dirt'], [600, 690, 'gravel'], [890, 940, 'gravel'], [940, 1130, 'dirt']]);
+  const on = [...run('path', 'unpaved', 2), ...run('path', null, 20)];
+  assert.deepEqual(S.surfaces({ own: on }, { n: on.length, step: 10, total: 210 }), [[0, 210, 'unpaved']], 'on from earth: one trail');
   assert.deepEqual(S.widths({ own: wild }, trail, region('nl')).slice(3, 5), [[200, 400, 1.4], [400, 600, 3.2]], 'a trail is narrow');
   // As routes.json has them: node routes/routes.mjs when a world changes.
   for (const id of IDS) {
