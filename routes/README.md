@@ -115,8 +115,8 @@ round it. Away from the route it keeps only the heights the app draws
 there (every 20, 40 and 80 m), and far away the kinds of land in squares of
 40 and 80 m: a long climb's world is then much smaller, and looks the
 same. Nothing lies below 0 m, near or far: below it the heights have the
-floor of the sea, and errors of their own. Only in the Netherlands does
-land lie lower, behind the dikes; its sea is lifted to 0 m. The piers and
+floor of the sea, and errors of their own. Only in the Netherlands and
+Belgium does land lie lower, behind the dikes; their sea is lifted to 0 m. The piers and
 towers of a bridge are no houses. Where the map has a building's parts
 with their heights (OSM's Simple 3D Buildings: a church's tower, the Golden
 Gate's pylons), it keeps those parts, and the building only where they

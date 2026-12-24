@@ -657,12 +657,14 @@ function bands(line, x0, y1, cell, w, h, limits) {
   return out;
 }
 
+// The countries with land below the sea behind their dikes; Belgium for De Moeren.
+const BELOW = new Set(['NL', 'BE']);
 function pack(o) {
   const { W, H, cls, x0, y1 } = o;
-  // Below 0 m the tiles give the floor of the sea, or an error of theirs: nothing lies lower. Only in the
-  // Netherlands does land, behind the dikes: there only the sea is lifted to 0 m.
+  // Below 0 m the tiles give the floor of the sea, or an error of theirs: nothing lies lower. Only behind
+  // the dikes does land (BELOW): there only the sea is lifted to 0 m.
   const dem = o.dem;
-  for (let k = 0; k < dem.length; k++) if (o.land !== 'NL' || cls[k] === SEA) dem[k] = Math.max(dem[k], 0);
+  for (let k = 0; k < dem.length; k++) if (!BELOW.has(o.land) || cls[k] === SEA) dem[k] = Math.max(dem[k], 0);
   // 5 m → 10 m: the mean of each 2 × 2, then once more a 3 × 3 mean.
   const w2 = W >> 1, h2 = H >> 1, mean = new Float64Array(w2 * h2), near = new Float64Array(w2 * h2);
   for (let j = 0; j < h2; j++) {
@@ -715,7 +717,7 @@ function pack(o) {
     const f = o[name];
     if (!f) continue;
     const fh = f.data;
-    if (o.land !== 'NL') for (let k = 0; k < fh.length; k++) fh[k] = Math.max(fh[k], 0);
+    if (!BELOW.has(o.land)) for (let k = 0; k < fh.length; k++) fh[k] = Math.max(fh[k], 0);
     const fbase = floorMin(fh);
     // The samples are centres: the grid's edge lies half a cell out.
     head[name] = { x0: f.x0 - f.cell / 2, y1: f.y1 + f.cell / 2, cell: f.cell, w: f.w, h: f.h, base: fbase };
