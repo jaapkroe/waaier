@@ -76,9 +76,9 @@ test('in a side wind the lee is aside of the wheel: an echelon, as many as the r
 
 // Ten: nine of the company on 2.9 W/kg, and I on as many watts, for secs s;
 // each(t) after every step.
-function ten({ air, width, secs, seed = 1, watts = 217, each }) {
+function ten({ air, width, secs, seed = 1, watts = 217, grade = 0, each }) {
   const co = new Company('ABCDEFGHI'.split(''), { ftp: 240, kg: 75, even: false, wkg: 2.9, random: seeded(seed) }), me = new Ride({ ftp: 240, kg: 75, d: 7.7 }), lee = new Lee();
-  const road = () => ({ grade: 0, crr: 0.005, air, width }), all = [me, ...co.bots.map(b => b.ride)];
+  const road = () => ({ grade, crr: 0.005, air, width }), all = [me, ...co.bots.map(b => b.ride)];
   for (let t = 0; t < secs; t += 0.1) {
     const seen = co.seen(), mine = { id: 'me', d: me.d, v: me.v, power: watts, wind: me.wind, ftp: 240 };
     lee.step(0.1, [mine, ...seen], road);
@@ -108,6 +108,21 @@ test('ten in a side wind: their shelter does not flicker, and who does not fit i
   }
 });
 
+// They overlap for the whole way past, with nowhere to go aside.
+test('one who rides past another where there is no room keeps no lee of it, and nothing jumps', () => {
+  for (const air of [{ head: 6, side: 0 }, { head: 0, side: 6 }]) {
+    const lee = new Lee(), was = [0, 0];
+    for (let x = -8; x < 8; x += 0.05) {
+      lee.step(0.1, [{ id: 0, d: 100, v: 9 }, { id: 1, d: 100 + x, v: 9.5 }], () => ({ air, width: 1 }));
+      for (const i of [0, 1]) {
+        const { S } = lee.of(i);
+        assert.ok(Math.abs(S - was[i]) < 0.1 && (Math.abs(x) > 1 || S < 0.1), `${i} saves ${S.toFixed(2)} after ${was[i].toFixed(2)}, ${x.toFixed(2)} m on`);
+        was[i] = S;
+      }
+    }
+  }
+});
+
 // Which place is free depends on who took one when. So each phone says where
 // its own rider is, and one that came in later has them all in the same place.
 test('every phone has a rider at the place that rider\'s own phone picked', () => {
@@ -124,6 +139,12 @@ test('every phone has a rider at the place that rider\'s own phone picked', () =
   }
   late.step(0.1, [{ id: 0, d: 700, v: 9, y: 40 }], road);
   assert.equal(late.of(0).y, 2.1, 'on the road, whatever is said');
+});
+
+test('downhill against the wind the company stops pedalling for a wheel rather than ride past it', () => {
+  let S = 0, n = 0;
+  for (const seed of [1, 2, 3]) ten({ air: { head: 6, side: 0 }, grade: -0.03, width: 5, secs: 300, seed, each: (t, all) => { if (t > 120) { n += 9; for (const r of all.slice(1)) S += r.S; } } });
+  assert.ok(S / n > 0.27, `each saves ${(S / n).toFixed(2)}`);
 });
 
 test('drawn, an echelon lies across the road and nobody rides through another', () => {

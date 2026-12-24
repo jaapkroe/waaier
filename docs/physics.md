@@ -163,7 +163,8 @@ route (`width` in `web/roads/<id>.json`, by the class of the road on the map); 5
 m where nothing says.
 
 **The computer's riders** sit where the lee is, go round nobody to where no
-place is left, and come up to a wheel more calmly than in still air.
+place is left, and come up to a wheel more calmly than in still air: rather than
+ride past it they stop pedalling.
 
 **Records.** A ride with a wind sets none.
 

@@ -49,8 +49,7 @@ const MARGIN = 0.06; // it comes past one that rides, in the wind, this much und
 const DIG = 1.2;     // it closes a gap to a wheel it can hold on up to this much of its aim
 const W0 = 0.4;      // /s: how fast it settles on a wheel
 const EASE = 0.8;    // ... easing to no less than this much of what the wheel needs
-const BRAKE = 0.2;   // ... beside a wheel, in a side wind: there a little too far on is out of the lee, and in the way
-const CALM = 1.4;    // ... and in a wind it comes up this much more calmly: too fast is through those who sit there
+const CALM = 1.4;    // ... and in a wind it comes up this much more calmly, and stops pedalling for it: too fast is out of the lee, and through those who sit there
 const WALK = 1.6;    // m/s: up a climb it goes no slower than this while its aim holds it, and behind me while its strength does: slower, nobody stays upright
 const RAMP = 0.4;   // of FTP a second: its legs push no sooner harder or softer than this
 // A race (docs/physics.md, "The company"). What legs have over their own
@@ -167,9 +166,9 @@ export class Company {
   // wheel it can hold, else up to its aim (in a race up to HARD times its
   // strength while its legs last), and down to EASE of what holding
   // that wheel needs, as a rider eases rather than stop pedalling in a wheel.
-  // In a wind (lee) who is ahead of it is who has a place before it, it goes
-  // round nobody to where there is no place left, nor past one who is itself in
-  // a lee: that one does not set the pace.
+  // In a wind (lee) it does stop. There who is ahead of it is who has a place
+  // before it, and it goes round nobody to where there is no place left, nor past
+  // one who is itself in a lee: that one does not set the pace.
   #watts(b, aim, others, { grade, crr, air = STILL }, lee = null) {
     const r = b.ride;
     const strong = x => r.watts(r.ftp * this.able * x);
@@ -190,7 +189,7 @@ export class Company {
     const need = powerAt(t.v, grade, kg, 1 - S, crr, air);
     const most = left > 0 && !b.spent && need <= strong(HARD) ? Math.max(DIG * aim, strong(HARD)) : need <= aim ? DIG * aim : aim;
     const a = clamp(W0 * W0 * (room(t) - hold) + 2 * W0 * (lee ? CALM : 1) * (t.v - r.v), -0.5, 0.5);
-    return clamp((drag(r.v, grade, kg, r.cf, crr, air) + (kg + BIKE_KG) * a) * Math.max(1, r.v), Math.min((hold < HOLD ? BRAKE : EASE) * need, aim), most);
+    return clamp((drag(r.v, grade, kg, r.cf, crr, air) + (kg + BIKE_KG) * a) * Math.max(1, r.v), lee ? 0 : Math.min(EASE * need, aim), most);
   }
 
   // The bots as my rider and the screen see them.

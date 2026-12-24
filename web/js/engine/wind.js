@@ -94,17 +94,18 @@ export class Lee {
   }
 
   // What each saves where it is now: nothing behind who stands still, nor
-  // where it has no room beside who is before it. And the lines they make.
+  // where it has no room beside another: the more the further it is behind that
+  // one, so that nothing jumps when one rides past. And the lines they make.
   #shelter(list) {
-    const now = list.map((s, i) => {
+    const now = list.map(s => {
       let S = 0, wheel = null, lack = 0;
-      for (const [k, p] of list.entries()) {
+      for (const p of list) {
         if (p === s || !p.rides) continue;
-        const x = inLee(s, s.y, p, p.y);
+        const short = clamp((aside(p, s) - Math.abs(s.y - p.y)) / MIN, 0, 1), x = inLee(s, s.y, p, p.y) * (1 - short);
         if (x > 0 && x > S - 1e-6) [S, wheel] = [x, p]; // of two as good the nearest
-        if (k < i) lack = Math.max(lack, (aside(p, s) - Math.abs(s.y - p.y)) / MIN);
+        lack = Math.max(lack, short * clamp(0.5 + (p.d - s.d) / (2 * CLEAR), 0, 1));
       }
-      return { S: S * s.fade * (1 - clamp(lack, 0, 1)), wheel };
+      return { S: S * s.fade * (1 - lack), wheel };
     });
     const tail = new Map(); // by who leads it: the longest close behind
     list.forEach((s, i) => { const { S, wheel: p } = now[i]; if (S > FELT && p.d - s.d < BIKE_LEN + 1) tail.set(p, Math.max(tail.get(p) || 0, 1 + s.tail)); });
