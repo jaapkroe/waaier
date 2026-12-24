@@ -101,9 +101,11 @@ names the photos its values rest on.
 - **The country** (`LANDS`): what the rules of its roads make. Lines, guard
   rails, posts, lamps, town signs, bus stops, and the side you keep to.
 
-What neither says about one stretch of one route is in
-`web/js/engine/stretches.js`, by its metres: no lines here, a rail on that side
-there, red lanes for cyclists, a roof of rock.
+What neither says about one stretch of road is in
+`web/js/engine/stretches.js`, by its place on earth: no lines here, a rail on
+that side there, red lanes for cyclists, a roof of rock. So every route that
+rides there has it, whichever way and however far it has come, a rider's own
+too (`stretchesOn`).
 
 ## Building it
 

@@ -102,7 +102,7 @@ test('the road lies under its own middle from end to end, and is one where it me
 
 // stretches.js, as in 3D: no line down the middle in Mallorca, none at all high on the Vršič, orange in the bends of Mount Azami and white between them.
 test('each route has its own lines, red lanes and rails', () => {
-  const what = (id, d) => { const land = landOf(ROADS.find(p => p.id === id)); assert.equal(land.id, id); return new Set([-4, 0, 4].flatMap(e => { const { x, y } = land.place(d + e); return land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats.filter(f => f[4] !== undefined).map(([k]) => k); })); };
+  const what = (id, d) => { const land = landOf(ROADS.find(p => p.id === id)); return new Set([-4, 0, 4].flatMap(e => { const { x, y } = land.place(d + e); return land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats.filter(f => f[4] !== undefined).map(([k]) => k); })); };
   const LINES = ['line mid', 'line edge', 'white', 'path'];
   for (const [id, d, all] of [['calobra', 5700, ['line edge']], ['vrsic', 9200, []], ['azami', 5000, ['line mid', 'line edge']], ['azami', 2000, ['line edge', 'white']], ['cauberg', 600, ['white', 'path']]]) {
     const on = what(id, d);

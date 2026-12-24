@@ -6,7 +6,7 @@ import { REGIONS } from '../web/js/engine/looks.js';
 import { CLASS, WATER, WATER_MAT } from '../web/js/engine/world/land.js';
 import { EX } from '../web/js/engine/world/levels.js';
 import { drawOvers } from '../web/js/engine/world/over.js';
-import { STRETCHES, stretchAt } from '../web/js/engine/stretches.js';
+import { STRETCHES } from '../web/js/engine/stretches.js';
 import { goUnder } from '../routes/under.mjs';
 
 // The road's cross-section (web/js/engine/world/sides.js) on small worlds
@@ -33,6 +33,11 @@ function world({ z, k = 'secondary', land = 2, style = 'alps', country = 'FR', b
     own: Array(n).fill([k, null]), ...more };
   const make = { s: S.build, W: S.raise }, once = {}, of = k => (once[k] ||= make[k](made, route, { detail: more.detail ?? 1, lines: more.across }));
   return { world: made, route, get s() { return of('s'); }, get W() { return of('W'); } };
+}
+// The triangles of that world with stretches of its own (stretches.js), each [from, to, what] in m along its road.
+function having(list, options) {
+  STRETCHES.t = list.map(([a, b, has]) => ({ from: [LAT + a / M, LON], to: [LAT + b / M, LON], has }));
+  try { return world(options).s; } finally { delete STRETCHES.t; }
 }
 // The corners of its triangles of a kind, [x, y, z] each; and its fittings of those kinds, {x, y, z, l, w, h, turn}.
 const corners = (s, kind) => { const out = []; for (let r = s.runs[kind], i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n++) out.push([...s.pos.subarray(s.idx[n] * 3, s.idx[n] * 3 + 3)]); return out; };
@@ -1041,11 +1046,11 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   const plain = world({ z: () => 100, style: 'nl', country: 'NL' }).s, half = 3.2;
   assert.ok(paint(plain, -0.2, 0.2) && paint(plain, half - 0.4, half) && paint(plain, -half, 0.4 - half), 'its country has a middle line and edge lines');
   // The Stelvio has none down the middle, Angliru none along the edges.
-  const own = id => world({ z: () => 100, style: 'nl', country: 'NL', id }).s;
+  const own = id => having([[0, LONG, STRETCHES[id][0].has]], { z: () => 100, style: 'nl', country: 'NL' });
   assert.ok(!paint(own('stelvio'), -0.2, 0.2) && paint(own('stelvio'), half - 0.4, half));
   assert.ok(paint(own('angliru'), -0.2, 0.2) && !paint(own('angliru'), half - 0.4, half));
-  // The Cauberg from 300 m on has red lanes, from 550 m a bank on its right and none on its left, higher than who rides there.
-  const { s } = world({ z: () => 100, style: 'nl', country: 'NL', id: 'cauberg' }), red = (x, y) => { const [, of] = top(s, x, y); return of; };
+  // From 300 m on red lanes, from 550 m a bank on its right and none on its left, higher than who rides there, as on the Cauberg.
+  const s = having([[300, LONG, STRETCHES.cauberg[0].has], [550, LONG, STRETCHES.cauberg[1].has]], { z: () => 100, style: 'nl', country: 'NL' }), red = (x, y) => { const [, of] = top(s, x, y); return of; };
   assert.equal(red(2.5, 400), 'asphalt');
   assert.ok(top(s, 9, 590)[0] > 101.5 && Math.abs(top(s, -9, 590)[0] - 100) < 0.6, `its bank is ${top(s, 9, 590)[0]} m high`);
   assert.ok(Math.abs(top(s, 9, 400)[0] - 100) < 0.6);
@@ -1054,11 +1059,11 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   for (let x = 4; x < 19; x += 1) near(top(through, x, 590)[0], 100, 0.25, `the path ${x} m from ours`);
   // Below the Furka guard stones stand over the drop, with room between them.
   const falls = x => (x > 5 ? 100 - 2 * (x - 5) : 100), tall = (s, x, from) => Array.from({ length: 200 }, (_, i) => top(s, x, from + i * 0.1)[0] > 100.4).filter(Boolean).length;
-  const stones = tall(world({ z: falls, country: 'CH', id: 'furka' }).s, 3.9, 400);
+  const stones = tall(having([[300, LONG, STRETCHES.furka[0].has]], { z: falls, country: 'CH' }), 3.9, 400);
   assert.ok(stones > 5 && stones < 40, `${stones} of 200 places have a stone`);
   // The path beside the setts of Arenberg, which its map has unpaved, is of asphalt.
-  const path = id => top(world({ z: () => 100, style: 'nl', country: 'FR', id, roads: [['path', 'unpaved', [[7, 0], [7, 200], [7, 600]], 0]] }).s, 7, 311)[1];
-  assert.deepEqual([path('t'), path('arenberg')], ['dirt', 'asphalt']);
+  const path = list => top(having(list, { z: () => 100, style: 'nl', country: 'FR', roads: [['path', 'unpaved', [[7, 0], [7, 200], [7, 600]], 0]] }), 7, 311)[1];
+  assert.deepEqual([path([]), path([[80, LONG, STRETCHES.arenberg[0].has]])], ['dirt', 'asphalt']);
 });
 
 test('where our road joins its earlier pass there is only asphalt, and no side of the one across the other', () => {
@@ -1079,11 +1084,10 @@ test('where our road joins its earlier pass there is only asphalt, and no side o
   }
 });
 
-test('a road hewn into a cliff has a roof over it, clear of who rides there, and no rail under it', t => {
-  STRETCHES.hewn = [[0, 600, { rail: { of: 'wall', side: 1 } }], [100, 300, { roof: { of: 'gallery', side: -1 }, rail: {} }], [300, 500, { roof: { of: 'rock', side: -1 }, rail: {} }]];
-  t.after(() => { delete STRETCHES.hewn; });
+test('a road hewn into a cliff has a roof over it, clear of who rides there, and no rail under it', () => {
+  const hewn = [[0, 600, { rail: { of: 'wall', side: 1 } }], [100, 300, { roof: { of: 'gallery', side: -1 }, rail: {} }], [300, 500, { roof: { of: 'rock', side: -1 }, rail: {} }]];
   // The cliff to the left, the sea far below on the right.
-  const { s } = world({ z: x => (x < -3 ? 100 + Math.min(60, -3 * (x + 3)) : x > 4 ? Math.max(60, 100 - 2 * (x - 4)) : 100), style: 'cape', country: 'ZA', id: 'hewn' });
+  const s = having(hewn, { z: x => (x < -3 ? 100 + Math.min(60, -3 * (x + 3)) : x > 4 ? Math.max(60, 100 - 2 * (x - 4)) : 100), style: 'cape', country: 'ZA' });
   for (const [y, high] of [[60, 0], [150, 1], [250, 1], [350, 1], [450, 1], [540, 0]]) for (const x of [-2.5, 0, 2.5]) {
     const up = over(s, x, y).map(([z]) => z - 100).filter(z => z > 0.6);
     assert.equal(up.length > 0, !!high, `at ${y} m, ${x} m aside`);
@@ -1105,29 +1109,9 @@ test('a road hewn into a cliff has a roof over it, clear of who rides there, and
   assert.ok(railed(61) && !railed(151.2) && !railed(400));
 });
 
-test('the posts of a stretch stand on both sides of it, but in no bank', t => {
-  t.after(() => { delete STRETCHES.fenced; delete STRETCHES.bare; });
-  STRETCHES.bare = [[0, 600, { rail: {} }]];
-  STRETCHES.fenced = [[0, 600, { rail: {}, posts: { c: '#7d6a50', high: 1.15, every: 5, wire: true } }]];
-  const more = z => { const [a, b] = ['fenced', 'bare'].map(id => world({ z, id }).s.stats.triangles); return a - b; };
+test('the posts of a stretch stand on both sides of it, but in no bank', () => {
+  const posts = { c: '#7d6a50', high: 1.15, every: 5, wire: true }, more = z => { const [a, b] = [{ rail: {}, posts }, { rail: {} }].map(has => having([[0, LONG, has]], { z }).stats.triangles); return a - b; };
   const flat = more(() => 100), cliff = more(x => (x < -3 ? 100 + Math.min(60, -3 * (x + 3)) : 100));
   assert.ok(flat > 2 * 100 * 8, `${flat} triangles of posts and wire`);
   assert.ok(Math.abs(cliff - flat / 2) < flat * 0.05, `${cliff} with a cliff on one side`);
-});
-
-test('the stretches of each route: in order of metres, each of what the build reads', () => {
-  const colour = v => /^#[0-9a-f]{6}$/.test(v), line = v => v === null || ((!v.c || colour(v.c)) && (!v.dash || (v.dash[0] > 0 && v.dash[1] > v.dash[0])));
-  const valid = { mid: line, edge: line, red: v => v === true, path: colour, kerb: v => v === false, open: v => [-1, 0, 1].includes(v), bare: v => v in CLASS,
-    banks: v => v.length === 2 && v.every(h => h >= 0 && h < 8), cut: v => v.wall >= 0 && v.rock >= 0 && v.wall + v.rock <= 1,
-    roof: v => ['gallery', 'rock'].includes(v.of) && [-1, 1].includes(v.side),
-    rail: v => !Object.keys(v).length || ['beam', 'double', 'tubes', 'bars', 'logs', 'wall', 'stones'].includes(v.of) && (['wall', 'stones'].includes(v.of) || colour(v.c)),
-    posts: v => colour(v.c) && (!v.band || colour(v.band)) && v.high > 0.5 && v.every > 2 };
-  for (const [id, list] of Object.entries(STRETCHES)) for (const [a, b, what] of list) {
-    assert.ok(a >= 0 && b > a, `${id} ${a}`);
-    for (const [k, v] of Object.entries(what)) assert.ok(valid[k]?.(v), `${id} ${a}: ${k}`);
-  }
-  // The later over the earlier, the same object all along; nothing for a route not here.
-  assert.equal(stretchAt('vrsic', 9000).edge, null);
-  assert.equal(stretchAt('mook', 6700), stretchAt('mook', 6990));
-  assert.deepEqual(stretchAt('gpx', 100), {});
 });

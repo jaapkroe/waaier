@@ -11,6 +11,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
 | `around.mjs` | what stands round a route, small, for the drawn road: `around` in `web/roads/<id>.json`, from its world ([the drawn road](../docs/world3d.md#the-drawn-road)) |
 | `under.mjs` | where a route goes under a main road on level land, for its heights: the height map has the road on top |
 | `route.py` | a route over the roads of Overture Maps, through the points of its entry, as `<id>.gpx` |
+| `stretch.mjs` | where a stretch of a route lies on earth, by its metres, for `web/js/engine/stretches.js` |
 | `bake.mjs` | a route's world, with `web/js/engine/bake.js` → `web/worlds/<id>.bin` ([the format](../docs/world3d.md)); also as the server bakes a rider's own route, in pieces |
 
 ## An entry
@@ -65,6 +66,9 @@ its length, climbing, water and surface.
 A new route needs:
 
 - its entry, `<id>.json`, and its road, `<id>.gpx` (`make test` checks both);
+- in `web/js/engine/stretches.js`, what photos show of its road that the map
+  does not say: lines, rails, red lanes, by place on earth;
+  `node routes/stretch.mjs ballon 1200 1800` gives the place of a stretch by its metres;
 - in `web/js/engine/looks.js`, its region in `REGIONS` and its country in
   `LANDS`, if they are not there yet: how its houses, trees and ground look,
   and how its country marks its roads and on which side one keeps;

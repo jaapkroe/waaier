@@ -12,7 +12,7 @@ import { FIELD, chance, herd, tractor } from './herds.js';
 import { MOUNTAIN, country, region } from './looks.js';
 import { surfaceAt, waterAt } from './route.js';
 import { nearby } from './sounds.js';
-import { stretchAt } from './stretches.js';
+import { hintsOf, stretchesOn } from './stretches.js';
 import { leewayOf } from './world/camera.js';
 import { beltAt, likeOf, pickOf } from './world/kinds.js';
 import { EARTH, EX, ROAD_STEP } from './world/levels.js';
@@ -125,6 +125,7 @@ export class Land {
     this.route = route;
     this.total = route.total;
     this.place = placer(route, route.lat[0], route.lon[0]);
+    this.hints = hintsOf(stretchesOn(route));
     // Our road in pieces, straight ones 10 m long, shorter in a bend.
     const P = this.P = [];
     for (let d = 0; ;) {
@@ -361,7 +362,7 @@ export class Land {
       if (Math.max(a.x, b.x) < i * CELL - 9 || Math.min(a.x, b.x) > (i + 1) * CELL + 9 || Math.max(a.y, b.y) < j * CELL - 9
         || Math.min(a.y, b.y) > (j + 1) * CELL + 9) continue;
       const own = this.own(a.d), kind = this.surface(a.d), wet = this.wet((a.d + b.d) / 2);
-      const street = wet !== 2 && this.street(n), has = stretchAt(this.id, a.d), last = runs.at(-1);
+      const street = wet !== 2 && this.street(n), has = this.hints(a.d), last = runs.at(-1);
       if (last && last.to === n && last.own === own && last.kind === kind && last.wet === wet && last.street === street && last.has === has) last.to = n + 1;
       else runs.push({ from: n, to: n + 1, own, kind, wet, street, has, z: a.z });
     }
@@ -582,7 +583,7 @@ const treeline = r => 3600 - 1500 * Math.min(1.8, (r.lat[0] / 46) ** 2);
 class Mapped extends Land {
   constructor(route, a) {
     super(route);
-    Object.assign(this, { id: a.id, region: region(a.style), rules: country(a.land), style: a.style, by: a.by, owns: a.own, country: a.land, treeline: treeline(route),
+    Object.assign(this, { region: region(a.style), rules: country(a.land), style: a.style, by: a.by, owns: a.own, country: a.land, treeline: treeline(route),
       x: a.x, y: a.y, w: a.w });
     this.place.keep = this.rules.left ? -1 : 1; // which way round one turns at the end
     this.K = new Uint8Array(a.w * a.cls.length);

@@ -2,7 +2,7 @@
 // banks, walls and rails, and the lines on it.
 import { pattern } from '../lines.js';
 import { PATH } from '../looks.js';
-import { stretchAt } from '../stretches.js';
+import { hintsOf, stretchesOn } from '../stretches.js';
 import { roadOf, steady, surfaces } from './classes.js';
 import { MAT, PAINT_MAT } from './land.js';
 import { EX, LAID, OVER_SELF, ROAD_STEP } from './levels.js';
@@ -59,10 +59,10 @@ export function sampleRoad(W) {
     if (first) Object.assign(p, { k: first.k, q: first.q });
   }
   // What it has there (stretches.js), its country's lines and rail where that says nothing. Setts and gravel have no lines.
-  const has = new Map(), marks = (l, c) => l && { in: C.edgeIn, side: 0, ...marksOf({ c, ...l }) };
+  const stretches = stretchesOn(route), hints = hintsOf(stretches), has = new Map(), marks = (l, c) => l && { in: C.edgeIn, side: 0, ...marksOf({ c, ...l }) };
   const rail = C.rail === 'wall' ? { of: 'wall' } : { of: C.tubes ? 'tubes' : 'beam', c: C.rail };
   for (const p of road) {
-    const own = stretchAt(world.id, p.d), { mid, edge, mat } = p.q, bare = mat !== 'asphalt';
+    const own = hints(p.d), { mid, edge, mat } = p.q, bare = mat !== 'asphalt';
     if (!has.has(own)) has.set(own, new Map());
     const at = has.get(own), key = `${mid} ${edge} ${bare}`;
     if (!at.has(key)) {
@@ -119,7 +119,7 @@ export function sampleRoad(W) {
       return;
     }
   });
-  Object.assign(W, { road, place, BUCKET, around, nearRoad, ring, past });
+  Object.assign(W, { road, place, BUCKET, around, nearRoad, ring, past, stretches });
 }
 
 // The lines on our road, and where it runs over itself.
