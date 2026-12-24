@@ -29,7 +29,7 @@ export const REACH = { aerialway_station: 7.5, water_tower: 5, wind_turbine: 3, 
 // place has a number of it. tris: the most triangles in a picture, whatever
 // is added (test/budget.test.mjs), the riders and the sun's maps apart.
 //
-// Built: the houses nearest the route, so many (houses); out to how far from
+// Built: the houses nearest the route, so many (houses; half of a piece); out to how far from
 // the route, in m, the map's other roads and its streams (roads), windows and
 // doors (glass), chimneys and dormers (fine), street furniture, hedges and
 // walls (lines), bushes, vines, corn (crops), and what grows on the land (woods);

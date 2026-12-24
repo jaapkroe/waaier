@@ -26,7 +26,7 @@ const riseSlope = (p, off) => (off === 0 ? 0 : p.fall[off > 0 ? 1 : 0] * Math.si
 
 // Our road, sampled, and how to find the nearest of it.
 export function sampleRoad(W) {
-  const { world, route, S, C } = W;
+  const { world, route, piece, near, S, C } = W;
   // The road every ROAD_STEP m: where, how high, which way, what kind.
   const road = [];
   const place = placer(route, world.lat0, world.lon0);
@@ -89,6 +89,8 @@ export function sampleRoad(W) {
     }
     return { d: best, n: at2 };
   };
+  // Of a piece of a world, what of it lies beyond its ground: not its to draw.
+  const beyond = p => piece && !near.inside(p.x, p.y);
   // Whether it runs on into itself: a lap that ends the way it came is no ring, there the road has an end.
   const ring = route.loop && Math.abs(wrap(road[0].dir - road.at(-1).dir)) < 1.6;
   // How far (x, y) lies beyond an end of the road, if n is the sample at that end, m; else 0.
@@ -104,6 +106,7 @@ export function sampleRoad(W) {
     p.reach = [p.q.w / 2, p.q.w / 2];
     p.rise = [0, 0];
     p.gap = [Infinity, Infinity];
+    if (beyond(p)) return;
     const dir = k => road[Math.min(road.length - 1, Math.max(0, k))].dir, bend = wrap(dir(n + 6) - p.dir) + wrap(p.dir - dir(n - 6));
     if (Math.abs(bend) < TIGHT) return;
     const e = bend > 0 ? 1 : 0, s = e ? 1 : -1, hw = p.q.w / 2, line = [];
@@ -119,12 +122,12 @@ export function sampleRoad(W) {
       return;
     }
   });
-  Object.assign(W, { road, place, BUCKET, around, nearRoad, ring, past, stretches });
+  Object.assign(W, { road, place, BUCKET, around, nearRoad, ring, past, beyond, stretches });
 }
 
 // The lines on our road, and where it runs over itself.
 export function planMarks(W) {
-  const { world, route, detail, lines, ours, S, C, near, road, around, nearRoad, deck, ring } = W;
+  const { world, route, detail, beyond, lines, ours, S, C, near, road, around, nearRoad, deck, ring } = W;
   const verge = hex(S.verge);
   // The lines of the roads beside it as its country paints them: down the
   // middle (two, side by side, where it has a double one; a path's as paths
@@ -157,7 +160,7 @@ export function planMarks(W) {
   // leaves it, at an angle): only its surface is drawn, a hand under that
   // road; the lines, the verges and what stands along it are that road's.
   // Else where laps part, the edge lines of both cross over each other.
-  const onRoad = road.map((A, n) => twice[n] || before(A, 8, p => p.q.w / 2));
+  const onRoad = road.map((A, n) => twice[n] || beyond(A) || before(A, 8, p => p.q.w / 2));
   // Where its edge, left and right, lies on the asphalt of another pass of ours: there neither has a line, or the two would cross.
   const shared = [-1, 1].map(s => road.map(A => {
     const off = s * (A.q.w / 2 - LINE), x = A.x + A.ca * off, y = A.y - A.sa * off;

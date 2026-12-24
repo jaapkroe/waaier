@@ -1,13 +1,13 @@
 // The ground of the 3D world (scenery.js): its colours, its tiles near the
 // road, the far ground and the far view.
 import { CLASS, FARM, FOREST, GRASS, HEATH, LAND_MAT, MEADOW, paint, ROCK, SCRUB, SEA, SNOW, WATER_MAT } from './land.js';
-import { EX, FAR_BLOCK, M, ROAD_STEP, TILE, VIEW_BLOCK } from './levels.js';
+import { EX, FAR_BLOCK, ROAD_STEP, TILE, VIEW_BLOCK } from './levels.js';
 import { noise, smooth } from './maths.js';
 import { FINE } from './small.js';
 
 // How far the land lies from our road, and so how fine it is.
 export function sizeTiles(W) {
-  const { world, DET, nearest, near, far, dist } = W;
+  const { world, DET, piece, near, dist } = W;
   // How far each sample is from the road: exactly near it, beyond that as
   // a chamfer, in two sweeps of the grid (a few % too far at most).
   const reach = dist.slice();
@@ -28,9 +28,9 @@ export function sizeTiles(W) {
       reach[k] = v;
     }
   }
-  // Of a piece with far ground, the near ground reaches its margin from the
-  // route, and the far ground lies beyond (and under) it.
-  const edge = (nearest && far && world.piece?.margin) || Infinity;
+  // Of a piece the near ground reaches its margin from the route, and the
+  // far ground lies beyond (and under) it.
+  const edge = (piece && world.piece?.margin) || Infinity;
   const far2 = (x, y) => {
     const i = Math.floor((x - near.x0) / near.cell), j = Math.floor((near.y1 - y) / near.cell);
     return i < 0 || j < 0 || i >= near.w || j >= near.h ? 1e9 : reach[j * near.w + i];
@@ -70,7 +70,9 @@ export function mixColours(W) {
     let wild = 0, water = 0, outside = 0, n = 0;
     const n25 = noise(x, y, 25), n70 = noise(x, y, 70);
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-      let k = cls.nearest(x + a * foot + wx, y + b * foot + wy);
+      const u = x + a * foot + wx, v = y + b * foot + wy;
+      let k = cls.nearest(u, v);
+      if (k < 0 && world.wide) k = world.wide.nearest(u, v);
       if (k < 0) { outside++; k = z <= 0 ? SEA : z > 1950 ? MEADOW : FOREST; }
       if (k === ROCK) k = bare;
       if (k === FOREST || k === MEADOW || k === GRASS || k === SCRUB || (k === HEATH && hill)) wild++;
@@ -108,7 +110,7 @@ export function mixColours(W) {
 
 // The near ground, tile by tile.
 export function drawGround(W) {
-  const { DET, nearest, mine, phase, hill, near, road, dist, from, zn, ground, small, blockAt, meshOf, grow, reach, edge, tw, th, tileStep, colour } = W;
+  const { DET, piece, mine, phase, hill, near, road, dist, from, zn, ground, small, blockAt, meshOf, grow, reach, edge, tw, th, tileStep, colour } = W;
   phase('ground');
   const gi = (i, j) => ground[Math.min(near.h - 1, Math.max(0, j)) * near.w + Math.min(near.w - 1, Math.max(0, i))];
   for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
@@ -117,7 +119,7 @@ export function drawGround(W) {
     const is = run(ti * TILE, Math.min(near.w - 1, (ti + 1) * TILE)), js = run(tj * TILE, Math.min(near.h - 1, (tj + 1) * TILE));
     // A piece's own: each square with a corner of its own, so its edge
     // overlaps the next piece's a little, with no gap between.
-    const own = nearest && js.map(j => is.map(i => mine(near.x(i), near.y(j)) && reach[j * near.w + i] <= edge));
+    const own = piece ? js.map(j => is.map(i => mine(near.x(i), near.y(j)) && reach[j * near.w + i] <= edge)) : null;
     if (own && !own.some(r => r.includes(true))) continue;
     const ours4 = (r, q) => !own || own[r][q] || own[r][q + 1] || own[r + 1][q + 1] || own[r + 1][q];
     // Where the next tile is coarser, the corners on their edge lie on the line between that one's: no crack shows.
@@ -213,10 +215,11 @@ export function drawGround(W) {
 
 // The far ground, round it all, and the far view round that.
 export function drawFarGround(W) {
-  const { world, DET, route, held, within, nearest, near, far, view, kx, blockAt, meshOf, grow, edge, colour } = W;
+  const { world, DET, piece, mine, covered, near, far, view, blockAt, meshOf, grow, edge, colour } = W;
   // A grid round another keeps out of its way: in blocks of `size`, the
   // cells kept (keep, of a cell e cells to a side), `drop` m lower where
-  // under it. From `from` to `to` cells off its middle of two by two cells; the
+  // under it (under: 1; 2: `drop` m under the lowest round it, as on a slope
+  // its cells reach over the fine ones by more). From `from` to `to` cells off its middle of two by two cells; the
   // corners between two of those on their edge, where it meets the fine
   // ones, on the line between them, so no crack shows.
   const belt = (g, size, keep, under, drop, from = Infinity, to = Infinity) => {
@@ -229,7 +232,7 @@ export function drawFarGround(W) {
       const key = m.tag * 1e6 + j * g.w + i;
       if (ids.has(key)) return ids.get(key);
       const x = g.x(i), y = g.y(j);
-      const z = gz(i, j) - (under(x, y) ? drop : 0);
+      const low = under(x, y), z = (low > 1 ? Math.min(...[-1, 0, 1].flatMap(b => [-1, 0, 1].map(a => gz(i + a, j + b)))) : gz(i, j)) - (low ? drop : 0);
       const e = g.cell;
       let nx = -((gz(i + 1, j) - gz(i - 1, j)) * EX) / (2 * e), ny = ((gz(i, j + 1) - gz(i, j - 1)) * EX) / (2 * e), nz = 1;
       const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
@@ -256,18 +259,15 @@ export function drawFarGround(W) {
   const inside = (g, shrink) => (x, y) => x > g.x0 + shrink && x < g.x0 + g.w * g.cell - shrink && y < g.y1 - shrink && y > g.y1 - g.h * g.cell + shrink;
   const corners = (g, i, j, e, f) => [[0, 0], [e, 0], [0, e], [e, e]].some(([a, b]) => f(g.x(i + a), g.y(j + b)));
   // The far ground under the near ground, 25 m lower but for the last 100 m
-  // of it. Of one world under all its near grid, and left out where it lies
-  // wholly under it. Of a piece under the near ground of the pieces drawn
-  // with it (held), and all of it there: the ride draws the far ground of the
-  // piece under the rider alone (view/world3d.js), and a neighbour may not
-  // be built yet.
+  // of it, and left out where it lies wholly under it. Of a piece: left out
+  // under its own near ground, and lower still under that of the pieces drawn
+  // with it (covered): the ride draws the far ground of the piece under the
+  // rider alone (view/world3d.js), and a neighbour may not be built yet.
   if (far) {
-    const inNear = inside(near, 100);
-    const under = !nearest ? inNear : (x, y) => {
-      const d = nearest(x, y), k = Math.round(d / route.step);
-      return held.some(h => within(d, h)) && Math.hypot(x - (route.lon[k] - world.lon0) * kx, y - (route.lat[k] - world.lat0) * M) < edge - 100;
-    };
-    belt(far, FAR_BLOCK, (i, j, e) => nearest || corners(far, i, j, e, (x, y) => !inNear(x, y)), under, 25, DET.rough ? 0 : Infinity, far.w / 2 - 3);
+    const inNear = inside(near, 100), inWhole = inside(world.whole || near, far.rim ?? 100), off = (x, y) => (!world.whole || inWhole(x, y) ? covered(x, y, edge - 100) : Infinity);
+    const under = !piece ? inNear : (x, y) => { const m = off(x, y); return m < edge - 100 - far.cell ? 2 : m < Infinity ? 1 : 0; };
+    const own = !piece ? inNear : (x, y) => mine(x, y) && off(x, y) < Infinity;
+    belt(far, FAR_BLOCK, (i, j, e) => corners(far, i, j, e, (x, y) => !own(x, y)), under, 25, DET.rough ? 0 : Infinity, far.w / 2 - 3);
   }
   // The far view beyond the far ground, of its own piece too: under it, where
   // its cells reach in, deep enough to stay under every hill of it, to its

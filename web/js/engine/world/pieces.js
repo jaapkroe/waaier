@@ -24,20 +24,22 @@ export function firstTime(route) {
 
 // The world of a long route comes in pieces, each of a stretch of it, their
 // grids overlapping (docs/world3d.md, "A world in pieces"). Each draws what
-// lies nearer its own stretch than any other: nearestD(route, lat0, lon0)
-// gives (x, y) → the d of the route's point nearest it, the first of those
-// as near; where the route came by that point before, the d of the first
-// time (firstTime): what lies by a road ridden again is the first time's,
-// as that road is. The same in every piece, so no two draw the same and
-// none leaves out what lies between them. Within 1.2 km every point
-// counts; beyond, one every 200 m.
-export function nearestD(route, lat0, lon0) {
+// lies nearer its own stretch than those of the pieces that may be there with
+// it (Held's beside). nearestD(route, lat0, lon0, spans) gives (x, y) → the d of
+// the route's point nearest it in those stretches ([[from, to], ...] in m
+// along it; all of it without them), the first of those as near, or -1 where
+// they have none. Only of points where the route comes for the first time
+// (firstTime): what lies by a road ridden again is the first time's, as that
+// road is. So of two that know of each other never both draw the same. Within
+// 1.2 km every point counts; beyond, one every 200 m.
+export function nearestD(route, lat0, lon0, spans = null, first = firstTime(route)) {
   const kx = M * Math.cos((lat0 * Math.PI) / 180), n = route.n, xs = new Float64Array(n), ys = new Float64Array(n);
   for (let i = 0; i < n; i++) { xs[i] = (route.lon[i] - lon0) * kx; ys[i] = (route.lat[i] - lat0) * M; }
+  const counts = i => first[i] === i && (!spans || spans.some(s => inSpan(route, i * route.step, s)));
   const key = (i, j) => (i + 32768) * 65536 + j + 32768;
   const grid = (size, every) => {
     const cells = new Map();
-    for (let i = 0; i < n; i += every) {
+    for (let i = 0; i < n; i += every) if (counts(i)) {
       const k = key(Math.floor(xs[i] / size), Math.floor(ys[i] / size));
       (cells.get(k) || cells.set(k, []).get(k)).push(i);
     }
@@ -49,8 +51,9 @@ export function nearestD(route, lat0, lon0) {
     const cx = Math.floor(x / size), cy = Math.floor(y / size);
     let best = Infinity, at = -1;
     const look = (i, j) => {
-      for (const k of cells.get(key(i, j)) || []) {
-        const d2 = (xs[k] - x) ** 2 + (ys[k] - y) ** 2;
+      const all = cells.get(key(i, j));
+      if (all) for (const k of all) {
+        const u = xs[k] - x, v = ys[k] - y, d2 = u * u + v * v;
         if (d2 < best || (d2 === best && k < at)) { best = d2; at = k; }
       }
     };
@@ -62,41 +65,120 @@ export function nearestD(route, lat0, lon0) {
     }
     return -1;
   };
-  const first = firstTime(route);
   return (x, y) => {
-    const i = search(x, y, fine, 6);
-    return first[i >= 0 ? i : search(x, y, coarse, Infinity)] * route.step;
+    let i = search(x, y, fine, 6);
+    if (i < 0 && coarse.cells.size) i = search(x, y, coarse, Infinity);
+    return i < 0 ? -1 : i * route.step;
+  };
+}
+// Whether d m along the route lies in a stretch of it, [from, to].
+const inSpan = (route, d, [a, b]) => d >= a && (d < b || b >= route.total);
+
+// What of a world a piece of it draws (scenery.js's build has what span, beside and held are): mine(x, y): whether what lies there is
+// its; ours(d): whether our road there is: its own stretch, and where the route comes by at another time, in a piece that is not there
+// with it; covered(x, y, most): how far (x, y) lies from the road of the piece drawn with it that has the ground there, m; Infinity where
+// none has within `most`. Of a world in one piece (no span) all of it.
+export function shareOf(world, route, span, beside, held) {
+  if (!span) return { piece: false, mine: () => true, ours: () => true };
+  const kx = M * Math.cos((world.lat0 * Math.PI) / 180), first = firstTime(route), within = (d, s) => inSpan(route, d, s);
+  const at = d => { const i = Math.min(route.n - 1, Math.max(0, Math.round(d / route.step))); return [(route.lon[i] - world.lon0) * kx, (route.lat[i] - world.lat0) * M]; };
+  const rest = ([a, b]) => [...(a > 0 ? [[0, a]] : []), ...(b < route.total ? [[b, route.total]] : [])];
+  const nearest = (own, others = rest(own)) => nearestD(route, world.lat0, world.lon0, [own, ...others], first);
+  const near = nearest(span, beside), others = beside || rest(span), mine = (x, y) => within(near(x, y), span);
+  const has = held.map(([own, more]) => {
+    const box = [Infinity, -Infinity, Infinity, -Infinity];
+    for (let d = own[0]; d < Math.min(own[1], route.total) + route.step; d += route.step) {
+      const [x, y] = at(d);
+      box[0] = Math.min(box[0], x); box[1] = Math.max(box[1], x); box[2] = Math.min(box[2], y); box[3] = Math.max(box[3], y);
+    }
+    return { own, by: nearest(own, more), box };
+  });
+  return {
+    piece: true, mine,
+    ours: d => within(d, span) || (!others.some(s => within(d, s)) && world.near.inside(...at(d)) && mine(...at(d))),
+    covered: (x, y, most) => {
+      for (const { own, by, box } of has) {
+        if (x < box[0] - most || x > box[1] + most || y < box[2] - most || y > box[3] + most) continue;
+        const d = by(x, y), [px, py] = at(d), off = Math.hypot(px - x, py - y);
+        if (within(d, own) && off < most) return off;
+      }
+      return Infinity;
+    },
   };
 }
 
-// Of a world in pieces ([{from, to}] in m along the route), the ones a ride
-// holds where the rider is, d m along as ridden (route.js's place); first:
-// firstTime's, or null for a world of one piece. Under the rider the piece
-// of where the route first came by here (at), whose world is drawn there,
-// and that of the road there if it is another (own); then the one the
-// rider comes into next, that of AHEAD m on, else the one after (back from
-// the end of a road: the one before); then the one behind, that of AHEAD m
-// back, else the one before. want: those, in the order to build them.
+// Of a world in pieces ([{from, to}] in m along the route), which ones a ride
+// holds. at(d): where the rider is, d m along as ridden (route.js's place).
+// Under the rider the piece of where the route first came by here (at), whose
+// world is drawn there, and that of the road there if it is another (own);
+// then the ones the rider comes into next, that of AHEAD m on, and came out
+// of, that of AHEAD m back; the one after `at` (back from the end of a road:
+// the one before) and the one before it; and those whose roads come by within
+// BY m of the rider, more than twice that along the road, the nearest first,
+// as in a town. want: the first MOST of those, in the order to build them:
+// three on a road that comes by no place twice.
+// Of each piece, by number: with: those held while it is `at`, there and back,
+// itself too: its far ground lies under their near ground; beside: every other
+// that is held with it at any time.
 export const AHEAD = 1000;
-export function heldAt(pieces, route, d, first) {
-  const N = pieces.length, way = place(route, Math.max(0, d)).back ? -1 : 1, wrap = k => (route.loop ? (k + N) % N : k);
-  const of = (e, firstly = true) => {
-    const x = place(route, Math.max(0, e)).x, k = Math.min(route.n - 1, Math.round(x / route.step));
-    const m = firstly && first && first[k] !== k ? first[k] * route.step : x, f = pieces.findIndex(p => m < p.to);
-    return f < 0 ? N - 1 : f;
-  };
-  const at = of(d), ahead = of(d + AHEAD), behind = of(d - AHEAD);
-  const want = [at, of(d, false), ahead === at ? wrap(at + way) : ahead, behind === at ? wrap(at - way) : behind];
-  return { at, own: want[1], want: [...new Set(want)].filter(k => k >= 0 && k < N) };
+const BY = 1600, MOST = 5, EVERY = 50;
+export class Held {
+  constructor(pieces, route) {
+    Object.assign(this, { pieces, route, first: pieces.length > 1 ? firstTime(route) : null });
+    this.by = this.#by();
+    const all = pieces.map((_, k) => ({ with: new Set([k]), beside: new Set() }));
+    for (let d = 0; d < 2 * route.total; d += EVERY) {
+      const { at, want } = this.at(d);
+      for (const j of want) { all[at].with.add(j); for (const k of want) if (k !== j) all[j].beside.add(k); }
+    }
+    this.with = all.map(o => [...o.with]);
+    this.beside = all.map(o => [...o.beside]);
+  }
+
+  // What the build of piece k is told of what is its to draw (scenery.js's build): of a world in one piece nothing.
+  share(k) {
+    const { pieces, beside } = this, span = j => [pieces[j].from, pieces[j].to];
+    return pieces.length < 2 ? {} : { span: span(k), beside: beside[k].map(span), held: this.with[k].map(j => [span(j), beside[j].map(span)]) };
+  }
+
+  // The number of the piece of m along the route.
+  #of(m) { const f = this.pieces.findIndex(p => m < p.to); return f < 0 ? this.pieces.length - 1 : f; }
+
+  at(d) {
+    const { pieces, route, first } = this, N = pieces.length, way = place(route, Math.max(0, d)).back ? -1 : 1, wrap = k => (route.loop ? (k + N) % N : k);
+    const of = (e, firstly = true) => {
+      const x = place(route, Math.max(0, e)).x, k = Math.min(route.n - 1, Math.round(x / route.step));
+      return this.#of(firstly && first && first[k] !== k ? first[k] * route.step : x);
+    };
+    const at = of(d), own = of(d, false), all = [at, own, of(d + AHEAD), of(d - AHEAD), wrap(at + way), wrap(at - way),
+      ...this.by[Math.round(place(route, Math.max(0, d)).x / EVERY)]];
+    return { at, own, want: [...new Set(all)].filter(k => k >= 0 && k < N).slice(0, MOST) };
+  }
+
+  // Every EVERY m of the route which pieces come by there, the nearest first.
+  #by() {
+    const { pieces, route, first } = this, kx = M * Math.cos((route.lat[0] * Math.PI) / 180), all = [], cells = new Map(), key = (i, j) => i * 65536 + j;
+    for (let d = 0; d < route.total + EVERY; d += EVERY) {
+      const i = Math.min(route.n - 1, Math.round(d / route.step)), x = route.lon[i] * kx, y = route.lat[i] * M, c = key(Math.floor(x / BY), Math.floor(y / BY));
+      all.push([x, y, d]);
+      if (first && first[i] === i) (cells.get(c) || cells.set(c, []).get(c)).push([x, y, d, this.#of(d)]);
+    }
+    const along = (a, b) => { const d = Math.abs(a - b); return route.loop ? Math.min(d, route.total - d) : d; };
+    return all.map(([x, y, d]) => {
+      const near = new Array(pieces.length).fill(BY), u = Math.floor(x / BY), v = Math.floor(y / BY);
+      for (let i = u - 1; i <= u + 1; i++) for (let j = v - 1; j <= v + 1; j++) for (const [a, b, e, q] of cells.get(key(i, j)) || []) {
+        if (along(d, e) > 2 * BY) near[q] = Math.min(near[q], Math.hypot(a - x, b - y));
+      }
+      return [...near.keys()].filter(q => near[q] < BY).sort((a, b) => near[a] - near[b]);
+    });
+  }
 }
 
-// The pieces drawn with piece k while it is the one under the rider
-// (heldAt's at), there and back: its far ground lies under their near ground.
-export function drawnWith(pieces, route, k, first) {
-  const out = new Set([k]);
-  for (let d = 0; d < 2 * route.total; d += 50) {
-    const h = heldAt(pieces, route, d, first);
-    if (h.at === k) for (const j of h.want) out.add(j);
-  }
-  return [...out];
-}
+// A route of more than LONG m whose world is one file is built in stretches of
+// some STRETCH m, each from that file (crop.js): of [{from, to, url}], those
+// as long cut up.
+const LONG = 10000, STRETCH = 5000;
+export const stretched = (pieces, total) => pieces.flatMap(p => {
+  const { from } = p, long = Math.min(p.to, total) - from, n = long > LONG ? Math.round(long / STRETCH) : 1;
+  return n === 1 ? [p] : Array.from({ length: n }, (_, k) => ({ ...p, from: from + (k * long) / n, to: from + ((k + 1) * long) / n, cut: true }));
+});

@@ -63,9 +63,10 @@ follow from the route: the country from Overture's borders, the region from the
 country and the heights (`styleOf` in `looks.js`), and mountains round it when
 it climbs far.
 
-A route that fits in one world is baked whole. A longer one is baked in pieces
-of some 5 km that fit together at their edges. The bake reads the map a part at
-a time, so it needs memory for the box and not for the country.
+A route whose box is no larger than 20 by 20 km is baked whole (`MOST` in
+`bake.js`). A larger one is baked in pieces of some 5 km that fit together at
+their edges. The bake reads the map a part at a time, so it needs memory for the
+box and not for the country.
 
 ### Worlds from the server
 
@@ -80,13 +81,28 @@ server that can do this, the route is flat, and the app says so.
 
 ### A world in pieces
 
-On a long route the ride holds the piece you are in, the next one and the one
-behind, and lets go of the rest. So a ride of 200 km costs no more memory than
-one of 15. Where a piece is not there yet, the drawn road shows, with a bar.
+A ride on a long route holds a few pieces of its world and lets go of the rest,
+so 100 km costs no more memory than 15. They come from one file or from many:
 
-The pieces overlap, and each draws only what lies nearest its own stretch of
-road (`nearestD`). Nothing is drawn twice and there are no gaps. The mountains
-far off come from the piece you are in.
+- **One file**, the usual: the world is built in stretches of some 5 km once the
+  route is longer than 10 (`stretched` in `engine/world/pieces.js`). Before each
+  build `crop.js` cuts the world to the stretch and 1500 m round it, so a build
+  costs what the stretch does. Our own road is looked at all along the route, but
+  shaped and drawn only there.
+- **Many files**, when the server baked a route of one's own in pieces: each is
+  built whole.
+
+`Held` says which are there: the one you are in, the next, the one behind, and
+on a road that winds back past itself, as through a town, the ones beside you;
+five at most. They are built one after the other, each by a worker that then
+ends, so what it held is free again. Where the piece under you is not there yet,
+the drawn road shows, with a bar.
+
+The pieces overlap, and each draws only what lies nearer its own stretch of road
+than those of the pieces that can be there with it (`shareOf`). So nothing is
+drawn twice. The far ground comes from the piece you are in, and lies lower where
+a near one is: it fills what is left. In a world without mountains it is the
+world's own ground, coarse (`farOf`).
 
 ## Region and country
 

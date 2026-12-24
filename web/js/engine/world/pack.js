@@ -20,7 +20,7 @@ export function usesOf({ blocks, now }) {
 // All in a few arrays for the GPU.
 export function packWorld(W) {
   const {
-    world, detail, t0, ours, phase, style, now, riding, near, road, ground, blocks, bridges, partsOf, houses, treeCount, plantCount, signs, life,
+    world, detail, t0, phase, style, now, riding, near, road, ground, blocks, bridges, partsOf, houses, treeCount, plantCount, signs, life,
   } = W;
   phase('pack');
   // Kind by kind, and within a kind block by block, squares of blocks within
@@ -80,14 +80,15 @@ export function packWorld(W) {
     fits[kind] = all2;
     runs[kind] = Int32Array.from(r);
   }
-  // The width of the road in the middle of its widths (of a piece, of its own stretch).
+  // The width of the road in the middle of its widths, where the map has it (of a piece that is baked by itself, its own stretch): of all
+  // the route, so that every piece has the riders on the same line.
   const mid = list => { const w = (list.length ? list : road).map(p => p.q.w).sort((a, b) => a - b); return w[w.length >> 1]; };
   return {
     pos: all.pos, nrm: all.nrm, col: all.col, mat: all.mat, idx: all.idx, trees, fits, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, life,
     ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
     lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '', uses: usesOf(W),
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge
-    lane: riding * Math.max(0, mid(road.filter(p => ours(p.d))) / 2 - 1.9), leeway: leewayOf(W.place, road.map(p => p.q.w / 2)),
+    lane: riding * Math.max(0, mid(road.filter(p => p.k)) / 2 - 1.9), leeway: leewayOf(W.place, road.map(p => p.q.w / 2)),
     // m behind the road's start that the camera has, or null: as far as it goes
     free: freeBack(W),
     // How the road falls to its sides at each sample, left and right (riseAt).

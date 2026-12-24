@@ -166,7 +166,7 @@ try {
     if (name === '3D' && !world(id)) { skip(id, 'a ride in 3D'); continue; }
     const { page, cdp, errors } = await open(id, name === '3D');
     await counted(page);
-    await page.evaluate(() => { window.gpu.dry = true; });
+    await page.evaluate(d => { window.gpu.dry = true; return window.there(d); }, made.total * 0.4);
     await ride(page);
     if (name === '3D') await shown3d(page);
     await sleep(8000);
@@ -207,17 +207,20 @@ try {
         w.go(d);
         w.draw({ route, d, dt, clock: 1000 + d / SPEED, riders: Array.from({ length: RIDERS }, (_, i) => ({ id: 'r' + i, me: !i, name: 'Rider ' + i, d: d + i * 2.8, v: SPEED, side: i % 2, color: COLORS[i % 5], cadence: 85 + i })) });
       };
+      // All there is round d: of a long route's world more than one piece.
+      window.there = async d => { for (w.go(d); !w.failed && (!w.ready || w.job); w.go(d)) await new Promise(r => setTimeout(r, 50)); };
       window.ride = (from, secs) => { for (let i = 0; i < secs * FPS; i++) window.at(from + (i * SPEED) / FPS, 1 / FPS); return secs * FPS; };
       return { secs, worker: w.built.ms / 1000, kb: w.built.kb, total: route.total };
     }, { id, W, H, RIDERS, SPEED, FPS });
     if (made.failed) { console.log(`${id} at detail ${detail}: ${made.failed}`); await b.close(); continue; }
     const row = (all.worlds[`${id} ${detail}`] = { cpu: r1((await cpu(root)).page - c0.page), build: r1(made.worker), wall: r1(made.secs), kb: made.kb });
     // The spots: triangles and draws, of what; the second picture of each, as the first draws all of the sun's maps.
-    const seen = await page.evaluate(({ total, SPOTS }) => {
+    const seen = await page.evaluate(async ({ total, SPOTS }) => {
       const out = [], { gpu, w3 } = window;
       gpu.dry = true;
       for (let k = 0; k < SPOTS; k++) {
         const d = ((k + 0.5) / SPOTS) * (total - 200);
+        await window.there(d);
         w3.cam = null;
         window.at(d, 0);
         Object.assign(gpu, { tris: 0, draws: 0 });
@@ -233,8 +236,9 @@ try {
     // What the GPU does for a picture, at every third of them.
     let gpu = 0;
     for (let k = 1; k < SPOTS; k += 3) {
-      const draw = n => page.evaluate(([d, n]) => {
+      const draw = n => page.evaluate(async ([d, n]) => {
         const { gl } = window.w3;
+        await window.there(d);
         window.gpu.dry = false;
         for (let i = 0; i < n; i++) window.at(d + i * 0.3, 0.033);
         gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); // done, not only asked
@@ -246,7 +250,7 @@ try {
     }
     row.gpu = Math.round((gpu * 1000) / (5 * SPOTS / 3));
     // A stretch, nothing handed to the GPU: the main thread's own work and garbage.
-    await page.evaluate(() => { window.gpu.dry = true; });
+    await page.evaluate(d => { window.gpu.dry = true; return window.there(d); }, made.total * 0.4);
     await page.evaluate(d => window.ride(d, 5), made.total * 0.4);
     const m0 = await MAIN(cdp), n = await page.evaluate(([d, s]) => window.ride(d, s), [made.total * 0.4, STRETCH]), m1 = await MAIN(cdp);
     const p = await profiled(cdp, () => page.evaluate(([d, s]) => window.ride(d, s), [made.total * 0.4, STRETCH / 2]));
@@ -264,7 +268,7 @@ try {
     if (three && !world(id)) { skip(id, 'an hour in 3D'); continue; }
     const { page, cdp, errors } = await open(id, three, true);
     await counted(page);
-    await page.evaluate(() => { window.gpu.dry = true; });
+    await page.evaluate(d => { window.gpu.dry = true; return window.there(d); }, made.total * 0.4);
     await ride(page);
     if (three) await shown3d(page);
     const look = async min => {

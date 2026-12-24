@@ -65,6 +65,7 @@ const FILES = [
   '/js/engine/world/bridges.js',
   '/js/engine/world/camera.js',
   '/js/engine/world/classes.js',
+  '/js/engine/world/crop.js',
   '/js/engine/world/drawn.js',
   '/js/engine/world/faces.js',
   '/js/engine/world/grids.js',

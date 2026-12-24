@@ -15,8 +15,8 @@
 import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at, place } from '../engine/route.js';
-import { BACK, EX, Ground, KINDS, MATERIALS, PLANTS, TREES, camera, drawnWith, firstTime, half, heldAt, hidden, lens, materialPicture,
-  acrossAt, liftOf, pathAt, riseAt, placer, room } from '../engine/seen.js';
+import { BACK, EX, Ground, Held, KINDS, MATERIALS, PLANTS, ROAD_STEP, TREES, camera, half, hidden, lens, materialPicture,
+  acrossAt, liftOf, pathAt, riseAt, placer, room, stretched } from '../engine/seen.js';
 import { FITS } from '../engine/fittings.js';
 import { FRONT_AT } from '../engine/things.js';
 import { wordsOf } from '../engine/looks.js';
@@ -42,10 +42,11 @@ import { OPEN, SUNLIT, Shadows } from './shadows.js';
 import { PX, SURFACES, boardOf, surfaceOf, weathered } from './signs3d.js';
 import { names, rain } from './world.js';
 
-// The pieces of a world, [{from, to, url}]: one of ours is one; of one the
-// server still bakes, those not baked yet have no url.
-const piecesOf = (id, route) => (id.startsWith('gpx:') ? pieces(id.slice(4), route)
-  : [{ from: 0, to: Infinity, url: new URL(`../../worlds/${id}.bin`, import.meta.url).href }]);
+// The pieces of a world, [{from, to, url}], a long one of one file in
+// stretches of it; of one the server still bakes, those not baked yet have no
+// url.
+const piecesOf = (id, route) => stretched(id.startsWith('gpx:') ? pieces(id.slice(4), route)
+  : [{ from: 0, to: Infinity, url: new URL(`../../worlds/${id}.bin`, import.meta.url).href }], route.total);
 
 // CSS px a metre: a rider drawn larger than this (some 60 px tall) is drawn
 // fine (rider3d.js), except at the low detail and while frames are slow.
@@ -79,18 +80,18 @@ export class World3D {
     this.pace = null;
     this.frame = { tris: 0, shade: 0, draws: 0, gpu: null, drew: false };
     this.built = null;
-    // Its pieces, [{from, to, url}] in m along the route (one of ours is one
-    // piece), and those built, by number, each its meshes on the GPU: those
-    // under the rider, the next and the one before at most (engine/scenery.js's
-    // heldAt), so a long route's world takes no more memory than four pieces.
-    // One is built at a time (job: {i, worker}); at: the piece under the
-    // rider, whose world is drawn there. Of a world the server still bakes
+    // Its pieces, [{from, to, url}] in m along the route, and those built, by
+    // number, each its meshes on the GPU: those round the rider (held:
+    // engine/world/pieces.js), so a long route's world takes no more memory
+    // than a few pieces. One is built at a time (job: {i, worker}), by a worker
+    // of its own: what it held goes with it. file: what came of the network,
+    // packed, for the next stretch of it ({url, packed}); at: the piece under
+    // the rider, whose world is drawn there. Of a world the server still bakes
     // they come as it bakes them; waiting: one under the rider is not baked
-    // yet. first: of a world in pieces, where the route first came by each
-    // of its points (firstTime).
+    // yet.
     this.id = id;
     this.pieces = piecesOf(id, route);
-    this.first = null;
+    this.held = this.file = null;
     this.waiting = !this.pieces[0]?.url;
     this.since = 0; // when the first was built
     this.parts = new Map();
@@ -133,7 +134,7 @@ export class World3D {
   }
 
   // Where the rider is, d m along as ridden (route.js's place): the pieces
-  // heldAt says are built, those under the rider first, then the next one
+  // Held says are built, those under the rider first, then the next one
   // ahead, then the one behind, if it is not there (a loop's start, a
   // jump): its far ground lies under theirs. The rest is let go. A piece not
   // baked yet waits. Ready while those under the rider are built. Each
@@ -142,8 +143,7 @@ export class World3D {
     if (this.failed || !this.gl) return;
     const more = this.id.startsWith('gpx:') && piecesOf(this.id, this.route);
     if (more?.length) this.pieces = more;
-    if (this.pieces.length > 1) this.first ||= firstTime(this.route);
-    const { at, own, want } = heldAt(this.pieces, this.route, d, this.first);
+    const { at, own, want } = (this.held ||= new Held(this.pieces, this.route)).at(d);
     for (const k of [...this.parts.keys()]) if (!want.includes(k)) this.#drop(k);
     if (this.job && !want.includes(this.job.i)) { this.job.worker.terminate(); this.job = null; }
     const next = want.find(k => !this.parts.has(k) && this.pieces[k].url);
@@ -167,15 +167,14 @@ export class World3D {
       if (e.data.progress) { this.progress = { ...e.data.progress, t: performance.now() }; return; }
       worker.terminate();
       if (e.data.error) { this.failed = e.data.error; return; }
+      if (p.cut) this.file = { url: p.url, packed: e.data.packed };
       this.#take(job, e.data).catch(err => { if (this.job === job) this.failed = this.gl.isContextLost() ? 'lost' : String(err?.message || err); })
         .finally(() => { if (this.job === job) this.job = null; });
     };
     worker.onerror = e => { if (this.job === job) this.failed = e.message || 'worker'; };
-    // A piece of many draws its own stretch (engine/scenery.js's nearestD), its far ground under the
-    // near ground of those drawn with it (drawnWith).
-    const many = this.pieces.length > 1, held = many && drawnWith(this.pieces, this.route, k, this.first).map(j => [this.pieces[j].from, this.pieces[j].to]);
     const { route, detail, sky, lines } = this;
-    worker.postMessage({ url: p.url, route, detail, sky, lines, span: many ? [p.from, p.to] : undefined, held: many ? held : undefined });
+    const packed = this.file?.url === p.url ? this.file.packed : null;
+    worker.postMessage({ url: p.url, packed, cut: p.cut, route, detail, sky, lines, ...this.held.share(k) });
   }
 
   // The sharpness chosen; and the one drawn, and what is left out (engine/pace.js's
@@ -241,6 +240,10 @@ export class World3D {
       this.place.free = m.free ?? Infinity;
       this.place.rise = (d, off) => riseAt(this.path, this.route, d, off);
       Object.assign(this, { path: { lane: m.lane, leeway: m.leeway, falls: m.falls }, land: m.land, by: m.by });
+    } else for (const of of ['leeway', 'falls']) {
+      // How the road lies in this piece, which the first knew only by its place.
+      const per = m[of].length / m.leeway.length, at = d => Math.ceil(d / ROAD_STEP) * per, { from, to } = this.pieces[k];
+      this.path[of].set(m[of].subarray(at(from), at(Math.min(to, this.route.total) + ROAD_STEP)), at(from));
     }
     this.parts.set(k, part);
     this.forest.add(k, part);

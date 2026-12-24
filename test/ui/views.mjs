@@ -106,7 +106,9 @@ async function draw({ id, spots, W, H, approved, wide, OFF }) {
   const w3 = new World3D(new World(c), id, route);
   w3.c.style.cssText = fill;
   const t0 = performance.now();
-  for (w3.go(spots[0]); !w3.ready && !w3.failed; w3.go(spots[0])) await new Promise(r => setTimeout(r, 100));
+  // All there is round a spot: of a long route's world more than one piece.
+  const there = async d => { for (w3.go(d); (!w3.ready || w3.job) && !w3.failed; w3.go(d)) await new Promise(r => setTimeout(r, 100)); };
+  await there(spots[0]);
   if (w3.failed) { box.remove(); return { failed: w3.failed }; }
   await w3.pictures;
   const built = Math.round(performance.now() - t0);
@@ -121,7 +123,6 @@ async function draw({ id, spots, W, H, approved, wide, OFF }) {
     w3.cam = null;
     w3.went = 0;
     w3.drawn = '';
-    w3.go(d);
     w3.draw({ route, d, dt: 0, wider, riders: [{ id: 'me', d, me: true, color: '#1f6feb', cadence: 0 }] });
     const out = new OffscreenCanvas(W, H), g = out.getContext('2d');
     g.drawImage(w3.c, 0, 0, W, H);
@@ -130,6 +131,8 @@ async function draw({ id, spots, W, H, approved, wide, OFF }) {
   };
   const views = [];
   for (const d of spots) {
+    await there(d);
+    if (w3.failed) { box.remove(); return { failed: w3.failed }; }
     const out = shoot(d, 0);
     const now = out.getContext('2d').getImageData(0, 0, W, H).data;
     const v = { d, png: await png(out) };

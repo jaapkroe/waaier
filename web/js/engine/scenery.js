@@ -19,7 +19,8 @@ import { snowLine } from './sky.js';
 import { seasonColours } from './world/land.js';
 import { LEVELS, M } from './world/levels.js';
 import { smooth } from './world/maths.js';
-import { nearestD } from './world/pieces.js';
+import { farOf } from './world/crop.js';
+import { shareOf } from './world/pieces.js';
 import { cutBlocks } from './world/blocks.js';
 import { findDecks, drawBridges } from './world/bridges.js';
 import { sizeTiles, mixColours, drawGround, drawFarGround } from './world/ground.js';
@@ -45,7 +46,9 @@ export * from './seen.js';
 export { DETAIL } from './things.js';
 export { cutBlocks } from './world/blocks.js';
 export { isTrail, steady, waters, SURFACES, surfaces, widths } from './world/classes.js';
+export { crop } from './world/crop.js';
 export { decode } from './world/grids.js';
+export { shareOf } from './world/pieces.js';
 export { STAGES } from './world/levels.js';
 export { hairpins, line } from './world/line.js';
 export { Mesh, unpacked } from './world/mesh.js';
@@ -55,23 +58,23 @@ export { Mesh, unpacked } from './world/mesh.js';
 // sky: of it only the season (engine/sky.js's skyOf; without one summer), in
 // the colours: its ground and leaves, snow from its line up. The light and
 // the weather are the shaders', and may change (view/light.js).
-// span: [from, to] m along the route, for a piece of a long route's world
-// (nearestD): it draws our road from `from` to `to` and what lies nearest
-// that stretch of it; its world.own begins at `from`. held: the spans of
-// the pieces drawn with it, its own and its neighbours': its far ground
-// lies under their near ground (docs/world3d.md, "A world in pieces").
+// span: [from, to] m along the route, for a piece of a long route's world: it
+// draws our road from `from` to `to` and what lies nearer that stretch of it
+// than those of beside, the spans of the pieces that may be drawn with it
+// (pieces.js's besideOf; without them all the rest of the route); its
+// world.own begins at `from`, or is the whole route's (crop.js). held: of the
+// pieces drawn with it while the rider is in it, its own too, [span, beside]:
+// its far ground lies under their near ground (docs/world3d.md, "A world in
+// pieces").
 // lines: those painted across our road (lines.js).
 export const build = (world, route, options) => packWorld(raise(world, route, options));
 // The world as it is made, before it is packed: W (test/odd.mjs measures it).
-export function raise(world, route, { detail = 1, step, sky, span, held = span && [span], lines = [] } = {}) {
-  const t0 = Date.now(), DET = LEVELS[detail];
-  const [s0, s1] = span || [0, Infinity];
-  const within = (d, [a, b]) => d >= a && (d < b || b >= route.total);
-  const ours = d => within(d, [s0, s1]);
-  const nearest = span && nearestD(route, world.lat0, world.lon0);
-  const mine = nearest ? (x, y) => ours(nearest(x, y)) : () => true;
+export function raise(world, route, { detail = 1, step, sky, span, beside, held = [[span, beside]], lines = [] } = {}) {
+  // Of a piece, some 5 km of the route, half the houses of a world in one, which has up to 10 (pieces.js's LONG).
+  const t0 = Date.now(), all = LEVELS[detail], DET = span ? { ...all, houses: all.houses / 2 } : all, share = shareOf(world, route, span, beside, held);
+  if (span) world = { ...world, far: farOf(world), whole: world.whole || (world.piece ? null : world.near) };
   if (span && world.own && world.own.length !== route.n) {
-    const own = Array(route.n).fill(null), o = Math.round(s0 / route.step);
+    const own = Array(route.n).fill(null), o = Math.round(span[0] / route.step);
     world.own.forEach((x, k) => { if (o + k < route.n) own[o + k] = x; });
     world = { ...world, own };
   }
@@ -92,7 +95,7 @@ export function raise(world, route, { detail = 1, step, sky, span, held = span &
   const { near, cls, far, view } = world;
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180);
   const W = {
-    world, route, detail, held, lines, season, t0, DET, within, ours, nearest, mine, phase, style, S, C, hill, now, own, snowAt, signsOf, riding, near, cls, far,
+    world, route, detail, ...share, lines, season, t0, DET, phase, style, S, C, hill, now, own, snowAt, signsOf, riding, near, cls, far,
     view, kx,
   };
   sampleRoad(W);

@@ -280,7 +280,7 @@ test('up the Alpe cars come down towards the riders all the way, but where the c
 test('of a world in pieces each has its own: nobody twice, nobody missing, and no two cars on one stretch', has('kwaremont') ? {} : { skip: 'no world of kwaremont: make worlds' }, () => {
   const b = gunzipSync(readFileSync(new URL('../web/worlds/kwaremont.bin', import.meta.url))), packed = ROADS.find(r => r.id === 'kwaremont'), route = R.unpack(packed), m = route.total / 2;
   const life = more => S.build(S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route, { detail: 2, lines: lines(route, 0, packed.land), ...more }).life;
-  const whole = life(), [one, two] = [[0, m], [m, route.total]].map((span, i, all) => life({ span, held: [all[1 - i]] }));
+  const whole = life(), [one, two] = [[0, m], [m, route.total]].map(span => life({ span }));
   const key = a => `${a.kind} ${a.x.toFixed(2)} ${a.y.toFixed(2)}`;
   assert.deepEqual([...one.still, ...two.still].map(key).sort(), whole.still.map(key).sort());
   const at = life => life.ways.filter(w => !w.own).flatMap(w => Array.from({ length: w.at.length / A.POINT }, (_, i) => `${Math.round(w.at[i * A.POINT] / 6)},${Math.round(w.at[i * A.POINT + 1] / 6)}`));
