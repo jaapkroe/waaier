@@ -137,15 +137,16 @@ export function layRoads(W, land, ends, own) {
 // [a, b, foot, hw, weight], and each point by its place (at): two roads meet in a point of the map's.
 function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
   const { w, h, cell } = near, C = 25, P = [], links = [], at = new Map(), far = Math.ceil(SEEN[0] / C) + 1;
-  // How far ours is, in squares of C m.
-  const cw = Math.ceil((w * cell) / C) + 1, ch = Math.ceil((h * cell) / C) + 1, off = new Float32Array(cw * ch).fill(Infinity);
+  // How far ours is, in squares of C m of the frame, so that they are the same in every piece of a world.
+  const X0 = Math.floor(near.x0 / C) * C, Y1 = Math.ceil(near.y1 / C) * C, cw = Math.ceil((w * cell) / C) + 2, ch = Math.ceil((h * cell) / C) + 2;
+  const off = new Float32Array(cw * ch).fill(Infinity);
   for (let n = 0; n < road.length; n += 8) {
-    const u = (road[n].x - near.x0) / C - 0.5, v = (near.y1 - road[n].y) / C - 0.5, i0 = Math.round(u) - far, j0 = Math.round(v) - far;
+    const u = (road[n].x - X0) / C - 0.5, v = (Y1 - road[n].y) / C - 0.5, i0 = Math.round(u) - far, j0 = Math.round(v) - far;
     for (let j = Math.max(0, j0); j < Math.min(ch, j0 + 2 * far + 1); j++) for (let i = Math.max(0, i0); i < Math.min(cw, i0 + 2 * far + 1); i++) {
       off[j * cw + i] = Math.min(off[j * cw + i], Math.hypot(i - u, j - v) * C);
     }
   }
-  const away = (x, y) => (near.inside(x, y) ? off[Math.floor((near.y1 - y) / C) * cw + Math.floor((x - near.x0) / C)] : Infinity);
+  const away = (x, y) => (near.inside(x, y) ? off[Math.floor((Y1 - y) / C) * cw + Math.floor((x - X0) / C)] : Infinity);
   // The land's height at (x, y), not that of the water beside it; wet: out in that, where the map has a road on
   // its quay, or up to its bridge.
   const dry = (x, y) => {
