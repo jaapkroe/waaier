@@ -207,7 +207,7 @@ export class World {
     // Who was drawn where, for the checks.
     c.riders = riders.map(({ rider, q }) => ({ id: rider.id, x: q[0], y: q[1], k: q[3] }));
     names(ctx, riders.map(({ rider, q }) => ({ r: rider, q })), w, more > 5);
-    if (!s.bare) rain(ctx, w, h, this.p.L, this.time, aslant(blow(this.sky?.wind), cam.yaw));
+    if (!s.bare) rain(ctx, w, h, this.p.L, this.time, aslant(this.sky?.wind, cam.yaw));
   }
 
   // A flat shape on the land, [x, y, z, ...], cut where it comes too near. colour:
@@ -610,10 +610,14 @@ function onSquare(p, i, j) {
 // For #poly, over and over: a shape's points from the camera, right, up and ahead, and on the screen.
 const [A, B, D, E, X, Y] = Array.from({ length: 6 }, () => new Float64Array(512));
 
-// How far rain goes to the right in the picture for each it falls, in a wind
-// (sky.js's blow) for who looks `yaw` rad from the north.
-const SLANT = 0.4; // where the wind is 1 long: 2.8 m/s at a rider, and drops fall at some 7
-export const aslant = ([x, y], yaw) => SLANT * (x * Math.cos(yaw) - y * Math.sin(yaw));
+// How far rain goes to the right in the picture for each it falls, in a ride's
+// wind for who looks `yaw` rad from the north; without one the same all round.
+const SLANT = 0.4; // where the wind is 1 long (sky.js's blow): 2.8 m/s at a rider, and drops fall at some 7
+export function aslant(wind, yaw) {
+  if (!wind) return -0.18;
+  const [x, y] = blow(wind);
+  return SLANT * (x * Math.cos(yaw) - y * Math.sin(yaw));
+}
 
 // Rain: streaks that fall over all of it, the more and the clearer the harder
 // it rains (L.rain). t: s; slant: to the right (aslant).

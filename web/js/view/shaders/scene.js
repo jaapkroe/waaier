@@ -13,7 +13,7 @@ import { LUMA, SOFT } from '../../engine/sky.js';
 // far one sees on the level. uGrade: sky.js's grade. uTop, uLow: the sky's colours
 // at its top and low; uTop.a: how much of it the clouds cover, 0..1, uLow.a:
 // 1 once they are painted. uSpan: how high the sky's picture reaches (rad; 0: none),
-// where the sun stands (rad from the north), and how far the clouds have drifted (m east and north).
+// where the sun stands (rad from the north), and how far back into the wind the clouds over a place come from (m east and north).
 export const SCENE = `layout(std140) uniform Scene {
   highp vec3 uSun; highp float uShine;
   highp vec3 uToSun; highp float uTime;

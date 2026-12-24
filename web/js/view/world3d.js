@@ -553,7 +553,7 @@ export class World3D {
     c.riders = riders.map(({ r, q }) => ({ id: r.id, x: q[0], y: q[1], k: q[3] })); // who was drawn where, for the checks
     names(ctx, riders, w, (s.wider || 0) > 5);
     this.time += s.dt || 0;
-    rain(ctx, w, h, this.L, this.time, aslant(this.light.blow, this.cam.yaw));
+    rain(ctx, w, h, this.L, this.time, aslant(this.sky.wind, this.cam.yaw));
   }
 }
 

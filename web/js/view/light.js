@@ -67,12 +67,14 @@ export class Light {
   // As this frame has it: into the block, and the sky's picture on unit 3. time: s of riding; clouds:
   // whether they are painted (pictures.js).
   write(time, clouds) {
+    // The clouds over a place are those that lay so far back, the way the wind comes from.
+    const back = this.blow.map(v => (-v * DRIFT * time) % SKY_WIDE);
     const { gl, L } = this, p = this.picture?.url === this.url ? this.picture : null, span = p?.span || 0;
     // Lifted as the sky's picture is, which the haze meets; the painted sky has its own colours.
     const up = [L.top, L.low, L.haze].map(c => graded([1, span ? L.grade[3] : 0, 1], c));
     this.haze = up[2];
     this.data.set([...L.sunlight, L.shine, ...L.sun, time % 3600, ...L.skylight, L.clouds.grey, ...L.groundlight, L.wet, ...up[2], this.fog, ...L.air, L.rain,
-      ...L.grade, ...up[0], L.clouds.cover, ...up[1], clouds ? 1 : 0, span, Math.atan2(L.sun[0], L.sun[1]), ...this.blow.map(v => (v * DRIFT * time) % SKY_WIDE)]);
+      ...L.grade, ...up[0], L.clouds.cover, ...up[1], clouds ? 1 : 0, span, Math.atan2(L.sun[0], L.sun[1]), ...back]);
     gl.bindBufferBase(gl.UNIFORM_BUFFER, AT, this.buffer);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.data);
     if (!span) return;
