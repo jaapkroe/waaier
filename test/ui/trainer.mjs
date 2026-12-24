@@ -511,7 +511,7 @@ try {
     assert.match(lines[0], /^3D · \d+ fps · per beeld \d+ ms$/);
     assert.match(lines[1], /^JS \d+,\d ms · max \d+,\d · \d+% van de tijd/);
     assert.match(lines[2], /· ×(0,5|0,75|1)( auto)? ·/, 'a screen of 1 pixel a CSS pixel: 1 at most, unless chosen');
-    assert.match(lines[3], /^stukken [123](\+[123])* van 3$/, 'the Alpe is longer than 10 km: which of its stretches are there');
+    assert.match(lines[3], /^stukken [1-9](\+[1-9])* van 9$/, 'the Alpe is longer than 10 km: which of its stretches are there');
     // The race box, the rider along ahead or behind, under the meter; on a
     // phone with a notch (the top inset) too.
     await underMeter(g.page);

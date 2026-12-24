@@ -214,7 +214,7 @@ a.btn { text-decoration: none; }
 .pick > .about { flex: 1 0 100%; color: var(--ink); }
 /* The kinds of route, close together, so the list begins high; the route chosen, marked in it; a country that opens on a tap. */
 .kinds .choice { gap: 6px; }
-.kinds .choice button { min-height: 44px; padding: 4px 6px; font-size: 15px; }
+.kinds .choice button { min-width: 44px; min-height: 44px; padding: 4px 6px; font-size: 15px; }
 .list-row.chosen { box-shadow: inset 4px 0 0 var(--go); background: var(--tint); padding-left: 10px; }
 .land-head { display: flex; align-items: center; gap: 14px; min-height: 60px; width: 100%; padding: 6px 0; border-top: 2px solid var(--sky); }
 .land-head b, .land-head small { display: block; }
