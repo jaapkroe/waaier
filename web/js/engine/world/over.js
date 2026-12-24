@@ -57,16 +57,19 @@ export function lifted({ near, road, nearRoad }, run, clear, depth, grade) {
 // What carries it, of two columns each, where its underside is 2 m or more over the ground: one just beside each road under
 // it, ours or the map's, and 20 m apart between; none closer than 6 m.
 export function piers({ near, mine, G, penAt, offRoad, offWays, CONCRETE }, up, wide, depth) {
-  const k = up.length - 1, clear = j => j < 0 || j > k || (offRoad(1.5)(up[j][0], up[j][1]) && offWays(0.5)(up[j][0], up[j][1]));
+  const k = up.length - 1, ours = offRoad(0.8), theirs = offWays(0.5);
+  // Which way it runs at i, and where its two columns stand there; and whether they are clear of the roads under it.
+  const angle = i => { const A = up[Math.max(0, i - 1)], B = up[Math.min(k, i + 1)]; return Math.atan2(B[1] - A[1], B[0] - A[0]); };
+  const stand = i => [0.6 - wide / 2, wide / 2 - 0.6].map(o => [up[i][0] - Math.sin(angle(i)) * o, up[i][1] + Math.cos(angle(i)) * o]);
+  const clear = i => i < 0 || i > k || [up[i], ...stand(i)].every(([x, y]) => ours(x, y) && theirs(x, y));
   for (let i = 0, last = -Infinity; i <= k; i++) {
     const [x, y, z, s] = up[i], g = G.at(x, y) - 0.5;
     if (!near.inside(x, y) || !mine(x, y) || z - depth - g < 2.5 || !clear(i) || s - last < 6) continue;
     if (s - last < 20 && clear(i - 1) && clear(i + 1)) continue;
     last = s;
-    const A = up[Math.max(0, i - 1)], B = up[Math.min(k, i + 1)], ang = Math.atan2(B[1] - A[1], B[0] - A[0]);
-    for (const o of [0.6 - wide / 2, wide / 2 - 0.6]) {
-      const cx = x - Math.sin(ang) * o, cy = y + Math.cos(ang) * o;
-      penAt(cx, cy, 'road').box(cx, cy, g, 0.6, 0.6, z - depth - g, ang, CONCRETE);
+    for (const [cx, cy] of stand(i)) {
+      const foot = Math.min(g, G.at(cx, cy) - 0.5);
+      penAt(cx, cy, 'road').box(cx, cy, foot, 0.6, 0.6, z - depth - foot, angle(i), CONCRETE);
     }
   }
 }

@@ -251,7 +251,7 @@ function pieces(s) {
     const p = all[k], o = t * 9;
     piece[t] = k;
     p.tris.push(t);
-    p.land ||= s.lands[t];
+    p.land ||= s.lands[t] || KIND[s.kind[t]] === 'close'; // our road and its sides rest too
     for (let i = 0; i < 9; i++) { const a = i % 3; p.box[a] = Math.min(p.box[a], s.P[o + i]); p.box[a + 3] = Math.max(p.box[a + 3], s.P[o + i]); }
   }
   return { piece, all };

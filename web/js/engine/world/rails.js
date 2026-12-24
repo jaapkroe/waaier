@@ -111,7 +111,6 @@ export function drawRails(W) {
   const BALLAST = hex('#8f877b'), RAILC = hex('#5a5550'), GROWN = hex('#6d7440'), [DW, DH] = RAIL_DECK;
   // The bridges first: where one ends raised for ours, the railway on rises to it.
   const rails = [...tracks].sort((a, b) => b.bridge - a.bridge), raised = new Map();
-  const joined = new Set(rails.filter(r => !r.bridge).flatMap(({ pts }) => [spot(pts[0]), spot(pts.at(-1))]));
   // Whether one of those runs on at the end p of this one.
   const onward = ([x, y], own) => tracks.some(({ pts }) => pts !== own && pts.some((b, i) => i && toLine(x, y, pts[i - 1], b) < 1.5));
   // Points o m to the left of a line's, dz up.
@@ -167,7 +166,7 @@ export function drawRails(W) {
       // Where it ends raised with no railway on (the map's ends there), its
       // bank ends: straight on, down at 2 in 3 to the ground, its top of ballast.
       for (const [i, j, p] of [[0, 1, pts[0]], [k, k - 1, pts.at(-1)]]) {
-        if (!raised.has(spot(p)) || joined.has(spot(p))) continue;
+        if (!raised.has(spot(p)) || onward(p, pts)) continue;
         const E = up[i], F = up[j], l = Math.hypot(E[0] - F[0], E[1] - F[1]) || 1, end = [];
         for (let t = 0; ; t++) {
           const x = E[0] + ((E[0] - F[0]) / l) * t, y = E[1] + ((E[1] - F[1]) / l) * t, z = E[2] - t / 1.5, g = G.at(x, y);
@@ -271,8 +270,8 @@ export function drawRails(W) {
   // A railway's bank where it runs over the ground, or along a slope: from its
   // ballast's edge down at 2 in 3 to a hand under the ground, in the land's colour.
   function bank(run) {
-    // How far out a slope goes that is h m high: steeper where our road runs along its foot, there a wall.
-    const free = offRoad(1), OUT = BED, wideOf = (P, rx, ry, h) => {
+    // How far out a slope goes that is h m high: steeper where a road runs along its foot, there a wall.
+    const ours = offRoad(1), theirs = offWays(0.4), free = (x, y) => ours(x, y) && theirs(x, y), OUT = BED, wideOf = (P, rx, ry, h) => {
       let o = 0;
       while (o < 1.5 * h && free(P[0] + rx * (OUT + o + 0.2), P[1] + ry * (OUT + o + 0.2))) o += 0.2;
       return Math.min(o, 1.5 * h);
