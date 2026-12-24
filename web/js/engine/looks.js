@@ -601,7 +601,8 @@ export const OWN = {
   // Yangshuo, from what is known of it, no photo: grey limestone towers grown over
   // with scrub, rice in the fields between them, bamboo by the river; bare
   // concrete and white houses of three and four floors.
-  'subtropic CN': { bare: 'farm', stone: '#9a998d', cut: { wall: 0.2, rock: 0.5 }, walls: ['#d9d5cb', '#c3bfb6', '#e4e0d6', '#b5aea3', '#cbb9a0'], roofs: ['#6f716f', '#5f6366', '#8a8a86'],
+  'subtropic CN': { bare: 'farm', stone: '#9a998d', cut: { wall: 0.2, rock: 0.5 }, walls: ['#d9d5cb', '#c3bfb6', '#e4e0d6', '#b5aea3', '#cbb9a0'],
+    roofs: ['#6f716f', '#5f6366', '#8a8a86'],
     roofing: 'roof_tiles', shapes: ['flat', 'flat', 'gabled'], pitch: 24,
     ground: { ...TROPIC, forest: ['#41552f', '#54633a', 1], farm: ['#748a3f', '#90994f', 1], rock: ['#83837a', '#9b9a8f', 1], scrub: ['#58693a', '#6f7a47', 1] },
     herds: { open: { brown: 0.15 }, farm: { brown: 0.06 }, water: { duck: 0.45 } } },
