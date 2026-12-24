@@ -32,7 +32,7 @@ const WAY = {
   'roads?': [v => ['bike', 'road', 'pass'].includes(v), 'bike, road or pass'],
   'costs?': [v => Object(v) === v && Object.values(v).every(more), 'a number for each class of road'],
   'tunnels?': [more, 'a number of m'],
-  'median?': [more, 'a number of m'],
+  'median?': [v => more(v) || (Array.isArray(v) && v.length === 3 && more(v[0]) && v.slice(1).every(Array.isArray)), 'a number of m, or that and two places [north, east]'],
   'top?': [v => v === true, 'true'],
   'over?': [v => Array.isArray(v) && v.every(b => b.length === 2 || (b.length === 3 && b[2] >= 0)), 'pairs of places [north, east], with how many m it rises or without'],
 };

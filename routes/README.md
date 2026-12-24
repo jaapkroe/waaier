@@ -99,16 +99,18 @@ paved ones, cycle paths and quiet roads first; `pass`, the main road over a
 pass), `costs` changes some of them, or says all without `roads`.
 
 It takes cycle paths before busy roads, and of a road in two halves the one
-that goes its way (a metre against a one-way street costs `AGAINST` times as much), skips tunnels (a route may
+that goes its way (a metre against a one-way street costs `AGAINST` times
+as much, or what `against` in its costs says), skips tunnels (a route may
 pass under one up to `tunnels` m long), and gives a bridge its height:
-straight from bank to bank, with a slight rise. Each point goes to the
-nearest crossing of roads (of the biggest network, not of a lane that only
-joins tracks), so a point need not lie exactly on its road. A climb that
-ends at its top (`top`) stops at the highest point. On a road cut into a
-cliff the heights take in the slope above and the sea below: `median` keeps
-the road's, the median over so many metres. Where the map has a bridge only
-in part, `over` names its two ends, and how many m it rises between them where
-that is not the slight rise of the others.
+straight from bank to bank, with a slight rise; a tunnel its own, straight.
+Each point goes to the nearest crossing of roads (of the biggest network,
+not of a lane that only joins tracks), so a point need not lie exactly on
+its road. A climb that ends at its top (`top`) stops at the highest point.
+On a road cut into a cliff the heights take in the slope above and the sea
+below: `median` keeps the road's, the median over so many metres, all along
+it or between two places (`[700, place, place]`). Where the map has a
+bridge only in part, `over` names its two ends, and how many m it rises
+between them where that is not the slight rise of the others.
 
 `bake.js` keeps all that the world's box holds: the route and its margin
 round it. Away from the route it keeps only the heights the app draws

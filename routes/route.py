@@ -7,7 +7,8 @@
 #
 # Heights from Terrarium tiles, as the worlds have. A bridge's heights are
 # drawn straight from one end to the other, with a gentle rise over a long
-# one: the height map has the river under it, not the deck.
+# one: the height map has the river under it, not the deck. A tunnel's are
+# straight too: there it has the hill on top.
 import json, math, os, subprocess, sys, heapq, urllib.request
 import numpy as np
 import pyarrow.dataset as ds
@@ -69,9 +70,10 @@ BIKE = {'cycleway': 1.0, 'residential': 1.15, 'living_street': 1.2, 'unclassifie
 ROAD = {k: v for k, v in BIKE.items() if k not in ('path', 'track', 'pedestrian', 'footway')}
 # Up a pass: the road over it, before the lanes beside it.
 PASS = {'primary': 1.0, 'secondary': 1.0, 'tertiary': 1.0, 'trunk': 1.2, 'unclassified': 1.5, 'residential': 1.5}
-# Against a one-way street a metre costs so many times as much: of a road in
-# two halves the route takes the one that goes its way. Whether cyclists may
-# ride it the other way Overture does not say.
+# Against a one-way street a metre costs so many times as much, unless a way's
+# costs say otherwise (`against`): of a road in two halves the route takes the
+# one that goes its way. Whether cyclists may ride it the other way Overture
+# does not say.
 AGAINST = 3
 # What a way's `roads` names; its `costs` go over them, or stand alone.
 ROADS = {None: {}, 'bike': BIKE, 'road': ROAD, 'pass': PASS}
@@ -106,6 +108,7 @@ def main(rid):
         sys.exit(f'routes/{rid}.json: way is missing: its road is not over the roads of Overture Maps')
     cfg = route['way']
     roads = {**ROADS[cfg.get('roads')], **cfg.get('costs', {})}
+    dearer = roads.pop('against', AGAINST)
     lat0 = (cfg['bbox'][1] + cfg['bbox'][3]) / 2
     kx = M * math.cos(math.radians(lat0))
     xy = lambda lon, lat: (lon * kx, lat * M)
@@ -124,17 +127,17 @@ def main(rid):
         flags = r['road_flags'] or []
         def flagged(name, a, b):
             return any(name in f['values'] and (f['between'] is None or (f['between'][0] < b and f['between'][1] > a)) for f in flags)
-        bridged = [f['between'] or [0, 1] for f in flags if 'is_bridge' in f['values']]
+        spans = [(f['between'] or [0, 1], kind) for f in flags for kind in ('is_bridge', 'is_tunnel') if kind in f['values']]
         # How long the tunnels are between fractions a and b: a short one
         # (under the road itself, in a knot) may be ridden where asked.
         def tunnel(flags, a, b):
             return sum(max(0, min(b, (f['between'] or [0, 1])[1]) - max(a, (f['between'] or [0, 1])[0])) * L for f in flags if 'is_tunnel' in f['values'])
         def piece(a, b):
             # The points from fraction a to fraction b of the way along, each
-            # with whether it is on a bridge.
+            # with whether it is on a bridge or in a tunnel.
             da, db = a * L, b * L
             ds_ = [da] + [d for d in run if da < d < db] + [db]
-            return [(np.interp(d, run, p[:, 0]), np.interp(d, run, p[:, 1]), any(lo <= d / L <= hi for lo, hi in bridged)) for d in ds_]
+            return [(np.interp(d, run, p[:, 0]), np.interp(d, run, p[:, 1]), next((kind for (lo, hi), kind in spans if lo <= d / L <= hi), None)) for d in ds_]
         cs = sorted(r['connectors'], key=lambda c: c['at'])
         for c in cs:
             at[c['connector_id']] = tuple(np.interp(c['at'] * L, run, p[:, k]) for k in (0, 1))
@@ -146,10 +149,10 @@ def main(rid):
             pts = piece(c0['at'], c1['at'])
             length = (c1['at'] - c0['at']) * L
             for u, v, line, way in ((c0['connector_id'], c1['connector_id'], pts, 'forward'), (c1['connector_id'], c0['connector_id'], pts[::-1], 'backward')):
-                old = edges.setdefault(u, {}).get(v)
-                weight = length * cost * (AGAINST if against(r['access_restrictions'], way, c0['at'], c1['at']) else 1)
+                old, wrong = edges.setdefault(u, {}).get(v), against(r['access_restrictions'], way, c0['at'], c1['at'])
+                weight = length * cost * (dearer if wrong else 1)
                 if old is None or old[0] > weight:
-                    edges[u][v] = (weight, line, f"{(r['names'] or {}).get('primary') or '-'} ({r['class']})", length)
+                    edges[u][v] = (weight, line, f"{(r['names'] or {}).get('primary') or '-'} ({r['class']})", length, wrong)
     # Each point to the nearest crossing of the biggest network of roads
     # (not to a lane that only joins tracks the bike does not take),
     seen, big = set(), set()
@@ -165,10 +168,10 @@ def main(rid):
         seen |= part
         big = max(big, part, key=len)
     # and on a road, not on a track or path the route may cross to.
-    good = [c for c in big if min(w / max(1e-9, length) for w, _, _, length in edges[c].values()) <= 2.5]
+    good = [c for c in big if min(w / max(1e-9, length) for w, _, _, length, _ in edges[c].values()) <= 2.5]
     near = lambda lat, lon: min(good, key=lambda c: (at[c][0] - lon * kx) ** 2 + (at[c][1] - lat * M) ** 2)
     stops = [near(*v) for v in cfg['via']]
-    line, bridges, names = [], [], []
+    line, bridges, names, wrong, gone = [], [], [], [], 0
     for a, b in zip(stops, stops[1:]):
         best, prev, todo = {a: 0}, {}, [(0, a)]
         while todo:
@@ -188,7 +191,12 @@ def main(rid):
             path.append(prev[path[-1]])
         path.reverse()
         for u, v in zip(path, path[1:]):
-            name, length = edges[u][v][2:]
+            name, length, back = edges[u][v][2:]
+            if back and wrong and wrong[-1][1] == gone:
+                wrong[-1][1] += length
+            elif back:
+                wrong.append([gone, gone + length])
+            gone += length
             if names and names[-1][0] == name:
                 names[-1][1] += length
             else:
@@ -207,12 +215,17 @@ def main(rid):
     lon = np.array([p[0] / kx for p in pts])
     lat = np.array([p[1] / M for p in pts])
     ele = heights(lat, lon, cfg['zoom'])
+    # The point of the road nearest to a place.
+    nearest = lambda a, o: int(np.argmin((lat - a) ** 2 + ((lon - o) * kx / M) ** 2))
     # On a road cut into a cliff the heights of the slope above and the sea
-    # below get in: the median over `median` m keeps the road's.
+    # below get in: the median over `median` m keeps the road's, all along it
+    # or, [m, place, place], between two places.
     if cfg.get('median'):
-        k = max(1, int(cfg['median'] / 10))
+        over, *part = cfg['median'] if isinstance(cfg['median'], list) else [cfg['median']]
+        k = max(1, int(over / 10))
         p = np.pad(ele, k, mode='edge')
-        ele = np.median(np.lib.stride_tricks.sliding_window_view(p, 2 * k + 1), axis=1)
+        ka, kb = sorted(nearest(*q) for q in part) if part else (0, len(ele))
+        ele[ka:kb] = np.median(np.lib.stride_tricks.sliding_window_view(p, 2 * k + 1), axis=1)[ka:kb]
     # A climb ends at its top: the col, not the road down beyond it.
     if cfg.get('top'):
         k = int(np.argmax(ele)) + 1
@@ -221,26 +234,27 @@ def main(rid):
     # Where the map has a bridge only in part (the Golden Gate's sidewalk):
     # from the point nearest one end to the one nearest the other, and how far
     # it rises in the middle, m, where that is not the slight rise of the others.
-    rise = {}
+    rises = {}
     for (a0, o0), (a1, o1), *up in cfg.get('over', []):
-        ka, kb = sorted(int(np.argmin((lat - a) ** 2 + ((lon - o) * kx / M) ** 2)) for a, o in ((a0, o0), (a1, o1)))
-        br[ka:kb + 1] = [True] * (kb + 1 - ka)
+        ka, kb = sorted((nearest(a0, o0), nearest(a1, o1)))
+        br[ka:kb + 1] = ['is_bridge'] * (kb + 1 - ka)
         if up:
-            rise[ka] = up[0]
+            rises[ka] = up[0]
     i = 0
     while i < len(br):
         if not br[i]:
             i += 1
             continue
         j = i
-        while j < len(br) and br[j]:
+        while j < len(br) and br[j] == br[i]:
             j += 1
         a, b = max(0, i - 1), min(len(br) - 1, j)
         span = d[b] - d[a]
         if span > 0:
             t = (d[a:b + 1] - d[a]) / span
-            up = next((rise[k] for k in range(i, j) if k in rise), min(6, span * 0.008))
-            ele[a:b + 1] = ele[a] + (ele[b] - ele[a]) * t + up * np.sin(np.pi * t)
+            slight = min(6, span * 0.008) if br[i] == 'is_bridge' else 0
+            rise = next((rises[k] for k in range(i, j) if k in rises), slight)
+            ele[a:b + 1] = ele[a] + (ele[b] - ele[a]) * t + rise * np.sin(np.pi * t)
         i = j
     out = os.path.join(HERE, rid + '.gpx')
     with open(out, 'w', encoding='utf-8') as f:
@@ -250,8 +264,10 @@ def main(rid):
         for a, o, e in zip(lat, lon, ele):
             f.write(f'      <trkpt lat="{a:.6f}" lon="{o:.6f}"><ele>{e:.1f}</ele></trkpt>\n')
         f.write('    </trkseg>\n  </trk>\n</gpx>\n')
-    print(out, f'{d[-1] / 1000:.2f} km', f'{ele.min():.0f}–{ele.max():.0f} m', f'bridges {sum(br)} of {len(br)} points')
+    print(out, f'{d[-1] / 1000:.2f} km', f'{ele.min():.0f}–{ele.max():.0f} m', f'bridges {sum(map(bool, br))} of {len(br)} points')
     print('  ', ' → '.join(f'{n} {l:.0f} m' for n, l in names if l > 60))
+    if wrong:
+        print('   against the traffic:', ', '.join(f'{a:.0f}–{b:.0f} m' for a, b in wrong))
 
 
 if __name__ == '__main__':
