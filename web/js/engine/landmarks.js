@@ -48,6 +48,10 @@ export const LANDMARKS = [
   // Nelson's column, and the clock tower of the Houses of Parliament.
   { at: [51.50773, -0.12795], dress: { r: 10, solid: true, more: { fc: '#b9b3a6' } } },
   { at: [51.50070, -0.12457], dress: { r: 9, solid: true } },
+  // Rome: the Colosseum; Saint Peter's under its dome, in travertine; the white monument on the Piazza Venezia.
+  { at: [41.8902, 12.4923], ang: -20, clear: 62, draw: 'arena' },
+  { at: [41.9022, 12.4533], draw: 'dome', dress: { r: 60, len: 190, wid: 115, ht: 45, roof: 'flat', solid: true, more: { fc: '#d3c4a6', rc: '#a9a497' } } },
+  { at: [41.8947, 12.4831], dress: { r: 60, solid: true, more: { fc: '#e9e6dd', rc: '#d6d2c8' } } },
   // The cross on Mount Royal.
   { at: [45.5086, -73.5874], ang: 35, bare: 18, draw: 'cross' },
 ];
@@ -324,6 +328,46 @@ export const DRAW = {
       for (const line of STROKES[ch] || []) for (let k = 0; k + 3 < line.length; k += 2) P.beam(at(u + line[k] * wide, 0, z + line[k + 1] * high),
         at(u + line[k + 2] * wide, 0, z + line[k + 3] * high), 0.2, c);
     });
+  },
+  // The Colosseum: an oval ring, its outer wall whole on the north side alone, storeys of arches, the seats down to the arena inside.
+  arena({ P }, l) {
+    const at = place(l), z0 = l.z0, N = 64, wall = hex('#c4ae8b'), dark = hex('#4b4136'), seats = hex('#a8957a'), T = k => (k / N) * 2 * Math.PI;
+    const on = (k, by, z, f = 0) => {
+      const p = t => at(Math.cos(t) * (94 - by), Math.sin(t) * (78 - by), z), a = p(T(k)), b = p(T(k + 1));
+      return a.map((v, i) => v + (b[i] - v) * f);
+    };
+    for (let k = 0; k < N; k++) {
+      const whole = k < N / 2, by = whole ? 0 : 10, top = z0 + (whole ? 48 : 31);
+      P.wall(on(k, by, 0), on(k, by, 0, 1), z0 - 2, top, wall, STONE);
+      P.flat([on(k, by, top), on(k, by, top, 1), on(k, by + 7, top, 1), on(k, by + 7, top)], wall);
+      P.wall(on(k, by + 7, 0, 1), on(k, by + 7, 0), z0 + 16, top, wall, STONE);
+      P.flat([on(k, by + 7, z0 + 18), on(k, by + 7, z0 + 18, 1), on(k, 50, z0 + 1, 1), on(k, 50, z0 + 1)], seats);
+      for (let s = 0; s < (whole ? 3 : 2); s++) {
+        const z = z0 + 1 + s * 11.6, arch = [[0.22, 0], [0.78, 0], [0.78, 5.6], [0.66, 7.2], [0.5, 7.8], [0.34, 7.2], [0.22, 5.6]];
+        P.flat(arch.map(([f, h]) => on(k, by - 0.12, z + h, f)), dark);
+      }
+      if (whole && k % 2) P.flat([[0.36, 0], [0.64, 0], [0.64, 2.6], [0.36, 2.6]].map(([f, h]) => on(k, -0.12, z0 + 40 + h, f)), dark);
+    }
+    // Where the outer wall ends: a face each side.
+    for (const k of [0, N / 2]) {
+      const end = [on(k, 0, z0 - 2), on(k, 10, z0 - 2), on(k, 10, z0 + 48), on(k, 0, z0 + 48)];
+      P.flat(end, wall, STONE); P.flat([...end].reverse(), wall, STONE);
+    }
+  },
+  // Saint Peter's dome, on its drum up through the roof of the church, a small one each side before it.
+  dome({ P }, l) {
+    const at = place(l), z = l.z0 + 44, stone = hex('#d3c4a6'), lead = hex('#8d989a');
+    const round = (u, v, r, foot, drum) => {
+      const [x, y] = at(u, v), n = r > 12 ? 24 : 12, h = r * 1.35;
+      P.cyl(x, y, l.z0, foot + drum, r * 1.06, r * 1.06, n, stone, stone);
+      for (let k = 0; k < 6; k++) { const a = (k / 6) * 1.42, b = ((k + 1) / 6) * 1.42;
+        P.cyl(x, y, foot + drum + h * Math.sin(a), foot + drum + h * Math.sin(b), r * Math.cos(a), r * Math.cos(b), n, lead, null); }
+      const top = foot + drum + h * 0.98;
+      P.cyl(x, y, top, top + r * 0.5, r * 0.18, r * 0.16, 8, stone, stone);
+      P.cone(x, y, top + r * 0.5, top + r * 0.95, r * 0.16, 8, lead);
+    };
+    round(0, 0, 21, z, 26);
+    for (const v of [-34, 34]) round(34, v, 8, z, 7);
   },
   // A cross of iron lattice, 31 m high.
   cross({ P }, l) {
