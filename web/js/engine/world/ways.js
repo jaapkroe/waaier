@@ -656,7 +656,8 @@ export function drawWays(W) {
     for (const [x, y] of pts) { cx += x / pts.length; cy += y / pts.length; }
     if (!mine(cx, cy)) return;
     const { c, mat } = layers[l], b = blockAt(cx, cy), m = meshOf(b, close ? 'close' : close === false ? 'plain' : 'road');
-    const v = pts.map(([x, y]) => { const z = zAt(x, y); grow(b, x, y, z); return m.v(x, y, z, upAt(x, y), c, mat); });
+    // A point keeps its height and which way it faces, as a piece in small cells has those of the large ones again.
+    const v = pts.map(p => { const [x, y] = p, z = (p[2] ??= zAt(x, y)); grow(b, x, y, z); return m.v(x, y, z, (p[3] ??= upAt(x, y)), c, mat); });
     for (let k = 0; k < tris.length; k += 3) m.tri(v[tris[k]], v[tris[k + 2]], v[tris[k + 1]]);
   }, { small, rim });
   // Beside ours in the ground's small cells; far off it need not lie as flat on them (passes.js draws it a little nearer).
