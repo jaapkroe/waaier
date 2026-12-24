@@ -25,9 +25,11 @@ themselves.
 
 **Ride real roads.** 35 of them, from the Kwaremont's cobbles and the Alpe
 d’Huez to Tuscany's gravel and Mount Fuji, with the houses, trees and mountains
-that stand there. Or load a GPX of your own. You pick the season, the hour and
-the weather, and yes, that includes a shower halfway up the Stelvio. See it in
-3D, drawn flat in 2D for an older phone, or as street photos.
+that stand there. Choose by where you want to be or by what your legs want: a
+climb, cobbles, gravel, a city or a short lap to race round. Or load a GPX of
+your own. You pick the season, the hour and the weather, and yes, that includes
+a shower halfway up the Stelvio. See it in 3D, drawn flat in 2D for an older
+phone, or as street photos.
 
 | | |
 |:---:|:---:|

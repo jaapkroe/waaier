@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { KINDS, partOf } from '../../web/js/engine/lands.js';
 import { lapsOf } from '../../web/js/engine/race.js';
 import { MATERIALS, SHEETS, materialPicture, sheetPicture } from '../../web/js/engine/scenery.js';
 import { skyPicture } from '../../web/js/engine/sky.js';
@@ -49,6 +50,24 @@ try {
   await routes.getByRole('button', { name: 'Open een GPX-bestand' }).waitFor();
   await routes.getByRole('button', { name: /^Open weg/ }).waitFor();
   await routes.getByRole('radio', { name: 'Europa' }).click();
+  // The kinds of route there are in a part of the world: one picked, only
+  // its routes, of every country; a part without that kind shows all, and
+  // back in the first it is picked still.
+  {
+    const of = part => ROADS.filter(r => partOf(r.land) === part);
+    const kinds = part => KINDS.filter(k => of(part).some(r => r.kind === k)), row = routes.getByRole('radiogroup', { name: 'Soort' }).getByRole('radio');
+    const [far, kind] = ['africa', 'asia', 'oceania'].flatMap(p => kinds('europe').filter(k => !kinds(p).includes(k)).map(k => [p, k]))[0];
+    const shown = async () => (await routes.locator('.list-row .pick b').allInnerTexts()).sort(), names = list => list.map(r => r.name).sort();
+    assert.equal(await row.count(), 1 + kinds('europe').length, 'all, and each kind there is');
+    await row.nth(1 + kinds('europe').indexOf(kind)).click();
+    assert.deepEqual(await shown(), names(of('europe').filter(r => r.kind === kind)), `only ${kind}`);
+    await routes.getByRole('radio', { name: { africa: 'Afrika', asia: 'Azië', oceania: 'Oceanië' }[far] }).click();
+    assert.equal(await row.first().getAttribute('aria-checked'), 'true', `no ${kind} in ${far}: all`);
+    await routes.getByRole('radio', { name: 'Europa' }).click();
+    assert.equal(await row.nth(1 + kinds('europe').indexOf(kind)).getAttribute('aria-checked'), 'true');
+    await row.first().click();
+    assert.equal(await routes.locator('.land-head').count(), 9, 'all of them again');
+  }
   // Each route's road from above, small beside it; a tap shows it on the
   // map as after a ride, zoomed the same way, its start and which way it
   // goes. This server has no tiles: the road alone.
@@ -104,7 +123,7 @@ try {
   await land('Nederland').click();
   await routes.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
   await solo.getByRole('button', { name: /^Zevenheuvelenweg.*km/ }).waitFor();
-  console.log('ok  the routes by part of the world and country, the chosen one marked and in sight; one’s own apart; each on the map; '
+  console.log('ok  the routes by part of the world, country and kind, the chosen one marked and in sight; one’s own apart; each on the map; '
     + 'a road comes when chosen, and is asked again after it did not');
 
   // The sky: summer, by day, clear at first; another season, the evening,

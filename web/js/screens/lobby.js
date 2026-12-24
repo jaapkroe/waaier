@@ -5,7 +5,7 @@ import { ics, linkOf, nextRide, validClub } from '../engine/club.js';
 import { MOST, PACE } from '../engine/company.js';
 import { hexOf, hues } from '../engine/kit.js';
 import { raceLength, finishes, lapsOf, roadKey } from '../engine/race.js';
-import { grouped, landOf, partOf } from '../engine/lands.js';
+import { KINDS, grouped, landOf, partOf } from '../engine/lands.js';
 import { build, pack, parseGpx, unpack, withMapHeights } from '../engine/route.js';
 import { SCHEDULES, next } from '../engine/schedule.js';
 import { anew } from '../engine/sky.js';
@@ -427,9 +427,13 @@ function scheduleSheet(done) {
 // The routes by part of the world and country; one's own GPX routes and the
 // open road apart. Opens where the chosen one is (chosen: the plan's route),
 // that one marked and in sight. A country with more routes than fit at a
-// glance opens on a tap; the chosen one's is open.
+// glance opens on a tap; the chosen one's is open. Above them the kinds
+// (lands.js's KINDS) there are in that part: one picked, only its routes, all
+// of them open.
 const PART_NAMES = () => ({ europe: T('Europa', 'Europe'), africa: T('Afrika', 'Africa'), asia: T('Azië', 'Asia'), america: T('Amerika', 'America'),
   oceania: T('Oceanië', 'Oceania'), own: T('Eigen', 'Own') });
+const KIND_NAMES = () => ({ climb: T('Klimmen', 'Climbs'), flat: T('Vlak', 'Flat'), hills: T('Heuvels', 'Hills'), cobbles: T('Kasseien', 'Cobbles'),
+  gravel: T('Gravel en mtb', 'Gravel and mtb'), city: T('Stad', 'City'), short: T('Kort', 'Short') });
 function landNames() {
   let names = null;
   try { names = new Intl.DisplayNames([lang()], { type: 'region' }); } catch { /* the codes, then */ }
@@ -488,7 +492,7 @@ function routeSheet(app, done, chosen) {
   const name = landNames();
   const groups = grouped(app.roads, name);
   const ours = app.roads.find(r => r.id === chosen);
-  let part = ours ? partOf(landOf(ours)) : 'own';
+  let part = ours ? partOf(landOf(ours)) : 'own', kind = 'all';
   const open = new Set(ours ? [landOf(ours)] : []);
   let first = true;
   sheet(T('Kies een route', 'Pick a route'), (draw, close) => {
@@ -530,11 +534,13 @@ function routeSheet(app, done, chosen) {
       close();
       done('gpx', p);
     } });
-    const names = PART_NAMES();
+    const names = PART_NAMES(), kindName = KIND_NAMES();
     const tabs = choice(T('Waar', 'Where'), [...groups.map(g => [g.part, names[g.part]]), ['own', names.own]], part, v => { part = v; first = true; draw(); });
-    const here = groups.find(g => g.part === part);
+    let here = groups.find(g => g.part === part);
+    const there = here?.lands.flatMap(l => l.routes) || [], kinds = KINDS.filter(k => there.some(p => p.kind === k)), only = kinds.includes(kind);
+    if (only) here = grouped(there.filter(p => p.kind === kind), name)[0];
     // Few countries, few routes: all open.
-    const all = here && (here.lands.length <= 2 || here.lands.reduce((t, l) => t + l.routes.length, 0) <= 5);
+    const all = here && (only || here.lands.length <= 2 || here.lands.reduce((t, l) => t + l.routes.length, 0) <= 5);
     const lands = here?.lands.map(({ land, routes }) => {
       const shown = all || open.has(land);
       const list = routes.map(p => p.name).join(', ');
@@ -548,7 +554,8 @@ function routeSheet(app, done, chosen) {
     // The chosen one in sight, once, as the sheet or the part opens.
     if (first) { first = false; requestAnimationFrame(() => document.querySelector('dialog[open] .list-row.chosen')?.scrollIntoView({ block: 'nearest' })); }
     return [
-      tabs, file,
+      tabs, kinds.length > 1 && h('div', { class: 'kinds' }, choice(T('Soort', 'Kind'), [['all', T('Alle', 'All')], ...kinds.map(k => [k, kindName[k]])],
+        only ? kind : 'all', v => { kind = v; draw(); })), file,
       part === 'own' ? [
         btn(T('Open een GPX-bestand', 'Open a GPX file'), () => file.click(), { ic: 'plus', cls: 'go wide' }),
         h('p', { class: 'hint' }, T('In een groep zien de anderen ook waar je route begint. Laat hem niet bij je voordeur starten. '
