@@ -98,6 +98,12 @@ test('the climbs and the sprint of a route', () => {
   const steep = build('Op', Array.from({ length: 300 }, (_, i) => ({ lat: 52 + i * 0.0001, lon: 5, ele: i < 250 ? 0 : (i - 250) * 1.2 })), { smooth: 20 });
   assert.deepEqual(X.segments(steep).map(s => s.id), ['k1']);
   assert.deepEqual(X.segments(null), []);
+  // Of a long road with fourteen climbs the ten highest, each by its own number: the server keeps 16 times of a rider.
+  const ups = Array.from({ length: 14 }, (_, k) => 24 + 6 * ((k * 5) % 14)), long = build('Lang', Array.from({ length: 2801 }, (_, i) => {
+    const k = Math.min(13, Math.floor(i / 200)), t = (i - 200 * k) / 100;
+    return { lat: 50 + i * 0.0001, lon: 5, ele: ups[k] * (t < 1 ? t : 2 - t) };
+  })), timed = X.segments(long).filter(s => s.kind === 'kom');
+  assert.deepEqual(timed.map(s => s.id), ups.map((up, k) => [up, 'k' + (k + 1)]).filter(([up]) => up > 24 + 6 * 3).map(([, id]) => id));
 });
 
 test('times over a lap, a climb, the sprint and to the finish', () => {

@@ -106,14 +106,17 @@ export function finishes(route) {
 }
 
 // The stretches of a route that are timed, in metres from its start as it
-// is ridden: each climb of 20 m or more (k1, k2, …) and, where the last
+// is ridden: each climb of 20 m or more (k1, k2, …; of more than CLIMBS the
+// highest ones, as the server keeps 16 times of a rider) and, where the last
 // 500 m to the line or to the end of the road rise less than 15 m, the
 // sprint (s). [{id, kind, from, to, gain, grade}]
+const CLIMBS = 10;
 export function segments(route) {
   if (!route?.lat) return [];
   const s = route.step;
-  const out = route.flat ? [] : climbs(route.ele, s).filter(c => c.gain >= 20)
+  const all = route.flat ? [] : climbs(route.ele, s).filter(c => c.gain >= 20)
     .map((c, i) => ({ id: 'k' + (i + 1), kind: 'kom', from: c.from * s, to: c.to * s, gain: Math.round(c.gain), grade: c.grade }));
+  const most = new Set([...all].sort((a, b) => b.gain - a.gain).slice(0, CLIMBS)), out = all.filter(c => most.has(c));
   const back = Math.round(500 / s);
   const rise = route.ele[route.n - 1] - route.ele[Math.max(0, route.n - 1 - back)];
   if (route.total >= 2000 && rise < 15) out.push({ id: 's', kind: 'sprint', from: route.total - back * s, to: route.total, gain: 0, grade: 0 });
