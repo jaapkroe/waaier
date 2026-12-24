@@ -74,7 +74,9 @@ A new route needs:
   `LANDS`, if they are not there yet: how its houses, trees and ground look,
   and how its country marks its roads and on which side one keeps;
   and the region's flat colours for the drawn road in `web/js/view/flat.js`;
-- in `web/js/engine/actors.js`, for a famous climb, how many come to watch (`FAME`).
+- in `web/js/engine/actors.js`, for a famous climb, how many come to watch (`FAME`);
+- a look at what cannot be in its world, `node test/odd.mjs --routes ballon`, and in
+  `MOST` in `test/scenery.test.mjs` how much of that is left.
 
 A world is made for the route as `roads/<id>.json` has it, point by point: when a
 route changes, bake its world again.

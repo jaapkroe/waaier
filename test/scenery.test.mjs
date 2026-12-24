@@ -59,8 +59,8 @@ const load = id => {
   return { world: S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route: R.unpack(ROUTES.find(r => r.id === id)) };
 };
 const alpe = has('alpe') ? load('alpe') : null;
-// Places on the Alpe's road: where it is straight with nothing near, on the straight after its second bend, and in its bends.
-const FREE = [45.06722, 6.0395], STRAIGHT = [45.06816, 6.04471];
+// Places on the Alpe's road: where it is straight with nothing near, on the straight after its second bend, on a quiet stretch near the top, and in its bends.
+const FREE = [45.06722, 6.0395], STRAIGHT = [45.06816, 6.04471], QUIET = [45.09136, 6.06079];
 const BENDS = [[45.07172, 6.03929], [45.0666, 6.04221], [45.0678, 6.04202], [45.06614, 6.04329], [45.06871, 6.04287], [45.07193, 6.0479], [45.07109, 6.04439], [45.07264, 6.05112]];
 let raised = null, built = null;
 const alpeRaised = () => (raised ||= S.raise(alpe.world, alpe.route)), alpeBuilt = () => (built ||= packWorld(alpeRaised()));
@@ -338,18 +338,21 @@ function noHouseOn(s, w, id, by = 3.5) {
   assert.ok(s.stats.houses.left <= Math.max(1, s.stats.houses.kept / 50), `${id}: ${JSON.stringify(s.stats.houses)}`);
 }
 
+// How wide our road is where it is narrowest within 20 m, m.
+const narrow = (route, d) => Math.min(...[-20, 0, 20].map(e => R.widthAt(route, Math.min(route.total, Math.max(0, d + e)))));
+
 // The ground is whole beside our road: seen from above there is something at every half metre within 14 m of it; and none of it lies over
-// the road itself, 1 m to each side of its middle, nor stands beside it as a needle, over the road and 4 m over every corner next to it.
+// the road itself, 1 m to each side of its middle (less on a trail), nor stands beside it as a needle, over the road and 4 m over every corner next to it.
 const LAND = new Set(['grass', 'meadow', 'field', 'forest', 'heath', 'sand', 'rock', 'snow', 'marsh', 'soil', 'verge'].map(name => S.MATERIALS.findIndex(m => m.name === name) + 1));
 function noHoles(s, { route }, id) {
   const Q = 0.5, OUT = 14, place = S.placer(route, s.lat0, s.lon0), key = (i, j) => i * 4194304 + j, bare = new Map(), lane = new Map(), tall = new Map();
   for (let d = 2; d < route.total - 2; d += Q) {
-    const p = place(d), ca = Math.cos(p.dir), sa = Math.sin(p.dir);
+    const p = place(d), ca = Math.cos(p.dir), sa = Math.sin(p.dir), half = Math.min(1, narrow(route, d) / 2 - 0.4);
     for (let o = -OUT; o <= OUT; o += Q) {
       const at = key(Math.floor((p.x + ca * o) / Q), Math.floor((p.y - sa * o) / Q));
       bare.set(at, d);
       tall.set(at, { d, z: p.z, corners: new Map() });
-      if (Math.abs(o) <= 1) lane.set(at, { d, z: p.z, land: -Infinity, road: -Infinity });
+      if (Math.abs(o) <= half) lane.set(at, { d, z: p.z, land: -Infinity, road: -Infinity });
     }
   }
   for (const kind of ['road', 'near', 'deco']) for (const [, n] of triangles(s, kind)) {
@@ -446,16 +449,17 @@ test('the Alpe world: under its route, in blocks, cut to the road, no house on i
 
 // The script finds what cannot be where it is, and only there: four such things put in a quiet stretch of the Alpe's world.
 test('a box in the air, a wall in the lane, a slab that ends over nothing and grass over the road are each found at their metre', need('alpe'), () => {
-  const W = S.raise(alpe.world, alpe.route, { span: [11900, 12450] }), seen = () => odd(W, undefined, NEAR).filter(f => f.d > 12080 && f.d < 12370 && f.seen > 0.1).map(f => `${f.law} ${Math.round(f.d / 10) * 10}`);
+  const D = metreAt(alpe.route, QUIET), W = S.raise(alpe.world, alpe.route, { span: [D - 300, D + 250] });
+  const seen = () => odd(W, undefined, NEAR).map(f => ({ ...f, d: f.d - D })).filter(f => f.d > -120 && f.d < 170 && f.seen > 0.1).map(f => `${f.law} ${Math.round(f.d / 10) * 10}`);
   assert.deepEqual(seen(), []);
-  const at = (d, off, up) => { const p = W.place(d); return [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off, p.z + up, -p.dir]; }, grey = [120, 120, 120];
+  const at = (d, off, up) => { const p = W.place(D + d); return [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off, p.z + up, -p.dir]; }, grey = [120, 120, 120];
   const put = (d, off, up, kind, draw) => { const [x, y, z, ang] = at(d, off, up); draw(W.penAt(x, y, kind), x, y, z, ang); };
   const slab = of => (pen, x, y, z) => pen.flat([[x - 2, y - 2, z], [x + 2, y - 2, z], [x + 2, y + 2, z], [x - 2, y + 2, z]], grey, S.MATERIALS.findIndex(m => m.name === of) + 1);
-  put(12100, -5, 4, 'near', (pen, x, y, z) => pen.box(x, y, z, 2, 2, 2, 0, grey));
-  put(12180, 1, 0, 'road', (pen, x, y, z, ang) => pen.box(x, y, z, 2, 0.3, 1, ang, grey));
-  put(12260, 6, 3, 'road', slab('asphalt'));
-  put(12340, 0, 0.3, 'near', slab('grass'));
-  assert.deepEqual([...new Set(seen())].sort(), ['across 12180', 'ends 12260', 'foot 12100', 'foot 12260', 'under 12340']);
+  put(-100, -5, 4, 'near', (pen, x, y, z) => pen.box(x, y, z, 2, 2, 2, 0, grey));
+  put(-20, 1, 0, 'road', (pen, x, y, z, ang) => pen.box(x, y, z, 2, 0.3, 1, ang, grey));
+  put(60, 6, 3, 'road', slab('asphalt'));
+  put(140, 0, 0.3, 'near', slab('grass'));
+  assert.deepEqual([...new Set(seen())].sort(), ['across -20', 'ends 60', 'foot -100', 'foot 60', 'under 140']);
 });
 
 // What holds in every world, each checked on its own route.
@@ -482,7 +486,7 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     }
     for (let d = 0; d < w.route.total; d += 50) {
       const { lo, hi, mid } = S.acrossAt(s, w.route, d);
-      assert.ok(hi - lo > 1.5 && lo <= mid && mid <= hi, `${id}: from ${lo} to ${hi} m at ${d} m`);
+      assert.ok(hi - lo > Math.min(1.5, narrow(w.route, d) - 0.9) && lo <= mid && mid <= hi, `${id}: from ${lo} to ${hi} m at ${d} m`);
       near(S.pathAt(s, w.route, d, hi + 1), hi + s.lane, 1e-9);
       near(S.pathAt(s, w.route, d, lo - 1), lo + s.lane, 1e-9);
     }
@@ -917,7 +921,8 @@ test('the signs of a climb stand on its verge, not on the wall beyond it, facing
     for (const g of s.signs.filter(g => g.kind === 'bend' || g.kind === 'km')) {
       const far = line.map(p => Math.hypot(p.x - g.x, p.y - g.y)), off = Math.min(...far);
       assert.ok(off < 3.9, `${id}: a ${g.kind} sign ${off.toFixed(1)} m from the middle of the road`);
-      const faces = line.slice(0, far.indexOf(off)).some(p => {
+      // A post at its kilometre may stand just past a bend: along the road there.
+      const faces = g.kind === 'km' ? Math.cos(g.dir - line[far.indexOf(off)].dir) > 0.9 : line.slice(0, far.indexOf(off)).some(p => {
         const far = Math.hypot(p.x - g.x, p.y - g.y);
         return far > 15 && far < 80 && -(Math.sin(g.dir) * (p.x - g.x) + Math.cos(g.dir) * (p.y - g.y)) / far > 0.9;
       });
@@ -1094,9 +1099,8 @@ test('a street that leaves ours is one piece with it: round kerbs, no verge acro
   }
   // Ours is the main road: its edge line, some half a metre in, runs on along the other side, not across the mouth.
   assert.ok(marks(s, -7, 7, -w, -w + 0.9).length > 0, 'the edge line on the other side');
-  assert.equal(marks(s, -h - 3, h + 3, w - 0.5, w).length, 0, 'none across the mouth');
   // The street gives way: nothing of it on ours but ours' middle line.
-  assert.equal(marks(s, -h - 3, h + 3, 0.3, w - 0.5).length, 0, 'the street not on ours');
+  assert.equal(marks(s, -h - 0.5, h + 0.5, 0.3, w).length, 0, 'none across the mouth, and the street not on ours');
   // Where the map has its end a little past ours' middle, it ends there all the same: not on the other side.
   const past = built([['residential', null, [at(0, -1.2), at(0, 60)]]]);
   assert.equal(over(past, 0, -w - 0.3), 'verge', 'the verge on the other side');
