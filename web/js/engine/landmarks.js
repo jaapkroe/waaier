@@ -11,7 +11,8 @@ const RED = hex('#b23a30'), IRON = hex('#4d4a46'), TILES = hex('#8f4a38'), GREEN
 
 // at: [latitude, longitude] of its middle; ang: how far its length is turned, degrees anticlockwise from east;
 // clear: what the map itself has within so many m of it is left out; bare: no tree stands within so many m; draw: one of DRAW, below, in their place;
-// dress: how those within r m look, over what the map and their region say (look: of looks.js's REGIONS; the rest of house.js's h).
+// dress: how those within r m look, over what the map and their region say (look: of looks.js's REGIONS; solid: a monument, without windows;
+// the rest of house.js's h).
 export const LANDMARKS = [
   // The tower on the Ventoux, and the weather station at its foot.
   { at: [44.173763, 5.277765], ang: 17, clear: 14, draw: 'mast',
@@ -40,12 +41,19 @@ export const LANDMARKS = [
   { at: [43.28150, 11.54834], dress: { r: 260, look: { walls: ['#a5694c', '#9a6048', '#ad7354'], front: 'brick', wall: '#a5694c' } } },
   // The name of the slope of the sundial, in white letters among the vines over the Moselle.
   { at: [49.947023, 7.040172], ang: -25, draw: 'letters', text: 'WEHLENER SONNENUHR' },
+  // The Arc de Triomphe, the obelisk of the Concorde, and the Sacré-Coeur, white to the top of its domes.
+  { at: [48.87379, 2.29503], dress: { r: 30, solid: true, more: { fc: '#cfc4ab', rc: '#bdb39c' } } },
+  { at: [48.86547, 2.32114], dress: { r: 12, solid: true, more: { fc: '#c9a58c' } } },
+  { at: [48.88674, 2.34300], dress: { r: 55, more: { fc: '#ebe6da', rc: '#e2dccd' } } },
+  // Nelson's column, and the clock tower of the Houses of Parliament.
+  { at: [51.50773, -0.12795], dress: { r: 10, solid: true, more: { fc: '#b9b3a6' } } },
+  { at: [51.50070, -0.12457], dress: { r: 9, solid: true } },
   // The cross on Mount Royal.
   { at: [45.5086, -73.5874], ang: 35, bare: 18, draw: 'cross' },
 ];
 
-// Bridges as they are, within r m of a place. ours: how the arch over the river goes on a bridge of our road ('truss': two ribs of lattice;
-// 'rib': one, on splayed legs), of colour c. over: one of the map's over ours, hung from cables between two gates of colour over. girder: the steel of a
+// Bridges as they are, within r m of a place. ours: a bridge of our road with an arch over the river, how it goes ('truss': two ribs of
+// lattice; 'rib': one, on splayed legs), of colour c. over: one of the map's over ours, hung from cables between two gates of colour over. girder: the steel of a
 // railway's, of that colour. chains: a suspension bridge of ours whose chains, of that colour, run from its towers to the banks, not between
 // them: there two walks high over the road.
 // dark: no lamps there. rail: at the edge of its deck bars or tubes one looks through, of that colour; without, what is there is as its region's (world/bridges.js).
@@ -55,6 +63,7 @@ const BRIDGES = [
   { at: [49.9437, 7.0461], r: 300, over: '#56705a' }, // at Wehlen, over the Moselle
   { at: [50.38986, 3.42236], r: 150, girder: '#7d4b3a' }, // the mine's, over the Trouée d'Arenberg
   { at: [51.5055, -0.0754], r: 250, chains: '#8fbdd3', rail: ['bars', '#7fb0c8'] }, // Tower Bridge
+  { at: [51.50087, -0.12190], r: 180, rail: ['bars', '#5f8a70'] }, // Westminster Bridge, on its piers
   { at: [37.8199, -122.4786], r: 1500, rail: ['bars', '#a14744'] }, // the Golden Gate
   { at: [51.62, 3.69], r: 9000, dark: true, rail: ['tubes', '#e9ebea'] }, // the barrier in the Oosterschelde
 ];

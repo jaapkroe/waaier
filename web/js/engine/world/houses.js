@@ -248,12 +248,13 @@ export function drawHouses(W) {
     partsOf.drawn += g.length;
     const z0 = ground(all, to), cx = (x0 + x1) / 2 + to[0], cy = (y0 + y1) / 2 + to[1], { wall, front, roofC } = coloursAt(cx, cy, z0);
     // By a bridge it keeps to the bridge's height, not its own.
-    const foot = zs.length ? null : z0, P = mine(cx, cy) && penAt(cx, cy, 'near', foot), F = P && foot !== null && far2(cx, cy) < DET.glass ? fitAt(cx, cy, foot) : null;
+    const dress = dressAt(cx, cy)?.dress, foot = zs.length ? null : z0, P = mine(cx, cy) && penAt(cx, cy, 'near', foot);
+    const F = P && !dress?.solid && foot !== null && far2(cx, cy) < DET.glass ? fitAt(cx, cy, foot) : null;
     const rise = (x, y) => (foot === null ? G.at(x, y) : z0 + (G.at(x, y) - z0) * EX),
       covered = (x, y, z) => g.some(q => z > z0 + q.bottom && z < z0 + q.top && offRing(q.ring)(x - to[0], y - to[1]) === 0);
     for (const q of g) {
       const ring = q.ring.map(([x, y]) => [x + to[0], y + to[1]]), [qx, qy] = [q.x + to[0], q.y + to[1]];
-      if (P) part(P, ring, q.bottom > 0 ? z0 + q.bottom : z0 - 0.3, z0 + q.top, q.map, wall, roofC, q.bottom > 0, { of: made(front), F, rise, covered });
+      if (P) part(P, ring, q.bottom > 0 ? z0 + q.bottom : z0 - 0.3, z0 + q.top, { ...q.map, ...dress?.more }, wall, roofC, q.bottom > 0, { of: made(front), F, rise, covered });
       const key = cellKey(Math.floor(qx / BUCKET), Math.floor(qy / BUCKET));
       (built.get(key) || built.set(key, []).get(key)).push([qx, qy, 1, 0, (q.box[2] - q.box[0]) / 2, (q.box[3] - q.box[1]) / 2]);
     }

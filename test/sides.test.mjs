@@ -1194,6 +1194,22 @@ test('the road goes under an arch through a tower on its bridge, and only betwee
   assert.equal(river({ parts: wings }).s.stats.bridges.hung, 0, 'two palaces round its ends');
 });
 
+// A river 300 m wide, as the Thames at Westminster: what the map does not say, an arch over the road, is not made up.
+test('a long bridge over a river stands on piers, with an arch only where landmarks.js knows one', () => {
+  const at = from => world({ from, z: (x, y) => (y > 145 && y < 455 ? 92 : 100), runs: () => 100, style: 'nl', country: 'NL', land: (x, y) => (y > 150 && y < 450 ? WATER : 4),
+    roads: [['primary', null, [[0, 140], [0, 460]], 1]] }).s.stats.bridges, waal = [51.8525 - 300 / M, 5.8712];
+  assert.deepEqual([at().arches, at(waal).arches], [0, 1]);
+  assert.ok(at().piers >= 6 && at(waal).piers <= 2, `${at().piers} piers, ${at(waal).piers} under the arch`);
+});
+
+// The Arc de Triomphe, as the map has it: blocks without a colour or a material.
+test('a monument has no windows, and the colour of its stone', () => {
+  const parts = [[[[30, 290], [50, 290], [50, 310], [30, 310]], 32]], far = [48.87379 - 300 / M, 2.29503 - 40 / (M * Math.cos((48.87379 * Math.PI) / 180))];
+  const panes = from => { const { W } = world({ z: () => 100, land: 4, style: 'paris', from, parts }); return fitted(W, 'pane', 'window').filter(o => Math.hypot(o.x - 40, o.y - 300) < 25).length; };
+  assert.ok(panes() > 10, `${panes()} windows in the same block elsewhere`);
+  assert.equal(panes(far), 0);
+});
+
 // Applecross: over the water another shore, whose foot the coarse classes have as sea.
 test('far out what the map has as sea is water only as low as the sea', () => {
   const wide = new S.Grid({ x0: -5000, y1: 5000, cell: 100, w: 100, h: 100 }, new Uint8Array(100 * 100).fill(SEA)), { W } = world({ z: () => 5, land: 2, wide });

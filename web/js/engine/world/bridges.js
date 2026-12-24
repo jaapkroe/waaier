@@ -249,8 +249,8 @@ export function drawBridges(W) {
     hung.fill(1, a, b + 1);
     hang(first.c, runs);
   }
-  // Where a bridge spans water (not the sea) for 250 m or more, an arch
-  // over the middle of it (below), at most 290 m long, with no piers under.
+  // Where a bridge that has an arch over it (BRIDGES of landmarks.js) spans the
+  // river: the arch over the middle (below), at most 290 m long, with no piers under.
   const spans = [];
   const river = n => deck[n] && !hung[n] && cls.nearest(road[n].x, road[n].y) === WATER;
   for (let a = 0; a < road.length;) {
@@ -259,7 +259,8 @@ export function drawBridges(W) {
     for (let gap = 0; b < road.length && gap * ROAD_STEP <= 10; b++) gap = river(b) ? 0 : gap + 1;
     while (!river(b - 1)) b--;
     const run = road[b - 1].d - road[a].d, L = Math.min(run - 40, 290);
-    if (run >= 250 && !twice[a]) spans.push([road[a].d + (run - L) / 2, L]);
+    const as = known(road[(a + b) >> 1].x, road[(a + b) >> 1].y);
+    if (as?.ours && run >= 250 && !twice[a]) spans.push([road[a].d + (run - L) / 2, L, as]);
     a = b;
   }
   // The piers of a bridge, every 40 m: a wall of concrete across under the
@@ -302,10 +303,7 @@ export function drawBridges(W) {
   // ribs beside our road and beyond the roadway of the bridge, or each side
   // of ours if it has none, with hangers down to the deck and braces
   // between the ribs overhead.
-  for (const [d0, L] of spans) if (ours(d0)) {
-    const at = place(d0 + L / 2);
-    arch(d0, L, known(at.x, at.y) || {});
-  }
+  for (const [d0, L, as] of spans) if (ours(d0)) arch(d0, L, as);
   railings();
   knots();
   for (const { run, wide } of overs.values()) {
@@ -483,9 +481,9 @@ export function drawBridges(W) {
     for (const g of gates) for (const up of [H * 0.62, H + 0.1]) pen(run[g]).beam(at(g, -1.12, up), at(g, 1.12, up), 0.42, c);
   }
 
-  // How: 'truss': each rib two chords with posts and struts between; 'rib': one box, wide, on two splayed legs at each end; without: a box each.
-  function arch(d0, L, { ours: how = 'box', c: colour }) {
-    const n0 = Math.round(d0 / ROAD_STEP), n1 = Math.round((d0 + L) / ROAD_STEP), wa = road[n0].q.w / 2, c = colour ? hex(colour) : STEEL;
+  // How: 'truss': each rib two chords with posts and struts between; 'rib': one box, wide, on two splayed legs at each end.
+  function arch(d0, L, { ours: how, c: colour }) {
+    const n0 = Math.round(d0 / ROAD_STEP), n1 = Math.round((d0 + L) / ROAD_STEP), wa = road[n0].q.w / 2, c = hex(colour);
     // How far the roadway of the bridge lies to the right of ours (- left).
     const offs = [];
     for (const [k, surf, pts, bridge] of world.roads || []) {
@@ -529,28 +527,26 @@ export function drawBridges(W) {
       }
       return;
     }
-    const truss = how === 'truss', deep = t => 4.6 + 5 * Math.abs(2 * t - 1) ** 2;
+    const deep = t => 4.6 + 5 * Math.abs(2 * t - 1) ** 2;
     for (const o of ribs) for (let i = 0; i < N; i++) {
       const [t0, t1] = [i / N, (i + 1) / N], [z0, z1] = [high(t0), high(t1)];
-      girder(t0, t1, o, o, z0, z1, 1, truss ? 0.9 : 1.6);
-      if (truss) {
-        const [d1, d2] = [deep(t0), deep(t1)];
-        girder(t0, t1, o, o, z0 + d1, z1 + d2, 1, 0.9);
-        beam(at(t0, o, z0), at(t0, o, z0 + d1), 0.22);
-        beam(...(i < N / 2 ? [at(t0, o, z0), at(t1, o, z1 + d2)] : [at(t0, o, z0 + d1), at(t1, o, z1)]), 0.2);
-      }
+      const [d1, d2] = [deep(t0), deep(t1)];
+      girder(t0, t1, o, o, z0, z1, 1, 0.9);
+      girder(t0, t1, o, o, z0 + d1, z1 + d2, 1, 0.9);
+      beam(at(t0, o, z0), at(t0, o, z0 + d1), 0.22);
+      beam(...(i < N / 2 ? [at(t0, o, z0), at(t1, o, z1 + d2)] : [at(t0, o, z0 + d1), at(t1, o, z1)]), 0.2);
       // A hanger down to the deck, where the rib is 3 m or more over it.
-      if (i && z0 > 4) beam(at(t0, o, -0.3), at(t0, o, z0 - 0.4), truss ? 0.2 : 0.1);
+      if (i && z0 > 4) beam(at(t0, o, -0.3), at(t0, o, z0 - 0.4), 0.2);
     }
     // Braces between the ribs overhead, where one rides 8 m or more under them.
     for (let i = 1; i < N; i++) {
-      const t = i / N, z = high(t), up = truss ? deep(t) : 0;
+      const t = i / N, z = high(t), up = deep(t);
       if (z < 9) continue;
       beam(at(t, ribs[0], z + up), at(t, ribs[1], z + up), 0.3);
-      if (truss && i + 1 < N && high((i + 1) / N) >= 9) for (const [p, q] of [ribs, [...ribs].reverse()]) beam(at(t, p, z + up),
+      if (i + 1 < N && high((i + 1) / N) >= 9) for (const [p, q] of [ribs, [...ribs].reverse()]) beam(at(t, p, z + up),
         at((i + 1) / N, q, high((i + 1) / N) + deep((i + 1) / N)), 0.16);
       // The first and the last: a gate, crossed.
-      if (truss && (high((i - 1) / N) < 9 || high((i + 1) / N) < 9)) {
+      if (high((i - 1) / N) < 9 || high((i + 1) / N) < 9) {
         beam(at(t, ribs[0], z), at(t, ribs[1], z), 0.35);
         for (const [p, q] of [ribs, [...ribs].reverse()]) beam(at(t, p, z), at(t, q, z + up), 0.2);
       }
