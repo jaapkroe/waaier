@@ -920,6 +920,12 @@ test('on level land ours dips under a main road, which stays level; no hill is b
   // Not under a street, which may climb; nor where the land it comes from lies as high as its deck.
   assert.equal(goUnder(...(({ world: w, route }) => [w, route])(world({ ...flat, roads: lines('residential') }))), null);
   assert.equal(goUnder(...(({ world: w, route }) => [w, route])(world({ ...flat, z: x => 100 + 6 * Math.min(1, Math.max(0, (Math.abs(x) - 10) / 15)), roads: lines('primary') }))), null);
+  // Nor where ours goes over the same bridge on another stretch of its lap, 8 m higher (Nijmegen's quay and the Waalbrug); on a lap it
+  // dips round its line, one road there.
+  const lap = [...Array.from({ length: 61 }, (_, i) => [0, i * 10]), ...Array.from({ length: 20 }, (_, i) => [10 + i * 10, 600]), ...Array.from({ length: 28 }, (_, i) => [200, 590 - i * 10]), ...Array.from({ length: 40 }, (_, i) => [190 - i * 10, 312])];
+  assert.equal(goUnder(...(({ world: w, route }) => [w, route])(world({ ...flat, roads: lines('primary'), pts: lap, runs: (x, y) => (y === 312 ? 108 : 100) }))), null);
+  const begin = world({ ...flat, roads: lines('primary').map(([k, , pts, ...on]) => [k, null, pts.map(([x]) => [x, 20]), ...on]) }), ring = goUnder(begin.world, { ...begin.route, loop: true });
+  near(ring.at(-1), ring[0], 0.8, 'its end as its start');
   // So drawn, the main road is level from end to end, and the land beside it as the map has it.
   const { s } = world({ ...flat, runs: (x, y) => 100 - lower[Math.round(y / 10)], roads: lines('primary') });
   for (let x = -240; x <= 240; x += 5) near(over(s, x, 300).find(([, of]) => of === 'asphalt')[0], 100, 0.6, `the main road ${x} m aside`);

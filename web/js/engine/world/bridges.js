@@ -263,7 +263,8 @@ export function drawBridges(W) {
     a = b;
   }
   // The piers of a bridge, every 40 m: a wall of concrete across under the
-  // deck, down into the land or the water; beside a road that goes under it, no more than 120 m from the last.
+  // deck, down into the land or the water; beside a road that goes under it, ours too, no more than 120 m from the last.
+  const under = (x, y, z) => { let on = false; around(x, y, 8, q => { on ||= z - q.z > 2 && Math.hypot(x - q.x, y - q.y) < q.q.w / 2 + 1.2; }); return on; };
   let piers = 0;
   for (let n = 0, last = -Infinity; n < road.length; n++) {
     const p = road[n];
@@ -271,8 +272,8 @@ export function drawBridges(W) {
     const z1 = p.z - 1.1, z0 = G.at(p.x, p.y) - 0.5;
     if (z1 - z0 < 2) continue;
     if (p.d - last < 120 && [0, 0.2, 0.4, 0.6, 0.8, 1].some(t => {
-      const [[x0, y0], [x1, y1]] = [rimAt(n, -1), rimAt(n, 1)];
-      return !offWays(1.2)(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+      const [[x0, y0], [x1, y1]] = [rimAt(n, -1), rimAt(n, 1)], x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+      return !offWays(1.2)(x, y) || under(x, y, p.z);
     })) continue;
     last = p.d;
     piers++;
