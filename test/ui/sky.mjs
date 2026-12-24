@@ -34,7 +34,7 @@ try {
   const land = n => routes.getByRole('button', { name: new RegExp(`^${n} `) });
   assert.equal(await land('Nederland').getAttribute('aria-expanded'), 'true', 'the country of the chosen one open');
   assert.equal(await land('Frankrijk').getAttribute('aria-expanded'), 'false');
-  assert.match(await land('Frankrijk').textContent(), /4 routes: Alpe d’Huez, Ballon d’Alsace, Mont Ventoux, Trouée d’Arenberg$/);
+  assert.match(await land('Frankrijk').textContent(), /4 routes: Ballon d’Alsace, Trouée d’Arenberg, Alpe d’Huez, Mont Ventoux$/, 'the shortest first');
   assert.equal(await routes.locator('.land-head').count(), 9, 'the routes of nine countries');
   await land('Frankrijk').click();
   await routes.getByRole('button', { name: /^Mont Ventoux/ }).waitFor();
