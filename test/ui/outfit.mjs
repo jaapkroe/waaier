@@ -80,7 +80,7 @@ try {
   // On the road: he sees her in yellow with red dots, on the drawn road too.
   for (const r of all) await demo(r.page);
   await a.page.getByRole('button', { name: /Start de rit/ }).click();
-  await until('both on the road', () => peek(h.page, '(app) => app.session?.others.length === 1 && app.session.ride.d > 5'), 45000);
+  await until('both on the road', () => peek(h.page, '(app) => app.session?.others.length === 1 && app.session.ride.d > app.session.start + 5'), 45000);
   const worn = r => r.page.evaluate(async () => {
     const { lookFor } = await import('/js/view/rider3d.js'), { hexOf, looksOf } = await import('/js/engine/kit.js'), { net } = await import('/js/net.js');
     const x = net.room.riders.find(q => q.name === 'Lotte'), l = lookFor({ who: x.name, color: hexOf(x.color), ...looksOf(x) });

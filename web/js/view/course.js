@@ -5,7 +5,7 @@
 // the route's name, where it fits. A scale bar says how far is how wide; between groups apart, how many
 // seconds. Beside the slope, the road's surface where it is no plain road.
 import { gap } from '../engine/race.js';
-import { ahead, outlook, place, setts, surfaceAt } from '../engine/route.js';
+import { ahead, outlook, place, setts, startOf, surfaceAt } from '../engine/route.js';
 import { T, fmt, h, icon, inkOn } from '../ui.js';
 
 // The one that follows the road: metres behind me, ahead, and a height every
@@ -83,8 +83,8 @@ export class Course {
     fill2(this.ele, icon('peak'), h('span', { class: 'sr' }, T(' hoogte ', ' height ')), `${fmt.num(Math.round(here))} m`);
     let what;
     if (this.zoom === 'all') {
-      const done = r.loop || !o.back ? r.total - o.toGo : r.total - o.x;
-      what = (r.loop ? T(`ronde ${o.lap} · `, `lap ${o.lap} · `) : '') + `${fmt.km(done, 1)} / ${fmt.km(r.total, 1)} km` + (o.back ? T(' terug', ' back') : '');
+      const long = r.loop ? r.total : r.total - startOf(r), done = Math.max(0, o.back ? r.total - o.x : long - o.toGo);
+      what = (r.loop ? T(`ronde ${o.lap} · `, `lap ${o.lap} · `) : '') + `${fmt.km(done, 1)} / ${fmt.km(long, 1)} km` + (o.back ? T(' terug', ' back') : '');
     } else if (o.top) what = T(`top over ${far(o.top.in)} · ${Math.round(o.top.gain)} m`, `top in ${far(o.top.in)} · ${Math.round(o.top.gain)} m`);
     else if (o.climb && o.climb.in < 3000) what = T(`klim over ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`,
       `climb in ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`);
@@ -113,9 +113,10 @@ export class Course {
     const r = this.route;
     const z = this.zoom === 'all' ? null : NEAR;
     const wide = z ? z.back + z.len : r.total;
-    // Where on the canvas: on the road around me, a third of it behind me (from
-    // the start while I am not so far yet), or on the route as a whole.
-    const from = z ? Math.max(Math.min(0, d), d - z.back) : 0;
+    // Where on the canvas: on the road around me, a third of it behind me (of a
+    // road that is no loop from its first metre while I am not so far yet), or
+    // on the route as a whole, on a loop before the line at its beginning.
+    const from = z ? Math.max(r.loop ? -Infinity : 0, d - z.back) : 0;
     const xOf = z ? dd => ((dd - from) / wide) * w : dd => (place(r, Math.max(0, dd)).x / r.total) * w;
     // The ink, paper and leader's yellow of the look (app.css).
     if (!this.ink) {

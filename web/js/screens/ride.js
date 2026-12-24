@@ -1002,7 +1002,7 @@ export function rideScreen(app) {
             : T('De trainer volgt de route: je voelt de helling en trapt je doel zelf.',
               'The trainer follows the route: you feel the slope and ride your target yourself.'));
         // The time to beat, at the start: to this finish, or of a lap.
-        const fin = s.finish && s.book[`${s.road}:fin:${s.finish}`];
+        const fin = s.finish && s.book[`${s.road}:fin:${s.long}`];
         const lapRec = !s.workout && s.route?.lat && s.book[s.road];
         const best = fin ? T(`Jouw record tot deze finish: ${fmt.time(fin.secs)}. Succes!`, `Your record to this finish: ${fmt.time(fin.secs)}. Good luck!`)
           : lapRec && T(`Jouw beste ${s.route.loop ? 'ronde' : 'tijd'} hier: ${fmt.time(lapRec.secs)}. Succes!`,
@@ -1042,7 +1042,7 @@ export function rideScreen(app) {
     // Positions move on 20 times a second; drawn more often, each is carried
     // on at its speed for the time since, so nothing stutters.
     const since = Math.max(0, Math.min(0.12, (performance.now() - s.last) / 1000));
-    const d = s.watching ? follow(since, dt) : (s.ride.d ?? 8) + (s.ride.d == null ? 0 : s.ride.speed * since);
+    const d = s.watching ? follow(since, dt) : (s.ride.d ?? s.start) + (s.ride.d == null ? 0 : s.ride.speed * since);
     // Over a photo only the riders are drawn: the 3D world waits under it
     // (.photos hides it) for where there is none. A long route's is built a
     // piece at a time, where I ride (world3d.js's go).
@@ -1118,7 +1118,7 @@ export function rideScreen(app) {
   // Who watches: just behind the middle of the group, gliding along with it.
   const follow = (since, dt) => {
     const at = s.others.map(o => o.d + (o.speed || 0) * since).sort((a, b) => a - b);
-    if (!at.length) return look ?? 8;
+    if (!at.length) return look ?? s.start;
     const to = at[Math.floor((at.length - 1) / 2)] - 6;
     look = look === null || Math.abs(to - look) > 200 ? to : look + (to - look) * Math.min(1, dt * 2);
     return look;

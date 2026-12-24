@@ -108,7 +108,7 @@ export class World {
   // What makes a sound beside the road where the ride is at d (Land.near), looked up again every 20 m.
   beside(d) {
     if (!this.land || !this.route?.lat) return [];
-    const at = Math.round(place(this.route, Math.max(0, d)).x / 20) * 20;
+    const at = Math.round(place(this.route, d).x / 20) * 20;
     if (at !== this.heard?.at || this.heard.land !== this.land) this.heard = { at, land: this.land, near: this.land.near(at, this.graze) };
     return this.heard.near;
   }
@@ -189,7 +189,7 @@ export class World {
     const riders = [];
     for (const r of s.riders) {
       // Where it rides, also round the turn at the end of a road; the open road has no end.
-      const { place } = this.land, off = this.#off(r.d, r.side), by = more => (place.ride ? place.ride(Math.max(0, r.d + more), off) : { ...place(r.d), x: place(r.d).x + off });
+      const { place } = this.land, off = this.#off(r.d, r.side), by = more => (place.ride ? place.ride(r.d + more, off) : { ...place(r.d), x: place(r.d).x + off });
       const p = by(0), { x, y } = p, q = view.project(x, y, p.z);
       const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * dt;
       this.pedal.set(r.id, turned);
@@ -366,11 +366,7 @@ export class World {
   // d on the route itself, as ridden there and back or round and round; the
   // open road just goes on.
   #along(d) {
-    const T = this.land.total;
-    if (this.land.endless) return Math.max(0, d);
-    if (d < 0) return this.route.loop ? d + T : 0;
-    const x = d % T;
-    return this.route.loop || Math.floor(d / T) % 2 === 0 ? x : T - x;
+    return this.land.endless ? d : place(this.route, d).x;
   }
 
   // Far off in flat land a church here and there, and in the Low Countries a mill.
@@ -593,7 +589,7 @@ export class World {
     for (const l of s.lines || []) for (const m of passes(s.route, l.at, s.d - 12, s.d + 190)) {
       const { half: hw } = land.own(this.#along(m));
       for (const [o0, o1, f0, f1, colour] of pattern(l, hw)) {
-        const [a, b] = [f0, f1].map(f => land.place(Math.max(0, m + f))), at = (p, o) => [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, p.z + 0.08];
+        const [a, b] = [f0, f1].map(f => land.place(m + f)), at = (p, o) => [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o, p.z + 0.08];
         levels[Math.min(levels.length - 1, near((a.x + b.x) / 2, (a.y + b.y) / 2, hw))].over.push([C(colour, '', wet),
           [...at(a, o0), ...at(b, o0), ...at(b, o1), ...at(a, o1)]]);
       }

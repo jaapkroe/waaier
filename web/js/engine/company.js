@@ -7,7 +7,7 @@
 // In a race they answer an attack and sprint for the line, as long as their
 // legs have it.
 import { BIKE_KG, BIKE_LEN, CRR, HOLD, STILL, drag, powerAt, shelter } from './physics.js';
-import { FELT } from './race.js';
+import { FELT, grid } from './race.js';
 import { Ride } from './ride.js';
 
 export const MOOD = 0.025;
@@ -95,8 +95,8 @@ export class Company {
   // names: one bot each; ftp, kg and even: as my rider, so that at my effort
   // they go as fast as I do. wkg: a fixed level instead, of my weight. line:
   // the finish of a race, in metres; 0: no race. random: for a test that
-  // wants the same ride twice.
-  constructor(names, { ftp = 240, kg = 75, even = true, wkg = 0, line = 0, random = Math.random } = {}) {
+  // wants the same ride twice. start: where the line is (route.js's startOf).
+  constructor(names, { ftp = 240, kg = 75, even = true, wkg = 0, line = 0, start = 0, random = Math.random } = {}) {
     this.random = random;
     this.wkg = wkg;
     this.line = line;
@@ -104,7 +104,7 @@ export class Company {
     // each has over it now, of all it has (1).
     this.able = wkg > 0 ? (wkg * kg) / ftp : 1;
     this.bots = names.map((name, i) => ({
-      id: 'bot' + i, name, ride: new Ride({ ftp, kg, even, d: 10 + i * 2.3 }),
+      id: 'bot' + i, name, ride: new Ride({ ftp, kg, even, d: grid(start, i) }),
       mood: 0, aim: 0, moodAt: i * 7, spin: 0, cadence: 88, going: null, watts: 0,
       punch: line ? 1 + (random() * 2 - 1) * PUNCH : 1, legs: 1, spent: false,
     }));
@@ -172,7 +172,7 @@ export class Company {
   #watts(b, aim, others, { grade, crr, air = STILL }, lee = null) {
     const r = b.ride;
     const strong = x => r.watts(r.ftp * this.able * x);
-    const left = this.line - r.d;
+    const left = this.line && this.line - r.d; // 0: no race
     if (left > 0 && left < r.v * SPRINT * b.punch && b.legs > 0) return Math.max(aim, strong(1 + KICK * b.punch));
     const room = o => o.d - BIKE_LEN - r.d;
     const ahead = (lee ? lee.before(b.id).map(id => others.find(o => o.id === id)) : others.filter(o => o.d > r.d).sort((x, y) => x.d - y.d)).filter(o => o?.v > 0.3);

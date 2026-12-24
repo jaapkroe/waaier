@@ -145,13 +145,13 @@ export class Held {
   #of(m) { const f = this.pieces.findIndex(p => m < p.to); return f < 0 ? this.pieces.length - 1 : f; }
 
   at(d) {
-    const { pieces, route, first } = this, N = pieces.length, way = place(route, Math.max(0, d)).back ? -1 : 1, wrap = k => (route.loop ? (k + N) % N : k);
+    const { pieces, route, first } = this, N = pieces.length, way = place(route, d).back ? -1 : 1, wrap = k => (route.loop ? (k + N) % N : k);
     const of = (e, firstly = true) => {
-      const x = place(route, Math.max(0, e)).x, k = Math.min(route.n - 1, Math.round(x / route.step));
+      const x = place(route, e).x, k = Math.min(route.n - 1, Math.round(x / route.step));
       return this.#of(firstly && first && first[k] !== k ? first[k] * route.step : x);
     };
     const at = of(d), own = of(d, false), all = [at, own, of(d + AHEAD), of(d - AHEAD), wrap(at + way), wrap(at - way),
-      ...this.by[Math.round(place(route, Math.max(0, d)).x / EVERY)]];
+      ...this.by[Math.round(place(route, d).x / EVERY)]];
     return { at, own, want: [...new Set(all)].filter(k => k >= 0 && k < N).slice(0, MOST) };
   }
 

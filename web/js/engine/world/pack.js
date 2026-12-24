@@ -1,6 +1,6 @@
 // The built world as the page and the GPU have it (scenery.js).
 import { FIT, FITS } from '../fittings.js';
-import { freeBack, leewayOf } from './camera.js';
+import { leewayOf } from './camera.js';
 import { TREES } from './kinds.js';
 import { PLANTS } from './land.js';
 import { KINDS } from './levels.js';
@@ -89,8 +89,6 @@ export function packWorld(W) {
     lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '', uses: usesOf(W),
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge
     lane: riding * Math.max(0, mid(road.filter(p => p.k)) / 2 - 1.9), leeway: leewayOf(W.place, road.map(p => p.q.w / 2)),
-    // m behind the road's start that the camera has, or null: as far as it goes
-    free: freeBack(W),
     // How the road falls to its sides at each sample, left and right (riseAt).
     falls: Float32Array.from(road.flatMap(p => p.fall)),
     stats: {

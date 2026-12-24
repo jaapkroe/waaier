@@ -2,7 +2,7 @@
 // times over stretches of the road (a lap, a climb, the sprint), records,
 // and what riding earns. docs/physics.md, "Racing".
 import { saving } from './physics.js';
-import { climbs } from './route.js';
+import { at, climbs, startOf } from './route.js';
 
 // In a wheel: more than a tenth less air drag from the wheel ahead. Less is
 // riding in the wind, on the screen too: the share out of the wind is said
@@ -88,13 +88,27 @@ export function wheels(riders, lee = null) {
 // Leading: someone in my wheel, and I in nobody's. w: wheels().
 export const leads = (id, w) => !w.get(id) && [...w.values()].includes(id);
 
-// Where a ride ends, in metres from the start: after laps of the route
-// ({laps}; a road that is no loop has its end as the first, back at the
-// start as the second) or kilometres ({km}). 0: it does not end.
-export function finishLine(finish, route) {
+// Where rider i of a ride stands at the start, m as ridden: rows of two behind
+// the line (start: route.js's startOf), the first i in the front one.
+export const grid = (start, i) => start - 5 - 2.5 * Math.floor(i / 2);
+
+// How long a race is, in metres from the line: laps of the route ({laps}; a
+// road that is no loop has its end as the first, back at the line as the
+// second) or kilometres ({km}). 0: it does not end.
+export function raceLength(finish, route) {
   if (finish?.km > 0) return Math.min(500, finish.km) * 1000;
-  if (finish?.laps > 0 && route?.lat) return Math.min(50, Math.round(finish.laps)) * route.total;
-  return 0;
+  const n = route?.lat && finish?.laps > 0 ? Math.min(50, Math.round(finish.laps)) : 0;
+  return n && n * route.total - (route.loop ? 0 : startOf(route) * (n % 2 ? 1 : 2));
+}
+// Where it ends, in metres as ridden (route.js's place).
+export const finishLine = (finish, route) => { const m = raceLength(finish, route); return m && startOf(route) + m; };
+
+// How many rounds are ridden at d: past the line of a loop again; of any
+// other road at its end, at the line again, and so on.
+export function rounds(route, d) {
+  if (!route?.lat) return 0;
+  const { total, loop } = route, start = startOf(route);
+  return Math.max(0, loop ? Math.floor((d - start) / total) : Math.floor((d + total) / (2 * total)) + Math.floor((d + start) / (2 * total)));
 }
 
 // The ends to choose from: none, laps of a loop, the end of a road (or there
@@ -102,40 +116,43 @@ export function finishLine(finish, route) {
 export function finishes(route) {
   if (!route?.lat) return [null, ...[5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100].map(km => ({ km }))];
   if (route.loop) return [null, ...[1, 2, 3, 4, 5, 6, 8, 10].map(laps => ({ laps }))];
-  return [null, ...[5, 10, 20, 40].filter(km => km * 1000 < route.total - 500).map(km => ({ km })), { laps: 1 }, { laps: 2 }];
+  return [null, ...[5, 10, 20, 40].filter(km => km * 1000 < route.total - startOf(route) - 500).map(km => ({ km })), { laps: 1 }, { laps: 2 }];
 }
 
-// The stretches of a route that are timed, in metres from its start as it
-// is ridden: each climb of 20 m or more (k1, k2, …; of more than CLIMBS the
-// highest ones, as the server keeps 16 times of a rider) and, where the last
-// 500 m to the line or to the end of the road rise less than 15 m, the
-// sprint (s). [{id, kind, from, to, gain, grade}]
+// The stretches of a route that are timed, in metres along it as it is
+// ridden: each climb of 20 m or more (k1, k2, …; of more than CLIMBS the
+// highest ones, as the server keeps 16 times of a rider), of one before the
+// line the part after it; and, where the last 500 m to the line or to the end
+// of the road rise less than 15 m, the sprint (s): on a lap whose line is not
+// at 0 m that runs on into the next. [{id, kind, from, to, gain, grade}]
 const CLIMBS = 10;
 export function segments(route) {
   if (!route?.lat) return [];
-  const s = route.step;
-  const all = route.flat ? [] : climbs(route.ele, s).filter(c => c.gain >= 20)
-    .map((c, i) => ({ id: 'k' + (i + 1), kind: 'kom', from: c.from * s, to: c.to * s, gain: Math.round(c.gain), grade: c.grade }));
+  const s = route.step, start = startOf(route), high = d => at(route, d).ele;
+  const cut = c => {
+    const from = Math.max(start, c.from * s), to = c.to * s, gain = from > c.from * s ? high(to) - high(from) : c.gain;
+    return { from, to, gain, grade: gain / (to - from) };
+  };
+  const all = route.flat ? [] : climbs(route.ele, s).filter(c => c.to * s > start).map(cut).filter(c => c.gain >= 20)
+    .map((c, i) => ({ id: 'k' + (i + 1), kind: 'kom', ...c, gain: Math.round(c.gain) }));
   const most = new Set([...all].sort((a, b) => b.gain - a.gain).slice(0, CLIMBS)), out = all.filter(c => most.has(c));
-  const back = Math.round(500 / s);
-  const rise = route.ele[route.n - 1] - route.ele[Math.max(0, route.n - 1 - back)];
-  if (route.total >= 2000 && rise < 15) out.push({ id: 's', kind: 'sprint', from: route.total - back * s, to: route.total, gain: 0, grade: 0 });
+  const to = route.total + (route.loop ? start : 0), from = to - s * Math.round(500 / s);
+  if (route.total >= 2000 && high(to) - high(from) < 15) out.push({ id: 's', kind: 'sprint', from, to, gain: 0, grade: 0 });
   return out;
 }
 
 // Times over stretches, as one rides. Each is timed from where it begins
 // to where it ends in the same lap, ridden forward (a road that is no loop
-// is ridden back from its end: not that way); each lap too ('lap'), and
-// the finish ('fin') once. start: {d, t} where and when the timing begins;
-// on the line at the gun (t under a second), what begins there is timed.
+// is ridden back from its end: not that way); each lap too ('lap', from
+// the line), and the finish ('fin') once. from: where the timing begins.
 export class Splits {
-  constructor(route, { finish = 0, start = { d: 0, t: 0 }, segs = segments(route) } = {}) {
+  constructor(route, { finish = 0, from = 0, segs = segments(route) } = {}) {
     this.route = route?.lat ? route : null;
     this.finish = finish;
-    this.done = start.d >= finish && finish > 0;
-    this.all = this.route ? [{ id: 'lap', kind: 'lap', from: 0, to: route.total }, ...segs] : [];
+    this.done = from >= finish && finish > 0;
+    const start = startOf(route);
+    this.all = this.route ? [{ id: 'lap', kind: 'lap', from: start, to: route.total + (route.loop ? start : 0) }, ...segs] : [];
     this.open = new Map(); // id: {base, t}
-    if (start.t < 1) for (const x of this.all) if (x.from <= start.d && start.d < x.from + 50) this.open.set(x.id, { base: 0, t: 0 });
   }
 
   // From d0 to d1 in the time t0 to t1, seconds since the start: what was
@@ -150,9 +167,10 @@ export class Splits {
     }
     const r = this.route;
     if (!r) return out;
-    // The laps ridden forward that d0 to d1 touches, by where each begins.
+    // The laps ridden forward that d0 to d1 touches, by where each begins:
+    // from the one before, whose line may lie past its end.
     const every = r.loop ? r.total : 2 * r.total;
-    for (let k = Math.floor(d0 / every); k * every <= d1; k++) {
+    for (let k = Math.max(0, Math.floor(d0 / every) - 1); k * every <= d1; k++) {
       const base = k * every;
       for (const x of this.all) {
         const [a, b] = [base + x.from, base + x.to];
@@ -209,8 +227,8 @@ export function update(race, riders) {
 export const ranking = (riders, id) => riders.filter(r => r.times?.[id] > 0).map(r => ({ ...r, secs: r.times[id] })).sort((a, b) => a.secs - b.secs);
 
 // Which road a record is of: one of ours by its id, one's own GPX by its
-// name and length, or the open road.
-export const roadKey = (id, route) => (!route?.lat ? 'open' : id && id !== 'gpx' ? id : `gpx:${route.name}:${Math.round(route.total)}`);
+// name and length (of a road that is no loop from the line on, as it is timed), or the open road.
+export const roadKey = (id, route) => (!route?.lat ? 'open' : id && id !== 'gpx' ? id : `gpx:${route.name}:${Math.round(raceLength({ laps: 1 }, route))}`);
 
 // A record book, {key: {secs, at}}: puts a time in it, when it is the best.
 // was: the best before it, 0 when there was none; pr: it beat that.

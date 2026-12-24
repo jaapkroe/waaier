@@ -7,9 +7,9 @@ import { OnTarget, sumOf } from './engine/group.js';
 import { COLOURS, hues, looksOf, outfit, seeded } from './engine/kit.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, blown, crrOf } from './engine/physics.js';
-import { Splits, Trail, field, finishLine, record, result, roadKey, segments } from './engine/race.js';
+import { Splits, Trail, field, finishLine, grid, raceLength, record, result, roadKey, rounds, segments } from './engine/race.js';
 import { Ride } from './engine/ride.js';
-import { heading, place, spot, surfaceAt, widthAt } from './engine/route.js';
+import { heading, place, spot, startOf, surfaceAt, widthAt } from './engine/route.js';
 import { Lee, airAt, windOf } from './engine/wind.js';
 import { next, ridden } from './engine/schedule.js';
 import { Countdown, coming, crossed, stepCue } from './engine/sounds.js';
@@ -97,6 +97,7 @@ export class Session {
     this.like = { avg: null, secs: 0 }; // "like you" (company.js): my effort over the last minute in the wind
     // A race: a line to cross, and times over the stretches of the road, mine
     // and the company's; not in a workout. And the record book on this device.
+    this.start = startOf(route); // the line one starts behind; ridden past it, one is in the ride
     this.finish = this.workout ? 0 : finishLine(plan.finish, route);
     this.segs = this.workout ? [] : segments(route);
     this.road = roadKey(plan.route, route);
@@ -153,6 +154,8 @@ export class Session {
 
   title() { return this.workout ? this.workout.name : this.foreign ? T('Groepsrit', 'Group ride') : this.route?.name || T('Vrije rit', 'Free ride'); }
   get room() { return this.solo ? this.local : net.room; }
+  // How long the race is, from the line to its finish; 0 without one.
+  get long() { return this.finish && raceLength(this.plan.finish, this.route); }
   // Each rider's colour on the dots, the tiles and the lists, by their id.
   get hues() { return hues((this.room || this.seenRoom).riders); }
   get clock() { return (this.solo ? this.local : net.room).clock; }
@@ -220,40 +223,50 @@ export class Session {
   #addBots(n) {
     if (!n) return;
     const names = pickRiders(n, { mine: me.name || '' });
-    this.company = new Company(names, { ftp: myFtp(), kg: me.kg, even: this.ride.even, wkg: this.workout ? 0 : this.plan.pace || 0, line: this.finish });
+    this.company = new Company(names, { ftp: myFtp(), kg: me.kg, even: this.ride.even, wkg: this.workout ? 0 : this.plan.pace || 0, line: this.finish, start: this.start });
     // Each a jersey of its own colour, none mine, and a kit that goes with it, by its name.
     const colors = COLOURS.map((_, k) => k).filter(k => k !== me.color);
     names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, ...RIDERS[name], color: colors[i], kit: outfit(colors[i], seeded(name)), ftp: myFtp(),
       maxhr: 185, on: true, bot: true }));
   }
 
-  // The others as my rider sees them.
+  // The others as my rider sees them; before the start, and until a phone
+  // has said where its rider is, each stands where they start.
   #seen(dt) {
-    if (!this.solo) return others(dt).map(o => ({ ...o, ftp: this.room.riders.find(r => r.id === o.id)?.ftp }));
-    return this.company?.seen() || [];
+    if (this.solo) return this.company?.seen() || [];
+    const at = this.wait > 0 ? [] : others(dt).map(o => ({ ...o, ftp: this.room.riders.find(r => r.id === o.id)?.ftp }));
+    return this.since > 3 ? at : [...at, ...this.#rows().filter(o => o.on && o.id !== this.you && !at.some(x => x.id === o.id))];
   }
 
-  // Where I start: in line with the others, or, when they already ride, at
-  // the back of the group. False until we know where they are.
+  // Who rides, each where they start (race.js's grid): in the order of the
+  // room, the same on every phone; the company before me.
+  #rows() {
+    return this.room.riders.filter(r => !r.bot && !r.watch)
+      .map(({ id, on, ftp }, i) => ({ id, on, ftp, d: grid(this.start, i + (this.company?.bots.length || 0)), v: 0, speed: 0, power: 0, cadence: 0, hr: 0 }));
+  }
+
+  // Where I start: behind the line with the others, or, when they already
+  // ride, at the back of the group. False until we know where they are.
   #place() {
-    if (this.ride.d != null) return true;
+    if (this.splits !== undefined) return true;
     if (!this.solo && this.room.riders.filter(r => !r.watch).length > 1 && !this.others.length && this.wait === 0 && this.now() - this.begins > 1500) {
       this.looked = (this.looked || 0) + 1;
       if (this.looked < 30) return false;
     }
-    const riding = this.others.filter(o => o.d > 60);
-    const line = this.room.riders.filter(r => !r.bot && !r.watch);
-    const i = Math.max(0, line.findIndex(r => r.id === this.you));
-    this.ride.d = this.company ? 7.7 : riding.length ? Math.max(this.from, Math.min(...riding.map(o => o.d)) - 3) : this.from || 8 + (line.length - 1 - i) * 2.3;
+    const riding = this.company ? [] : this.others.filter(o => o.d > this.start + 50);
+    this.ride.d = riding.length ? Math.max(this.from, Math.min(...riding.map(o => o.d)) - 3) : this.#stand();
     this.ride.v = this.fromV; // back after a reload: on as fast as before it, not from a standstill
     this.#clocks();
     return true;
   }
 
+  // Where I stand before that: where I was before a reload, or in my row.
+  #stand() { return this.from || (this.#rows().find(o => o.id === this.you)?.d ?? grid(this.start, 0)); }
+
   // The times over the road, mine and the company's, from where each is now;
   // to the finish only when none of the way there was jumped.
   #clocks() {
-    const timer = d => (this.workout ? null : new Splits(this.route, { finish: this.jumped ? 0 : this.finish, segs: this.segs, start: { d, t: this.since } }));
+    const timer = from => (this.workout ? null : new Splits(this.route, { finish: this.jumped ? 0 : this.finish, segs: this.segs, from }));
     this.splits = timer(this.ride.d);
     this.botSplits = this.company?.bots.map(b => timer(b.ride.d));
   }
@@ -265,10 +278,10 @@ export class Session {
   jump(x) {
     const r = this.ride, total = this.route?.total;
     if (!this.solo || r.d == null || !total) return;
-    const { laps, back } = place(this.route, Math.max(0, r.d));
+    const { laps, back } = place(this.route, Math.max(0, r.d)); // before the line: on the first lap
     const by = laps * total + (back ? total - x : x) - r.d;
     r.d += by;
-    for (const b of this.company?.bots || []) b.ride.d = Math.max(0, b.ride.d + by);
+    for (const b of this.company?.bots || []) b.ride.d += by;
     this.trails.clear();
     this.jumped = true;
     if (!this.times.fin) this.finish = 0;
@@ -296,7 +309,7 @@ export class Session {
       return;
     }
     const book = store.get('records') || {};
-    const key = id === 'lap' ? this.road : id === 'fin' ? `${this.road}:fin:${this.finish}` : `${this.road}:${id}`;
+    const key = id === 'lap' ? this.road : id === 'fin' ? `${this.road}:fin:${this.long}` : `${this.road}:${id}`;
     this.booked[key] ??= book[key] || 0;
     const was = record(book, key, secs);
     store.set('records', book);
@@ -331,9 +344,9 @@ export class Session {
     const r = this.ride;
     const room = this.room || this.seenRoom;
     const all = [...room.riders.filter(x => !x.watch), ...(room.done || [])];
-    const on = [...(this.watching ? [] : [{ id: this.you, d: r.d ?? 0, speed: r.speed, me: true }]), ...this.others.filter(o => o.v > 0.5 || o.d > 30)];
+    const on = [...(this.watching ? [] : [{ id: this.you, d: r.d ?? 0, speed: r.speed, me: true }]), ...this.others.filter(o => o.v > 0.5 || o.d > this.start)];
     const far = id => got(id) || this.left?.get(id);
-    const gone = all.filter(x => !on.some(o => o.id === x.id) && (x.times?.fin > 0 || far(x.id) > 30))
+    const gone = all.filter(x => !on.some(o => o.id === x.id) && (x.times?.fin > 0 || far(x.id) > this.start))
       .map(x => ({ id: x.id, d: x.times?.fin > 0 ? this.finish : far(x.id), speed: 0, gone: true }));
     return [...on, ...gone].map(o => {
       const x = all.find(y => y.id === o.id);
@@ -352,7 +365,7 @@ export class Session {
     const riders = this.racers.map(({ id, name, color, est, times, d, me: mine }) => ({ id, name, color, est, times, d: Math.round(d || 0), ...(mine ? { me: true } : {}) }))
       .sort((a, b) => at(a) - at(b));
     const res = result(riders);
-    return { line: this.finish, even: !!this.plan.even, ride: this.rideNo, segs: this.segs, riders, place: res.find(x => x.me)?.place || 0, of: riders.length };
+    return { line: this.long, even: !!this.plan.even, ride: this.rideNo, segs: this.segs, riders, place: res.find(x => x.me)?.place || 0, of: riders.length };
   }
 
   tick() {
@@ -366,8 +379,8 @@ export class Session {
     const [w, c, at] = [this.workout, this.clock, this.elapsed];
     this.countdown.look(t / 1000, coming({ wait: this.wait, race: this.finish > 0, workout: w, t: at, run: c.run, reps: this.reps }),
       w && this.wait === 0 ? W.at(w, at).i : undefined, i => stepCue(w, i, this.reps));
-    if (this.wait > 0) return;
     this.others = this.#seen(dt);
+    if (this.wait > 0) { if (!this.watching) this.ride.d = this.#stand(); this.#beside(gone); return; }
     if (this.watching) { this.#beside(gone); this.#trail(this.others); return; }
     if (!this.#place()) return;
     const s = sensors.now();
@@ -398,8 +411,8 @@ export class Session {
     this.#trail([{ id: this.you, d: this.ride.d }, ...this.others]);
     for (const e of this.splits?.step(d0, this.ride.d, t0, t1) || []) this.#timed(e);
     for (const m of crossed(this.route, this.marks, d0, this.ride.d)) this.news.push({ id: m.id, mark: m });
-    const rounds = d => (this.route?.lat ? Math.floor(d / this.route.total) : 0);
-    if (rounds(this.ride.d) > rounds(d0)) this.news.push({ id: 'round', n: rounds(this.ride.d) });
+    const n = rounds(this.route, this.ride.d);
+    if (n > rounds(this.route, d0)) this.news.push({ id: 'round', n });
     this.company?.bots.forEach((b, i) => { for (const e of this.botSplits[i]?.step(bots[i], b.ride.d, t0, t1) || []) this.#botTimed(b.id, e); });
     // Where I am and what I do, my target too, for the coach; not who watches.
     if (!this.solo && t - (this.told || 0) > 240 && !this.room.riders.find(r => r.id === this.you)?.watch) {
@@ -415,7 +428,7 @@ export class Session {
   #beside(dt) {
     const all = [...(this.watching ? [] : [{ id: this.you, d: this.ride.d, v: this.ride.v, me: true }]), ...this.others];
     for (let left = Math.min(2, dt); left > 1e-6; left -= 0.1) {
-      if (this.watching) this.lee?.step(Math.min(0.1, left), all, d => this.roadAt(d));
+      if (this.watching || this.wait > 0) this.lee?.step(Math.min(0.1, left), all, d => this.roadAt(d));
       this.bunch.step(Math.min(0.1, left), all, this.across, this.lee);
     }
   }

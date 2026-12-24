@@ -128,8 +128,9 @@ test('the lines across the road: each passed once a lap', () => {
   for (const route of Object.values(roads)) {
     const m = marks(route, 'BE'), laps = route.loop ? 2 : 1, end = route.loop ? 2 * route.total : 2 * route.total - 1;
     const walk = step => { const out = []; for (let d = 0; d < end; d += step) out.push(...crossed(route, m, d, Math.min(end, d + step))); return out.map(x => `${x.id} ${x.end} ${Math.round(x.at)}`); };
-    // A stretch from the start itself begins a lap later: at the start all else is said.
-    assert.equal(walk(7.3).length, 2 * laps * m.length - (!route.loop && m.some(x => x.from === 0) ? 1 : 0), route.name);
+    // A stretch from the first metre itself begins a lap later; the sprint of a lap whose line lies past that ends in the next.
+    assert.equal(walk(7.3).length, 2 * laps * m.length - (!route.loop && m.some(x => x.from === 0) ? 1 : 0) - m.filter(x => x.to > route.total + 1).length, route.name);
+    assert.deepEqual(crossed(route, m, -25, -1), [], 'nothing before the line of a first lap');
     assert.deepEqual(walk(900), walk(7.3), `${route.name}: in jumps`);
     assert.equal(crossed(route, m, 500, 500).length, 0, 'none standing still');
   }

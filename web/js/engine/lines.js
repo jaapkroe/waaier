@@ -3,7 +3,7 @@
 // "The road's surface"). Both pictures paint them alike: world.js and
 // scenery.js.
 import { segments } from './race.js';
-import { place, setts } from './route.js';
+import { place, setts, startOf } from './route.js';
 
 const COBBLES = 150; // m: a shorter stretch of them, as a paved hairpin, gets no lines
 const WHITE = '#f2f2ee';
@@ -22,14 +22,14 @@ export function marks(route, land) {
 // Where they lie, m along the route (as route.js's place), and which:
 // [{at, kind, end}]. The finish is where the ride ends (finish, m as
 // ridden, 0: it does not; race: there is one, so this is a race), else the
-// end of the route; of a loop that is the start, then the one line is the
-// finish. Of two on one spot the first here is painted. land: the route's country. Without a route on the map,
+// end of the route; of a loop that is the start (startOf), then the one line
+// is the finish. Of two on one spot the first here is painted. land: the route's country. Without a route on the map,
 // m as ridden.
 export function lines(route, finish = 0, land) {
   if (!route?.lat) return [{ at: 0, kind: 'line', end: false }, ...(finish > 0 ? [{ at: finish, kind: 'line', end: true }] : [])];
-  const { loop, total } = route;
-  const all = [{ at: finish > 0 ? place(route, finish).x : total, kind: 'line', end: true, race: finish > 0 }, { at: 0, kind: 'line', end: false }];
-  for (const { kind, from, to } of marks(route, land)) all.push({ at: from, kind, end: false }, { at: to, kind, end: true });
+  const { loop, total } = route, start = startOf(route);
+  const all = [{ at: finish > 0 ? place(route, finish).x : loop ? start : total, kind: 'line', end: true, race: finish > 0 }, { at: start, kind: 'line', end: false }];
+  for (const { kind, from, to } of marks(route, land)) all.push({ at: from, kind, end: false }, { at: place(route, to).x, kind, end: true });
   const out = [];
   for (const l of all) {
     const at = loop && total - l.at < 0.01 ? 0 : l.at; // a loop's end is its start
@@ -55,11 +55,11 @@ export function pattern({ kind, end }, hw) {
 }
 
 // Where a line at `at` on the route is passed between a and b, m as ridden:
-// each lap of a loop; of another road there and back.
+// each lap of a loop, the end of one before its start too; of another road there and back.
 export function passes(route, at, a, b) {
   if (!route?.lat) return at >= a && at <= b ? [at] : [];
   const every = route.loop ? route.total : 2 * route.total, out = new Set();
-  for (let k = Math.max(0, Math.floor(a / every)); k * every <= b; k++) {
+  for (let k = Math.max(route.loop ? -Infinity : 0, Math.floor(a / every)); k * every <= b; k++) {
     for (const x of route.loop ? [at] : [at, every - at]) if (k * every + x >= a && k * every + x <= b) out.add(k * every + x);
   }
   return [...out];

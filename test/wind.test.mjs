@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { Bunch } from '../web/js/engine/bunch.js';
 import { Company } from '../web/js/engine/company.js';
 import { BIKE_LEN, STILL, blown, drag, powerAt, saving, speedAt, step } from '../web/js/engine/physics.js';
-import { FELT, wheels } from '../web/js/engine/race.js';
+import { FELT, grid, wheels } from '../web/js/engine/race.js';
 import { Ride } from '../web/js/engine/ride.js';
 import { Lee, airAt, fit, speedOf, windOf } from '../web/js/engine/wind.js';
 
@@ -77,7 +77,7 @@ test('in a side wind the lee is aside of the wheel: an echelon, as many as the r
 // Ten: nine of the company on 2.9 W/kg, and I on as many watts, for secs s;
 // each(t) after every step.
 function ten({ air, width, secs, seed = 1, watts = 217, grade = 0, each }) {
-  const co = new Company('ABCDEFGHI'.split(''), { ftp: 240, kg: 75, even: false, wkg: 2.9, random: seeded(seed) }), me = new Ride({ ftp: 240, kg: 75, d: 7.7 }), lee = new Lee();
+  const co = new Company('ABCDEFGHI'.split(''), { ftp: 240, kg: 75, even: false, wkg: 2.9, random: seeded(seed) }), me = new Ride({ ftp: 240, kg: 75, d: grid(0, 9) }), lee = new Lee();
   const road = () => ({ grade, crr: 0.005, air, width }), all = [me, ...co.bots.map(b => b.ride)];
   for (let t = 0; t < secs; t += 0.1) {
     const seen = co.seen(), mine = { id: 'me', d: me.d, v: me.v, power: watts, wind: me.wind, ftp: 240 };

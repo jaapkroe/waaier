@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ALONG, AY, Bunch, MINE, MIN, VY, bending, leaning } from '../web/js/engine/bunch.js';
 import { Company, RIDERS, companyEffort, likeYou } from '../web/js/engine/company.js';
+import { grid } from '../web/js/engine/race.js';
 import { BIKE_LEN } from '../web/js/engine/physics.js';
 import { Ride } from '../web/js/engine/ride.js';
 
@@ -134,7 +135,7 @@ test('four side by side make room for who comes past clearly faster: none in ano
 
 test('the company of nine on the road, a minute and a half: nobody through another for long, nobody jumps', () => {
   for (const [seed, wkg, grade] of [[7, 0, 0], [8, 2.6, 0], [9, 0, 0.07]]) {
-    const ftp = 265, noise = seeded(seed + 101), me = new Ride({ ftp, kg: 72, d: 7.7 }), co = new Company(Object.keys(RIDERS).slice(0, 9), { ftp, kg: 72, even: false, wkg, random: seeded(seed) });
+    const ftp = 265, noise = seeded(seed + 101), me = new Ride({ ftp, kg: 72, d: grid(0, 9) }), co = new Company(Object.keys(RIDERS).slice(0, 9), { ftp, kg: 72, even: false, wkg, random: seeded(seed) });
     const bunch = new Bunch(), dt = 0.05, was = new Map();
     let like = { avg: null, secs: 0 }, power = 0, through1 = 0, jump = 0, hid = 0, n = 0;
     for (let k = 0; k * dt < 90; k++) {

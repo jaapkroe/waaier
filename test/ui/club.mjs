@@ -465,7 +465,7 @@ try {
   await until('watching again', () => peek(sv.page, '(app) => app.session?.watching && app.session.elapsed > 0'));
   await demo(sv.page);
   await sv.page.getByRole('button', { name: 'Fiets mee' }).click();
-  await until('she rides along', () => peek(sv.page, '(app, net) => !net.room.riders.find(r => r.id === net.you)?.watch && !app.session.watching && app.session.ride.d > 0'));
+  await until('she rides along', () => peek(sv.page, '(app, net) => !net.room.riders.find(r => r.id === net.you)?.watch && !app.session.watching && app.session.ride.v > 0'));
   clearInterval(beat);
   ruud.close();
   await henk.ctx.close();
@@ -501,7 +501,7 @@ try {
   await until('both back by themselves', async () => await peek(nora.page, hosts) && await peek(emma.page, '(app, net) => net.online && net.room.riders.length === 2'), 25000);
   for (const r of [nora, emma]) await demo(r.page);
   await nora.page.getByRole('button', { name: /Start de rit/ }).click();
-  for (const r of [nora, emma]) await until(`${r.name} rides`, () => peek(r.page, '(app) => app.session?.ride.d > 10'), 25000);
+  for (const r of [nora, emma]) await until(`${r.name} rides`, () => peek(r.page, '(app) => app.session?.ride.d > app.session.start + 5'), 25000);
   await restart();
   for (const [r, says] of [[nora, /^De server is opnieuw gestart en kent deze rit niet meer\. Je rijdt alleen verder/], [emma, /^The server restarted and no longer knows this ride\. You ride on alone/]]) {
     await until(`${r.name} alone`, () => peek(r.page, '(app, net) => app.screen === "ride" && app.session?.solo && !net.room'), 25000);

@@ -25,11 +25,7 @@ export const FAR = 160000; // m: nothing farther is drawn, past the far view's c
 // opens as far as it has to, to WIDE.least, so that we stay in it, I
 // above all.
 export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back = BACK, half = null) {
-  // At the start: on a loop, on the end of the lap, if that runs on into
-  // the start; else (a road, a lap that ends back down its stem) on the
-  // line back from the road's first metre, before any house that stands
-  // on that (place.free m back). Just past the end of a road
-  // ridden back, those behind me ride on both sides of where the camera
+  // Just past the end of a road ridden back, those behind me ride on both sides of where the camera
   // would stand: then it stands below us all, as far beyond the furthest
   // from the end as WIDE.spare, on the way back, and looks back up at us
   // (the wide view; the usual one is near enough). Just past the end that
@@ -42,14 +38,10 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
   const turn = back <= BACK + 1 ? place.turn?.(d - back / 2, 25) ?? null : null, round = turn !== null;
   const wide = round ? eye + (place.keep * Math.max(EYE, place.keep * eye) - eye) * smooth(25, 10, Math.abs(turn - d + back / 2)) : 0;
   const on = round ? (x, off = eye) => place.ride(x, off) : place;
-  let c = turned ? place(end + Math.max(d - end, Math.abs(d - tailOf(back) - end)) + WIDE.spare) : d >= back ? on(d - back, wide) : null;
-  if (!c) {
-    const s = place(0), m = Math.min(back - d, place.free ?? Infinity), end = place.loop ? place(d - back + place.total) : null;
-    c = end && Math.abs(wrap(end.dir - s.dir)) < 1 ? end : { ...s, x: s.x - Math.sin(s.dir) * m, y: s.y - Math.cos(s.dir) * m };
-  }
+  const c = turned ? place(end + Math.max(d - end, Math.abs(d - tailOf(back) - end)) + WIDE.spare) : on(d - back, wide);
   const t = on(d + LOOK), me = on(d);
   const tail = tailOf(back), k = Math.min(1, tail / 10);
-  const last = k > 0 ? place(Math.max(0, d - tail)) : null;
+  const last = k > 0 ? place(d - tail) : null;
   // Who it frames: the last of us, me, and the one on my wheel ahead; and
   // the road between the last and me, every 8 m: round a hairpin who rides
   // in the bend lies outside the three.
@@ -127,12 +119,6 @@ export function wideBack(d, others) {
   const mine = end(d), next = back.find(x => x < mine);
   return Math.min(WIDE.max, d - (next !== undefined && d - next <= WIDE.reach ? end(next) : mine) + WIDE.spare);
 }
-// How far back from our road's first metre the camera has room, m: to 1.5 m before the first house on that line, or null.
-export function freeBack({ place, inHouse }) {
-  const { x, y, dir } = place(0);
-  for (let m = 1; m <= WIDE.max; m++) if (inHouse(x - Math.sin(dir) * m, y - Math.cos(dir) * m, 1.5)) return m - 1;
-  return null;
-}
 // How far behind me the last one in the wide view is, the camera back m.
 export const tailOf = back => Math.max(0, back - WIDE.spare);
 // How high the camera is, back m behind me: UP near, WIDE.rise of the extra further.
@@ -161,7 +147,7 @@ const TIGHT = 0.8; // m from the middle: as far as that in any bend
 
 // How far from the middle of the road one can ride at d (leeway: both build's).
 export const leewayAt = ({ leeway }, route, d) => {
-  const u = Math.min(leeway.length - 1.001, place(route, Math.max(0, d)).x / ROAD_STEP), n = Math.floor(u);
+  const u = Math.min(leeway.length - 1.001, place(route, d).x / ROAD_STEP), n = Math.floor(u);
   return leeway[n] + (leeway[n + 1] - leeway[n]) * (u - n);
 };
 // Where a rider is at d, m right of the middle of the road: side from the
@@ -175,7 +161,7 @@ export function pathAt(path, route, d, side) {
 export const riseOf = (fall, off) => -fall[off > 0 ? 1 : 0] * (Math.hypot(off, 0.3) - 0.3);
 // And at d of the route (falls: the build's, two to a sample).
 export const riseAt = ({ falls }, route, d, off) => {
-  const { x, back } = place(route, Math.max(0, d));
+  const { x, back } = place(route, d);
   if (back) off = -off;
   const u = Math.min(falls.length / 2 - 1.001, x / ROAD_STEP), n = Math.floor(u), k = 2 * n + (off > 0 ? 1 : 0);
   const f = falls[k] + (falls[k + 2] - falls[k]) * (u - n);

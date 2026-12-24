@@ -237,7 +237,6 @@ export class World3D {
     if (!this.place) {
       this.place = placer(this.route, m.lat0, m.lon0);
       this.place.keep = m.lane < 0 ? -1 : 1;
-      this.place.free = m.free ?? Infinity;
       this.place.rise = (d, off) => riseAt(this.path, this.route, d, off);
       Object.assign(this, { path: { lane: m.lane, leeway: m.leeway, falls: m.falls }, land: m.land, by: m.by });
     } else for (const of of ['leeway', 'falls']) {
@@ -450,7 +449,7 @@ export class World3D {
   #riders(view, w, s) {
     const { cam } = this, ground = this.parts.get(this.at).ground, out = [];
     for (const r of s.riders) {
-      const off = pathAt(this.path, this.route, r.d, r.side || 0), by = more => this.place.ride(Math.max(0, r.d + more), off), p = by(0), { x, y } = p;
+      const off = pathAt(this.path, this.route, r.d, r.side || 0), by = more => this.place.ride(r.d + more, off), p = by(0), { x, y } = p;
       const q = view.project(x, y, p.z + 0.04);
       const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
       this.pedal.set(r.id, turned);
@@ -512,7 +511,7 @@ export class World3D {
     light.write(this.time, !!this.made.maps.wide);
     for (const k of [...KINDS, 'deco', 'trees', ...TREES, ...PLANTS, 'riders', 'life', 'fittings']) this.frame[k] = 0;
     const f = new Frame(this, view, W, H, riders);
-    const rides = riders.map(({ at: [x, y], r, off }) => ({ x, y, d: place(this.route, Math.max(0, r.d)).x, off }));
+    const rides = riders.map(({ at: [x, y], r, off }) => ({ x, y, d: place(this.route, r.d).x, off }));
     this.actors.frame(cam, { clock: this.clock, time: this.time, riders: rides, detail: this.fewer ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,
       rains: light.L.rain > 0.3 });
     this.forest.frame(cam, Math.atan2(w, 2 * view.F), this.made.at.sheets);

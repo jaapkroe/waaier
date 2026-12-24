@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { BIKE_KG, BIKE_LEN, CRR, DRIVE, EVEN, ROLLING, cda, crrOf, powerAt, saving, shelter, speedAt, step } from '../web/js/engine/physics.js';
 import { Company, LIKE_SAVED, MOST, RIDERS, companyEffort, lastMinute, likeYou, pickRiders } from '../web/js/engine/company.js';
+import { grid } from '../web/js/engine/race.js';
 import { BAND, FULL, Ride, band, mostSpeed } from '../web/js/engine/ride.js';
 import * as W from '../web/js/engine/workout.js';
 import * as R from '../web/js/engine/route.js';
@@ -381,7 +382,7 @@ test('the company rides round me as I ride round others: a group of a fixed leve
 test('kept together with company: who stops pedalling is let go by the company too', () => {
   // Three of the company like me at 200 W; I stop after a minute. They let
   // me go as I let them go, and ride on as they would without the band.
-  const ride = (together, me = new Ride({ ftp: 250, kg: 75, together, d: 7.7 })) => {
+  const ride = (together, me = new Ride({ ftp: 250, kg: 75, together, d: grid(0, 3) })) => {
     const company = new Company(['A', 'B', 'C'], { ftp: 250, kg: 75, even: false, random: seeded(3) });
     for (let t = 0; t < 120; t += 0.1) {
       const power = t < 60 ? 200 : 0;
@@ -463,10 +464,10 @@ test('the company rides the workout as written, or my last minute', () => {
 });
 
 test('after a soft minute I ride hard up a wall: past the company at once, and it comes after me, not at a walk', () => {
-  // Six in no mood, up 15%: a minute at 90 W, then 260 W.
+  // Six in no mood, in a line before me, up 15%: a minute at 90 W, then 260 W.
   let past = null, gap = 0;
   const slow = [];
-  withCompany(6, { grade: 0.15, watts: t => (t < 60 ? 90 : 260), secs: 120, calm: true, each: (t, { me, company }) => {
+  withCompany(6, { grade: 0.15, watts: t => (t < 60 ? 90 : 260), secs: 120, calm: true, at: { bots: [1, 2, 3, 4, 5, 6].map(i => ({ d: grid(0, 6) + i * 2.3 })) }, each: (t, { me, company }) => {
     const all = company.seen();
     if (t > 60 && past === null && all.every(o => o.d < me.d)) past = t - 60;
     if (past === null) return;
@@ -478,11 +479,35 @@ test('after a soft minute I ride hard up a wall: past the company at once, and i
   assert.ok(gap < 25, `a minute on the first of them is ${gap.toFixed(0)} m behind`);
 });
 
+// The start: rows of two behind the line, the company before me, and nobody
+// past it. The line of a lap that runs on into its own start is at 0 m, with
+// the end of the lap behind it; of another road 150 m along it, or a tenth of
+// a short one, so that there our own road lies behind the last of sixteen too.
+test('all start behind the line, in rows of two', () => {
+  const c = new Company(Object.keys(RIDERS).slice(0, 9), { start: 150 });
+  assert.deepEqual(c.seen().map(o => o.d), [145, 145, 142.5, 142.5, 140, 140, 137.5, 137.5, 135]);
+  assert.equal(grid(150, 9), 135, 'I, beside the ninth');
+  assert.equal(grid(0, 15), -22.5, 'the last of sixteen');
+  // A round and a square with its start in the middle of a side, one that starts on a corner, out and back, a road, a short one.
+  const walk = (name, pts, loop) => R.build(name, pts.map(([x, y]) => ({ lat: 52 + y / 111195, lon: 5 + x / (111195 * Math.cos((52 * Math.PI) / 180)), ele: 0 })), { loop, spurs: 0 });
+  const ring = Array.from({ length: 73 }, (_, i) => [400 * Math.sin((i * Math.PI) / 36), 400 * Math.cos((i * Math.PI) / 36)]);
+  const side = [[0, 0], [500, 0], [500, 1000], [-500, 1000], [-500, 0], [0, 0]], corner = [[0, 0], [1000, 0], [1000, 1000], [0, 1000], [0, 0]];
+  assert.deepEqual([walk('round', ring, true), walk('side', side, true)].map(R.startOf), [0, 0]);
+  assert.deepEqual([walk('corner', corner, true), walk('back', [[0, 0], [0, 2000], [0, 0]], true), walk('road', [[0, 0], [0, 2000]], false)].map(R.startOf), [150, 150, 150]);
+  near(R.startOf(walk('short', [[0, 0], [0, 800]], false)), 80, 0.01);
+  assert.equal(R.startOf(null), 0, 'the open road');
+  // Before 0 m a loop has the end of its lap, a road its first metre.
+  const lap = walk('side', side, true), road = walk('road', [[0, 0], [0, 2000]], false);
+  near(R.place(lap, -5).x, lap.total - 5, 1e-6);
+  near(R.at(lap, -5).lon, R.at(lap, 0).lon - (R.at(lap, 5).lon - R.at(lap, 0).lon), 2e-6);
+  assert.equal(R.place(road, -5).x, 0);
+});
+
 // Alone with company, as the session rides it: the legs of a demo trainer
 // (±6 W), the company like me (likeYou).
 function withCompany(n, { grade = 0, watts, wkg = 0, line = 0, secs = 300, seed = 7, calm = false, even = false, at = {}, each = () => {} }) {
   const ftp = 265, kg = 72;
-  const me = new Ride({ ftp, kg, even, d: 7.7 });
+  const me = new Ride({ ftp, kg, even, d: grid(0, n) });
   const company = new Company(Object.keys(RIDERS).slice(0, n), { ftp, kg, even, wkg, line, random: calm ? () => 0.5 : seeded(seed) });
   Object.assign(me, at.me);
   company.bots.forEach((b, i) => Object.assign(b.ride, at.bots?.[i]));
@@ -604,7 +629,7 @@ test('in a race the company answers an attack, as long as its legs last', () => 
 
 // To the line: at a steady 200 W all of them come past in the last metres,
 // and none beats a sprint of 700 W; without a line nobody sprints.
-test('in a race the company sprints for the line', () => {
+test('in a race the company sprints for the line, and never for the one it starts behind', () => {
   const race = (watts, line) => {
     let first = 0, most = 0;
     withCompany(5, { watts: t => (t > 340 ? watts : 200), secs: 380, line, each: (t, { me, company }) => {
@@ -618,6 +643,9 @@ test('in a race the company sprints for the line', () => {
   assert.ok(steady[0] > 3 && steady[1] > 450, `at 200 W to the line: ${steady}`);
   assert.equal(sprint[0], 1, 'at 700 W: first');
   assert.ok(race(200, 0)[1] < 350, 'no line, no sprint');
+  let most = 0;
+  withCompany(4, { watts: () => 200, secs: 10, calm: true, each: (t, { company }) => { most = Math.max(most, ...company.bots.map(b => b.ride.power)); } });
+  assert.ok(most < 200, `from the start, without a race: ${most.toFixed(0)} W`);
 });
 
 test('on the FTP % level: 80% of 160 W and of 320 W ride side by side', () => {
@@ -634,7 +662,7 @@ test('real watts and kilos: up the Alpe the light climber goes faster; on the FT
     assert.ok(even ? Math.abs(gap - 2) < 3 : gap > 400, `${even}: ${gap.toFixed(0)} m`);
   }
   // Company alone rides as I do: at my effort, as fast as I go.
-  const me = new Ride({ ftp: 261, kg: 58, d: 7.7 });
+  const me = new Ride({ ftp: 261, kg: 58, d: grid(0, 1) });
   const company = new Company(['M'], { ftp: 261, kg: 58, even: false, random: seeded() });
   for (let t = 0; t < 300; t += 0.1) {
     company.step(0.1, { effort: 0.9, grade: 0.08, me: mine(me, 0.9 * 261) });
@@ -1071,7 +1099,8 @@ test('the road ahead: the next climb, the top, the lap', () => {
   near(a.climb.grade, 0.05, 0.005);
   assert.equal(a.top, null);
   assert.equal(a.lap, 1);
-  near(a.toGo, r.total - 400, 1);
+  near(a.toGo, r.total + R.startOf(r) - 400, 1, 'to the line');
+  near(R.outlook(r, 100).toGo, r.total, 1, 'before it a whole lap');
   const b = R.outlook(r, 1500);
   near(b.top.in, 500, 60, 'top in');
   near(b.top.gain, 25, 3);
@@ -1081,7 +1110,7 @@ test('the road ahead: the next climb, the top, the lap', () => {
   const out = R.build('heen', pts.slice(0, 301), { smooth: 20, loop: false });
   const d = R.outlook(out, out.total + 1500);
   assert.ok(d.back);
-  near(d.toGo, out.total - 1500, 1, 'back to the start');
+  near(d.toGo, out.total - 1500 - R.startOf(out), 1, 'back to the line');
   assert.equal(d.top, null, 'riding back, the climb is a descent');
   near(d.climb.in, 2500, 60, 'and after turning at the start, it comes again');
   assert.equal(R.outlook(out, 2 * out.total + 10).lap, 2);

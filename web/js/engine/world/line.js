@@ -200,7 +200,7 @@ export function line(route, lat0, lon0) {
 export function placer(route, lat0, lon0) {
   const c = line(route, lat0, lon0), { X, Y, D, N, h, L, ring, S } = c;
   const fn = d => {
-    const { x, back } = place(route, Math.max(0, d)), u = x / route.step, i = Math.min(route.n - 2, Math.floor(u)), f = u - i;
+    const { x, back } = place(route, d), u = x / route.step, i = Math.min(route.n - 2, Math.floor(u)), f = u - i;
     let s = S[i] + (S[i + 1] - S[i]) * f;
     if (ring) s = ((s % L) + L) % L; else s = Math.min(L, Math.max(0, s));
     const v = s / h, j = Math.min(N - 2, Math.floor(v)), t = v - j;

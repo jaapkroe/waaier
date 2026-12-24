@@ -626,12 +626,6 @@ test('no house stands in a street: its side is set back, and with a street right
   assert.ok(reach(world({ z: () => 50, land: 1, houses: at(-40), roads: street('footway') }).s, -40, 300, 12, 50) > 5, 'at a path');
 });
 
-test('the build tells how far behind the start the camera has room: up to the first house there', () => {
-  const at = y => world({ z: () => 50, land: 1, houses: [[1, y, 20, 10, 0, 7, '', 'house', {}]] }).s.free;
-  near(at(-25), 18, 1.01, 'a house from 20 m behind it');
-  assert.equal(at(-150), null);
-});
-
 test('another road lies on the land with a thickness, level from side to side, and nothing over it', () => {
   // A street that leaves ours to the right, on a slope of 12 % down to the north, and a path beside ours.
   const has = { z: (x, y) => 200 - 0.12 * y + Math.sin(x / 9) * 0.8, roads: [['residential', null, [[0, 300], [60, 300], [120, 300]]], ['cycleway', null, [[-9, 40], [-9, 560]]]] };

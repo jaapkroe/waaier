@@ -106,7 +106,7 @@ try {
   await a.page.locator('input[type=file]').setInputFiles({ name: 'x.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(gpx) });
   await until('the route', () => peek(a.page, '(app, net) => net.route?.name === "Mijn rondje" && net.room.plan.route === "gpx"'));
   await a.page.getByRole('button', { name: /Start de rit/ }).click();
-  await until('riding', () => peek(a.page, '(app) => app.session.ride.d > 90'), 40000);
+  await until('riding', () => peek(a.page, '(app) => app.session.ride.d > app.session.start + 90'), 40000);
   const c = await rider(b, 'Laat', { ftp: 200, street: 'open' }, { path: code, set: { view: 'street' } });
   all.push(c);
   await demo(c.page);
@@ -1058,7 +1058,7 @@ try {
   await q.page.getByRole('slider', { name: /^Plek: km / }).evaluate(e => { e.value = 580; e.dispatchEvent(new Event('change', { bubbles: true })); });
   await q.page.getByText('Je bent langs de weg verzet: deze rit heeft geen finish meer.').waitFor();
   await peek(q.page, `(app) => { const { samples } = app.session.rec; while (samples.length < 40) samples.push([...samples.at(-1)]); }`);
-  await until('over the line', () => peek(q.page, '(app) => app.session.ride.d > 620'), 30000);
+  await until('over the line', () => peek(q.page, '(app) => app.session.ride.d > 770'), 30000);
   assert.doesNotMatch(await raceBox(), /finish over|Binnen/);
   assert.deepEqual(await peek(q.page, '(app) => [app.session.times, app.session.records, app.session.race().line]'), [{}, [], 0]);
   assert.match(await q.page.locator('.m-rpm').innerText(), /^\d+\s+rpm$/, 'without a target the unit');

@@ -15,6 +15,7 @@ import { gunzipSync } from 'node:zlib';
 import { aside, driving, makeWay } from '../web/js/engine/actors.js';
 import { Bunch } from '../web/js/engine/bunch.js';
 import { Company, RIDERS, companyEffort, likeYou } from '../web/js/engine/company.js';
+import { grid } from '../web/js/engine/race.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { BIKE_LEN, crrOf } from '../web/js/engine/physics.js';
 import { Ride } from '../web/js/engine/ride.js';
@@ -43,10 +44,10 @@ const LINES = [-0.95, 0.1, 0.75]; // where they ride, m from their path toward t
 // The nine beside me: the company like me, the company at a level of its own,
 // or nine who each ride as they like, some 60 to 85% of FTP with a dig now and then.
 function riders(how, seed, d, lee) {
-  const rnd = seeded(seed), ftp = 265, kg = 72, me = new Ride({ ftp, kg, d: d + 7.7 });
+  const rnd = seeded(seed), ftp = 265, kg = 72, me = new Ride({ ftp, kg, d: grid(d, 9) });
   let like = { avg: null, secs: 0 }, next = 0, mine = 0;
   if (how === 'own') {
-    const who = Array.from({ length: 10 }, (_, i) => ({ ride: i ? new Ride({ ftp, kg, d: d + 7.7 + i * 2.3 }) : me, base: 0.6 + 0.25 * rnd(), a: 6.3 * rnd(), dig: 30 + 200 * rnd() }));
+    const who = Array.from({ length: 10 }, (_, i) => ({ ride: i ? new Ride({ ftp, kg, d: grid(d, 9 - i) }) : me, base: 0.6 + 0.25 * rnd(), a: 6.3 * rnd(), dig: 30 + 200 * rnd() }));
     const seen = () => who.map((w, i) => ({ id: i ? 'r' + i : 'me', d: w.ride.d, v: w.ride.v, power: w.ride.power }));
     return { seen, step(t, road) {
       const all = seen();

@@ -255,9 +255,25 @@ function finish(r) {
   return r;
 }
 
-// Where d metres of riding is on the route. A loop goes round; any other
-// route is ridden back from its end.
+// Where the line is, m along the route: a ride starts behind it, and a lap,
+// a finish and what is left count from it (docs/physics.md, "Racing"). A lap
+// that runs on into its own start (the same way within RUNS_ON degrees) has it
+// at 0 m: behind it lies the end of the lap. On any other road it lies RUN_UP m
+// on, or a tenth of a shorter one, so that there too our own road runs behind
+// the riders and the camera.
+const RUN_UP = 150, RUNS_ON = 60;
+export function startOf(r) {
+  if (!r?.lat) return 0;
+  const n = r.n - 1, j = Math.min(n, Math.max(1, Math.round(20 / r.step))), way = (a, b) => bearing(r.lat[a], r.lon[a], r.lat[b], r.lon[b]);
+  const round = r.loop && meters(r.lat[n], r.lon[n], r.lat[0], r.lon[0]) < 15 && Math.abs(turn(way(n - j, n), way(0, j))) <= RUNS_ON;
+  return round ? 0 : Math.min(RUN_UP, r.total / 10);
+}
+
+// Where d metres of riding is on the route. A loop goes round, and before its
+// start lies the end of the lap; any other route is ridden back from its end,
+// and begins at 0.
 export function place(r, d) {
+  if (!r.loop) d = Math.max(0, d);
   const laps = Math.floor(d / r.total);
   const x = d - laps * r.total;
   const back = !r.loop && laps % 2 === 1;
@@ -269,7 +285,7 @@ export function place(r, d) {
 // the way back runs over the same dam.
 export function waterAt(r, d) {
   if (!r?.water?.length) return 0;
-  const { x } = place(r, r.loop ? d : Math.max(0, d));
+  const { x } = place(r, d);
   for (const [a, b, k] of r.water) if (x >= a && x < b) return 1 + k;
   return 0;
 }
@@ -278,7 +294,7 @@ export function waterAt(r, d) {
 // kind of physics.js's ROLLING, or '' for asphalt or concrete.
 export function surfaceAt(r, d) {
   if (!r?.surface?.length) return '';
-  const { x } = place(r, r.loop ? d : Math.max(0, d));
+  const { x } = place(r, d);
   for (const [a, b, k] of r.surface) if (x >= a && x < b) return k;
   return '';
 }
@@ -288,7 +304,7 @@ export function surfaceAt(r, d) {
 const ROAD_M = 5;
 export function widthAt(r, d) {
   if (!r?.width?.length) return ROAD_M;
-  const { x } = place(r, r.loop ? d : Math.max(0, d));
+  const { x } = place(r, d);
   for (const [a, b, m] of r.width) if (x >= a && x < b) return m;
   return ROAD_M;
 }
@@ -298,7 +314,7 @@ export function widthAt(r, d) {
 export const setts = land => !!land && land !== 'NL';
 
 export function at(r, d) {
-  const { x, back, laps } = place(r, Math.max(0, d));
+  const { x, back, laps } = place(r, d);
   const i = Math.min(r.n - 2, Math.floor(x / r.step));
   const f = x / r.step - i;
   const mix = a => a[i] + (a[i + 1] - a[i]) * f;
@@ -315,7 +331,7 @@ export function at(r, d) {
 export function ahead(r, d, { back = 0, len = 2000, step = 20 } = {}) {
   const out = [];
   for (let x = -back; x <= len + 1e-6; x += step) {
-    const u = place(r, Math.max(0, d + x)).x / r.step, i = Math.min(r.n - 2, Math.floor(u));
+    const u = place(r, d + x).x / r.step, i = Math.min(r.n - 2, Math.floor(u));
     out.push(r.ele[i] + (r.ele[i + 1] - r.ele[i]) * (u - i));
   }
   return out;
@@ -356,8 +372,8 @@ export function climbs(e, step, { dip = 5, gain = 10, grade = 0.02, flat = 300 }
 }
 
 // What lies ahead of d: the climb one is on (to its top) or the next one
-// within `look` m, how far round this lap or to the end of the road, and
-// which lap. Everything in metres from here. A climb that still rises where
+// within `look` m, how far round this lap or to the end of the road (back
+// from it: to the line), and which lap. Everything in metres from here. A climb that still rises where
 // the look ends goes on: then it looks further, up to `most` m, so the top
 // of a long climb is its real one, not the end of the look.
 export function outlook(r, d, { look = 5000, step = 20, most = 40000 } = {}) {
@@ -372,12 +388,12 @@ export function outlook(r, d, { look = 5000, step = 20, most = 40000 } = {}) {
     const c = on || next;
     if (!c || (e.length - 1 - c.to) * step > 300 || len >= most) break;
   }
-  const p = place(r, Math.max(0, d));
+  const start = startOf(r), p = place(r, d), lap = Math.max(0, d - start) / r.total;
   return {
     top: on ? { in: (on.to - here) * step, gain: e[on.to] - e[here], grade: on.grade } : null,
     climb: next ? { in: (next.from - here) * step, len: (next.to - next.from) * step, gain: next.gain, grade: next.grade } : null,
-    toGo: r.loop || p.back ? (r.loop ? r.total - p.x : p.x) : r.total - p.x,
-    lap: r.loop ? p.laps + 1 : Math.floor(p.laps / 2) + 1,
+    toGo: r.loop ? r.total * (1 - (lap % 1)) : p.back ? Math.max(0, p.x - start) : r.total - p.x,
+    lap: r.loop ? Math.floor(lap) + 1 : Math.floor(p.laps / 2) + 1,
     back: p.back,
     x: p.x,
   };
@@ -426,7 +442,7 @@ export const spot = (r, d) => (r?.lat ? at(r, d) : open());
 // a few degrees at every point: the drawn road and the far view jumped with it.
 export function heading(r, d) {
   if (!r?.lat) return 0;
-  const a = at(r, Math.max(0, d - 12));
+  const a = at(r, d - 12);
   const b = at(r, d + 12);
   return bearing(a.lat, a.lon, b.lat, b.lon);
 }

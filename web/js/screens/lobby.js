@@ -4,7 +4,7 @@ import { call } from '../call.js';
 import { ics, linkOf, nextRide, validClub } from '../engine/club.js';
 import { MOST, PACE } from '../engine/company.js';
 import { hexOf, hues } from '../engine/kit.js';
-import { finishLine, finishes, roadKey } from '../engine/race.js';
+import { raceLength, finishes, roadKey } from '../engine/race.js';
 import { grouped, landOf, partOf } from '../engine/lands.js';
 import { build, pack, parseGpx, unpack, withMapHeights } from '../engine/route.js';
 import { SCHEDULES, next } from '../engine/schedule.js';
@@ -47,7 +47,7 @@ function planBoard(app, ctx) {
   if (!World3D && picture() !== '2d' && worldOf(plan.route, road)) load3d();
   const most = w && watts(myFtp(), top(w), { map: me.map });
   const guess = me.ftp ? '' : T(' (je FTP is geschat)', ' (your FTP is estimated)');
-  const line = train ? 0 : finishLine(plan.finish, road);
+  const line = train ? 0 : raceLength(plan.finish, road);
   // Where one of ours lies: its country, before its length.
   const ours = app.roads.find(r => r.id === plan.route);
   const where = ours ? landNames()(landOf(ours)) + ', ' : '';
@@ -164,7 +164,7 @@ function waySheet(ctx, train, line) {
 const kmOf = m => fmt.km(m, m % 1000 ? 1 : 0);
 const same = (a, b) => (a?.laps || 0) === (b?.laps || 0) && (a?.km || 0) === (b?.km || 0);
 function finishText(f, road) {
-  if (!finishLine(f, road)) return T('geen', 'none');
+  if (!raceLength(f, road)) return T('geen', 'none');
   if (f.km) return `${f.km} km`;
   if (road.loop) return f.laps === 1 ? T('1 ronde', '1 lap') : T(`${f.laps} ronden`, `${f.laps} laps`);
   return f.laps === 1 ? T('het eind', 'the end') : f.laps === 2 ? T('heen en terug', 'there and back') : `${f.laps}×`;

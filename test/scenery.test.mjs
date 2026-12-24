@@ -1543,14 +1543,10 @@ test('the wide view goes back over my group and who comes up behind, and higher'
     const q = view.project(p.x, p.y, p.z);
     assert.ok(q && q[0] > 0 && q[0] < 390 && q[1] > 0 && q[1] < 400, `in sight: ${q}`);
   }
-  // At the start of a road it stands on the line back from its first metre.
-  const c0 = S.camera(place, 5, 0, null, 0, 0.3, 30), p0 = place(0);
-  near(Math.hypot(c0.x - p0.x, c0.y - p0.y), 25, 0.01, 'back from the first metre');
-  // But before a house that stands on that line.
-  place.free = 12;
-  const c1 = S.camera(place, 5, 0, null, 0, 0.3, 30);
-  near(Math.hypot(c1.x - p0.x, c1.y - p0.y), 12, 0.01, 'no further than there is room');
-  delete place.free;
+  // At the start too it stands on our own road, behind the last of sixteen and as far back as it goes.
+  const last = R.startOf(alpe.route) - 22.5, c0 = S.camera(place, last, 0, null, 0, 0.3, max), p0 = place(last - max);
+  assert.ok(last - max > 0);
+  near(Math.hypot(c0.x - p0.x, c0.y - p0.y), 0, 0.01, 'behind the last');
 });
 
 // The wide view settled for a phone held upright, the picture's free part

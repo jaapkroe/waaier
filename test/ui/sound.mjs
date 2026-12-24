@@ -142,7 +142,7 @@ try {
   assert.equal(await party(), false, 'none for who asked for less motion');
   assert.deepEqual(await cues(), [], 'silent at 0');
 
-  // A race of two laps of a road that climbs from 10 m past its start: the
+  // A race of two laps of a road that climbs from its line on: the
   // lap and the climb are one moment, on one flag and with one sound, and
   // after the finish nothing sounds over its fanfare.
   const plan = { mode: 'ride', route: 'cauberg', even: false, bots: 0, finish: { laps: 2 } };
@@ -152,21 +152,21 @@ try {
   await legs(q.page, 300);
   await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await q.page.getByRole('button', { name: 'Start', exact: true }).first().click();
-  await until('on the road', () => peek(q.page, '(app) => app.session?.ride.d > 12'));
-  const near = laps => q.page.evaluate(async n => { const { app } = await import('/js/main.js'); app.session.ride.d = n * app.session.route.total - 8; window.played.splice(0); }, laps);
+  await until('on the road', () => peek(q.page, '(app) => app.session?.ride.d > app.session.start + 4'));
+  const near = laps => q.page.evaluate(async n => { const { app } = await import('/js/main.js'); app.session.ride.d = app.session.start + n * app.session.route.total - 8; window.played.splice(0); }, laps);
   const sounded = async () => (await q.page.evaluate(() => window.played.splice(0))).filter(x => !x.off).map(x => names[x.nth]).filter(x => !calls.has(x));
   const sign = () => q.page.locator('.moment.show').innerText();
   await near(1);
-  await until('the last lap, and the climb on the same flag', async () => /^Laatste ronde!\nRonde 1: .*\nKlim 1: 1,4 km · 4,7%$/s.test(await sign()));
+  await until('the last lap, and the climb on the same flag', async () => /^Laatste ronde!\nRonde 1: .*\nKlim 1: 1,3 km · 4,8%$/s.test(await sign()));
   assert.deepEqual(await sounded(), ['bell']);
   await near(2);
   await until('the finish', async () => /^Finish! /.test(await sign()));
-  await until('on the climb after it', () => peek(q.page, '(app) => app.session.ride.d > 2 * app.session.route.total + 45'));
+  await until('on the climb after it', () => peek(q.page, '(app) => app.session.ride.d > app.session.finish + 45'));
   assert.match(await sign(), /^Finish! /);
   assert.deepEqual(await sounded(), ['cheer', 'done']);
   console.log('ok  sounds: every one under its peak; the start and each step on the second, taken back at a pause, none held up, none at 0; '
     + 'the next step, the interval and the end on a flag, with confetti but not for who wants less motion; '
-    + 'a lap and the climb just past its line on one flag; the voice of the device alone; how loud, in the settings');
+    + 'a lap and the climb from its line on one flag; the voice of the device alone; how loud, in the settings');
   assert.deepEqual(all.flatMap(x => x.errors), []);
 } catch (e) {
   console.error('FAILED', e.message, all.flatMap(r => r.errors));

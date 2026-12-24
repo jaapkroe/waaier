@@ -120,7 +120,8 @@ export class Countdown {
 export function crossed(route, marks, d0, d1) {
   if (!route?.lat || !(d1 > d0)) return [];
   const every = route.loop ? route.total : 2 * route.total, out = [];
-  for (let k = Math.floor(d0 / every); k * every <= d1; k++) {
+  // From one lap back, as the last stretch of a lap may end past the route's first metre, at the line; none before the first lap.
+  for (let k = Math.max(0, Math.floor(d0 / every) - 1); k * every <= d1; k++) {
     for (const m of marks) for (const [x, end] of [[m.from, false], [m.to, true]]) if (d0 < k * every + x && k * every + x <= d1) out.push({ ...m, end, at: k * every + x });
   }
   return out.sort((a, b) => a.at - b.at);
@@ -182,8 +183,8 @@ const FANS = 12;   // people at a finish, where near has none there
 export function heard(near, route, d, finish = 0) {
   const out = [];
   if (near?.length && route?.lat) {
-    const { x, back } = place(route, Math.max(0, d)), { total, loop } = route;
-    const high = spot(route, Math.max(0, d)).ele > BELLS;
+    const { x, back } = place(route, d), { total, loop } = route;
+    const high = spot(route, d).ele > BELLS;
     for (const { d: at, side = 0, kind, n = 1 } of near) {
       if (!NEAR[kind]) continue;
       const along = loop ? (((at - x) % total) + total * 1.5) % total - total / 2 : at - x;

@@ -5,7 +5,7 @@ import { sensors } from '../ble/sensors.js';
 import { call } from '../call.js';
 import { Mean, csv, leadChange, leaderOf } from '../engine/group.js';
 import { hexOf, hues } from '../engine/kit.js';
-import { finishLine, segments } from '../engine/race.js';
+import { raceLength, segments } from '../engine/race.js';
 import { judge, loose, powerMargin } from '../engine/workout.js';
 import { got, net } from '../net.js';
 import { cue, say } from '../sound.js';
@@ -465,7 +465,7 @@ function roomRace(r) {
   const train = r.plan.mode === 'workout';
   const riders = [...r.riders, ...(r.done || [])].filter(x => !x.watch && !x.bot)
     .map(x => ({ id: x.id, name: x.name, color: x.color, est: !!x.est, times: x.times || {}, d: got(x.id) }));
-  return { line: train ? 0 : finishLine(r.plan.finish, road), even: !!r.plan.even, segs: train || !road ? [] : segments(road), riders };
+  return { line: train ? 0 : raceLength(r.plan.finish, road), even: !!r.plan.even, segs: train || !road ? [] : segments(road), riders };
 }
 
 // After the ride: everyone's ride side by side, as each phone sent it (sum);

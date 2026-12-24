@@ -263,6 +263,13 @@ it would be 48.3 and 30.4.
 
 In `web/js/engine/race.js`.
 
+- **The start**: everyone stands behind the line, in rows of two (`grid`), who
+  opened the room in front, or the computer riders. The line (`startOf`,
+  `route.js`) lies at the first metre of a lap that runs on into its own start,
+  so behind it is the end of the lap. On any other road it lies 150 m along it,
+  or a tenth of a road shorter than 1.5 km: there too one stands on the road
+  itself. A lap, the finish and what is left to ride count from the line, and a
+  climb that begins before it is timed from there.
 - **Gaps** are in seconds, as in a real race: how long ago the one ahead was
   where you are now. A hill between you does not stretch them. Within a second
   it says metres, and of someone who overlaps you *beside you*.

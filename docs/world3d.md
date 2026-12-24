@@ -449,7 +449,8 @@ country that drives on the left, everything goes to the left.
 
 It rides behind you, looks up with a climb and turns softly into a bend, no
 further than keeps you in sight. A tap on the picture takes it back over your
-group and who is chasing it. Heights are drawn a little steeper than they are,
+group and who is chasing it. At the start too it stands over the road itself, as
+the line lies [further on](physics.md#racing). Heights are drawn a little steeper than they are,
 because on a screen even the Alpe looks flat.
 
 ## The drawn road
