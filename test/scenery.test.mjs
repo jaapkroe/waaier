@@ -581,11 +581,12 @@ test('a tree has the pictures of its leaves and its bark', () => {
 // on, also where the road turns back on itself: at its end, at the seam of a lap
 // that goes out and back, and halfway one (Posbank, 2.8 km).
 test('where a road turns back on itself one rides round, from one side of it to the other, without a jump; so does the camera', () => {
-  let ends = 0;
+  const laps = [];
   for (const p of ROADS) {
     const r = Object.assign(R.unpack(p), { id: p.id }), place = S.placer(r, r.lat[0], r.lon[0]), T = r.total, at = new Set([place.turn(T, 40), p.id === 'posbank' ? place.turn(T / 2, 40) : null]);
     at.delete(null);
-    if (at.has(T)) ends++;
+    assert.ok(r.loop || at.has(T), `${p.id}: a road that ends, and nobody turns`);
+    if (r.loop && at.has(T)) laps.push(p.id);
     if (p.id === 'posbank') assert.equal(at.size, 2, 'and the one halfway');
     place.keep = keepsLeft(p.land) ? -1 : 1;
     for (const e of at) for (const off of [2.35, 0.8, -0.3].map(x => x * place.keep)) {
@@ -605,7 +606,7 @@ test('where a road turns back on itself one rides round, from one side of it to 
       if (Math.abs(off) > 1) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 1.5 * Math.abs(off), `${p.id}: across`);
     }
   }
-  assert.equal(ends, 27, 'the roads and laps that end so');
+  assert.ok(laps.includes('posbank'), `the laps that end so: ${laps}`);
   // Posbank there: as far on as ridden, where it stood still for 19 m.
   const r = R.unpack(ROADS.find(p => p.id === 'posbank')), place = S.placer(r, r.lat[0], r.lon[0]);
   const half = Math.round(r.total / 2);
