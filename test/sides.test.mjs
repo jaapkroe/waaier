@@ -1340,6 +1340,15 @@ test('the heart of an old town is paved, its narrow homes with a front of their 
   assert.equal(beams(new1), 0);
 });
 
+// A deep home in a row faces the street before it, not the alley beside the row, which lies nearer to its middle.
+test('a home in a row faces the street before it', () => {
+  const rows = [0, 1, 2, 3, 4, 5], { W } = world({ z: () => 2, k: 'residential', land: 7, style: 'nl', country: 'NL',
+    roads: rows.map(r => ['footway', null, [[5, 233 + r * 36], [60, 233 + r * 36]]]),
+    houses: rows.flatMap(r => [0, 1, 2, 3, 4].map(i => [14, 200 + r * 36 + i * 6 + 3, 16, 6, 0, 12, '', 'house', { h: 1 }])) });
+  const front = fitted(W, 'window').filter(f => Math.abs(f.x - 6) < 0.3 && f.z > 4).length;
+  assert.equal(front, 30 * 2, 'two windows upstairs in each');
+});
+
 // A tree the map has stands where it is, at the kerb and on the edge of a canal; one in the road by the map, where that is narrower than
 // ours, at its edge; none in the water.
 test('the trees of the map stand along a street and its canal', () => {

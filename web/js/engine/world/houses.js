@@ -37,8 +37,6 @@ export function joinParts(W) {
     for (const g of joins) buildings.splice(buildings.indexOf(g), 1);
     buildings.push([...joins.flat(), q]);
   }
-  // Of one colour, where the map has that of some of its parts.
-  for (const g of buildings) { const fc = g.find(q => q.map.fc)?.map.fc; if (fc) for (const q of g) q.map.fc ||= fc; }
   Object.assign(W, { buildings });
 }
 
@@ -217,7 +215,7 @@ export function drawHouses(W) {
     const legs = [1, -1].map(side).filter(ring => ring.length > 2).map(ring => ({ ...q, ...ringed(ring), bottom: 0, top: up }));
     return [{ ...q, bottom: up }, ...legs];
   }
-  const partsOf = { drawn: 0, moved: 0, left: 0, deck: 0 };
+  const OFFICE = 55, METAL = hex('#8b969d'), partsOf = { drawn: 0, moved: 0, left: 0, deck: 0 };
   for (const all of buildings) {
     if (all.some(q => cleared(q.x, q.y))) continue;
     const ground = (g, to) => Math.min(...g.flatMap(q => q.ring.map(([x, y]) => G.at(x + to[0], y + to[1]))));
@@ -247,7 +245,9 @@ export function drawHouses(W) {
     if (!to) { partsOf.left += g.length; continue; }
     if (to[0] || to[1]) partsOf.moved += g.length;
     partsOf.drawn += g.length;
-    const z0 = ground(all, to), cx = (x0 + x1) / 2 + to[0], cy = (y0 + y1) / 2 + to[1], { wall, front, roofC } = coloursAt(cx, cy, z0);
+    const z0 = ground(all, to), cx = (x0 + x1) / 2 + to[0], cy = (y0 + y1) / 2 + to[1], own = coloursAt(cx, cy, z0),
+      // An office of today, as high and as wide as that and flat on top, is of metal and glass, not of what the place builds of.
+      { wall, front, roofC } = g.some(q => q.top > OFFICE && q.r > 15 && /^(flat)?$/.test(q.map.roof)) ? { ...own, wall: METAL, front: null } : own;
     // By a bridge it keeps to the bridge's height, not its own.
     const dress = dressAt(cx, cy)?.dress, foot = zs.length ? null : z0, P = mine(cx, cy) && penAt(cx, cy, 'near', foot);
     const F = P && !dress?.solid && foot !== null && far2(cx, cy) < DET.glass ? fitAt(cx, cy, foot) : null;
@@ -386,13 +386,24 @@ export function drawHouses(W) {
         more: n > 1 ? { ...h.more, poly: undefined } : h.more, one });
     }
   }
+  // Of one in a row the street it faces is that before its front or its back, the nearest, and not one round the corner, which can lie
+  // nearer to the middle of a deep one. As toStreet's, from its middle.
+  function frontOf({ x, y, len, wid, party }, at) {
+    let best = null;
+    if (party?.some(Boolean)) for (const [k, [u, v]] of OUT.entries()) {
+      if (party[k] || party[(k + 2) % 4]) continue;
+      const r = k % 2 ? len / 2 : wid / 2, p = at(u * r, v * r), n = [(p[0] - x) / r, (p[1] - y) / r], s = toStreet(...p, 45);
+      if (s && s.u[0] * n[0] + s.u[1] * n[1] > 0.5 && s.d + r < (best?.d ?? Infinity) + (best ? r - best.r : 0)) best = { d: s.d + r, u: n, r };
+    }
+    return best;
+  }
   // Draws one, on the ground as it lies there: all its heights are from the lowest it has round it (z0), as drawn, EX as high.
   function draw(h) {
     const { x, y, len, wid, ang, kind, one } = h, ca = Math.cos(ang), sa = Math.sin(ang), L = len / 2, half = wid / 2, at = (u, v) => [x + u * ca - v * sa, y + u * sa + v * ca];
     const spots = [[-L, -half], [0, -half], [L, -half], [L, 0], [L, half], [0, half], [-L, half], [-L, 0]], lies = spots.map(([u, v]) => G.at(...at(u, v))),
       low = Math.min(...lies), z0 = low - 0.3;
     const rise = (px, py) => z0 + (G.at(px, py) - z0) * EX, high = z0 + (Math.max(...lies) - z0) * EX;
-    const to = detail > 0 || h.near < DET.glass ? toStreet(x, y, 45) : null, street = to?.u || null;
+    const to = detail > 0 || h.near < DET.glass ? frontOf(h, at) || toStreet(x, y, 45) : null, street = to?.u || null;
     // Its ground floor a step over the ground on its street's side; never so low that a hill behind it reaches its eaves.
     const reach = street ? Math.abs(street[0] * ca + street[1] * sa) * L + Math.abs(-street[0] * sa + street[1] * ca) * half : 0;
     const before = street ? Math.max(...[-0.7, 0, 0.7].map(k => rise(x + street[0] * reach - street[1] * k * L, y + street[1] * reach + street[0] * k * L))) : high;

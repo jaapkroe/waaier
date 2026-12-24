@@ -2,7 +2,9 @@
 import { LUMA } from '../sky.js';
 import { CROP, CROPS, KIND, LOW, beltAt, pickOf } from './kinds.js';
 import { growStreams } from './streams.js';
-import { CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, fieldAt, paint, PARK, PITCH, ROCK, SAND, SCRUB, SHEETS, summer, TOWN, VINEYARD, WATERS, WET } from './land.js';
+import {
+  CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, PARK, PAVED, PITCH, ROCK, SAND, SCRUB, SHEETS, TOWN, VINEYARD, WATERS, WET, fieldAt, paint, summer,
+} from './land.js';
 import { EX, GROVE, ROAD_STEP, TILE } from './levels.js';
 import { LAST, PAVEMENT, TOP } from './sides.js';
 import { blend, cellKey, hash, hash2, noise } from './maths.js';
@@ -11,7 +13,7 @@ import { Many } from './mesh.js';
 // How many trees stand on a hectare of each land, near our road; further off
 // fewer and larger ones, as many as it takes to look like a wood. Bushes and
 // dwarf pine, where a region has those for trees, so many times as many.
-const DENSE = { [FOREST]: 480, [PARK]: 26, [TOWN]: 14, [MEADOW]: 3, [GRASS]: 5, [FARM]: 0.6, [HEATH]: 10, [SCRUB]: 22, [ORCHARD]: 260, [WET]: 11, [CEMETERY]: 17 };
+const DENSE = { [FOREST]: 480, [PARK]: 26, [TOWN]: 14, [MEADOW]: 3, [GRASS]: 5, [FARM]: 0.6, [HEATH]: 10, [SCRUB]: 22, [ORCHARD]: 260, [WET]: 11, [CEMETERY]: 17, [PAVED]: 6 };
 const SHRUBS = { [SCRUB]: 22, [HEATH]: 12, [FOREST]: 0.8, [ROCK]: 4 };
 // By how far off our road, [from, to] m: a tree a square of so many m at most, and how much larger it is.
 const BANDS = [[0, 16, 3, 1], [16, 60, 4.6, 1], [60, 160, 7, 1.08], [160, 450, 11, 1.25], [450, 1000, 16, 1.5], [1000, 1600, 23, 1.8]];
@@ -142,7 +144,8 @@ export function plantTrees(W) {
     const belt = beltAt(T, G.at(x, y));
     if (belt && !belt[1]) return;
     if (k === FOREST && r > UNDER[k]) {
-      const hit = nearRoad(x, y, 24), byRoad = hit.n >= 0 && hit.d < road[hit.n].q.w / 2 + 7;
+      // By a road through it, the wood is closed here and open there, where one looks in between its trunks.
+      const hit = nearRoad(x, y, 24), byRoad = hit.n >= 0 && hit.d < road[hit.n].q.w / 2 + 7 && noise(x, y, 110) > 0.5;
       if (!byRoad && [[6, 0], [-6, 0], [0, 6], [0, -6]].every(([a, b]) => cls.nearest(x + a, y + b) === FOREST)) return;
     }
     plant(x, y, 'bush', sizeOf('bush', hash2(i, j * 5)) * (k === FOREST ? 0.7 + 1.1 * hash2(i + 3, j) ** 2 : 0.85), i * 17 + j * 3);
@@ -291,7 +294,7 @@ export function growPlants(W) {
         const side = beside[n][e > 0 ? 1 : 0], bank = bankOf(n, e), from = p.q.w / 2 + (side?.town && !side.open ? PAVEMENT + 0.2 : 0);
         const place = (t, o) => [p.x + ax * t + rx * e * o, p.y + ay * t + ry * e * o];
         // Along the bank of a water the Low Countries have reeds, with gaps between them; on a quay there are none (put).
-        let shore = S.pollards ? 1 : SHORES;
+        let shore = S.pollards && !inTown[n] ? 1 : SHORES;
         while (shore < SHORES && !WATERS.includes(cls.nearest(...place(0, p.q.w / 2 + shore)))) shore++;
         if (shore < SHORES) for (let j = 0; j < REEDS * ROAD_STEP; j++) {
           const seed = (n + begins / ROAD_STEP) * 97 + (e > 0 ? 53 : 0) + j * 5.3 + 0.4, [x, y] = place(hash(seed + 1) * ROAD_STEP, p.q.w / 2 + shore - 0.4 - 1.5 * hash(seed + 2));

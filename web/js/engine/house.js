@@ -48,7 +48,7 @@ export function form(R, { len, wid, ht, roof, kind, more = {}, seed, kin = seed 
 }
 // Whether it is a block of flats: what the map calls so, or has more than three floors of. But not a front of a few metres in a street, an
 // old house that was divided up, nor any up to OLD m where the houses have gables (looks.js): those are built as houses.
-const OLD = 19;
+const OLD = 23;
 const isBlock = (R, { len, wid, ht, kind, more = {} }) => (kind === 'apartments' || (more.f || 0) > 3) && !(Math.min(len, wid) < 9.5 && len * wid < 230) && !(R.gables && ht < OLD);
 // Whether it is one of a row of homes, where it is longer than its region's
 // homes are wide (looks.js's row): how many, else 1.
