@@ -62,10 +62,10 @@ export { Mesh, unpacked } from './world/mesh.js';
 // draws our road from `from` to `to` and what lies nearer that stretch of it
 // than those of beside, the spans of the pieces that may be drawn with it
 // (pieces.js's besideOf; without them all the rest of the route); its
-// world.own begins at `from`, or is the whole route's (crop.js). held: of the
-// pieces drawn with it while the rider is in it, its own too, [span, beside]:
-// its far ground lies under their near ground (docs/world3d.md, "A world in
-// pieces").
+// world.own begins at `from`; cut from a whole world (crop.js) it is the whole
+// route's. held: of the pieces drawn with it while the rider is in it, its own
+// too, [span, beside]: its far ground lies under their near ground
+// (docs/world3d.md, "A world in pieces").
 // lines: those painted across our road (lines.js).
 export const build = (world, route, options) => packWorld(raise(world, route, options));
 // The world as it is made, before it is packed: W (test/odd.mjs measures it).
@@ -73,7 +73,7 @@ export function raise(world, route, { detail = 1, step, sky, span, beside, held 
   // Of a piece, some 5 km of the route, half the houses of a world in one, which has up to 10 (pieces.js's LONG).
   const t0 = Date.now(), all = LEVELS[detail], DET = span ? { ...all, houses: all.houses / 2 } : all, share = shareOf(world, route, span, beside, held);
   if (span) world = { ...world, far: farOf(world), whole: world.whole || (world.piece ? null : world.near) };
-  if (span && world.own && world.own.length !== route.n) {
+  if (span && world.own && !world.whole) {
     const own = Array(route.n).fill(null), o = Math.round(span[0] / route.step);
     world.own.forEach((x, k) => { if (o + k < route.n) own[o + k] = x; });
     world = { ...world, own };

@@ -104,6 +104,10 @@ test('stretches cut from one world are together that world', () => {
     assert.equal(piece.roads.length, y1 > 6300 ? 2 : 1);
     return S.raise(piece, route, { detail: 0, ...held.share(k) });
   });
+  // A world of the route as it was before, of a point more: the setts of its first 50 m are not at the seams too.
+  const was = { ...world, own: Array.from({ length: route.n + 1 }, (_, k) => ['tertiary', k < 5 ? 'paving_stones' : null]) }, { from, to } = held.pieces[1];
+  const laid = S.raise(S.crop(was, route, [from, to]), route, { detail: 0, ...held.share(1) }).road.filter(p => p.d >= from && p.d < to);
+  assert.deepEqual([...new Set(laid.map(p => p.q.mat))], ['asphalt']);
   // As high as in the whole where they draw, each place within 700 m of the rider in one of them; the trees and houses there too.
   const { x, y } = whole.place(2000), close = o => Math.hypot(o[0] - x, o[1] - y) < 700;
   for (let a = -700; a <= 700; a += 35) for (let b = -700; b <= 700; b += 35) {
