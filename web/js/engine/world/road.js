@@ -61,8 +61,13 @@ export function sampleRoad(W) {
   // What it has there (stretches.js), its country's lines and rail where that says nothing. Setts and gravel have no lines.
   const stretches = stretchesOn(route), hints = hintsOf(stretches), has = new Map(), marks = (l, c) => l && { in: C.edgeIn, side: 0, ...marksOf({ c, ...l }) };
   const rail = C.rail === 'wall' ? { of: 'wall' } : { of: C.tubes ? 'tubes' : 'beam', c: C.rail };
+  const lesser = new Map(), ownOf = p => {
+    const own = hints(p.d);
+    if (p.k !== 'tertiary' || !C.lesser) return own;
+    return lesser.get(own) || lesser.set(own, { ...C.lesser, ...own }).get(own);
+  };
   for (const p of road) {
-    const own = hints(p.d), { mid, edge, mat } = p.q, bare = mat !== 'asphalt', path = mid === 'path';
+    const own = ownOf(p), { mid, edge, mat } = p.q, bare = mat !== 'asphalt', path = mid === 'path';
     // On a path our asphalt is that of the paths there; the lanes and the lines along the edges are of the road beside it.
     if (path && own.path && !bare) p.q = { ...p.q, colour: own.path };
     if (!has.has(own)) has.set(own, new Map());

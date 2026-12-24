@@ -1340,6 +1340,16 @@ test('the heart of an old town is paved, its narrow homes with a front of their 
   assert.equal(beams(new1), 0);
 });
 
+// A Dutch road of the third class has a broken line along each edge and none down its middle, one that meets it too; a second class road its three.
+test('the lesser roads of the Netherlands have broken lines along their edges and none between', () => {
+  const at = (k, country) => { const { W, s } = world({ z: () => 2, k, style: 'nl', country, roads: [[k, 'paved', [[3, 300], [200, 300]]]] });
+    const has = W.road[80].has, side = corners(s, 'mark').filter(([x]) => x > 40 && x < 140);
+    return [has.mid && 'mid', has.edge.dash?.join(' ') || 'edge', side.some(([, y]) => Math.abs(y - 300) < 0.3) && 'mid']; };
+  assert.deepEqual(at('tertiary', 'NL'), [null, '1 5', false]);
+  assert.deepEqual(at('secondary', 'NL'), ['mid', 'edge', 'mid']);
+  assert.deepEqual(at('tertiary', 'FR'), ['mid', 'edge', 'mid']);
+});
+
 // A dike along the road, which no height map has: a slope of 1 in 3 up from beside it, its crest, and down again to the land beyond; none in the water.
 test('a dike lies along the road where its stretch has one', () => {
   STRETCHES.t = [{ from: [LAT + 150 / M, LON], to: [LAT + 450 / M, LON], has: { dike: [6, 0] } }];
@@ -1391,4 +1401,8 @@ test('a level crossing has its barriers, a tram none', () => {
   assert.equal(crossings, 1);
   assert.deepEqual(posts.map(f => [Math.sign(f.x), Math.sign(f.y - 300)]).sort(), [[-1, 1], [1, -1]], JSON.stringify(posts));
   assert.equal(at('tram')[1].length, 0);
+  // The road for cars beside ours over the same track has its own.
+  const { W } = world({ z: () => 2, k: 'cycleway', style: 'nl', country: 'NL', rails: [['standard_gauge', [[-200, 300], [0, 300], [200, 300]]]], roads: [['secondary', 'paved', [[-12, 0], [-12, 600]]]] });
+  const all = fitted(W, 'box').filter(f => Math.abs(f.w - 0.45) < 0.01 || Math.abs(f.l - 0.45) < 0.01).filter(f => Math.abs(f.y - 300) < 9);
+  assert.deepEqual(all.map(f => [Math.round(f.x), Math.sign(f.y - 300)]).sort((a, b) => a[0] - b[0]), [[-16, 1], [-8, -1], [-2, 1], [2, -1]]);
 });

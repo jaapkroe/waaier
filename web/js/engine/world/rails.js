@@ -1,7 +1,9 @@
 // The railways of the 3D world (scenery.js).
+import { DRIVES } from '../actors.js';
 import { FRONTS, thing } from '../things.js';
+import { sideOf } from './classes.js';
 import { MAT } from './land.js';
-import { EX, LINES, RAIL_CLEAR, RAIL_DECK, RAIL_GRADE, ROAD_STEP } from './levels.js';
+import { EX, LINES, RAIL_CLEAR, RAIL_DECK, RAIL_GRADE } from './levels.js';
 import { cellKey, hex, spot, toLine } from './maths.js';
 import { lifted, overAt, piers, runOf } from './over.js';
 
@@ -85,7 +87,7 @@ export function crossRails(W) {
       if (!a || !last || !a.off || a.off * off > 0 || Math.abs(n - a.n) > 8 || deck[n] || onRoad[n]) continue;
       const l = Math.hypot(x - a.x, y - a.y) || 1, ux = (x - a.x) / l, uy = (y - a.y) / l, cos = Math.abs(ux * p.ca - uy * p.sa);
       if (cos < 0.35) continue; // it runs along ours
-      const t = (l * Math.abs(a.off)) / Math.max(0.01, Math.abs(a.off) + Math.abs(off)), at = { x: a.x + ux * t, y: a.y + uy * t, cos, kind, n };
+      const t = (l * Math.abs(a.off)) / Math.max(0.01, Math.abs(a.off) + Math.abs(off)), at = { x: a.x + ux * t, y: a.y + uy * t, ux, uy, cos, kind, n };
       let [i0, i1] = [i - 1, i];
       while (i0 > 0 && !offOurs(W, line[i0][0], line[i0][1])) i0--;
       while (i1 < line.length - 1 && !offOurs(W, line[i1][0], line[i1][1])) i1++;
@@ -103,7 +105,7 @@ export function crossRails(W) {
 // The railways, their bridges and their banks.
 export function drawRails(W) {
   const { tracks, crossings, detail, DET, mine, C, near, road, nearRoad, surface, G, blockAt, meshOf, grow, penAt, cut, far2, colour, onGround, offRoad, offWays, decks,
-    known, riding, ctx } = W;
+    known, riding, world, ctx } = W;
   // Railways: a bed of ballast, two rails, and masts for the wires in the
   // Netherlands. Over a bridge on a deck on piers, at heights straight from
   // end to end; one over our road RAIL_CLEAR m clear of it, and the railway
@@ -259,13 +261,27 @@ export function drawRails(W) {
     for (const o of [-1.3, -0.43, 0.43]) flat(o, o + 0.87, 0.022, hex('#85827a'));
     for (const o of [-0.78, 0.66]) flat(o, o + 0.12, 0.032, RAILC);
   }
-  // The barriers before it, but a tram's, each on the side one keeps to: of two tracks before the first one comes to.
-  const barred = crossings.filter(c => c.kind !== 'tram'), free = offWays(0.3);
-  if (detail > 0) for (const c of barred) for (const e of [1, -1]) {
-    const before = c.n - e * Math.round((BED + 1.8) / c.cos / ROAD_STEP), p = road[before];
-    if (!p || barred.some(o => o !== c && (c.n - o.n) * e > 0 && Math.abs(o.n - c.n) < 12)) continue;
-    const o = riding * e * (p.q.w / 2 + 0.75), x = p.x + p.ca * o, y = p.y - p.sa * o;
-    if (mine(x, y) && free(x, y)) thing(ctx, 'level_crossing', x, y, G.at(x, y) - 0.05, 0, -riding, far2(x, y), Math.atan2(-p.sa * e, p.ca * e));
+  // The barriers before it, but a tram's, each on the side one keeps to: of two tracks before the first one comes to. For who comes over
+  // (x, y) the way (ux, uy), square to the track by cos, on a road w m wide.
+  const barred = detail > 0 ? crossings.filter(c => c.kind !== 'tram') : [], free = [offRoad(0.3), offWays(0.3)];
+  const barrier = ({ x, y, cos }, ux, uy, w) => {
+    const back = (BED + 1.8) / cos, o = riding * (w / 2 + 0.75), [bx, by] = [x - ux * back + uy * o, y - uy * back - ux * o];
+    if (mine(bx, by) && free.every(off => off(bx, by))) thing(ctx, 'level_crossing', bx, by, G.at(bx, by) - 0.05, 0, -riding, far2(bx, by), Math.atan2(-ux, uy));
+  };
+  const barring = [[barred, barred[0] && road[barred[0].n].q.w]];
+  // And of the roads for cars close by over the same tracks, as the one our path runs beside.
+  for (const [k, surf, pts, bridge] of barred.length ? world.roads || [] : []) if (!bridge && k in DRIVES) for (let i = 1; i < pts.length; i++) {
+    const [[x0, y0], [x1, y1]] = [pts[i - 1], pts[i]], l = Math.hypot(x1 - x0, y1 - y0) || 1, ux = (x1 - x0) / l, uy = (y1 - y0) / l, met = [];
+    for (const c of barred) {
+      const [a, b] = [[x0, y0], [x1, y1]].map(([x, y]) => (x - c.x) * c.uy - (y - c.y) * c.ux), t = a / (a - b), x = x0 + (x1 - x0) * t, y = y0 + (y1 - y0) * t;
+      const off = Math.hypot(x - c.x, y - c.y), cos = Math.abs(ux * c.uy - uy * c.ux);
+      if (a * b < 0 && cos > 0.35 && off < 40 && off > road[c.n].q.w / 2 + 1) met.push({ x, y, cos, way: [ux, uy] });
+    }
+    if (met.length) barring.push([met, sideOf([k, surf], W.S).w]);
+  }
+  for (const [met, w] of barring) for (const c of met) for (const e of [1, -1]) {
+    const [ux, uy] = (c.way || [road[c.n].sa, road[c.n].ca]).map(v => v * e);
+    if (!met.some(o => o !== c && Math.abs(o.x - c.x) + Math.abs(o.y - c.y) < 40 && (o.x - c.x) * ux + (o.y - c.y) * uy < 0)) barrier(c, ux, uy, w);
   }
   // The mouth of a tunnel: a box of stone, open in front, from there on into the hill to where the land lies over it; none where a road comes first.
   function mouth(way) {

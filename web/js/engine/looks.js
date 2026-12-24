@@ -823,6 +823,7 @@ for (const R of [REGIONS, OWN].flatMap(t => Object.values(t))) if (R.inner) R.in
 // The rules of a country's roads. mid: the line down the middle of its
 // roads, {c: its colour, dash: [m of line, in every m] or none (solid),
 // double: two}; a path has PATH's in every country;
+// lesser: what a road of the third class has of them (tertiary) where that is otherwise, as stretches.js has it: {mid, edge};
 // edge: the colour of the lines along the edges, edgeIn: how far in from the asphalt's edge they lie, m; rail: where the land falls
 // away beside a mountain road, 'wall' a low stone wall, else a steel rail of
 // this colour (tubes: of two tubes); posts: a post at the edge every 50 m beside a road with
@@ -836,14 +837,15 @@ for (const R of [REGIONS, OWN].flatMap(t => Object.values(t))) if (R.inner) R.in
 // measured from the photos; 3 in every 12 m where we know of none.
 const WHITE = '#dcdcd4', YELLOW = '#d2a13d', STEEL = '#9d9f9d', WOOD = '#7a5a3c', CONCRETE = '#a8a6a0';
 const SIGN = ['#111111', '#ffffff', '#111111'];
-const LAND = { mid: { c: WHITE, dash: [3, 12] }, edge: WHITE, edgeIn: 0.18, rail: STEEL, tubes: false, posts: null, lamp: 'arm', sign: SIGN, kerb: null, wires: null,
+const LAND = { mid: { c: WHITE, dash: [3, 12] }, lesser: null, edge: WHITE, edgeIn: 0.18, rail: STEEL, tubes: false, posts: null, lamp: 'arm', sign: SIGN, kerb: null, wires: null,
   masts: true, stop: '#e3c23a', post: '#d9b02c', left: false };
 // The line down a cycle or foot path: white dashes, whatever the roads
 // have (the Golden Gate's footway has no double yellow, Hawk Hill #4 #5).
 export const PATH = LAND.mid;
 export const LANDS = {
-  // White on blue town signs; no poles or wires.
-  NL: { sign: ['#ffffff', '#1d4f91', '#ffffff'], post: '#d9762c' },
+  // White on blue town signs; no poles or wires. On its roads of 60 km/h a broken line along each edge and none between (drenthe #4884,
+  // amstel #8900 #9937, amsterdam #23245).
+  NL: { lesser: { mid: null, edge: { dash: [1, 5], in: 0.5 } }, sign: ['#ffffff', '#1d4f91', '#ffffff'], post: '#d9762c' },
   // Concrete poles with wires along the roads (Huy #3 #0 #8; Kwaremont #7
   // #1 #3 out of town, where we draw no wires).
   BE: { sign: ['#c8102e', '#ffffff', '#111111'], wires: CONCRETE, post: '#b03a30' },
