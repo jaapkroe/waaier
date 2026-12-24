@@ -270,9 +270,9 @@ export function shapeLand(W) {
     if (tip !== null && tip > p.z - 0.5) return { off: 0, share: 1, z: tip, dir: p.dir };
     if (!p || deck[n] === 2) return null;
     const under = deck[n] && d < Math.max(edgeOf(n, -1), edgeOf(n, 1)) + 1 ? { top: p.z - UNDER_DECK - 0.3 } : null;
-    // At a bridge's end it can cross ours, or go under it.
+    // At a bridge's end it can cross ours, a hand under its asphalt there, or go under it.
     if (deck[n] && (d > p.q.w / 2 + 2 || !tips.some(t => Math.abs(t.n - n) < 4))) return under;
-    return { off: d - p.q.w / 2, verge: hill ? 1.5 : 8, share: 1 - blendTo(d - spare(n, x, y)), z: p.z, dir: p.dir, ...under };
+    return { off: d - p.q.w / 2, verge: hill ? 1.5 : 8, share: 1 - blendTo(d - spare(n, x, y)), z: p.z - (deck[n] && d < p.q.w / 2 ? 0.2 : 0), dir: p.dir, ...under };
   });
   for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) {
     const k = j * near.w + i, x = near.x(i), y = near.y(j), dem = land[k];

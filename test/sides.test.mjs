@@ -781,6 +781,12 @@ test('a road that meets ours at the end of a bridge has its corners there, and n
   }
 });
 
+// The ground of a path that crosses ours where our bridge has begun was higher than the deck.
+test('no ground lies on our deck where a path crosses it at its end', () => {
+  const { s } = river({ line: [[0, 238], [0, 362]], z: (x, y) => (y > 250 && y < 350 ? 94 : 100 + 0.03 * x), roads: [['footway', null, [[-60, 243], [60, 243]]]] });
+  for (let x = -2.5; x <= 2.5; x += 0.25) for (const y of [242, 243, 244]) assert.equal(top(s, x, y)[1], 'asphalt', `${x} m from its middle, ${y}`);
+});
+
 test('a street along the foot of a bridge, just past its wall, goes level under it', () => {
   // Ours comes to it on a bank 2.8 m high over a valley floor.
   const floor = (x, y) => 100 - 2.8 * Math.min(1, Math.max(0, (y - 150) / 30)) * Math.min(1, Math.max(0, (450 - y) / 30));

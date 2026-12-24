@@ -57,7 +57,7 @@ export function layRoads(W, land, ends, own) {
   setHeights(P, ends.map(p => at.get(spot(p))).filter(i => i !== undefined), round, own);
   // The land at each sample: as high as the nearest of them, less so from FLAT m beside it on.
   const sum = new Float32Array(N), all = new Float32Array(N), most = new Float32Array(N);
-  const free = links.filter(([a, b]) => Math.min(P[a].pin, P[b].pin) < Infinity && !P[a].lost && !P[b].lost);
+  const free = links.filter(([a, b]) => !(P[a].ours && P[b].ours) && !P[a].lost && !P[b].lost);
   for (const [a, b, foot, hw, weight] of free) {
     const A = P[a], B = P[b], R = hw + FLAT[foot] + BANK[foot];
     const lo = [Math.min(A.x, B.x), Math.min(A.y, B.y)], hi = [Math.max(A.x, B.x), Math.max(A.y, B.y)], [i0, j0] = lo.map(v => Math.floor((v - hw - CLOSE[1]) / BIN));
@@ -159,7 +159,10 @@ function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
   };
   const point = (x, y, of) => {
     const key = spot([x, y]), there = at.get(key);
-    if (there === undefined) { at.set(key, P.length); return P.push({ x, y, ...of, ...dry(x, y), next: [], beside: -1, close: 0, share: 0, pin: 0, to: 0, top: Infinity }) - 1; }
+    if (there === undefined) {
+      at.set(key, P.length);
+      return P.push({ x, y, ...of, ...dry(x, y), next: [], beside: -1, close: 0, share: 0, pin: 0, to: 0, ours: false, top: Infinity }) - 1;
+    }
     if (of.weight > P[there].weight) Object.assign(P[there], of);
     return there;
   };
@@ -255,6 +258,7 @@ function setHeights(P, ends, round, own) {
     const share = (p.share = o.share * (1 - smooth(0, RAMP / 2, free.get(i) || 0)));
     p.pin = share > 0.5 && (o.off < Math.max(p.foot ? o.verge : 1.5, p.hw + 0.5) || (p.foot && p.next.length < 2)) ? Infinity : 40 * share * share * smooth(0.7, 0.95, along);
     p.to = o.z;
+    p.ours = p.pin === Infinity && o.off < 1.5 && !o.top; // ours lies over it there, but on a bridge
     if (p.pin === Infinity) p.z = p.to;
   });
   // Each as near to the land's height, to how that rises along it, to who lies beside it and to ours, as those pull at it.
