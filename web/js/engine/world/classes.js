@@ -124,10 +124,10 @@ export function waters(world, route) {
 // [[from, to, kind]] in m, from the surface the map gives at each point of
 // the route (world.own, made for this route). The kinds as Overture Maps
 // names them; paved (asphalt, concrete) and what the map does not know are
-// left out. But a path or track of which it knows no surface is of earth;
-// not a cycle path, and one of LINK m at most only where it joins such a
-// road, else it is as paved as what it joins. A gap of two points (20 m) or less between two of a kind is
-// closed; a stretch of fewer than three (30 m) is left out.
+// left out. But a path or track of which it knows no surface, and that is no
+// cycle path, is of earth; one of LINK m at most is as the road it joins. A
+// gap of two points (20 m) or less between two of a kind is closed; a
+// stretch of fewer than three (30 m) is left out.
 export const SURFACES = ['paving_stones', 'gravel', 'dirt', 'unpaved', 'metal'];
 const LINK = 120;
 export function surfaces(world, route) {
@@ -137,8 +137,8 @@ export function surfaces(world, route) {
   const bare = o => !!o && (!o[1] || o[1] === 'unknown') && (isTrail(o[0]) || o[0] === 'track');
   for (let i = 0, j; i < kind.length; i = j + 1) {
     for (j = i; bare(own[j]);) j++;
-    const by = j > i && [kind[i - 1], kind[j]].find(k => k === 'gravel' || LOOSE[k]);
-    if (by || (j - i) * route.step > LINK) kind.fill(by || 'dirt', i, j);
+    const of = (j - i) * route.step > LINK ? 'dirt' : j > i && [kind[i - 1], kind[j]].find(k => k === 'gravel' || LOOSE[k]);
+    if (of) kind.fill(of, i, j);
   }
   const gap = Math.round(20 / route.step), least = Math.round(30 / route.step);
   for (let i = 1; i < kind.length; i++) {

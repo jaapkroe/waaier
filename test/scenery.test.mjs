@@ -1247,9 +1247,10 @@ test('the surface of the road: stretches of a kind, from the map at each point',
   assert.deepEqual(S.widths({ own: wide }, { n: wide.length, step: 10, total: 180 }, region('nl')), [[0, 60, 6.4], [60, 110, 3.2], [150, 180, 5]]);
   // Of a path or track the map knows no surface of: earth, but not a cycle path; a short one is like the road it joins.
   const wild = [...run('tertiary', 'paved', 5), ...run('path', null, 10), ...run('tertiary', 'paved', 5), ...run('path', null, 20), ...run('cycleway', null, 20),
-    ...run('track', 'gravel', 5), ...run('path', null, 4), ...run('residential', null, 20)];
-  assert.deepEqual(S.surfaces({ own: wild }, { n: wild.length, step: 10, total: (wild.length - 1) * 10 }), [[200, 400, 'dirt'], [600, 690, 'gravel']]);
-  assert.deepEqual(S.widths({ own: wild }, { n: wild.length, step: 10, total: (wild.length - 1) * 10 }, region('nl')).slice(3, 5), [[200, 400, 1.4], [400, 600, 3.2]], 'a trail is narrow');
+    ...run('track', 'gravel', 5), ...run('path', null, 4), ...run('residential', null, 20), ...run('track', 'gravel', 5), ...run('path', null, 20)];
+  const trail = { n: wild.length, step: 10, total: (wild.length - 1) * 10 };
+  assert.deepEqual(S.surfaces({ own: wild }, trail), [[200, 400, 'dirt'], [600, 690, 'gravel'], [890, 940, 'gravel'], [940, 1130, 'dirt']]);
+  assert.deepEqual(S.widths({ own: wild }, trail, region('nl')).slice(3, 5), [[200, 400, 1.4], [400, 600, 3.2]], 'a trail is narrow');
   // As routes.json has them: node routes/routes.mjs when a world changes.
   for (const id of IDS) {
     const x = id === 'alpe' ? alpe : load(id), s = ROUTES.find(r => r.id === id).surface || [];
