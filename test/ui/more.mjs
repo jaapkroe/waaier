@@ -1013,7 +1013,7 @@ try {
   assert.ok(lead, 'at the front it says so, in yellow');
   assert.ok(gap, 'the gap to who is behind, in seconds, on their tile');
   assert.ok(handed.every(x => /Rij een poosje 10% rustiger, dan komt de volgende voorbij\.$/.test(x)), `how to hand over: ${handed}`);
-  await until('the company in too', () => peek(q.page, '(app) => app.session.room.riders.every(r => r.times?.fin > 0)'), 40000);
+  await until('the company in too', () => peek(q.page, '(app) => app.session.room.riders.every(r => r.times?.fin > 0)'), 90000); // up the hill, some 50 s after me
   await until('their times on their tiles', async () => (await q.page.locator('.tile:not(.mine) .gap').allTextContents()).every(t => /^\d:\d\d$/.test(t)), 3000);
   assert.equal(await q.page.locator('.step strong').innerText(), (await raceBox()).split('\n')[1], 'one time for the race: its clock stands at the finish');
   // At the line the sprint, the lap and the finish end at once: one flag,
