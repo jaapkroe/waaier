@@ -108,12 +108,12 @@ test('each route has its own lines, red lanes and rails', () => {
     return new Set([-4, 0, 4].flatMap(e => { const { x, y } = land.place(d + e); return land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats.filter(f => f[4] !== undefined).map(([k]) => k); }));
   };
   const LINES = ['line mid', 'line edge', 'white', 'path'];
-  for (const [id, spot, all] of [['calobra', [39.83014, 2.80476], ['line edge']], ['kotor', [42.41034, 18.77899], []], ['fuji', [35.38269, 138.94277], ['line mid', 'line edge']],
+  for (const [id, spot, all] of [['reis', [39.83014, 2.80476], ['line edge']], ['kotor', [42.41034, 18.77899], []], ['fuji', [35.38269, 138.94277], ['line mid', 'line edge']],
     ['fuji', [35.40263, 138.92235], ['line edge', 'white']], ['amstel', [50.86128, 5.82541], ['white', 'path']], ['neringa', [55.4417, 21.07173], []]]) {
     const on = what(id, spot);
     assert.deepEqual(LINES.filter(k => on.has(k)), all, `${id} at ${spot}`);
   }
-  for (const [id, spot, rail] of [['stelvio', [46.53347, 10.4769], 'wall'], ['calobra', [39.83095, 2.80638], 'logs'], ['angliru', [43.2432, -5.92016], 'rail']]) {
+  for (const [id, spot, rail] of [['prato', [46.53347, 10.4769], 'wall'], ['reis', [39.83095, 2.80638], 'logs'], ['riosa', [43.2432, -5.92016], 'rail']]) {
     assert.ok(what(id, spot).has(rail), `${id} at ${spot}`);
   }
 });
@@ -139,7 +139,7 @@ test('a river is no sea on the skyline, and water behind a hill is not seen', ()
 // swims, in the water; and there are some on most of the routes.
 test('animals graze along most routes, each where it can stand', () => {
   let many = 0;
-  for (const id of ['huez', 'groesbeek', 'ronde', 'veluwezoom', 'stelvio', 'oosterschelde', 'mclaren', 'strade']) {
+  for (const id of ['huez', 'groesbeek', 'ronde', 'veluwezoom', 'prato', 'oosterschelde', 'mclaren', 'siena']) {
     const land = landOf(ROADS.find(p => p.id === id)), all = herds(land);
     if (all.length / (land.total / 1000) > 20) many++;
     for (const o of all) {
@@ -276,7 +276,7 @@ function covered(w, fills, d, aheads) {
 test('round a hairpin nothing covers the road ahead: no tree below its edge, no wall, no bank', async () => {
   const { World } = await import('../web/js/view/world.js');
   const over = [];
-  for (const [id, ...spots] of [['stelvio', [46.54484, 10.50504], [46.54132, 10.50203]], ['huez'], ['kotor'], ['fleche'], ['strade', [43.28684, 11.54614]]]) {
+  for (const [id, ...spots] of [['prato', [46.54484, 10.50504], [46.54132, 10.50203]], ['huez'], ['kotor'], ['fleche'], ['siena', [43.28684, 11.54614]]]) {
     const route = unpack(ROADS.find(p => p.id === id)), { fills, canvas } = painter(), w = Object.assign(new World(canvas), { patience: Infinity });
     w.draw({ route, d: 0, dt: 0.07, riders: [] });
     // The sharpest bends, each ridden into.
@@ -301,7 +301,7 @@ test('round a hairpin nothing covers the road ahead: no tree below its edge, no 
 // of it, and so is the road where it bends along it.
 test('no building is painted over a rider or a road before it', async () => {
   const { World } = await import('../web/js/view/world.js');
-  for (const [id, spot, ahead] of [['strade', [43.24096, 11.55349], 6], ['groesbeek', [51.83507, 5.85939], 6], ['huez', [45.09211, 6.0659], 6], ['fleche', [50.51631, 5.2462], 25], ['montreal', [45.49921, -73.61593], 60]]) {
+  for (const [id, spot, ahead] of [['siena', [43.24096, 11.55349], 6], ['groesbeek', [51.83507, 5.85939], 6], ['huez', [45.09211, 6.0659], 6], ['fleche', [50.51631, 5.2462], 25], ['montreal', [45.49921, -73.61593], 60]]) {
     const { fills, canvas } = painter(), route = unpack(ROADS.find(p => p.id === id)), d = metreAt(route, spot), w = Object.assign(new World(canvas), { patience: Infinity });
     w.draw({ route, d, dt: 0.03, eye: 0.75, riders: [{ id: 1, d: d + ahead, side: 0, color: '#123456' }] });
     const [{ x, y, k }] = canvas.riders, after = fills.slice(fills.findLastIndex(([c]) => c === '#123456') + 1).filter(([, q]) => inside(q, x, y - 1.2 * k));
@@ -358,7 +358,7 @@ test('cobbles are rows of setts, and gravel has tracks', () => {
   const wide = ([, p]) => Math.max(...p.filter((_, q) => q % 3 === 0).map((x, n) => Math.hypot(x - p[0], p[n * 3 + 1] - p[1])));
   assert.ok(joints.filter(j => wide(j) > half * 2 - 0.3).length > joints.length / 2);
   assert.ok(flats.filter(([what]) => what === 'cobble dark').length > 25);
-  assert.ok(on('strade', [43.2631, 11.54786]).flats.filter(([what]) => what === 'track').length >= 2);
+  assert.ok(on('siena', [43.2631, 11.54786]).flats.filter(([what]) => what === 'track').length >= 2);
   assert.ok(on('huez', [45.06816, 6.04471]).flats.every(([what]) => !['joint', 'track'].includes(what)));
 });
 
@@ -366,7 +366,7 @@ test('cobbles are rows of setts, and gravel has tracks', () => {
 test('a street has a pavement, a road through the land a dark verge', () => {
   const what = (id, spot) => { const land = open(unpack(ROADS.find(p => p.id === id))), { x, y } = land.place(metreAt(land.route, spot)); return new Set(land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats.map(([k]) => k)); };
   for (const [id, spot, street] of [['ronde', [50.8448, 3.6075], true], ['kigali2025', [-1.96706, 30.04945], true], ['huez', [45.09144, 6.06369], true], ['huez', [45.07089, 6.04431], false],
-    ['strade', [43.2631, 11.54786], false], ['mclaren', [-35.28834, 138.57539], false]]) {
+    ['siena', [43.2631, 11.54786], false], ['mclaren', [-35.28834, 138.57539], false]]) {
     const all = what(id, spot);
     assert.deepEqual([all.has('pavement'), all.has('verge')], [street, !street], `${id} at ${spot}`);
     assert.ok(!street || !all.has('line edge'), `${id} at ${spot}: no edge lines in a street`);

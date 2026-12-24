@@ -81,8 +81,9 @@ const DRIVEN = Object.fromEntries(Object.entries(VEHICLES).map(([k, v]) => [k, v
 // knows are full near the top; any other route's have a few.
 export const FAME = {
   huez: 1, bedoin: 0.9, ronde: 1, fleche: 1, roubaix: 0.9, liege: 0.7, paris: 0.7, nocturne: 0.5,
-  angliru: 0.95, amstel: 0.9, stelvio: 0.75, kigali2025: 0.9, edelweiss: 0.6, tatra: 0.7, farellones: 0.3,
-  groesbeek: 0.5, mclaren: 0.6, montreal: 0.45, strade: 0.5, freiburg: 0.4, calobra: 0.3, bogota: 0.4, rio: 0.5,
+  riosa: 0.95, amstel: 0.9, prato: 0.75, sanremo: 0.8, kigali2025: 0.9, edelweiss: 0.6, tatra: 0.7, farellones: 0.3,
+  groesbeek: 0.5, mclaren: 0.6, montreal: 0.45, siena: 0.6, freiburg: 0.4, reis: 0.3, bogota: 0.4, rio: 0.5,
+  ghisallo: 0.6, sella: 0.5, madrid: 0.5, teide: 0.3, girona: 0.2,
   fuji: 0.6, hafeet: 0.6, singapore: 0.5, asmara: 0.5,
 };
 const FEW = 0.1; // the fame of any other route
@@ -96,6 +97,7 @@ const CHEERS = {
   AT: ['AUF GEHT’S', 'HOPP', 'GEMMA', 'LOS LOS'], DE: ['AUF GEHT’S', 'LOS', 'HOPP HOPP', 'ZIEH!'], SI: ['GREMO', 'DAJMO', 'BRAVO', 'GREMO!'],
   PL: ['DAWAJ', 'DAWAJ DAWAJ', 'JAZDA', 'HEJ HEJ'],
   CO: ['VAMOS', '¡DALE!', 'VAMOS'], RW: ['KOMERA', 'ALLEZ', 'KOMERA!'], JP: ['ファイト', '頑張れ', 'GO GO'], CA: ['ALLEZ', 'LET’S GO', 'GO GO GO'],
+  PT: ['FORÇA', 'VAMOS', 'BORA', 'FORÇA!'],
 };
 const NAMES = {
   NL: ['JIP', 'SANNE', 'TEUN', 'FLEUR', 'MEES', 'NOOR', 'OPA JAN', 'ROOS'], BE: ['JEF', 'LIEN', 'STAF', 'AMBER', 'WARD', 'ELKE', 'MIEL', 'LORE'],
@@ -103,6 +105,7 @@ const NAMES = {
   ES: ['PABLO', 'LUCÍA', 'IKER', 'CARMEN', 'PACO', 'NEREA'], CH: ['URS', 'NINA', 'BEAT', 'LENA'], AT: ['SEPP', 'LENA', 'HANNES', 'RESI'],
   DE: ['MAX', 'LENA', 'OTTO', 'MIA'], RW: ['KEZA', 'MANZI', 'GANZA'], JP: ['ユイ', 'ハル', 'ケン'], CA: ['MAËL', 'ZOE', 'LIAM'], SI: ['MIHA', 'ANJA', 'JAKA'],
   PL: ['KUBA', 'ZOSIA', 'JANEK', 'HANIA'],
+  PT: ['JOÃO', 'INÊS', 'TIAGO', 'MARTA'],
 };
 // Of a route its own word, which stands on the road of its last climb in truth; where that climbs more than `steep` that word alone, one after another.
 const OWN = { fleche: { word: 'Huy', steep: 0.09 } };

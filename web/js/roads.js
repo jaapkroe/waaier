@@ -13,10 +13,12 @@ export const FIRST = 'groesbeek';
 // who still has the old one in a plan. No id comes back for another road.
 export const WENT = {
   alpe: { name: 'Alpe d’Huez', now: 'huez' },
+  angliru: { name: 'Angliru', now: 'riosa' },
   arenberg: { name: 'Trouée d’Arenberg', now: 'roubaix' },
   azami: { name: 'Fuji Azami Line', now: 'fuji' },
   ballon: { name: 'Ballon d’Alsace', now: 'freiburg' },
   bled: { name: 'Bled', now: 'vevey' },
+  calobra: { name: 'Sa Calobra', now: 'reis' },
   cauberg: { name: 'Cauberg en Sibbe', now: 'amstel' },
   chapman: { name: 'Chapman’s Peak', now: 'capetown' },
   chinesa: { name: 'Vista Chinesa', now: 'rio' },
@@ -38,6 +40,8 @@ export const WENT = {
   patios: { name: 'Alto de Patios', now: 'bogota' },
   posbank: { name: 'Posbank', now: 'veluwezoom' },
   schauinsland: { name: 'Schauinsland', now: 'freiburg' },
+  stelvio: { name: 'Passo dello Stelvio', now: 'prato' },
+  strade: { name: 'Monte Sante Marie', now: 'siena' },
   ventoux: { name: 'Mont Ventoux', now: 'bedoin' },
   vrsic: { name: 'Vršič', now: 'trollstigen' },
   willunga: { name: 'Willunga Hill', now: 'mclaren' },

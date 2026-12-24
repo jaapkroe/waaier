@@ -401,9 +401,10 @@ function noHoles(s, { route }, id) {
 // `node test/odd.mjs` gives it, and 1 for chance; not named: none. Who solves some lowers its number.
 const MOST = {
   amsterdam: 102.1, groesbeek: 30.5, heuvelland: 29.9, paris: 22.9, fleche: 22.9, liege: 21.1, london: 20.6, oosterschelde: 17.7, bollenstreek: 15.1, drenthe: 14.7, huez: 12.0,
-  amstel: 8.1, calobra: 5.7, depanne: 5.3, stelvio: 4.8, ronde: 4.6, bealach: 3.4, veluwezoom: 3.3,
+  amstel: 8.1, depanne: 5.3, ronde: 4.6, bealach: 3.4, veluwezoom: 3.3,
   roubaix: 1.2,
   copenhagen: 29, vevey: 18.6, kotor: 11, freiburg: 4.2, trollstigen: 4.2, edelweiss: 3.6, tatra: 1.5,
+  sanremo: 63.9, rome: 40.9, ghisallo: 37.3, girona: 32.4, prato: 32.2, reis: 17.1, madrid: 14.4, siena: 11.1, sintra: 9.3, sella: 7.4, teide: 6.6, riosa: 4.3,
   sunmoon: 29.1, hafeet: 19.3, mauritius: 13.2, kigali2025: 12.3, asmara: 7.3, capetown: 4.6, fuji: 2.8, yangshuo: 2, singapore: 1.7,
   rio: 42.1, borabora: 27.8, bogota: 25.9, mexico: 23.4, marin: 21.8, antigua: 13.6, rotorua: 10.7, mclaren: 8.2, saipan: 7.8, farellones: 5.7, bariloche: 2.7,
   curacao: 2, maras: 1.3,
@@ -652,7 +653,7 @@ test('where a road turns back on itself one rides round, from one side of it to 
 // on the Stelvio at 0.07 of their speed. And far from the
 // middle of a tight bend one would stand still too, or fly round it.
 test('round a tight bend riders go on at near the speed they ride, on its inside and on its outside', () => {
-  for (const id of ['stelvio', 'vevey', 'angliru', 'fuji', 'kigali2025']) {
+  for (const id of ['prato', 'vevey', 'riosa', 'fuji', 'kigali2025']) {
     const p = ROADS.find(p => p.id === id), r = R.unpack(p), place = S.placer(r, r.lat[0], r.lon[0]), keep = place.keep = keepsLeft(p.land) ? -1 : 1;
     const path = { lane: 1.1 * keep, leeway: S.leewayOf(place, new Float32Array(Math.ceil(r.total / 2.5) + 2).fill(3)) };
     for (const side of [-0.95, 0.75]) {
@@ -720,8 +721,8 @@ test('a road that comes onto itself goes onto its first line over some metres, n
   near(place(place.total - 60).y, 0, 0.4, 'on its first line');
 });
 
-test('where our road passes over itself it is on a deck, and nothing of it stands on the road below nor on the one above: Sa Calobra', need('calobra'), () => {
-  const { world, route } = load('calobra'), s = S.build(world, route), place = S.placer(route, s.lat0, s.lon0);
+test('where our road passes over itself it is on a deck, and nothing of it stands on the road below nor on the one above: Sa Calobra', need('reis'), () => {
+  const { world, route } = load('reis'), s = S.build(world, route), place = S.placer(route, s.lat0, s.lon0);
   assert.equal(s.stats.bridges.decks, 1);
   // Under it, over the whole lane, there is 4 m of air; and over it, where it climbs in a bend.
   let over = 0;

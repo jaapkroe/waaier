@@ -133,6 +133,8 @@ const BRICKS = ['brick', 'brick', 'brick', 'brick', 'plaster'];
 // A hill land's: scrub and heath are pasture (no heather in bloom).
 const PASTURE = { heath: ['#6a7a38', '#828b46', 1], scrub: ['#6a7a38', '#828b46', 1] };
 const CHURCH_HILL = { wall: '#ece6d8', roof: '#4a4f57', spire: 1, copper: 0 };
+// The south's: a low roof of tiles on its tower, no spire.
+const CHURCH_SOUTH = { wall: '#e6dfd0', roof: '#9c6a50', roofOf: 'roof_tiles', spire: 0, copper: 0 };
 // The tropics: green all year, dark woods, red earth.
 const TROPIC = { grass: ['#6c8038', '#788a42', 0.6], meadow: ['#6c8038', '#788a42', 0.6], forest: ['#364a24', '#46552b', 1], sand: ['#b0714c', '#b29d7c', 1],
   scrub: ['#5b6b33', '#67753b', 1], heath: ['#5b6b33', '#67753b', 1] };
@@ -552,6 +554,23 @@ export const REGIONS = {
       rest: { broad: 0.8, palm: 0.2 }, map: { broad: 0.85, palm: 0.15 } },
     raptor: 'eagle', waders: { heron: 0.08 },
     herds: { open: { goat: 0.15 }, scrub: { goat: 0.08 }, forest: { monkey: 0.06 }, water: { duck: 0.35 } } },
+  // A volcano, Tenerife's by its photos: white and ochre blocks with flat roofs by the sea, dry terraces, then a wood of
+  // Canary pines on brown needles, and above it bare lava, brown to black, with cushions of broom.
+  lava: { garden: [['wall', 1], ['wall', 1.3], null], yards: false,
+    cut: { wall: 0.1, rock: 0.9 }, stone: '#6d6157', soil: '#8a6a4c', dry: true, hill: true, bare: 'rock',
+    road: '#5d5b59', gravel: '#7d7268', verge: '#8a7650', cobble: '#6f6b66',
+    row: [6, 10], trim: ['#d9d0bf', '#b9a98f'], gutter: null, parapet: 0.8, plinth: ['#8f8475', '#a89b88'], foot: 0.3, window: [1, 1.3], panes: ['pair', 'pane'], deep: 0.18,
+    shuts: 0.3, porch: 0.1, dormers: 0, chimneys: 0.1, skylights: 0, shops: 0.15,
+    walls: ['#ece7dc', '#e3d8c2', '#d9b98c', '#efe9dd', '#cfa27c'], roofs: ['#9c6a50', '#8d5c44', '#a89a86'], floors: [2, 1, 2, 3], shapes: ['flat', 'flat', 'hipped'], pitch: 20,
+    eaves: 0.3, frame: '#8a6f54', doors: ['#6b4a32', '#3f5f4a', '#4f6f86'], shutters: ['#5f7f5a', '#7a5232'], wall: '#7d7063', church: CHURCH_SOUTH,
+    ground: { rock: ['#5d5148', '#85705c', 1], scrub: ['#80744f', '#96845f', 1], heath: ['#80744f', '#96845f', 1], grass: ['#8a7d55', '#a1906a', 1],
+      meadow: ['#8a7d55', '#a1906a', 1], forest: ['#6a563b', '#806a4a', 1], sand: ['#8d7a63', '#a58f74', 1], farm: ['#8a7a55', '#9c8a65', 1] },
+    leaf: { broad: ['#52633a', '#5d6d42'], pine: ['#4c5c34', '#58683c'], bush: ['#6c7349', '#7a7e55', '#5f6741'], palm: ['#66743f', '#707d48', '#5c6a3a'] },
+    trees: { orchard: { fruit: 0.7, palm: 0.3 }, forest: { pine: 1 }, scrub: { bush: 0.95, palm: 0.05 }, heath: { bush: 1 }, open: { bush: 0.8, palm: 0.2 },
+      rest: { palm: 0.5, bush: 0.3, broad: 0.2 }, map: { palm: 0.6, broad: 0.4 },
+      high: [[700, { pine: 0.75, bush: 0.25 }], [2050, { bush: 0.9, pine: 0.1 }, 0.4]] },
+    raptor: 'eagle',
+    herds: SOUTH },
 };
 for (const k in REGIONS) REGIONS[k] = { ...BASE, ...REGIONS[k] };
 // Where a country builds otherwise than the rest of its region: 'style LAND'.
@@ -748,6 +767,39 @@ export const OWN = {
     ground: { ...PASTURE, forest: ['#37452a', '#4b5230', 1], scrub: ['#55653a', '#6b7443', 1] }, leaf: { ...TROPIC_LEAF, pine: ['#37482a', '#40512f', '#304026'] },
     trees: { forest: { pine: 0.6, broad: 0.15, palm: 0.1, bush: 0.15 }, scrub: { bush: 0.8, palm: 0.2 }, open: { broad: 0.6, pine: 0.4 }, rest: { broad: 0.6, pine: 0.4 },
       map: { broad: 0.6, pine: 0.4 } }, rows: null, herds: { ...HERDS, open: { sheep: 0.4, cow: 0.2 } } },
+  // Above Lake Como: tall rendered houses, ochre, cream and pink, under low tiles; woods of chestnut.
+  'vosges IT': { walls: ['#dcc08c', '#e8dcc0', '#d8a98a', '#cfb48a', '#e6d3b0'], roofs: ['#8a5a45', '#7e5040', '#96664f', '#6f5a51'], roofing: 'roof_tiles', pitch: 22,
+    floors: [3, 2, 3, 4], row: [7, 10], shutters: ['#4f6b4a', '#5f7f5a', '#6b4a32'], balconies: 0.4, balcony: '#3a3a38', railing: 'rails', brickFarms: false,
+    trees: { forest: { broad: 0.62, beech: 0.18, oak: 0.2 }, open: { broad: 0.8, fruit: 0.2 }, orchard: { olive: 0.5, fruit: 0.5 }, scrub: { bush: 0.8, broad: 0.2 },
+      rest: { broad: 0.7, cypress: 0.2, pine: 0.1 }, map: { broad: 0.9, cypress: 0.1 }, high: [[900, { beech: 0.6, spruce: 0.25, broad: 0.15 }]] } },
+  // Round Girona: farms and villages of honey-grey stone, hills of holm and cork oak with Aleppo pines.
+  'med ES': { walls: ['#cdb58c', '#d8c7a4', '#bfa985', '#e6dcc4', '#d2b48c'], front: ['stone', 'plaster', 'stone', 'plaster', 'stone'],
+    church: { ...CHURCH_SOUTH, wall: '#cdb58c' },
+    trees: { ...REGIONS.med.trees, forest: { holm: 0.5, pine: 0.26, oak: 0.16, broad: 0.08 }, open: { oak: 0.5, olive: 0.2, cypress: 0.3 } } },
+  // Sintra and Cascais: white walls under orange tiles; stone pines by the sea, a damp wood of broad trees, pines and cypresses in the hills.
+  'med PT': { gravel: '#b39f85', walls: ['#efece4', '#e9e4d8', '#f2efe8', '#e8d3a6', '#e6c4b0'],
+    roofs: ['#a8583a', '#9b5236', '#b0654a', '#8f4c34'], trim: ['#d9d2c2', '#c9bca4'],
+    shutters: ['#4f6f52', '#6b4a32', '#6d8a99'], stone: '#a19c90', church: { ...CHURCH_SOUTH, wall: '#eeeae0' },
+    trees: { ...REGIONS.med.trees, forest: { pine: 0.38, broad: 0.4, oak: 0.14, cypress: 0.08 }, open: { pine: 0.6, broad: 0.4 }, rest: { pine: 0.4, broad: 0.45, cypress: 0.15 },
+      map: { broad: 0.7, pine: 0.3 } } },
+  // Madrid's boulevards: six to eight floors of pale stone, cream render and pink brick, flat behind a parapet or under tiles, rows of planes.
+  'paris ES': { walls: ['#ddd2bc', '#e4dccb', '#b98c70', '#cdbfa5', '#e8dfca'], roofs: ['#9c6248', '#8d563f', '#7a8289'], shapes: ['flat', 'hipped', 'flat', 'mansard'], pitch: 24,
+    floors: [6, 7, 5, 8], dormers: 0.2, front: ['stone', 'plaster', 'brick', 'stone', 'plaster'], church: { ...CHURCH_SOUTH, wall: '#d9c6a4' } },
+  // Rome: ochre, orange and cream render with shutters under low tiles; umbrella pines, cypresses, planes along the Tiber.
+  'paris IT': { walls: ['#d2a06c', '#dcb98a', '#c98a5e', '#e4d3b0', '#d9a987'], roofs: ['#9c6a50', '#8d5c44', '#a87860'], roofing: 'roof_tiles',
+    shapes: ['hipped', 'flat', 'gabled'], pitch: 18, floors: [5, 4, 5, 3], shuts: 0.85, shutters: ['#6b5a44', '#5f6f5a', '#7a5a42'],
+    balconies: 0.15, dormers: 0, front: ['plaster', 'plaster', 'plaster', 'stone', 'plaster'],
+    dry: true, verge: '#7f7a52', stone: '#a08a70', wall: '#b08a66', church: { ...CHURCH_SOUTH, wall: '#dccfb4' },
+    trees: { ...REGIONS.paris.trees, forest: { pine: 0.5, holm: 0.3, broad: 0.2 }, open: { pine: 0.6, cypress: 0.4 }, rest: { pine: 0.45, broad: 0.35, cypress: 0.2 },
+      map: { pine: 0.5, broad: 0.4, cypress: 0.1 } } },
+  // The Etna: black and rust-brown lava, tracks of grey ash, woods of Corsican pine, oak and beech with white birches.
+  'lava IT': { walls: ['#dcc08c', '#e4d6b8', '#cf9f7a', '#8a7f74'], roofs: ['#8a5a45', '#7e5040', '#96664f'], roofing: 'roof_tiles', shapes: ['gabled', 'hipped'],
+    cut: { wall: 0.05, rock: 0.75 }, stone: '#514a45', soil: '#5a4c42', gravel: '#77706a', verge: '#6d6748', dry: false,
+    ground: { ...REGIONS.lava.ground, rock: ['#3f3a37', '#5f544c', 1], scrub: ['#6b6a48', '#7c7452', 1], heath: ['#6b6a48', '#7c7452', 1], grass: ['#76754c', '#8b8459', 1],
+      meadow: ['#76754c', '#8b8459', 1], forest: ['#574a36', '#6d5c43', 1], sand: ['#4f4843', '#655a51', 1] },
+    trees: { orchard: { fruit: 1 }, forest: { pine: 0.6, oak: 0.25, broad: 0.15 }, scrub: { bush: 0.9, oak: 0.1 }, heath: { bush: 1 }, open: { oak: 0.5, bush: 0.5 },
+      rest: { pine: 0.6, broad: 0.4 }, map: { broad: 0.6, pine: 0.4 },
+      high: [[1300, { pine: 0.55, oak: 0.2, beech: 0.15, birch: 0.1 }], [1650, { pine: 0.45, beech: 0.35, birch: 0.2 }], [1950, { bush: 0.9, birch: 0.1 }, 0.4]] } },
 };
 for (const k in OWN) OWN[k] = { ...REGIONS[k.split(' ')[0]], ...OWN[k] };
 
@@ -786,6 +838,8 @@ export const LANDS = {
   // Low stone walls and parapets beside the pass road (Stelvio #0 #1 #2 #3
   // #4 #9; a steel rail at #5 #6).
   IT: { rail: 'wall', post: '#b03a30' },
+  // White dashes, a steel rail; red letter boxes.
+  PT: { post: '#b03a30' },
   // A steel rail (Schauinsland #4 #8 #7 #6, Mosel #8 #6), white posts with
   // a black band (Schauinsland #1 #9 #8), black on yellow town signs.
   DE: { mid: { c: WHITE, dash: [6, 18] }, posts: ['#f2f2ee', '#1e1e1e', 1], sign: ['#111111', '#f2c230', '#111111'] },
@@ -877,7 +931,7 @@ for (const k in LANDS) LANDS[k] = { ...LAND, ...LANDS[k] };
 // d'Alsace and Lavaux below). A country not here: the Netherlands'.
 export const MOUNTAIN = 1200;
 const STYLES = { NL: 'nl', BE: 'flemish', LU: 'meuse', FR: ['vosges', 'alps'], CH: ['vosges', 'tyrol'], DE: ['mosel', 'tyrol'], AT: 'tyrol',
-  SI: 'tyrol', IT: ['med', 'tyrol'], ES: 'med', CO: 'andes', BR: 'rio', ZA: 'cape', RW: 'rwanda', JP: 'japan', AU: 'dry', NZ: 'otago',
+  SI: 'tyrol', IT: ['med', 'tyrol'], ES: 'med', PT: 'med', CO: 'andes', BR: 'rio', ZA: 'cape', RW: 'rwanda', JP: 'japan', AU: 'dry', NZ: 'otago',
   US: 'california', CA: 'america', KE: 'savanna', ER: 'savanna', AE: 'desert', TW: 'subtropic', SG: 'subtropic', CN: 'subtropic', MU: 'rio',
   DK: 'flemish', NO: 'highland', LT: 'coast', CZ: 'tyrol', PL: ['nl', 'tyrol'], ME: 'mallorca',
 
@@ -904,6 +958,8 @@ const WORDS = {
     'PAPELERÍA', 'JUGOS'],
   pt: ['CAFÉ', 'LANCHONETE', 'RESTAURANTE', 'PIZZARIA', 'PADARIA', 'AÇOUGUE', 'CABELEIREIRO', 'FLORES', 'MERCADO', 'FARMÁCIA', 'SORVETES', 'BAR', 'HORTIFRUTI', 'BICICLETAS',
     'PAPELARIA', 'SUCOS'],
+  lu: ['CAFÉ', 'RESTAURANTE', 'PASTELARIA', 'SNACK-BAR', 'PADARIA', 'TALHO', 'CABELEIREIRO', 'FLORISTA', 'MERCEARIA', 'FARMÁCIA', 'GELADOS', 'GARRAFEIRA', 'LIVRARIA',
+    'BICICLETAS', 'PAPELARIA', 'ÓPTICA'],
   sl: ['KAVARNA', 'GOSTILNA', 'PICERIJA', 'BAR', 'PEKARNA', 'MESNICA', 'FRIZER', 'CVETLIČARNA', 'TRGOVINA', 'LEKARNA', 'SLADOLED', 'HOTEL', 'SOBE', 'KOLESA', 'SPOMINKI',
     'SLAŠČIČARNA'],
   en: ['CAFÉ', 'RESTAURANT', 'TAKEAWAY', 'BAR', 'BAKERY', 'BUTCHER', 'BARBER', 'FLOWERS', 'GENERAL STORE', 'BOOKS', 'PHARMACY', 'ICE CREAM', 'WINE', 'CYCLES', 'HARDWARE',
@@ -913,7 +969,7 @@ const WORDS = {
   zh: ['小吃', '茶', '早餐', '包子', '米粉', '水果', '五金', '超市', '便利店', '文具', '花店', '衣服', '旅社', '布', '酒', '米'],
   ja: ['そば', 'うどん', '喫茶', '食堂', '酒', '理容', 'パン', '薬', '花', '旅館', 'ラーメン', '商店', '茶', '自転車', '寿司', '米'],
 };
-const SPOKEN = { NL: 'nl', BE: 'nl', FR: 'fr', CH: 'fr', DE: 'de', AT: 'de', IT: 'it', SI: 'sl', ES: 'es', CO: 'es', BR: 'pt', RW: 'rw', JP: 'ja', CA: 'fr', MU: 'fr',
+const SPOKEN = { NL: 'nl', BE: 'nl', FR: 'fr', CH: 'fr', DE: 'de', AT: 'de', IT: 'it', SI: 'sl', ES: 'es', PT: 'lu', CO: 'es', BR: 'pt', RW: 'rw', JP: 'ja', CA: 'fr', MU: 'fr',
   TW: 'zh', CN: 'zh' };
 export const wordsOf = (style, land) => WORDS[(style === 'meuse' && 'fr') || (style === 'tyrol' && land === 'CH' && 'de') || SPOKEN[land] || 'en'];
 

@@ -1106,8 +1106,8 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   assert.ok(paint(plain, -0.2, 0.2) && paint(plain, half - 0.4, half) && paint(plain, -half, 0.4 - half), 'its country has a middle line and edge lines');
   // The Stelvio has none down the middle, Angliru none along the edges.
   const own = id => having([[0, LONG, STRETCHES[id][0].has]], { z: () => 100, style: 'nl', country: 'NL' });
-  assert.ok(!paint(own('stelvio'), -0.2, 0.2) && paint(own('stelvio'), half - 0.4, half));
-  assert.ok(paint(own('angliru'), -0.2, 0.2) && !paint(own('angliru'), half - 0.4, half));
+  assert.ok(!paint(own('prato'), -0.2, 0.2) && paint(own('prato'), half - 0.4, half));
+  assert.ok(paint(own('riosa'), -0.2, 0.2) && !paint(own('riosa'), half - 0.4, half));
   // From 300 m on red lanes, from 550 m a bank on its right and none on its left, higher than who rides there, as on the Cauberg.
   const s = having([[300, LONG, STRETCHES.amstel[0].has], [550, LONG, STRETCHES.amstel[1].has]], { z: () => 100, style: 'nl', country: 'NL' }), red = (x, y) => { const [, of] = top(s, x, y); return of; };
   assert.equal(red(2.5, 400), 'asphalt');

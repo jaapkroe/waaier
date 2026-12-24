@@ -1,0 +1,25 @@
+{
+  "name": "Madonna del Ghisallo",
+  "land": "IT",
+  "kind": "climb",
+  "hint": [
+    "De kapel van de renners, boven het Comomeer",
+    "The cyclists’ chapel, above Lake Como"
+  ],
+  "note": "Lake Como: from Limonta along the lake to Bellagio, up the Ghisallo of the Tour of Lombardy to the chapel, down to Asso, and by Valbrona and Onno back along the lake.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 300,
+  "way": {
+    "bbox": [9.241, 45.841, 9.318, 46.006],
+    "zoom": 14,
+    "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 1.5, "residential": 1.5, "cycleway": 1.2, "living_street": 2},
+    "tunnels": 60,
+    "via": [
+      [45.95848, 9.2694], [45.98572, 9.26069], [45.97104, 9.26184], [45.94739, 9.26476], [45.92117, 9.26215], [45.9092, 9.26462],
+      [45.88226, 9.26709], [45.8615, 9.26964], [45.87752, 9.29845], [45.90675, 9.29584], [45.91132, 9.29391], [45.93119, 9.28435],
+      [45.95848, 9.2694]
+    ]
+  },
+  "world": { "margin": 1300, "zoom": 13, "far": true, "style": "vosges", "fog": 12000, "signs": "km" }
+}

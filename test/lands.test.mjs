@@ -48,7 +48,9 @@ test('a route that went keeps its name, and one there is now takes its place', (
 // Who makes a route hears at the first step which field is forgotten or
 // mistyped, not from what goes wrong with it later.
 test('an entry with a field missing, wrong or unknown is refused, and it says which', () => {
-  const whole = entry('stelvio'), without = path => { const m = structuredClone(whole), keys = path.split('.'), last = keys.pop(); delete keys.reduce((o, k) => o[k], m)[last]; return faults(m); };
+  const { costs, ...way } = entry('prato').way, whole = { ...entry('prato'), way: { ...way, roads: 'pass' } };
+  assert.ok(costs);
+  const without = path => { const m = structuredClone(whole), keys = path.split('.'), last = keys.pop(); delete keys.reduce((o, k) => o[k], m)[last]; return faults(m); };
   for (const path of ['name', 'land', 'kind', 'hint', 'src', 'licence', 'smooth', 'world', 'way.bbox', 'way.via', 'way.zoom', 'way.roads', 'world.margin', 'world.zoom', 'world.far', 'world.style', 'world.fog'])
     assert.match(without(path)[0] || '', new RegExp(`^${path} is missing: .`), path);
   for (const path of ['note', 'way.top', 'world.signs', 'way']) assert.deepEqual(without(path), [], `${path} may be left out`);

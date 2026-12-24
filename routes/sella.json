@@ -1,0 +1,26 @@
+{
+  "name": "Sellaronda",
+  "land": "IT",
+  "kind": "climb",
+  "hint": [
+    "Vier Dolomietenpassen van de Maratona",
+    "Four Dolomite passes of the Maratona"
+  ],
+  "note": "The short course of the Maratona dles Dolomites: from La Villa to Corvara, over the Campolongo, Pordoi, Sella and Gardena passes round the Sella, and back to Corvara.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 500,
+  "way": {
+    "bbox": [11.737, 46.462, 11.924, 46.604],
+    "zoom": 14,
+    "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 1.5, "residential": 1.5},
+    "tunnels": 60,
+    "median": 150,
+    "via": [
+      [46.5843, 11.9042], [46.54963, 11.87455], [46.52016, 11.87381], [46.51931, 11.87377], [46.49722, 11.874], [46.48602, 11.84249],
+      [46.48742, 11.81296], [46.48205, 11.78787], [46.5068, 11.78856], [46.5087, 11.75725], [46.53241, 11.7792], [46.54778, 11.80331],
+      [46.54981, 11.80847], [46.54895, 11.83029], [46.55166, 11.87416]
+    ]
+  },
+  "world": { "margin": 1500, "zoom": 13, "far": true, "style": "tyrol", "fog": 14000, "signs": "km" }
+}

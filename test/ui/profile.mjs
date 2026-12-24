@@ -25,7 +25,7 @@ import { resolve } from 'node:path';
 import { URL, demo, launch, serve, skip, sleep, world } from './lib.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => (args.includes('--' + k) ? args[args.indexOf('--' + k) + 1] : d);
-const ROUTES = opt('only', 'huez,groesbeek,veluwezoom,ronde,stelvio,oosterschelde').split(','), DETAILS = opt('detail', '0,1,2').split(',').map(Number);
+const ROUTES = opt('only', 'huez,groesbeek,veluwezoom,ronde,prato,oosterschelde').split(','), DETAILS = opt('detail', '0,1,2').split(',').map(Number);
 const PARTS = opt('parts', 'loads,rides,worlds').split(','), OUT = opt('out') && resolve(opt('out'));
 const was = opt('beside') ? JSON.parse(readFileSync(opt('beside'), 'utf8')) : {};
 const RIDE = 20;    // s of a ride measured

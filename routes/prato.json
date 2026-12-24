@@ -1,0 +1,27 @@
+{
+  "name": "Passo dello Stelvio",
+  "land": "IT",
+  "kind": "climb",
+  "hint": [
+    "Alle 48 haarspelden, vanuit het dal",
+    "All 48 hairpins, from the valley"
+  ],
+  "note": "From the walled town of Glorenza down the valley to Prato, then the whole of the Stelvio by Gomagoi and Trafoi, to the pass.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 500,
+  "way": {
+    "bbox": [10.434, 46.509, 10.611, 46.691],
+    "zoom": 14,
+    "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 1.5, "residential": 1.5, "cycleway": 1.0, "service": 3, "living_street": 2},
+    "tunnels": 400,
+    "median": 200,
+    "top": true,
+    "via": [
+      [46.6712, 10.55354], [46.6636, 10.55862], [46.63653, 10.57073], [46.63028, 10.57793], [46.62019, 10.5848], [46.61704, 10.59126],
+      [46.60096, 10.55676], [46.59414, 10.55174], [46.57638, 10.54087], [46.55231, 10.51094], [46.53437, 10.49502], [46.53298, 10.48124],
+      [46.53311, 10.46131], [46.52881, 10.45376]
+    ]
+  },
+  "world": { "margin": 2200, "zoom": 13, "far": true, "style": "tyrol", "fog": 14000, "signs": "km" }
+}

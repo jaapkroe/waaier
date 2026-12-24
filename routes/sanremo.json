@@ -1,0 +1,25 @@
+{
+  "name": "Milano-Sanremo",
+  "land": "IT",
+  "kind": "hills",
+  "hint": [
+    "De Cipressa, de Poggio en de Via Roma",
+    "The Cipressa, the Poggio and the Via Roma"
+  ],
+  "note": "The last 33 km of Milan-Sanremo: from Imperia along the sea, over the Cipressa and the Poggio, to the Via Roma in Sanremo.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 300,
+  "way": {
+    "bbox": [7.755, 43.795, 8.037, 43.894],
+    "zoom": 14,
+    "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 2.4, "residential": 2.4},
+    "tunnels": 60,
+    "median": 300,
+    "via": [
+      [43.87365, 8.01695], [43.86056, 7.96947], [43.85314, 7.96298], [43.85353, 7.93724], [43.85198, 7.93204], [43.83847, 7.89845],
+      [43.82957, 7.84709], [43.81931, 7.83259], [43.82835, 7.81487], [43.818, 7.77997], [43.81516, 7.77451]
+    ]
+  },
+  "world": { "margin": 1100, "zoom": 14, "far": true, "style": "med", "fog": 9000 }
+}

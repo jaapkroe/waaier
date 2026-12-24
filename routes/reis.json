@@ -1,0 +1,24 @@
+{
+  "name": "Sa Calobra",
+  "land": "ES",
+  "kind": "climb",
+  "hint": [
+    "Eerst omlaag naar zee, dan alles weer op",
+    "Down to the sea first, then all the way up"
+  ],
+  "note": "Mallorca: from Escorca over the Coll dels Reis down to the harbour of Sa Calobra, and the whole climb back up, through the knot where the road passes under itself, to the col.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 500,
+  "way": {
+    "bbox": [2.775, 39.795, 2.874, 39.87],
+    "zoom": 15,
+    "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 1.5, "residential": 1.5, "service": 2},
+    "tunnels": 60,
+    "via": [
+      [39.82254, 2.85442], [39.8151, 2.82547], [39.82806, 2.81766], [39.8293, 2.80298], [39.84123, 2.79535], [39.84973, 2.79945],
+      [39.83898, 2.8057], [39.8293, 2.80298], [39.82806, 2.81766]
+    ]
+  },
+  "world": { "margin": 1800, "zoom": 14, "far": true, "style": "mallorca", "fog": 9000, "signs": "km" }
+}
