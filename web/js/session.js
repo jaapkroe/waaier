@@ -400,13 +400,15 @@ export class Session {
   tick() {
     const t = performance.now();
     const gone = Math.min(HELD, (t - this.last) / 1000);
-    let dt = gone;
     this.last = t;
     if (!this.room) return;
     this.seenRoom = this.room;
+    if (this.solo && this.wait > 0 && document.hidden) this.go(); // out of sight no road is built: alone one does not wait for it
+    const rode = Math.min(gone, Math.max(0, this.since)); // of a page held up over the start nothing before it
+    let dt = rode;
     if (this.wait === 0 && this.began === null) {
       this.began = this.clock.at;
-      if (!this.rec.samples.length) this.rec.meta.start = Date.now(); // the wait is no part of the ride recorded
+      if (!this.rec.samples.length) this.rec.meta.start = Math.round(Date.now() - rode * 1000); // the wait is no part of the ride recorded
     }
     // The countdown to the start and to each step, on the audio clock.
     const [w, c, at] = [this.workout, this.clock, this.elapsed];
@@ -439,7 +441,7 @@ export class Session {
     this.#beside(gone);
     // The times of what was ridden meanwhile: from the last tick to now.
     const t1 = this.since;
-    const t0 = this.at ?? t1;
+    const t0 = this.at ?? t1 - rode;
     this.at = t1;
     this.#trail([{ id: this.you, d: this.ride.d }, ...this.others]);
     for (const e of this.splits?.step(d0, this.ride.d, t0, t1) || []) this.#timed(e);

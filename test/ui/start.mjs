@@ -112,18 +112,31 @@ try {
   await until('over the line', () => peek(q.page, 'app => app.session.ride.d > 0'));
   assert.ok(await peek(q.page, 'app => Math.abs(app.session.rec.meta.start - app.session.begins) < 1500'), 'recorded from the start of the ride, not of the wait');
   assert.deepEqual(q.errors, []);
+  // With the page out of sight, where none is built, she does not wait for it.
+  await peek(q.page, 'app => { app.finish({ drop: true }); }');
+  await q.page.evaluate(() => Object.defineProperty(document, 'hidden', { get: () => true }));
+  await peek(q.page, `async app => app.start(true, { ...${JSON.stringify(solo.plan)} }, await (await import('/js/roads.js')).fetchRoad('nk2026').then(async p => (await import('/js/engine/route.js')).unpack(p)))`);
+  await until('the count', async () => /^[1-3]$/.test((await at(q)).count), 5000);
   await q.ctx.close();
   const t = await rider(b, 'Tom', { ftp: 220 }, { set: { ...set, solo } });
   await alone(t);
   await until('the count at once', async () => /^[1-3]$/.test((await at(t))?.count));
   assert.ok((await at(t)).wait <= 3);
   await shot(t, 'count-alone');
+  // A page held up over the start, as a phone's is while it takes in a world, rode no longer than the ride is on.
+  const held = await peek(t.page, `async app => { const s = app.session, nap = ms => new Promise(r => setTimeout(r, ms));
+    while (s.wait > 2.5) await nap(20);
+    for (const t0 = Date.now(); Date.now() - t0 < 6000;);
+    await nap(200);
+    return { since: s.since, secs: s.rec.samples.length, first: s.rec.samples[0]?.[0], start: s.rec.meta.start - s.begins }; }`);
+  assert.ok(held.secs > 0 && held.secs <= held.since && held.first >= 0 && Math.abs(held.start) < 500, JSON.stringify(held));
   assert.deepEqual(t.errors, []);
   console.log('ok  alone the same: until the road is there, or a tap, and three seconds');
 
   // The first connection of an app just started may hang, neither open nor closed: another is tried, and the group is there.
   const h = await rider(b, 'Hein', { ftp: 220 }, { set, before: ctx => ctx.addInitScript(() => {
     const W = WebSocket;
+    (await import('/js/ble/sensors.js')).sensors.now = () => ({ power: 200, cadence: 90 }); // the legs go on
     window.hung = 0;
     window.WebSocket = class { constructor(...x) { return window.hung++ ? new W(...x) : { readyState: 0, send() {}, close() {} }; } };
   }) });
