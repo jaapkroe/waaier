@@ -382,7 +382,7 @@ function noHoles(s, { route }, id) {
 // What cannot be, as a road that ends in the air or a rail across a lane: no more of it than each route has, as
 // `node test/odd.mjs` gives it, and 1 for chance; not named: none. Who solves some lowers its number.
 const MOST = {
-  nijmegen: 12.6, chapman: 12, stelvio: 11.7, furka: 6.3, calobra: 6, nk2026: 5.9, alpe: 5.7, zeeland: 4.8, lavaux: 3.5,
+  nijmegen: 12.6, chapman: 12, stelvio: 11.7, furka: 6.3, calobra: 6, nk2026: 5.9, alpe: 5.7, zeeland: 4.3, lavaux: 3.5,
   patios: 3.9, arenberg: 3.1, cauberg: 3.1, angliru: 3, mosel: 2.9, mook: 2.7, kigali: 2.6, hawkhill: 2.4, glockner: 2.3, bled: 2, schauinsland: 2,
   vrsic: 1.1, chinesa: 1.1, huy: 0.9, montroyal: 0.9,
 };
