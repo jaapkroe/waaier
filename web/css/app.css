@@ -879,6 +879,18 @@ button.metric { min-height: 44px; }
 .callbtns { position: absolute; right: 8px; bottom: 8px; display: flex; gap: 8px; z-index: 3; }
 .callbtns .btn { min-width: 44px; min-height: 44px; background: var(--glass); }
 .coachbar .tool { padding-inline: 14px; }
+/* Who explores: which way, three large buttons over the row below; the one that is taken lit. */
+.turns { display: grid; grid-template-columns: 1fr minmax(max-content, 1fr) 1fr; gap: 8px; padding: 6px 12px 2px; }
+.turns .btn { min-height: 56px; min-width: 0; padding: 4px 8px; }
+.turns .btn > span:empty { display: none; }
+.turns .btn:disabled { color: var(--mute); }
+.turns .btn > .icon { flex: none; width: 28px; height: 28px; }
+.turns .btn > span:last-child { display: flex; flex-direction: column; text-align: left; font-weight: 800; }
+.turns small { font-size: 14px; font-weight: 600; min-height: 17px; color: inherit; }
+.turns .on small { display: none; }
+.turns .left .icon { transform: rotate(-90deg); }
+.turns .right .icon { transform: rotate(90deg); }
+.turns .btn[aria-pressed="true"] { background: var(--go); color: #fff; box-shadow: none; }
 /* ERG, on or off: its state under its name. */
 .erg-btn span { display: flex; flex-direction: column; align-items: center; font-weight: 800; line-height: 1.1; }
 .erg-btn small { font-size: 13px; font-weight: 600; line-height: 1.1; }

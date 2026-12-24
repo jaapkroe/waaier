@@ -39,6 +39,7 @@ import { mapillary, mayPhoto, picture, setPicture, source } from './picture.js';
 import { ask, meaning } from '../words.js';
 import { keyNow, stateNow } from '../worlds.js';
 import { lockToggle, seatActs, watchMe } from './lobby.js';
+import { Turns } from './explore.js';
 import { ceiling, chatSheet, coachBoard, codesSheet, modeText, ownText, riderBits, toGo } from './coach.js';
 
 const HISTORY = 120; // s of power and heart rate behind their numbers
@@ -138,6 +139,7 @@ export function rideScreen(app) {
   const planEl = h('div', { class: 'plan' });
   const coachEl = h('div', { class: 'coachbar', role: 'group', 'aria-label': T('Coach', 'Coach') });
   const acts = h('div', { class: 'acts' });
+  const choose = s.explorer && new Turns(s); // who explores: which way
   const callEl = h('div', { class: 'callbtns' });
   // In a group the road came from the room, without what stands round it for the drawn road: that is in its own file.
   if (s.route?.lat && !s.route.around && app.roads.some(r => r.id === s.plan?.route)) fetchRoad(s.plan.route).then(p => { if (p?.around) s.route.around = p.around; });
@@ -176,7 +178,7 @@ export function rideScreen(app) {
   const viewEl = h('div', { class: 'view' }, by, hint, count, before, race, course?.el, callEl);
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') + (wide ? ' wide' : '') },
     scene, viewEl, h('div', { class: 'top' }, faces, tools), dash,
-    planEl, h('div', { class: 'controls' }, coachEl, acts));
+    planEl, h('div', { class: 'controls' }, choose?.el, coachEl, acts));
 
   // The coach's screen: everyone's numbers, instead of the road. Who leads
   // without a bike starts there (also when the start just made it so, and
@@ -202,7 +204,7 @@ export function rideScreen(app) {
   const world = new World(worldEl);
   world.setSky(sky);
   // The start, the finish, the climbs, the sprint and the cobbles, as lines across the road.
-  const across = lines(s.route, s.finish, land);
+  const across = s.explorer ? [] : lines(s.route, s.finish, land);
   // The flags at them and at a workout's steps, and the sounds of the ride.
   const mo = moments(s, { land, sky: () => sky, scene, aimOf: x => aimOf(x), watts: w => inUnit(w) + unit(), near: d => (world3d?.ready ? world3d.near : world.beside(d)) });
   el.append(mo.el);
@@ -242,7 +244,7 @@ export function rideScreen(app) {
         broken = true;
         note(T('De 3D-wereld kon niet geladen worden; de getekende weg gaat door.', 'The 3D world could not be loaded; the drawn road goes on.'));
       });
-    } else if (id && !world3d) world3d = new World3D(world, id, s.route, sky, across);
+    } else if (id && !world3d) world3d = new World3D(world, id, s.route, sky, across, s.explorer);
     if (world3d?.failed) {
       note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',
         'This server has no 3D world of this route; the drawn road goes on.')
@@ -464,7 +466,7 @@ export function rideScreen(app) {
   let moving = false;
   const whereText = new Text();
   const kmOf = x => `km ${fmt.km(x, 1)}`;
-  const where = s.solo && s.route?.lat && h('input', { type: 'range', min: 0, max: Math.round(s.route.total), step: 10, value: 0,
+  const where = s.solo && !s.explorer && s.route?.lat && h('input', { type: 'range', min: 0, max: Math.round(s.route.total), step: 10, value: 0,
     oninput: e => { moving = true; showWhere(+e.target.value); }, onchange: e => {
       const race = s.finish > 0;
       moving = false;
@@ -685,7 +687,7 @@ export function rideScreen(app) {
   // Which session it is: the workout's name, or what kind of ride (to a
   // finish alone, against the clock). On a road the FTP % level too, as it
   // changes the speed; the route's name where no profile carries it.
-  const which = () => [s.workout ? s.workout.name
+  const which = () => [s.workout ? s.workout.name : s.explorer ? T('Op verkenning', 'Exploring')
     : s.finish > 0 ? (s.solo && !s.company ? T('Tegen de klok', 'Against the clock') : T('Wedstrijd', 'Race'))
       : !s.solo ? T('Groepsrit', 'Group ride') : s.company ? T('Met computerrijders', 'With computer riders') : T('Vrije rit', 'Free ride'),
   s.route && s.ride.even && T('FTP %-niveau', 'FTP % level'), s.route && !course && s.route.name].filter(Boolean).join(' · ');
@@ -722,7 +724,7 @@ export function rideScreen(app) {
   // Where I am, as I pass it: a village, a numbered bend (names.js).
   let along = null, alongOf;
   const placeName = () => {
-    if (!s.route?.lat || s.watching || s.ride.d == null || el.classList.contains('no-places')) return '';
+    if (!s.route?.lat || s.explorer || s.watching || s.ride.d == null || el.classList.contains('no-places')) return '';
     if (!along || alongOf !== s.route.around) [along, alongOf] = [names(s.route), s.route.around]; // what is round the road may come after it
     const x = nameAt(along, s.route, s.ride.d);
     return !x ? '' : x.name || T(`Bocht ${x.bend}`, `Bend ${x.bend}`);
@@ -965,6 +967,8 @@ export function rideScreen(app) {
     const saved = Math.round((1 - r.cf) * 100);
     const here = !line && placeName();
     if (here) line = here;
+    choose?.update();
+    line ||= choose?.line || '';
     const free = !line && !s.workout && s.others.length > 0, air = free && 1 - r.cf > FELT, among = free && s.lee?.among(s.you);
     if (air) line = (among === 'echelon' ? T('In de waaier: ', 'In the echelon: ') : '') + T(`${saved}% uit de wind`, `${saved}% less wind`);
     else if (among === 'gutter') line = T('Op de kant: de waaier is vol', 'In the gutter: the echelon is full');
@@ -1040,7 +1044,7 @@ export function rideScreen(app) {
               'The trainer follows the route: you feel the slope and ride your target yourself.'));
         // The time to beat, at the start: to this finish, or of a lap.
         const fin = s.finish && s.book[`${s.road}:fin:${s.long}`];
-        const lapRec = !s.workout && s.route?.lat && s.book[s.road];
+        const lapRec = !s.workout && !s.explorer && s.route?.lat && s.book[s.road];
         const best = fin ? T(`Jouw record tot deze finish: ${fmt.time(fin.secs)}. Succes!`, `Your record to this finish: ${fmt.time(fin.secs)}. Good luck!`)
           : lapRec && T(`Jouw beste ${s.route.loop ? 'ronde' : 'tijd'} hier: ${fmt.time(lapRec.secs)}. Succes!`,
             `Your best ${s.route.loop ? 'lap' : 'time'} here: ${fmt.time(lapRec.secs)}. Good luck!`);
@@ -1171,5 +1175,5 @@ export function rideScreen(app) {
   numbers();
   raf = requestAnimationFrame(loop);
   return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); mo.close(); document.querySelector('#note.passing')?.classList.remove('show');
-    street?.close(); world3d?.close(); was?.close(); removeEventListener('keydown', calm); } };
+    street?.close(); world3d?.close(); was?.close(); choose?.close(); removeEventListener('keydown', calm); } };
 }

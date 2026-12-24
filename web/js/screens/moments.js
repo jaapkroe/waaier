@@ -80,7 +80,7 @@ function sign() {
 // as the screen writes them; near(d): what stands by the road (heard).
 export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) {
   const flag = sign();
-  s.marks = marks(s.route, land);
+  s.marks = s.explorer ? [] : marks(s.route, land);
   ride(true);
   const book = id => s.book[`${s.road}:${id}`]?.secs;
 

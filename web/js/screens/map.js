@@ -161,12 +161,13 @@ export function roadMap(ll, tiles) {
 const NEAR = 15; // about 530 m across a map of 180 pixels, in the Netherlands
 const ROOM = 0.1; // of the map, free on each side of the whole route
 export function cornerMap(r, tiles, { zoom, tap }) {
-  const road = r.lat.map((lat, i) => [lat, r.lon[i]]);
+  let road = [];
   // The whole route's view, or null near me; the zoom, and the route's first point at it.
   let whole = null, z = NEAR, o = [0, 0], laid = '';
   const at = (lat, lon) => { const [x, y] = pixel([lat, lon], z); return [x - o[0], y - o[1]]; };
   const lines = [svg('polyline', { class: 'rim' }), svg('polyline', {})];
   const lay = () => {
+    road = r.lat.map((lat, i) => [lat, r.lon[i]]);
     // The whole route over the credit, the tiles under it too.
     whole = zoom === 'all' ? { ...fill(road, w, ht - (tiles ? credit.offsetHeight : 0), ROOM), h: ht } : null;
     z = whole ? whole.z : NEAR;
@@ -206,7 +207,7 @@ export function cornerMap(r, tiles, { zoom, tap }) {
     show,
     update(me, middle, others) {
       if (!w || !ht) return;
-      const key = [zoom, w, ht, !!tiles].join();
+      const key = [zoom, w, ht, !!tiles, r.grows].join(); // a road that grows is drawn again
       if (key !== laid) { laid = key; lay(); }
       // Whole pixels for the tiles, and the route over them on the same.
       const [x, y] = at(middle.lat, middle.lon);

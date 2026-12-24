@@ -104,6 +104,7 @@ const FILES = [
   '/js/roads.js',
   '/js/screens/coach.js',
   '/js/screens/editor.js',
+  '/js/screens/explore.js',
   '/js/screens/graphs.js',
   '/js/screens/help.js',
   '/js/screens/home.js',

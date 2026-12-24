@@ -94,7 +94,8 @@ async function open(code) {
 // One still connecting, or asleep until pedalled, is a trainer: who leads
 // with it rides, and the game log has them from the start (docs/server.md,
 // "Game log").
-function start(solo, plan, route) {
+// explorer: of who explores (engine/explore.js), whose road the route then is.
+function start(solo, plan, route, explorer) {
   const r = net.room;
   if (!solo && r && was?.phase === 'lobby' && !sensors.paired && leaderOf(r) === net.you && !r.riders.find(x => x.id === net.you)?.watch
     && r.riders.filter(x => x.watch).length < (app.config.watchers || 4)) {
@@ -103,7 +104,7 @@ function start(solo, plan, route) {
     net.profile(profile());
   }
   app.session?.end();
-  app.session = new Session({ solo, plan, route });
+  app.session = new Session({ solo, plan, route, explorer });
   go('ride');
   wake();
 }

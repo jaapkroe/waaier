@@ -71,8 +71,9 @@ export const setOwn = x => {
 
 export class Session {
   // plan: {workout, route, even, together, bots}; route: unpacked, or null for the open road.
-  constructor({ solo, plan, route }) {
-    Object.assign(this, { solo, plan, route });
+  // explorer: of who explores alone (engine/explore.js): the route is its road, which grows as one rides it.
+  constructor({ solo, plan, route, explorer = null }) {
+    Object.assign(this, { solo, plan, route, explorer });
     this.workout = W.valid(plan.workout) ? plan.workout : null;
     this.reps = this.workout ? W.intervals(this.workout) : [];
     this.rideNo = solo ? 0 : net.room.ride;
@@ -100,10 +101,10 @@ export class Session {
     this.company = null;
     this.like = { avg: null, secs: 0 }; // "like you" (company.js): my effort over the last minute in the wind
     // A race: a line to cross, and times over the stretches of the road, mine
-    // and the company's; not in a workout. And the record book on this device.
+    // and the company's; not in a workout, nor on a road that grows. And the record book on this device.
     this.start = startOf(route); // the line one starts behind; ridden past it, one is in the ride
-    this.finish = this.workout ? 0 : finishLine(plan.finish, route);
-    this.segs = this.workout ? [] : segments(route);
+    this.finish = this.workout || explorer ? 0 : finishLine(plan.finish, route);
+    this.segs = this.workout || explorer ? [] : segments(route);
     this.road = roadKey(plan.route, route);
     this.times = {};   // mine in this ride: at the finish, the best over each stretch
     this.records = []; // each time of mine, and what it was in the book: {id, secs, was, pr, end: a lap to the end of a road}
@@ -156,7 +157,10 @@ export class Session {
     this.solo = true;
   }
 
-  title() { return this.workout ? this.workout.name : this.foreign ? T('Groepsrit', 'Group ride') : this.route?.name || T('Vrije rit', 'Free ride'); }
+  title() {
+    if (this.explorer) return T(`Op verkenning: ${this.route.name}`, `Exploring: ${this.route.name}`);
+    return this.workout ? this.workout.name : this.foreign ? T('Groepsrit', 'Group ride') : this.route?.name || T('Vrije rit', 'Free ride');
+  }
   get room() { return this.solo ? this.local : net.room; }
   // How long the race is, from the line to its finish; 0 without one.
   get long() { return this.finish && raceLength(this.plan.finish, this.route); }
@@ -295,7 +299,7 @@ export class Session {
   // The times over the road, mine and the company's, from where each is now;
   // to the finish only when none of the way there was jumped.
   #clocks() {
-    const timer = from => (this.workout ? null : new Splits(this.route, { finish: this.jumped ? 0 : this.finish, segs: this.segs, from }));
+    const timer = from => (this.workout || this.explorer ? null : new Splits(this.route, { finish: this.jumped ? 0 : this.finish, segs: this.segs, from }));
     this.splits = timer(this.ride.d);
     this.botSplits = this.company?.bots.map(b => timer(b.ride.d));
   }
@@ -306,7 +310,7 @@ export class Session {
   // either: a race not yet ridden to its line is over.
   jump(x) {
     const r = this.ride, total = this.route?.total;
-    if (!this.solo || r.d == null || !total) return;
+    if (!this.solo || this.explorer || r.d == null || !total) return;
     const { laps, back } = place(this.route, Math.max(0, r.d)); // before the line: on the first lap
     const by = laps * total + (back ? total - x : x) - r.d;
     r.d += by;
@@ -432,6 +436,7 @@ export class Session {
       this.company?.step(step, { effort, road: d => this.roadAt(d), together: r.together, lee: this.lee,
         me: { id: 'me', d: r.d, v: r.v, power: s.power || 0, wind: r.wind, ftp: r.ftp } });
       this.ride.step(step, { power: s.power || 0, ...this.roadAt(r.d), others, lee: this.lee?.of(this.you) });
+      this.explorer?.go(r.d);
       dt -= step;
       // Each second as it was ridden: also those the page was held up.
       this.secs += step;

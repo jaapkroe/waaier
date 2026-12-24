@@ -21,6 +21,7 @@ import { dial } from '../dial.js';
 import { T, btn, choice, fill, fmt, h, icon, lang, note, sheet, stepper, toggle } from '../ui.js';
 import { ask } from '../words.js';
 import { editor } from './editor.js';
+import { explorerOf } from './explore.js';
 import { routeMap, sketchOf, traceOf } from './map.js';
 import { bars, profileLine } from './graphs.js';
 import { WAYS, codesSheet, groupSheet, leadSheet, ownText, raceText, wayOf, wayText, withWay } from './coach.js';
@@ -44,26 +45,27 @@ const sayWent = id => note(T(`De route ${WENT[id].name} is vervangen. De nieuwe 
 // wait: one of ours as the light list has it, while its road comes.
 function planBoard(app, ctx) {
   const { plan, road, wait, set, can, solo } = ctx;
-  const train = plan.mode === 'workout';
+  const train = plan.mode === 'workout', roams = exploring(ctx);
   const w = plan.workout;
   // The code of the 3D world, beforehand: so it is there as the ride begins.
   if (!World3D && picture() !== '2d' && worldOf(plan.route, road)) load3d();
   const most = w && watts(myFtp(), top(w), { map: me.map });
   const guess = me.ftp ? '' : T(' (je FTP is geschat)', ' (your FTP is estimated)');
-  const line = train ? 0 : raceLength(plan.finish, road);
+  const line = train || roams ? 0 : raceLength(plan.finish, road);
   // Where one of ours lies: its country, before its length.
   const ours = app.roads.find(r => r.id === plan.route);
   const where = ours ? landNames()(landOf(ours)) + ', ' : '';
   // My best time on this road, shown before the start: a lap, or up to its end.
   // Not in a wind: that sets no record.
-  const rec = road && !plan.wind && (store.get('records') || {})[roadKey(plan.route, road)];
+  const rec = road && !roams && !plan.wind && (store.get('records') || {})[roadKey(plan.route, road)];
   const best = rec ? T(`. Jouw beste ${road.loop ? 'ronde' : 'tijd'}: ${fmt.time(rec.secs)}`, `. Your best ${road.loop ? 'lap' : 'time'}: ${fmt.time(rec.secs)}`) : '';
   const pick = (text, sub, art, fn, about) => h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? fn : null },
     h('span', { class: 'grow' }, h('b', {}, text), h('small', {}, sub)), art, can && h('em', {}, T('Wijzig', 'Change')),
     about && h('small', { class: 'about' }, about));
   return [
     can ? choice(T('Wat gaan we doen?', 'What shall we do?'),
-      [['ride', T('Route rijden', 'Ride a route')], ['workout', T('Training', 'Workout')]], plan.mode,
+      [['ride', T('Route rijden', 'Ride a route')], ['workout', T('Training', 'Workout')], ...(mayExplore(ctx) ? [['explore', T('Verkennen', 'Explore')]] : [])],
+      train ? 'workout' : roams ? 'explore' : 'ride',
       // A group keeps together at first in a workout, and rides on the FTP % level on a route.
       mode => set(withWay({ ...plan, mode, workout: mode === 'workout' ? plan.workout || plain(suggested()) : undefined },
         solo ? wayOf(plan) : mode === 'workout' ? 'together' : 'even')))
@@ -77,12 +79,16 @@ function planBoard(app, ctx) {
         ? where + T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`) + best
         : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'), road && !road.flat && profileLine(road, { small: true }),
       () => routeSheet(app, ctx.setRoad, plan.route)),
+    roams && h('p', { class: 'hint' }, worldOf(plan.route, road) && plan.route !== 'gpx'
+      ? T('Je begint aan de start van deze route en kiest dan zelf je weg: links, rechtdoor of rechts, met de knoppen onderaan of de pijltjestoetsen.',
+        'You begin at the start of this route and then choose your own way: left, straight on or right, with the buttons at the bottom or the arrow keys.')
+      : T('Verkennen kan op een van onze routes: kies er een bij Wijzig.', 'You can explore one of our routes: pick one at Change.')),
     plan.route === 'gpx' && road?.lat && app.config.worlds && ownWorld(road, can, ctx.redraw),
     // The season, the time of day, the weather and the wind of the ride, with it.
     skyRow({ plan, lat: road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw }),
     // A race: to a line, after laps or kilometres. It rides on real watts
     // and kilos, unless the FTP % level is chosen again.
-    can && !train && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Finish', 'Finish')),
+    can && !train && !roams && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Finish', 'Finish')),
       h('small', {}, !line ? T('Geen: je rijdt tot je stopt', 'None: you ride until you stop')
         : solo && !plan.bots ? T(`${kmOf(line)} km tegen de klok: je tijd telt.`, `${kmOf(line)} km against the clock: your time counts.`)
           : T(`Een wedstrijd van ${kmOf(line)} km: wie is het eerst binnen?`, `A race of ${kmOf(line)} km: who is in first?`))),
@@ -94,9 +100,13 @@ function planBoard(app, ctx) {
     !can && !train && line > 0 && h('p', { class: 'hint' }, T(`Een wedstrijd: de finish is na ${finishText(plan.finish, road)}`,
       `A race: the finish is after ${finishText(plan.finish, road)}`) + (plan.finish.km ? '.' : `, ${kmOf(line)} km.`)),
     // How we ride together, and alone who comes along: a row, its choices in a sheet.
-    groupRow(ctx, train, line),
+    !roams && groupRow(ctx, train, line),
   ];
 }
+
+// Exploring (engine/explore.js): alone, and in 3D, in whose worlds the roads are.
+const mayExplore = ({ solo }) => solo && picture() !== '2d';
+const exploring = ctx => ctx.plan.mode === 'explore' && mayExplore(ctx);
 
 // How we ride together (one of WAYS) and, alone, the computer's riders: what was
 // chosen, in a row; for who may choose, a tap opens the choices.
@@ -281,16 +291,34 @@ export function soloSheet(app, workout) {
   let redraw;
   const save = () => { store.set('solo', { plan, road: plan.route === 'gpx' ? road : null, v: 2 }); redraw(); };
   const ourRoad = roadWait(app, () => redraw());
+  // Exploring: the roads of the route's world are fetched first.
+  let coming = false;
+  const explore = async (route, close) => {
+    const asked = plan, { route: id, sky, wind, changing } = anew(plan);
+    coming = true;
+    redraw();
+    try {
+      const explorer = await explorerOf(id, route);
+      if (!d.open || plan !== asked) return; // closed, or something else chosen meanwhile
+      close();
+      app.start(true, { mode: 'explore', route: id, sky, wind, changing }, explorer.route, explorer);
+    } catch (e) {
+      console.warn('explore:', e);
+      note(T('De wegen van deze wereld laden nu niet.', 'The roads of this world do not load now.'), { kind: 'bad' });
+    } finally { coming = false; if (d.open) redraw(); }
+  };
   const d = sheet(T('Alleen rijden', 'Ride alone'), (draw, close) => {
     redraw = draw;
     // road: an own GPX route, kept with the plan; one of ours comes from roads/.
     const w = plan.route === 'gpx' || plan.route === 'open' ? {} : ourRoad(plan.route);
-    const route = unpack(plan.route === 'gpx' ? road : w.road);
+    const route = unpack(plan.route === 'gpx' ? road : w.road), roams = exploring({ plan, solo: true });
+    const go = () => { if (roams) { explore(route, close); return; } close(); app.start(true, anew({ ...plan, mode: plan.mode === 'workout' ? 'workout' : 'ride' }), route); };
     return [
       planBoard(app, { plan, road: route, wait: w.wait, can: true, solo: true, redraw: draw, set: p => { plan = p; save(); },
         setRoad: (id, r) => { plan = { ...plan, route: id }; road = id === 'gpx' ? r : null; save(); } }),
       w.wait ? h('p', { class: 'wait' }, waitText(w.wait))
-      : sensors.ready ? btn(T('Start', 'Start'), () => { close(); app.start(true, anew(plan), route); }, { cls: 'go wide big' })
+      : sensors.ready ? btn(coming ? T('De wegen laden…', 'Loading the roads…') : T('Start', 'Start'), go,
+        { cls: 'go wide big', disabled: coming || (roams && (plan.route === 'gpx' || !worldOf(plan.route, route))) })
         : [btn(T('Trainer verbinden', 'Connect your trainer'), app.sensors, { cls: 'go wide big' }),
           h('p', { class: 'hint' }, T('Nog geen fiets bij de hand? Zet daar de proeftrainer aan.',
           'No bike at hand? Switch on the demo trainer there.'))],

@@ -113,12 +113,14 @@ export class Course {
     this.wind?.at(heading(r, d));
     fill2(this.ele, icon('peak'), h('span', { class: 'sr' }, T(' hoogte ', ' height ')), `${fmt.num(Math.round(here))} m`);
     let what;
-    if (this.zoom === 'all') {
+    if (this.zoom === 'all' && r.grows) what = T(`${fmt.km(d - startOf(r), 1)} km verkend`, `${fmt.km(d - startOf(r), 1)} km explored`);
+    else if (this.zoom === 'all') {
       const long = r.loop ? r.total : r.total - startOf(r), done = Math.max(0, o.back ? r.total - o.x : long - o.toGo);
       what = (r.loop ? T(`ronde ${o.lap} · `, `lap ${o.lap} · `) : '') + `${fmt.km(done, 1)} / ${fmt.km(long, 1)} km` + (o.back ? T(' terug', ' back') : '');
     } else if (o.top) what = T(`top over ${far(o.top.in)} · ${Math.round(o.top.gain)} m`, `top in ${far(o.top.in)} · ${Math.round(o.top.gain)} m`);
     else if (o.climb && o.climb.in < 3000) what = T(`klim over ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`,
       `climb in ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`);
+    else if (r.grows) what = '';
     else if (r.loop) what = T(`ronde ${o.lap} · nog ${far(o.toGo)}`, `lap ${o.lap} · ${far(o.toGo)} to go`);
     else what = o.back ? T(`terug · nog ${far(o.toGo)}`, `back · ${far(o.toGo)} to go`) : T(`nog ${far(o.toGo)} tot het eind`, `${far(o.toGo)} to the end`);
     fill2(this.right, what);
@@ -157,7 +159,7 @@ export class Course {
       this.lead = css.getPropertyValue('--lead').trim() || LEAD;
     }
     // The gaps count on while nobody moves: with any drawn, anew each second.
-    const key = [this.zoom, w, hgt, dpr, Math.round(xOf(d) * 2), Math.round((from * w * 2) / wide), this.tags.length && Math.floor(now),
+    const key = [this.zoom, w, hgt, dpr, Math.round(xOf(d) * 2), Math.round((from * w * 2) / wide), this.tags.length && Math.floor(now), r.grows,
       ...riders.map(o => Math.round(xOf(o.d) * 2))].join();
     if (key === this.drawn) return;
     this.drawn = key;

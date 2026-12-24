@@ -125,10 +125,12 @@ export class World {
   }
 
   #open(route) {
+    // A road that grows (explore.js) goes on in the same picture.
+    if (this.route !== route) this.cam = null;
     this.route = route;
+    this.grown = route?.grows;
     this.around = route?.around; // it may come after the road (ride.js)
     this.land = open(route);
-    this.cam = null;
     this.flown.clear();
     this.flocks = new Map();
     this.#colours();
@@ -174,7 +176,7 @@ export class World {
     if (c.width !== Math.round(w * ratio)) c.width = Math.round(w * ratio);
     if (c.height !== Math.round(h * ratio)) c.height = Math.round(h * ratio);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    if (!this.land || this.route !== s.route || this.around !== s.route?.around) this.#open(s.route);
+    if (!this.land || this.route !== s.route || this.around !== s.route?.around || this.grown !== s.route?.grows) this.#open(s.route);
     // Made for the part the numbers leave free (over photos: all of it).
     const level = s.bare || s.horizon, more = Math.max(0, s.wider || 0);
     const fr = s.horizon ? { x: ((s.center || 0.5) - 0.5) * w, y: (s.horizon - 0.5) * h, w, h }

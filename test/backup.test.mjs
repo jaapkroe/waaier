@@ -196,4 +196,5 @@ test('the picture comes along as 2D or 3D, also from a backup of before, never s
     assert.equal(read({ plan: { mode: 'ride', route: 'alpe', wind } }).plan, undefined, JSON.stringify(wind));
   }
   assert.equal(read({ solo: { plan: { mode: 'ride', route: 'alpe', sky: 'rain' }, road: null } }).solo, undefined);
+  assert.equal(read({ solo: { plan: { mode: 'explore', route: 'groesbeek' }, road: null } }).solo.plan.mode, 'explore', 'who explores');
 });
