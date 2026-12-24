@@ -44,7 +44,7 @@ import { planSides, joinWays, fileWays, drawWays } from './world/ways.js';
 export * from './seen.js';
 export { DETAIL } from './things.js';
 export { cutBlocks } from './world/blocks.js';
-export { steady, waters, SURFACES, surfaces, widths } from './world/classes.js';
+export { isTrail, steady, waters, SURFACES, surfaces, widths } from './world/classes.js';
 export { decode } from './world/grids.js';
 export { STAGES } from './world/levels.js';
 export { hairpins, line } from './world/line.js';

@@ -34,9 +34,9 @@ const wrap = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 
 // Our own road by its class: a letter, half as wide as drawn, whether it is a
 // cycle path, and its lines. Drawn a little wider than it is, so that three
-// ride abreast on it.
+// ride abreast on it; but not a path of earth (e).
 export const OWN = {
-  p: { half: 1.9, path: true }, t: { half: 1.9 }, s: { half: 2.2 }, r: { half: 2.6, lines: true }, b: { half: 3, lines: true },
+  e: { half: 0.9 }, p: { half: 1.9, path: true }, t: { half: 1.9 }, s: { half: 2.2 }, r: { half: 2.6, lines: true }, b: { half: 3, lines: true },
 };
 // The houses by their kind: a plain one, a farm, a flat block, a church.
 export const HOUSES = ['house', 'farm', 'block', 'church'];

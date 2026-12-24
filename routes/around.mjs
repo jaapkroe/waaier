@@ -5,7 +5,7 @@
 import { CELL, FARS, FLAT, FURTHER, LAND, NEAR, NEARS, OWN, REACH, ROUND, STEP, V, key, runs, small } from '../web/js/engine/around.js';
 import { chance } from '../web/js/engine/herds.js';
 import { region } from '../web/js/engine/looks.js';
-import { placer, steady } from '../web/js/engine/scenery.js';
+import { isTrail, placer, steady, surfaces } from '../web/js/engine/scenery.js';
 
 // The classes of land by the numbers a world has them (scenery.js), in LAND's letters.
 const LETTERS = 'gambhsrtwwnqopkukkv';
@@ -143,9 +143,9 @@ export function around(world, route) {
     ele.push(runs(s));
   }
   // Our own road's class, where it changes.
-  const own = [];
+  const own = [], loose = surfaces(world, route).filter(([, , k]) => k === 'dirt' || k === 'unpaved');
   steady(world.own?.length === route.n ? world.own : Array(route.n).fill([''])).forEach(([k], i) => {
-    const o = OWNS[k] || (region(world.style).hill ? 'r' : 'p');
+    const d = i * route.step, o = isTrail(k) && loose.some(([a, b]) => d >= a && d < b) ? 'e' : OWNS[k] || (region(world.style).hill ? 'r' : 'p');
     if (own.at(-1)?.[1] !== o) own.push([Math.round(i * route.step), o]);
   });
   const half = Math.max(...own.map(o => OWN[o[1]].half));

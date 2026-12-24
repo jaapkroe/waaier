@@ -1066,6 +1066,15 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   assert.deepEqual([path([]), path([[80, LONG, STRETCHES.arenberg[0].has]])], ['dirt', 'asphalt']);
 });
 
+// A path in the woods whose surface the map does not know: earth, 1.4 m wide, with no line, rail or kerb by it; a cycle path stays paved.
+test('a path of unknown surface is a trail of earth', () => {
+  const [trail, paved] = ['path', 'cycleway'].map(k => world({ z: () => 100, k, land: CLASS.forest })), across = s => [-1.4, -0.5, 0, 0.5, 1.4].map(x => top(s, x, 300)[1]);
+  assert.deepEqual(trail.W.road[100].q, { ...trail.W.road[100].q, w: 1.4, mat: 'dirt', mid: false, edge: false });
+  assert.deepEqual(across(trail.s).slice(1, 4), ['dirt', 'dirt', 'dirt']);
+  assert.ok(!trail.s.runs.mark.length && trail.s.lane === 0, 'no lines on it, and one rides its middle');
+  assert.deepEqual(across(paved.s), Array(5).fill('asphalt'));
+});
+
 test('where our road joins its earlier pass there is only asphalt, and no side of the one across the other', () => {
   // North over 400 m, round to the left, and back onto it from the side at (0, 200).
   const way = [[0, 0], [0, 400], [-60, 460], [-140, 400], [-140, 120], [0, 200], [0, 330]], pts = [way[0]];

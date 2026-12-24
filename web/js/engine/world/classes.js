@@ -32,16 +32,20 @@ export function classOf([k, surf], S) {
   return { w: hill ? 6.4 : 3.4, colour: hill ? S.road : S.path, mat: A, mid: true, edge: hill };
 }
 
+// A path that is no cycle path, and how wide it is where it is of earth, m.
+export const isTrail = k => k === 'path' || k === 'bridleway';
+const TRAIL = 1.4;
+
 // The route's own road: its class from the map at each point, its surface
 // from the stretches roads/<id>.json has (surfaces), so that it looks as it
 // rides: setts and clinkers in the place's colour (red-brown in the Low
 // Countries, grey stone in the mountains), red ones on a cycle path; gravel
-// and dirt (LOOSE). Without lines.
+// and dirt (LOOSE), a path of which is a TRAIL wide. Without lines.
 export function roadOf([k], S, kind) {
   const q = classOf([k, null], S);
   if (kind === 'paving_stones') return { ...q, ...paved(S, q.colour === S.path && !S.hill ? S.path : S.cobble), mid: false, edge: false };
   if (kind === 'gravel') return { ...q, colour: S.gravel, mat: 'gravel', mid: false, edge: false };
-  return LOOSE[kind] ? { ...q, colour: LOOSE[kind], mat: 'dirt', mid: false, edge: false } : q;
+  return LOOSE[kind] ? { ...q, ...(isTrail(k) && { w: TRAIL }), colour: LOOSE[kind], mat: 'dirt', mid: false, edge: false } : q;
 }
 
 // The class of the route's own road at each of its points, without the
@@ -75,7 +79,7 @@ export function sideOf([k, surf], S) {
   const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass|sand/.test(surf);
   if (k === 'footway' || k === 'pedestrian' || k === 'steps' || k === 'sidewalk') return { w: 1.6, colour: SLABS, mat: 'slabs' };
   const soft = hill || loose || !surf;
-  if (k === 'path' || k === 'bridleway') return { w: hill ? 1 : 1.4, colour: hill ? '#aaa684' : soft ? '#c8b48d' : SLABS, mat: soft ? 'dirt' : 'slabs' };
+  if (isTrail(k)) return { w: hill ? 1 : TRAIL, colour: hill ? '#aaa684' : soft ? '#c8b48d' : SLABS, mat: soft ? 'dirt' : 'slabs' };
   if (k === 'track') return { w: 2.6, colour: hill ? '#aaa684' : soft ? '#bba57f' : '#8b8e93', mat: soft ? 'dirt' : 'asphalt' };
   return roadOf([k], S, SURFACES.includes(surf) ? surf : '');
 }
@@ -120,13 +124,22 @@ export function waters(world, route) {
 // [[from, to, kind]] in m, from the surface the map gives at each point of
 // the route (world.own, made for this route). The kinds as Overture Maps
 // names them; paved (asphalt, concrete) and what the map does not know are
-// left out. A gap of two points (20 m) or less between two of a kind is
+// left out. But a path or track of which it knows no surface is of earth;
+// not a cycle path, and one of LINK m at most only where it joins such a
+// road, else it is as paved as what it joins. A gap of two points (20 m) or less between two of a kind is
 // closed; a stretch of fewer than three (30 m) is left out.
 export const SURFACES = ['paving_stones', 'gravel', 'dirt', 'unpaved', 'metal'];
+const LINK = 120;
 export function surfaces(world, route) {
   const own = world.own || [];
   if (own.length !== route.n) return [];
   const kind = own.map(o => (SURFACES.includes(o?.[1]) ? o[1] : null));
+  const bare = o => !!o && (!o[1] || o[1] === 'unknown') && (isTrail(o[0]) || o[0] === 'track');
+  for (let i = 0, j; i < kind.length; i = j + 1) {
+    for (j = i; bare(own[j]);) j++;
+    const by = j > i && [kind[i - 1], kind[j]].find(k => k === 'gravel' || LOOSE[k]);
+    if (by || (j - i) * route.step > LINK) kind.fill(by || 'dirt', i, j);
+  }
   const gap = Math.round(20 / route.step), least = Math.round(30 / route.step);
   for (let i = 1; i < kind.length; i++) {
     if (kind[i] || !kind[i - 1]) continue;
@@ -151,7 +164,8 @@ export function surfaces(world, route) {
 export function widths(world, route, S) {
   const own = world.own || [], out = [];
   if (own.length !== route.n) return [];
-  const w = steady(own).map(([k]) => (k ? classOf([k, null], S).w : 0));
+  const on = surfaces(world, route), kindAt = d => on.find(([a, b]) => d >= a && d < b)?.[2];
+  const w = steady(own).map(([k, i]) => (k ? roadOf([k], S, kindAt(i * route.step)).w : 0));
   for (let i = 0, j = 0; i < w.length; i = j) {
     while (j < w.length && w[j] === w[i]) j++;
     const last = out.at(-1);
