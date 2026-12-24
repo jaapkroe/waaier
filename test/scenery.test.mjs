@@ -344,6 +344,13 @@ function noHouseOn(s, w, id, by = 3.5) {
 // How wide our road is where it is narrowest within 20 m, m.
 const narrow = (route, d) => Math.min(...[-20, 0, 20].map(e => R.widthAt(route, Math.min(route.total, Math.max(0, d + e)))));
 
+// How high the triangle from s.idx[n] on is at (x, y); NaN beside it.
+function heightIn(s, n, x, y) {
+  const [A, B, C] = [0, 1, 2].map(k => s.idx[n + k] * 3), P = s.pos, [ax, ay, bx, by, cx, cy] = [P[A], P[A + 1], P[B], P[B + 1], P[C], P[C + 1]];
+  const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax), u = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / area, v = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / area;
+  return Math.abs(area) > 1e-7 && u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6 ? u * P[A + 2] + v * P[B + 2] + (1 - u - v) * P[C + 2] : NaN;
+}
+
 // The ground is whole beside our road: seen from above there is something at every half metre within 14 m of it; and none of it lies over
 // the road itself, 1 m to each side of its middle (less on a trail), nor stands beside it as a needle, over the road and 4 m over every corner next to it.
 const LAND = new Set(['grass', 'meadow', 'field', 'forest', 'heath', 'sand', 'rock', 'snow', 'marsh', 'soil', 'verge'].map(name => S.MATERIALS.findIndex(m => m.name === name) + 1));
@@ -366,19 +373,25 @@ function noHoles(s, { route }, id) {
       const on = tall.get(key(Math.floor(P[a] / Q), Math.floor(P[a + 1] / Q))), name = `${P[a].toFixed(1)} ${P[a + 1].toFixed(1)}`;
       const next = all.filter(b => Math.hypot(P[b] - P[a], P[b + 1] - P[a + 1]) > 0.5).map(b => P[b + 2]);
       if (on && P[a + 2] > on.z + 1) on.corners.set(name, Math.min(on.corners.get(name) ?? Infinity, P[a + 2] - Math.max(...next)));
+      if (on) on.top = Math.max(on.top ?? -Infinity, P[a + 2]);
     });
     for (let i = Math.floor(Math.min(ax, bx, cx) / Q); i <= Math.max(ax, bx, cx) / Q; i++) for (let j = Math.floor(Math.min(ay, by, cy) / Q); j <= Math.max(ay, by, cy) / Q; j++) {
       const k = key(i, j), on = lane.get(k);
       if (!bare.has(k) && !on) continue;
-      const x = (i + 0.5) * Q, y = (j + 0.5) * Q, u = ((bx - x) * (cy - y) - (by - y) * (cx - x)) / area, v = ((cx - x) * (ay - y) - (cy - y) * (ax - x)) / area;
-      if (!(u >= -1e-6 && v >= -1e-6 && u + v <= 1 + 1e-6)) continue;
+      const z = heightIn(s, n, (i + 0.5) * Q, (j + 0.5) * Q);
+      if (z !== z) continue;
       bare.delete(k);
-      const z = u * P[A + 2] + v * P[B + 2] + (1 - u - v) * P[C + 2], of = LAND.has(s.mat[s.idx[n] * 4]) ? 'land' : 'road';
+      const of = LAND.has(s.mat[s.idx[n] * 4]) ? 'land' : 'road';
       if (on && z > on[of] && z < on.z + 1.5) on[of] = z;
     }
   }
   const under = [...lane.values()].filter(on => on.land > on.road);
-  const needles = [...tall.values()].filter(on => [...on.corners.values()].some(up => up > 4 && up < 100));
+  // Not one under a bank's face, where nobody sees it.
+  const needles = [...tall].filter(([, on]) => [...on.corners.values()].some(up => up > 4 && up < 100)).filter(([k, on]) => {
+    const x = (Math.floor(k / 4194304 + 0.5) + 0.5) * Q, y = (k - Math.floor(k / 4194304 + 0.5) * 4194304 + 0.5) * Q;
+    for (const kind of ['road', 'near']) for (const [, n] of triangles(s, kind)) if (heightIn(s, n, x, y) > on.top + 1) return false;
+    return true;
+  }).map(([, on]) => on);
   assert.equal(needles.length, 0, `${id}: a needle of land at ${needles[0]?.d} m`);
   assert.ok(under.length < 4, `${id}: land over our road at ${under.length} places, the first at ${under[0]?.d} m`);
   assert.ok(bare.size < 4, `${id}: ${bare.size} holes, the first at ${[...bare.values()][0]} m`);
@@ -1385,7 +1398,9 @@ test('bare land is of rock, or of what a region has there: sand, and by the sea 
 // route's start or end are measured to no road and left out.
 test('plants grow beside the road, as its land and the season have them', need('ronde'), () => {
   const w = flanders(), sky = season => ({ season, time: 'day', weather: 'clear', lat: 50.8 });
-  const W = S.raise(w.world, w.route, { sky: sky('summer') }), s = packWorld(W), place = S.placer(w.route, s.lat0, s.lon0), nearest = S.nearestD(w.route, s.lat0, s.lon0);
+  const W = S.raise(w.world, w.route, { sky: sky('summer') }), s = packWorld(W), place = S.placer(w.route, s.lat0, s.lon0);
+  // The nearest of all its road, also where it comes back beside itself.
+  const nearest = S.nearestD(w.route, s.lat0, s.lon0, null, w.route.lat.map((_, i) => i));
   const byStream = (x, y) => W.streams.some(({ w: wide, at }) => at.some(p => Math.hypot(p.x - x, p.y - y) < wide / 2 + 3));
   for (const kind of S.PLANTS.filter(k => !['reed', 'heather'].includes(k))) assert.ok(s.trees[kind].length / 8 > 100, `${s.trees[kind].length / 8} of ${kind}`);
   assert.ok(s.trees.sward.length / 8 > w.route.total * 2, 'the long grass goes on along it');
