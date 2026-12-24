@@ -212,7 +212,7 @@ export function drawBridges(W) {
   // down to LOW m over it a quarter of the main span off, or at the deck's
   // end, sagging a SAG-th of that; and hangers every 15 m down to the deck.
   // Where it hangs (hung) there are no piers.
-  const STEEL = hex('#8e9ca4'), TOWER = 20, LOW = 1.5, SAG = 40;
+  const STEEL = hex('#8e9ca4'), TOWER = 20, LOW = 1.5, SAG = 40, BESIDE = 35;
   const hung = new Uint8Array(road.length), towers = [], hangs = [];
   for (const all of buildings) {
     const x0 = Math.min(...all.map(q => q.box[0])), y0 = Math.min(...all.map(q => q.box[1])), x1 = Math.max(...all.map(q => q.box[2])), y1 = Math.max(...all.map(q => q.box[3]));
@@ -222,8 +222,12 @@ export function drawBridges(W) {
       if (deck[n] && !twice[n] && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && dd < best) { best = dd; n0 = n; }
     });
     if (n0 < 0) continue;
+    // It stands astride the deck: something of it on both sides, near by. The box round a palace beside a bridge's end holds some of the bridge too.
+    const { x: ox, y: oy, ca, sa } = road[n0], sides = new Set(all.flatMap(q => q.ring).map(([x, y]) => [(x - ox) * ca - (y - oy) * sa, (x - ox) * sa + (y - oy) * ca])
+      .filter(([u, v]) => Math.abs(u) < BESIDE && Math.abs(v) < BESIDE).map(([u]) => Math.sign(u)));
+    if (sides.size < 2) continue;
     const top = Math.min(...all.flatMap(q => q.ring.map(([x, y]) => G.at(x, y)))) + Math.max(...all.map(q => q.top));
-    if (top - road[n0].z >= TOWER) towers.push({ n: n0, top, c: all.map(q => colourOf(q.map.fc)).find(Boolean) || STEEL });
+    if (top - road[n0].z >= TOWER) towers.push({ n: n0, top, c: known(ox, oy)?.chains ? hex(known(ox, oy).chains) : all.map(q => colourOf(q.map.fc)).find(Boolean) || STEEL });
   }
   towers.sort((a, b) => a.n - b.n);
   const deckFrom = n => { while (n > 0 && deck[n - 1]) n--; return n; }, deckTo = n => { while (n + 1 < road.length && deck[n + 1]) n++; return n; };
@@ -238,6 +242,7 @@ export function drawBridges(W) {
     const runs = [[a, road[a].z + LOW, first.n, first.top, ((first.n - a) * ROAD_STEP) / SAG]];
     for (let k = 0; k + 1 < group.length; k++) {
       const A = group[k], B = group[k + 1];
+      if (known(road[A.n].x, road[A.n].y)?.chains) { walks(A, B); continue; }
       runs.push([A.n, A.top, B.n, B.top, (A.top + B.top) / 2 - road[(A.n + B.n) >> 1].z - 2]);
     }
     runs.push([last.n, last.top, b, road[b].z + LOW, ((b - last.n) * ROAD_STEP) / SAG]);
@@ -311,6 +316,15 @@ export function drawBridges(W) {
     // Metres of deck with another road beside ours, on the same deck.
     shared: Math.round(road.reduce((t, p, n) => t + (deck[n] && (wideAt(n, -1) || wideAt(n, 1)) ? ROAD_STEP : 0), 0)),
   };
+  // The two walks between a pair of towers, HIGH_UP m over the road and WALK m aside of its middle.
+  function walks(A, B) {
+    const HIGH_UP = 31, WALK = 6, p = road[A.n], q = road[B.n], x = (p.x + q.x) / 2, y = (p.y + q.y) / 2;
+    if (!ours((p.d + q.d) / 2)) return;
+    const long = Math.hypot(q.x - p.x, q.y - p.y), ang = Math.atan2(q.y - p.y, q.x - p.x), c = hex(known(p.x, p.y).chains);
+    for (const e of [-WALK, WALK]) {
+      penAt(x, y, 'road').box(x - Math.sin(ang) * e, y + Math.cos(ang) * e, (p.z + q.z) / 2 + HIGH_UP, long, 3.2, 4, ang, c, c.map(v => v * 0.8), 0, true);
+    }
+  }
   // The cables of a suspension bridge, in colour c, each side 0.6 m beyond
   // the deck's edge, evened out over 25 m either way, less near its ends (not
   // round a tower's legs), a tube 0.8 m across from one point to the next,

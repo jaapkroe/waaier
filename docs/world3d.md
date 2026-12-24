@@ -148,7 +148,7 @@ a railing, or a low wall in the hills (`bridges.js`). The other roads of that
 bridge lie on the same deck, which is as wide as all of them, and straight where
 ours goes round the leg of a tower. At its ends the land comes up to it from side
 to side, against a wall. The big ones look like themselves (`BRIDGES` in
-`landmarks.js`), and a deck that runs through two towers becomes a suspension
+`landmarks.js`), and a deck with two towers astride it becomes a suspension
 bridge by itself.
 
 ### The road's cross-section
@@ -265,7 +265,9 @@ as at a lock. No parked car or person stands in a hedge, a wall or a pole
 (`life.js`), and no pole of the wires in a street or in water.
 
 Some buildings are on the map in parts, as the towers of the Golden Gate. Each
-part is then raised from its lower to its upper height.
+part is then raised from its lower to its upper height. A block that stands over
+all the width of our bridge, as Tower Bridge's towers do, gets an arch for the
+road (`arched` in `houses.js`).
 
 ### Fittings
 

@@ -46,13 +46,15 @@ export const LANDMARKS = [
 
 // Bridges as they are, within r m of a place. ours: how the arch over the river goes on a bridge of our road ('truss': two ribs of lattice;
 // 'rib': one, on splayed legs), of colour c. over: one of the map's over ours, hung from cables between two gates of colour over. girder: the steel of a
-// railway's, of that colour.
+// railway's, of that colour. chains: a suspension bridge of ours whose chains, of that colour, run from its towers to the banks, not between
+// them: there two walks high over the road.
 // dark: no lamps there. rail: at the edge of its deck bars or tubes one looks through, of that colour; without, what is there is as its region's (world/bridges.js).
 const BRIDGES = [
   { at: [51.8525, 5.8712], r: 700, ours: 'truss', c: '#c9bea6', rail: ['bars', '#d2c8b2'] }, // the Waalbrug
   { at: [51.8566, 5.8395], r: 700, ours: 'rib', c: '#e3e5e2', rail: ['bars', '#b9bdbc'] }, // De Oversteek
   { at: [49.9437, 7.0461], r: 300, over: '#56705a' }, // at Wehlen, over the Moselle
   { at: [50.38986, 3.42236], r: 150, girder: '#7d4b3a' }, // the mine's, over the Trouée d'Arenberg
+  { at: [51.5055, -0.0754], r: 250, chains: '#8fbdd3', rail: ['bars', '#7fb0c8'] }, // Tower Bridge
   { at: [37.8199, -122.4786], r: 1500, rail: ['bars', '#a14744'] }, // the Golden Gate
   { at: [51.62, 3.69], r: 9000, dark: true, rail: ['tubes', '#e9ebea'] }, // the barrier in the Oosterschelde
 ];

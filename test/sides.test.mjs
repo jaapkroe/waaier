@@ -1160,3 +1160,15 @@ test('among the houses of a big city the ground is of stone, elsewhere of garden
   assert.equal(under('london'), 'slabs');
   assert.equal(under('nl'), 'grass');
 });
+
+// Two towers on our bridge over a river, as the map has Tower Bridge's: a block from the deck up over all its width. And a palace on the
+// bank, of which only the box round it holds the bridge's end.
+test('the road goes under an arch through a tower on its bridge, and only between towers astride it hangs a bridge', () => {
+  const ring = (x, y, a, b) => [[x - a, y - b], [x + a, y - b], [x + a, y + b], [x - a, y + b]], towers = [275, 325].map(y => [ring(0, y, 10, 6), 47, 8]);
+  const s = river({ parts: towers }).s, up = y => over(s, 0, y, ['near', 'road']).filter(([z]) => z > 101).map(([z]) => z);
+  assert.equal(s.stats.bridges.hung, 1, JSON.stringify(s.stats.bridges));
+  for (const y of [275, 325]) assert.ok(up(y).length && Math.min(...up(y)) > 106, `something ${Math.min(...up(y))} m up over the deck at 100 m`);
+  assert.ok(over(s, 7, 275, ['near']).some(([z]) => z > 105), 'it stands beside the road');
+  const wings = [[-40, 345, 8, 48], [0, 398, 45, 6], [-40, 255, 8, 40], [0, 203, 45, 13]].map(at => [ring(...at), 60]);
+  assert.equal(river({ parts: wings }).s.stats.bridges.hung, 0, 'two palaces round its ends');
+});

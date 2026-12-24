@@ -11,6 +11,11 @@ import { EX, M } from './levels.js';
 import { blend, cellKey, hash, hex } from './maths.js';
 import { PAVEMENT } from './sides.js';
 
+// A ring with the box round it, its middle and how far it reaches from there.
+function ringed(ring) {
+  const xs = ring.map(q => q[0]), ys = ring.map(q => q[1]), box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
+  return { ring, box, x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, r: Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 };
+}
 // The buildings the map has in parts.
 export function joinParts(W) {
   const { world, near } = W;
@@ -21,9 +26,7 @@ export function joinParts(W) {
   const buildings = [], touch = (a, b) => a[0] <= b[2] + 0.5 && b[0] <= a[2] + 0.5 && a[1] <= b[3] + 0.5 && b[1] <= a[3] + 0.5;
   for (const [ring, top, bottom = 0, roof = '', rh = 0, fc = '', rc = ''] of world.parts || []) {
     if (!(ring?.length > 2) || !near.inside(ring[0][0], ring[0][1])) continue;
-    const xs = ring.map(q => q[0]), ys = ring.map(q => q[1]);
-    const box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
-    const q = { ring, top, bottom, map: { roof, rh, fc, rc }, box, x: (box[0] + box[2]) / 2, y: (box[1] + box[3]) / 2, r: Math.hypot(box[2] - box[0], box[3] - box[1]) / 2 };
+    const q = { ...ringed(ring), top, bottom, map: { roof, rh, fc, rc } }, { box } = q;
     const joins = buildings.filter(g => g.some(o => touch(o.box, box)));
     for (const g of joins) buildings.splice(buildings.indexOf(g), 1);
     buildings.push([...joins.flat(), q]);
@@ -193,6 +196,26 @@ export function drawHouses(W) {
     }
     return inside ? 0 : best;
   };
+  // A tower on a bridge that the road goes through (Tower Bridge's), which the map has as one block from the deck up: over the road it begins
+  // ARCH m over the deck, and below that it stands in the water on what is left of it on both sides.
+  const ARCH = 7.5;
+  function arched(q, z) {
+    const off = offRing(q.ring), through = [];
+    around(q.x, q.y, q.r, (p, n) => { if (deck[n] && off(p.x, p.y) === 0) through.push(p); });
+    const p = through[through.length >> 1], up = p && p.z + ARCH - z;
+    if (!p || z + q.bottom > p.z + ARCH || q.top < up + 3) return [q];
+    const ca = Math.cos(p.dir), sa = Math.sin(p.dir), side = e => {
+      const at = ([x, y]) => e * ((x - p.x) * ca - (y - p.y) * sa) - p.q.w / 2 - 0.8, ring = [];
+      q.ring.forEach((b, i) => {
+        const a = q.ring.at(i - 1), u = at(a), v = at(b), t = u / (u - v);
+        if (u > 0 !== v > 0) ring.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
+        if (v > 0) ring.push(b);
+      });
+      return ring;
+    };
+    const legs = [1, -1].map(side).filter(ring => ring.length > 2).map(ring => ({ ...q, ...ringed(ring), bottom: 0, top: up }));
+    return [{ ...q, bottom: up }, ...legs];
+  }
   const partsOf = { drawn: 0, moved: 0, left: 0, deck: 0 };
   for (const all of buildings) {
     if (all.some(q => cleared(q.x, q.y))) continue;
@@ -207,7 +230,8 @@ export function drawHouses(W) {
     around((bx0 + bx1) / 2, (by0 + by1) / 2, Math.hypot(bx1 - bx0, by1 - by0) / 2, (p, n) => {
       if (deck[n] && p.x >= bx0 && p.x <= bx1 && p.y >= by0 && p.y <= by1) zs.push(p.z);
     });
-    const g = all.filter(q => !(q.bottom > 0 && q.top - q.bottom <= 3 && zs.some(zr => z + q.bottom >= zr - 2 && z + q.bottom <= zr + 15)));
+    const g = all.filter(q => !(q.bottom > 0 && q.top - q.bottom <= 3 && zs.some(zr => z + q.bottom >= zr - 2 && z + q.bottom <= zr + 15)))
+      .flatMap(q => (zs.length ? arched(q, z) : [q]));
     partsOf.deck += all.length - g.length;
     if (!g.length) continue;
     const [x0, y0, x1, y1] = box(g);
