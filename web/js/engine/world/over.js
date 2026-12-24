@@ -73,7 +73,7 @@ export function piers({ near, mine, G, penAt, offRoad, offWays, CONCRETE }, up, 
 // The map's roads on a bridge over ours: from where the land is its own again on one side to there on the other, clear of
 // ours, with the land raised to their ends. overs: of each such road (world.roads), its run.
 export function liftBridges(W) {
-  const { world, S, near, nearRoad, ground, land, dist, isWet, lift } = W, overs = new Map(), roads = [...(world.roads || [])];
+  const { world, S, near, nearRoad, ground, land, dist, isWet, lift, capped } = W, overs = new Map(), roads = [...(world.roads || [])];
   const off = ([x, y]) => Math.min(60, nearRoad(x, y, 60).d);
   // Which way a line begins, over its first 2 m: the map can have two points in one place.
   const heading = p => { const b = p.find(q => Math.hypot(q[0] - p[0][0], q[1] - p[0][1]) > 2) || p.at(-1); return Math.atan2(b[0] - p[0][0], b[1] - p[0][1]); };
@@ -114,17 +114,20 @@ export function liftBridges(W) {
     }
     return Math.max(0, bank);
   };
-  // The bank up to a deck's end: from u m along it on (its line [x, y, height, m along] outward) as high as it, no nearer to ours, its sides 2 in 3.
+  // The bank up to a deck's end: from u m along it on (its line [x, y, height, m along] outward) as high as it, no nearer to ours, its sides 2
+  // in 3; the roads that come to it go up to it, and it comes down to those that pass (laid.js).
   const raise = way => {
+    for (const [x, y, z] of way) lift(x, y, z - 0.15);
     for (let i = 0; i < way.length; i++) {
       const [x, y, z] = way[i], [x1, y1] = way[Math.min(way.length - 1, i + 1)], [x0, y0] = way[Math.max(0, i - 1)], l = Math.hypot(x1 - x0, y1 - y0) || 1;
-      lift(x, y, z - 0.15);
       const R = BANK + 14, c = near.cell, ci = (x - near.x0) / c - 0.5, cj = (near.y1 - y) / c - 0.5, r = Math.ceil(R / c);
       const from = v => Math.max(0, Math.floor(v) - r), to = (v, n) => Math.min(n - 1, Math.ceil(v) + r);
       for (let j = from(cj); j <= to(cj, near.h); j++) for (let q = from(ci); q <= to(ci, near.w); q++) {
         const m = j * near.w + q, dx = near.x(q) - x, dy = near.y(j) - y, far = Math.hypot(dx, dy), u = (dx * (x1 - x0) + dy * (y1 - y0)) / l;
         const h = z - 0.07 - Math.max(0, far - BANK) / 1.5 - (i ? 0 : Math.max(0, -u)) - Math.max(0, AWAY - 1 - dist[m]);
-        if (far < R && !isWet[m] && h > ground[m]) ground[m] = land.data[m] = h;
+        if (far >= R || isWet[m] || h <= ground[m]) continue;
+        const to = Math.min(h, capped(near.x(q), near.y(j)) + 0.08);
+        if (to > ground[m]) ground[m] = land.data[m] = to;
       }
     }
   };

@@ -197,7 +197,8 @@ the legs of a hairpin, the ground is finer there, and as high as the lower one: 
 other stands on its edge.
 
 A road that crosses over ours gets a bridge that clears it, with the land rising
-to meet it (`over.js`): the map says that there is a bridge, not how high. A
+to meet it (`over.js`): the map says that there is a bridge, not how high. The
+roads that come to that bank go up to it, and it comes down to one that passes. A
 main road on level land stays level, and there our own route dips under it
 (`routes/under.mjs`). Rails do the same (`rails.js`), and where a railway
 crosses ours level its rails go over it, with our sides open there. Where the land goes up as no railway

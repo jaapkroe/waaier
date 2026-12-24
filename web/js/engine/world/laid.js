@@ -46,7 +46,8 @@ const over = (A, B, hw, fn) => {
 //                      different heights the lower: the ground does not come up through that, and the other stands on its edge (ways.js's rim)
 //   roadBy(x, y)       how high the road at (x, y) lies, or null where there is none, a railway, or two meet
 //   lost(x, y)         whether a path is left out there
-//   lift(x, y, z)      one there is no lower than z, on the bank up to a bridge (over.js)
+//   lift(x, y, z)      one there is no lower than z, on the bank up to a bridge (over.js), and who comes to it goes up to that
+//   cap(x, y)          how high a bank can stand at (x, y): it comes down to each of them that lies lower, its sides 2 in 3
 //   uneven             of a cell, by its first sample, 1 where only the small ones can tell how a road lies
 export function layRoads(W, land, ends, own) {
   const { near, isWet } = W, { w, h, cell } = near, N = w * h, uneven = new Uint8Array(N), L = new Ground(near, land);
@@ -114,7 +115,19 @@ export function layRoads(W, land, ends, own) {
       return z;
     },
     lost: (x, y) => { let is = false; round(x, y, i => { is ||= P[i].lost && Math.hypot(P[i].x - x, P[i].y - y) < STEP / 2; }); return is; },
-    lift: (x, y, z) => round(x, y, i => { if (Math.hypot(P[i].x - x, P[i].y - y) < 3) P[i].z = Math.max(P[i].z, z); }),
+    lift: (x, y, z) => {
+      const up = [];
+      round(x, y, i => { if (P[i].z < z && Math.hypot(P[i].x - x, P[i].y - y) < 3) { P[i].z = z; up.push(i); } });
+      for (const i of up) for (const [q, l] of P[i].all) {
+        const p = P[q], least = Math.min(p.top, P[i].z - p.steep * l);
+        if (p.pin <= 5 && p.z < least - 0.01) { p.z = least; up.push(q); }
+      }
+    },
+    cap: (x, y) => {
+      let z = Infinity;
+      round(x, y, i => { const p = P[i]; if (!p.lost) z = Math.min(z, p.z + Math.max(0, Math.hypot(p.x - x, p.y - y) - p.hw - 1) / 1.5); });
+      return z;
+    },
   };
 }
 

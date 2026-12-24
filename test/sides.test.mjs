@@ -885,6 +885,16 @@ test('a road of the map on a bridge over ours goes clear over it, on a deck the 
   assert.ok(over(low.s, 0, 200)[0][0] < 100.1);
 });
 
+// The bank up to such a bridge and the roads by it are one: it was raised over them, so that a path beside it lay in a trench or went over it.
+test('the bank up to a bridge comes down to a path that passes it, and a street that comes to it goes up as a road does', () => {
+  const lines = [['tertiary', null, [[-140, 300], [-8, 300]]], ['tertiary', null, [[-8, 300], [8, 300]], 1], ['tertiary', null, [[8, 300], [30, 300], [140, 300]]],
+    ['path', null, [[24, 200], [24, 284], [60, 284], [60, 200]]], ['service', null, [[30, 300], [30, 400]]]];
+  const { s } = world({ z: () => 100, land: 5, roads: lines }), high = (x, y) => over(s, x, y).find(([, of]) => of !== 'grass')?.[0] ?? NaN;
+  for (let x = 24; x <= 60; x += 2) near(high(x, 284), 100, 0.4, `the path at ${x} m`);
+  assert.ok(high(30, 306) > 102, `the street begins at ${high(30, 306)} m`);
+  for (let y = 306; y < 360; y += 2) near(high(30, y), high(30, y + 2), 0.75, `the street, ${y - 300} m from it`);
+});
+
 test('on level land ours dips under a main road, which stays level; no hill is built for it, and a street climbs over ours as before', () => {
   const lines = (k, x = 30) => [[k, null, [[-250, 300], [-x, 300]]], [k, null, [[-x, 300], [x, 300]], 1], [k, null, [[x, 300], [250, 300]]]];
   const flat = { z: () => 100, land: 4, style: 'nl', country: 'NL' }, main = world({ ...flat, roads: lines('primary') }), lower = goUnder(main.world, main.route);
