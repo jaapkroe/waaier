@@ -1183,7 +1183,7 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   assert.ok(!paint(own('prato'), -0.2, 0.2) && paint(own('prato'), half - 0.4, half));
   assert.ok(paint(own('riosa'), -0.2, 0.2) && !paint(own('riosa'), half - 0.4, half));
   // From 300 m on red lanes, from 550 m a bank on its right and none on its left, higher than who rides there, as on the Cauberg.
-  const s = having([[300, LONG, STRETCHES.amstel[0].has], [550, LONG, STRETCHES.amstel[1].has]], { z: () => 100, style: 'nl', country: 'NL' }), red = (x, y) => { const [, of] = top(s, x, y); return of; };
+  const s = having([[300, LONG, { red: true, mid: null, edge: null }], [550, LONG, { banks: [0, 4] }]], { z: () => 100, style: 'nl', country: 'NL' }), red = (x, y) => { const [, of] = top(s, x, y); return of; };
   assert.equal(red(2.5, 400), 'asphalt');
   assert.ok(top(s, 9, 590)[0] > 101.5 && Math.abs(top(s, -9, 590)[0] - 100) < 0.6, `its bank is ${top(s, 9, 590)[0]} m high`);
   assert.ok(Math.abs(top(s, 9, 400)[0] - 100) < 0.6);
@@ -1343,8 +1343,8 @@ test('the heart of an old town is paved, its narrow homes with a front of their 
 // A Dutch road of the third class has a broken line along each edge and none down its middle, one that meets it too; a second class road its three.
 test('the lesser roads of the Netherlands have broken lines along their edges and none between', () => {
   const at = (k, country) => { const { W, s } = world({ z: () => 2, k, style: 'nl', country, roads: [[k, 'paved', [[3, 300], [200, 300]]]] });
-    const has = W.road[80].has, side = corners(s, 'mark').filter(([x]) => x > 40 && x < 140);
-    return [has.mid && 'mid', has.edge.dash?.join(' ') || 'edge', side.some(([, y]) => Math.abs(y - 300) < 0.3) && 'mid']; };
+    const has = W.road[80].has, side = Array.from({ length: 24 }, (_, i) => 80 + i / 2);
+    return [has.mid && 'mid', has.edge.dash?.join(' ') || 'edge', side.some(x => [0, 0.12].some(o => over(s, x, 300 + o, ['mark']).length)) && 'mid']; };
   assert.deepEqual(at('tertiary', 'NL'), [null, '1 5', false]);
   assert.deepEqual(at('secondary', 'NL'), ['mid', 'edge', 'mid']);
   assert.deepEqual(at('tertiary', 'FR'), ['mid', 'edge', 'mid']);

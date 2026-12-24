@@ -844,8 +844,8 @@ const LAND = { mid: { c: WHITE, dash: [3, 12] }, lesser: null, edge: WHITE, edge
 export const PATH = LAND.mid;
 export const LANDS = {
   // White on blue town signs; no poles or wires. On its roads of 60 km/h a broken line along each edge and none between (drenthe #4884,
-  // amstel #8900 #9937, amsterdam #23245).
-  NL: { lesser: { mid: null, edge: { dash: [1, 5], in: 0.5 } }, sign: ['#ffffff', '#1d4f91', '#ffffff'], post: '#d9762c' },
+  // amstel #8900 #9937, amsterdam #23245), on its main roads two unbroken ones (bollenstreek #1430 #18590, amstel #700, heuvelland #22200, oosterschelde #41487).
+  NL: { mid: { c: WHITE, double: true }, lesser: { mid: null, edge: { dash: [1, 5], in: 0.5 } }, sign: ['#ffffff', '#1d4f91', '#ffffff'], post: '#d9762c' },
   // Concrete poles with wires along the roads (Huy #3 #0 #8; Kwaremont #7
   // #1 #3 out of town, where we draw no wires).
   BE: { sign: ['#c8102e', '#ffffff', '#111111'], wires: CONCRETE, post: '#b03a30' },
