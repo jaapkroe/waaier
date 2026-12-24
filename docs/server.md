@@ -215,9 +215,9 @@ Node, a process of its own with a limit on its memory and time.
   browser may keep it for a year.
 
 The key is the SHA-256 of the points, so the browser can work it out too, and
-nobody can guess it without the route. A route that fits in one box of 20 km is
-one world; a longer one comes in pieces of some 5 km, and the ride goes 3D as
-they arrive.
+nobody can guess it without the route. A route whose box is no larger than 20 ×
+20 km is one world, however long it is; a larger one comes in pieces of some
+5 km, and the ride goes 3D as they arrive.
 
 The bake reads Overture Maps and a height map from Amazon's S3. Amazon sees the
 server and the area, not who asked. For that the server keeps an index of

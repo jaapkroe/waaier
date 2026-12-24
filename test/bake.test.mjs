@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { png } from '../web/js/engine/png.js';
 import { fill } from '../web/js/engine/geom.js';
-import { bake, defaults, house, SIDE, stretches, withParts, worldBox } from '../web/js/engine/bake.js';
+import { bake, defaults, house, MOST, stretches, withParts, worldBox } from '../web/js/engine/bake.js';
 import { piecesOf } from '../routes/bake.mjs';
 import * as S from '../web/js/engine/scenery.js';
 import { rgb, terrarium } from './png.mjs';
@@ -113,15 +113,16 @@ test('a route is baked whole where its world fits in one, else in pieces', () =>
   assert.equal(whole.length, 1, 'one world');
   assert.deepEqual([whole[0].from, whole[0].at, whole[0].route.lat.length], [0, 0, 15000]);
   assert.ok(Math.abs(whole[0].to - 150000) < 100, `to ${whole[0].to}`);
-  // 60 km to the north-east, a box of some 44 × 44 km; and 60 km to the
-  // east, of 62 × 2 km, no more cells than 20 × 20 km but longer: in pieces of 5 km.
-  for (const [dlat, dlon] of [[0.00636, 0.01033], [0, 0.01461]]) {
+  // 60 km to the east, a box of 62 × 2 km: longer than 20 km, but no more
+  // cells than 20 × 20 km. One world. And 60 km to the north-east, of some
+  // 44 × 44 km: in pieces of 5 km.
+  for (const [dlat, dlon, one] of [[0, 0.01461, true], [0.00636, 0.01033, false]]) {
     const far = route(Array.from({ length: 6001 }, (_, i) => [52 + (i * dlat) / 100, 5 + (i * dlon) / 100]));
     const { W, H } = worldBox(far, { ...defaults(far), origin: [far.lat[0], far.lon[0]] });
-    assert.ok(W > SIDE || H > SIDE, `${W} × ${H} cells`);
+    assert.ok(Math.max(W, H) > 4000 && W * H <= MOST === one, `${W} × ${H} cells`);
     const pieces = of(far);
-    assert.equal(pieces.length, 12);
-    assert.ok(pieces.every(p => Math.abs(p.to - p.from - 5000) < 50), pieces.map(p => p.to - p.from).join());
+    assert.equal(pieces.length, one ? 1 : 12);
+    assert.ok(one || pieces.every(p => Math.abs(p.to - p.from - 5000) < 50), pieces.map(p => p.to - p.from).join());
   }
 });
 

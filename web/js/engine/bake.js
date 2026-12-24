@@ -26,8 +26,8 @@
 // ahead (AHEAD, BUDGET), FETCHES requests at most at once; of a row its box
 // first, the rest only of the rows in the route's box. The ground it paints
 // as the rows come; of the rest, all of it in the box: a world, not a road
-// with what stands beside it. What it holds is bounded by the box, SIDE
-// cells a side at most.
+// with what stands beside it. What it holds is bounded by the box, MOST
+// cells.
 
 import { fromPlan, readRows } from './parquet.js';
 import { wkb } from './wkb.js';
@@ -40,7 +40,7 @@ import { TILE } from './scenery.js';
 const M = 111195.08; // m per degree of latitude, as route.js
 const RAD = Math.PI / 180;
 const CELL = 5; // m per cell of the ground grids
-export const SIDE = 4000; // cells a side at most: 20 km (the Alpe's world is 8 × 9 km); a route whose box fits is one world
+export const MOST = 4000 * 4000; // cells at most: 20 × 20 km, or longer and as much narrower (the Alpe's world is 8 × 9 km); a route whose box fits is one world
 // What covers the ground (the renderer has the colours).
 const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] =
   Array.from({ length: 19 }, (_, i) => i);
@@ -119,7 +119,7 @@ export function worldBox(route, o) {
 export async function bake(route, options, sources, progress = () => {}) {
   const o = { ...defaults(route), ...options };
   const { lat0, lon0, kx, xs, ys, xy, x0, x1, y0, y1, W, H } = worldBox(route, o), N = route.lat.length;
-  if (W > SIDE || H > SIDE) throw new Error(`bake: ${W} × ${H} cells, more than ${SIDE} a side: the route lies too far apart`);
+  if (W * H > MOST) throw new Error(`bake: ${W} × ${H} cells, more than ${MOST / 1e6} million: the route lies too far apart`);
   const [w, s, e, n] = [lon0 + x0 / kx, lat0 + y0 / M, lon0 + x1 / kx, lat0 + y1 / M];
   const line = new Lines([xy]);
 
