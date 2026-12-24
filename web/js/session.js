@@ -198,7 +198,7 @@ export class Session {
   get starts() { const r = this.room; return this.solo || (!r.follows && (r.host === this.you || r.coach === this.you)); }
   go() {
     if (this.solo) this.local.clock.at = Math.min(this.local.clock.at, Date.now() + ALONE * 1000);
-    else net.send({ t: 'start' });
+    else net.send({ t: 'start', ride: this.rideNo });
   }
 
   // ---------- the coach ----------

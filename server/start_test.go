@@ -90,21 +90,22 @@ func TestStartWithoutWho(t *testing.T) {
 	a.say(`{"t":"stop"}`)
 	a.say(`{"t":"start"}`)
 	a.until("it waits", func(v *view) bool { return v.Room.Ride == 2 && left(v) > waitMost })
-	b.say(`{"t":"start"}`)
+	b.say(`{"t":"start","ride":2}`)
 	b.said()
+	a.say(`{"t":"start"}`) // the lobby's button tapped twice
 	a.say(`{"t":"chat","text":"?"}`)
 	a.say(`{"t":"clock","op":"level","x":1.1}`)
 	if v := a.until("the level", func(v *view) bool { return v.Room.Clock.Level == 1.1 }); left(v) < waitMost {
-		t.Errorf("Sanne began it: in %v", left(v))
+		t.Errorf("begun by Sanne, or by a second tap: in %v", left(v))
 	}
-	a.say(`{"t":"start"}`)
+	a.say(`{"t":"start","ride":2}`)
 	v := a.until("now", func(v *view) bool { return left(v) <= countdown })
 	if v.Room.Ride != 2 {
 		t.Errorf("ride %d", v.Room.Ride)
 	}
 	// Once more in the countdown: it goes on as it was.
 	time.Sleep(20 * time.Millisecond)
-	a.say(`{"t":"start"}`)
+	a.say(`{"t":"start","ride":2}`)
 	a.say(`{"t":"clock","op":"level","x":1.2}`)
 	if x := a.until("the level", func(v *view) bool { return v.Room.Clock.Level == 1.2 }); x.Room.Clock.At != v.Room.Clock.At {
 		t.Error("the countdown began again")

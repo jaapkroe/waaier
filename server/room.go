@@ -54,7 +54,7 @@ type message struct {
 	Op    string          `json:"op"`
 	X     float64         `json:"x"`
 	P     []float64       `json:"p"`
-	Ride  int             `json:"ride"` // there: which ride
+	Ride  int             `json:"ride"` // there, and a start to wait no longer: which ride
 	At    float64         `json:"at"`   // pos: when that was, ms by the server's clock as the phone has it
 	To    string          `json:"to"`
 	Desc  *desc           `json:"desc"`
@@ -1097,8 +1097,8 @@ func (c *client) handle(m *message) {
 		if !boss {
 			return
 		}
-		if now := time.Now(); r.phase == "ride" { // again, while it waits: wait no longer
-			if !r.waits(now) {
+		if now := time.Now(); r.phase == "ride" { // of the ride that waits: wait no longer; a second tap on the lobby's names none
+			if m.Ride != r.ride || !r.waits(now) {
 				return
 			}
 			r.clock.At = now.Add(countdown).UnixMilli()

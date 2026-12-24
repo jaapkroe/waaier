@@ -23,7 +23,7 @@ is. The code of a message is in `room.go` and `hub.go`, on the app's side in
 | `mate {new}` | ask for the key of a second screen; `new` makes another one, and ends the old |
 | `remote {op}` | from a second screen, the only thing it may send: `mic`, `cam`, `call` or `hangup` |
 | `me {rider}` | who I am: name, colour, looks (`woman`, `skin`, `hair`, `kit`: the numbers of `engine/kit.js`), FTP (`est` when it is a guess), maximum and threshold heart rate (`lthr`), `ready`, `meter`, `own` (my own level in a workout) and `watch`. Never a weight |
-| `plan`, `route`, `start`, `stop` | the host's or the coach's; `start` again: [wait for nobody any more](#the-start) |
+| `plan`, `route`, `start`, `stop` | the host's or the coach's; `start {ride}`, of a ride that waits: [wait for nobody any more](#the-start) |
 | `there {ride}` | my picture of this ride can be ridden |
 | `host {id}`, `coach {id}` | hand a role over; `coach` without an `id` takes it away |
 | `free {id}`, `kick {id}`, `unkick {id}` | free the place of a rider who is away; put a person out; let them back in |
@@ -76,8 +76,9 @@ one there `at` comes forward to five seconds from now. So the clock always says
 when the ride begins as things stand, and a phone follows it until it has.
 
 In `room` each rider has `there`, so all see who is waited for. Who drops out is
-not, who comes back is. The host or the coach can say `start` once more: then it
-waits no longer. Whoever comes in during the countdown changes nothing.
+not, who comes back is. The host or the coach can say `start` once more, with
+the `ride` it is of: then it waits no longer. Whoever comes in during the
+countdown changes nothing.
 
 Alone it goes the same, on the phone itself, with three seconds to count.
 
