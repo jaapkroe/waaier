@@ -139,7 +139,7 @@ export function rideScreen(app) {
   const planEl = h('div', { class: 'plan' });
   const coachEl = h('div', { class: 'coachbar', role: 'group', 'aria-label': T('Coach', 'Coach') });
   const acts = h('div', { class: 'acts' });
-  const choose = s.explorer && new Turns(s); // who explores: which way
+  const choose = s.explorer && new Turns(s, () => street?.setRoute(s.route)); // who explores: which way
   const callEl = h('div', { class: 'callbtns' });
   // In a group the road came from the room, without what stands round it for the drawn road: that is in its own file.
   if (s.route?.lat && !s.route.around && app.roads.some(r => r.id === s.plan?.route)) fetchRoad(s.plan.route).then(p => { if (p?.around) s.route.around = p.around; });

@@ -79,7 +79,9 @@ export class Street {
     if (this.gl) this.#program();
   }
 
+  // Also for the same one, where it goes another way from here (engine/explore.js): the photos of the old way go.
   setRoute(route) {
+    for (const p of this.photos || []) if (p.tex) this.gl.deleteTexture(p.tex);
     this.route = route?.lat ? route : null;
     this.stretches = new Map(); // number → photos, or null while asked
     this.photos = [];
@@ -88,7 +90,6 @@ export class Street {
 
   // Asks nothing more, and lets the photos go.
   close() {
-    for (const p of this.photos) if (p.tex) this.gl.deleteTexture(p.tex);
     this.setRoute(null);
     this.live = false;
   }
@@ -106,17 +107,16 @@ export class Street {
   }
 
   async #ask(k) {
-    this.stretches.set(k, null);
-    const a = k * STRETCH;
-    const route = this.route;
+    const { route, stretches } = this, a = k * STRETCH;
+    stretches.set(k, null);
     const box = this.#box(a, a + STRETCH);
     const asks = [this.tokens.mapillary && SOURCES.mapillary(box, this.tokens.mapillary), SOURCES.panoramax(box)].filter(Boolean);
     const got = await Promise.allSettled(asks);
     // Another route meanwhile, or none: closed.
-    if (route !== this.route) return;
+    if (stretches !== this.stretches) return;
     if (got.every(g => g.status === 'rejected')) {
       // Offline, or a source that is down: again later, at most a few times.
-      if (++this.fails < 6) setTimeout(() => this.stretches.delete(k), 5000 * this.fails);
+      if (++this.fails < 6) setTimeout(() => stretches.delete(k), 5000 * this.fails);
       return;
     }
     const list = choose(route, a, a + STRETCH, got.flatMap(g => g.value || []), this.stretches.get(k - 1)?.at(-1));
