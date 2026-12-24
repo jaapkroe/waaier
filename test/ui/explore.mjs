@@ -72,7 +72,8 @@ async function tour({ page }) {
     window.look = setInterval(() => { const r = s.ride, i = Math.floor(r.d / 10), q = s.route, y = (q.lat[i] + (q.lat[i + 1] - q.lat[i]) * (r.d / 10 - i)) * 111195, x = (q.lon[i] + (q.lon[i + 1] - q.lon[i]) * (r.d / 10 - i)) * 111195 * Math.cos(q.lat[0] / 57.3);
       if (was) seen.far = Math.max(seen.far, Math.hypot(x - was.x, y - was.y) - (r.d - was.d)); was = { x, y, d: r.d };
       seen.short = Math.min(seen.short, q.total - r.d); seen.grade = Math.max(seen.grade, Math.abs(s.grade));
-      const l = document.querySelector('.shelter').textContent; if (!seen.lines.includes(l)) seen.lines += l + '; '; }, 50); }`);
+      const l = document.querySelector('.shelter').textContent; if (!seen.lines.includes(l)) seen.lines += l + '; ';
+      const e = s.explorer.end(r.d); if (e < r.d + 100) seen.end = e; }, 50); }`);
   for (const [way, by] of [['left', 'tap'], ['right', 'key']]) {
     await until(`a turn ${way}`, async () => (await at()).turns[way]?.in > 120);
     const [n, word] = kinds[way];
@@ -102,12 +103,13 @@ async function tour({ page }) {
   await page.evaluate(() => { window.Real = Worker; window.Worker = class { postMessage() {} terminate() {} }; });
   let way = '';
   await until('a turn', async () => { const t = (await at()).turns; way = ['left', 'right'].find(w => t[w]?.in > 120 && t[w].in < 600); return way; });
+  await page.evaluate(() => Object.assign(window.seen, { lines: '', end: 0 }));
   const turn = await press(way, 'key'), to = turn.d + turn.turns[way].in;
-  await peek(page, `async app => { const s = app.session; while (${to} - s.ride.d > 30) { s.ride.d += 10; s.explorer.go(s.ride.d); await new Promise(r => setTimeout(r, 60)); } }`);
-  await until('the end is said', () => page.evaluate(() => /De weg houdt op/.test(window.seen.lines)), 90000);
+  await peek(page, `async app => { const s = app.session, x = s.explorer; while (!(x.built < s.ride.d + 120)) { s.ride.d += 20; x.go(s.ride.d); await new Promise(requestAnimationFrame); } }`);
+  await until('the end is said', () => page.evaluate(() => /De weg houdt op/.test(window.seen.lines) && window.seen.end), 90000);
+  const { end } = await page.evaluate(() => window.seen);
   await shot('ends');
-  const end = await peek(page, 'app => app.session.explorer.end(app.session.ride.d)');
-  assert.ok(end > to && end < to + 400, `it ends ${end - to} m past the turn`);
+  assert.ok(end > to, `it ends ${end - to} m past the turn`);
   await until('round', async () => (await at()).d > end + 25, 90000);
   await shot('round');
   const off = await peek(page, `async app => { const { at } = await import('/js/engine/route.js'); const q = app.session.route, a = at(q, ${end} - 20), b = at(q, ${end} + 20); return Math.hypot(a.lat - b.lat, a.lon - b.lon) * 111195; }`);
@@ -119,7 +121,7 @@ async function tour({ page }) {
   assert.ok(seen.far < 0.5, `nobody jumps: ${seen.far} m`);
   assert.ok(seen.short > 1400, `the road goes on: ${seen.short} m`);
   assert.ok(seen.grade <= 0.2, `no wall: ${seen.grade}`);
-  console.log('ok  left by a tap and right by a key, taken back and taken, on a world built along the way');
+  console.log('ok  left by a tap and right by a key, taken back and taken, on a world built along the way; and round where that is not there in time');
 
   // Kept, as any ride: how far, where, and what it was.
   await until('half a minute', () => peek(page, 'app => app.session.rec.samples.length > 31'));

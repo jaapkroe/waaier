@@ -10,6 +10,7 @@ const AHEAD = 250;       // m ahead that it is lit at most
 const FADE = [12, 12];   // m in which it comes and goes
 const AGAIN = 10;        // m of riding after which it is looked at again
 const PAST = 30;         // m past the barrier that it still stands: one turns round before it
+const TURNED = 3;        // m past it that one is round
 const NUMBERS = 6;       // to a corner: place, how far aside, m along, how much it shows
 
 export class Guide {
@@ -27,13 +28,14 @@ export class Guide {
   // yet. Whether they are others now.
   at(explorer, d, courseOf) {
     this.d = d;
-    const end = explorer.end(d, PAST), on = courseOf(d + AHEAD), key = [explorer.route.grows, Math.floor(d / AGAIN), end].join();
+    const end = explorer.end(d, PAST), there = d < end, on = courseOf(d + AHEAD), key = [explorer.route.grows, Math.floor(d / AGAIN), end, there].join();
     if (key === this.key && on === this.on) return false;
     Object.assign(this, { key, on });
     const out = [];
-    for (const [a, b] of explorer.lit(d, d + AHEAD)) {
-      const c = courseOf(b);
-      if (c) this.#band(out, c, a, b);
+    // The way there and the way back lie on each other on a narrow road: the one until one is round, then the other.
+    for (const q of explorer.lit(d, d + AHEAD)) {
+      const [lo, hi] = there ? [q[0], Math.min(q[1], end + TURNED)] : [Math.max(q[0], end), q[1]], c = hi > lo && courseOf(hi);
+      if (c) this.#band(out, c, q, lo, hi);
     }
     this.n = out.length / NUMBERS;
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.buffer);
@@ -42,11 +44,11 @@ export class Guide {
     return true;
   }
 
-  // The band from a to b, a quad to a metre, along the line one rides: also round, where one turns.
-  #band(out, { place, path, route, from }, a, b) {
-    const n = Math.ceil(b - a), [sx, sy, sz] = place.slip;
+  // The band of a to b from lo to hi, a quad to a metre, along the line one rides: also round, where one turns.
+  #band(out, { place, path, route, from }, [a, b], lo, hi) {
+    const n = Math.ceil(hi - lo), [sx, sy, sz] = place.slip;
     const row = i => {
-      const m = a + ((b - a) * i) / n, off = pathAt(path, route, m - from, 0), p = place.ride(m - from, off), cos = Math.cos(p.dir) * WIDE, sin = Math.sin(p.dir) * WIDE;
+      const m = lo + ((hi - lo) * i) / n, p = place.ride(m - from, pathAt(path, route, m - from, 0)), cos = Math.cos(p.dir) * WIDE, sin = Math.sin(p.dir) * WIDE;
       const shows = Math.min(1, (m - a) / FADE[0], (b - m) / FADE[1]);
       return [-1, 1].map(e => [p.x - sx + e * cos, p.y - sy - e * sin, p.z - sz + 0.01, e, m, shows]);
     };
@@ -59,7 +61,7 @@ export class Guide {
     if (was?.map) this.gl.deleteTexture(was.map);
     if (!course) return;
     const { place, path, route, from } = course, back = 3, d = end - from, p = place(d - back), q = place(d), [sx, sy, sz] = place.slip;
-    const { lo, hi } = acrossAt(path, route, d - back), w = hi - lo + 2; // from side to side of the road, and a little over
+    const { lo, hi } = acrossAt(path, route, d - back), w = hi - lo + 2.6; // from side to side of the road, and a little over
     this.signs.push({ kind: 'end', x: q.x - sx + Math.sin(p.dir) * 0.6, y: q.y - sy + Math.cos(p.dir) * 0.6, z: q.z - sz, dir: p.dir, size: [w, 2.1, 0], left: place.keep < 0 });
   }
 

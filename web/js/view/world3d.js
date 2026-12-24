@@ -16,10 +16,10 @@ import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at, place } from '../engine/route.js';
 import { BACK, EX, Ground, Held, KINDS, MATERIALS, PLANTS, ROAD_STEP, TREES, camera, half, hidden, lens, materialPicture,
-  acrossAt, liftOf, pathAt, riseAt, placer, room, stretched } from '../engine/seen.js';
+  acrossAt, leewayOf, liftOf, pathAt, riseAt, placer, room, sideOf, stretched } from '../engine/seen.js';
 import { FITS } from '../engine/fittings.js';
 import { FRONT_AT } from '../engine/things.js';
-import { wordsOf } from '../engine/looks.js';
+import { region, wordsOf } from '../engine/looks.js';
 import { Pace, ladder } from '../engine/pace.js';
 import { heat } from '../where.js';
 import { pieces } from '../worlds.js';
@@ -203,12 +203,15 @@ export class World3D {
 
   #aside({ route, from, own }) {
     const { win, parts, at } = this, { ground } = parts.get(at), { lat0, lon0, lane } = win, there = placer(route, lat0, lon0), n = Math.ceil(route.total / ROAD_STEP) + 2;
+    // As far aside as one rides on a road as wide as that is drawn (engine/world/pack.js's lane): in the middle of a path.
+    const S = region(win.style, this.land), wide = own.map(o => sideOf(o, S).w / 2 - 1.5), last = own.length - 1;
+    const leeway = leewayOf(there, Float32Array.from({ length: n }, (_, k) => wide[Math.min(last, Math.round((k * ROAD_STEP) / route.step))]));
     const ele = route.ele.map((z, i) => {
       if (from + i * route.step < win.until || own[i][2]) return z; // as it was up to there; and on a bridge
       const { x, y } = there(i * route.step);
       return ground.inside(x, y) ? ground.at(x, y) : z;
     });
-    return { from, ...laid({ ...route, ele }, { lat0, lon0, lane, leeway: new Float32Array(n).fill(1.3), falls: new Float32Array(2 * n) }) };
+    return { from, ...laid({ ...route, ele }, { lat0, lon0, lane, leeway, falls: new Float32Array(2 * n) }) };
   }
 
   // Whether the road from a to b, m as ridden, is there to ride on; what the server still bakes is not waited for.
@@ -307,7 +310,7 @@ export class World3D {
     // one comes, in one picture.
     if (win) {
       for (const old of [...this.parts.keys()]) this.#drop(old);
-      Object.assign(win, laid(win.route, { ...m, lane: this.win?.lane ?? m.lane }), { lat0: m.lat0, lon0: m.lon0, lane: this.win?.lane ?? m.lane });
+      Object.assign(win, laid(win.route, { ...m, lane: this.win?.lane ?? m.lane }), { lat0: m.lat0, lon0: m.lon0, style: m.style, lane: this.win?.lane ?? m.lane });
       Object.assign(this, { win, at: k, land: m.land, by: m.by });
     } else if (!this.place) Object.assign(this, laid(this.route, m), { land: m.land, by: m.by });
     else for (const of of ['leeway', 'falls']) {
