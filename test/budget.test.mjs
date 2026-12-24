@@ -14,23 +14,28 @@ const has = id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)
 // A picture has no more triangles than its level of detail may (LEVELS' tris)
 // at nine of ten spots, and nowhere a tenth more: on a climb with a view, in a
 // town and in a wood, in winter too, when the trees show their boughs, 40 spots along each, on a wide screen, which sees the most. Without the riders
-// and who is along the road, and without the sun's maps.
+// and who is along the road, and without the sun's maps. As the ride has it: of a route over 10 km with all the stretches held there.
 for (const [id, detail, season = 'summer'] of [['alpe', 0], ['mook', 0], ['alpe', 1], ['nijmegen', 1], ['mook', 1], ['vrsic', 1, 'winter'], ['nijmegen', 2]]) {
   test(`${id} at the ${S.DETAIL[detail]} detail in ${season} keeps within its triangles`, has(id) ? {} : { skip: `no world of ${id}: make worlds` }, () => {
-    const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
-    const route = R.unpack(JSON.parse(readFileSync(new URL(`../web/roads/${id}.json`, import.meta.url), 'utf8')));
-    const w = S.build(S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route, { detail, sky: { season, lat: route.lat[0] } }), place = S.placer(route, w.lat0, w.lon0);
+    const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url))), world = () => S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+    const route = R.unpack(JSON.parse(readFileSync(new URL(`../web/roads/${id}.json`, import.meta.url), 'utf8'))), sky = { season, lat: route.lat[0] };
+    const held = new S.Held(S.stretched([{ from: 0, to: Infinity }], route.total, route.loop), route);
+    const parts = held.pieces.map((p, k) => S.build(p.cut ? S.crop(world(), route, [p.from, p.to]) : world(), route, { detail, sky, ...held.share(k) })), [w] = parts, place = S.placer(route, w.lat0, w.lon0);
     const models = Object.fromEntries([...S.TREES, ...S.PLANTS].map(kind => [kind, [0, 1].map(level => model(kind, level, detail, w.uses.bare.includes(kind)).length / CORNER / 3)]));
     let most = [0], draws = 0;
     const each = [];
     for (let i = 0; i < 40; i++) {
-      const d = ((i + 0.5) / 40) * route.total, cam = S.camera(place, d, S.pathAt(w, route, d, 0.75));
-      const view = S.lens(cam, 1280, 800);
-      S.look(w, view, cam);
-      const of = S.trianglesOf(w, detail, cam, models, Math.atan2(1280, 2 * view.F)), all = Object.values(of).reduce((a, v) => a + v, 0);
+      const d = ((i + 0.5) / 40) * route.total, { at, own, want } = held.at(d), cam = S.camera(place, d, S.pathAt(parts[own], route, d, 0.75)), view = S.lens(cam, 1280, 800), of = {};
+      let n = 0;
+      for (const k of want) {
+        S.look(parts[k], view, cam);
+        for (const [kind, v] of Object.entries(S.trianglesOf(parts[k], detail, cam, models, Math.atan2(1280, 2 * view.F), k === at))) of[kind] = (of[kind] || 0) + v;
+        n += [...S.KINDS, 'deco', ...FITS].reduce((t, kind) => t + [...S.inSight(parts[k], kind, ...S.reachOf(kind, detail))].length, 0);
+      }
+      const all = Object.values(of).reduce((a, v) => a + v, 0);
       each.push(all);
       if (all > most[0]) most = [all, d, of];
-      draws = Math.max(draws, [...S.KINDS, 'deco', ...FITS].reduce((n, kind) => n + [...S.inSight(w, kind, ...S.reachOf(kind, detail))].length, 0));
+      draws = Math.max(draws, n);
     }
     const p90 = each.sort((a, b) => a - b)[Math.floor(0.9 * each.length)];
     assert.ok(p90 <= S.LEVELS[detail].tris, `${Math.round(p90)} at one of ten spots, of at most ${S.LEVELS[detail].tris}`);
