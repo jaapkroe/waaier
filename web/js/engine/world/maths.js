@@ -26,5 +26,5 @@ export const toLine = (x, y, a, b) => {
 // Square (i, j) of a grid, as one number to keep what lies in it by.
 export const cellKey = (i, j) => i * 65536 + j;
 export const wrap = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
-// A point of the map's by its place, to a tenth of a metre: where lines meet.
-export const spot = ([x, y]) => `${Math.round(x * 10)},${Math.round(y * 10)}`;
+// A point of the map's by its place, to a tenth of a metre, as one number: where lines meet.
+export const spot = p => Math.round(p[0] * 10) * 4194304 + Math.round(p[1] * 10);

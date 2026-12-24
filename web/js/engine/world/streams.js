@@ -37,7 +37,7 @@ export function planStreams(W) {
       on -= l;
     }
     for (const p of at) {
-      p.in = near.inside(p.x, p.y);
+      p.in = far2(p.x, p.y) <= DET.roads;
       const across = p.in ? [-o, 0, o].map(e => G.at(p.x + p.uy * e, p.y - p.ux * e)) : [NaN];
       p.lies = Math.min(...across); p.tilt = (Math.max(...across) - p.lies) / (2 * o);
       p.lake = p.in && wet(cls.nearest(p.x, p.y));

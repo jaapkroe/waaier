@@ -40,16 +40,18 @@ function aside(line, o) {
 // Where two lines first cross, nearest their starts: [x, y, how far along the one, along the other], or null.
 function crossing(P, Q) {
   let best = null;
-  for (let i = 0, si = 0; i + 1 < P.length; si += Math.hypot(P[i + 1][0] - P[i][0], P[i + 1][1] - P[i][1]), i++) {
-    for (let j = 0, sj = 0; j + 1 < Q.length; sj += Math.hypot(Q[j + 1][0] - Q[j][0], Q[j + 1][1] - Q[j][1]), j++) {
-      const [ax, ay] = P[i], [bx, by] = P[i + 1], [cx, cy] = Q[j], [dx, dy] = Q[j + 1];
-      const d = (bx - ax) * (dy - cy) - (by - ay) * (dx - cx);
-      if (Math.abs(d) < 1e-12) continue;
-      const f = ((cx - ax) * (dy - cy) - (cy - ay) * (dx - cx)) / d, g = ((cx - ax) * (by - ay) - (cy - ay) * (bx - ax)) / d;
-      if (f < 0 || f > 1 || g < 0 || g > 1) continue;
-      const s = si + f * Math.hypot(bx - ax, by - ay), t = sj + g * Math.hypot(dx - cx, dy - cy);
-      if (!best || s + t < best[2] + best[3]) best = [ax + (bx - ax) * f, ay + (by - ay) * f, s, t];
+  for (let i = 1, si = 0; i < P.length; i++) {
+    const ax = P[i - 1][0], ay = P[i - 1][1], ux = P[i][0] - ax, uy = P[i][1] - ay, ul = Math.sqrt(ux * ux + uy * uy);
+    for (let j = 1, sj = 0; j < Q.length; j++) {
+      const cx = Q[j - 1][0], cy = Q[j - 1][1], vx = Q[j][0] - cx, vy = Q[j][1] - cy, vl = Math.sqrt(vx * vx + vy * vy), d = ux * vy - uy * vx;
+      const f = ((cx - ax) * vy - (cy - ay) * vx) / d, g = ((cx - ax) * uy - (cy - ay) * ux) / d;
+      if (Math.abs(d) >= 1e-12 && f >= 0 && f <= 1 && g >= 0 && g <= 1) {
+        const s = si + f * ul, t = sj + g * vl;
+        if (!best || s + t < best[2] + best[3]) best = [ax + ux * f, ay + uy * f, s, t];
+      }
+      sj += vl;
     }
+    si += ul;
   }
   return best;
 }

@@ -102,6 +102,7 @@ export function sampleRoad(W) {
   // further than halfway to the stretch across from it, reach [left, right] m from the middle (elsewhere half its width), and to
   // the height halfway to that one's (rise: m over its own), so that the asphalt is one surface. Where it is not that tight,
   // gap: m from its edge to where that stretch's asphalt begins.
+  const halves = [], halfway = k => (halves[k] ||= { ...place(k / 2), half: road[Math.round(k / 2 / ROAD_STEP)].q.w / 2 }); // k half metres along it
   road.forEach((p, n) => {
     p.reach = [p.q.w / 2, p.q.w / 2];
     p.rise = [0, 0];
@@ -110,11 +111,11 @@ export function sampleRoad(W) {
     const dir = k => road[Math.min(road.length - 1, Math.max(0, k))].dir, bend = wrap(dir(n + 6) - p.dir) + wrap(p.dir - dir(n - 6));
     if (Math.abs(bend) < TIGHT) return;
     const e = bend > 0 ? 1 : 0, s = e ? 1 : -1, hw = p.q.w / 2, line = [];
-    for (let d = Math.max(0, p.d - ACROSS); d <= Math.min(route.total - 1e-6, p.d + ACROSS); d += 0.5) line.push({ ...place(d), half: road[Math.round(d / ROAD_STEP)].q.w / 2 });
+    for (let k = Math.ceil(Math.max(0, p.d - ACROSS) * 2); k / 2 <= Math.min(route.total - 1e-6, p.d + ACROSS); k++) line.push(halfway(k));
     for (let m = 0.5; m < hw + OUT; m += 0.1) {
       const x = p.x + p.ca * s * m, y = p.y - p.sa * s * m;
       let least = Infinity, z = null;
-      for (const q of line) { const d = Math.hypot(q.x - x, q.y - y); if (d < Math.min(m, q.half) - 0.03 && d < least) { least = d; z = q.z; } }
+      for (const q of line) { const u = q.x - x, v = q.y - y, d = u * u + v * v; if (d < least && d < (Math.min(m, q.half) - 0.03) ** 2) { least = d; z = q.z; } }
       if (z === null) continue;
       if (m < hw) p.reach[e] = m;
       p.rise[e] = (z - p.z) / 2;

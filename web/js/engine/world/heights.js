@@ -25,7 +25,11 @@ export function layWater(W) {
   const N = w * h;
   phase('water');
   const flat = Float32Array.from(near.data), isWet = new Uint8Array(N), body = new Int32Array(N).fill(-1), lakes = [];
-  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) isWet[j * w + i] = wet(cls.nearest(near.x(i), near.y(j))) ? 1 : 0;
+  const column = Int32Array.from({ length: w }, (_, i) => Math.floor((near.x(i) - cls.x0) / cls.cell));
+  for (let j = 0; j < h; j++) {
+    const at = Math.floor((cls.y1 - near.y(j)) / cls.cell) * cls.w;
+    if (at >= 0 && at < cls.data.length) for (let i = 0; i < w; i++) if (column[i] >= 0 && column[i] < cls.w && wet(cls.data[at + column[i]])) isWet[j * w + i] = 1;
+  }
   const r = Math.round(NEAR_WATER / cell), low = new Float32Array(N);
   for (let first = 0; first < N; first++) if (isWet[first] && body[first] < 0) {
     const its = [first];
@@ -359,7 +363,8 @@ function raiseBanks(W, ground) {
 
 // The fields of the map that are too narrow for one (FIELD) made grass.
 function narrow({ world, road, cls }, data) {
-  const { w, h, cell } = cls, field = Uint8Array.from(data, k => (k === FARM ? 1 : 0));
+  const { w, h, cell } = cls, field = new Uint8Array(data.length);
+  for (let k = 0; k < data.length; k++) if (data[k] === FARM) field[k] = 1;
   const clear = (x, y) => { const i = Math.floor((x - cls.x0) / cell), j = Math.floor((cls.y1 - y) / cell); if (i >= 0 && j >= 0 && i < w && j < h) field[j * w + i] = 0; };
   for (const p of road) clear(p.x, p.y);
   for (const [, , pts] of world.roads || []) for (let n = 1; n < pts.length; n++) {
@@ -372,10 +377,13 @@ function narrow({ world, road, cls }, data) {
     for (let u = -a; u <= a; u += cell / 2) for (let v = -b; v <= b; v += cell / 2) clear(x + u * ca - v * sa, y + u * sa + v * ca);
   }
   // What some square of FIELD by FIELD such cells has in it is field.
-  const kept = new Uint8Array(w * h), square = Array.from({ length: FIELD * FIELD }, (_, i) => Math.floor(i / FIELD) * w + (i % FIELD));
-  for (let j = 0; j + FIELD <= h; j++) for (let i = 0; i + FIELD <= w; i++) {
-    const k = j * w + i;
-    if (field[k] && square.every(o => field[k + o])) for (const o of square) kept[k + o] = 1;
+  const kept = new Uint8Array(w * h);
+  for (let j = 0; j + FIELD <= h; j++) for (let i = 0, wide = 0; i < w; i++) {
+    // How many of its columns, up to this one, are field from row j on for FIELD rows.
+    let all = field[j * w + i];
+    for (let b = 1; all && b < FIELD; b++) all = field[(j + b) * w + i];
+    wide = all ? wide + 1 : 0;
+    if (wide >= FIELD) for (let b = 0; b < FIELD; b++) kept.fill(1, (j + b) * w + i - FIELD + 1, (j + b) * w + i + 1);
   }
   for (let k = 0; k < data.length; k++) if (data[k] === FARM && !kept[k]) data[k] = GRASS;
 }

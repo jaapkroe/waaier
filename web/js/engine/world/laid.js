@@ -24,17 +24,18 @@ const BESIDE = 4;            // m between the edges of two that lie side by side
 export const CLOSE = [2.5, 5];      // m beside its edge to where the ground's small cells are as high as it, a cell wide, and to where they are their own again
 const RAILS = 6;             // what a railway weighs, more than any road
 const BIN = 10;              // m: the squares the points and the lines are filed in
+const NONE = [];
 
-// How far (x, y) lies from the line from A to B, how far along it that is, 0..1, and whether it lies beside it, not beyond an end.
-const onLine = (A, B, x, y) => {
-  const dx = B.x - A.x, dy = B.y - A.y, u = ((x - A.x) * dx + (y - A.y) * dy) / (dx * dx + dy * dy || 1), t = Math.min(1, Math.max(0, u));
-  return [Math.hypot(x - A.x - t * dx, y - A.y - t * dy), t, Math.abs(u - t) < 0.01];
-};
+// How far along the line from A to B (x, y) lies, 0..1 beside it, and how far from the place t along it: both are asked some millions of
+// times, so without a list for the two.
+const alongLine = (A, B, x, y) => { const dx = B.x - A.x, dy = B.y - A.y; return ((x - A.x) * dx + (y - A.y) * dy) / (dx * dx + dy * dy || 1); };
+const offLine = (A, B, x, y, t) => { const u = x - A.x - t * (B.x - A.x), v = y - A.y - t * (B.y - A.y); return Math.sqrt(u * u + v * v); };
+const onIt = u => Math.min(1, Math.max(0, u));
 const binOf = (x, y) => cellKey(Math.floor(x / BIN), Math.floor(y / BIN)), file = (bins, k, v) => { if (bins.has(k)) bins.get(k).push(v); else bins.set(k, [v]); };
-// Every so far along such a line, its middle and its edges: fn(x, y, how high it is).
+// Every metre or so along such a line, its middle and its edges: fn(x, y, how high it is).
 const over = (A, B, hw, fn) => {
-  const dx = B.x - A.x, dy = B.y - A.y, l = Math.hypot(dx, dy) || 1;
-  for (let t = 0; t < 1; t += 0.25) for (const o of [-hw, 0, hw]) fn(A.x + dx * t + (dy / l) * o, A.y + dy * t - (dx / l) * o, A.z + (B.z - A.z) * t);
+  const dx = B.x - A.x, dy = B.y - A.y, l = Math.hypot(dx, dy) || 1, by = 1 / Math.ceil(l / 1.3);
+  for (let t = 0; t < 0.999; t += by) for (const o of [-hw, 0, hw]) fn(A.x + dx * t + (dy / l) * o, A.y + dy * t - (dx / l) * o, A.z + (B.z - A.z) * t);
 };
 
 // The land (a Grid's data, on its samples) with those roads laid in it, in place; water they lie in is land there. ends: where the
@@ -51,7 +52,7 @@ export function layRoads(W, land, ends, own) {
   const { near, isWet } = W, { w, h, cell } = near, N = w * h, uneven = new Uint8Array(N), L = new Ground(near, land);
   const { P, links, at } = linesOf(W, land), bins = new Map(), filed = new Map();
   P.forEach((p, i) => file(bins, binOf(p.x, p.y), i));
-  const round = (x, y, fn) => { for (let a = -BIN; a <= BIN; a += BIN) for (let b = -BIN; b <= BIN; b += BIN) for (const i of bins.get(binOf(x + a, y + b)) || []) fn(i); };
+  const round = (x, y, fn) => { for (let a = -BIN; a <= BIN; a += BIN) for (let b = -BIN; b <= BIN; b += BIN) for (const i of bins.get(binOf(x + a, y + b)) || NONE) fn(i); };
   setHeights(P, ends.map(p => at.get(spot(p))).filter(i => i !== undefined), round, own);
   // The land at each sample: as high as the nearest of them, less so from FLAT m beside it on.
   const sum = new Float32Array(N), all = new Float32Array(N), most = new Float32Array(N);
@@ -60,13 +61,15 @@ export function layRoads(W, land, ends, own) {
     const A = P[a], B = P[b], R = hw + FLAT[foot] + BANK[foot];
     const lo = [Math.min(A.x, B.x), Math.min(A.y, B.y)], hi = [Math.max(A.x, B.x), Math.max(A.y, B.y)], [i0, j0] = lo.map(v => Math.floor((v - hw - CLOSE[1]) / BIN));
     const joint = weight === RAILS || A.next.length > 2 || B.next.length > 2; // where roads meet, or of a railway, which has no edge of its own
-    const its = [A, B, hw, joint, weight];
+    // With its middle and how far from that it reaches, as most of a square lies beside it.
+    const its = { A, B, hw, joint, weight, x: (A.x + B.x) / 2, y: (A.y + B.y) / 2, r: Math.max(hi[0] - lo[0], hi[1] - lo[1]) / 2 + hw };
     for (let i = i0; i * BIN <= hi[0] + hw + CLOSE[1]; i++) for (let j = j0; j * BIN <= hi[1] + hw + CLOSE[1]; j++) file(filed, cellKey(i, j), its);
     for (let j = Math.max(0, Math.floor((near.y1 - hi[1] - R) / cell)); j < h && near.y(j) > lo[1] - R; j++) {
       for (let i = Math.max(0, Math.floor((lo[0] - R - near.x0) / cell)); i < w && near.x(i) < hi[0] + R; i++) {
         // Of the water beside it, the samples whose ground reaches under it are its bank; the others, as those under a bridge it goes on
         // over, lie as low as that does.
-        const k = j * w + i, [d, t] = onLine(A, B, near.x(i), near.y(j)), by = isWet[k] ? +(d < (t > 0 && t < 1 ? hw + cell : cell / 2)) : smooth(R, hw + FLAT[foot], d);
+        const k = j * w + i, x = near.x(i), y = near.y(j), t = onIt(alongLine(A, B, x, y)), d = offLine(A, B, x, y, t);
+        const by = isWet[k] ? +(d < (t > 0 && t < 1 ? hw + cell : cell / 2)) : smooth(R, hw + FLAT[foot], d);
         if (by <= 0) continue;
         const share = Math.exp(-((d / 5) ** 2)) * (foot ? 0.3 : 1) + 1e-6;
         sum[k] += share * (A.z + (B.z - A.z) * t);
@@ -86,8 +89,10 @@ export function layRoads(W, land, ends, own) {
     laid: (k, off) => most[k] * from(off),
     lineBy: (x, y, off) => {
       let best = CLOSE[1], z = 0, low = Infinity;
-      for (const [A, B, hw, joint] of filed.get(binOf(x, y)) || []) {
-        const [d, t, beside] = onLine(A, B, x, y), its = A.z + (B.z - A.z) * t;
+      for (const by of filed.get(binOf(x, y)) || NONE) {
+        if (Math.abs(x - by.x) > by.r + CLOSE[1] || Math.abs(y - by.y) > by.r + CLOSE[1]) continue;
+        const { A, B, hw, joint } = by;
+        const u = alongLine(A, B, x, y), t = onIt(u), d = offLine(A, B, x, y, t), beside = Math.abs(u - t) < 0.01, its = A.z + (B.z - A.z) * t;
         // Beyond where a road stops, as by its bridge, no further than beside it.
         const m = d - (beside || (t ? B : A).next.length > 1 ? hw : 0);
         if (m < best) { best = m; z = its; }
@@ -97,8 +102,10 @@ export function layRoads(W, land, ends, own) {
     },
     roadBy: (x, y) => {
       let best = Infinity, z = null, top = 0;
-      for (const [A, B, hw, joint, weight] of filed.get(binOf(x, y)) || []) {
-        const [d, t] = onLine(A, B, x, y);
+      for (const by of filed.get(binOf(x, y)) || NONE) {
+        if (Math.abs(x - by.x) > by.r + 0.15 || Math.abs(y - by.y) > by.r + 0.15) continue;
+        const { A, B, hw, joint, weight } = by;
+        const t = onIt(alongLine(A, B, x, y)), d = offLine(A, B, x, y, t);
         // Its band is a hair wider, and its kerbs; of two that cross the larger lies on top.
         if (d - hw > 0.15 || weight < top || (weight === top && d - hw >= best)) continue;
         best = d - hw; top = weight;
@@ -115,7 +122,7 @@ export function layRoads(W, land, ends, own) {
 // next: the points next to it, with how far that is; all: those, and who is at the other end of a bridge), the links between them
 // [a, b, foot, hw, weight], and each point by its place (at): two roads meet in a point of the map's.
 function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
-  const { w, h, cell } = near, C = 50, P = [], links = [], at = new Map(), far = Math.ceil(SEEN[0] / C) + 1;
+  const { w, h, cell } = near, C = 25, P = [], links = [], at = new Map(), far = Math.ceil(SEEN[0] / C) + 1;
   // How far ours is, in squares of C m.
   const cw = Math.ceil((w * cell) / C) + 1, ch = Math.ceil((h * cell) / C) + 1, off = new Float32Array(cw * ch).fill(Infinity);
   for (let n = 0; n < road.length; n += 8) {
@@ -153,7 +160,10 @@ function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
     const { foot } = of;
     let last = -1;
     pts.forEach(([x1, y1], i) => {
-      const [x0, y0] = pts[Math.max(0, i - 1)], step = Math.min(away(x0, y0), away(x1, y1)) > C ? STEP : STEP / 2, n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / step));
+      const [x0, y0] = pts[Math.max(0, i - 1)], long = Math.hypot(x1 - x0, y1 - y0), parts = Math.ceil(long / C) || 1;
+      let least = Infinity;
+      for (let t = 0; t <= parts; t++) least = Math.min(least, away(x0 + ((x1 - x0) * t) / parts, y0 + ((y1 - y0) * t) / parts));
+      const n = Math.max(1, Math.ceil(long / (least > C ? STEP : STEP / 2)));
       for (let t = i ? 1 : n; t <= n; t++) {
         const x = x0 + ((x1 - x0) * t) / n, y = y0 + ((y1 - y0) * t) / n;
         if (away(x, y) > SEEN[foot] || (foot && wet(cls.nearest(x, y)))) { last = -1; continue; }
@@ -177,6 +187,15 @@ function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
   return { P, links, at };
 }
 
+// Who each of the points is tied to (all), as numbers: those of point i from first[i] to first[i + 1], who (to) and how far (far).
+function tiesOf(P) {
+  const first = new Int32Array(P.length + 1);
+  P.forEach((p, i) => { first[i + 1] = first[i] + p.all.length; });
+  const to = new Int32Array(first[P.length]), far = new Float64Array(first[P.length]);
+  P.forEach((p, i) => p.all.forEach(([q, l], n) => { to[first[i] + n] = q; far[first[i] + n] = l; }));
+  return { first, to, far };
+}
+
 // How high they lie. ends: the points where a bridge over ours comes down; round(x, y, fn): the points round there.
 function setHeights(P, ends, round, own) {
   // Out in the water one is as high as the land is where it comes from and goes to.
@@ -197,18 +216,18 @@ function setHeights(P, ends, round, own) {
   for (const [i, left] of go) if (left > (free.get(i) || 0)) { free.set(i, left); for (const [q, l] of P[i].next) go.push([q, left - l]); }
   // Which way it runs there, as [east, north] of length 1.
   const way = p => { const q = P[p.next[0]?.[0]], l = q ? Math.hypot(q.x - p.x, q.y - p.y) : 1; return q ? [(q.x - p.x) / l, (q.y - p.y) / l] : [0, 0]; };
+  const dir = P.map(way);
   P.forEach((p, i) => {
     // The nearest point of another line beside it that runs the same way: not the next to it, nor the one after that; but first of a larger
     // road that it lies on: a side road goes up or down from that one's edge, not from its middle.
-    const [wx, wy] = way(p);
+    const [wx, wy] = dir[i];
     let best = Infinity;
     if (!free.has(i)) round(p.x, p.y, q => {
-      const o = P[q], far = Math.hypot(o.x - p.x, o.y - p.y), on = o.weight > p.weight && far < o.hw, d = on ? far - BIN : far;
+      const o = P[q], ox = o.x - p.x, oy = o.y - p.y, far = Math.sqrt(ox * ox + oy * oy), on = o.weight > p.weight && far < o.hw, d = on ? far - BIN : far;
       if (q === i || d >= best || free.has(q)) return;
       if (!on) {
         if (d > p.hw + o.hw + BESIDE || p.next.some(([v]) => v === q || P[v].next.some(([u]) => u === q))) return;
-        const [ox, oy] = way(o);
-        if (Math.abs(wx * ox + wy * oy) < 0.85) return;
+        if (Math.abs(wx * dir[q][0] + wy * dir[q][1]) < 0.85) return;
       }
       best = d;
       p.beside = q;
@@ -226,31 +245,35 @@ function setHeights(P, ends, round, own) {
     if (p.pin === Infinity) p.z = p.to;
   });
   // Each as near to the land's height, to how that rises along it, to who lies beside it and to ours, as those pull at it.
+  const { first, to, far } = tiesOf(P), Z = Float64Array.from(P, p => p.z), base = Float64Array.from(P, p => p.base);
   for (let t = 0, by = 1; t < 40 && by > 0.01; t++) for (let u = (by = 0); u < P.length; u++) {
-    const p = P[t & 1 ? P.length - 1 - u : u], was = p.z;
+    const i = t & 1 ? P.length - 1 - u : u, p = P[i], was = Z[i], ease = EASE[p.foot] ** 2 / STEP;
     if (p.pin === Infinity) continue;
     let sum = p.base + p.pin * p.to, all = 1 + p.pin;
-    for (const [q, l] of p.all) {
-      const o = P[q], pull = EASE[p.foot] ** 2 / STEP / l;
-      sum += pull * (o.z + p.base - o.base);
+    for (let n = first[i]; n < first[i + 1]; n++) {
+      const q = to[n], pull = ease / far[n];
+      sum += pull * (Z[q] + base[i] - base[q]);
       all += pull;
     }
-    if (p.beside >= 0) { sum += 10 * p.close * P[p.beside].z; all += 10 * p.close; }
-    p.z = Math.min(p.top, sum / all);
-    by = Math.max(by, Math.abs(p.z - was));
+    if (p.beside >= 0) { sum += 10 * p.close * Z[p.beside]; all += 10 * p.close; }
+    Z[i] = Math.min(p.top, sum / all);
+    by = Math.max(by, Math.abs(Z[i] - was));
   }
   // None goes up more steeply than STEEP: who is held to ours stays with it, and the others come up or down to it, cut in above and
   // on a bank below as much. bound: how high each can be at most (way 1) or at least (-1), by how high all are.
-  const held = P.map(p => p.pin > 5), bound = (z, way) => {
-    for (let t = 0, more = true; more && t < 40; t++) for (let u = (more = false, 0); u < P.length; u++) {
-      const i = t & 1 ? P.length - 1 - u : u;
-      if (!held[i]) for (const [q, l] of P[i].all) if ((z[i] - z[q]) * way > P[i].steep * l + 0.01) { z[i] = z[q] + way * P[i].steep * l; more = true; }
+  const held = Uint8Array.from(P, p => p.pin > 5), steep = Float64Array.from(P, p => p.steep), bound = (z, way) => {
+    for (let t = 0, more = true; more && t < 40; t++) for (let u = (more = false, 0); u < z.length; u++) {
+      const i = t & 1 ? z.length - 1 - u : u;
+      if (!held[i]) for (let n = first[i]; n < first[i + 1]; n++) {
+        const by = steep[i] * far[n], at = z[to[n]];
+        if ((z[i] - at) * way > by + 0.01) { z[i] = at + way * by; more = true; }
+      }
     }
     return z;
   };
-  const most = bound(P.map((p, i) => (held[i] ? p.z : Infinity)), 1), least = bound(P.map((p, i) => (held[i] ? p.z : -Infinity)), -1);
-  const by = P.map((p, i) => (held[i] ? p.z : least[i] > most[i] ? (least[i] + most[i]) / 2 : Math.min(most[i], Math.max(least[i], p.z))));
-  const under = bound([...by], 1), over = bound(by, -1);
+  const most = bound(Z.map((z, i) => (held[i] ? z : Infinity)), 1), least = bound(Z.map((z, i) => (held[i] ? z : -Infinity)), -1);
+  const by = Z.map((z, i) => (held[i] ? z : least[i] > most[i] ? (least[i] + most[i]) / 2 : Math.min(most[i], Math.max(least[i], z))));
+  const under = bound(by.slice(), 1), over = bound(by, -1);
   P.forEach((p, i) => {
     const z = (under[i] + over[i]) / 2, deep = held[i] ? Infinity : DEEP + 20 * p.share, off = Math.abs(z - p.base) - deep;
     p.lost = !!p.foot && off > 0;

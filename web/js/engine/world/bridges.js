@@ -133,6 +133,7 @@ export function findDecks(W) {
       }
     }
     at.forEach((list, n) => {
+      if (!list.length) return;
       const on = list.filter(([, , r]) => joined.get(r)?.[n]), wheels = on.filter(([, , r]) => !WALKED.test(r[0]));
       if (on.length) beside[e][n] = Math.max(...on.map(l => l[1]));
       if (wheels.length) cars[e][n] = Math.max(0.1, Math.min(...wheels.map(l => l[0])));
@@ -175,7 +176,9 @@ export function findDecks(W) {
   const tipAt = (x, y) => {
     let z = null;
     for (const tip of tips) {
-      const [t, o] = fromTip(tip, x, y), { n, out, wide } = tip, spare = t < 0 ? 0 : 3;
+      const { n, out, wide } = tip, dx = x - road[n].x, dy = y - road[n].y;
+      if (Math.abs(dx) > 64 || Math.abs(dy) > 64) continue;
+      const [t, o] = fromTip(tip, x, y), spare = t < 0 ? 0 : 3;
       if (t < -ABUT || t > 20 || Math.abs(o) > 60) continue;
       const at = Math.min(N - 1, Math.max(0, n + (out * t) / ROAD_STEP)), k = Math.min(N - 2, Math.floor(at)), high = road[k].z + (road[k + 1].z - road[k].z) * (at - k);
       const s = Math.max(0, -o - wide[0] - spare, o - wide[1] - spare), down = (s + (s * s) / 25) / 1.15 / Math.max(0.01, 1 - smooth(8, 20, t));

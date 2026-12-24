@@ -351,9 +351,9 @@ export function drawHouses(W) {
     const before = street ? Math.max(...[-0.7, 0, 0.7].map(k => rise(x + street[0] * reach - street[1] * k * L, y + street[1] * reach + street[0] * k * L))) : high;
     const floor = Math.max(z0 + 0.45, Math.min(before + 0.16, high + 0.16), high + 1.9 - Math.max(2.8, h.ht || 5));
     const k = cls.nearest(x, y);
-    house(h.R === S ? ctx : { ...ctx, region: h.R }, { ...h, z0, rise, floor, wet: inWater(h), ...coloursAt(x, y, z0, h.kin, h.R), street, gap: to ? to.d - reach : 40,
+    house(h.R === S ? ctx : { ...ctx, region: h.R }, Object.assign(h, { z0, rise, floor, wet: inWater(h), ...coloursAt(x, y, z0, h.kin, h.R), street, gap: to ? to.d - reach : 40,
       town: k === TOWN || k === PAVED,
-      covered: (px, py) => inHouse(px, py, 0, one) });
+      covered: (px, py) => inHouse(px, py, 0, one) }));
   }
   // A pier of a storm barrier, square to our road and as high over it as it is, and the gate from it to the next.
   function barrier(one, next) {

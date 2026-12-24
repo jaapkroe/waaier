@@ -157,7 +157,12 @@ function cut(paths, rect, cell, small, fn) {
 
 // Triangles cut where they cross the line a x + b y = c, the points there added to pts: the triangles of it.
 function split(pts, tris, a, b, c) {
-  const NEAR = 0.004, side = v => { const d = a * pts[v][0] + b * pts[v][1] - c; return d > NEAR ? 1 : d < -NEAR ? -1 : 0; };
+  const NEAR = 0.004;
+  // Of a small piece in a large cell most lines pass by it.
+  let under = false, over = false;
+  for (let v = 0; v < pts.length && !(under && over); v++) { const d = a * pts[v][0] + b * pts[v][1] - c; if (d > NEAR) over = true; else if (d < -NEAR) under = true; }
+  if (!under || !over) return tris;
+  const side = v => { const d = a * pts[v][0] + b * pts[v][1] - c; return d > NEAR ? 1 : d < -NEAR ? -1 : 0; };
   let out = null, made = null;
   const between = (u, v) => {
     const key = u < v ? u * 65536 + v : v * 65536 + u;

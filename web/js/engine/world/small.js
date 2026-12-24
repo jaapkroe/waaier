@@ -6,6 +6,7 @@
 import { Grid, Ground } from './grids.js';
 import { CLOSE } from './laid.js';
 import { CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, PARK, PAVED, PITCH, ROCK, SAND, SCRUB, TOWN } from './land.js';
+import { ROAD_STEP } from './levels.js';
 import { noise, smooth, toLine } from './maths.js';
 import { WALL } from './quays.js';
 import { LAST, OUT } from './sides.js';
@@ -109,7 +110,8 @@ export function cutSmall(W) {
   const other = (x, y, n) => {
     const v = at(x, y);
     let q = null, best = Infinity;
-    if (v >= 0) for (const k of [from[v], from2[v], from2[v + many16]]) if (k >= 0) {
+    // Within these few samples of ours all is this stretch.
+    if (v >= 0) for (const k of [from[v], from2[v], from2[v + many16]]) if (k >= 0 && (Math.abs(k - n) + 3) * ROAD_STEP > APART) {
       const m = nearest(x, y, k, i => apart(i, n)), d = apart(m, n) ? Math.hypot(road[m].x - x, road[m].y - y) : Infinity;
       if (d < best) { best = d; q = road[m]; }
     }
@@ -205,8 +207,8 @@ export function layGround(W) {
   // On a quay, and where one has a gap, it lies as low as that does.
   const quayed = (x, y) => !!quayAt && [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => { const q = quayAt(x + a, y + b); return q && q[0] < q[3] + 3; });
   const onWay = (x, y, k) => {
-    const z = tipAt(x, y) === null && fine(k, x, y) === 1 && !quayed(x, y) ? roadBy(x, y) : null;
-    return z === null ? null : z + (bankAt ? bankAt(x, y) : 0);
+    const z = fine(k, x, y) === 1 ? roadBy(x, y) : null;
+    return z === null || tipAt(x, y) !== null || quayed(x, y) ? null : z + (bankAt ? bankAt(x, y) : 0);
   };
   // How high the road would lie m beyond its end at sample n.
   const goesOn = (n, m) => { const p = road[n], q = road[n ? n - 1 : 1]; return p.z + ((p.z - q.z) * m) / Math.abs(p.d - q.d); };

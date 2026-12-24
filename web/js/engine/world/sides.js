@@ -98,7 +98,7 @@ export function shapeSides(W) {
   // How far out from each sample another stretch of our road comes nearer, m, on both sides: halfway to that, a line as even as the two are.
   const nearer = [-1, 1].map(s => road.map((p, n) => {
     if (!onRoad[n]) for (let m = 0.5, last = Infinity; m <= OUT; m += 0.5) {
-      const [x, y] = across(p, s * (p.q.w / 2 + m)), q = small.other(x, y, n), left = q ? Math.hypot(q.x - x, q.y - y) - p.q.w / 2 - m : Infinity;
+      const o = s * (p.q.w / 2 + m), x = p.x + p.ca * o, y = p.y - p.sa * o, q = small.other(x, y, n), left = q ? Math.hypot(q.x - x, q.y - y) - p.q.w / 2 - m : Infinity;
       if (left < 0) return m - (last < Infinity ? (0.5 * -left) / (last - left) : 0);
       last = left;
     }

@@ -40,13 +40,15 @@ export class Pen {
   // the way it faces n (as Mesh.v has it) and how open it lies ao, each one
   // for all or one per corner; of material `of`.
   face(pts, c, n, of = 0, ao = 1) {
-    const { m, foot, tall } = this, one = v => typeof v[0] === 'number';
-    const ids = pts.map(([x, y, high], i) => {
-      const z = foot === null ? high : foot + (high - foot) / tall;
-      this.grow(x, y, z);
-      return m.v(x, y, z, one(n) ? n : n[i], one(c) ? c : c[i], of, typeof ao === 'number' ? ao : ao[i], of ? 0 : this.thin);
-    });
-    for (let i = 1; i + 1 < ids.length; i++) m.tri(ids[0], ids[i], ids[i + 1]);
+    const { m, foot, tall } = this, oneWay = typeof n[0] === 'number', oneColour = typeof c[0] === 'number', oneAo = typeof ao === 'number';
+    let first = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], z = foot === null ? p[2] : foot + (p[2] - foot) / tall;
+      this.grow(p[0], p[1], z);
+      const id = m.v(p[0], p[1], z, oneWay ? n : n[i], oneColour ? c : c[i], of, oneAo ? ao : ao[i], of ? 0 : this.thin);
+      if (!i) first = id;
+    }
+    for (let i = 1; i + 1 < pts.length; i++) m.tri(first, first + i, first + i + 1);
   }
   // A wall from a to b ([x, y]), outward to the right of a → b (a ring
   // anticlockwise has them all outward); less open at its foot.
@@ -56,8 +58,8 @@ export class Pen {
   }
   // A flat face that faces the way its corners go round anticlockwise.
   flat(pts, c, of = 0, ao = 1) {
-    const [a, b, z] = [pts[0], pts[1], pts.at(-1)];
-    this.face(pts, c, cross(b.map((v, i) => v - a[i]), z.map((v, i) => v - a[i])), of, ao);
+    const a = pts[0], b = pts[1], z = pts[pts.length - 1], [bx, by, bz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], [zx, zy, zz] = [z[0] - a[0], z[1] - a[1], z[2] - a[2]];
+    this.face(pts, c, [by * zz - bz * zy, bz * zx - bx * zz, bx * zy - by * zx], of, ao);
   }
   // A house's wall, as `wall`: in the shade of the ground at its foot, and of
   // what hangs over it at its top (from 1.3 m and 1 m off), each so open.

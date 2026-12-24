@@ -159,15 +159,22 @@ export function liftBridges(W) {
   W.overs = overs;
 }
 
-// How high such a bridge's deck lies at (x, y).
-export const deckAt = ({ run }) => (x, y) => {
-  let best = Infinity, z = 0;
-  for (let i = 0; i + 1 < run.length; i++) {
-    const [a, b] = [run[i], run[i + 1]], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-    const d = Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y);
-    if (d < best) { best = d; z = a[2] + (b[2] - a[2]) * t; }
-  }
-  return z;
+// How high such a bridge's deck lies at (x, y). Asked for each corner of all that lies on one, so it first looks where the last was, and as
+// its points are 2 m apart at most, not at those that cannot be nearer than the best so far.
+export const deckAt = ({ run }) => {
+  let last = 1, best = Infinity, z = 0;
+  const look = (i, x, y) => {
+    const a = run[i - 1], b = run[i], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.min(1, Math.max(0, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+    const u = a[0] + dx * t - x, v = a[1] + dy * t - y, d = Math.sqrt(u * u + v * v);
+    if (d < best) { best = d; last = i; z = a[2] + (b[2] - a[2]) * t; }
+    return d;
+  };
+  return (x, y) => {
+    best = Infinity;
+    look(last, x, y);
+    for (let i = 1; i < run.length;) i += 1 + Math.floor((look(i, x, y) - best) / 2);
+    return z;
+  };
 };
 
 // Their decks, with a rail each side, and what carries them (ways.js draws the road on it); and those of the map's other bridges, where

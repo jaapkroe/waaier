@@ -6,7 +6,7 @@ import { FRONTS } from '../things.js';
 import { sideOf } from './classes.js';
 import { GROUND, MAT, PAINT_MAT, PAVED } from './land.js';
 import { LINES, MIN_PIECE, MOUTH, RAIL_DECK, ROAD_STEP, TILE } from './levels.js';
-import { hex, smooth, spot, toLine } from './maths.js';
+import { cellKey, hex, smooth, spot } from './maths.js';
 import { LEVEL } from './mesh.js';
 import { deckAt, runOf } from './over.js';
 import { PAVEMENT } from './sides.js';
@@ -468,9 +468,9 @@ export function joinWays(W) {
   // Each way's band, each kerb's piece, and our road's band (where it is no
   // bridge): with its box, [x0, y0, x1, y1].
   const boxOf = (pts, m) => {
-    const b = [Infinity, Infinity, -Infinity, -Infinity];
-    for (const [x, y] of pts) { b[0] = Math.min(b[0], x - m); b[1] = Math.min(b[1], y - m); b[2] = Math.max(b[2], x + m); b[3] = Math.max(b[3], y + m); }
-    return b;
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    for (const p of pts) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }
+    return [x0 - m, y0 - m, x1 + m, y1 + m];
   };
   const meet = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
   for (const J of knots) for (const a of J.arms) if (a.way) { (a.way.knots ||= []).push(J); if (a.way.own) a.way.band = band(a.way.pts, a.way.hw, [false, false]); }
@@ -563,10 +563,12 @@ export function fileWays(W) {
   const offRoad = pad => (x, y) => { const h2 = nearRoad(x, y, 12); return h2.n < 0 || h2.d > road[h2.n].q.w / 2 + pad; };
   // Whether (x, y) lies pad m or more off the map's other roads: their
   // bands and the kerbs of their junctions, filed in squares of BIN m.
+  // Of each square the lines, five numbers each (its ends, half its width), as these are asked some millions of times, and the kerbs.
   const BIN = 32, filed = new Map(), decks = new Map();
   const file = (box, s, at = filed) => {
     for (let i = Math.floor(box[0] / BIN); i <= Math.floor(box[2] / BIN); i++) for (let j = Math.floor(box[1] / BIN); j <= Math.floor(box[3] / BIN); j++) {
-      (at.get(i * 65536 + j) || at.set(i * 65536 + j, []).get(i * 65536 + j)).push(s);
+      const k = cellKey(i, j), its = at.get(k) || at.set(k, { lines: [], kerbs: [] }).get(k);
+      if (s.shape) its.kerbs.push(s); else its.lines.push(s[0][0], s[0][1], s[1][0], s[1][1], s[2]);
     }
   };
   for (const w of ways) if (!w.gone) for (let i = 1; i < w.pts.length; i++) file(boxOf(w.pts.slice(i - 1, i + 1), w.r.hw), [w.pts[i - 1], w.pts[i], w.r.hw]);
@@ -588,9 +590,15 @@ export function fileWays(W) {
   }
   const offWays = (pad, at = filed) => (x, y) => {
     for (let i = Math.floor((x - pad) / BIN); i <= Math.floor((x + pad) / BIN); i++) for (let j = Math.floor((y - pad) / BIN); j <= Math.floor((y + pad) / BIN); j++) {
-      for (const s of at.get(i * 65536 + j) || []) {
-        if (s.shape ? x > s.box[0] && x < s.box[2] && y > s.box[1] && y < s.box[3] && covers([s.shape], x, y) : toLine(x, y, s[0], s[1]) < s[2] + pad) return false;
+      const its = at.get(cellKey(i, j));
+      if (!its) continue;
+      const { lines, kerbs } = its;
+      for (let k = 0; k < lines.length; k += 5) {
+        const ax = lines[k], ay = lines[k + 1], dx = lines[k + 2] - ax, dy = lines[k + 3] - ay, r = lines[k + 4] + pad;
+        const t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1))), u = x - ax - t * dx, v = y - ay - t * dy;
+        if (r > 0 && u * u + v * v < r * r) return false;
       }
+      for (const { shape: s, box } of kerbs) if (x > box[0] && x < box[2] && y > box[1] && y < box[3] && covers([s], x, y)) return false;
     }
     return true;
   };
@@ -765,7 +773,7 @@ export function drawWays(W) {
           [A.x + A.rx * hw, A.y + A.ry * hw, A.z]].map(([x, y, z]) => { grow(b, x, y, z); return m.v(x, y, z, LEVEL, c, MAT[r.q.mat]); });
         m.quad(v[0], v[1], v[2], v[3]);
       }
-      const pts = P.map(p => [p.x, p.y]), deckZ = (x, y) => r.zOf(x, y);
+      const pts = P.map(p => [p.x, p.y]), deckZ = r.zOf;
       if (mid) for (const [o0, o1] of mid.at) for (const quad of stripsAlong(pts, o0, o1, mid.dash)) markAt(quad, mid.c, deckZ);
       if (r.q.edge) for (const [o0, o1] of [[hw - 0.3, hw - 0.18], [0.18 - hw, 0.3 - hw]]) for (const quad of stripsAlong(pts, o0, o1)) markAt(quad, edgeLine, deckZ);
     }

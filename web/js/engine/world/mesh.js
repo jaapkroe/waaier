@@ -5,8 +5,9 @@
 // and two numbers of its own (m). docs/world3d.md, "A corner".
 export class Mesh {
   constructor() {
-    this.p = new Float32Array(3 * 1024); this.n = new Int32Array(1024); this.c = new Uint8ClampedArray(4 * 1024); this.m = new Uint8Array(4 * 1024);
-    this.i = new Uint32Array(3 * 1024); this.nv = 0; this.ni = 0;
+    // Most stay small: they grow as they fill.
+    this.p = new Float32Array(3 * 128); this.n = new Int32Array(128); this.c = new Uint8ClampedArray(4 * 128); this.m = new Uint8Array(4 * 128);
+    this.i = new Uint32Array(3 * 128); this.nv = 0; this.ni = 0;
   }
   #more() {
     for (const k of ['p', 'n', 'c', 'm']) { const a = new this[k].constructor(this[k].length * 2); a.set(this[k]); this[k] = a; }
