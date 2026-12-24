@@ -189,6 +189,27 @@ test('where the world is not built in time one turns round, back over the road o
   for (let i = 1; i < y.route.n; i++) assert.ok(Math.abs(y.route.ele[i] - y.route.ele[i - 1]) < 0.1);
 });
 
+// The street comes on a larger road 145 m from ours, and the world is built up to 5 m past that: turned round there, straight on is not
+// the street one came by but the larger road the other way, where nothing is built either.
+test('turned round just past a junction one rides back through it as one came, and not round and round on the spot', () => {
+  const x = new Explorer(graphOf(worldOf([['tertiary', 'paved', [[0, -3000], [0, 1000], [0, 3000]]], ['residential', 'paved', [[0, 1000], [-145, 1000]]],
+    ['primary', 'paved', [[-2145, 3000], [-145, 1000]]], ['primary', 'paved', [[-145, 1000], [-1237, -2000]]]])), where(0, -200, 0));
+  ride(x, 1200);
+  const w = x.window(1200), J = 1350;
+  x.turn('left', 1300);
+  const E = x.whole(w);
+  assert.ok(E > J + 145 && E < J + 155, `whole up to ${E}`);
+  let rounds = 0;
+  for (let d = 1300; d < E + 100; d += 5) {
+    const was = (x.built = x.whole(w));
+    assert.ok(was > d, `at ${d} m one is past what is built, ${was}`);
+    x.go(d);
+    rounds += x.built > was;
+  }
+  assert.equal(rounds, 1);
+  for (const m of [5, 40, 80]) near(xy(x.route, E + m), xy(x.route, E - m));
+});
+
 // The line the 3D world draws the road along (world/line.js) leaves out the points of a straight road: not the one where one turns round.
 test('a straight road ridden to its end and back is drawn to its end and back', () => {
   // From 150 m south to a dead end 700 m north, then back, and on as straight past where one began.

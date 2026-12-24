@@ -134,6 +134,7 @@ const ON = 400;       // m a way must go on without turning back
 const LIT = [70, 45]; // m before and after a junction, or where one turns round, that the way is lit
 const WHOLE = 150;    // m from the road a window was made for its other roads are as finished as that (world/levels.js's LINES)
 const SOON = 100, ROUND = 30; // m before the end of what is built one sees it, and turns round there if there is still no more
+const CAME = 80;      // m at least that one then rides back as one came
 const LEFT = 35, BACK = 150, FORK = 20; // degrees: from LEFT to BACK is a turn; of two ways on that differ by FORK the other is one too
 const rad = Math.PI / 180;
 // The larger road first; bicycles, tracks and paths are kinds of their own.
@@ -200,12 +201,19 @@ export class Explorer {
     return steps;
   }
 
-  // The road ends m along, and one turns round there, for who is d m along.
+  // The road ends m along, and one turns round there, for who is d m along: at first back over the road one came by, also through a
+  // junction just before it, from where straight on may lead off what is built again.
   #back(m, d) {
-    const i = this.steps.findIndex(q => q.end >= m), q = this.steps[i], u = along(q, m), { len } = this.graph.edges[q.e];
+    const i = this.steps.findIndex(q => q.end >= m), q = this.steps[i], u = along(q, m), { len } = this.graph.edges[q.e], way = [];
+    const steps = [...this.steps.slice(0, i), { ...q, end: m, u, inner: true, ways: null }];
+    for (let k = i - 1, far = q.s > 0 ? u : len - u; k > 0 && far < CAME && steps[k - 1].e !== steps[k].e; k--) {
+      way.push([steps[k].e, -steps[k].s]);
+      far += this.graph.edges[steps[k].e].len;
+    }
+    steps.push({ e: q.e, s: -q.s, end: m + (q.s > 0 ? u : len - u), u: q.s > 0 ? 0 : len, inner: !!way.length });
     this.choice = null;
     this.built = Infinity;
-    this.#follow([...this.steps.slice(0, i), { ...q, end: m, u, inner: true, ways: null }, { e: q.e, s: -q.s, end: m + (q.s > 0 ? u : len - u), u: q.s > 0 ? 0 : len }], d);
+    this.#follow(this.#take(steps, way), d);
   }
 
   // From here on the road goes by these steps, for who is d m along: it stays up to where they part from those it had.

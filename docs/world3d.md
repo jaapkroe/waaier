@@ -135,15 +135,16 @@ of the world.
 The builder shapes one road, ours. So exploring builds the world a window at a
 time: the road from some 300 m behind the rider to where it ends, cut from the
 world's file and built as a small world of its own (`#wander` in
-`view/world3d.js`). The next is built when less than 700 m of the road it has are
-left, or when a turn is chosen nearer than that. Until it is there the old one is
-drawn: past the turn one rides the map's road as it lies there, at the height of
-the drawn ground. That goes on for as far as it is finished as our own road is,
-150 m from that (`WHOLE`). Is the next one still not there, then the road ends
-at that place as any that ends: the barrier shows from 100 m before, and one
-turns round. The new one takes its place in one picture, and what it lies apart
-from the old one goes in a second or two. It is only for worlds that are one
-file, of our own routes, and only in 3D.
+`view/world3d.js`). The next is built when less than 700 m of the road it has
+are left, or when a turn is chosen nearer than that. Until it is there the old
+one is drawn: past the turn one rides the map's road as it lies there, at the
+height of the drawn ground. That goes on for as far as it is finished as our
+own road is, 150 m from that (`WHOLE`). Is the next one still not there, then
+the road ends at that place as any that ends: the barrier shows from 100 m
+before, and one turns round, at first back as one came. The new one takes its
+place in one picture, and what it lies apart from the old one goes in a second
+or two. It is only for worlds that are one file, of our own routes, and only in
+3D.
 
 ## Region and country
 
