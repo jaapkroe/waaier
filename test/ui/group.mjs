@@ -371,19 +371,22 @@ try {
     }
   };
   // On the FTP % level, equal legs ride beside each other, in the wind; Bram
-  // eases, and sits in a wheel.
+  // eases to behind who is just ahead of him, and stays there as a rider does:
+  // a little harder as the gap grows, easier as it closes.
   await agreeing(6000);
-  // (At 70%, not less: up this road he is in it for some 6 s then, at 60% for 2.)
-  await legs(c.page, Math.round(310 * 0.7));
-  await until('Bram shelters', () => peek(c.page, '(app) => app.session.ride.cf < 0.7'), 60000);
+  const sit = async () => {
+    const at = await spots(), gap = Math.min(...Object.entries(at).filter(([n, d]) => n !== 'Bram' && d > at.Bram + 0.5).map(([, d]) => d - at.Bram));
+    await legs(c.page, Math.round(310 * (gap > 3 && gap < Infinity ? 1.15 : gap > 2 && gap < 3 ? 0.9 : 0.7)));
+  };
+  await until('Bram shelters', async () => { await sit(); return peek(c.page, '(app) => app.session.ride.cf < 0.7'); }, 60000);
   // Whose wheel: on his screen its tile says ahead (an arrow up), on that
   // one's screen Bram's says behind, in metres so close.
   const tiles = r => r.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.faces .tile')]
     .map(t => [t.querySelector('.cap b span').textContent, { text: t.querySelector('.live').textContent, up: !!t.querySelector('.gap.up') }])));
   const wheel = await peek(c.page, `async (app, net) => { const { saving } = await import('/js/engine/physics.js');
     const on = app.session.racers.map(o => ({ ...o, v: o.speed })); return net.room.riders.find(r => r.id === saving(on.find(o => o.me), on).wheel?.id)?.name; }`);
-  await until(`Bram has ${wheel} ahead`, async () => { const t = (await tiles(c))[wheel]; return t.up && /^\d+ m$/.test(t.text); }, 5000);
-  await until(`${wheel} has Bram behind`, async () => { const t = (await tiles(all.find(r => r.name === wheel))).Bram; return !t.up && /^\d+ m$/.test(t.text); }, 5000);
+  await until(`Bram has ${wheel} ahead`, async () => { await sit(); const t = (await tiles(c))[wheel]; return t.up && /^\d+ m$/.test(t.text); }, 5000);
+  await until(`${wheel} has Bram behind`, async () => { await sit(); const t = (await tiles(all.find(r => r.name === wheel))).Bram; return !t.up && /^\d+ m$/.test(t.text); }, 5000);
   await agreeing(3000);
   console.log(`ok  the wheel: Bram in ${wheel}'s, ahead on his screen and he behind on the other's, in metres; nobody leads without someone in the wheel`);
   // Two screens, one truth: a busy phone that gets to a pack late still
@@ -404,7 +407,7 @@ try {
   // How much out of the wind, with a ? beside it for what that is.
   const why = r => r.page.locator('.shelter').getByRole('button', { name: 'Uitleg: Uit de wind' });
   let sheltered;
-  await until('out of the wind, with its ?', async () => { for (const r of all) if (await why(r).count()) return (sheltered = r); }, 10000);
+  await until('out of the wind, with its ?', async () => { await sit(); for (const r of all) if (await why(r).count()) return (sheltered = r); }, 10000);
   assert.match(await sheltered.page.locator('.shelter').innerText(), /^\d+% uit de wind$/);
   await why(sheltered).click();
   await sheltered.page.getByRole('dialog', { name: 'Uit de wind' }).getByText(/vlak achter een ander, in het wiel/).waitFor();
