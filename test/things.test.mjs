@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FACE_TRIS, FIT, FITS, Fits, Fitter, OPENINGS, STUFFS, TRIS } from '../web/js/engine/fittings.js';
-import { form, homes, house, part } from '../web/js/engine/house.js';
+import { form, homes, house, inset, isOld, part, plainer } from '../web/js/engine/house.js';
 import { DRAW, LANDMARKS, pier, piersOf } from '../web/js/engine/landmarks.js';
 import { FRONTS, FRONT_AT, Pen, area, colourOf, earcut, thing, along } from '../web/js/engine/things.js';
 import { MATERIALS } from '../web/js/engine/scenery.js';
@@ -247,6 +247,36 @@ test('each kind of fitting has its model, of as many triangles as is counted', (
     }
   }
   assert.ok(m.window.i.slice(0, 3 * FACE_TRIS).every(i => m.window.v[i * 7 + 6] === 0), 'first the face of a window');
+});
+
+// A block of 24 by 16 m, drawn by its outline, with the street before its long side and no roof on the map. In Paris it is an old house whatever is in
+// it now: rows of tall windows on six floors and a steep roof all round, over its walls. Higher than those, of glass, or in a region of no such streets
+// it is an office: bands of wide windows under a flat top.
+test('a block in an old street has rows of tall windows and its region\'s roof all round, an office bands under a flat one', () => {
+  const poly = [[-12, -8], [12, -8], [12, 8], [-12, 8]];
+  const at = (style, ht, more = {}) => {
+    const { m, ctx } = ctxAt(1, { region: region(style), glass: 220, fine: 120, whole: 70 });
+    house(ctx, { x: 0, y: 0, len: 24, wid: 16, ang: 0, ht, roof: 'flat', guess: true, outlined: true, kind: 'office', more: { poly, f: Math.round(ht / 3.2), ...more }, z0: 0, wall: [200, 180, 160],
+      roofC: [90, 90, 90], front: 'plaster', roofing: null, seed: 0.3, near: 20, street: [0, -1], gap: 4, town: true });
+    const panes = readBack(m.fits, WINDOWS).filter(w => !['shop', 'door'].includes(w.what));
+    return { tall: panes.filter(w => w.h > 1.3 * w.l).length, wide: panes.filter(w => w.l > 1.5 * w.h).length, top: top(m.all.near) };
+  };
+  const old = at('paris', 19.2);
+  assert.ok(old.tall > 100 && !old.wide, `${old.tall} tall windows, ${old.wide} bands`);
+  assert.ok(old.top > 21, `a roof up to ${old.top} m over walls of 19.5`);
+  for (const [style, ht, more] of [['paris', 45], ['paris', 19.2, { fm: 'glass' }], ['nl', 19.2]]) {
+    const now = at(style, ht, more);
+    assert.ok(now.wide > 20 && !now.tall && now.top < ht + 1.5, `${style} ${ht}: ${now.wide} bands, ${now.tall} tall, ${now.top} m`);
+  }
+  assert.ok(!isOld(region('paris'), { ht: 12, kind: 'warehouse' }));
+});
+
+// An outline comes in by as much on every side, round a corner that goes in too; not where it is too narrow. Its small steps are left out first.
+test('an outline comes in by as much on every side, or not at all', () => {
+  const L = [[0, 0], [20, 0], [20, 8], [8, 8], [8, 20], [0, 20]];
+  assert.deepEqual(inset(L, 1).map(p => p.map(v => Math.round(v * 1e6) / 1e6)), [[1, 1], [19, 1], [19, 7], [7, 7], [7, 19], [1, 19]]);
+  assert.equal(inset(L, 5), null);
+  assert.deepEqual(plainer([[0, 0], [9, 0], [9, 0.4], [20, 0.4], [20, 12], [0, 12]]).length, 4);
 });
 
 // What a house's walls and roof are made of, as drawn: [walls, roof], each

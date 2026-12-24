@@ -280,7 +280,9 @@ The map's kinds of land are taken for what they can be (`settleTowns`): what it 
 as paved is that only where it is nearly level, and a crop grows only where a field
 is wide, not in the verge between a road and a path or round a house. In the heart
 of a town, where the houses stand wall to wall (`heartOf`), the ground among them is
-of stone, not of gardens, up to the edge of a path.
+of stone, not of gardens, up to the edge of a path, and so is a square or a quay
+beside it; in a great city (`old`) all of it is, and its woods are parks, where a road has its pavement as in
+the streets.
 
 The ground is finest beside the road and coarser the further it lies (`small.js`,
 `cells` in `LEVELS`), and far off the earth curves away, so that of a mountain
@@ -296,7 +298,11 @@ is like. The region fills in the rest (`house.js`): walls and roof, the door on
 the street, windows on every floor, shops with an awning and a sign, flats with
 balconies, a church with its tower. The heart of a town can be built otherwise
 than what lies round it (`inner` in `looks.js`): in the Netherlands of narrow
-homes with tall windows, their gables or a cornice on the street. Houses that touch are a row, with one eaves
+homes with tall windows, their gables or a cornice on the street. What is large in
+an old street is old too (`isOld`, by the region's `old`), whatever the map says is in
+it now: rows of tall windows, shops along the pavement, its region's roof all round,
+as the blocks of Paris, London and Copenhagen; only what is higher, or of glass, is
+an office with bands of windows. Houses that touch are a row, with one eaves
 line and no windows between them. On a slope the ground floor stays level and
 the cellar shows. No two are quite the same, except in a region that likes them
 so.

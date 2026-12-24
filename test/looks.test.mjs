@@ -35,7 +35,7 @@ const REGION = {
   front: (v, R) => madeOf(v, R.walls, false), roofing: (v, R) => madeOf(v, R.roofs, true),
   uppers: share, row: v => v === null || (v[0] > 3 && v[1] >= v[0] && v[1] < 15), alike: v => typeof v === 'boolean',
   barge: v => v >= 0 && v <= 1.2, thick: v => v > 0 && v < 0.5, trim: colours, under: v => v === null || colour(v), gutter: v => v === null || colours(v),
-  yards: v => typeof v === 'boolean',
+  yards: v => typeof v === 'boolean', old: v => v === 0 || (v > 10 && v < 40), balconyOn: v => v === null || list(v, f => Number.isInteger(f) && f > 0),
   gables: v => v === null || list(v, g => GABLES[g]),
   garden: l => l.length > 1 && l.every(g => g === null || (['hedge', 'wall', 'pickets', 'planks', 'slats', 'rails'].includes(g[0]) && g[1] > 0.4 && g[1] < 2)),
   parapet: v => v >= 0 && v < 1.2, cornice: v => typeof v === 'boolean', plinth: colours, foot: v => v >= 0.2 && v <= 1.2,
@@ -56,7 +56,7 @@ const REGION = {
   cut: v => v.wall >= 0 && v.rock >= 0 && v.wall + v.rock <= 1, stone: colour, soil: colour, ditches: v => v >= 0 && v <= 1,
   rows: v => v === null || (v[0] > 0 && v[0] < 1 && mix(v[1]) && v[2] >= 5),
   pollards: v => typeof v === 'boolean', dry: v => typeof v === 'boolean',
-  herds: t => t.open && Object.entries(t).every(([k, v]) => ['open', 'high', 'water', ...CLASSES].includes(k)
+  herds: (t, R) => (t.open || R.old) && Object.entries(t).every(([k, v]) => ['open', 'high', 'water', ...CLASSES].includes(k)
     && Object.keys(k === 'high' ? v[1] : v).every(x => KINDS[x])),
   raptor: v => ['buzzard', 'eagle', 'vulture'].includes(v), waders: t => Object.entries(t).every(([k, v]) => ANIMALS[k] && v > 0 && v < 0.5),
 };

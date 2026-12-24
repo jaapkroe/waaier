@@ -2,7 +2,7 @@
 // draws them), how high, beside what, and the streets they face.
 import { DRIVES } from '../actors.js';
 import { inPolygon } from '../geom.js';
-import { BLIND, CHURCHES, FARM, PITCHED, STEEP, homes, house, isChurch, part } from '../house.js';
+import { BLIND, CHURCHES, FARM, PITCHED, STEEP, homes, house, isChurch, isOld, part } from '../house.js';
 import { DRAW, landmarks, pier, piersOf } from '../landmarks.js';
 import { made } from '../things.js';
 import { sideOf } from './classes.js';
@@ -255,7 +255,9 @@ export function drawHouses(W) {
       covered = (x, y, z) => g.some(q => z > z0 + q.bottom && z < z0 + q.top && offRing(q.ring)(x - to[0], y - to[1]) === 0);
     for (const q of g) {
       const ring = q.ring.map(([x, y]) => [x + to[0], y + to[1]]), [qx, qy] = [q.x + to[0], q.y + to[1]];
-      if (P) part(P, ring, q.bottom > 0 ? z0 + q.bottom : z0 - 0.3, z0 + q.top, { ...q.map, ...dress?.more }, wall, roofC, q.bottom > 0, { of: made(front), F, rise, covered });
+      // High walls of stone are of dressed stone, smooth.
+      const of = made(front === 'stone' && q.top - q.bottom > 11 ? 'plaster' : front), R = isOld(S, { ht: q.top, more: q.map }) ? S : null;
+      if (P) part(P, ring, q.bottom > 0 ? z0 + q.bottom : z0 - 0.3, z0 + q.top, { ...q.map, ...dress?.more }, wall, roofC, q.bottom > 0, { of, F, rise, covered, R });
       const key = cellKey(Math.floor(qx / BUCKET), Math.floor(qy / BUCKET));
       (built.get(key) || built.set(key, []).get(key)).push([qx, qy, 1, 0, (q.box[2] - q.box[0]) / 2, (q.box[3] - q.box[1]) / 2]);
     }
@@ -336,7 +338,7 @@ export function drawHouses(W) {
     houses.kept++;
     const x = hx0 + to[0], y = hy0 + to[1], key = cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET)), is = [x, y, ca, sa, len / 2, wid / 2];
     (built.get(key) || built.set(key, []).get(key)).push(is);
-    is.of = { x, y, len, wid, ang, ht, roof: own ? roof || 'flat' : roof, outlined: !!own, kind, more, dx: to[0], dy: to[1], seed: x * 0.37 + y * 1.3,
+    is.of = { x, y, len, wid, ang, ht, roof: own ? roof || 'flat' : roof, guess: own && !roof, outlined: !!own, kind, more, dx: to[0], dy: to[1], seed: x * 0.37 + y * 1.3,
       near: far2(x, y), kin: null, R };
     is.home = !BLIND.has(kind) && !FARM.has(kind) && !churchy && len * wid < 600;
     stand.push(is);

@@ -19,6 +19,8 @@ const HERDS = {
   open: { cow: 0.42, sheep: 0.14, horse: 0.07, pig: 0.08 }, farm: { cow: 0.14, pig: 0.08, sheep: 0.08, horse: 0.03 }, heath: { highland: 0.32, sheep: 0.3 },
   orchard: { sheep: 0.35 }, wet: { cow: 0.25 }, park: { sheep: 0.16, deer: 0.14, horse: 0.08 }, forest: { deer: 0.12 }, water: { duck: 0.35, swan: 0.14 },
 };
+// In a great city nothing grazes: ducks and swans on its water.
+const CITY_HERDS = { water: HERDS.water };
 const ALMS = { ...HERDS, open: { brown: 0.42, goat: 0.08, sheep: 0.09, horse: 0.05 }, farm: { brown: 0.15, sheep: 0.08, horse: 0.04 },
   heath: { brown: 0.2, goat: 0.15, sheep: 0.12 }, wet: { brown: 0.2 }, scrub: { goat: 0.14, sheep: 0.1 }, rock: { goat: 0.1 },
   high: [1500, { sheep: 0.18, goat: 0.18, brown: 0.16 }] };
@@ -86,6 +88,10 @@ export const BASE = {
     church: { wall: 'brick', roof: '#4f5560', spire: 0.65, copper: 0.3 },
   // gables: the fronts its houses in a row have on the street, their ridges square to it, each one of house.js's GABLES (null: as their roofs end).
   gables: null,
+  // old: up to so high, m, a building in its streets is an old house, however large and whatever the map calls it: rows of tall windows, shops along the
+  // street, its region's roof all round; higher, and where this is 0, a block of flats or an office. Of a region itself, and not only of its inner,
+  // it is a great city: its woods are parks (heights.js's settleTowns). balconyOn: the floors that have its balconies (null: all).
+  old: 0, balconyOn: null,
   // inner: what is otherwise in the heart of its towns, where the houses stand wall to wall (heights.js's heartOf); null: nothing.
   inner: null,
   // bare: what its bare land is of, where the map has nothing growing: rock, sand, or what grew there and was cut.
@@ -138,8 +144,11 @@ const ALPINE = {
 const OLD_TOWN = { row: [5.2, 6.8], alike: false, floors: [3, 3, 2], shapes: ['gabled'], pitch: 50, gables: ['cornice', 'cornice', 'neck', 'bell', 'cornice', 'spout', 'step'],
   garden: [null, null], bay: 1.75, window: [1, 1.75], wide: 0, panes: ['bars', 'sash', 'bars', 'cross'], round: ['white sill', 'bricks', 'white sill'], band: 0.16, deep: 0.1,
   trim: ['#e4e0d4', '#dcd7ca'], frame: '#efece2', doors: ['#1f3328', '#23302c', '#2a2a2a', '#5a2a24', '#24395a'], plinth: ['#74777a', '#5c5f62'], foot: 0.8,
-  footOf: 'stone', walls: ['#6d4a3d', '#7c5443', '#5d4238', '#86604c', '#c9c2b0'], cornice: true, porch: 0, oriels: 0, toplight: 1,
+  footOf: 'stone', walls: ['#6d4a3d', '#7c5443', '#5d4238', '#86604c', '#c9c2b0'], cornice: true, porch: 0, oriels: 0, toplight: 1, old: 23,
   dormers: 0.35, chimneys: 0.9, skylights: 0.2, solar: 0.08, shops: 0.3 };
+// The heart of a town of Flanders, the north of France or on the Meuse: houses of two and three floors wall to wall on the pavement, shops among
+// them, and what is large there is as old (ronde #1659, depanne #6562, fleche #21426).
+const OLD_STREETS = { old: 17, floors: [2, 3, 3], garden: [null, null], shops: 0.3 };
 // Walls of brick, but the pale fifth rendered.
 const BRICKS = ['brick', 'brick', 'brick', 'brick', 'plaster'];
 // A hill land's: scrub and heath are pasture (no heather in bloom).
@@ -201,7 +210,7 @@ export const REGIONS = {
   // Flanders and the north of France: dark red brick, red pantiles and grey
   // slate, setts of grey stone (roubaix #16102 #27812, ronde #21573); rows of poplars, limes and willows along near half of its roads
   // (depanne #11812 #19687 #22312 #24937, ronde #18254 #31530).
-  flemish: { ditches: 0.3,
+  flemish: { ditches: 0.3, inner: OLD_STREETS,
     row: [5.5, 7.5], trim: ['#d8d2c4', '#5b5f62', '#4a4038'], plinth: ['#5f5b58', '#4e4a48'], foot: 0.5, window: [1.0, 1.55], wide: 1.9, panes: ['pane', 'cross', 'pair'],
     round: ['bricks', 'bluestone', 'plain'], band: 0.18, toplight: 0.6, dormers: 0.2, chimneys: 0.85, shops: 0.12,
     walls: ['#7d5846', '#87664b', '#6e4a3e', '#93705a', '#d8d1c2'], roofs: ['#834737', '#4f4f52', '#713e32', '#414245'], path: RED_PATH, verge: '#6b6e42',
@@ -210,7 +219,7 @@ export const REGIONS = {
       willow: 0.25, oak: 0.2, poplar: 0.1 } }, rows: [0.45, { broad: 0.4, poplar: 0.4, willow: 0.2 }, 9], pollards: true },
   // The Meuse: terraces of grey stone, red brick and cream render by turns, two and three floors, under
   // blue-grey slate (Huy #4 #5 #1 #2).
-  meuse: { row: [5.4, 7.4], trim: ['#d8d2c4', '#6a6f73', '#4a4038'], plinth: ['#7d8287', '#73777b'], foot: 0.7, footOf: 'stone', window: [0.95, 1.65],
+  meuse: { inner: OLD_STREETS, row: [5.4, 7.4], trim: ['#d8d2c4', '#6a6f73', '#4a4038'], plinth: ['#7d8287', '#73777b'], foot: 0.7, footOf: 'stone', window: [0.95, 1.65],
     panes: ['pair', 'pane', 'bars'],
     round: ['bluestone band', 'bluestone', 'bluestone'], band: 0.16, toplight: 0.95, porch: 0.05, dormers: 0.3, dormer: '#4a4d52', chimneys: 0.9, skylights: 0.2, shops: 0.25,
     walls: ['#a8a194', '#8a5343', '#e2dbcc', '#7c4b3e', '#b3ab9c'], road: '#726e6a', roofs: ['#434447', '#4c4d50', '#3c3d3f'], path: RED_PATH, verge: '#6b6e42',
@@ -476,8 +485,8 @@ export const REGIONS = {
     herds: { ...HERDS, open: { cow: 0.2, horse: 0.12, deer: 0.12 }, park: { deer: 0.15 }, forest: { deer: 0.1 } } },
   // Paris: the houses of Haussmann, six floors of cream stone wall to wall
   // under a steep roof of zinc, balconies of black iron along them, shops below.
-  paris: { garden: [null, null, ['rails', 1.3]],
-    row: [9, 12], alike: true, trim: ['#d9d0bb', '#cfc5ae'], gutter: ['#7c8186'], parapet: 0.5, cornice: true, plinth: ['#b9ad95', '#a99e88'], foot: 0.8, footOf: 'stone',
+  paris: { garden: [null, null, ['rails', 1.3]], old: 31, balconyOn: [2, 5],
+    row: [9, 12], alike: true, trim: ['#d9d0bb', '#cfc5ae'], gutter: ['#7c8186'], parapet: 0.5, cornice: true, plinth: ['#b9ad95', '#a99e88'], foot: 0.8, footOf: 'plaster',
     window: [1.1, 1.85], bay: 2.4, panes: ['pair'], round: ['sandstone'], band: 0.16, shuts: 0.25, toplight: 0.9, porch: 0, balcony: '#26282b', balconies: 0.7, railing: 'rails',
     dormers: 0.9, dormer: '#7d858c', chimneys: 0.95, chimney: '#b0755a', skylights: 0.4, shops: 0.6,
     walls: ['#ddd2b8', '#e4dac3', '#d3c7ab', '#e8e0cd', '#cdbf9f'], road: '#6f6f6e', roofs: ['#7a8289', '#6e757c', '#868d92', '#5d6369'], cobble: '#7e7a75', floors: [6, 6, 5, 7],
@@ -485,19 +494,19 @@ export const REGIONS = {
     front: ['stone', 'stone', 'stone', 'plaster', 'stone'],
     roofing: null, church: { wall: '#ded4bd', roof: '#5f6e66', spire: 0.3, copper: 0.3 }, wall: '#cfc4a9', fence: '#26332b',
     trees: { ...LOW, forest: { broad: 0.8, oak: 0.2 }, scrub: { bush: 0.7, broad: 0.3 }, open: { broad: 1 }, rest: { broad: 1 }, map: { broad: 1 } },
-    herds: { ...HERDS, park: { horse: 0.04 }, open: { horse: 0.04 } } },
+    herds: CITY_HERDS },
   // London: the City's blocks and the terraces of the West End, brick of
   // yellow and red, cream stucco and Portland stone, sash windows, flat roofs behind a parapet.
-  london: { garden: [['rails', 1.2], ['rails', 1.2], ['hedge', 1.1], null],
-    row: [6, 9], alike: true, trim: ['#e6e2d6', '#d8d3c6'], gutter: null, parapet: 0.9, cornice: true, plinth: ['#d9d3c3', '#8f8a80'], foot: 0.9, footOf: 'stone',
-    window: [1.05, 1.8], panes: ['sash', 'sash', 'pane'], round: ['white', 'bricks', 'sandstone'], band: 0.14, deep: 0.16, toplight: 0.95, porch: 0.15, balcony: '#26282b',
-    balconies: 0.2, railing: 'rails', dormers: 0.3, dormer: '#53575c', chimneys: 0.9, skylights: 0.1, shops: 0.4,
+  london: { garden: [['rails', 1.2], ['rails', 1.2], ['hedge', 1.1], null], old: 27, balconyOn: [1],
+    row: [6, 9], alike: true, trim: ['#e6e2d6', '#d8d3c6'], gutter: null, parapet: 0.9, cornice: true, plinth: ['#d9d3c3', '#8f8a80'], foot: 0.9, footOf: 'plaster',
+    window: [1.15, 1.85], bay: 2.5, panes: ['sash', 'sash', 'pane'], round: ['white', 'white', 'bricks'], band: 0.14, deep: 0.16, toplight: 0.95, porch: 0.15, balcony: '#26282b',
+    balconies: 0.2, railing: 'rails', dormers: 0.3, dormer: '#53575c', chimneys: 0.9, skylights: 0.1, shops: 0.6,
     walls: ['#a88d68', '#8a5644', '#d9d4c6', '#cfc8b7', '#9a7c5a', '#e4dfd2'], road: '#6d6d6c', roofs: ['#4a4d52', '#54575b', '#3f4246'], floors: [5, 5, 4, 6],
     shapes: ['flat', 'flat', 'gabled'], pitch: 38, frame: '#f0eee8', doors: ['#1d1f22', '#1f2f4a', '#5a1f22', '#23372d'],
     front: ['brick', 'brick', 'stone', 'stone', 'brick', 'plaster'],
     roofing: 'slate', church: { wall: '#d6d0c0', roof: '#5b6167', spire: 0.7, copper: 0.1 }, wall: 'brick', fence: '#1f2326',
     trees: { ...LOW, forest: { broad: 0.75, oak: 0.25 }, open: { broad: 0.8, oak: 0.2 }, rest: { broad: 1 }, map: { broad: 1 } },
-    herds: { ...HERDS, park: { horse: 0.04 }, open: { horse: 0.04 } } },
+    herds: CITY_HERDS },
   // The Highlands of Scotland: rough grass, heather and bog between grey
   // sandstone and gneiss, hardly a tree or a bush (bealach #6496 #8353); low white houses under slate, roads of pink-grey chippings.
   highland: { garden: [['wall', 0.9], ['pickets', 0.9], null, null],

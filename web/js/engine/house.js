@@ -47,9 +47,16 @@ export function form(R, { len, wid, ht, roof, kind, more = {}, seed, kin = seed 
   return { roof, ht: (pick(R.floors, kin * 2.9) + (area >= 400 ? 1 : 0)) * STOREY + 0.7 };
 }
 // Whether it is a block of flats: what the map calls so, or has more than three floors of. But not a front of a few metres in a street, an
-// old house that was divided up, nor any up to OLD m where the houses have gables (looks.js): those are built as houses.
-const OLD = 23;
-const isBlock = (R, { len, wid, ht, kind, more = {} }) => (kind === 'apartments' || (more.f || 0) > 3) && !(Math.min(len, wid) < 9.5 && len * wid < 230) && !(R.gables && ht < OLD);
+// old house that was divided up.
+const isBlock = ({ len, wid, kind, more = {} }) => (kind === 'apartments' || (more.f || 0) > 3) && !(Math.min(len, wid) < 9.5 && len * wid < 230);
+// Whether it is a house of an old street, however large and whatever the map says is in it now: up to as high as those are in its region
+// (looks.js's old), but what was never one, or is of today by what it is made of; the map gives a front of glass often only its blue.
+const NEW = new Set(['industrial', 'warehouse', 'supermarket', 'sports_hall', 'sports_centre', 'transportation', 'train_station']),
+  GLASSY = new Set(['glass', 'metal', 'concrete']);
+export function isOld(R, { ht, kind, more = {} }) {
+  const c = colourOf(more.fc);
+  return ht <= R.old && !NEW.has(kind) && !BLIND.has(kind) && !FARM.has(kind) && !GLASSY.has(more.fm) && !(c && c[2] > c[0] + 12);
+}
 // Whether it is one of a row of homes, where it is longer than its region's
 // homes are wide (looks.js's row): how many, else 1.
 export function homes(R, { len, wid, kind, more = {} }) {
@@ -90,8 +97,8 @@ export function house(ctx, h) {
   if (kind === 'windmill' && !wet) return mill(h, P);
   if (kind === 'houseboat' && wet) return boat(h, P, F, { look, R, kin, seed });
   const ca = Math.cos(ang), sa = Math.sin(ang), at = (u, v, z) => [x + u * ca - v * sa, y + u * sa + v * ca, z], at2 = (u, v) => at(u, v, 0).slice(0, 2);
-  const blind = BLIND.has(kind), farm = FARM.has(kind), big = BIG.has(kind) || (len * wid > 600 && !PITCHED.has(roof)),
-    flats = !big && !blind && isBlock(R, h);
+  const blind = BLIND.has(kind), farm = FARM.has(kind), old = isOld(R, { ...h, ht }),
+    big = !old && (BIG.has(kind) || (len * wid > 600 && !PITCHED.has(roof))), flats = !old && !big && !blind && isBlock(h);
   const rise = h.rise || (() => z0), zf = h.floor ?? z0 + 0.3;
   // Its walls and roof: of the map's colour and material where it gives
   // them, else the place's; a farm of brick where the region's are, a big
@@ -102,7 +109,7 @@ export function house(ctx, h) {
   const fc = colourOf(more.fc), rc = colourOf(more.rc);
   if (fc || more.fm) wall = fc || (WALLS[more.fm] ? pick(WALLS[more.fm], seed) : wall);
   else if (farm && R.brickFarms) [wall, walling] = [pick(BRICK, seed), 'brick'];
-  else if (BIG.has(kind) && len * wid > 500) {
+  else if (big && BIG.has(kind) && len * wid > 500) {
     const shed = pick([...WALLS.metal, ...WALLS.concrete, null], seed);
     if (shed) [wall, walling, roofing] = [shed, null, null];
   }
@@ -120,24 +127,27 @@ export function house(ctx, h) {
   let shape = more.poly && !PITCHED.has(roof) ? 'poly' : wet ? 'flat' : roof === 'pyramidal' ? 'pyramid' : roof === 'mansard' || roof === 'half_hipped' || roof === 'hipped'
     ? roof
     : PITCHED.has(roof) ? 'gabled' : roof === 'skillion' ? 'skillion' : 'flat';
-  const pitched = !['flat', 'poly', 'skillion'].includes(shape), tan = Math.tan((R.pitch * Math.PI) / 180);
+  // An old one drawn by its outline, of whose roof the map says nothing: as its region has them, all round.
+  const crown = shape === 'poly' && old && h.guess ? pick(R.shapes, kin * 1.7) : 'flat';
+  if (crown !== 'flat') shape = 'round';
+  const pitched = !['flat', 'poly', 'skillion', 'round'].includes(shape), tan = Math.tan((R.pitch * Math.PI) / 180);
   let rh = pitched ? Math.min(more.rh || 9, wid * (more.rm === 'thatch' ? 0.62 : farm ? Math.min(0.5, tan / 2 + 0.08) : tan / 2), farm ? 9 : 6.5) : 0;
   if (shape === 'mansard') rh = 3.4;
   if (shape === 'skillion') rh = Math.min(2.2, wid * 0.16);
+  if (shape === 'round') rh = crown === 'mansard' ? 2.6 : 5 * tan;
   let wh = ht || 6;
-  if (more.h && pitched) wh = Math.max(2.6, wh - rh); // a measured height is to the ridge
+  if (more.h && (pitched || crown === 'mansard')) wh = Math.max(2.6, wh - rh); // a measured height is to the ridge
   if (farm && !more.h) wh = Math.min(wh, 4);
   // In a row all as high; else each a little of its own.
   if (!more.h && !farm && !blind) wh += (hash((R.alike ? kin : seed) * 37.7) - 0.4) * 0.5;
   const zt = zf + wh, half = wid / 2, L = len / 2;
-  // The place's stone and wood are of houses of up to three floors; a taller
-  // one is rendered.
-  if (!more.fm && wh > TALL + 0.6 && (walling === 'stone' || walling === 'wood')) walling = 'plaster';
+  // Rough stone and boards are of houses of up to three floors; a taller one is rendered, or of dressed stone, as smooth.
+  if (wh > TALL + 0.6 && (walling === 'stone' || (walling === 'wood' && !more.fm))) walling = 'plaster';
   let of = made(walling);
   const roofOf = made(roofing), floors = Math.max(1, Math.min(more.f || 99, Math.round((wh - 0.3) / STOREY)));
   // Its outline, anticlockwise, and which of its sides stand against another house.
   let ring = [[-L, -half], [L, -half], [L, half], [-L, half]].map(([u, v]) => at2(u, v)), party = h.party || [];
-  if (shape === 'poly') {
+  if (shape === 'poly' || shape === 'round') {
     ring = more.poly.map(([px, py]) => [px + (h.dx || 0), py + (h.dy || 0)]);
     if (area(ring) < 0) ring.reverse();
     party = [];
@@ -161,7 +171,7 @@ export function house(ctx, h) {
   const trim = look.trim ? pick(look.trim, kin * 7.7) : roofC.map(c => c * 0.8), th = !pitched ? 0.12 : more.rm === 'thatch' ? 0.36 : roofing === 'iron' || roofing === null
     ? 0.08 : R.thick;
   const O = { P, F, at, sides, L, half, zt, rh, e: eaves, g: [3, 1].map(i => (party[i] || (gable && front === i) ? 0 : Math.min(eaves, R.barge))), th, roofC, roofOf, wall, of,
-    trim, ang, whole, seed, kin, look, R, h, party };
+    trim, ang, whole, seed, kin, look, R, h, party, old, crown, fine: h.near < ctx.fine };
   const lies = ROOFS[shape](O, ring);
   if (gable) before(O, sides[front], GABLES[gable], gable);
   if (kind === 'greenhouse') { ridges(P, at, len, wid, zt, roofC); return; }
@@ -199,11 +209,18 @@ export function house(ctx, h) {
     if (whole) cellar(D, s);
     if (big) return hall(D, s, isFront, turn);
     if (flats) return block(D, s, isFront, turn);
-    if (shop && isFront) return shopFront(D, s, use || (hash(seed * 41) < 0.25 ? 'cafe' : 'shop'));
-    home(D, s, isFront ? 'front' : facing[i] < -0.7 || (shape !== 'gabled' && facing[i] < 0.3) ? 'back' : 'side', i);
+    // An old block has its shops all along the street, and round its corner.
+    const along = old && more.poly && facing[i] > 0.6;
+    if (shop && (isFront || (along && s.w > 3))) return shopFront(D, s, use || (hash(seed * 41) < 0.25 ? 'cafe' : 'shop'), i);
+    home(D, s, isFront ? 'front' : along ? 'along' : facing[i] < -0.7 || (shape !== 'gabled' && facing[i] < 0.3) ? 'back' : 'side', i);
   });
   // Before a shop or a café a bigger square.
   if ((!blind || garage) && !farm && facing[front] > 0.9 && !D.garden) yard(D, sides[front], shop ? 11 : 6);
+  // An old block's ledge over its ground floor, along the street.
+  const zl = zf + D.storey - 0.1;
+  if (old && whole && floors > 3) sides.forEach((s, i) => {
+    if (facing[i] > 0.6 && !s.party && s.w > 3) F.plank(s.at(0, 0.05, zl), s.at(s.w, 0.05, zl), 0.16, 0.2, trim, undefined, { of: 'stone', small: false });
+  });
   // On the roof: chimneys, dormers, windows in it, solar panels; up the gables a window.
   if (lies && !blind && !farm && !wet) onRoof(D, lies, big, flats);
 }
@@ -267,8 +284,79 @@ const ROOFS = {
     P.flat([at(L, half, zt), at(-L, half, zt), at(-L, half, zt + rh), at(L, half, zt + rh)], wall, of);
     return null;
   },
+  // All round an outline: up from its edge at its region's pitch, or steep and flat above; flat where the outline is too narrow for that.
+  round(o, ring) {
+    const { P, F, zt, rh, roofC, roofOf, whole, fine, crown, h, R, kin } = o, steep = crown === 'mansard', most = steep ? 1.1 : 5, edge = plainer(ring);
+    let m = most, top = null;
+    while (!top && m > 0.5) if (!(top = inset(edge, m))) m *= 0.6;
+    if (!top) return level(o, ring);
+    const z1 = zt + (steep ? rh : (rh * m) / most), lid = (r, z, c) => { for (const t of earcut(r)) P.face(t.map(i => [...r[i], z]), c, [0, 0, 1]); };
+    lid(ring, zt, roofC);
+    lid(top, z1, roofC.map(v => v * 0.8 + 30));
+    edge.forEach((a, i) => { const j = (i + 1) % edge.length; P.flat([[...a, zt], [...edge[j], zt], [...top[j], z1], [...top[i], z1]], roofC, roofOf); });
+    if (!F) return null;
+    edge.forEach((a, i) => {
+      const s = new Side(a, edge[(i + 1) % edge.length]);
+      if (s.w < 1.5 || !h.street || s.n[0] * h.street[0] + s.n[1] * h.street[1] < 0.3) return;
+      if (whole) F.plank(s.at(-0.1, 0.12, zt - 0.14), s.at(s.w + 0.1, 0.12, zt - 0.14), 0.34, 0.44, pick(o.look.trim || [o.wall], kin * 3.3),
+        undefined, { of: 'cornice', small: false });
+      // A window in it over every other one below.
+      const n = steep && fine && hash(kin * 2.3) < R.dormers ? Math.floor((s.w - 1) / (1.3 * R.bay)) : 0;
+      for (let k = 0; k < n; k++) dormer(o, s, ((k + 0.5) * s.w) / n, -0.12, zt + 0.3, 1.2);
+    });
+    stacks(o, z1);
+    return null;
+  },
   flat: level, poly: level,
 };
+// An outline without its small steps: a corner less than STEP m off the line between those beside it is left out.
+const STEP = 0.7;
+export function plainer(ring) {
+  const r = [...ring], off = i => {
+    const [a, b, c] = [r.at(i - 1), r[i], r[(i + 1) % r.length]], l = Math.hypot(c[0] - a[0], c[1] - a[1]);
+    return l < 0.1 ? 0 : Math.abs((b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])) / l;
+  };
+  while (r.length > 4) {
+    let least = 0;
+    for (let i = 1; i < r.length; i++) if (off(i) < off(least)) least = i;
+    if (off(least) >= STEP) break;
+    r.splice(least, 1);
+  }
+  return r;
+}
+// An outline (anticlockwise) m m further in, corner by corner; null where it is too narrow for that.
+export function inset(ring, m) {
+  const n = ring.length, along = ring.map((a, i) => { const b = ring[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; return [(b[0] - a[0]) / l, (b[1] - a[1]) / l]; });
+  const out = ring.map(([x, y], i) => {
+    const [ax, ay] = along.at(i - 1), [bx, by] = along[i], k = m / Math.max(0.25, 1 + ax * bx + ay * by);
+    return [x - (ay + by) * k, y + (ax + bx) * k];
+  });
+  const goesOn = out.every((a, i) => { const b = out[(i + 1) % n]; return (b[0] - a[0]) * along[i][0] + (b[1] - a[1]) * along[i][1] > 0.1; });
+  // No nearer to any side than that, or two arms of it lie over each other.
+  const clear = goesOn && out.every(([x, y]) => ring.every((a, i) => {
+    const b = ring[(i + 1) % n], l = Math.hypot(b[0] - a[0], b[1] - a[1]), t = Math.max(0, Math.min(l, (x - a[0]) * along[i][0] + (y - a[1]) * along[i][1]));
+    return Math.hypot(x - a[0] - along[i][0] * t, y - a[1] - along[i][1] * t) > m * 0.9;
+  }));
+  return clear ? out : null;
+}
+// A dormer: its front and cheeks, a lid of lead; its middle s m along a side, o m out of it, from height z.
+function dormer({ F, R, trim, look, seed, wall }, side, s, o, z, deep) {
+  const w = 1.35, hi = 1.45, [x, y] = side.at(s, o - deep / 2, 0), [lx, ly] = side.at(s, o - deep / 2 + 0.12, 0), [wx, wy] = side.at(s, o, 0);
+  F.box(x, y, z, w, deep, hi, side.turn, R.dormer ? hex(R.dormer) : trim, undefined, { small: false, seed: seed + s });
+  F.box(lx, ly, z + hi, w + 0.3, deep + 0.25, 0.12, side.turn, ZINC, ZINC, { small: false, of: 'metal' });
+  F.open(wx, wy, z + 0.3, side.u, w - 0.36, hi - 0.45, { what: pick(R.panes, seed * 1.9), frame: pick(look.frame, seed * 2.3), wall: trim || wall, deep: 0.06,
+    seed: hash(seed + z + s) });
+}
+// The chimneys of an old block, over the walls it shares with the next: a long stack with a row of pots at two of its sides that are on no street.
+function stacks({ F, R, h, sides, kin, fine }, z) {
+  if (!F || !fine || hash(kin * 4.1) >= R.chimneys) return;
+  const away = s => (h.street ? s.n[0] * h.street[0] + s.n[1] * h.street[1] : 0), c = R.chimney === 'brick' ? pick(BRICK, kin * 9) : hex(R.chimney);
+  for (const s of sides.filter(s => s.w > 6 && away(s) < 0.3).sort((a, b) => b.w - a.w).slice(0, 2)) {
+    const [x, y] = s.at(s.w * (0.35 + 0.3 * hash(s.w)), -0.9, 0), n = 3 + Math.floor(2.9 * hash(s.w * 3)), l = 0.55 * n + 0.3;
+    F.box(x, y, z - 1.5, l, 0.7, 2.7, s.turn, c, DARK, { of: R.chimney === 'brick' ? 'brick' : 'stone', small: false });
+    for (let k = 0; k < n; k++) F.cyl(x + s.u[0] * 0.55 * (k - (n - 1) / 2), y + s.u[1] * 0.55 * (k - (n - 1) / 2), z + 1.2, z + 1.65, 0.13, 0.1, 8, hex('#a5654a'));
+  }
+}
 // A front that stands up before the end of a roof, by its half: from its edge to its middle how far from that (1: all of it) and how high
 // over the eaves (1: the ridge), nowhere lower than the roof behind it.
 export const GABLES = {
@@ -295,6 +383,7 @@ function before({ P, F, zt, rh, wall, of, trim, whole }, s, half, name) {
 function level(o, ring) {
   const { P, F, zt, roofC, wall, of, sides, R, h, whole } = o, c = roofC.map(v => v * 0.6 + 66), up = h.wet ? 0 : R.parapet;
   const lid = z => { for (const t of earcut(ring)) P.face(t.map(i => [...ring[i], z]), c, [0, 0, 1]); };
+  if (o.old && ring.length > 4) stacks(o, zt + 0.4);
   if (!whole || !up) { lid(zt); return null; }
   lid(zt - 0.02);
   for (const s of sides) {
@@ -396,18 +485,13 @@ function onRoof(D, lies, big, flats) {
     else window(s, z, w, Math.min(1.2, rh * 0.34));
   }
   if (!fine) return;
-  // A dormer: its front and cheeks, a lid of lead.
-  const dormer = (u, z, d) => {
-    const v = side * (lies.v - d), w = 1.35, hi = 1.45, deep = Math.min(half - 0.4, 2.6), [x, y] = at(u, v - side * deep / 2, 0),
-      s = side > 0 ? new Side(at(u + w / 2, v, 0), at(u - w / 2, v, 0)) : new Side(at(u - w / 2, v, 0), at(u + w / 2, v, 0));
-    F.box(x, y, z, w, deep, hi, ang, R.dormer ? hex(R.dormer) : trim, undefined, { small: false, seed: seed + u });
-    const [lx, ly] = at(u, v - side * (deep / 2 - 0.12), 0);
-    F.box(lx, ly, z + hi, w + 0.3, deep + 0.25, 0.12, ang, ZINC, ZINC, { small: false, of: 'metal' });
-    window(s, z + 0.3, w - 0.36, hi - 0.45, { deep: 0.06, wall: trim });
+  const dorm = (u, z, d) => {
+    const v = side * (lies.v - d), [a, b] = [at(u - side, v, 0), at(u + side, v, 0)];
+    dormer(D, new Side(b, a), 1, 0, z, Math.min(half - 0.4, 2.6));
   };
-  if (lies.steep) { const n = Math.max(1, Math.floor((2 * lies.u) / 2.7)); for (let k = 0; k < n; k++) dormer(-lies.u + ((k + 0.5) * 2 * lies.u) / n, lies.zw, 0.02); return; }
+  if (lies.steep) { const n = Math.max(1, Math.floor((2 * lies.u) / 2.7)); for (let k = 0; k < n; k++) dorm(-lies.u + ((k + 0.5) * 2 * lies.u) / n, lies.zw, 0.02); return; }
   const many = !big && !flats && rh > 2.3 && hash((R.alike ? kin : seed) * 2.3) < R.dormers ? Math.max(1, Math.min(3, Math.floor((2 * lies.u) / 4.2))) : 0;
-  for (let k = 0; k < many; k++) { const v = lies.v - 1.1; dormer(-lies.u + ((k + 0.5) * 2 * lies.u) / many, lies.z(v) - 0.1, 1.1); }
+  for (let k = 0; k < many; k++) { const v = lies.v - 1.1; dorm(-lies.u + ((k + 0.5) * 2 * lies.u) / many, lies.z(v) - 0.1, 1.1); }
   // Chimneys: in a row at its ends, over the wall it shares.
   const slope = lies.slope, on = (u, v, up = 0.05) => at(u, v, lies.z(v) + up);
   if (hash(seed * 4.1) < R.chimneys) {
@@ -491,10 +575,11 @@ function entrance(D, side, s, room) {
   F.box(lx, ly, D.zf + 1.85, 0.12, 0.13, 0.22, side.turn, DARK, DARK, { of: 'lamp' });
 }
 
-// The home's windows and door on one side, floor by floor, each in its bay: role 'front', 'back' or 'side'. No door more than MOUNT m over
+// The home's windows and door on one side, floor by floor from floor `from`, each in its bay: role 'front', 'along' (an old block's other
+// sides on the street), 'back' or 'side'. No door more than MOUNT m over
 // the ground, whose steps would be a tower of their own: its door is on another side then.
 const MOUNT = 3.6;
-function home(D, side, role, i) {
+function home(D, side, role, i, from = 0) {
   const { R, look, seed, kin, zf, floors, storey, F, h, whole } = D, own = R.alike ? kin : seed, gable = role === 'side';
   const n = Math.max(1, Math.floor((side.w - 0.5) / R.bay)), step = side.w / n, [ww, wh] = R.window, w = Math.min(ww * (0.92 + 0.16 * hash(own * 19.1)), step - 0.55);
   const what = pick(R.panes, own * 1.9), shut = look.shutters && hash(seed * 1.3) < R.shuts ? pick(look.shutters, seed) : null, first = { what };
@@ -502,9 +587,9 @@ function home(D, side, role, i) {
   const narrow = role === 'front' && n === 1 && side.w > 3.1, bays = narrow ? 2 : n, wide = side.w / bays;
   let doorAt = role === 'front' ? (joined(D) || narrow ? (hash(kin * 3.3 + Math.round(seed * 7) % 2) < 0.5 ? 0 : bays - 1) : bays % 2 && hash(seed) < 0.6 ? (bays - 1) / 2
     : Math.floor(hash(seed * 1.1) * bays)) : -1;
-  if (doorAt >= 0 && zf - D.rise(...side.at((doorAt + 0.5) * wide, 0.5, 0)) > MOUNT) doorAt = -1;
-  const few = gable ? 0.42 : 1;
-  for (let f = 0; f < floors; f++) {
+  if (from || (doorAt >= 0 && zf - D.rise(...side.at((doorAt + 0.5) * wide, 0.5, 0)) > MOUNT)) doorAt = -1;
+  const few = gable ? 0.42 : 1, hangs = f => f > 0 && look.wood && !gable && hash(own * 24.1) < R.balconies && (!R.balconyOn || R.balconyOn.includes(f));
+  for (let f = from; f < floors; f++) {
     const z0 = zf + f * storey, top = z0 + storey, tall = Math.min(wh * (f && f === floors - 1 && floors > 2 ? 0.85 : 1), storey - 1.05),
       z = z0 + Math.min(0.92, storey - tall - 0.5);
     if (top > D.zt + 0.3) break;
@@ -518,14 +603,17 @@ function home(D, side, role, i) {
       if (f === 0 && !gable && R.wide && bays === 2) { put(D, side, s, z - 0.25, Math.min(R.wide, wide - 0.55), tall + 0.25, first); continue; }
       const lets = shut && wide > w * 2 + 0.35;
       // A door onto a balcony, where there is one.
-      const balcony = f > 0 && look.wood && !gable && hash(own * 24.1) < R.balconies;
-      if (balcony && k % 2 === 0) { put(D, side, s, z0 + 0.12, Math.min(1.5, w + 0.35), Math.min(2.15, storey - 0.4), { what: 'glazed', shut: lets ? shut : null }); continue; }
+      if (hangs(f) && (R.balconyOn || k % 2 === 0)) {
+        put(D, side, s, z0 + 0.12, Math.min(1.5, w + 0.35), Math.min(2.15, storey - 0.4), { what: 'glazed', shut: lets ? shut : null });
+        continue;
+      }
       const is = put(D, side, s, z, w, tall, { what, shut: lets ? shut : null });
       if (is && whole && f > 0 && role === 'front' && D.ctx.blooms !== false && hash(seed * 25.3) < R.flowers) { const [x, y] = side.at(s, 0.17, 0);
         F.box(x, y, z - 0.12, w, 0.2, 0.34, side.turn, pick(BLOOMS, seed * 26.7), undefined, { of: 'flowers', small: true, seed: s }); }
     }
-    if (f > 0 && look.wood && !gable && hash(own * 24.1) < R.balconies && side.w > 4) balcony(D, side, z0, role === 'front');
+    if (hangs(f) && side.w > 4) balcony(D, side, z0, role !== 'back');
   }
+  if (from) return;
   // Oriels: a bay window on the ground floor, in a garden deep enough.
   if (whole && role === 'front' && R.oriels && !narrow && bays > 2 && D.gap > 3.5 && hash(own * 27.1) < R.oriels) oriel(D, side, (doorAt < bays / 2 ? bays - 1 : 1) * wide,
     wide * 1.35);
@@ -616,15 +704,17 @@ function oriel(D, side, s, w) {
 
 // A balcony along a side at height z: its floor on beams, a railing of boards or bars, flowers on it.
 function balcony(D, side, z, front) {
-  const { F, look, R, seed, whole } = D, out = 1.05, c = pick(look.wood, D.kin * 28.3), a = 0.25, b = side.w - 0.25;
+  const { F, look, R, seed, whole } = D, out = R.railing === 'rails' ? 0.75 : 1.05, c = pick(look.wood, D.kin * 28.3), a = 0.25, b = side.w - 0.25;
   if (front && !roomy(D, side, out)) return;
-  F.plank(side.at(a, out / 2, z + 0.02), side.at(b, out / 2, z + 0.02), out, 0.13, c.map(v => v * 0.9), undefined, { small: false, of: 'boards' });
+  // Of iron, on a slab of stone that needs no beams; else of wood.
+  const iron = R.railing === 'rails', slab = iron ? pick(look.trim || [CONCRETE], D.kin * 7.7) : c.map(v => v * 0.9);
+  F.plank(side.at(a, out / 2, z + 0.02), side.at(b, out / 2, z + 0.02), out, 0.13, slab, undefined, { small: false, of: iron ? 'stone' : 'boards' });
   const rail = (p, q) => F.plank([p[0], p[1], z + 0.56], [q[0], q[1], z + 0.56], 0.06, 0.95, c, undefined, { small: false, of: R.railing });
   rail(side.at(a, out, 0), side.at(b, out, 0));
   for (const s of [a, b]) rail(side.at(s, 0, 0), side.at(s, out, 0));
   if (!whole) return;
-  for (let s = a; s <= b + 0.01; s += Math.max(1.6, (b - a) / Math.max(1, Math.round((b - a) / 3)))) F.beam(side.at(s, 0, z - 0.55), side.at(s, out - 0.1, z - 0.06), 0.05,
-    c.map(v => v * 0.85));
+  if (!iron) for (let s = a; s <= b + 0.01; s += Math.max(1.6, (b - a) / Math.max(1, Math.round((b - a) / 3)))) F.beam(
+    side.at(s, 0, z - 0.55), side.at(s, out - 0.1, z - 0.06), 0.05, c.map(v => v * 0.85));
   if (D.ctx.blooms !== false && hash(seed * 25.3) < R.flowers + 0.2) for (let s = a + 0.8; s < b - 0.5; s += 1.7) { const [x, y] = side.at(s, out + 0.1, 0);
     F.box(x, y, z + 0.72, 1.2, 0.24, 0.42, side.turn, pick(BLOOMS, seed * 26.7), undefined, { of: 'flowers', small: true, seed: s }); }
 }
@@ -673,7 +763,7 @@ const sign = (D, side, s, w, z, c, eats = false) => {
 };
 
 // A shop's or café's front: panes the width of the wall over a low wall, its sign over them, an awning; a café's terrace before it.
-function shopFront(D, side, use) {
+function shopFront(D, side, use, i) {
   // Its number says what stands behind the glass (view/shaders/fittings.js): below a half tables, else shelves.
   const eats = use === 'cafe', inside = n => (0.98 * hash(n) + (eats ? 0 : 1.02)) / 2;
   const { F, zf, storey, seed, look, R, ctx } = D, c = pick(eats ? AWNINGS : SHOPS, seed * 1.3), z = zf, w = side.w,
@@ -711,10 +801,7 @@ function shopFront(D, side, use) {
     }
   }
   // Its upper floors are a home's.
-  for (let f = 1, n = Math.max(1, Math.floor((w - 0.5) / R.bay)); f < D.floors; f++) for (let k = 0; k < n; k++) {
-    const [ww, wh] = R.window, tall = Math.min(wh, storey - 1.05);
-    put(D, side, ((k + 0.5) * w) / n, zf + f * storey + Math.min(0.92, storey - tall - 0.5), Math.min(ww, w / n - 0.55), tall, { what: pick(R.panes, seed * 1.9) });
-  }
+  home(D, side, 'front', i, 1);
   // The terrace: a table under a parasol every 3 m, 2 to 3 m out, not on the road.
   if (eats && ctx.terrace && ctx.detail > 0) for (let i = 0, k = Math.max(1, Math.min(5, Math.floor((w - 1) / 3))); i < k; i++) {
     const [x, y] = side.at(((i + 0.5) * w) / k, 2.4, 0), g = D.rise(x, y);
@@ -799,10 +886,10 @@ function timber(F, side, z0, zt, floors, c) {
 // for a dome or an onion a low one; else flat. One that stands off the
 // ground (under) is closed below, and where it is a roof over an open floor (a
 // forecourt's) it has posts. of: what its walls are made of, where the map does
-// not say; F: for the bands of windows in one that is flat on top, near only, no
-// tower's; rise(x, y): the ground's height; covered(x, y, z): whether another part is there.
+// not say; F: for the windows in one that is flat on top, near only, no tower's: in bands, or
+// as an old house of region R has them (isOld); rise(x, y): the ground's height; covered(x, y, z): whether another part is there.
 const DOMES = new Set(['dome', 'onion', 'round', 'spherical']);
-export function part(P, ring, z0, z1, { roof, rh, fc, rc }, wall, roofC, under, { of = 0, F = null, rise = () => z0, covered = () => false } = {}) {
+export function part(P, ring, z0, z1, { roof, rh, fc, rc }, wall, roofC, under, { of = 0, F = null, R = null, rise = () => z0, covered = () => false } = {}) {
   const r = area(ring) < 0 ? [...ring].reverse() : ring, n = r.length;
   const box = n === 4 && PITCHED.has(roof) && roof !== 'pyramidal', pyramid = !box && (PITCHED.has(roof) || DOMES.has(roof));
   const side = (a, b) => Math.hypot(r[b][0] - r[a][0], r[b][1] - r[a][1]);
@@ -818,13 +905,16 @@ export function part(P, ring, z0, z1, { roof, rh, fc, rc }, wall, roofC, under, 
     const l = Math.hypot(mx - x, my - y) || 1, px = x + ((mx - x) / l) * 0.8, py = y + ((my - y) / l) * 0.8, g = rise(px, py);
     if (z0 - g > 2 && z0 - g < 9 && !covered(px, py, z0 - 0.5)) P.cyl(px, py, g - 0.2, z0, 0.14, 0.14, 8, wall);
   }
-  if (F && !under && !h && z1 - z0 > 3 && Math.abs(area(r)) > 150) {
-    const floors = Math.max(1, Math.round((z1 - z0) / 3.3)), storey = (z1 - z0) / floors;
+  if (F && !under && !h && z1 - z0 > 3 && Math.abs(area(r)) > (R ? 60 : 150)) {
+    const floors = Math.max(1, Math.round((z1 - z0) / 3.3)), storey = (z1 - z0) / floors, bay = R ? R.bay : 4.2;
     for (let i = 0; i < n; i++) {
-      const s = new Side(r[i], r[(i + 1) % n]), bays = Math.max(1, Math.floor((s.w - 0.6) / 4.2)), w = s.w / bays;
-      if (s.w > 2.6) for (let f = 0; f < floors; f++) for (let k = 0; k < bays; k++) {
+      const s = new Side(r[i], r[(i + 1) % n]), bays = Math.max(1, Math.floor((s.w - 0.6) / bay)), w = s.w / bays;
+      if (s.w > 1.1) for (let f = 0; f < floors; f++) for (let k = 0; k < bays; k++) {
         const m = (k + 0.5) * w, z = z0 + f * storey + 1.2, [ox, oy] = s.at(m, 0.6, 0), [x, y] = s.at(m, 0, 0);
-        if (rise(ox, oy) < z - 0.1 && !covered(ox, oy, z)) F.open(x, y, z, s.u, w - 0.75, storey - 1.7, { what: 'ribbon', frame: DARK, wall, deep: 0.12, seed: hash(m + z) });
+        if (rise(ox, oy) >= z - 0.1 || covered(ox, oy, z)) continue;
+        if (R) F.open(x, y, z - 0.25, s.u, Math.min(R.window[0], w * 0.6), Math.min(R.window[1], storey - 1.1), { what: R.panes[0], frame: hex([R.frame].flat()[0]), wall,
+          deep: R.deep, round: R.round[0], band: R.band, seed: hash(m + z) });
+        else F.open(x, y, z, s.u, w - Math.min(0.75, w * 0.28), storey - 1.7, { what: 'ribbon', frame: DARK, wall, deep: 0.12, seed: hash(m + z) });
       }
     }
   }

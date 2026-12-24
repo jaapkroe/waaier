@@ -3,7 +3,7 @@
 import { Grid, Ground } from './grids.js';
 import { beltAt } from './kinds.js';
 import { layRoads } from './laid.js';
-import { FARM, GRASS, PAVED, ROCK, SEA, TOWN, WATER } from './land.js';
+import { FARM, FOREST, GRASS, PARK, PAVED, ROCK, SEA, TOWN, WATER } from './land.js';
 import { EX, ROAD_STEP } from './levels.js';
 import { cellKey, smooth, spot, toLine } from './maths.js';
 import { crossingOf } from './over.js';
@@ -474,8 +474,8 @@ export function heartOf({ world, cls }) {
 // rock where it is steep and the land round it where it is not. The other way
 // round no bare rock lies level among houses, but up where nothing grows
 // (looks.js's high): there also what is built on is bare. In the heart of a
-// town the ground among its houses is paved (inner). settled(x, y):
-// whether that is in a town: town or paved land round it; inTown[n]: our road.
+// town the ground among its houses is paved (inner), and a square or a quay beside it; in a great city (looks.js's old) all of it, and its woods are parks.
+// settled(x, y): whether that is in a town: town or paved land round it, or such a park; inTown[n]: our road.
 // walked(n, e): whether it has a pavement on side e, there or where the map
 // has a footway right beside it (footway: ways.js).
 // Nobody paves a hillside: what the map has as paved is that only where it
@@ -485,6 +485,7 @@ const PAVES = 0.1; // m a m
 // houses: what is left between those is a verge or a garden.
 const FIELD = 3;
 const PATCH = 40; // m
+const SQUARES = 220; // m
 export function settleTowns(W) {
   W.inner = heartOf(W);
   const { world, S, inner, near, cls, dist, land, road } = W, B = 40, houses = new Map(), key = (x, y) => cellKey(Math.floor(x / B), Math.floor(y / B));
@@ -496,9 +497,12 @@ export function settleTowns(W) {
     }
     return false;
   };
+  // A square, a quay or a wide avenue in the midst of a town: no house near, but its heart no further than SQUARES.
+  const besideHeart = (x, y) => [0, 1, 2, 3, 4, 5, 6, 7].some(a => [0.5, 1].some(r => inner(x + Math.cos(a * 0.785) * r * SQUARES, y + Math.sin(a * 0.785) * r * SQUARES)));
   const data = cls.data.slice(), built = k => k === TOWN || k === PAVED;
   for (let j = 0; j < cls.h; j++) for (let i = 0; i < cls.w; i++) {
     const k = j * cls.w + i;
+    if (S.old && cls.data[k] === FOREST) { data[k] = PARK; continue; }
     if (cls.data[k] !== TOWN && cls.data[k] !== ROCK && cls.data[k] !== PAVED) continue;
     const x = cls.x(i), y = cls.y(j), gi = Math.floor((x - near.x0) / near.cell), gj = Math.floor((near.y1 - y) / near.cell);
     if (gi < 0 || gj < 0 || gi >= near.w || gj >= near.h || dist[gj * near.w + gi] > 1e8) continue;
@@ -511,7 +515,8 @@ export function settleTowns(W) {
     const high = beltAt(S.trees, land.at(x, y))?.[1] === null, steep = Math.abs(land.at(x + 6, y) - land.at(x - 6, y)) + Math.abs(land.at(x, y + 6) - land.at(x, y - 6)) > 9;
     if (cls.data[k] === ROCK) { if (!high && !steep) data[k] = GRASS; continue; }
     if (high || (steep && !lives)) { data[k] = ROCK; continue; }
-    if (lives) { if (inner(x, y)) data[k] = PAVED; continue; }
+    if (S.old || (lives ? inner(x, y) : besideHeart(x, y))) { data[k] = PAVED; continue; }
+    if (lives) continue;
     let own = GRASS;
     look: for (let r = 2; r < 24; r += 2) for (let a = 0; a < 8; a++) {
       const o = cls.nearest(x + Math.cos(a * 0.785) * r * cls.cell, y + Math.sin(a * 0.785) * r * cls.cell);
@@ -521,7 +526,8 @@ export function settleTowns(W) {
   }
   narrow(W, data);
   const grid = new Grid(cls, data);
-  const settled = (x, y) => [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15]].filter(([a, b]) => built(grid.nearest(x + a, y + b))).length >= 3;
+  const street = k => built(k) || (k === PARK && S.old > 0);
+  const settled = (x, y) => [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15]].filter(([a, b]) => street(grid.nearest(x + a, y + b))).length >= 3;
   const inTown = Uint8Array.from(road, p => settled(p.x, p.y));
   // A pavement does not come and go: no gap in a town shorter than PATCH, and then no scrap of one.
   for (const v of [0, 1]) for (let a = 0, N = road.length; a < N;) {
