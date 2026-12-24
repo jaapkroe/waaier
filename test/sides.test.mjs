@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as S from '../web/js/engine/scenery.js';
 import { VEHICLES } from '../web/js/engine/actors.js';
 import { REGIONS } from '../web/js/engine/looks.js';
-import { CLASS, WATER, WATER_MAT } from '../web/js/engine/world/land.js';
+import { CLASS, SEA, WATER, WATER_MAT } from '../web/js/engine/world/land.js';
 import { EX } from '../web/js/engine/world/levels.js';
 import { drawOvers } from '../web/js/engine/world/over.js';
 import { STRETCHES } from '../web/js/engine/stretches.js';
@@ -1171,4 +1171,12 @@ test('the road goes under an arch through a tower on its bridge, and only betwee
   assert.ok(over(s, 7, 275, ['near']).some(([z]) => z > 105), 'it stands beside the road');
   const wings = [[-40, 345, 8, 48], [0, 398, 45, 6], [-40, 255, 8, 40], [0, 203, 45, 13]].map(at => [ring(...at), 60]);
   assert.equal(river({ parts: wings }).s.stats.bridges.hung, 0, 'two palaces round its ends');
+});
+
+// Applecross: over the water another shore, whose foot the coarse classes have as sea.
+test('far out what the map has as sea is water only as low as the sea', () => {
+  const wide = new S.Grid({ x0: -5000, y1: 5000, cell: 100, w: 100, h: 100 }, new Uint8Array(100 * 100).fill(SEA)), { W } = world({ z: () => 5, land: 2, wide });
+  const of = z => W.colour(-3000, 300, z, 80, 1, 1e9)[3];
+  assert.equal(of(0), WATER_MAT);
+  assert.notEqual(of(40), WATER_MAT);
 });

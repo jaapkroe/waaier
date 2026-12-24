@@ -74,6 +74,8 @@ export function mixColours(W) {
       let k = cls.nearest(u, v);
       if (k < 0 && world.wide) k = world.wide.nearest(u, v);
       if (k < 0) { outside++; k = z <= 0 ? SEA : z > 1950 ? MEADOW : FOREST; }
+      // Far out the classes are coarse, and the sea's reach over the foot of a hill on the other shore: what stands over it is land.
+      if (k === SEA && z > 4 && !near.inside(x, y)) k = GRASS;
       if (k === ROCK) k = bare;
       if (k === FOREST || k === MEADOW || k === GRASS || k === SCRUB || (k === HEATH && hill)) wild++;
       if (wet(k)) water++;
