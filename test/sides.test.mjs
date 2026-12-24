@@ -277,6 +277,14 @@ test('in a town a footway of the map right beside our road is its pavement; one 
   assert.ok(out([['footway', null, [[5, 0], [5, 600]]]])[0] > 50.02 && out([])[1] !== 'slabs', 'with a kerb');
 });
 
+// Above the lake at Lavaux a footway beside the road's pavement fell away with the slope from that on: it lies on our side, with the wall beyond it.
+test('a footway along our road in a village stays level where the land falls away beyond', () => {
+  const houses = Array.from({ length: 30 }, (_, i) => [-14, 20 + i * 20, 9, 8, 0, 6]);
+  const { s } = world({ z: x => 200 - 1.2 * Math.max(0, x - 7), land: 7, houses, k: 'residential', roads: [['footway', null, [[5.9, 60], [5.9, 540]]]] });
+  for (let y = 100; y < 500; y += 5) near(top(s, 6.5, y)[0], top(s, 5.3, y)[0], 0.12, `the footway from side to side at ${y} m`);
+  assert.ok(top(s, 11, 300)[0] < 197, 'the slope beyond it');
+});
+
 // Where a shop stands back from the pavement a few metres the ground between is paved; before a farm it is not.
 test('before the fronts of a town the ground is paved up to the pavement', () => {
   const at = kind => {
@@ -661,6 +669,15 @@ test('two streets close by up a slope, as the legs of a hairpin, each lie level 
   const { s } = world({ z: x => 200 + 0.4 * x, roads: [60, 74].map(x => ['residential', null, [[x, 100], [x, 500]]]) });
   for (let y = 120; y <= 480; y += 9) for (const x of [60, 74]) near(top(s, x + 1.8, y)[0], top(s, x - 1.8, y)[0], 0.25, `level at ${x}, ${y}`);
   near(top(s, 74, 300)[0] - top(s, 60, 300)[0], 5.6, 1, 'the one over the other');
+});
+
+// Our sides are drawn every 2.5 m: a path that came out between two of them was in neither, and the rock went on over it.
+test('the rock beside our road is open for a path, also where that comes out between two of its samples', () => {
+  const at = [300, 300.6, 301.2, 301.8, 302.4], roads = at.map((y, i) => ['path', null, [[0, y - 200 + i * 90], [40, y - 200 + i * 90]]]), { s } = world({ z: x => 200 + 0.4 * Math.max(0, x), roads });
+  at.forEach((_, i) => {
+    const y = at[i] - 200 + i * 90;
+    for (let x = 3.6; x < 12; x += 0.4) assert.equal(top(s, x, y)[1], 'dirt', `the path at ${y} m, ${x} m from the middle of ours`);
+  });
 });
 
 // The ground's points beside the street were as high as the path: the street's edge went up to them, with its line.

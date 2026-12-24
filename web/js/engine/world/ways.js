@@ -5,7 +5,7 @@ import { band, covers, cutShort, outside, pave, shape } from '../paving.js';
 import { FRONTS } from '../things.js';
 import { sideOf } from './classes.js';
 import { GROUND, MAT, PAINT_MAT, PAVED } from './land.js';
-import { LINES, MIN_PIECE, RAIL_DECK, ROAD_STEP, TILE } from './levels.js';
+import { LINES, MIN_PIECE, MOUTH, RAIL_DECK, ROAD_STEP, TILE } from './levels.js';
 import { hex, smooth, spot, toLine } from './maths.js';
 import { LEVEL } from './mesh.js';
 import { deckAt, runOf } from './over.js';
@@ -516,11 +516,14 @@ export function joinWays(W) {
     const { arms, K } = J;
     if (J.d0 === undefined) continue;
     const { d0, n0, main } = J, by = [...K.kerbs.map(k => k.shape), ...arms.filter(a => a.way?.band).map(a => a.way.band)];
+    // A path can come out between two of our samples.
+    const slim = arms.filter(a => a.way?.band && a.w < ROAD_STEP / 2).map(a => a.way.band);
     const open = n => {
       if (deck[n] && !(atTip(n, 2) && atTip(n0, 5))) return; // they go under it
       const p = road[n], o = p.q.w / 2 + 0.3, lx = -Math.cos(p.dir), ly = Math.sin(p.dir);
-      if (covers(by, p.x + lx * o, p.y + ly * o)) mouth[0][n] = 1;
-      if (covers(by, p.x - lx * o, p.y - ly * o)) mouth[1][n] = 1;
+      const meets = side => covers(by, p.x + lx * o * side, p.y + ly * o * side) || [0.8, -0.8].some(m => covers(slim, p.x + lx * o * side + ly * m, p.y + ly * o * side - lx * m));
+      if (meets(1)) mouth[0][n] = 1;
+      if (meets(-1)) mouth[1][n] = 1;
     };
     for (let n = n0; n >= 0 && road[n].d > d0 - 25; n--) open(n);
     for (let n = n0 + 1; n < road.length && road[n].d < d0 + 25; n++) open(n);
@@ -620,8 +623,10 @@ export function drawWays(W) {
     let thick = THICK;
     if (far2(x, y) < 20) {
       const n = near2.sample(x, y), p = road[n];
-      // From ours' edge on, just under which it begins, thicker over half a metre.
-      if (p && !decked(n)) thick = Math.min(THICK, (Math.abs((x - p.x) * p.ca - (y - p.y) * p.sa) - p.q.w / 2) * 0.09 - 0.01);
+      // From ours' edge on, just under which it begins, thicker over half a metre; as far as our own side lies under it, whose points
+      // are not its own, twice as thick.
+      const off = p ? Math.abs((x - p.x) * p.ca - (y - p.y) * p.sa) - p.q.w / 2 : 0;
+      if (p && !decked(n)) thick = Math.min(THICK * (off < MOUTH + 0.6 ? 2 : 1), off * 0.09 - 0.01);
       if (thick < -0.01) thick = -0.01;
     }
     return (rough ? Math.max(G.at(x, y), rough.at(x, y)) : G.at(x, y)) + thick + (top ? 0.004 : 0);

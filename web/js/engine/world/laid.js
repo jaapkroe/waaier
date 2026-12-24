@@ -22,6 +22,7 @@ const LOW = 2;               // m under ours by the land's own height: at a brid
 const RAMP = 60;             // m of what leads up to a bridge over ours
 const BESIDE = 4;            // m between the edges of two that lie side by side, on one height
 export const CLOSE = [2.5, 5];      // m beside its edge to where the ground's small cells are as high as it, a cell wide, and to where they are their own again
+const RAILS = 6;             // what a railway weighs, more than any road
 const BIN = 10;              // m: the squares the points and the lines are filed in
 
 // How far (x, y) lies from the line from A to B, how far along it that is, 0..1, and whether it lies beside it, not beyond an end.
@@ -42,7 +43,7 @@ const over = (A, B, hw, fn) => {
 //   laid(k, off)       how much the land at sample k, off m from ours' edge, lies as one of those roads does, 0..1
 //   lineBy(x, y, off)  [how much it does at (x, y), for the ground's small cells, how high the road there is], or null; of two that lie by it at
 //                      different heights the lower: the ground does not come up through that, and the other stands on its edge (ways.js's rim)
-//   roadBy(x, y)       how high the road at (x, y) lies, or null where there is none or two meet
+//   roadBy(x, y)       how high the road at (x, y) lies, or null where there is none, a railway, or two meet
 //   lost(x, y)         whether a path is left out there
 //   lift(x, y, z)      one there is no lower than z, on the bank up to a bridge (over.js)
 //   uneven             of a cell, by its first sample, 1 where only the small ones can tell how a road lies
@@ -58,7 +59,7 @@ export function layRoads(W, land, ends, own) {
   for (const [a, b, foot, hw, weight] of free) {
     const A = P[a], B = P[b], R = hw + FLAT[foot] + BANK[foot];
     const lo = [Math.min(A.x, B.x), Math.min(A.y, B.y)], hi = [Math.max(A.x, B.x), Math.max(A.y, B.y)], [i0, j0] = lo.map(v => Math.floor((v - hw - CLOSE[1]) / BIN));
-    const joint = A.next.length > 2 || B.next.length > 2; // where roads meet
+    const joint = weight === RAILS || A.next.length > 2 || B.next.length > 2; // where roads meet, or of a railway, which has no edge of its own
     const its = [A, B, hw, joint, weight];
     for (let i = i0; i * BIN <= hi[0] + hw + CLOSE[1]; i++) for (let j = j0; j * BIN <= hi[1] + hw + CLOSE[1]; j++) file(filed, cellKey(i, j), its);
     for (let j = Math.max(0, Math.floor((near.y1 - hi[1] - R) / cell)); j < h && near.y(j) > lo[1] - R; j++) {
@@ -147,7 +148,7 @@ function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
     return [pts, { foot, steep: STEEP[k === 'steps' ? 2 : foot], hw: sideOf([k, surf], S).w / 2, weight: foot ? 0.3 : rankOf(k) }];
   });
   // A railway too (rails.js).
-  for (const { pts, bridge, gone } of tracks) if (!bridge && !gone) lines.push([pts, { foot: 0, steep: STEEP[0], hw: RAIL_DECK[0] / 2, weight: 6 }]);
+  for (const { pts, bridge, gone } of tracks) if (!bridge && !gone) lines.push([pts, { foot: 0, steep: STEEP[0], hw: RAIL_DECK[0] / 2, weight: RAILS }]);
   for (const [pts, of] of lines) {
     const { foot } = of;
     let last = -1;

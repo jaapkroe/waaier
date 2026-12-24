@@ -162,7 +162,11 @@ export function shapeSides(W) {
         if (level !== null) { o.shore = Math.max(1.6, m); o.level = level - z; break; }
       }
       for (let m = 0.4; m <= o.to; m += 0.5) {
-        if (small.offWay(...across(p, s * (hw + m)), 0.25)) continue;
+        const at = across(p, s * (hw + m));
+        // One between this side and the next is by both.
+        if (small.offWay(...at, ROAD_STEP / 2)) continue;
+        o.by ??= m;
+        if (small.offWay(...at, 0.25)) continue;
         if (!o.way) o.way = [m, m]; else o.way[1] = m;
       }
       if (o.leg) {
@@ -221,7 +225,7 @@ export function shapeSides(W) {
     });
     list.forEach((o, n) => {
       if (!o || o.deck || o.leg) return;
-      const from = Math.min(...[-1, 0, 1].map(k => list[n + k]).map(q => (q?.way && !q.along ? q.way[0] - 0.3 : Infinity)));
+      const from = Math.min(...[-1, 0, 1].map(k => [list[n + k], k]).map(([q, k]) => (q?.by && !q.along ? (k ? q.way?.[0] : q.by) ?? Infinity : Infinity))) - 0.3;
       if (from < o.to) Object.assign(o, { to: Math.min(o.to, Math.max(MOUTH, from)), cut: true, shut: from < MOUTH });
     });
   });
@@ -386,12 +390,20 @@ export function shapeSides(W) {
     };
     if (o.town && !o.open) {
       // Up to another road that runs along it, which lies as low as ours.
-      const by = o.way && o.way[0] < PAVEMENT + 1, wide = Math.min(PAVEMENT, Math.max(0.3, Math.min(to, by ? o.way[0] + 0.1 : Infinity) - 0.5));
+      const by = o.along || (o.way && o.way[0] < PAVEMENT + 1), wide = Math.min(PAVEMENT, Math.max(0.3, Math.min(to, by ? o.way[0] + 0.1 : Infinity) - 0.5));
       set(LIP, 0.012, KERB - 0.025); set(SHOULDER, 0.04, KERB); set(FOOT, 0.16, KERB + 0.004); set(TOP, wide, KERB + 0.025);
-      // Behind the pavement the garden, or a wall where the land rises or falls.
+      // Behind the pavement the garden, or a wall where the land rises or falls; behind another road the same, that lies on our side of it.
       o.face = TOP + 1;
+      if (by) {
+        const from = o.way[1] + 0.5;
+        set(TOP + 1, wide + 0.1, -0.05);
+        if (!o.along || !o.h || from > to - 1) { landOn(TOP + 1, -0.05); continue; }
+        o.face = TOP + 2;
+        set(TOP + 2, from, -0.05); set(TOP + 3, from + 0.1 + 0.1 * Math.abs(o.h), o.h - 0.05);
+        landOn(TOP + 3, o.h - 0.05);
+        continue;
+      }
       set(TOP + 1, wide + 0.06, KERB + 0.01);
-      if (by) { set(TOP + 2, wide + 0.12, -0.05); landOn(TOP + 2, -0.05); continue; }
       set(TOP + 2, wide + 0.1 + 0.1 * Math.abs(o.h), KERB + 0.01 + o.h);
       landOn(TOP + 2, KERB + 0.01 + o.h);
       continue;
