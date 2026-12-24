@@ -1002,9 +1002,8 @@ export function rideScreen(app) {
             : T('De trainer volgt de route: je voelt de helling en trapt je doel zelf.',
               'The trainer follows the route: you feel the slope and ride your target yourself.'));
         // The time to beat, at the start: to this finish, or of a lap.
-        const book = store.get('records') || {};
-        const fin = s.finish && book[`${s.road}:fin:${s.finish}`];
-        const lapRec = !s.workout && s.route?.lat && book[s.road];
+        const fin = s.finish && s.book[`${s.road}:fin:${s.finish}`];
+        const lapRec = !s.workout && s.route?.lat && s.book[s.road];
         const best = fin ? T(`Jouw record tot deze finish: ${fmt.time(fin.secs)}. Succes!`, `Your record to this finish: ${fmt.time(fin.secs)}. Good luck!`)
           : lapRec && T(`Jouw beste ${s.route.loop ? 'ronde' : 'tijd'} hier: ${fmt.time(lapRec.secs)}. Succes!`,
             `Your best ${s.route.loop ? 'lap' : 'time'} here: ${fmt.time(lapRec.secs)}. Good luck!`);

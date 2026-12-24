@@ -52,7 +52,8 @@ function planBoard(app, ctx) {
   const ours = app.roads.find(r => r.id === plan.route);
   const where = ours ? landNames()(landOf(ours)) + ', ' : '';
   // My best time on this road, shown before the start: a lap, or up to its end.
-  const rec = road && (store.get('records') || {})[roadKey(plan.route, road)];
+  // Not in a wind: that sets no record.
+  const rec = road && !plan.wind && (store.get('records') || {})[roadKey(plan.route, road)];
   const best = rec ? T(`. Jouw beste ${road.loop ? 'ronde' : 'tijd'}: ${fmt.time(rec.secs)}`, `. Your best ${road.loop ? 'lap' : 'time'}: ${fmt.time(rec.secs)}`) : '';
   const pick = (text, sub, art, fn, about) => h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? fn : null },
     h('span', { class: 'grow' }, h('b', {}, text), h('small', {}, sub)), art, can && h('em', {}, T('Wijzig', 'Change')),

@@ -276,6 +276,9 @@ export class Session {
     this.#clocks();
   }
 
+  // My records here, to ride against: none in a wind, which sets none.
+  get book() { return (!this.wind && store.get('records')) || {}; }
+
   // A time of mine: to the room, as the best of this ride; and to the record
   // book, the screen told what it was before. What the demo trainer pedalled,
   // or was ridden in a wind, is no record of mine, nor held against one.

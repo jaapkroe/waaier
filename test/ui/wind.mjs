@@ -1,6 +1,7 @@
 // A ride alone with nine of the company in a wind, as a plan has it: in a side
 // wind they ride in an echelon across the road, in the engine as in the
-// picture, the trainer feels the wind, and the ride sets no record.
+// picture, the trainer feels the wind, and the ride sets no record. And two in a
+// group: each has the same place across the road on both screens.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { asReal, demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
@@ -11,11 +12,14 @@ const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date
 try {
   // The dam at Neeltje Jans runs to the northeast: a wind from the northwest comes from the left.
   const plan = { mode: 'ride', route: 'zeeland', even: false, together: false, bots: 9, pace: 2.8, wind: { bft: 6, from: 315 } };
-  const { page, errors } = await rider(b, 'Jaap', { ftp: 250, kg: 75 }, { width: 900, height: 600, set: { world3d: false, wideSaid: true, wide: true, gearsSaid: true, solo: { plan, road: null, v: 2 } } });
+  const records = { zeeland: { secs: 1234.5, at: 1 } }; // from a ride without wind
+  const { page, errors } = await rider(b, 'Jaap', { ftp: 250, kg: 75 }, { width: 900, height: 600, set: { world3d: false, wideSaid: true, wide: true, gearsSaid: true, solo: { plan, road: null, v: 2 }, records } });
   await demo(page);
   await page.getByRole('button', { name: /Alleen rijden/ }).click();
+  assert.doesNotMatch(await page.textContent('main'), /Jouw beste/, 'no record to beat in a wind');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('riding', () => peek(page, 'app => app.session?.ride.v > 5'), 30000);
+  assert.deepEqual(await peek(page, 'app => app.session.book'), {}, '... nor on the way');
   await legs(page, 210);
   await peek(page, 'app => app.session.jump(3000)');
   const at = () => peek(page, `app => { const s = app.session, r = s.ride, air = s.roadAt(r.d).air; return { air, width: s.roadAt(r.d).width, v: r.v, on: [...s.lee.all.values()].map(x => ({ id: x.id, S: x.S, to: x.to })),
@@ -34,9 +38,27 @@ try {
   await peek(page, `app => { const s = app.session, by = ${total} - 60 - s.ride.d; s.ride.d += by; for (const o of s.company.bots) o.ride.d += by; }`);
   await until('the lap timed', () => peek(page, `app => app.session.records.some(r => r.id === 'lap')`), 30000);
   assert.deepEqual(await peek(page, `app => app.session.records.filter(r => r.pr || r.was)`), []);
-  assert.equal(await page.evaluate(() => localStorage.getItem('waaier.records')), null);
+  assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.records'))), records);
   console.log('ok  its times are no records');
-  assert.deepEqual(errors ?? [], []);
+  assert.deepEqual(errors, []);
+  await page.context().close();
+
+  const set = { world3d: false, plan: { ...plan, bots: 0 } }, wide = { width: 900, height: 600 };
+  const a = await rider(b, 'Jaap', { ftp: 250, kg: 75, color: 0 }, { ...wide, set });
+  await demo(a.page);
+  await a.page.getByRole('button', { name: /Samen rijden/ }).click();
+  const s = await rider(b, 'Sanne', { ftp: 250, kg: 75, color: 3 }, { ...wide, set: { world3d: false }, path: (await a.page.textContent('.code')).trim() });
+  await demo(s.page);
+  await until('both ready', () => peek(a.page, '(app, net) => net.room.riders.length === 2 && net.room.riders.every(x => x.ready)'));
+  await a.page.getByRole('button', { name: /^Start/ }).click();
+  for (const r of [a, s]) await until(`${r.name} rides`, () => peek(r.page, 'app => app.session?.ride.v > 5'), 60000);
+  // Each side by side at the start, and then where the wind has them; a place is a quarter of a second under way.
+  const places = r => peek(r.page, 'app => Object.fromEntries([...app.session.lee.all.values()].map(x => [app.session.room.riders.find(o => o.id === x.id).name, x.to]))');
+  await until('the same places on both', async () => { const [x, y] = await Promise.all([places(a), places(s)]); return ['Jaap', 'Sanne'].every(n => Math.abs(x[n] - y[n]) < 0.02); });
+  const said = await peek(s.page, 'app => app.session.others[0].y');
+  assert.ok(Number.isFinite(said), 'as his own phone says');
+  console.log(`ok  two in a group: Jaap rides ${said.toFixed(1)} m from the middle on both screens`);
+  assert.deepEqual([...a.errors, ...s.errors], []);
 } finally {
   await b.close();
   stop();

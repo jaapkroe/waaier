@@ -12,7 +12,7 @@ import { rainOf } from '../engine/sky.js';
 import { ambience, birds, heard, loudest, stepCue } from '../engine/sounds.js';
 import { at, length, loose, zone } from '../engine/workout.js';
 import { cue, duck, ride, say, surround } from '../sound.js';
-import { me, store } from '../store.js';
+import { me } from '../store.js';
 import { T, ZONES, fill, fmt, h, icon } from '../ui.js';
 import { confetti } from '../view/confetti.js';
 
@@ -82,7 +82,7 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
   const flag = sign();
   s.marks = marks(s.route, land);
   ride(true);
-  const book = id => (store.get('records') || {})[`${s.road}:${id}`]?.secs;
+  const book = id => s.book[`${s.road}:${id}`]?.secs;
 
   // ---------- the lines ----------
 
