@@ -286,7 +286,7 @@ export function shapeSides(W) {
       let b = a, most = 0;
       for (; b < N && Math.sign(list[b]?.h || 0) === up; b++) most = Math.max(most, Math.abs(list[b]?.h || 0));
       for (; a < b; a++) {
-        const o = list[a], r = Math.min(0.999, (noise(road[a].d + begins, (o?.s || 0) * 77 + 13, 90) - 0.5) * 1.5 + 0.5), cut = cutOf(a);
+        const o = list[a], r = Math.min(0.999, Math.max(0, (noise(road[a].d + begins, (o?.s || 0) * 77 + 13, 90) - 0.5) * 1.5 + 0.5)), cut = cutOf(a);
         if (!up) continue;
         const wall = up < 0 ? (road[a].has.rail.of === 'wall' ? 0.6 : 0.25) : cut.wall, steep = (up < 0 && (o.leg || o.water) && (o.to - 1.2) / -o.h < 0.7) || roomOf(o) < 3.2;
         // One builds no wall over the road higher than need be: what stands higher there is as the slope is, unless the stretch says so.

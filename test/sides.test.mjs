@@ -1346,6 +1346,13 @@ test('a belt with few trees has few bushes along the road too', () => {
   assert.ok(low > 300 && moor < low * 0.05, `${low} down by the sea, ${moor} on the moor`);
 });
 
+// Along the Bealach is rock and no wall of masonry: where a region's share of walls is none (looks.js's cut), none stands over its roads, of whatever class.
+test('a region that builds no walls over its roads has none', () => {
+  const of = new Set(['trunk', 'primary', 'secondary', 'tertiary', 'unclassified'].flatMap(k => world({ z: x => x * 0.45, k, land: 15, style: 'highland', country: 'GB' })
+    .W.beside.flatMap(sides => sides.filter(o => o?.h > 0).map(o => o.of))));
+  assert.deepEqual([...of].sort(), ['earth', 'rock']);
+});
+
 // A square, over a hundred metres from the last houses of such a heart is paved, not a lawn; as far from a suburb it is grass. And the wood along a
 // road through London is a park, with a pavement beside the road; in the Netherlands a wood.
 test('a square beside the heart of a town is paved, and the woods of a great city are parks', () => {
