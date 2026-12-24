@@ -5,12 +5,14 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
+import { Bunch } from '../web/js/engine/bunch.js';
 import { Explorer, graphOf } from '../web/js/engine/explore.js';
 import { at, outlook, place, startOf, unpack } from '../web/js/engine/route.js';
 import { crop, decode, raise } from '../web/js/engine/scenery.js';
-import { placer } from '../web/js/engine/seen.js';
+import { pathAt, placer } from '../web/js/engine/seen.js';
 import { Grid } from '../web/js/engine/world/grids.js';
 import { TREES } from '../web/js/engine/world/kinds.js';
+import { Guide } from '../web/js/view/guide3d.js';
 
 // A world of 8 by 8 km round (0, 0), level but for `hill`(x, y), with these roads, each [class, surface, points, ...].
 const SIDE = 800;
@@ -216,6 +218,32 @@ test('a straight road ridden to its end and back is drawn to its end and back', 
   const x = new Explorer(graphOf(worldOf([['residential', 'paved', [[0, -3000], [0, 700]]]])), where(0, 0, 0)), w = x.window(150), there = placer(w.route, 52, 6);
   for (let d = 0; d <= w.to; d += 50) near([there(d).x, there(d).y], xy(w.route, d), 6);
   near([there(850).x, there(850).y], [0, 700], 6);
+});
+
+// view/guide3d.js, with a GL that only keeps what it is given: a road 7 m wide, kept on the right or on the left.
+test('the way lit lies where I ride, past a junction and round at the end, and the barrier there is not painted anew each time', () => {
+  for (const keep of [1, -1]) {
+    let band;
+    const gl = new Proxy({}, { get: (_, k) => (k === 'bufferData' ? (_a, b) => { band = b; } : /^[A-Z]/.test(k) ? 0 : () => ({})) });
+    const x = new Explorer(graphOf(worldOf([['tertiary', 'paved', [[0, -3000], [0, 100], [0, 700]]], ['residential', 'paved', [[0, 100], [3000, 100]]]])), where(0, 0, 0));
+    const { route } = x.window(150), there = placer(route, 52, 6), path = { lane: keep * 1.1, leeway: new Float32Array(9999).fill(2) }, me = new Bunch({ keep }).of('me', 0).side;
+    there.keep = keep;
+    const guide = new Guide(gl, () => null, '#1e6b62'), course = { place: there, path, route, from: 0 }, end = x.end(600);
+    for (const [d, from, to] of [[240, 240, 290], [end - 60, end - 60, end], [end + 5, end + 5, end + 40]]) {
+      guide.at(x, d, () => course);
+      for (let m = from; m < to; m += 7) {
+        const p = there.ride(m, pathAt(path, route, m, me)), rows = Array.from({ length: band.length / 6 }, (_, i) => band.subarray(i * 6, i * 6 + 6)).filter(q => Math.abs(q[4] - m) <= 0.51);
+        const mid = k => rows.reduce((a, q) => a + q[k], 0) / rows.length;
+        assert.ok(rows.length && Math.hypot(mid(0) - p.x, mid(1) - p.y) < 0.4, `${m} m along it lies at ${mid(0)}, ${mid(1)}, I at ${p.x}, ${p.y}`);
+      }
+    }
+    const [sign] = guide.signs;
+    sign.map = 'its picture';
+    guide.at(x, end + 20, () => course);
+    assert.equal(guide.signs[0]?.map, 'its picture');
+    guide.at(x, end + 40, () => course);
+    assert.equal(guide.signs.length, 0, 'gone once one is round');
+  }
 });
 
 // A real world: its roads, from the start of its route on.

@@ -1,6 +1,7 @@
 // What shows who explores (engine/explore.js) the way in the 3D world (world3d.js): the way one will ride, lit on the road round a
 // junction, and the barrier across the road where it ends and one turns round. Neither is part of the world that is built: they go
 // by the road as it is chosen now.
+import { MINE } from '../engine/bunch.js';
 import { acrossAt, pathAt } from '../engine/seen.js';
 import { hex } from '../engine/world/maths.js';
 import { GUIDE_FS, GUIDE_VS } from './shaders/guide.js';
@@ -46,23 +47,26 @@ export class Guide {
 
   // The band of a to b from lo to hi, a quad to a metre, along the line one rides: also round, where one turns.
   #band(out, { place, path, route, from }, [a, b], lo, hi) {
-    const n = Math.ceil(hi - lo), [sx, sy, sz] = place.slip;
+    const n = Math.ceil(hi - lo), mine = place.keep * MINE, [sx, sy, sz] = place.slip;
     const row = i => {
-      const m = lo + ((hi - lo) * i) / n, p = place.ride(m - from, pathAt(path, route, m - from, 0)), cos = Math.cos(p.dir) * WIDE, sin = Math.sin(p.dir) * WIDE;
+      const m = lo + ((hi - lo) * i) / n, p = place.ride(m - from, pathAt(path, route, m - from, mine)), cos = Math.cos(p.dir) * WIDE, sin = Math.sin(p.dir) * WIDE;
       const shows = Math.min(1, (m - a) / FADE[0], (b - m) / FADE[1]);
       return [-1, 1].map(e => [p.x - sx + e * cos, p.y - sy - e * sin, p.z - sz + 0.01, e, m, shows]);
     };
     for (let i = 0, p = row(0); i < n; i++) { const q = row(i + 1); out.push(...p[0], ...p[1], ...q[1], ...p[0], ...q[1], ...q[0]); p = q; }
   }
 
-  // A sign as the world's (signs3d.js), as wide as the road.
+  // A sign as the world's (signs3d.js), as wide as the road; its picture stays as long as it is as wide.
   #barrier(end, course) {
-    const was = this.signs.pop();
-    if (was?.map) this.gl.deleteTexture(was.map);
-    if (!course) return;
-    const { place, path, route, from } = course, back = 3, d = end - from, p = place(d - back), q = place(d), [sx, sy, sz] = place.slip;
-    const { lo, hi } = acrossAt(path, route, d - back), w = hi - lo + 2.6; // from side to side of the road, and a little over
-    this.signs.push({ kind: 'end', x: q.x - sx + Math.sin(p.dir) * 0.6, y: q.y - sy + Math.cos(p.dir) * 0.6, z: q.z - sz, dir: p.dir, size: [w, 2.1, 0], left: place.keep < 0 });
+    const [was] = this.signs;
+    this.signs = [];
+    if (course) {
+      const { place, path, route, from } = course, back = 3, d = end - from, p = place(d - back), q = place(d), [sx, sy, sz] = place.slip;
+      const { lo, hi } = acrossAt(path, route, d - back), w = hi - lo + 2.6; // from side to side of the road, and a little over
+      const at = { kind: 'end', x: q.x - sx + Math.sin(p.dir) * 0.6, y: q.y - sy + Math.cos(p.dir) * 0.6, z: q.z - sz, dir: p.dir, size: [w, 2.1, 0], left: place.keep < 0 };
+      this.signs.push(was?.size[0] === w ? Object.assign(was, at) : at);
+    }
+    if (was?.map && this.signs[0] !== was) this.gl.deleteTexture(was.map);
   }
 
   // Draws the way, blending on; f: the frame (passes.js).
