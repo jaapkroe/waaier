@@ -1385,7 +1385,8 @@ test('bare land is of rock, or of what a region has there: sand, and by the sea 
 // route's start or end are measured to no road and left out.
 test('plants grow beside the road, as its land and the season have them', need('ronde'), () => {
   const w = flanders(), sky = season => ({ season, time: 'day', weather: 'clear', lat: 50.8 });
-  const s = S.build(w.world, w.route, { sky: sky('summer') }), place = S.placer(w.route, s.lat0, s.lon0), nearest = S.nearestD(w.route, s.lat0, s.lon0);
+  const W = S.raise(w.world, w.route, { sky: sky('summer') }), s = packWorld(W), place = S.placer(w.route, s.lat0, s.lon0), nearest = S.nearestD(w.route, s.lat0, s.lon0);
+  const byStream = (x, y) => W.streams.some(({ w: wide, at }) => at.some(p => Math.hypot(p.x - x, p.y - y) < wide / 2 + 3));
   for (const kind of S.PLANTS.filter(k => !['reed', 'heather'].includes(k))) assert.ok(s.trees[kind].length / 8 > 100, `${s.trees[kind].length / 8} of ${kind}`);
   assert.ok(s.trees.sward.length / 8 > w.route.total * 2, 'the long grass goes on along it');
   assert.equal(s.stats.plants, S.PLANTS.reduce((n, k) => n + s.trees[k].length / 8, 0));
@@ -1395,8 +1396,8 @@ test('plants grow beside the road, as its land and the season have them', need('
       const d = nearest(t[i], t[i + 1]);
       if (d <= 0 || d >= w.route.total) continue;
       const p = place(d), gap = Math.hypot(p.x - t[i], p.y - t[i + 1]);
-      // Reeds stand by the water, however far off.
-      assert.ok(gap > (kind === 'sward' ? 1.8 : 2.1) && (kind === 'reed' || gap < (kind === 'heather' ? 15 : 12)), `a ${kind} ${gap.toFixed(1)} m from the middle of the road`);
+      // What grows along a stream, reeds and in a wood ferns, stands by the water, however far off.
+      assert.ok(gap > (kind === 'sward' ? 1.8 : 2.1) && (kind === 'reed' || byStream(t[i], t[i + 1]) || gap < (kind === 'heather' ? 15 : 12)), `a ${kind} ${gap.toFixed(1)} m from the middle of the road`);
       assert.ok(t[i + 3] > 0.08 && t[i + 3] < 2.3, `a ${kind} ${t[i + 3].toFixed(2)} m high`);
     }
   }
@@ -1659,8 +1660,8 @@ test('a world in the season of the ride: bare trees, snow up high; its weather i
   };
   const summer = S.build(w.world, w.route, { detail: 0, sky: { season: 'summer', time: 'day', weather: 'clear', lat: 47.8 } });
   const winter = S.build(w.world, w.route, { detail: 0, sky: { season: 'winter', time: 'day', weather: 'rain', lat: 47.8 } });
-  assert.deepEqual(summer.bare, []);
-  assert.ok(winter.bare.includes('broad') && !winter.bare.includes('fir'));
+  assert.deepEqual(summer.uses.bare, []);
+  assert.ok(winter.uses.bare.includes('broad') && !winter.uses.bare.includes('fir'));
   const top = z => z > 1120, low = z => z < 700;
   const [cold, warm] = [mean(winter, 'near', top), mean(summer, 'near', top)];
   assert.ok(Math.min(...cold) > 200 && Math.min(...warm) < 200, `snow on the top in winter: ${cold.map(Math.round)}, not in summer: ${warm.map(Math.round)}`);
