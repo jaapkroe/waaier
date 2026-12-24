@@ -130,11 +130,12 @@ export class Lee {
   // Where the picture has it go across, as y; null without a side wind.
   place(id) { const s = this.all.get(id); return s?.turn > 0 ? s.to : null; }
 
-  // In a side wind: 'echelon' for who is in a lee, 'gutter' for who comes close
-  // behind one in such a lee and finds no room left in that one's; else ''.
+  // In a side wind so strong that one sits beside a wheel rather than behind it (TURN):
+  // 'echelon' for who is in a lee, 'gutter' for who comes close behind one in such a lee
+  // and finds no room left in that one's; else ''.
   among(id) {
     const s = this.all.get(id), p = this.all.get(this.before(id)[0]);
-    if (!(s?.turn > 0)) return '';
+    if (s?.turn !== 1) return '';
     return s.S > FELT ? 'echelon' : p?.S > FELT && p.d - s.d < BIKE_LEN + ZONE && full(s, p, aback(s)) ? 'gutter' : '';
   }
 

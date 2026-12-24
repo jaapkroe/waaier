@@ -48,6 +48,8 @@ test('who is said to be in the echelon, and who in the gutter: only in a side wi
   assert.ok(first > 4 && full.slice(1, first).every(x => x === 'echelon'), full.join());
   assert.equal(fit(2 * W + 0.8), first, 'as many as fit, and then the gutter');
   assert.deepEqual(at(settle(all, { head: 8, side: 0 }, 5)), all.map(() => ''), 'none straight against the wind');
+  const wheels = file(4, BIKE_LEN + 0.4, v), soft = settle(wheels, { head: 0, side: speedOf(3) }, 5);
+  assert.ok(wheels.slice(1).every(r => soft.of(r.id).S > 0.25 && soft.among(r.id) === ''), 'nor in force 3 from the side, where one sits behind a wheel yet');
   const alone = settle([all[0], { ...all[1], d: 80 }], { head: 0, side }, 5);
   assert.deepEqual([0, 1].map(id => alone.among(id)), ['', ''], 'nor 20 m behind');
   const close = settle([all[0], { ...all[1], d: 94 }], { head: 0, side }, 5);
