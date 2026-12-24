@@ -31,7 +31,7 @@ export class Turns {
     this.s = session;
     this.turned = turned;
     const make = (to, name) => {
-      const small = h('small', {}), el = btn('', () => this.take(to), { cls: `turn ${to}`, 'aria-pressed': 'false' });
+      const small = h('small', {}), el = btn('', () => this.take(to), { cls: to === 'on' ? 'ahead' : to, 'aria-pressed': 'false' });
       el.append(icon('up'), h('span', {}, name, small));
       return { to, name, el, small };
     };

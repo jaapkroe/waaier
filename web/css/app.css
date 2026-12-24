@@ -887,10 +887,15 @@ button.metric { min-height: 44px; }
 .turns .btn > .icon { flex: none; width: 28px; height: 28px; }
 .turns .btn > span:last-child { display: flex; flex-direction: column; text-align: left; font-weight: 800; }
 .turns small { font-size: 14px; font-weight: 600; min-height: 17px; color: inherit; }
-.turns .on small { display: none; }
+.turns .ahead small { display: none; }
 .turns .left .icon { transform: rotate(-90deg); }
 .turns .right .icon { transform: rotate(90deg); }
 .turns .btn[aria-pressed="true"] { background: var(--go); color: #fff; box-shadow: none; }
+@media (max-width: 380px) {
+  .turns { gap: 6px; padding-inline: 8px; }
+  .turns .btn { font-size: 15px; gap: 4px; padding-inline: 4px; }
+  .turns .btn > .icon { width: 20px; height: 20px; }
+}
 /* ERG, on or off: its state under its name. */
 .erg-btn span { display: flex; flex-direction: column; align-items: center; font-weight: 800; line-height: 1.1; }
 .erg-btn small { font-size: 13px; font-weight: 600; line-height: 1.1; }

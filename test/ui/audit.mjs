@@ -188,6 +188,16 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   });
   await tap('Stop', { exact: true }); await tap(/Stop en bewaar/); await page.locator('.places').first().waitFor(); await page.locator('.badges').waitFor(); await see('summary-race');
   await tap('Terug'); await tap(/Mijn ritten/); await page.locator('.badges').waitFor(); await see('rides-race'); await tap('Terug');
+  // Exploring, over two roads that cross, made here: the ride of who has no 3D world.
+  await page.evaluate(async () => {
+    const { app } = await import('/js/main.js'), { Explorer, graphOf } = await import('/js/engine/explore.js');
+    const near = { x0: -4000, y1: 4000, w: 800, h: 800, cell: 10, at: () => 10 }, roads = [['tertiary', 'paved', [[0, -3900], [0, 700], [0, 3900]]], ['residential', 'paved', [[-3900, 700], [0, 700], [3900, 700]]]];
+    const x = new Explorer(graphOf({ lat0: 52, lon0: 6, near, roads }), { lat: 52, lon: 6, dir: 0, name: 'Nijmegen en de Zevenheuvelen' });
+    app.start(true, { mode: 'explore', route: 'crossing' }, x.route, x);
+  });
+  await off(page); await page.waitForFunction(() => /\d+ m$/.test(document.querySelector('.turns .left')?.textContent)); await tap(/^Links over/); await page.waitForFunction(() => /linksaf/.test(document.querySelector('.shelter').textContent)); await see('solo-explore');
+  await big(true); await see('solo-explore-big'); await big(false);
+  await page.evaluate(async () => (await import('/js/main.js')).app.finish({ drop: true }));
   // The numbers of a workout, a word explained, and the rides before: by
   // week, fitness and form explained, the FTP over time, the records.
   const vo2 = await pastRides(page);
