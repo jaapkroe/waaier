@@ -208,6 +208,7 @@ a.btn { text-decoration: none; }
 .list-row > .pick { min-width: 0; }
 .list-row > .pick:has(> .graph) > .grow { min-width: min-content; }
 .list-row > .pick > .graph { flex-shrink: 1; min-width: 0; }
+@media (max-width: 360px) { .pick > .graph.small { width: 56px; } } /* the words of a route need the room more */
 .list-row .own { overflow-wrap: anywhere; }
 .list-row.board { flex-direction: row; border: 0; padding: 4px 4px 4px 16px; }
 .pick:has(> .about) { flex-wrap: wrap; row-gap: 2px; }
