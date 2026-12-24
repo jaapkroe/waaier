@@ -51,7 +51,7 @@ self.onmessage = async ({ data: { url, packed, cut, route, detail, sky, span, be
     const t1 = performance.now();
     let world = decode(raw);
     // A route of the same name elsewhere is not this one.
-    const kx = 111195.08 * Math.cos((world.lat0 * Math.PI) / 180), i = Math.min(route.n - 1, Math.round((span?.[0] || 0) / route.step));
+    const kx = 111195.08 * Math.cos((world.lat0 * Math.PI) / 180), i = Math.min(route.n - 1, Math.round(Math.max(0, span?.[0] || 0) / route.step));
     const x = (route.lon[i] - world.lon0) * kx, y = (route.lat[i] - world.lat0) * 111195.08;
     if (!world.near.inside(x, y)) throw new Error('the route is not in this world');
     if (cut) world = crop(world, route, span);

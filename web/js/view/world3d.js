@@ -46,7 +46,7 @@ import { aslant, names, rain } from './world.js';
 // stretches of it; of one the server still bakes, those not baked yet have no
 // url.
 const piecesOf = (id, route) => stretched(id.startsWith('gpx:') ? pieces(id.slice(4), route)
-  : [{ from: 0, to: Infinity, url: new URL(`../../worlds/${id}.bin`, import.meta.url).href }], route.total);
+  : [{ from: 0, to: Infinity, url: new URL(`../../worlds/${id}.bin`, import.meta.url).href }], route.total, route.loop);
 
 // CSS px a metre: a rider drawn larger than this (some 60 px tall) is drawn
 // fine (rider3d.js), except at the low detail and while frames are slow.
@@ -250,8 +250,8 @@ export class World3D {
       Object.assign(this, { path: { lane: m.lane, leeway: m.leeway, falls: m.falls }, land: m.land, by: m.by });
     } else for (const of of ['leeway', 'falls']) {
       // How the road lies in this piece, which the first knew only by its place.
-      const per = m[of].length / m.leeway.length, at = d => Math.ceil(d / ROAD_STEP) * per, { from, to } = this.pieces[k];
-      this.path[of].set(m[of].subarray(at(from), at(Math.min(to, this.route.total) + ROAD_STEP)), at(from));
+      const per = m[of].length / m.leeway.length, at = d => Math.ceil(d / ROAD_STEP) * per, { from, to } = this.pieces[k], { total } = this.route;
+      for (const [a, b] of from < 0 ? [[total + from, total], [0, to]] : [[from, Math.min(to, total)]]) this.path[of].set(m[of].subarray(at(a), at(b + ROAD_STEP)), at(a));
     }
     this.parts.set(k, part);
     this.forest.add(k, part);

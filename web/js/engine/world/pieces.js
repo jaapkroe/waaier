@@ -71,8 +71,8 @@ export function nearestD(route, lat0, lon0, spans = null, first = firstTime(rout
     return i < 0 ? -1 : i * route.step;
   };
 }
-// Whether d m along the route lies in a stretch of it, [from, to].
-const inSpan = (route, d, [a, b]) => d >= a && (d < b || b >= route.total);
+// Whether d m along the route lies in a stretch of it, [from, to]: of a lap one may begin before its line (from below 0).
+const inSpan = (route, d, [a, b]) => (d >= a && (d < b || b >= route.total)) || (a < 0 && d >= route.total + a);
 
 // What of a world a piece of it draws (scenery.js's build has what span, beside
 // and held are): mine(x, y): whether what lies there is its; ours(d): whether
@@ -83,9 +83,9 @@ const inSpan = (route, d, [a, b]) => d >= a && (d < b || b >= route.total);
 export function shareOf(world, route, span, beside, held) {
   if (!span) return { piece: false, mine: () => true, ours: () => true };
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180), first = firstTime(route), within = (d, s) => inSpan(route, d, s);
-  const point = d => Math.min(route.n - 1, Math.max(0, Math.round(d / route.step)));
+  const point = d => Math.min(route.n - 1, Math.round((d < 0 ? d + route.total : d) / route.step));
   const at = d => { const i = point(d); return [(route.lon[i] - world.lon0) * kx, (route.lat[i] - world.lat0) * M]; };
-  const rest = ([a, b]) => [...(a > 0 ? [[0, a]] : []), ...(b < route.total ? [[b, route.total]] : [])];
+  const rest = ([a, b]) => [...(a > 0 ? [[0, a]] : []), ...(b < route.total ? [[b, route.total + Math.min(0, a)]] : [])];
   const nearest = (own, others = rest(own)) => nearestD(route, world.lat0, world.lon0, [own, ...others], first);
   const near = nearest(span, beside), others = beside || rest(span), mine = (x, y) => within(near(x, y), span);
   const has = held.map(([own, more]) => {
@@ -147,8 +147,8 @@ export class Held {
     return pieces.length < 2 ? {} : { span: span(k), beside: beside[k].map(span), held: this.with[k].map(j => [span(j), beside[j].map(span)]) };
   }
 
-  // The number of the piece of m along the route.
-  #of(m) { const f = this.pieces.findIndex(p => m < p.to); return f < 0 ? this.pieces.length - 1 : f; }
+  // The number of the piece of m along the route: past the last the first, where that begins before the line.
+  #of(m) { const { pieces } = this, f = pieces.findIndex(p => m < p.to); return f >= 0 ? f : pieces[0].from < 0 ? 0 : pieces.length - 1; }
 
   at(d) {
     const { pieces, route, first } = this, N = pieces.length, way = place(route, d).back ? -1 : 1, wrap = k => (route.loop ? (k + N) % N : k);
@@ -182,9 +182,10 @@ export class Held {
 
 // A route of more than LONG m whose world is one file is built in stretches of
 // some STRETCH m, each from that file (crop.js): of [{from, to, url}], those
-// as long cut up.
+// as long cut up. Those of a lap begin AHEAD m before its line, so that who
+// waits there for the start waits for one of them.
 const LONG = 10000, STRETCH = 5000;
-export const stretched = (pieces, total) => pieces.flatMap(p => {
-  const { from } = p, long = Math.min(p.to, total) - from, n = long > LONG ? Math.round(long / STRETCH) : 1;
+export const stretched = (pieces, total, loop = false) => pieces.flatMap(p => {
+  const from = loop && pieces.length === 1 ? -AHEAD : p.from, long = Math.min(p.to, total) - p.from, n = long > LONG ? Math.round(long / STRETCH) : 1;
   return n === 1 ? [p] : Array.from({ length: n }, (_, k) => ({ ...p, from: from + (k * long) / n, to: from + ((k + 1) * long) / n, cut: true }));
 });

@@ -55,12 +55,33 @@ test('round the rider all is drawn, and once', () => {
   }
 });
 
+// A lap of 12.6 km: one stretch has all from behind who waits for the start to well past the line, so the start waits for no second; each
+// place by the line, and by the seam 1 km before it, is drawn once, and so is our road all round.
+test('at the line of a lap one stretch is enough', () => {
+  const route = road(Array.from({ length: 1257 }, (_, i) => [2000 * Math.sin((i * Math.PI) / 628), 2000 * Math.cos((i * Math.PI) / 628)])), world = { lat0: LAT, lon0: LON, near: { inside: () => true } };
+  const held = new S.Held(S.stretched([{ from: 0, to: Infinity }], route.total, route.loop), route);
+  assert.equal(route.loop && held.pieces.length, 3);
+  for (let d = -120; d <= 500; d += 20) { const { at, own } = held.at(d); assert.deepEqual([at, own], [0, 0], `${d} m`); }
+  assert.deepEqual([held.at(-1100).own, held.at(route.total - 900).own, held.at(route.total + 900).own], [2, 0, 0]);
+  const draws = held.pieces.map((_, k) => { const { span, beside, held: its } = held.share(k); return S.shareOf(world, route, span, beside, its); });
+  for (const d of [0, route.total - 1000, route.total - 20]) {
+    const [x, y] = xy(route, Math.round(d / route.step)), { want } = held.at(d);
+    for (let a = -400; a <= 400; a += 40) for (let b = -400; b <= 400; b += 40) assert.equal(want.filter(k => draws[k].mine(x + a, y + b)).length, 1, `${d} m, ${a}, ${b}`);
+  }
+  for (let d = 0; d <= route.total; d += route.step) assert.equal(draws.filter(s => s.ours(d)).length, 1, `our road at ${Math.round(d)} m`);
+  // The world cut for it has the land behind the line too.
+  const grid = (cell, w) => new S.Grid({ x0: -4000, y1: 4000, cell, w, h: w }, new Uint8Array(w * w)), g = S.crop({ ...world, near: grid(10, 800), cls: grid(5, 1600) }, route, [-1000, 3000]).near;
+  assert.ok(g.inside(...xy(route, route.n - 1 - Math.round(1000 / route.step))) && g.x0 <= -2000, `from ${g.x0} m`);
+});
+
 test('a long world of one file is built in stretches of some 5 km, a short one and one baked in pieces as they are', () => {
   const one = [{ from: 0, to: Infinity, url: 'a' }];
   assert.deepEqual(S.stretched(one, 9900), one);
   const cut = S.stretched(one, 42000);
   assert.equal(cut.length, 8);
   assert.ok(cut.every((p, k) => p.url === 'a' && p.cut && Math.abs(p.to - p.from - 5250) < 1e-6 && (!k || p.from === cut[k - 1].to)) && cut[0].from === 0);
+  // Those of a lap begin before its line.
+  assert.deepEqual(S.stretched(one, 12000, true).map(p => [p.from, p.to]), [[-1000, 5000], [5000, 11000]]);
   const baked = [{ from: 0, to: 5000, url: 'a' }, { from: 5000, to: Infinity, url: null }];
   assert.deepEqual(S.stretched(baked, 10200), baked);
 });

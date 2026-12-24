@@ -89,15 +89,17 @@ so 100 km costs no more memory than 15. They come from one file or from many:
   route is longer than 10 (`stretched` in `engine/world/pieces.js`). Before each
   build `crop.js` cuts the world to the stretch and 1500 m round it, so a build
   costs what the stretch does. Our own road is looked at all along the route, but
-  shaped and drawn only there.
+  shaped and drawn only there. On a lap the first stretch begins 1 km before the
+  line, so whoever waits there for the start needs only that one.
 - **Many files**, when the server baked a route of one's own in pieces: each is
   built whole.
 
 `Held` says which are there: the one you are in, the next, the one behind, and
 on a road that winds back past itself, as through a town, the ones beside you;
 five at most. They are built one after the other, each by a worker that then
-ends, so what it held is free again. Where the piece under you is not there yet,
-the drawn road shows, with a bar.
+ends, so what it held is free again. Where the piece under you is not built yet,
+as after a jump, the picture is dark, with a bar; where the server still bakes
+it, the drawn road shows.
 
 The pieces overlap, and each draws only what lies nearer its own stretch of road
 than those of the pieces that can be there with it (`shareOf`). So nothing is
