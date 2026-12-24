@@ -25,6 +25,7 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //   surface what our road is of, where the map does not know it or is wrong: one of SURFACES (world/classes.js), or '': asphalt
 //   red   a red lane for cyclists down each side, a broken white line along it
 //   banks how high the land stands over a sunken road, left and right, m: earth, or what it was cut into (cut)
+//   dike  how high a dike along it stands over it, left and right, m: with a slope of grass on each side
 //   cut   of what the slopes it was cut into are, where its region (looks.js) has another
 //   open  no trees beside it, though the map has a wood there: -1 left, 1 right, 0 on both sides
 //   bare  what the bare land round the route is of, where its region (looks.js) has another; of all the land of who rides there
@@ -189,9 +190,16 @@ export const STRETCHES = {
       [-22.22567, 166.84556], [-22.22585, 166.84589], [-22.22592, 166.84811]] },
   ],
   oosterschelde: [
+    { from: [51.59423, 3.7507], to: [51.60145, 3.798], has: { dike: [6, 0] }, via: [
+      [51.59613, 3.74939], [51.59641, 3.74962], [51.59654, 3.75944], [51.59678, 3.76112], [51.59693, 3.77153], [51.59686, 3.77354], [51.59664, 3.77522],
+      [51.59711, 3.77658], [51.59823, 3.77748], [51.59839, 3.7778], [51.59933, 3.7834], [51.59938, 3.78716], [51.59981, 3.79129], [51.60061, 3.79542],
+      [51.60083, 3.79547]] },
+    { from: [51.60155, 3.8431], to: [51.59377, 3.86584], has: { dike: [7, 0] }, via: [
+      [51.60143, 3.85034], [51.59979, 3.86114], [51.59907, 3.86297], [51.59699, 3.86615], [51.59553, 3.86804]] },
+    { from: [51.68441, 3.83536], to: [51.68875, 3.82614], has: { dike: [6, 0] }, via: [[51.68692, 3.82622]] },
     { from: [51.66264, 3.72255], to: [51.64766, 3.71846], has: { mid: null, edge: every(3, 12, { in: 1.5 }) }, via: [
       [51.65589, 3.72298], [51.65428, 3.72282], [51.65219, 3.72193]] },
-    { from: [51.61423, 3.684], to: [51.60177, 3.6823], has: { mid: null, edge: every(3, 12, { in: 1.5 }) } },
+    { from: [51.61654, 3.68373], to: [51.60177, 3.6823], has: { mid: null, edge: every(3, 12, { in: 1.5 }) }, via: [[51.61531, 3.68412], [51.61423, 3.684]] },
     { from: [51.69202, 3.78761], to: [51.67865, 3.7632], has: { open: 0 }, via: [
       [51.68914, 3.78596], [51.68782, 3.78554], [51.6871, 3.78471], [51.68476, 3.77851], [51.68059, 3.76925]] },
   ],
@@ -254,7 +262,7 @@ function turned(what) {
   const out = { ...what }, flip = k => { if (what[k]?.side) out[k] = { ...what[k], side: -what[k].side }; };
   ['edge', 'rail', 'roof'].forEach(flip);
   if (what.open) out.open = -what.open;
-  if (what.banks) out.banks = [...what.banks].reverse();
+  for (const k of ['banks', 'dike']) if (what[k]) out[k] = [...what[k]].reverse();
   return out;
 }
 

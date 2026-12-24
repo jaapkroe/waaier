@@ -29,7 +29,7 @@ function on(route, ...list) {
 }
 
 test('a stretch lies along its line, whatever comes before it; ridden the other way its left is its right', () => {
-  const has = { banks: [4, 0], open: 1, rail: { of: 'wall', side: -1 } }, back = { banks: [0, 4], open: -1, rail: { of: 'wall', side: 1 } };
+  const has = { banks: [4, 0], dike: [0, 6], open: 1, rail: { of: 'wall', side: -1 } }, back = { banks: [0, 4], dike: [6, 0], open: -1, rail: { of: 'wall', side: 1 } };
   const bend = { from: place(0, 200), via: [place(0, 500)], to: place(300, 500), has };
   assert.deepEqual(on(through([0, 0], [0, 500], [600, 500]), bend), [[200, 800, has]]);
   assert.deepEqual(on(through([-1000, 0], [0, 0], [0, 500], [600, 500]), bend), [[1200, 1800, has]], 'a longer run-in');
@@ -58,7 +58,7 @@ test('round a place all our road has it, the later over the earlier', () => {
 test('each stretch has a place that a route of ours rides, and what the build reads', () => {
   const colour = v => /^#[0-9a-f]{6}$/.test(v), line = v => v === null || ((!v.c || colour(v.c)) && (!v.dash || (v.dash[0] > 0 && v.dash[1] > v.dash[0])));
   const valid = { mid: line, edge: line, red: v => v === true, path: colour, kerb: v => v === false, open: v => [-1, 0, 1].includes(v), bare: v => v in CLASS,
-    banks: v => v.length === 2 && v.every(h => h >= 0 && h < 8), cut: v => v.wall >= 0 && v.rock >= 0 && v.wall + v.rock <= 1,
+    banks: v => v.length === 2 && v.every(h => h >= 0 && h < 8), dike: v => v.length === 2 && v.every(h => h >= 0 && h < 9), cut: v => v.wall >= 0 && v.rock >= 0 && v.wall + v.rock <= 1,
     roof: v => ['gallery', 'rock'].includes(v.of) && [-1, 1].includes(v.side),
     rail: v => !Object.keys(v).length || ['beam', 'double', 'tubes', 'bars', 'logs', 'wall', 'stones'].includes(v.of) && (['wall', 'stones'].includes(v.of) || colour(v.c)),
     surface: v => v === '' || SURFACES.includes(v), posts: v => colour(v.c) && (!v.band || colour(v.band)) && v.high > 0.5 && v.every > 2 };
@@ -68,7 +68,7 @@ test('each stretch has a place that a route of ours rides, and what the build re
     assert.ok(at ? r > 0 && !from && !to && !via : from && to && !r, `${name}: its place`);
     assert.deepEqual(more, {}, name);
     // Of a place all round no left or right.
-    if (at) assert.ok(![has.rail, has.edge, has.roof].some(v => v?.side) && !has.open && (!has.banks || has.banks[0] === has.banks[1]), `${name}: a side, of no way`);
+    if (at) assert.ok(![has.rail, has.edge, has.roof].some(v => v?.side) && !has.open && [has.banks, has.dike].every(v => !v || v[0] === v[1]), `${name}: a side, of no way`);
     for (const [k, w] of Object.entries(has)) assert.ok(valid[k]?.(w), `${name}: ${k}`);
   }
   const all = Object.entries(STRETCHES), ridden = new Set();

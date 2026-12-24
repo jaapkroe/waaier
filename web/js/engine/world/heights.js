@@ -348,16 +348,17 @@ export function shapeLand(W) {
 }
 
 // The land over a sunken road, which no map has (stretches.js's banks): from BRINK m from its edge up as steep as earth
-// lies, level to 30 m, and down to its own at 70 m; it comes and goes over some 40 m along, and another road goes through it,
-// also a path, where that comes to ours or leads from one that does to another: any other goes over it. No mound of it is left between two
-// that come out within MOUND m of each other.
-const BRINK = 0.8, MOUND = 30;
+// lies, level to 30 m, and down to its own at 70 m; or a dike along it (dike), of a slope of grass on each side of its crest.
+// It comes and goes over some 40 m along, and another road goes through it, also a path, where that comes to ours or leads from
+// one that does to another: any other goes over it. No mound of it is left between two that come out within MOUND m of each other.
+const BRINK = 0.8, MOUND = 30, DIKE = { foot: 2.5, slope: 3, crest: 9 }; // m from the road, m a m up, m wide
 function planBanks(W) {
-  const { world, road, near, nearRoad } = W, N = road.length, through = [];
+  const { world, road, near, cls, wet, nearRoad } = W, N = road.length, through = [];
   W.bankAt = null;
-  if (!road.some(p => p.has.banks)) return;
+  const its = p => p.has.dike || p.has.banks;
+  if (!road.some(its)) return;
   for (const [n, p] of road.entries()) {
-    p.bank = [0, 1].map(e => { let t = 0; for (let k = -8; k <= 8; k++) t += road[Math.min(N - 1, Math.max(0, n + k))].has.banks?.[e] || 0; return t / 17; });
+    p.bank = [0, 1].map(e => { let t = 0; for (let k = -8; k <= 8; k++) t += its(road[Math.min(N - 1, Math.max(0, n + k))])?.[e] || 0; return t / 17; });
   }
   const high = (x, y) => { const p = road[nearRoad(x, y, 70).n]; return !!p && p.bank[0] + p.bank[1] > 0; };
   const meets = ([x, y]) => { const { n, d } = nearRoad(x, y, 10); return n >= 0 && d < road[n].q.w / 2 + 1; };
@@ -388,8 +389,10 @@ function planBanks(W) {
   }));
   W.bankAt = (x, y) => {
     const hit = nearRoad(x, y, 70), p = road[hit.n], h = p ? p.bank[(x - p.x) * p.ca - (y - p.y) * p.sa > 0 ? 1 : 0] : 0;
-    if (!h) return 0;
-    let up = Math.min(h, Math.max(0, hit.d - p.q.w / 2 - BRINK) / 1.15) * smooth(70, 30, hit.d);
+    if (!h || (p.has.dike && wet(cls.nearest(x, y)))) return 0;
+    const off = hit.d - p.q.w / 2, over = 2 * h * DIKE.slope + DIKE.foot + DIKE.crest - off;
+    let up = p.has.dike ? Math.max(0, Math.min(h, (off - DIKE.foot) / DIKE.slope, over / DIKE.slope))
+      : Math.min(h, Math.max(0, off - BRINK) / 1.15) * smooth(70, 30, hit.d);
     // Wider further off, where the ground has only its large cells.
     for (const [a, b] of through) up = Math.min(up, Math.max(0, toLine(x, y, a, b) - 3.5 - near.cell * smooth(12, 22, hit.d)) / 1.4);
     return up;

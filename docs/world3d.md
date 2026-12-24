@@ -161,7 +161,7 @@ names the photos its values rest on.
 
 What neither says about one stretch of road is in
 `web/js/engine/stretches.js`, by its place on earth: no lines here, a rail on
-that side there, red lanes for cyclists, a roof of rock. So every route that
+that side there, red lanes for cyclists, a dike along it, a roof of rock. So every route that
 rides there has it, whichever way and however far it has come, a rider's own
 too (`stretchesOn`).
 

@@ -121,6 +121,8 @@ const LOW = {
   forest: { oak: 0.33, beech: 0.3, birch: 0.16, broad: 0.13, pine: 0.05, larch: 0.03 }, open: { oak: 0.4, broad: 0.4, poplar: 0.08, willow: 0.12 },
   rest: { broad: 0.72, birch: 0.12, beech: 0.08, oak: 0.08 }, map: { broad: 0.65, oak: 0.35 },
 };
+// Of the woods on the sand of the Veluwe, Drenthe and by Groesbeek a third is pine (veluwe #1233 #11101 #23436 #25286, veluwezoom #21526, groesbeek #9512).
+const PINEWOODS = { pine: 0.32, oak: 0.25, beech: 0.17, birch: 0.14, broad: 0.06, larch: 0.06 };
 const LANES = [0.3, { oak: 0.5, broad: 0.35, beech: 0.15 }, 9];
 // The Alps' belts: broad trees in the valley, then spruce, larch among it up
 // to the tree line, then dwarf pine as high as a man, then nothing.
@@ -167,7 +169,7 @@ export const REGIONS = {
     walls: ['#8f6a52', '#855e4b', '#a07d66', '#7a584a', '#cfc8b8'], roofs: ['#4f4f52', '#915343', '#6d4a3f', '#414245'], path: RED_PATH, cobble: '#75655c', paving: 'clinkers',
     waders: { goose: 0.1, stork: 0.03, heron: 0.05 },
     shapes: ['gabled', 'gabled', 'gabled', 'hipped'], doors: ['#2f4a3a', '#24395a', '#6b2b26', '#2a2a2a', '#f2f0ea', '#7a5a3a'], brickFarms: true, solar: 0.3,
-    wall: 'brick', front: BRICKS, bare: 'sand', trees: LOW, rows: LANES, pollards: true },
+    wall: 'brick', front: BRICKS, bare: 'sand', trees: { ...LOW, forest: PINEWOODS }, rows: LANES, pollards: true },
   // Zeeland: Dutch, by the sea; its scrub is dune grass and buckthorn, and
   // what the map has as bare is old sand grown over with it, but the beaches; pines on the dunes.
   coast: { inner: OLD_TOWN, garden: [['hedge', 0.9], ['hedge', 1.2], ['wall', 0.6], ['planks', 0.9], null],
