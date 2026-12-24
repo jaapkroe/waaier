@@ -194,7 +194,8 @@ export function layGround(W) {
         const l = m < 4 || o.meets ? EDGE : EDGE * Math.max(0, (to - m) / Math.max(0.5, to - 4));
         let z = Math.min(at(Math.min(to, m)), at(Math.min(to, m + l)), at(m - l));
         for (let q = Math.max(0, Math.ceil((m - l) * 2)), end = Math.min(last, Math.floor((m + l) * 2)); q <= end; q++) z = Math.min(z, step[q]);
-        cap[v] = Math.min(cap[v], z - 0.32 * Math.min(1, l / EDGE));
+        // Of a shore only just: it comes down to the water, and lies nowhere under it.
+        cap[v] = Math.min(cap[v], z - (o.water ? 0.04 : 0.32 * Math.min(1, l / EDGE)));
         // Not beside another road: between its edge and the road's sides the ground can show.
         if (m < least - 1.2 && way[v] > 2.5) hid[v] = 1;
       }

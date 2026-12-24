@@ -442,6 +442,25 @@ test('a pond by a river lies level at its own height, and a brook runs down with
   for (let y = 60; y < 540; y += 20) near(top(brook.s, 63, y)[0], 300 - 0.1 * y, 1, `the brook at ${y}`);
 });
 
+// The height map has a river in steps of 1.6 m and here and there a hole: as low as the lowest within 150 m, it stood in steps too, a wall in the water.
+test('a river that the map has in steps, or with a hole in it, goes down evenly', () => {
+  const { s } = world({ z: (x, y) => 100 - 1.6 * Math.floor(y / 150) - (Math.abs(x - 100) < 10 && Math.abs(y - 400) < 10 ? 5 : 0), runs: () => 103, land: x => (x > 30 ? 8 : 4), style: 'nl', country: 'NL' });
+  for (const x of [80, 100, 140]) for (let y = 60; y < 540; y += 10) near(top(s, x, y + 10)[0], top(s, x, y)[0], 0.5, `the river at ${x}, ${y}`);
+});
+
+// The side of our road was of water from 0.4 m over it, and the ground beside it lay in a groove 0.4 m deep: water on a slope, right beside us.
+test('water beside our road lies level up to its shore', () => {
+  for (const up of [0.1, 0.6]) {
+    const { s } = world({ z: x => (x < -7 ? 100 - up : 100), runs: () => 100, land: x => (x < -7 ? 8 : 1), style: 'nl', country: 'NL' });
+    let wets = 0;
+    for (let y = 100; y < 500; y += 7) for (let x = -20; x < -3; x += 0.25) {
+      const [z, of] = top(s, x, y);
+      if (of === nameOf(WATER_MAT)) { wets++; near(z, 100 - up, 0.13, `the water at ${x}, ${y}`); }
+    }
+    assert.ok(wets > 1000, `${wets} places of water`);
+  }
+});
+
 // A lake the map has at one height lies at that all over, also where a brook leaves it and by a shore that is lower in the map; before it sloped down
 // to those over 150 m. A river that the map has as high as its quay does not go up all the way with that, to our road.
 test('a lake lies level up to its shore, and a river under its quay', () => {

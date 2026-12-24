@@ -183,10 +183,10 @@ export class Solid {
       return false;
     }, of);
   }
-  // The height of the land at (x, y), as drawn, or -Infinity.
-  land(x, y) {
+  // The height of the land at (x, y), as drawn, or -Infinity; laid: with what is laid on it, as the bank of a railway (rails.js).
+  land(x, y, laid = true) {
     let z = -Infinity;
-    this.column(x, y, h => { if (h > z) z = h; }, 1);
+    this.column(x, y, (h, t) => { if (h > z && (laid || KIND[this.kind[t]] !== 'road')) z = h; }, 1);
     return z;
   }
   // The first triangle that the line from a to b goes through, but those ok(t) lets be.
@@ -515,7 +515,7 @@ function ground(s, say) {
   // In the mountains the map's cells of 10 m are half of one off, 5 m on a slope of 45 degrees, and the land goes up and down over
   // tens of metres: there only what stands up or falls within K samples of 5 m either way is no land.
   const { W } = s, { road, land, F, near: grid, deck, onRoad, hill, bankAt } = W, [most, K] = hill ? [5, 3] : [1.2, 8], off = [], waves = [], OUTS = [-55, -45, -35, -25, -18, 18, 25, 35, 45, 55];
-  const mean = (list, i, k, f) => { let t = 0, m = 0; for (let a = Math.max(0, i - k); a <= Math.min(list.length - 1, i + k); a++) if (list[a]?.side === null && !list[a].wet) { t += f(list[a]); m++; } return t / m; };
+  const mean = (list, i, k, f) => { let t = 0, m = 0; for (let a = Math.max(0, i - k); a <= Math.min(list.length - 1, i + k); a++) if (list[a]?.side === null && list[a].level === null) { t += f(list[a]); m++; } return t / m; };
   // A river, a lake or the sea: that lies as low as it does, whatever the height map has there.
   const wet = (x, y) => W.wet(W.cls.nearest(x, y)), wide = (x, y) => wet(x, y) && [[40, 0], [-40, 0], [0, 40], [0, -40], [28, 28], [-28, 28], [28, -28], [-28, -28]].filter(([a, b]) => wet(x + a, y + b)).length > 3;
   // The map's other roads: the height of the nearest within SIDE m of (x, y), or null.
@@ -534,20 +534,20 @@ function ground(s, say) {
   });
   // Evened out over some 80 m either way, as that is there.
   const moved = by8.map((v, n) => { let t = 0, all = 0; if (!(n % 8)) for (let k = -4; k <= 4; k++) if (n + k * 8 in by8) { t += by8[n + k * 8]; all++; } return t / (all || 1); });
-  // Nor its shore, which a map of 30 m has as high as the land.
+  // Nor its shore, which a map of 30 m has as high as the land. That of a canal or a pond goes down to it (levelBy).
   const shore = (x, y) => [[0, 0], [20, 0], [-20, 0], [0, 20], [0, -20]].some(([a, b]) => wide(x + a, y + b));
   for (const o of OUTS) {
     const row = [];
     for (let n = 0; n < road.length; n += 2) {
-      const p = road[n], x = p.x + p.ca * o, y = p.y - p.sa * o, hit = W.nearRoad(x, y, 80), z = onRoad[n] || hit.d < Math.abs(o) - 6 || !grid.inside(x, y) || shore(x, y) ? -Infinity : s.land(x, y);
+      const p = road[n], x = p.x + p.ca * o, y = p.y - p.sa * o, hit = W.nearRoad(x, y, 80), z = onRoad[n] || hit.d < Math.abs(o) - 6 || !grid.inside(x, y) || shore(x, y) ? -Infinity : s.land(x, y, false);
       const map = grid.at(x, y) + moved[n - (n % 8)];
-      row.push(z === -Infinity ? null : { x, y, z, map, through: deck[n] ? map : grid.at(x, y) + p.z - grid.at(p.x, p.y), road: p.z, bank: bankAt?.(x, y) || 0, wet: wet(x, y), side: side(x, y), n });
+      row.push(z === -Infinity ? null : { x, y, z, map, through: deck[n] ? map : grid.at(x, y) + p.z - grid.at(p.x, p.y), road: p.z, bank: bankAt?.(x, y) || 0, level: W.levelBy(x, y), side: side(x, y), n });
     }
     row.forEach((q, i) => {
       if (!q) return;
-      const ends = [q.map, q.through, deck[q.n] ? q.map : q.road, q.side ?? q.map], lo = Math.min(...ends), hi = Math.max(...ends) + q.bank, by = q.z > hi ? q.z - hi : q.z < lo ? q.z - lo : 0;
+      const ends = [q.map, q.through, deck[q.n] ? q.map : q.road, q.side ?? q.map, q.level ?? q.map], lo = Math.min(...ends), hi = Math.max(...ends) + q.bank, by = q.z > hi ? q.z - hi : q.z < lo ? q.z - lo : 0;
       if (Math.abs(by) > most) off.push({ ...q, size: Math.abs(by) * 6, what: `${Math.abs(by).toFixed(1)} m ${by > 0 ? 'over' : 'under'} both the height map and our road` });
-      if (q.wet || q.side !== null) return;
+      if (q.level !== null || q.side !== null) return;
       const [w, r, m] = ['z', 'road', 'map'].map(k => q[k] - mean(row, i, K, v => v[k]));
       // More than the map does there, not less.
       if (Math.abs(w) > 1 && Math.abs(r) < 0.4 && (w - m) * Math.sign(w) > 0.6 * Math.abs(w)) waves.push({ ...q, size: Math.abs(w) * 8, what: `${w > 0 ? 'a hump' : 'a hollow'} of ${Math.abs(w).toFixed(1)} m; the height map ${m.toFixed(1)}` });

@@ -82,7 +82,7 @@ export function mixColours(W) {
       ks[n++] = k;
     }
     // Water lies level: what is higher or lower than it is its bank, of the land round it.
-    if (water && near.inside(x, y) && !(Math.abs(z - (waterAt(x, y) ?? levelBy(x, y) ?? Infinity)) < (water < 9 ? 0.06 : 0.25) * foot)) {
+    if (water && near.inside(x, y) && !(Math.abs(z - (waterAt(x, y) ?? levelBy(x, y) ?? Infinity)) < 0.06 * foot)) {
       const dry = ks.find(k => !wet(k)) ?? bare;
       ks.forEach((k, i) => { if (wet(k)) ks[i] = dry; });
       water = 0;

@@ -30,7 +30,7 @@ export function layWater(W) {
     const at = Math.floor((cls.y1 - near.y(j)) / cls.cell) * cls.w;
     if (at >= 0 && at < cls.data.length) for (let i = 0; i < w; i++) if (column[i] >= 0 && column[i] < cls.w && wet(cls.data[at + column[i]])) isWet[j * w + i] = 1;
   }
-  const r = Math.round(NEAR_WATER / cell), low = new Float32Array(N);
+  const r = Math.round(NEAR_WATER / cell);
   // The water that `first` is of.
   const lay = first => {
     const its = [first];
@@ -58,16 +58,28 @@ export function layWater(W) {
       return;
     }
     const falls = (1.5 * cell * (share(0.95) - share(0.05))) / long;
-    // Along the rows, then up and down.
-    for (let j = j0; j <= j1; j++) low.fill(Infinity, j * w + i0, j * w + i1 + 1);
-    for (const k of its) {
-      const i = k % w, y = k - i;
-      for (let x = Math.max(i0, i - r); x <= Math.min(i1, i + r); x++) low[y + x] = Math.min(low[y + x], near.data[k] + falls * Math.abs(x - i));
-    }
-    for (const k of its) {
-      const i = k % w, j = (k - i) / w;
-      for (let y = Math.max(j0, j - r); y <= Math.min(j1, j + r); y++) flat[k] = Math.min(flat[k], low[y * w + i] + falls * Math.abs(y - j));
-    }
+    // Each line of its cells, along the rows and then up and down, by fn(line, i): what cell i becomes.
+    const lines = fn => {
+      for (const [step, a0, a1, across, b0, b1] of [[1, i0, i1, w, j0, j1], [w, j0, j1, 1, i0, i1]]) for (let b = b0; b <= b1; b++) {
+        const at = b * across + a0 * step, line = Float64Array.from({ length: a1 - a0 + 1 }, (_, i) => (body[at + i * step] === first ? flat[at + i * step] : NaN));
+        const z0 = line.find(z => z === z);
+        if (!line.some(z => Math.abs(z - z0) > 0.01)) continue; // the sea, most of the time
+        for (let i = 0; i < line.length; i++) if (line[i] === line[i]) flat[at + i * step] = fn(line, i);
+      }
+    };
+    lines((line, i) => {
+      let z = line[i];
+      for (let d = 1; d <= r; d++) for (const q of [line[i - d], line[i + d]]) if (q + falls * d < z) z = q + falls * d;
+      return z;
+    });
+    // That begins at once where a low cell comes within reach, and the map has a river in steps: evened out over as far, or as far as
+    // it falls half a metre.
+    const even = Math.min(r, Math.round(0.5 / falls));
+    lines((line, i) => {
+      let sum = 0, all = 0;
+      for (let k = Math.max(0, i - even); k <= Math.min(line.length - 1, i + even); k++) if (line[k] === line[k]) { sum += line[k]; all++; }
+      return sum / all;
+    });
     // A lake that the map has at one height is that high up to its shore, also where the brook leaves it. A river on level land, whose
     // lower half lies level, is so as high as that; and where it was dug since, its bed as high as the land beside it there: not a ditch
     // that comes out in it, nor its reach over a weir, whose banks are higher. Not one that goes on in another piece of the world: that
