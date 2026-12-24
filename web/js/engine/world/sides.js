@@ -8,7 +8,7 @@ import { FIRM } from './faces.js';
 import { FARM, FOREST, GRASS, HEATH, MEADOW, PAVED, TOWN } from './land.js';
 import { EX, MOUTH, ROAD_STEP } from './levels.js';
 import { noise, smooth, wrap } from './maths.js';
-import { WIDE } from './quays.js';
+import { LEVEL, MORE, WIDE } from './quays.js';
 import { APART } from './small.js';
 
 // m from the asphalt's edge to where the road's own ground ends, at most.
@@ -152,8 +152,8 @@ export function shapeSides(W) {
       const at = m => { const [x, y] = across(p, s * (hw + m)); return base(x, y, hw + m, n) - z; };
       // Up to the paving of a quay, or as near its wall as that leaves room for a pavement.
       if (!o.deck && quayAt) for (let m = 0.5; m <= o.to; m += 0.25) {
-        const off = quayAt(...across(p, s * (hw + m)))?.[0] ?? Infinity;
-        if (off < (m < PAVEMENT + 0.6 ? 0.8 : WIDE + 3)) { o.to = m; o.quay = true; break; }
+        const quay = quayAt(...across(p, s * (hw + m)));
+        if (quay && quay[0] < (m < PAVEMENT + 0.6 ? 0.8 : WIDE + (Math.abs(quay[1] - o.z) < LEVEL ? MORE : 0))) { o.to = m; o.quay = true; break; }
       }
       if (!o.deck && !o.quay) for (let m = 1; m <= o.to; m += 1) {
         const [x, y] = across(p, s * (hw + m));

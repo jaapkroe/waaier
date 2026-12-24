@@ -7,13 +7,13 @@ import { Grid, Ground } from './grids.js';
 import { CLOSE } from './laid.js';
 import { CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, PARK, PAVED, PITCH, ROCK, SAND, SCRUB, TOWN } from './land.js';
 import { noise, smooth, toLine } from './maths.js';
+import { WALL } from './quays.js';
 import { LAST, OUT } from './sides.js';
 
 export const FINE = 4;
 const STEEP = 3; // times as far from the road as DET.small there can be some by another road
 export const APART = 14; // m along the route: further than this, another stretch of the road
 const VERGE = CLOSE[1]; // m beside another road the land is even
-const WALL = 2.6; // m behind the wall of a quay the ground lies as low as its water: a small cell and a bit
 const REACH = 19; // m from the road's middle, within which each point knows its nearest sample
 // How uneven each land is, m.
 const ROUGH = { [ROCK]: 0.5, [SCRUB]: 0.34, [FOREST]: 0.3, [HEATH]: 0.36, [MEADOW]: 0.24, [GRASS]: 0.24, [SAND]: 0.3, [ORCHARD]: 0.16, [FARM]: 0.14,
@@ -233,7 +233,7 @@ export function layGround(W) {
       if (water === null && !atTip) z += (bedAt(x, y, z) - z) * (1 - (line?.[0] || 0)) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
       // Under a quay down to the water, behind it up to the land.
       const quay = quayAt?.(x, y);
-      if (quay && quay[0] < quay[3] + 3) z = quay[0] < WALL ? quay[2] : quay[1] + (z - quay[1]) * smooth(quay[3] - 0.5, quay[3] + 3, quay[0]);
+      if (quay && quay[0] < (way[v] < VERGE ? quay[3] : quay[3] + 3)) z = quay[0] < WALL ? quay[2] : quay[1] + (z - quay[1]) * smooth(quay[3] - 0.5, quay[3] + 3, quay[0]);
       // Where it is not as the large cells have it, a road on it is cut at the small ones (ways.js).
       if (way[v] < VERGE && Math.abs(z - low.at(x, y)) > 0.02) for (const q of [0, -1, -w, -w - 1]) by[j * w + i + q] |= 4;
       own[v] = z;
