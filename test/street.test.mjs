@@ -4,7 +4,7 @@ import * as R from '../web/js/engine/route.js';
 import { choose, panoramax } from '../web/js/view/street.js';
 import { ROADS } from './roads.mjs';
 
-const road = R.unpack(ROADS.find(r => r.id === 'zeeland'));
+const road = R.unpack(ROADS.find(r => r.id === 'oosterschelde'));
 
 test('photos: along the road, looking ahead, from one trip where possible', () => {
   const photos = [];

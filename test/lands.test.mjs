@@ -23,13 +23,12 @@ test('the routes by part of the world and country: the most routes first; withou
 // shows, where its road comes from, and how its world is baked.
 test('each route has its entry in routes/, and routes.json says the same', () => {
   const dir = new URL('../routes/', import.meta.url), files = readdirSync(dir), light = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
-  const legs = readFileSync(new URL('routes.txt', dir), 'utf8');
   assert.deepEqual(light.map(p => p.id), ids, 'by id: node routes/routes.mjs');
   assert.deepEqual(files.filter(f => f.endsWith('.gpx') && !ids.includes(f.slice(0, -4))), [], 'no road without a route');
   for (const p of light) {
     const { name, land, kind, hint, src, world } = entry(p.id);
     assert.deepEqual([p.name, p.land, p.kind, p.hint, p.src, p.world], [name, land, kind, hint, src, !!world], `${p.id}: node routes/routes.mjs ${p.id}`);
-    assert.ok(files.includes(`${p.id}.gpx`) || legs.includes(`\nleg ${p.id} `), `${p.id}: no road`);
+    assert.ok(files.includes(`${p.id}.gpx`), `${p.id}: no road`);
   }
 });
 

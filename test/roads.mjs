@@ -1,7 +1,7 @@
 // The routes for the tests: each of routes.json with its road from roads/<id>.json.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { at, meters } from '../web/js/engine/route.js';
+import { at, build, meters, pack, unpack } from '../web/js/engine/route.js';
 
 export const LIGHT = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
 export const ROADS = LIGHT.map(p => ({ ...p, ...JSON.parse(readFileSync(new URL(`../web/roads/${p.id}.json`, import.meta.url), 'utf8')) }));
@@ -22,6 +22,21 @@ export function metreAt(route, [lat, lon]) {
 export const ALPE = [[45.06304, 6.0373], [45.08946, 6.07441]];
 // The way from Nukerke over the Oude Kwaremont and the Paterberg on the lap in Flanders.
 export const KWAREMONT = [[50.79929, 3.58178], [50.78902, 3.54368]];
+// Nijmegen on the lap there: De Oversteek, Lent, the Waalbrug and up to the Valkhof.
+export const NIJMEGEN = [[51.8497, 5.84972], [51.8478, 5.87175]];
+// The Zevenheuvelenweg on that lap.
+export const HILLS = [[51.81782, 5.92205], [51.77598, 5.93258]];
+// Down the Daalhemerweg and up the Cauberg, on the last lap of the Amstel Gold Race.
+export const CAUBERG = [[50.85336, 5.82257], [50.85814, 5.82178]];
+// Down from the Posbank to Rheden, on the lap of the Veluwezoom.
+export const POSBANK = [[52.0275, 6.0215], [52.01102, 6.03045]];
+// The woods of the Imbosch, on that lap.
+export const WOODS = [[52.03229, 6.05669], [52.06183, 6.01306]];
+// The Posbank up and down again: a lap that goes out and back, turning round at its end and halfway, as none of ours does.
+export function upAndDown() {
+  const { route: r } = leg({ route: unpack(ROADS.find(p => p.id === 'veluwezoom')) }, ...POSBANK), down = r.lat.map((lat, i) => ({ lat, lon: r.lon[i], ele: r.ele[i] }));
+  return { id: 'up and down', land: 'NL', ...pack(build('Posbank', [...down.toReversed(), ...down.slice(1)], { loop: true })) };
+}
 // A stretch of a route, from the place a to the place b, as a road of its own, one way: a test of one climb does not pay for all of a long
 // lap. With its world, that has it so too (own).
 export function leg({ world, route }, a, b) {

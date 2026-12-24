@@ -1,0 +1,27 @@
+{
+  "name": "Cauberg en Bemelerberg",
+  "land": "NL",
+  "kind": "hills",
+  "hint": [
+    "De slotronde van de Amstel Gold Race, drie klimmen",
+    "The last lap of the Amstel Gold Race, three climbs"
+  ],
+  "note": "The final lap of the Amstel Gold Race, from the old finish on the hill: Geulhemmerberg, Bemelerberg, Cauberg.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 120,
+  "way": {
+    "bbox": [5.726, 50.828, 5.85, 50.883],
+    "zoom": 14,
+    "roads": "road",
+    "costs": { "cycleway": 1.7, "secondary": 1.1, "track": 3.5 },
+    "via": [
+      [50.85699, 5.81423], [50.86084, 5.79257], [50.86137, 5.79182], [50.86724, 5.79089], [50.86829, 5.78724],
+      [50.86408, 5.77683], [50.86047, 5.76778], [50.85906, 5.76435], [50.85065, 5.74597], [50.84734, 5.75241],
+      [50.84757, 5.76397], [50.84783, 5.76665], [50.84301, 5.78989], [50.8496, 5.78732], [50.8543, 5.79008],
+      [50.85627, 5.79208], [50.85139, 5.80234], [50.85381, 5.81237], [50.84791, 5.81765], [50.8514, 5.82113],
+      [50.85721, 5.82659], [50.86253, 5.82965], [50.85802, 5.82176], [50.85699, 5.81423]
+    ]
+  },
+  "world": { "margin": 900, "zoom": 14, "far": false, "style": "marl", "fog": 3500 }
+}

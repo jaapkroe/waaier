@@ -24,7 +24,7 @@ test('up the Alpe: bend 21 to 1 as their boards count them, none on the run-in o
 });
 
 test('round a loop each village again on each lap; no names without a road, nor of a GPX with none', () => {
-  const r = road('zevenheuvelen'), list = names(r), beek = list.find(n => n.name === 'Beek');
+  const r = road('groesbeek'), list = names(r), beek = list.find(n => n.name === 'Beek');
   assert.ok(beek && list.every(n => !n.bend));
   for (const lap of [0, 1]) assert.equal(nameAt(list, r, lap * r.total + beek.at + 10), beek);
   assert.deepEqual([names(null), names({ ...r, around: undefined })], [[], []]);

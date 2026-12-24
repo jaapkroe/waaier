@@ -1,0 +1,27 @@
+{
+  "name": "Posbank en Veluwezoom",
+  "land": "NL",
+  "kind": "hills",
+  "hint": [
+    "Rondje over de hei en door het bos",
+    "A loop over the heath and through the woods"
+  ],
+  "note": "From Rheden along the foot of the ridge to De Steeg, up the Diepesteeg, over the Posbank, by Rozendaal back.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 150,
+  "way": {
+    "bbox": [5.957, 51.996, 6.081, 52.079],
+    "zoom": 14,
+    "roads": "road",
+    "costs": { "unclassified": 1.1, "track": 3 },
+    "via": [
+      [52.01239, 6.03702], [52.0151, 6.0468], [52.01963, 6.06124], [52.02372, 6.05804], [52.02911, 6.05228],
+      [52.03166, 6.05615], [52.03994, 6.05442], [52.05499, 6.04371], [52.05709, 6.02786], [52.05965, 6.02222],
+      [52.06436, 6.00621], [52.0543, 5.978], [52.037, 5.9904], [52.02299, 5.97874], [52.01401, 5.97673], [52.01473, 5.98663],
+      [52.01496, 5.98638], [52.02538, 6.00375], [52.02728, 6.00257], [52.03478, 6.01326], [52.02864, 6.02174],
+      [52.01628, 6.02809], [52.01102, 6.03045], [52.01239, 6.03702]
+    ]
+  },
+  "world": { "margin": 900, "zoom": 14, "far": false, "style": "nl", "fog": 3500 }
+}

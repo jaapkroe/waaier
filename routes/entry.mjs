@@ -22,7 +22,6 @@ const ENTRY = {
   src: [text, 'a text'],
   licence: [text, 'a text'],
   smooth: [more, 'a number of m'],
-  'back?': [v => v === true, 'true'],
   'way?': [v => Object(v) === v, 'an object'],
   world: [v => Object(v) === v, 'an object'],
 };

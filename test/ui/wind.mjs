@@ -11,8 +11,8 @@ const b = await launch();
 const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
 try {
   // The dam at Neeltje Jans runs to the northeast: a wind from the northwest comes from the left.
-  const plan = { mode: 'ride', route: 'zeeland', even: false, together: false, bots: 9, pace: 2.8, wind: { bft: 6, from: 315 } };
-  const records = { zeeland: { secs: 1234.5, at: 1 } }; // from a ride without wind
+  const plan = { mode: 'ride', route: 'oosterschelde', even: false, together: false, bots: 9, pace: 2.8, wind: { bft: 6, from: 315 } };
+  const records = { oosterschelde: { secs: 1234.5, at: 1 } }; // from a ride without wind
   const { page, errors } = await rider(b, 'Jaap', { ftp: 250, kg: 75 }, { width: 900, height: 600, set: { world3d: false, wideSaid: true, wide: true, gearsSaid: true, solo: { plan, road: null, v: 2 }, records } });
   await demo(page);
   await page.getByRole('button', { name: /Alleen rijden/ }).click();

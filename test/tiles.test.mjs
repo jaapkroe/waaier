@@ -29,7 +29,7 @@ test('tiles: a point lands in the tile the map hosts give it', () => {
 
 test('tiles: the whole road in the box, at the highest zoom it fits', () => {
   const pad = [20, 20, 40, 20];
-  for (const id of ['posbank', 'bedoin', 'nijmegen', 'zeeland']) {
+  for (const id of ['veluwezoom', 'bedoin', 'groesbeek', 'oosterschelde']) {
     const pts = road(id);
     for (const [w, h] of [[288, 220], [358, 220], [600, 220], [1100, 300]]) {
       const v = fit(pts, w, h, pad);
@@ -53,7 +53,7 @@ test('tiles: the whole road in the box, at the highest zoom it fits', () => {
 });
 
 test('tiles: they cover the box, each once, round the world but not past the poles', () => {
-  const v = fit(road('nijmegen'), 358, 220);
+  const v = fit(road('groesbeek'), 358, 220);
   const tiles = cover(v);
   const n = 2 ** v.z;
   assert.equal(new Set(tiles.map(t => `${t.x}/${t.y}`)).size, tiles.length);
@@ -75,7 +75,7 @@ test('tiles: they cover the box, each once, round the world but not past the pol
 // The map in the corner of a ride: the whole route as large as it goes,
 // and the tiles under it without a gap between them.
 test('tiles: the whole road with a tenth of the box free round it, on tiles made smaller', () => {
-  for (const id of ['posbank', 'bedoin', 'nijmegen', 'zeeland']) {
+  for (const id of ['veluwezoom', 'bedoin', 'groesbeek', 'oosterschelde']) {
     for (const [w, h] of [[180, 166], [115, 87]]) {
       const v = fill(road(id), w, h, 0.1), at = road(id).map(p => place(v, p));
       const [xs, ys] = [at.map(p => p[0]), at.map(p => p[1])];
@@ -96,8 +96,8 @@ test('tiles: the whole road with a tenth of the box free round it, on tiles made
 });
 
 test('tiles: zoomed in and out, the point under the finger stays put, within the zooms served', () => {
-  const v = fit(road('nijmegen'), 358, 220);
-  const p = road('nijmegen')[10];
+  const v = fit(road('groesbeek'), 358, 220);
+  const p = road('groesbeek')[10];
   const under = place(v, p);
   for (const dz of [1, 2, -1]) {
     const z = zoomAt(v, dz, under);
@@ -113,7 +113,7 @@ test('tiles: zoomed in and out, the point under the finger stays put, within the
 });
 
 test('tiles: a road as a small drawing, north up, in 0 to 99, with the points where it turns', () => {
-  for (const id of ['bedoin', 'zeeland', 'nijmegen']) {
+  for (const id of ['bedoin', 'oosterschelde', 'groesbeek']) {
     const pts = road(id);
     const s = sketch(pts);
     const [xs, ys] = [s.filter((_, i) => i % 2 === 0), s.filter((_, i) => i % 2)];

@@ -4,6 +4,9 @@
 // and the end on a flag, with confetti; a lap and a climb of one moment; the
 // voice; and the settings.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { pack, unpack } from '../../web/js/engine/route.js';
+import { metreAt } from '../roads.mjs';
 import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
 
 const stop = await serve();
@@ -40,7 +43,7 @@ const all = [];
 try {
   const step = (s, p, more) => ({ s, p, ...more });
   const workout = { id: 'own-1', name: 'Kort', steps: [step(40, 0.5), step(40, 0.95), step(40, 0.5), step(40, 1.1, { rpm: 95 }), step(40, 0.5)] };
-  const set = { world3d: false, workouts: [workout], solo: { plan: { mode: 'workout', workout, route: 'posbank', even: false, bots: 0 }, road: null, v: 2 } };
+  const set = { world3d: false, workouts: [workout], solo: { plan: { mode: 'workout', workout, route: 'veluwezoom', even: false, bots: 0 }, road: null, v: 2 } };
   const r = await rider(b, 'Jaap', { ftp: 250, kg: 72 }, { width: 1280, height: 720, set, before: listen });
   all.push(r);
   const { page } = r;
@@ -145,8 +148,14 @@ try {
   // A race of two laps of a road that climbs from its line on: the
   // lap and the climb are one moment, on one flag and with one sound, and
   // after the finish nothing sounds over its fanfare.
-  const plan = { mode: 'ride', route: 'cauberg', even: false, bots: 0, finish: { laps: 2 } };
-  const q = await rider(b, 'Racer', { ftp: 250, kg: 72 }, { set: { world3d: false, solo: { plan, road: null, v: 2 } }, before: listen });
+  const plan = { mode: 'ride', route: 'amstel', even: false, bots: 0, finish: { laps: 2 } };
+  // The last lap of the Amstel Gold Race, begun at the foot of the Cauberg.
+  const lap = JSON.parse(readFileSync('web/roads/amstel.json', 'utf8')), r0 = unpack(lap), foot = Math.round(metreAt(r0, [50.86226, 5.82977]) / r0.step);
+  const from = a => [...a.slice(foot, -1), ...a.slice(0, foot + 1)], road = JSON.stringify(pack({ ...r0, lat: from(r0.lat), lon: from(r0.lon), ele: from(r0.ele) }));
+  const q = await rider(b, 'Racer', { ftp: 250, kg: 72 }, { set: { world3d: false, solo: { plan, road: null, v: 2 } }, before: async ctx => {
+    await listen(ctx);
+    await ctx.route('**/roads/amstel.json', x => x.fulfill({ contentType: 'application/json', body: road }));
+  } });
   all.push(q);
   await demo(q.page);
   await legs(q.page, 300);
@@ -157,7 +166,7 @@ try {
   const sounded = async () => (await q.page.evaluate(() => window.played.splice(0))).filter(x => !x.off).map(x => names[x.nth]).filter(x => !calls.has(x));
   const sign = () => q.page.locator('.moment.show').innerText();
   await near(1);
-  await until('the last lap, and the climb on the same flag', async () => /^Laatste ronde!\nRonde 1: .*\nKlim 1: 1,3 km · 4,8%$/s.test(await sign()));
+  await until('the last lap, and the climb on the same flag', async () => /^Laatste ronde!\nRonde 1: .*\nKlim 1: 1,2 km · 4,4%$/s.test(await sign()));
   assert.deepEqual(await sounded(), ['bell']);
   await near(2);
   await until('the finish', async () => /^Finish! /.test(await sign()));

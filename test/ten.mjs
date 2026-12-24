@@ -3,7 +3,7 @@
 // and what is odd is counted, per route, with the metre of the worst. And the
 // road itself, all of it, where they ride: every stretch of it that is odd is
 // named with --road. What stands in it or beside it as it cannot: test/odd.mjs.
-//   node test/ten.mjs [--routes alpe,posbank] [--secs 90] [--seed 1] [--jobs 4] [--road] [--wind 5]
+//   node test/ten.mjs [--routes alpe,veluwezoom] [--secs 90] [--seed 1] [--jobs 4] [--road] [--wind 5]
 // --wind: in a wind of so many Beaufort from the north, in each other's lee.
 // Not in `make test`: it says what it finds and fails on nothing. Where the
 // worlds are built (make worlds) it rides on their road, with its width and the

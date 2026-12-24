@@ -870,7 +870,7 @@ try {
   const many = await rider(b, 'Negen', { ftp: 250 }, { set: { world3d: false } });
   all.push(many);
   await demo(many.page);
-  await many.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'zevenheuvelen', even: true, together: false, bots: 9, finish: { laps: 1 } }, road: null, v: 2 })));
+  await many.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'groesbeek', even: true, together: false, bots: 9, finish: { laps: 1 } }, road: null, v: 2 })));
   await many.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await many.page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('the count before the start', async () => (await many.page.locator('.tile').count()) === 10 && (await many.page.locator('.count').textContent()) !== '');
@@ -903,7 +903,7 @@ try {
   all.push(lo);
   await demo(lo.page);
   await legs(lo.page, 200);
-  await lo.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'zevenheuvelen', even: false, together: true, bots: 1 }, road: null, v: 2 })));
+  await lo.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'groesbeek', even: false, together: true, bots: 1 }, road: null, v: 2 })));
   await lo.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await lo.page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('riding with one of the company', () => peek(lo.page, '(app) => app.session?.ride.together && app.session.company?.bots.length === 1 && app.session.ride.v > 5'), 30000);
@@ -991,7 +991,7 @@ try {
   await q.page.evaluate(() => {
     const solo = JSON.parse(localStorage.getItem('waaier.solo'));
     localStorage.setItem('waaier.solo', JSON.stringify({ ...solo, plan: { ...solo.plan, finish: { km: 0.6 } } }));
-    localStorage.setItem('waaier.records', JSON.stringify({ 'zevenheuvelen:fin:600': { secs: 999, at: 1 } }));
+    localStorage.setItem('waaier.records', JSON.stringify({ 'groesbeek:fin:600': { secs: 999, at: 1 } }));
   });
   await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await tap('Start');

@@ -1,0 +1,25 @@
+{
+  "name": "Boxmeer, Daags na de Tour",
+  "land": "NL",
+  "kind": "short",
+  "hint": [
+    "Het criterium van de maandag na de Tour",
+    "The criterium of the Monday after the Tour"
+  ],
+  "note": "The lap of Daags na de Tour through the village.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 60,
+  "way": {
+    "bbox": [5.921, 51.63, 5.976, 51.664],
+    "zoom": 15,
+    "roads": "road",
+    "costs": { "cycleway": 3, "secondary": 1, "pedestrian": 1.2 },
+    "via": [
+      [51.64834, 5.94366], [51.64738, 5.9406], [51.64536, 5.94183], [51.64558, 5.94526], [51.64555, 5.9482],
+      [51.64523, 5.95622], [51.64546, 5.95605], [51.64618, 5.95427], [51.64686, 5.95233], [51.64696, 5.95214],
+      [51.64873, 5.94523], [51.64834, 5.94366]
+    ]
+  },
+  "world": { "margin": 900, "zoom": 15, "far": false, "style": "nl", "fog": 3000 }
+}

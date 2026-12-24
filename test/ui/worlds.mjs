@@ -44,7 +44,7 @@ const clear = async (page, what) => {
 const text = at => at.evaluate(e => [...e.children].map(c => c.innerText).join(' ').replace(/\s+/g, ' ').trim());
 const bar = page => page.evaluate(() => document.querySelector('.bake-bar')?.textContent ?? null);
 try {
-  const a = await rider(b, 'Ina', { ftp: 250 }, { before: w.serve, set: { solo: { plan: { mode: 'ride', route: 'zevenheuvelen', even: true, together: false, bots: 3 }, road: null, v: 2 } } });
+  const a = await rider(b, 'Ina', { ftp: 250 }, { before: w.serve, set: { solo: { plan: { mode: 'ride', route: 'groesbeek', even: true, together: false, bots: 3 }, road: null, v: 2 } } });
   all.push(a);
   const { page } = a;
   await demo(page);

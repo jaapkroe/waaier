@@ -155,7 +155,7 @@ test('in fog the drawn road fades what stands in it by how far it is: the bare t
   globalThis.devicePixelRatio ??= 1;
   const { World } = await import('../web/js/view/world.js');
   const { unpack } = await import('../web/js/engine/route.js');
-  const route = unpack(JSON.parse(readFileSync(new URL('../web/roads/zevenheuvelen.json', import.meta.url), 'utf8')));
+  const route = unpack(JSON.parse(readFileSync(new URL('../web/roads/groesbeek.json', import.meta.url), 'utf8')));
   for (const season of K.SEASONS) {
     // A canvas that keeps the colours painted, from far to near.
     const painted = [];

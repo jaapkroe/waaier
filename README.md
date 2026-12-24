@@ -117,8 +117,7 @@ Ideas, bug reports and pull requests are welcome, in Dutch or English:
 ## Thanks, and the small print
 
 The routes and what stands along them: © OpenStreetMap contributors (ODbL),
-through Valhalla and Overture Maps. The lap of the 2026 nationals is as the
-Omloop der Zevenheuvelen published it. The map after a ride is
+through Overture Maps. The map after a ride is
 [CyclOSM](https://www.cyclosm.org). The call grew out of
 [jannie](https://github.com/jaapkroe/jannie). The typeface is Overpass. The
 full list, with the licences, is in [web/notices.txt](web/notices.txt).

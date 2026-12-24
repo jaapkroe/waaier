@@ -131,7 +131,7 @@ async function app() {
 
 // The probe of the real apps, here with the pretend shell.
 async function ride() {
-  if (!world('zeeland')) return skip('zeeland', 'the ride of the apps’ probe');
+  if (!world('oosterschelde')) return skip('oosterschelde', 'the ride of the apps’ probe');
   const p = await start();
   await p.evaluate(readFileSync('app/probe.js', 'utf8'));
   const line = p.locator('#probe', { hasText: /probe: (ok|failed)/ });

@@ -107,7 +107,7 @@ try {
   for (const r of all) await r.ctx.close();
 
   // Alone: the same on the phone itself; the drawn road is there at once.
-  const solo = { plan: { mode: 'ride', route: 'nk2026', even: false, together: false, bots: 3 }, road: null, v: 2 };
+  const solo = { plan: { mode: 'ride', route: 'amstel', even: false, together: false, bots: 3 }, road: null, v: 2 };
   const alone = async r => { await demo(r.page); await r.page.getByRole('button', { name: /^Alleen rijden/ }).click(); await r.page.getByRole('button', { name: 'Start', exact: true }).click(); };
   const q = await slow('Els', 4, { set: { solo } });
   await alone(q);

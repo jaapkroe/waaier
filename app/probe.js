@@ -48,7 +48,7 @@
     }
     saveMe({ name: 'Probe', ftp: 220, maxhr: 180 });
     for (const [k, v] of Object.entries(globalThis.probeSet || {})) store.set(k, v);
-    store.set('solo', { plan: { mode: 'ride', route: globalThis.probeRoute || 'zeeland', even: true, together: false, bots: 2 }, road: null, v: 2 });
+    store.set('solo', { plan: { mode: 'ride', route: globalThis.probeRoute || 'oosterschelde', even: true, together: false, bots: 2 }, road: null, v: 2 });
     // The demo trainer, as a person switches it on.
     document.querySelector('.home .trainer').click();
     (await until('the demo trainer', () => document.querySelector('dialog[open] [role=switch]'))).click();

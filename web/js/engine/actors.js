@@ -76,8 +76,8 @@ const DRIVEN = Object.fromEntries(Object.entries(VEHICLES).map(([k, v]) => [k, v
 // knows are full near the top; any other route's have a few.
 export const FAME = {
   huez: 1, bedoin: 0.9, ronde: 1, fleche: 1, roubaix: 0.9, liege: 0.7, paris: 0.7, nocturne: 0.5,
-  angliru: 0.95, cauberg: 0.9, stelvio: 0.75, kigali: 0.9, glockner: 0.6, furka: 0.5,
-  nk2026: 0.5, kitzhorn: 0.5, willunga: 0.6, japancup: 0.5, montroyal: 0.45, strade: 0.5, ballon: 0.4, vrsic: 0.4, schauinsland: 0.4, calobra: 0.3, patios: 0.4,
+  angliru: 0.95, amstel: 0.9, stelvio: 0.75, kigali: 0.9, glockner: 0.6, furka: 0.5,
+  groesbeek: 0.5, kitzhorn: 0.5, willunga: 0.6, japancup: 0.5, montroyal: 0.45, strade: 0.5, ballon: 0.4, vrsic: 0.4, schauinsland: 0.4, calobra: 0.3, patios: 0.4,
 };
 const FEW = 0.1; // the fame of any other route
 const PAINTED = 0.5; // from this fame on, names and cheers are painted on the road

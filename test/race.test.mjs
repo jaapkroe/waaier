@@ -7,6 +7,12 @@ import { ALPE, ROADS, leg, metreAt } from './roads.mjs';
 
 const roads = Object.fromEntries(ROADS.map(p => [p.id, unpack(p)]));
 roads.alpe = leg({ route: roads.huez }, ...ALPE).route; // a road that is no loop, all climb
+// A lap that ends back down its stem, 400 m of it, with a hill of 41 m on the ring round which it goes: 13.4 km.
+const STEM = build('Steel', Array.from({ length: 1337 }, (_, i) => {
+  const d = i * 10, on = d - 400, T = 4000 * Math.PI, a = on / 2000, m = 111195, down = Math.min(1, Math.max(0, (9000 - d) / 6000));
+  const [x, y] = on < 0 ? [0, d] : on < T ? [2000 * Math.sin(a), 2400 - 2000 * Math.cos(a)] : [0, 400 - (on - T)];
+  return { lat: 51.8 + y / m, lon: 5.9 + x / (m * Math.cos((51.8 * Math.PI) / 180)), ele: 20 + 41 * Math.min(Math.max(0, (d - 1530) / 1090), down) };
+}));
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 
 test('the gap in seconds: the distance at the speed of the one behind', () => {
@@ -78,7 +84,7 @@ test('the gap at one spot: how long ago the one ahead was where the one behind i
 
 test('a finish after laps or kilometres', () => {
   // A lap that runs on into its own start, one that ends back down its stem (the line 150 m along it), and a road.
-  const loop = roads.nk2026, stem = roads.zevenheuvelen, road = roads.alpe;
+  const loop = roads.amstel, stem = STEM, road = roads.alpe;
   assert.equal(X.finishLine({ laps: 3 }, loop), 3 * loop.total);
   assert.equal(X.finishLine({ laps: 3 }, stem), 150 + 3 * stem.total);
   assert.equal(X.finishLine({ laps: 1 }, road), road.total, 'the end of a road that is no loop');
@@ -89,21 +95,21 @@ test('a finish after laps or kilometres', () => {
   assert.equal(X.finishLine({ km: 20 }, null), 20000);
   assert.equal(X.finishLine({ laps: 2 }, null), 0, 'the open road has no laps');
   assert.equal(X.finishLine(undefined, loop), 0);
-  assert.deepEqual(X.finishes(loop), [null, ...[1, 2, 3, 4, 5, 6, 8].map(laps => ({ laps }))], 'ten of its laps are over 100 km');
+  assert.deepEqual(X.finishes(loop), [null, ...[1, 2, 3, 4, 5].map(laps => ({ laps }))], 'six of its laps are over 100 km');
   // A short lap has more of them; of a long one there is always one.
   const lap = (total, loop = true) => ({ lat: [52, 52], lon: [5, 5.1], step: total, n: 2, loop, total }), most = r => X.finishes(r).at(-1).laps;
   assert.deepEqual([1200, 2650, 3600, 4999, 9000, 40000, 60000, 120000].map(m => most(lap(m))), [30, 30, 25, 20, 10, 2, 1, 1]);
   assert.equal(most(lap(60000, false)), 2, 'a road: there and back');
   // The laps of a short one, on a longer route chosen after it.
   assert.deepEqual([lap(1200), lap(40000), lap(40000, false), road, null].map(r => X.lapsOf({ laps: 30 }, r)), [30, 2, 2, 2, 0]);
-  assert.equal(X.finishLine({ laps: 30 }, loop), 8 * loop.total);
+  assert.equal(X.finishLine({ laps: 30 }, loop), 5 * loop.total);
   assert.deepEqual(X.finishes(road), [null, { km: 5 }, { km: 10 }, { laps: 1 }, { laps: 2 }]);
   assert.deepEqual(X.finishes(null)[1], { km: 5 });
 });
 
 // A round is ridden as the line is passed again; of a road at its end, and back at the line.
 test('the rounds ridden', () => {
-  const [loop, stem, road] = [roads.nk2026, roads.zevenheuvelen, roads.alpe], T = road.total;
+  const [loop, stem, road] = [roads.amstel, STEM, roads.alpe], T = road.total;
   assert.deepEqual([-20, 0, loop.total - 1, loop.total + 1, 2 * loop.total + 1].map(d => X.rounds(loop, d)), [0, 0, 0, 1, 2]);
   assert.deepEqual([130, stem.total + 149, stem.total + 151].map(d => X.rounds(stem, d)), [0, 0, 1]);
   assert.deepEqual([130, T - 1, T + 1, 2 * T - 151, 2 * T - 149, 3 * T - 1, 3 * T + 1].map(d => X.rounds(road, d)), [0, 0, 1, 1, 2, 2, 3]);
@@ -111,10 +117,10 @@ test('the rounds ridden', () => {
 });
 
 test('the climbs and the sprint of a route', () => {
-  const z = X.segments(roads.zevenheuvelen);
-  assert.deepEqual(z.map(s => [s.id, s.kind, Math.round(s.from / 10) * 10, Math.round(s.to / 10) * 10, s.gain]), [['k1', 'kom', 1530, 2620, 41],
-    ['s', 'sprint', ...[-350, 150].map(d => Math.round((roads.zevenheuvelen.total + d) / 10) * 10), 0]], 'the sprint to the line');
-  assert.deepEqual(X.segments(roads.nk2026).map(s => s.id), ['k1', 'k2', 's']);
+  const z = X.segments(STEM);
+  assert.deepEqual(z.map(s => [s.id, s.kind, Math.round(s.from / 10) * 10, Math.round(s.to / 10) * 10, s.gain]), [['k1', 'kom', 1490, 2740, 41],
+    ['s', 'sprint', ...[-350, 150].map(d => Math.round((STEM.total + d) / 10) * 10), 0]], 'the sprint to the line');
+  assert.deepEqual(X.segments(roads.amstel).map(s => s.id), ['k1', 'k2', 'k3', 's']);
   assert.deepEqual(X.segments(roads.alpe).map(s => s.id), ['k1', 's']);
   // A climb that begins before the line is timed from the line, over what is left of it: at the wall of one that was all before it, none.
   const [up] = X.segments(roads.alpe), whole = climbs(roads.alpe.ele, roads.alpe.step)[0], at = d => spot(roads.alpe, d).ele;
@@ -138,7 +144,7 @@ test('the climbs and the sprint of a route', () => {
 });
 
 test('times over a lap, a climb, the sprint and to the finish', () => {
-  const r = roads.zevenheuvelen, line = 150, from = X.grid(line, 0);
+  const r = STEM, line = 150, from = X.grid(line, 0);
   const [k1, s] = X.segments(r);
   const fin = X.finishLine({ laps: 2 }, r);
   const sp = new X.Splits(r, { finish: fin, from });
@@ -175,9 +181,9 @@ test('times over a lap, a climb, the sprint and to the finish', () => {
   assert.deepEqual(done.map(e => e.id).sort(), ['k1', 'lap', 's'], 'up once; down it is no climb');
   near(done.find(e => e.id === 'lap').secs, (a.total - line) / 5, 1, 'the whole of it from the line on');
   // A lap that runs on into its own start: from behind its first metre.
-  const n = roads.nk2026, round = new X.Splits(n, { from: X.grid(0, 0) }), once = [];
+  const n = roads.amstel, round = new X.Splits(n, { from: X.grid(0, 0) }), once = [];
   for (let x = X.grid(0, 0), ts = 0; x < n.total + 50; x += 5, ts += 1) once.push(...round.step(x, x + 5, ts, ts + 1));
-  assert.deepEqual([once.map(e => e.id).sort(), once.filter(e => e.id === 'lap').map(e => Math.round(e.secs))], [['k1', 'k2', 'lap', 's'], [Math.round(n.total / 5)]]);
+  assert.deepEqual([once.map(e => e.id).sort(), once.filter(e => e.id === 'lap').map(e => Math.round(e.secs))], [['k1', 'k2', 'k3', 'lap', 's'], [Math.round(n.total / 5)]]);
   // Who comes in later, past the start, times only what they ride whole.
   const late = new X.Splits(r, { from: 900 });
   const seen = [];
@@ -217,14 +223,14 @@ test('who is not in yet: the furthest first, as far as last known', () => {
 
 test('records: the best per road, and a PR only when one is beaten', () => {
   const book = {};
-  assert.equal(X.roadKey('cauberg', roads.cauberg), 'cauberg');
+  assert.equal(X.roadKey('amstel', roads.amstel), 'amstel');
   assert.equal(X.roadKey('gpx', { lat: [1], name: 'Rondje', loop: true, total: 12345.6 }), 'gpx:Rondje:12346');
   assert.equal(X.roadKey('gpx', { ...roads.alpe, name: 'Op' }), `gpx:Op:${Math.round(roads.alpe.total - 150)}`, 'of a road that is no loop from the line on, as it is timed');
   assert.equal(X.roadKey('open', null), 'open');
-  assert.deepEqual(X.record(book, 'cauberg', 700.04, 1), { was: 0, pr: false }, 'the first time is a time, not a record beaten');
-  assert.deepEqual(X.record(book, 'cauberg', 720, 2), { was: 700, pr: false });
-  assert.deepEqual(X.record(book, 'cauberg', 690, 3), { was: 700, pr: true });
-  assert.deepEqual(book, { cauberg: { secs: 690, at: 3 } });
+  assert.deepEqual(X.record(book, 'amstel', 700.04, 1), { was: 0, pr: false }, 'the first time is a time, not a record beaten');
+  assert.deepEqual(X.record(book, 'amstel', 720, 2), { was: 700, pr: false });
+  assert.deepEqual(X.record(book, 'amstel', 690, 3), { was: 700, pr: true });
+  assert.deepEqual(book, { amstel: { secs: 690, at: 3 } });
 });
 
 test('weeks in a row and what riding earns', () => {
@@ -286,8 +292,8 @@ test('the lines across the road: the start, the finish, the climbs, the sprint a
     ['cobbles end', [50.80262, 3.61235]], ['cobbles', [50.78091, 3.52570]], ['cobbles end', [50.76870, 3.53070]], ['cobbles', [50.78266, 3.54405]],
     ['cobbles end', [50.78214, 3.54897]], ['cobbles', [50.79089, 3.51219]], ['cobbles end', [50.78995, 3.50984]], ['cobbles', [50.84116, 3.59770]],
     ['cobbles', [50.84223, 3.60281]], ['cobbles end', -1]], 'a loop: its start is its finish, and the end of the sprint');
-  const nl = at('nijmegen', 0, 'NL');
-  assert.ok(roads.nijmegen.surface.some(([a, b, k]) => k === 'paving_stones' && b - a > 100) && !nl.some(l => l.includes('cobbles')), 'the clinkers of a Dutch street are no cobbles');
+  const nl = at('groesbeek', 0, 'NL');
+  assert.ok(roads.groesbeek.surface.some(([a, b, k]) => k === 'paving_stones' && b - a > 100) && !nl.some(l => l.includes('cobbles')), 'the clinkers of a Dutch street are no cobbles');
   assert.ok(!at('vrsic', 0, 'SI').some(l => l.includes('cobbles')), 'nor is a hairpin of setts a stretch');
   const road = roads.alpe, end = Math.round(road.total);
   lies('alpe', 'FR', [['line end', ALPE[1]], ['line', 150], ['kom end', [45.09032, 6.07001]], ['sprint', -500]], 'its climb begins at the line');
@@ -295,7 +301,7 @@ test('the lines across the road: the start, the finish, the climbs, the sprint a
   assert.deepEqual(at('alpe', X.finishLine({ laps: 2 }, road), 'FR').slice(0, 2), ['150 line end', `${Math.round(lines(road, 0, 'FR')[2].at)} kom end`], 'back at the line');
   assert.deepEqual(at('alpe', 20000, 'FR').slice(0, 2), [`${Math.round(2 * road.total - 20000)} line end`, '150 line'], 'on the way back');
   // After any number of laps the finish is the line of the start, whatever the rounding.
-  for (let n = 1; n <= 30; n++) for (const [r, at] of [[roads.ronde, 150], [roads.zevenheuvelen, 150], [roads.nk2026, 0]]) {
+  for (let n = 1; n <= 30; n++) for (const [r, at] of [[roads.ronde, 150], [STEM, 150], [roads.amstel, 0]]) {
     const all = lines(r, X.finishLine({ laps: n }, r), 'BE').filter(l => l.kind === 'line');
     assert.ok(all.length === 1 && Math.abs(all[0].at - at) < 1e-6, `${n} laps`);
   }

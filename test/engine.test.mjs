@@ -1249,7 +1249,7 @@ test('a lap measured higher meets the road ridden before, and runs on under our 
 });
 
 test('the heading of the road turns smoothly', () => {
-  const r = R.unpack(ROADS.find(p => p.id === 'nk2026'));
+  const r = R.unpack(ROADS.find(p => p.id === 'boxmeer'));
   let jump = 0;
   let old = 0;
   for (let d = 20; d < r.total - 20; d += 0.25) {
@@ -1284,11 +1284,10 @@ test('our own roads', () => {
   const by = id => roads.find(r => r.id === id);
   near(by('bedoin').gain, 1706, 25);
   near(by('bedoin').total, 27690, 30);
-  assert.ok(!by('bedoin').loop && by('cauberg').loop && by('zevenheuvelen').loop && by('posbank').loop);
-  assert.ok(by('zeeland').gain < 45);
-  near(by('nk2026').total, 10800, 60, 'the NK 2026 lap');
-  assert.ok(by('nk2026').loop);
-  assert.equal(R.climbs(R.ahead(by('nk2026'), 0, { len: by('nk2026').total, step: 20 }), 20).length, 2, 'Oude Holleweg and Van Randwijckweg');
+  assert.ok(!by('bedoin').loop && by('amstel').loop && by('groesbeek').loop && by('veluwezoom').loop);
+  assert.ok(by('oosterschelde').gain < 100);
+  near(by('amstel').total, 18350, 60, 'the last lap of the Amstel Gold Race');
+  assert.equal(R.climbs(R.ahead(by('amstel'), 0, { len: by('amstel').total, step: 20 }), 20).length, 3, 'Geulhemmerberg, Bemelerberg and Cauberg');
 });
 
 test('the numbers of a ride', () => {

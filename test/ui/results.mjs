@@ -125,7 +125,7 @@ try {
   assert.equal(solos.length, 1, 'sent once');
   assert.deepEqual([Object.keys(sent).sort(), Object.keys(sent.plan).sort()], [['m', 'name', 'plan', 'secs'], ['even', 'mode', 'route', 'together']]);
   assert.deepEqual([match.t, match.room, match.opts.route, match.opts.routeName, match.players.map(x => [x.seat, x.name]), end.t, end.match, end.total, end.winner],
-    ['match', '', 'zevenheuvelen', 'Zevenheuvelenweg', [[0, 'Jaap']], 'end', match.match, [sent.m], 0]);
+    ['match', '', 'groesbeek', 'Nijmegen en de Zevenheuvelen', [[0, 'Jaap']], 'end', match.match, [sent.m], 0]);
   assert.ok(sent.m > 0 && sent.secs >= 30, `${sent.m} m in ${sent.secs} s`);
   const keys = x => (x && typeof x === 'object' ? Object.entries(x).flatMap(([k, v]) => [...(Array.isArray(x) ? [] : [k]), ...keys(v)]) : []);
   assert.deepEqual([...new Set(keys([match, end]))].sort(), ['at', 'device', 'even', 'game', 'ip', 'match', 'mode', 'name', 'opts', 'players', 'room',

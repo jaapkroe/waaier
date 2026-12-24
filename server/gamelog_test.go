@@ -96,7 +96,7 @@ func TestGameLog(t *testing.T) {
 	m := dial(t, s)
 	m.say(`{"t":"join","code":"` + a.code + `","mate":"` + key + `"}`)
 	m.until("joined", func(v *view) bool { return v.T == "joined" })
-	a.say(`{"t":"plan","plan":{"mode":"workout","route":"nk2026","even":true,"together":false,"workout":{"name":"Sweet spot 3×10","steps":[]}}}`)
+	a.say(`{"t":"plan","plan":{"mode":"workout","route":"groesbeek","even":true,"together":false,"workout":{"name":"Sweet spot 3×10","steps":[]}}}`)
 	a.say(`{"t":"start"}`)
 	b.until("the ride", func(v *view) bool { return v.Room.Phase == "ride" })
 	x.say(`{"t":"me","rider":{"name":"Bram","watch":true}}`) // no trainer: from the side
@@ -139,7 +139,7 @@ func TestGameLog(t *testing.T) {
 		t.Errorf("match %v", mr)
 	}
 	opts, _ := json.Marshal(mr["opts"])
-	if string(opts) != `{"even":true,"mode":"workout","route":"nk2026","routeName":"NK 2026","together":false,"workout":"Sweetspot 3×10"}` {
+	if string(opts) != `{"even":true,"mode":"workout","route":"groesbeek","routeName":"Nijmegen en de Zevenheuvelen","together":false,"workout":"Sweetspot 3×10"}` {
 		t.Errorf("opts %s", opts)
 	}
 	players, _ := json.Marshal(mr["players"])
@@ -506,7 +506,7 @@ func TestGameLogKnown(t *testing.T) {
 			t.Errorf("workout %q: %q", in, got)
 		}
 	}
-	for in, want := range map[string]string{"nk2026": "NK 2026", "open": "Open weg", "gpx": "Eigen route", "Thuis": ""} {
+	for in, want := range map[string]string{"groesbeek": "Nijmegen en de Zevenheuvelen", "open": "Open weg", "gpx": "Eigen route", "Thuis": ""} {
 		if got := h.nameOf(in); got != want {
 			t.Errorf("route %q: %q", in, got)
 		}
@@ -563,7 +563,7 @@ func TestGameLogSolo(t *testing.T) {
 		return res.StatusCode
 	}
 	const kind = "application/json"
-	ride := `{"name":"Jaap","plan":{"mode":"workout","route":"nk2026","even":false,"together":false,` +
+	ride := `{"name":"Jaap","plan":{"mode":"workout","route":"groesbeek","even":false,"together":false,` +
 		`"workout":{"name":"Sweet spot 3×10"}},"secs":3600,"m":30512.4}`
 	if code := post("192.0.2.1", kind, ride); code != http.StatusNoContent {
 		t.Errorf("without a log: %d", code)
@@ -622,7 +622,7 @@ func TestGameLogSolo(t *testing.T) {
 	opts, _ := json.Marshal(mr["opts"])
 	players, _ := json.Marshal(mr["players"])
 	if mr["room"] != "" || mr["game"] != "waaier" || mr["version"] != version || end["match"] != mr["match"] ||
-		string(opts) != `{"even":false,"mode":"workout","route":"nk2026","routeName":"NK 2026","together":false,"workout":"Sweetspot 3×10"}` ||
+		string(opts) != `{"even":false,"mode":"workout","route":"groesbeek","routeName":"Nijmegen en de Zevenheuvelen","together":false,"workout":"Sweetspot 3×10"}` ||
 		string(players) != `[{"device":"Fiets/1.0","ip":"2001:db8:1:2::/64","name":"Jaap","seat":0}]` {
 		t.Errorf("match %v", mr)
 	}

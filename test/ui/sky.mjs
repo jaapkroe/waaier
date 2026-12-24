@@ -24,7 +24,7 @@ const other = page => page.evaluate(async () => { const { SEASONS, DEFAULTS } = 
 const NAMES = { spring: 'Lente', summer: 'Zomer', autumn: 'Herfst', winter: 'Winter' };
 try {
   // Alone: the routes by part of the world and country, the chosen one marked.
-  const a = await rider(b, 'Jaap', { ftp: 250 }, { set: { solo: { plan: { mode: 'ride', route: 'posbank', even: false, bots: 0 }, road: null, v: 2 } } });
+  const a = await rider(b, 'Jaap', { ftp: 250 }, { set: { solo: { plan: { mode: 'ride', route: 'veluwezoom', even: false, bots: 0 }, road: null, v: 2 } } });
   all.push(a);
   const { page } = a;
   await page.waitForFunction(async () => (await import('/js/main.js')).app.roads.length > 0);
@@ -91,20 +91,20 @@ try {
   // a short wait, and no start.
   let release;
   const held = new Promise(r => { release = r; });
-  await page.route('**/roads/zevenheuvelen.json', async r => { await held; await r.continue(); });
-  await routes.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan.route), 'zevenheuvelen');
+  await page.route('**/roads/groesbeek.json', async r => { await held; await r.continue(); });
+  await routes.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen/ }).click();
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan.route), 'groesbeek');
   await solo.locator('p.wait', { hasText: 'Even laden…' }).waitFor();
-  assert.match(await solo.getByRole('button', { name: /^Zevenheuvelenweg/ }).textContent(), /Even laden…/);
+  assert.match(await solo.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen/ }).textContent(), /Even laden…/);
   release();
-  await solo.getByRole('button', { name: /^Zevenheuvelenweg.*km/ }).waitFor();
+  await solo.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen.*km/ }).waitFor();
   assert.equal(await solo.locator('p.wait').count(), 0);
-  await page.unroute('**/roads/zevenheuvelen.json');
+  await page.unroute('**/roads/groesbeek.json');
   // A road that does not come is said so, with no start; chosen again after
   // another route, it is asked again.
   let down = true;
   await page.route('**/roads/fleche.json', r => (down ? r.abort() : r.continue()));
-  await solo.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
+  await solo.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen/ }).click();
   await land('België').click();
   await routes.getByRole('button', { name: /^Flèche Wallonne/ }).click();
   await solo.locator('p.wait', { hasText: 'Laden lukt nu niet' }).waitFor();
@@ -112,9 +112,9 @@ try {
   down = false;
   await solo.getByRole('button', { name: /^Flèche Wallonne/ }).click();
   await land('Nederland').click();
-  await routes.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
-  await solo.getByRole('button', { name: /^Zevenheuvelenweg.*km/ }).waitFor();
-  await solo.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
+  await routes.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen/ }).click();
+  await solo.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen.*km/ }).waitFor();
+  await solo.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen/ }).click();
   await land('België').click();
   await routes.getByRole('button', { name: /^Flèche Wallonne/ }).click();
   await solo.getByRole('button', { name: /^Flèche Wallonne.*km/ }).waitFor();
@@ -122,8 +122,8 @@ try {
   await page.unroute('**/roads/fleche.json');
   await solo.getByRole('button', { name: /^Flèche Wallonne/ }).click();
   await land('Nederland').click();
-  await routes.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
-  await solo.getByRole('button', { name: /^Zevenheuvelenweg.*km/ }).waitFor();
+  await routes.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen/ }).click();
+  await solo.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen.*km/ }).waitFor();
   console.log('ok  the routes by part of the world, country and kind, the chosen one marked and in sight; one’s own apart; each on the map; '
     + 'a road comes when chosen, and is asked again after it did not');
 
@@ -189,7 +189,7 @@ try {
     if (m?.url) { window.builds.push(m); this.addEventListener('message', e => { if (e.data.uses) window.uses = e.data.uses; }); }
     return post.call(this, m, ...more); }; };
   const c = await rider(b, 'Foto', { ftp: 250 }, { before: ctx => ctx.addInitScript(keep),
-    set: { view: 'street', detail3d: 0, scale3d: 0.25, solo: { plan: { mode: 'ride', route: 'zevenheuvelen', even: false, bots: 0 }, road: null, v: 2 } } });
+    set: { view: 'street', detail3d: 0, scale3d: 0.25, solo: { plan: { mode: 'ride', route: 'boxmeer', even: false, bots: 0 }, road: null, v: 2 } } });
   all.push(c);
   const pictures = [];
   c.page.on('response', r => { const p = new URL(r.url()).pathname; if (/^\/(skies|textures|plants)\//.test(p)) pictures.push(`${p} ${r.status()}`); });
@@ -197,7 +197,7 @@ try {
   const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC', 'base64');
   const points = await c.page.evaluate(async () => {
     const { unpack, at } = await import('/js/engine/route.js');
-    const r = unpack(await (await fetch('/roads/zevenheuvelen.json')).json());
+    const r = unpack(await (await fetch('/roads/boxmeer.json')).json());
     return Array.from({ length: 30 }, (_, i) => { const p = at(r, i * 12); return { lat: p.lat, lon: p.lon, dir: p.dir }; });
   });
   await c.ctx.route(/graph\.mapillary\.com/, route => {
@@ -234,10 +234,10 @@ try {
   // Beyond the photos: the 3D world, once it is built.
   await peek(c.page, app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: 1500, v: 0 }); });
   await until('no photo', () => c.page.evaluate(() => !document.querySelector('.ride').classList.contains('photos')), 10000);
-  if (!world('zevenheuvelen')) skip('zevenheuvelen', 'the 3D world beyond the photos');
+  if (!world('boxmeer')) skip('boxmeer', 'the 3D world beyond the photos');
   else await until('the 3D world', () => c.page.evaluate(() => { const w = document.querySelector('canvas.world3d'); return !!w && !w.hidden && getComputedStyle(w).visibility === 'visible'; }), 60000);
-  if (world('zevenheuvelen')) {
-    assert.deepEqual(await c.page.evaluate(() => window.builds.at(-1).lines.map(l => l.kind + (l.end ? ' end' : ''))), ['line end', 'kom', 'kom end', 'sprint'], 'the lines across its road');
+  if (world('boxmeer')) {
+    assert.deepEqual(await c.page.evaluate(() => window.builds.at(-1).lines.map(l => l.kind + (l.end ? ' end' : ''))), ['line end', 'sprint'], 'the lines across its road');
     // It asks for the picture of its sky, of the ride's time of day and weather: there where make skies made them.
     const sky = await c.page.evaluate(() => window.builds.at(-1).sky), there = existsSync(join('web', skyPicture(sky)));
     await until('the picture of its sky', async () => pictures.includes(`/${skyPicture(sky)} ${there ? 200 : 404}`));
@@ -348,16 +348,16 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
   all.push(f);
   await pastRides(f.page);
   await f.page.evaluate(() => localStorage.setItem('waaier.records', JSON.stringify({ oud: { secs: 1500, at: Date.now() } })));
-  await f.page.evaluate(async () => { (await import('/js/roads.js')).WENT.oud = { name: 'Oude berg', now: 'posbank' }; });
+  await f.page.evaluate(async () => { (await import('/js/roads.js')).WENT.oud = { name: 'Oude berg', now: 'veluwezoom' }; });
   const said = f.page.locator('#note.show', { hasText: 'De route Oude berg is er niet meer. Een andere staat nu voor je klaar.' });
   const keeps = name => f.page.evaluate(k => JSON.parse(localStorage.getItem('waaier.' + k)), name);
   const hush = () => f.page.evaluate(() => document.getElementById('note').classList.remove('show'));
   await f.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await f.page.getByRole('dialog', { name: 'Alleen rijden' }).getByRole('button', { name: /^Posbank.*km/ }).waitFor();
   await said.waitFor();
-  assert.deepEqual((await keeps('solo')).plan, { ...old, route: 'posbank', bots: 0, finish: { laps: 30 } }, 'kept with the new one');
+  assert.deepEqual((await keeps('solo')).plan, { ...old, route: 'veluwezoom', bots: 0, finish: { laps: 30 } }, 'kept with the new one');
   // Thirty laps, of a short one, are on this one as many as come to 100 km at most.
-  const most = lapsOf({ laps: 30 }, { ...ROADS.find(r => r.id === 'posbank'), lat: [0] }), finish = f.page.getByRole('group', { name: 'Finish' });
+  const most = lapsOf({ laps: 30 }, { ...ROADS.find(r => r.id === 'veluwezoom'), lat: [0] }), finish = f.page.getByRole('group', { name: 'Finish' });
   assert.ok(most > 1 && most < 30);
   assert.match(await finish.innerText(), new RegExp(`^${most} ronden`));
   await finish.getByRole('button', { name: 'Finish: minder' }).click();
@@ -372,11 +372,11 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
   await f.page.getByRole('radio', { name: 'Records' }).click();
   assert.match(await f.page.locator('.stretch').innerText(), /^Oude berg\s+De route\s+25:00/, 'its times under the name it had');
   await f.page.getByRole('button', { name: 'Terug' }).click();
-  const there = () => until('the new one, with its road', () => peek(f.page, '(app, net) => net.room.plan.route === "posbank" && net.route?.name === "Posbank"'));
+  const there = () => until('the new one, with its road', () => peek(f.page, '(app, net) => net.room.plan.route === "veluwezoom" && net.route?.name === "Posbank en Veluwezoom"'));
   await f.page.getByRole('button', { name: /^Samen rijden/ }).first().click();
   await there();
   await said.waitFor();
-  assert.equal((await keeps('plan')).route, 'posbank');
+  assert.equal((await keeps('plan')).route, 'veluwezoom');
   await hush();
   await peek(f.page, '(app, net) => net.send({ t: "plan", plan: { ...net.room.plan, route: "oud" } })');
   await said.waitFor();

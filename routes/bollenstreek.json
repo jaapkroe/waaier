@@ -1,0 +1,28 @@
+{
+  "name": "Duinen en bollenvelden",
+  "land": "NL",
+  "kind": "flat",
+  "hint": [
+    "Van de Keukenhof door de duinen naar Zandvoort",
+    "From the Keukenhof through the dunes to Zandvoort"
+  ],
+  "note": "From the Keukenhof between the bulb fields to the dunes, along the sea to Zandvoort, and back along the estates of the inner dunes.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 200,
+  "way": {
+    "bbox": [4.458, 52.255, 4.608, 52.385],
+    "zoom": 14,
+    "roads": "road",
+    "costs": { "secondary": 1.5, "primary": 3 },
+    "via": [
+      [52.26957, 4.54227], [52.27767, 4.53538], [52.29216, 4.52523], [52.2963, 4.50577], [52.29213, 4.49019],
+      [52.29516, 4.48261], [52.30103, 4.47781], [52.32205, 4.49396], [52.36176, 4.51859], [52.36294, 4.51855],
+      [52.36408, 4.5194], [52.36503, 4.52002], [52.3662, 4.52076], [52.36718, 4.5214], [52.36774, 4.52175],
+      [52.36886, 4.52243], [52.37003, 4.52352], [52.36878, 4.53708], [52.36484, 4.55738], [52.36287, 4.58531],
+      [52.35007, 4.58764], [52.3216, 4.57723], [52.31344, 4.56817], [52.31409, 4.56103], [52.30015, 4.54571],
+      [52.29592, 4.5629], [52.28807, 4.56455], [52.28236, 4.554], [52.27787, 4.54993], [52.26957, 4.54227]
+    ]
+  },
+  "world": { "margin": 900, "zoom": 14, "far": false, "style": "coast", "fog": 4000 }
+}

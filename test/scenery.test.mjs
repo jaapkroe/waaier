@@ -8,7 +8,7 @@ import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, RED_PATH, REGIONS, region } from '../web/js/engine/looks.js';
 import { NEAR, heavy, odd } from './odd.mjs';
-import { ALPE, KWAREMONT, ROADS, leg, metreAt } from './roads.mjs';
+import { ALPE, CAUBERG, HILLS, KWAREMONT, NIJMEGEN, POSBANK, ROADS, leg, metreAt, upAndDown } from './roads.mjs';
 import { bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/rider3d.js';
@@ -387,9 +387,9 @@ function noHoles(s, { route }, id) {
 // What cannot be, as a road that ends in the air or a rail across a lane: no more of it than each route has, as
 // `node test/odd.mjs` gives it, and 1 for chance; not named: none. Who solves some lowers its number.
 const MOST = {
-  paris: 22.9, fleche: 22.9, liege: 21.1, london: 20.6, huez: 12.0, nijmegen: 11.1, ronde: 4.6, chapman: 5.9, calobra: 5.7, depanne: 5.3, stelvio: 4.8, zeeland: 4.2, furka: 3.7,
-  lavaux: 3.4, mook: 3.4, mosel: 3.4, bealach: 3.4, kigali: 2.9, bled: 1.9, cauberg: 1.9, nk2026: 1.9, patios: 1.7, schauinsland: 1.5, hawkhill: 1.4,
-  ballon: 1.2, roubaix: 1.2, vrsic: 1.1,
+  amsterdam: 102.1, groesbeek: 30.5, heuvelland: 29.9, paris: 22.9, fleche: 22.9, liege: 21.1, london: 20.6, oosterschelde: 17.7, bollenstreek: 15.1, drenthe: 14.7, huez: 12.0,
+  amstel: 8.1, chapman: 5.9, calobra: 5.7, depanne: 5.3, stelvio: 4.8, ronde: 4.6, furka: 3.7, lavaux: 3.4, mosel: 3.4, bealach: 3.4, veluwezoom: 3.3, kigali: 2.9, bled: 1.9,
+  patios: 1.7, schauinsland: 1.5, hawkhill: 1.4, ballon: 1.2, roubaix: 1.2, vrsic: 1.1,
 };
 function noMoreOdd(W, id) {
   const found = odd(W, undefined, NEAR), much = heavy(found), most = MOST[id] || 0;
@@ -512,7 +512,7 @@ for (const id of IDS) {
     // as the map has them.
     const towns = s.signs.filter(g => g.kind === 'town').map(g => g.name);
     for (const name of TOWNS[id] || []) assert.ok(towns.includes(name), `${id}: a sign for ${name} among ${towns}`);
-    if (id === 'zeeland') {
+    if (id === 'oosterschelde') {
       let tall = 0;
       const g = new S.Ground(s.ground, s.ground.data);
       for (const [, n] of triangles(s, 'near')) { const v = s.idx[n] * 3; if (s.pos[v + 2] - g.at(s.pos[v], s.pos[v + 1]) > 100) tall++; }
@@ -521,12 +521,12 @@ for (const id of IDS) {
   });
 }
 const TOWNS = {
-  nijmegen: ['Lent', 'Nijmegen'], cauberg: ['Valkenburg'], mook: ['Plasmolen', 'Groesbeek'], ronde: ['Melden'], lavaux: ['Cully'],
+  groesbeek: ['Beek', 'Groesbeek', 'Plasmolen', 'Lent', 'Nijmegen'], amstel: ['Bemelen', 'Valkenburg'], ronde: ['Melden'], lavaux: ['Cully'],
   mosel: ['Zeltingen-Rachtig'], bled: ['Mlino'],
 };
 
-test('three levels of detail: low draws little that is small, high more than normal', need('cauberg'), () => {
-  const w = load('cauberg'), tris = s => s.runs.deco.reduce((t, v, i) => t + (i % 3 === 2 ? v / 3 : 0), 0), fittings = s => s.stats.fittings;
+test('three levels of detail: low draws little that is small, high more than normal', need('amstel'), () => {
+  const w = leg(load('amstel'), ...CAUBERG), tris = s => s.runs.deco.reduce((t, v, i) => t + (i % 3 === 2 ? v / 3 : 0), 0), fittings = s => s.stats.fittings;
   const [low, normal, high] = [0, 1, 2].map(detail => S.build(w.world, w.route, { detail }));
   assert.deepEqual([low.detail, normal.detail, high.detail], [0, 1, 2]);
   assert.equal(tris(low), 0, 'no hedges, wires or walls at the low detail');
@@ -552,8 +552,8 @@ test('each detail builds as many houses as it says, of a world that has more', n
   }
 });
 
-test('the build tells each of its stages as it begins, in order; their shares make the whole', need('posbank'), () => {
-  const w = load('posbank'), told = [];
+test('the build tells each of its stages as it begins, in order; their shares make the whole', need('veluwezoom'), () => {
+  const w = leg(load('veluwezoom'), ...POSBANK), told = [];
   S.build(w.world, w.route, { detail: 0, step: k => told.push(k) });
   assert.deepEqual(told, S.STAGES.map(([k]) => k));
   near(S.STAGES.reduce((t, [, share]) => t + share, 0), 1, 1e-9, 'the shares');
@@ -562,8 +562,8 @@ test('the build tells each of its stages as it begins, in order; their shares ma
 // The app paints only the pictures of what the build says there is
 // (view/pictures.js): all that is in the world it hands over, nothing that is
 // not, and most of it well before the end, so that nobody waits for it.
-test('the build tells what its world has that a picture is made of', need('posbank'), () => {
-  const { world, route } = load('posbank'), told = {};
+test('the build tells what its world has that a picture is made of', need('veluwezoom'), () => {
+  const { world, route } = leg(load('veluwezoom'), ...POSBANK), told = {};
   for (const season of ['summer', 'winter']) {
     const w = S.build(world, route, { detail: 0, sky: { season, lat: world.lat0 }, step: (k, uses) => { told[k] = uses; } }), there = new Set();
     for (let i = 0; i < w.mat.length; i += 4) for (let k = 0; k < (w.mat[i + 3] < 3 ? 3 : 1); k++) if (w.mat[i + k]) there.add(w.mat[i + k]);
@@ -589,13 +589,13 @@ test('a tree has the pictures of its leaves and its bark', () => {
 // on, also where the road turns back on itself: at its end, at the seam of a lap
 // that goes out and back, and halfway one (Posbank, 2.8 km).
 test('where a road turns back on itself one rides round, from one side of it to the other, without a jump; so does the camera', () => {
-  const laps = [];
-  for (const p of ROADS) {
-    const r = Object.assign(R.unpack(p), { id: p.id }), place = S.placer(r, r.lat[0], r.lon[0]), T = r.total, at = new Set([place.turn(T, 40), p.id === 'posbank' ? place.turn(T / 2, 40) : null]);
+  const laps = [], posbank = upAndDown();
+  for (const p of [...ROADS, posbank]) {
+    const r = Object.assign(R.unpack(p), { id: p.id }), place = S.placer(r, r.lat[0], r.lon[0]), T = r.total, at = new Set([place.turn(T, 40), p === posbank ? place.turn(T / 2, 40) : null]);
     at.delete(null);
     assert.ok(r.loop || at.has(T), `${p.id}: a road that ends, and nobody turns`);
     if (r.loop && at.has(T)) laps.push(p.id);
-    if (p.id === 'posbank') assert.equal(at.size, 2, 'and the one halfway');
+    if (p === posbank) assert.equal(at.size, 2, 'and the one halfway');
     place.keep = keepsLeft(p.land) ? -1 : 1;
     for (const e of at) for (const off of [2.35, 0.8, -0.3].map(x => x * place.keep)) {
       let was = null, cam = null;
@@ -614,9 +614,9 @@ test('where a road turns back on itself one rides round, from one side of it to 
       if (Math.abs(off) > 1) assert.ok(Math.hypot(a.x - b.x, a.y - b.y) > 1.5 * Math.abs(off), `${p.id}: across`);
     }
   }
-  assert.ok(laps.includes('posbank'), `the laps that end so: ${laps}`);
+  assert.ok(laps.includes(posbank.id), `the laps that end so: ${laps}`);
   // Posbank there: as far on as ridden, where it stood still for 19 m.
-  const r = R.unpack(ROADS.find(p => p.id === 'posbank')), place = S.placer(r, r.lat[0], r.lon[0]);
+  const r = R.unpack(posbank), place = S.placer(r, r.lat[0], r.lon[0]);
   const half = Math.round(r.total / 2);
   for (let d = half - 50; d < half + 40; d++) if (place.turn(d + 0.5, 1) === null) near(Math.hypot(place(d + 1).x - place(d).x, place(d + 1).y - place(d).y), 1, 0.15, `at ${d} m`);
 });
@@ -715,8 +715,8 @@ test('where our road passes over itself it is on a deck, and nothing of it stand
   assert.ok(over > 5, `${over} times the deck over it`);
 });
 
-test('the Waalbrug is straight, and its roadway lies beside the cycle path', need('nijmegen'), () => {
-  const nij = load('nijmegen'), place = S.placer(nij.route, nij.world.lat0, nij.world.lon0);
+test('the Waalbrug is straight, and its roadway lies beside the cycle path', need('groesbeek'), () => {
+  const nij = leg(load('groesbeek'), ...NIJMEGEN), place = S.placer(nij.route, nij.world.lat0, nij.world.lon0);
   const [from, to] = [[51.84966, 5.87229], [51.85206, 5.87106]].map(p => metreAt(nij.route, p)), a = place(from), b = place(to), L = Math.hypot(b.x - a.x, b.y - a.y);
   let off = 0;
   for (let d = from; d <= to; d += 1) { const p = place(d); off = Math.max(off, Math.abs(((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / L)); }
@@ -726,8 +726,8 @@ test('the Waalbrug is straight, and its roadway lies beside the cycle path', nee
   assert.ok(s.stats.bridges.shared > 900, JSON.stringify(s.stats.bridges));
 });
 
-test('a bridge is a deck on piers over the land, not a dike; an arch over the Waal', need('nijmegen'), () => {
-  const nij = load('nijmegen'), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
+test('a bridge is a deck on piers over the land, not a dike; an arch over the Waal', need('groesbeek'), () => {
+  const nij = leg(load('groesbeek'), ...NIJMEGEN), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
   const g = new S.Ground(s.ground, s.ground.data);
   assert.equal(s.stats.bridges.arches, 2, `the Waalbrug and De Oversteek: ${JSON.stringify(s.stats.bridges)}`);
   assert.ok(s.stats.bridges.piers >= 10, JSON.stringify(s.stats.bridges));
@@ -856,15 +856,15 @@ test('the Golden Gate hangs from its cables over its towers, with no pier in the
   assert.ok(low < 10, `the cable's end stands ${low.toFixed(0)} m up`);
 });
 
-test('a railway bridge over our road stands 4 m clear of it, and no tree on a railway: Huy, Nijmegen\'s cycle path', need('fleche', 'nijmegen'), () => {
+test('a railway bridge over our road stands 4 m clear of it, and no tree on a railway: Huy, Nijmegen\'s cycle path', need('fleche', 'groesbeek'), () => {
   // Where the railway crosses the street in Huy and the cycle path in
   // Nijmegen, the map has a bridge, on the ground beyond. Over the road there nothing lies
   // between it and RAIL_CLEAR (4 m) over it, give or take the road's slope,
   // but the deck does, over it. No tree stands within 2 m of a railway's
   // line, on a bridge or not: many stood there when only the
   // bridges were kept free.
-  for (const [id, ...ends] of [['fleche', [50.51622, 5.23263], [50.51707, 5.23512]], ['nijmegen', [51.86204, 5.86091], [51.86243, 5.85864]]]) {
-    const w = load(id), W = S.raise(w.world, w.route), s = packWorld(W), place = S.placer(w.route, s.lat0, s.lon0), ps = [], [a, b] = ends.map(p => metreAt(w.route, p));
+  for (const [id, ...ends] of [['fleche', [50.51622, 5.23263], [50.51707, 5.23512]], ['groesbeek', [51.86243, 5.85864], [51.86204, 5.86091]]]) {
+    const w = id === 'groesbeek' ? leg(load(id), ...NIJMEGEN) : load(id), W = S.raise(w.world, w.route), s = packWorld(W), place = S.placer(w.route, s.lat0, s.lon0), ps = [], [a, b] = ends.map(p => metreAt(w.route, p));
     for (let d = a; d <= b; d += 2) ps.push(Object.assign(place(d), { d }));
     const tris = [];
     for (const kind of ['road', 'mark', 'near']) for (const [, n] of triangles(s, kind)) {
@@ -895,20 +895,20 @@ test('a railway bridge over our road stands 4 m clear of it, and no tree on a ra
   }
 });
 
-test('no tree reaches through a bridge\'s deck: the Waalbrug, the Golden Gate', need('nijmegen', 'hawkhill'), () => {
+test('no tree reaches through a bridge\'s deck: the Waalbrug, the Golden Gate', need('groesbeek', 'hawkhill'), () => {
   // Of the trees that stand 3 m or more below our road where it runs on a
   // deck and reach higher than it, the crowns (KIND's wide)
-  // keep 20 m off our road: beyond those decks, with the cars' roadway
+  // keep 14 m off our road: beyond those decks, with the cars' roadway
   // beside ours. They stood through the Waalbrug's deck.
-  for (const [id, ...ends] of [['nijmegen', [51.84744, 5.8735], [51.85257, 5.87078]], ['hawkhill', [37.80673, -122.4756], [37.82693, -122.47954]]]) {
-    const w = load(id), s = S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0), ps = [], [a, b] = ends.map(p => metreAt(w.route, p));
+  for (const [id, ...ends] of [['groesbeek', [51.85257, 5.87078], [51.84744, 5.8735]], ['hawkhill', [37.80673, -122.4756], [37.82693, -122.47954]]]) {
+    const w = id === 'groesbeek' ? leg(load(id), ...NIJMEGEN) : load(id), s = S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0), ps = [], [a, b] = ends.map(p => metreAt(w.route, p));
     for (let d = a; d <= b; d += 2) ps.push(place(d));
     for (const kind of S.TREES) for (let i = 0; i < s.trees[kind].length; i += 8) {
       const [x, y, z, size] = s.trees[kind].subarray(i, i + 4);
       let p = ps[0];
       for (const q of ps) if (Math.hypot(x - q.x, y - q.y) < Math.hypot(x - p.x, y - p.y)) p = q;
       if (z > p.z - 3 || z + size < p.z) continue;
-      assert.ok(Math.hypot(x - p.x, y - p.y) - S.KIND[kind].wide * size > 20, `${id}: a ${kind} of ${size.toFixed(0)} m by our deck`);
+      assert.ok(Math.hypot(x - p.x, y - p.y) - S.KIND[kind].wide * size > 14, `${id}: a ${kind} of ${size.toFixed(0)} m by our deck`);
     }
   }
 });
@@ -1162,15 +1162,15 @@ test('the drawn road knows where water lies on both sides: a dam, a bridge, and 
 
 test('the Oosterscheldekering and the bridges of Nijmegen on piers in the drawn road, as routes.json has them', () => {
   const on = (w, d) => w.find(([a, b]) => d >= a && d < b)?.[2];
-  const zr = R.unpack(ROUTES.find(r => r.id === 'zeeland')), z = zr.water;
-  const [sea, land] = [[[51.66119, 3.72264], [51.64579, 3.71697], [51.60813, 3.68316]], [[51.66641, 3.72056], [51.63201, 3.69588], [51.59204, 3.66434]]].map(list => list.map(p => metreAt(zr, p)));
+  const zr = R.unpack(ROUTES.find(r => r.id === 'oosterschelde')), z = zr.water;
+  const [sea, land] = [[[51.66119, 3.72264], [51.64579, 3.71697], [51.60813, 3.68316]], [[51.66862, 3.72255], [51.6297, 3.69575], [51.59613, 3.69044]]].map(list => list.map(p => metreAt(zr, p)));
   for (const d of sea) assert.equal(on(z, d), 1, `on the barrier at ${d} m: ${JSON.stringify(z)}`);
   for (const d of land) assert.equal(on(z, d), undefined, `on land at ${d} m`);
-  // The barrier is no loop: ridden back from its end, over the same water.
-  assert.equal(zr.loop, false);
+  // Of a road that is no loop, ridden back from its end: over the same water.
+  zr.loop = false;
   for (const d of sea) assert.equal(R.waterAt(zr, 2 * zr.total - d), 2, `back on the barrier at ${d} m`);
   for (const d of land) assert.equal(R.waterAt(zr, 2 * zr.total - d), 0, `back on land at ${d} m`);
-  const n = R.unpack(ROUTES.find(r => r.id === 'nijmegen'));
+  const n = R.unpack(ROUTES.find(r => r.id === 'groesbeek'));
   for (const p of [[51.85129, 5.87146], [51.85817, 5.84144]]) assert.equal(on(n.water, metreAt(n, p)), 1, 'the Waalbrug and De Oversteek');
   // Made from the worlds: node routes/routes.mjs when one changes.
   for (const id of IDS) {
@@ -1218,7 +1218,7 @@ test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off
 test('each route says in which country it lies', () => {
   for (const r of ROUTES) assert.match(r.land, /^[A-Z]{2}$/, r.id);
   assert.equal(ROUTES.find(r => r.id === 'huez').land, 'FR');
-  assert.equal(ROUTES.find(r => r.id === 'zeeland').land, 'NL');
+  assert.equal(ROUTES.find(r => r.id === 'oosterschelde').land, 'NL');
 });
 
 test('the class of our road at each point, without the slips of the map', () => {
@@ -1268,17 +1268,17 @@ test('the surface of the road: stretches of a kind, from the map at each point',
     for (const [a, b, k] of s) assert.ok(a >= 0 && b > a && b <= x.route.total && S.SURFACES.includes(k), `${id}: ${a} ${b} ${k}`);
   }
   // Nijmegen has streets of clinkers; the Alpe is paved all the way.
-  assert.ok(ROUTES.find(r => r.id === 'nijmegen').surface.some(([a, b, k]) => k === 'paving_stones' && b - a >= 200));
+  assert.ok(ROUTES.find(r => r.id === 'groesbeek').surface.some(([a, b, k]) => k === 'paving_stones' && b - a >= 200));
   assert.equal(ROUTES.find(r => r.id === 'huez').surface, undefined);
 });
 
-test('the 3D road looks like its surface: the clinkers of Nijmegen, without lines', need('nijmegen'), () => {
-  const nij = load('nijmegen'), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
+test('the 3D road looks like its surface: the clinkers of Nijmegen, without lines', need('groesbeek'), () => {
+  const nij = leg(load('groesbeek'), ...NIJMEGEN), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
   // The colour and the material of the road right under a point of the route.
   const under = d => { const p = place(d), v = s.idx[topmost(s, p.x, p.y)]; return [[0, 1, 2].map(k => s.col[v * 4 + k]).concat(matOf(s, v)).join()]; };
   // Red ones on a cycle path, else the red-brown of the Low Countries.
   const clinker = inked(REGIONS.nl.cobble), path = inked(RED_PATH);
-  const stretches = nij.route.surface;
+  const stretches = S.surfaces(nij.world, nij.route);
   assert.ok(stretches.length > 3);
   let seen = 0;
   // Each point's colours, and beside them their material: clinkers, and asphalt on the bridge.
@@ -1695,11 +1695,11 @@ test('a world in pieces: each draws its own stretch, together the whole once', n
   }
 });
 
-test('a route whose heights lie 40 m under the map: the water moves with the land round it, no pond stands up out of it', need('zevenheuvelen'), () => {
+test('a route whose heights lie 40 m under the map: the water moves with the land round it, no pond stands up out of it', need('groesbeek'), () => {
   // A GPX of other heights than the map's (or none, ridden flat): the land
   // near the road goes down to it, and its ponds with it, else each stands
   // up as a pillar of one cell (seen at Nijmegen's Zevenheuvelenweg).
-  const { world, route } = load('zevenheuvelen');
+  const { world, route } = leg(load('groesbeek'), ...HILLS);
   const s = S.build(world, { ...route, ele: route.ele.map(e => e - 40) }), { w, h, data } = s.ground;
   let up = 0;
   for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {

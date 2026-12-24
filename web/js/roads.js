@@ -6,7 +6,7 @@
 import { unpack } from './engine/route.js';
 
 // The route of who has not chosen one yet.
-export const FIRST = 'zevenheuvelen';
+export const FIRST = 'groesbeek';
 
 // Our routes that went, by id: the name they had, for the times in the
 // record book, and the route that took their place (one there is now), for
@@ -14,9 +14,16 @@ export const FIRST = 'zevenheuvelen';
 export const WENT = {
   alpe: { name: 'Alpe d’Huez', now: 'huez' },
   arenberg: { name: 'Trouée d’Arenberg', now: 'roubaix' },
+  cauberg: { name: 'Cauberg en Sibbe', now: 'amstel' },
   huy: { name: 'Mur de Huy', now: 'fleche' },
   kwaremont: { name: 'Kwaremont en Paterberg', now: 'ronde' },
+  mook: { name: 'Sint Jansberg', now: 'groesbeek' },
+  nijmegen: { name: 'Nijmegen, twee bruggen', now: 'groesbeek' },
+  nk2026: { name: 'NK 2026', now: 'groesbeek' },
+  posbank: { name: 'Posbank', now: 'veluwezoom' },
   ventoux: { name: 'Mont Ventoux', now: 'bedoin' },
+  zeeland: { name: 'Oosterscheldekering', now: 'oosterschelde' },
+  zevenheuvelen: { name: 'Zevenheuvelenweg', now: 'groesbeek' },
 };
 // The id of the route to ride for one named before.
 export const nowOf = id => WENT[id]?.now || id;

@@ -71,7 +71,9 @@ async function underMeter(page) {
 }
 try {
   for (const kind of ['ftms', 'fec', 'power', 'deaf']) {
-    const r = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false } });
+    // On the last lap of the Amstel Gold Race, of asphalt where it starts.
+    const solo = { plan: { mode: 'ride', route: 'amstel', even: true, bots: 0 }, road: null, v: 2 };
+    const r = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false, solo } });
     await r.page.evaluate(fake, kind);
     const { page } = r;
     await page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
@@ -168,7 +170,7 @@ try {
   // feel them (page 252, a brick road); the profile says so beside the slope.
   const n = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false } });
   await n.page.evaluate(fake, 'neo');
-  await n.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'nijmegen', even: true, together: false, bots: 0 }, road: null, v: 2 })));
+  await n.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'groesbeek', even: true, together: false, bots: 0 }, road: null, v: 2 })));
   await n.page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
   await n.page.getByRole('button', { name: /^Verbinden$/ }).first().click({ noWaitAfter: true, timeout: 4000 });
   await n.page.getByText('Verbonden', { exact: true }).waitFor({ timeout: 5000 });
@@ -550,7 +552,7 @@ try {
   // the land of Neeltje Jans between; on the way back from the end as well.
   const by = await k.page.evaluate(async () => {
     const [{ World }, { unpack }, { app }] = await Promise.all([import('/js/view/world.js'), import('/js/engine/route.js'), import('/js/main.js')]);
-    const route = unpack(await (await fetch('/roads/zeeland.json')).json());
+    const route = unpack(await (await fetch('/roads/oosterschelde.json')).json());
     const c = document.body.appendChild(document.createElement('canvas'));
     c.style.cssText = 'position: fixed; left: 0; top: 0; width: 400px; height: 250px';
     const w = new World(c);

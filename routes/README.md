@@ -6,8 +6,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
 |---|---|
 | `<id>.json` | a route's entry: all there is to say of it ([below](#an-entry)) |
 | `entry.mjs` | reads and checks an entry, for all that use one: it says which field is missing or wrong |
-| `<id>.gpx` | its road: made by `route.py`, or published by others (the NK 2026 lap) |
-| `routes.txt` | roads without a GPX file, as Valhalla gave them, leg by leg: the shape and the heights (its head says how) |
+| `<id>.gpx` | its road: made by `route.py` |
 | `routes.mjs` | builds `web/routes.json` and `web/roads/` from these |
 | `around.mjs` | what stands round a route, small, for the drawn road: `around` in `web/roads/<id>.json`, from its world ([the drawn road](../docs/world3d.md#the-drawn-road)) |
 | `under.mjs` | where a route goes under a main road on level land, for its heights: the height map has the road on top |
@@ -25,7 +24,7 @@ book and for whoever's plan names it: it stays while its road does.
   `kind` (one of `KINDS` in `web/js/engine/lands.js`): what the route choice shows;
 - `note`: which way it goes, for who reads the entry;
 - `src` and `licence`: the credit the app shows with it, and on what terms its road is ours to use;
-- `smooth`: over how many metres its heights are smoothed; `back: true`: ridden back the same way;
+- `smooth`: over how many metres its heights are smoothed;
 - `way`: how `route.py` finds its road ([below](#over-overtures-roads)); a route without it has its road from elsewhere;
 - `world`: how its 3D world is baked. `margin`: how far round the route, m;
   `zoom`: of its heights; `far`: whether it has the mountains round it
@@ -61,9 +60,8 @@ the other. Its road (the points every 10 m,
 water, surface, width and what stands round it) is `web/roads/<id>.json`, which the app fetches when the
 route is chosen.
 
-`routes.mjs` checks each leg of `routes.txt` (its length,
-where it ends and joins the next) and says what it found of every route:
-its length, climbing, water and surface.
+`routes.mjs` says what it found of every route: its length, climbing, water
+and surface.
 
 A new route needs:
 
@@ -129,7 +127,7 @@ cover half of it or less. A roof the map does not give is left empty
 world](../docs/world3d.md), "A route of one's own"; [the
 server](../docs/server.md), "Worlds of one's own"):
 
-    node routes/bake.mjs nijmegen --out /tmp/nijmegen.bin       # its settings in nijmegen.json
+    node routes/bake.mjs groesbeek --out /tmp/groesbeek.bin     # its settings in groesbeek.json
     node routes/bake.mjs ride.gpx                               # → ride.bin, bake.js's defaults
     node routes/bake.mjs --pieces /tmp/ride ride.gpx            # in pieces of some 5 km, as the server
 
@@ -147,5 +145,4 @@ most (1024). Without `--out` one of our routes goes to `web/worlds/`.
 
 Data: Overture Maps Foundation, release 2026-11-18 (© OpenStreetMap
 contributors, ODbL; ESA WorldCover, CC BY 4.0). Heights: Terrarium tiles
-(Mapzen, AWS Open Data; among others SRTM, GMTED and EU-DEM). Valhalla's
-roads: © OpenStreetMap contributors, ODbL.
+(Mapzen, AWS Open Data; among others SRTM, GMTED and EU-DEM).

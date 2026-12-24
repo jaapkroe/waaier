@@ -1,16 +1,13 @@
 // Builds web/routes.json and web/roads/ from the routes' entries here
-// (<id>.json, README.md) and their roads (<id>.gpx, or the legs in
-// routes.txt): node routes/routes.mjs [id ...], those alone or all of them.
+// (<id>.json, README.md) and their roads (<id>.gpx): node routes/routes.mjs
+// [id ...], those alone or all of them.
 // routes.json is light, what the route choice shows, a line for each route;
 // its road (its points every 10 m, water and surface) is a file of its own,
 // roads/<id>.json, fetched when the route is chosen.
-// Every leg must be as long as its header says, end near the point asked
-// (Valhalla moves it to the nearest road) and start where the last one ended:
-// one wrong character in a shape moves everything after it.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { region } from '../web/js/engine/looks.js';
-import { build, meters, pack, parseGpx, unpack } from '../web/js/engine/route.js';
+import { build, pack, parseGpx, unpack } from '../web/js/engine/route.js';
 import * as scenery from '../web/js/engine/scenery.js';
 import { sketch } from '../web/js/engine/tiles.js';
 import { around as make } from './around.mjs';
@@ -22,46 +19,6 @@ const stop = why => { console.error(why); process.exit(1); };
 const ids = process.argv.length > 2 ? process.argv.slice(2) : all, entries = {};
 for (const id of ids) try { entries[id] = entry(id); } catch (e) { stop(e.message); }
 
-function decode(s) {
-  const out = [];
-  let i = 0;
-  let lat = 0;
-  let lon = 0;
-  const next = () => {
-    let r = 0;
-    let shift = 0;
-    let b;
-    do { b = s.charCodeAt(i++) - 63; r |= (b & 31) << shift; shift += 5; } while (b >= 32);
-    return r & 1 ? ~(r >> 1) : r >> 1;
-  };
-  while (i < s.length) { lat += next(); lon += next(); out.push({ lat: lat / 1e6, lon: lon / 1e6 }); }
-  return out;
-}
-
-const lines = read('routes.txt').split('\n').filter(l => l && !l.startsWith('# ') && !l.startsWith('#\n'));
-const roads = {};
-let bad = 0;
-for (let i = 0; i < lines.length; i += 3) {
-  const [, id, km, every, lat, lon] = lines[i].split(' ');
-  const heights = lines[i + 1].split(',').map(Number);
-  const pts = decode(lines[i + 2].replaceAll('\\\\\\\\', '\\'));
-  let d = 0;
-  pts.forEach((p, k) => {
-    if (k) d += meters(pts[k - 1].lat, pts[k - 1].lon, p.lat, p.lon);
-    const h = Math.min(heights.length - 1, d / every);
-    const a = Math.floor(h);
-    p.ele = heights[a] + ((heights[a + 1] ?? heights[a]) - heights[a]) * (h - a);
-  });
-  const end = pts[pts.length - 1];
-  const miss = meters(end.lat, end.lon, +lat, +lon);
-  const prev = roads[id]?.at(-1);
-  const join = prev ? meters(prev.lat, prev.lon, pts[0].lat, pts[0].lon) : 0;
-  const ok = Math.abs(d / 1000 - km) < 0.05 && miss < 200 && join < 2;
-  if (!ok) bad++;
-  console.log(`${ok ? 'ok ' : 'BAD'} ${id}: ${(d / 1000).toFixed(3)} km (${km}), ends ${Math.round(miss)} m from the point asked`);
-  (roads[id] ||= []).push(...pts);
-}
-if (bad) process.exit(1);
 const WEB = new URL('../web/', import.meta.url), dir = new URL('roads/', WEB);
 mkdirSync(dir, { recursive: true });
 // The choice: what the road unpacks to, so the numbers are the ones of the
@@ -70,12 +27,10 @@ mkdirSync(dir, { recursive: true });
 const SHAPE = 61;
 const made = ids.map(id => {
   const m = entries[id];
-  if (existsSync(new URL(`${id}.gpx`, import.meta.url))) roads[id] = parseGpx(read(`${id}.gpx`)).points;
-  if (!roads[id]) stop(`${id}: no road: ${m.way ? `python routes/route.py ${id} makes routes/${id}.gpx` : `routes/${id}.gpx is not there, nor its legs in routes.txt`}`);
-  const pts = m.back ? [...roads[id], ...roads[id].slice(0, -1).reverse()] : roads[id];
+  if (!existsSync(new URL(`${id}.gpx`, import.meta.url))) stop(`${id}: no road: ${m.way ? `python routes/route.py ${id} makes routes/${id}.gpx` : `routes/${id}.gpx is not there`}`);
   // Where a router was sent to a point off the way, it rides there and back:
   // cut out (not the turn of an out-and-back route, which is longer).
-  const r = build(m.name, pts, { smooth: m.smooth, spurs: 1000 });
+  const r = build(m.name, parseGpx(read(`${id}.gpx`)).points, { smooth: m.smooth, spurs: 1000 });
   let top = 0;
   for (let i = 10; i < r.n; i++) top = Math.max(top, (r.ele[i] - r.ele[i - 10]) / (10 * r.step));
   console.log(`${id}: ${(r.total / 1000).toFixed(1)} km, ${r.gain} m up, steepest 100 m ${(top * 100).toFixed(1)}%, loop ${r.loop}`);

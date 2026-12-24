@@ -1089,12 +1089,12 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   assert.ok(!paint(own('stelvio'), -0.2, 0.2) && paint(own('stelvio'), half - 0.4, half));
   assert.ok(paint(own('angliru'), -0.2, 0.2) && !paint(own('angliru'), half - 0.4, half));
   // From 300 m on red lanes, from 550 m a bank on its right and none on its left, higher than who rides there, as on the Cauberg.
-  const s = having([[300, LONG, STRETCHES.cauberg[0].has], [550, LONG, STRETCHES.cauberg[1].has]], { z: () => 100, style: 'nl', country: 'NL' }), red = (x, y) => { const [, of] = top(s, x, y); return of; };
+  const s = having([[300, LONG, STRETCHES.amstel[0].has], [550, LONG, STRETCHES.amstel[1].has]], { z: () => 100, style: 'nl', country: 'NL' }), red = (x, y) => { const [, of] = top(s, x, y); return of; };
   assert.equal(red(2.5, 400), 'asphalt');
   assert.ok(top(s, 9, 590)[0] > 101.5 && Math.abs(top(s, -9, 590)[0] - 100) < 0.6, `its bank is ${top(s, 9, 590)[0]} m high`);
   assert.ok(Math.abs(top(s, 9, 400)[0] - 100) < 0.6);
   // A path that comes to ours goes through it, where it lay over it as a sheet.
-  const through = world({ z: () => 100, style: 'nl', country: 'NL', id: 'cauberg', roads: [['path', null, [[0, 590], [60, 590]]]] }).s;
+  const through = world({ z: () => 100, style: 'nl', country: 'NL', id: 'amstel', roads: [['path', null, [[0, 590], [60, 590]]]] }).s;
   for (let x = 4; x < 19; x += 1) near(top(through, x, 590)[0], 100, 0.25, `the path ${x} m from ours`);
   // So does one that leads from such a path to another, along ours: it went up over the bank between them.
   const link = having([[150, 450, { banks: [0, 4] }]], { z: () => 100, style: 'nl', country: 'NL', roads: [[[0, 270], [12, 270]], [[12, 270], [12, 300]], [[12, 300], [12, 330]], [[12, 330], [0, 330]]].map(p => ['path', null, p]) });

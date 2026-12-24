@@ -1,0 +1,33 @@
+{
+  "name": "Nijmegen en de Zevenheuvelen",
+  "land": "NL",
+  "kind": "hills",
+  "hint": [
+    "Rondje Rijk van Nijmegen: heuvels, hei en beide bruggen",
+    "A loop round Nijmegen: hills, heath and both its bridges"
+  ],
+  "note": "From the Waalkade under the ridge to Beek, up the van Randwijckweg and the Oude Holleweg (the NK 2026's climbs), over the Zevenheuvelenweg to Groesbeek, by Grafwegen, Plasmolen, Mook and the Mookerheide back to Nijmegen, over De Oversteek and back over the Waalbrug.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 150,
+  "way": {
+    "bbox": [5.817, 51.723, 5.975, 51.875],
+    "zoom": 15,
+    "roads": "road",
+    "costs": { "cycleway": 1.05, "secondary": 1.4, "primary": 6 },
+    "over": [
+      [[51.8529, 5.83632], [51.86577, 5.84997], 10],
+      [[51.85776, 5.86845], [51.84736, 5.87355], 4]
+    ],
+    "via": [
+      [51.84858, 5.87222], [51.8416, 5.88942], [51.8388, 5.89828], [51.82981, 5.92187], [51.82799, 5.92704],
+      [51.82661, 5.92786], [51.82296, 5.92518], [51.82255, 5.92299], [51.82272, 5.92201], [51.82665, 5.92259],
+      [51.82461, 5.91435], [51.81981, 5.92136], [51.81771, 5.92237], [51.79609, 5.9299], [51.78531, 5.93173],
+      [51.7694, 5.93431], [51.76216, 5.94075], [51.75846, 5.94299], [51.75391, 5.93691], [51.75209, 5.94211],
+      [51.75061, 5.9468], [51.74183, 5.9527], [51.73803, 5.95508], [51.7383, 5.9196], [51.7532, 5.8852], [51.761, 5.9006],
+      [51.76448, 5.90728], [51.77325, 5.89841], [51.80983, 5.87913], [51.84076, 5.86039], [51.8512, 5.8485],
+      [51.8537, 5.8374], [51.8604, 5.843], [51.8571, 5.8683], [51.8461, 5.8747], [51.84858, 5.87222]
+    ]
+  },
+  "world": { "margin": 900, "zoom": 15, "far": false, "style": "nl", "fog": 3500 }
+}
