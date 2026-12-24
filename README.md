@@ -32,7 +32,8 @@ a shower halfway up the Stelvio. See it in 3D, drawn flat in 2D for an older
 phone, or as street photos.
 
 **Explore.** Alone, you need no route: start where one of ours does and choose your
-own turns, left, right or straight on, at every junction for kilometres around.
+own turns, left, right or straight on, at every junction for kilometres around. The
+way you take is lit on the road, and where the road ends you turn round.
 
 | | |
 |:---:|:---:|

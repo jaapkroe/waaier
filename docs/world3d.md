@@ -121,9 +121,16 @@ route as any other that grows as it is ridden. So speed, slope, trainer, profile
 and recording know nothing of it. At a junction it goes straight on, the same
 kind of road first, then the larger, unless another turn is chosen up to 15 m
 before it. One is chosen at a time: the buttons say how far the next left and
-right are on the road without it, and another takes its place. Junctions within 25 m are one, or every cycle path beside a road
-would ask for a choice, and a way counts only where one can ride 400 m on. Where
-the road or the world ends, one turns round.
+right are on the road without it, and another takes its place. Junctions within
+25 m are one, or every cycle path beside a road would ask for a choice, and a way
+counts only where one can ride 400 m on. Where the road or the world ends, one
+turns round.
+
+The way one will ride is lit on the road from 70 m before a junction with a
+choice until past it: a band with arrowheads, along the line one rides, of its
+own light. Across the road where one turns round stands a barrier. Both are drawn
+by the view (`view/guide3d.js`) for the road as it is chosen now, and are no part
+of the world.
 
 The builder shapes one road, ours. So exploring builds the world a window at a
 time: the road from some 300 m behind the rider to where it ends, cut from the
@@ -131,9 +138,12 @@ world's file and built as a small world of its own (`#wander` in
 `view/world3d.js`). The next is built when less than 700 m of the road it has are
 left, or when a turn is chosen nearer than that. Until it is there the old one is
 drawn: past the turn one rides the map's road as it lies there, at the height of
-the drawn ground. The new one takes its place in one picture, and what it lies
-apart from the old one goes in a second or two. It is only for worlds that are
-one file, of our own routes, and only in 3D.
+the drawn ground. That goes on for as far as it is finished as our own road is,
+150 m from that (`WHOLE`). Is the next one still not there, then the road ends
+at that place as any that ends: the barrier shows from 100 m before, and one
+turns round. The new one takes its place in one picture, and what it lies apart
+from the old one goes in a second or two. It is only for worlds that are one
+file, of our own routes, and only in 3D.
 
 ## Region and country
 

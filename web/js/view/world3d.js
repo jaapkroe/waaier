@@ -27,6 +27,7 @@ import { Actors } from './actors3d.js';
 import { SCALES, detail3d, scale3d, screenScale, textures3d, worldUrl } from './choice3d.js';
 import { Fittings } from './fittings3d.js';
 import { FOREST_UNITS, Forest } from './forest.js';
+import { Guide } from './guide3d.js';
 import { Letters } from './letters3d.js';
 import { Light } from './light.js';
 import { indexed } from './indexed.js';
@@ -173,19 +174,23 @@ export class World3D {
   }
 
   // Exploring: a window of the road round the rider, built as a small world of its own. The next is built when another turn is chosen
-  // near by, or this one's road runs out; until it is there this one is drawn.
+  // near by, or this one's road runs out; until it is there this one is drawn, and ridden as far as it is whole.
   #wander(d) {
     const { job, win } = this;
     // One that is being built goes on, but where the road it has is no longer the one ahead.
     if (job && job.win.until < Math.min(job.win.to, d + NEED)) { job.worker.terminate(); this.job = null; }
     if (!this.job && !(win?.until >= d + NEED)) this.#build(0, this.explorer.window(d));
+    this.explorer.built = win && this.job ? this.explorer.whole(win) : Infinity;
     this.#show(!!win);
   }
 
-  // The road the riders are on, d m along the ride: the drawn window's; from where another turn was chosen that of the one that is being
-  // built, which this one has as one of the map's: on the ground as it is drawn. From one to the other it goes smoothly, in dt s at a time.
+  // The road m along the ride: the drawn window's; from where another turn was chosen that of the one that is being built, which this one
+  // has as one of the map's: on the ground as it is drawn. null: neither has it.
+  #roadAt(m) { const { win, job } = this; return win.until > m ? win : job && (job.win.aside ||= this.#aside(job.win)); }
+
+  // The one the riders are on, d m along. From one to the other it goes smoothly, in dt s at a time.
   #course(d, dt) {
-    const { win, job, on } = this, c = win.until > d + TURN || !job ? win : (job.win.aside ||= this.#aside(job.win));
+    const { win, on } = this, c = this.#roadAt(d + TURN) || win;
     const slip = on?.place.slip.map(v => v * Math.exp(-2 * dt)) || [0, 0, 0];
     if (on && c !== on) {
       const p = on.place(d - on.from), q = c.place(d - c.from);
@@ -199,7 +204,7 @@ export class World3D {
   #aside({ route, from, own }) {
     const { win, parts, at } = this, { ground } = parts.get(at), { lat0, lon0, lane } = win, there = placer(route, lat0, lon0), n = Math.ceil(route.total / ROAD_STEP) + 2;
     const ele = route.ele.map((z, i) => {
-      if (from + i * route.step < win.until - 20 || own[i][2]) return z; // as it was up to there; and on a bridge
+      if (from + i * route.step < win.until || own[i][2]) return z; // as it was up to there; and on a bridge
       const { x, y } = there(i * route.step);
       return ground.inside(x, y) ? ground.at(x, y) : z;
     });
@@ -261,6 +266,7 @@ export class World3D {
   close() {
     this.job?.worker.terminate();
     this.job = null;
+    if (this.explorer) this.explorer.built = Infinity;
     const gl = this.gl;
     if (gl && !gl.isContextLost()) {
       for (const k of [...this.parts.keys()]) this.#drop(k);
@@ -269,6 +275,7 @@ export class World3D {
       this.fittings?.close();
       this.forest?.close();
       this.letters?.close();
+      this.guide?.close();
       this.light.close();
       this.made?.close();
       gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -378,6 +385,7 @@ export class World3D {
     // Who is along the road, and the word over the finish.
     this.actors = new Actors(gl, make, !!this.shadows, this.#cold);
     this.fittings = new Fittings(gl, make, !!this.shadows);
+    if (this.explorer) this.guide = new Guide(gl, make, getComputedStyle(document.documentElement).getPropertyValue('--go').trim());
     this.letters = new Letters(gl, make, !!this.shadows, target => this.#sharp(target));
     this.forest = new Forest(gl, make, { detail: this.detail, shadows: !!this.shadows, still: matchMedia('(prefers-reduced-motion: reduce)').matches });
     this.linked = this.#link(all);
@@ -487,6 +495,7 @@ export class World3D {
     if (!w || !h) return;
     if (this.explorer) {
       this.#course(s.d, s.dt || 0.03);
+      if (this.guide.at(this.explorer, s.d, m => this.#roadAt(m))) this.drawn = null;
       s = { ...s, d: s.d - this.from, riders: s.riders.map(r => ({ ...r, d: r.d - this.from })) };
     }
     // The part of the screen the numbers leave free: the picture is made

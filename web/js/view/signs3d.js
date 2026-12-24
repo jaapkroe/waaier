@@ -1,6 +1,6 @@
 // The signs along the road in the 3D world (world3d.js), each drawn on a
-// board: the bends and the kilometres of a climb, and the names of the towns
-// as their country signs them. Their faces are worn as pictures of
+// board: the bends and the kilometres of a climb, the names of the towns as
+// their country signs them, and the barrier where who explores turns round. Their faces are worn as pictures of
 // what they are made of show (docs/world3d.md, "Drawing it").
 import { LUMA } from '../engine/sky.js';
 import { country } from '../engine/looks.js';
@@ -18,7 +18,7 @@ export const PX = 160; // pixels to a metre of a sign's picture
 // also what it hangs on stands), the colour of its back, and what draws it on
 // a 2D context, its foot in the middle at (0, 0), y down, m; with the pictures of SURFACES by name (weathered, surfaceOf), if any.
 export function boardOf(g, land, pictures = {}) {
-  const [w, h] = g.size, draw = g.kind === 'bend' ? BENDS[g.look] : g.kind === 'town' ? townSign : kmPost;
+  const [w, h] = g.size, draw = g.kind === 'bend' ? BENDS[g.look] : { town: townSign, end: barrier }[g.kind] || kmPost;
   return { w, h, back: g.kind === 'km' ? STONE : METAL, draw: ctx => draw(ctx, g, new Worn(ctx, pictures), land) };
 }
 const METAL = '#999999', STONE = '#e6e3d8'; // the back of a board, of a stone
@@ -133,6 +133,45 @@ const BENDS = {
     wear();
   },
 };
+
+// Two planks across the road on their feet, red and white, with the sign over them that one turns round: to the left, or, where one
+// keeps left, to the right.
+function barrier(ctx, { size: [w, h], left }, worn) {
+  ctx.fillStyle = '#8d9196';
+  for (const x of [-w * 0.32, 0, w * 0.32]) ctx.fillRect(x - 0.04, -1.1, 0.08, 1.1);
+  const planks = () => [0.4, 0.82].forEach(z => ctx.rect(-w / 2, -z - 0.26, w, 0.26));
+  ctx.fillStyle = '#f4f2ec';
+  ctx.beginPath();
+  planks();
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  ctx.fillStyle = '#c4261d';
+  ctx.beginPath();
+  for (let x = -w / 2 - 1.2; x < w / 2; x += 0.6) { ctx.moveTo(x, 0); ctx.lineTo(x + 0.3, 0); ctx.lineTo(x + 1.5, -1.2); ctx.lineTo(x + 1.2, -1.2); }
+  ctx.fill();
+  ctx.restore();
+  const r = 0.46, disc = m => ctx.arc(0, -h + r, r - m, 0, 2 * Math.PI);
+  for (const [colour, m] of [['#f4f2ec', 0], ['#1f55a5', 0.03]]) { ctx.fillStyle = colour; ctx.beginPath(); disc(m); ctx.fill(); }
+  ctx.save();
+  ctx.translate(0, -h + r);
+  if (left) ctx.scale(-1, 1);
+  ctx.strokeStyle = ctx.fillStyle = '#fff';
+  ctx.lineWidth = 0.1;
+  ctx.beginPath();
+  ctx.moveTo(0.15, 0.27);
+  ctx.lineTo(0.15, -0.08);
+  ctx.arc(0, -0.08, 0.15, 0, Math.PI, true);
+  ctx.lineTo(-0.15, 0.06);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-0.3, 0.04);
+  ctx.lineTo(0, 0.04);
+  ctx.lineTo(-0.15, 0.25);
+  ctx.fill();
+  ctx.restore();
+  worn.over('enamel', () => { planks(); ctx.moveTo(r, -h + r); disc(0); });
+}
 
 // The name of a town where the road comes in, as the country signs it
 // (looks.js's sign: its rim, its field, its letters).

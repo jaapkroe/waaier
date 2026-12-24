@@ -176,11 +176,12 @@ function land(f) {
 // The houses' windows and doors, and what else there is much of.
 function fittings(f) { f.world.fittings.draw(f, f.shaded); }
 
-// What is flat on the road: the patches under who stands there and under the riders.
+// What is flat on the road: the way of who explores, the patches under who stands there and under the riders.
 function onRoad(f) {
   const { gl, world, plain } = f, use = p => f.use(p);
   f.over(true, false);
   f.nearer(3, 6);
+  world.guide?.draw(f);
   if (!plain) f.count([0, world.actors.feet(use)]);
   f.use(world.patch);
   gl.bindVertexArray(world.boardVao);
@@ -227,7 +228,7 @@ function signs(f) {
   f.use(prog);
   f.over(true, true);
   gl.bindVertexArray(world.boardVao);
-  for (const g of f.parts.flatMap(p => p.signs)) {
+  for (const g of [...f.parts, ...(world.guide ? [world.guide] : [])].flatMap(p => p.signs)) {
     if (Math.abs(g.x - cam.x) > 400 || Math.abs(g.y - cam.y) > 400 || !view.project(g.x, g.y, g.z)) continue;
     if (!g.map) world.picture(g); else gl.bindTexture(gl.TEXTURE_2D, g.map);
     const ahead = [Math.sin(g.dir), Math.cos(g.dir)];

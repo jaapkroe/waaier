@@ -2,13 +2,14 @@
 // choice, over the roads of a route's world. The buttons and the keys choose
 // the next turn left and right, and take it back; the ride goes that way, on a
 // world built anew along it, in which the rider does not jump, and it is kept
-// as any other. First, over streets made here, without a world: one turn takes
-// the place of the other. Two minutes: node test/ui/explore.mjs [folder for screenshots]
+// as any other; where the next world does not come in time one turns round.
+// First, over streets made here, without a world: one turn takes the place of
+// the other. Three minutes: node test/ui/explore.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
 
-const ROUTE = 'groesbeek', out = process.argv[2];
+const ROUTE = 'groesbeek', KEYS = { left: 'ArrowLeft', on: 'ArrowUp', right: 'ArrowRight' }, out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
 const stop = await serve();
 const b = await launch();
@@ -19,7 +20,7 @@ const shot = async name => { if (out) await a.page.screenshot({ path: `${out}/${
 async function streets({ page }) {
   // A road north with a street to the west and one to the east of it, the one or the other first. Right and then left, or the other way
   // round, by key and by button: the last one pressed is the way, on the buttons and on the road.
-  const WAYS = { left: ['ArrowLeft', 'linksaf'], right: ['ArrowRight', 'rechtsaf'] };
+  const WAYS = { left: 'linksaf', right: 'rechtsaf' };
   for (const [west, east] of [[700, 1100], [1100, 700]]) {
     await peek(page, `async app => { const { Explorer, graphOf } = await import('/js/engine/explore.js');
       const near = { x0: -4000, y1: 4000, w: 800, h: 800, cell: 10, at: () => 10 }, roads = [['tertiary', 'paved', [[0, -3900], [0, 700], [0, 1100], [0, 3900]]],
@@ -28,11 +29,11 @@ async function streets({ page }) {
       app.start(true, { mode: 'explore', route: 'crossing' }, x.route, x); }`);
     await until('both turns', () => peek(page, 'app => { const t = app.session?.explorer.turns(app.session.ride.d || 0); return t.left && t.right; }'));
     for (const by of ['key', 'button']) for (const order of [['right', 'left'], ['left', 'right']]) for (const way of order) {
-      await (by === 'key' ? page.keyboard.press(WAYS[way][0]) : page.locator(`.turns .${way}`).click());
+      await (by === 'key' ? page.keyboard.press(KEYS[way]) : page.locator(`.turns .${way}`).click());
       const now = await peek(page, `app => { const s = app.session, m = s.explorer.steps.findIndex((q, i, all) => i && (q.e !== all[i - 1].e) && s.explorer.graph.edges[q.e].k === 'residential');
         return { lit: [...document.querySelectorAll('.turns .btn')].filter(e => e.getAttribute('aria-pressed') === 'true').map(e => e.classList[e.classList.length - 1]), goes: s.explorer.graph.edges[s.explorer.steps[m].e].p.some(q => q[0] < 0) ? 'left' : 'right' }; }`);
       assert.deepEqual(now, { lit: [way], goes: way }, `${order.join(', then ')} by ${by}, the ${west < east ? 'left' : 'right'} one nearer`);
-      await until('the line says so', () => page.evaluate(w => document.querySelector('.shelter').textContent.includes(w), WAYS[way][1]), 5000);
+      await until('the line says so', () => page.evaluate(w => document.querySelector('.shelter').textContent.includes(w), WAYS[way]), 5000);
     }
     await peek(page, 'app => app.finish({ drop: true })');
   }
@@ -50,8 +51,12 @@ async function tour({ page }) {
   await sheet.getByRole('button', { name: 'Start' }).click();
 
   // The world of a first window is waited for; then off.
-  const at = () => peek(page, `app => { const s = app.session, x = s?.explorer, [l, o, r] = document.querySelectorAll('.turns .btn'); return x && { d: s.ride.d, wait: s.wait, total: s.route.total, turns: x.turns(s.ride.d || 0),
-    lit: [l, o, r].map(e => e.getAttribute('aria-pressed') === 'true'), off: [l.disabled, r.disabled], says: [l, o, r].map(e => e.getAttribute('aria-label')), line: document.querySelector('.shelter').textContent, now: Date.now() }; }`);
+  // How it is; and that after a press of a button or key, at once, as the ride goes on meanwhile.
+  const now = `const s = app.session, x = s?.explorer, [l, o, r] = document.querySelectorAll('.turns .btn'); return x && { d: s.ride.d, wait: s.wait, total: s.route.total, turns: x.turns(s.ride.d || 0),
+    step: x.steps.indexOf(x.choice?.step), lit: [l, o, r].map(e => e.getAttribute('aria-pressed') === 'true'), off: [l.disabled, r.disabled], says: [l, o, r].map(e => e.getAttribute('aria-label')),
+    line: document.querySelector('.shelter').textContent };`;
+  const at = () => peek(page, `app => { ${now} }`);
+  const press = (to, by) => peek(page, `app => { ${by === 'tap' ? `document.querySelector('.turns .${to === 'on' ? 'ahead' : to}').click()` : `dispatchEvent(new KeyboardEvent('keydown', { key: '${KEYS[to]}' }))`}; ${now} }`);
   await until('the ride', async () => (await at())?.wait === 0, 90000);
   await until('its world', () => page.evaluate(() => !document.querySelector('.world3d')?.hidden));
   await until('on the way', async () => (await at()).d > 150);
@@ -61,36 +66,54 @@ async function tour({ page }) {
   assert.match(x.says[1], /^Rechtdoor/);
 
   // Every turn asked for is taken, and none that is taken back; the road ahead never ends, and nobody jumps.
-  const kinds = { left: ['ArrowLeft', 0, 'linksaf'], right: ['ArrowRight', 2, 'rechtsaf'] };
-  await peek(page, `app => { const s = app.session, seen = window.seen = { far: 0, short: Infinity, grade: 0 }; let was = null;
+  const kinds = { left: [0, 'linksaf'], right: [2, 'rechtsaf'] };
+  await peek(page, 'app => { const x = app.session.explorer, ask = x.window; x.window = d => (window.asked = ask.call(x, d)); }');
+  await peek(page, `app => { const s = app.session, seen = window.seen = { far: 0, short: Infinity, grade: 0, lines: '' }; let was = null;
     window.look = setInterval(() => { const r = s.ride, i = Math.floor(r.d / 10), q = s.route, y = (q.lat[i] + (q.lat[i + 1] - q.lat[i]) * (r.d / 10 - i)) * 111195, x = (q.lon[i] + (q.lon[i + 1] - q.lon[i]) * (r.d / 10 - i)) * 111195 * Math.cos(q.lat[0] / 57.3);
       if (was) seen.far = Math.max(seen.far, Math.hypot(x - was.x, y - was.y) - (r.d - was.d)); was = { x, y, d: r.d };
-      seen.short = Math.min(seen.short, q.total - r.d); seen.grade = Math.max(seen.grade, Math.abs(s.grade)); }, 50); }`);
+      seen.short = Math.min(seen.short, q.total - r.d); seen.grade = Math.max(seen.grade, Math.abs(s.grade));
+      const l = document.querySelector('.shelter').textContent; if (!seen.lines.includes(l)) seen.lines += l + '; '; }, 50); }`);
   for (const [way, by] of [['left', 'tap'], ['right', 'key']]) {
-    await until(`a turn ${way}`, async () => (await at()).turns[way]?.in > 40);
-    const [key, n, word] = kinds[way], press = to => (by === 'tap' ? page.locator('.turns .btn').nth(to === 'on' ? 1 : n).click() : page.keyboard.press(to === 'on' ? 'ArrowUp' : key));
-    await press(way);
-    const y = await at();
-    assert.equal(y.turns.chosen, way);
-    assert.ok(y.lit[n] && !y.lit[1], `${way} is lit`);
-    await until('the line says so', async () => (await at()).line.includes(word), 3000);
+    await until(`a turn ${way}`, async () => (await at()).turns[way]?.in > 120);
+    const [n, word] = kinds[way];
     if (way === 'left') {
-      await press('on');
-      assert.equal((await at()).turns.chosen, '', 'taken back');
-      await press(way);
+      assert.equal((await press(way, by)).turns.chosen, way);
+      assert.equal((await press('on', by)).turns.chosen, '', 'taken back');
     }
+    const { d, turns, lit, step } = await press(way, by), end = d + turns[way].in;
+    assert.equal(turns.chosen, way);
+    assert.ok(lit[n] && !lit[1], `${way} is lit`);
     await shot(`chosen-${way}`);
     // On to it: some of the way at once, the last of it ridden.
-    const z = await at(), end = z.d + z.turns[way].in;
-    const step = await peek(page, 'app => { const x = app.session.explorer; return x.steps.indexOf(x.choice.step); }');
     await peek(page, `async app => { const s = app.session; while (${end} - s.ride.d > 60) { s.ride.d += 20; s.explorer.go(s.ride.d); await new Promise(r => setTimeout(r, 60)); } }`);
+    await until('near it', async () => (await at()).d > end - 35);
+    await shot(`near-${way}`);
     await until('past it', async () => (await at()).d > end + 30);
+    const { lines } = await page.evaluate(() => window.seen);
+    assert.ok(lines.includes(word), `the line over the road said so: ${lines}`);
     await shot(`past-${way}`);
     assert.ok(await peek(page, `app => { const x = app.session.explorer, way = x.steps[${step}].ways.${way}; return way.every(([e, s], i) => x.steps[${step} + 1 + i].e === e && x.steps[${step} + 1 + i].s === s); }`),
       `it went ${way}`);
-    await until('its world is built along it', () => peek(page, 'app => { const x = app.session.explorer; return x.windows.at(-1).place && x.windows.at(-1).until === x.windows.at(-1).to; }'), 90000);
+    await until('its world is built along it', () => page.evaluate(() => window.asked.place && window.asked.until === window.asked.to), 90000);
     await shot(`built-${way}`);
   }
+
+  // The next one does not come: some way past the turn the road ends, there one turns round, and rides on over the same road.
+  await page.evaluate(() => { window.Real = Worker; window.Worker = class { postMessage() {} terminate() {} }; });
+  let way = '';
+  await until('a turn', async () => { const t = (await at()).turns; way = ['left', 'right'].find(w => t[w]?.in > 120 && t[w].in < 600); return way; });
+  const turn = await press(way, 'key'), to = turn.d + turn.turns[way].in;
+  await peek(page, `async app => { const s = app.session; while (${to} - s.ride.d > 30) { s.ride.d += 10; s.explorer.go(s.ride.d); await new Promise(r => setTimeout(r, 60)); } }`);
+  await until('the end is said', () => page.evaluate(() => /De weg houdt op/.test(window.seen.lines)), 90000);
+  await shot('ends');
+  const end = await peek(page, 'app => app.session.explorer.end(app.session.ride.d)');
+  assert.ok(end > to && end < to + 400, `it ends ${end - to} m past the turn`);
+  await until('round', async () => (await at()).d > end + 25, 90000);
+  await shot('round');
+  const off = await peek(page, `async app => { const { at } = await import('/js/engine/route.js'); const q = app.session.route, a = at(q, ${end} - 20), b = at(q, ${end} + 20); return Math.hypot(a.lat - b.lat, a.lon - b.lon) * 111195; }`);
+  assert.ok(off < 1, `back over the road one came by, ${off} m beside it`);
+  await page.evaluate(() => { window.Worker = window.Real; });
+  await peek(page, `app => { const s = app.session; s.ride.d = Math.max(s.ride.d, ${end} + 60); s.explorer.go(s.ride.d); }`);
   await page.evaluate(() => clearInterval(window.look));
   const seen = await page.evaluate(() => window.seen);
   assert.ok(seen.far < 0.5, `nobody jumps: ${seen.far} m`);

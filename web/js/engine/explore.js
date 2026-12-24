@@ -131,6 +131,9 @@ const START = 150;    // m of it behind the start, as startOf (route.js) has the
 const CLUSTER = 25;   // m: the junctions within this of one are one with it (a cycle path beside each road)
 const LEAST = 15;     // m before a junction one chooses at the latest
 const ON = 400;       // m a way must go on without turning back
+const LIT = [70, 45]; // m before and after a junction, or where one turns round, that the way is lit
+const WHOLE = 150;    // m from the road a window was made for its other roads are as finished as that (world/levels.js's LINES)
+const SOON = 100, ROUND = 30; // m before the end of what is built one sees it, and turns round there if there is still no more
 const LEFT = 35, BACK = 150, FORK = 20; // degrees: from LEFT to BACK is a turn; of two ways on that differ by FORK the other is one too
 const rad = Math.PI / 180;
 // The larger road first; bicycles, tracks and paths are kinds of their own.
@@ -145,24 +148,24 @@ export class Explorer {
     this.route = { name, loop: false, grows: 0, flat: false, step: STEP, n: 0, lat: [], lon: [], ele: [], total: 0, gain: 0 };
     this.own = [];     // of each point its road's class and surface, and whether it is on a bridge
     this.choice = null; // the turn that is chosen and can be taken back: {to, step: at whose end, plain: the steps without it}
-    this.windows = []; // those asked for last (window)
+    this.built = Infinity; // m along: up to where the world is built, while more of it is waited for (view/world3d.js)
     this.deep = new Map();
     const [x, y] = this.#xy(lat, lon), first = nearest(graph, x, y, dir * rad);
     // The road behind the start: as if one rode off the other way, turned round.
-    this.skip = first.s > 0 ? graph.edges[first.e].len - first.d : first.d;
-    this.steps = [{ e: first.e, s: -first.s, end: graph.edges[first.e].len - this.skip }];
+    this.steps = this.#take([], [[first.e, -first.s]], first.s > 0 ? first.d - graph.edges[first.e].len : -first.d);
     this.#lay(this.steps, START);
     const last = this.steps.findIndex(q => q.end >= START), back = this.steps.slice(0, last + 1).reverse();
-    this.skip = back[0].end - START;
-    let end = -this.skip;
-    this.steps = back.map(({ e, s }) => ({ e, s: -s, end: (end += graph.edges[e].len) }));
+    this.steps = this.#take([], back.map(({ e, s }) => [e, -s]), START - back[0].end);
     this.go(START);
   }
 
   #xy(lat, lon) { const { lat0, lon0 } = this.graph; return [(lon - lon0) * M * Math.cos(lat0 * rad), (lat - lat0) * M]; }
 
-  // The rider is d m along: the road goes on AHEAD m from there.
-  go(d) { if (this.route.total < d + AHEAD) this.#on(d + AHEAD + MORE); }
+  // The rider is d m along: the road goes on AHEAD m from there. Where the world is not built in time one turns round.
+  go(d) {
+    if (this.built > d && this.built < d + ROUND) this.#back(this.built, d);
+    if (this.route.total < d + AHEAD) this.#on(d + AHEAD + MORE);
+  }
 
   // Lays the road on to m along, and its points in the route from the last there is.
   #on(m) {
@@ -171,7 +174,7 @@ export class Explorer {
     for (let k = 0, i = route.n; i * STEP <= m; i++) {
       const d = i * STEP;
       while (this.steps[k].end < d) k++;
-      const { e, s, end: to } = this.steps[k], q = graph.edges[e], u = s > 0 ? q.len - to + d : to - d, [x, y] = pointOf(q, u);
+      const step = this.steps[k], q = graph.edges[step.e], u = along(step, d), [x, y] = pointOf(q, u);
       const f = (u / q.len) * (q.z.length - 1), j = Math.min(q.z.length - 2, Math.max(0, Math.floor(f)));
       route.lat.push(lat0 + y / M);
       route.lon.push(lon0 + x / kx);
@@ -190,10 +193,19 @@ export class Explorer {
     return steps;
   }
 
-  // The roads of a way after the last of steps: only at the end of the last of them one chooses again.
-  #take(steps, way) {
-    way.forEach(([e, s], i) => steps.push({ e, s, end: steps.at(-1).end + this.graph.edges[e].len, inner: i < way.length - 1 }));
+  // The roads of a way after the last of steps, or from m along: each its road, which way, how far along it ends, and at how many m of its
+  // road. Only at the end of the last of them one chooses again.
+  #take(steps, way, from = steps.at(-1).end) {
+    way.forEach(([e, s], i) => { const { len } = this.graph.edges[e]; steps.push({ e, s, end: (from += len), u: s > 0 ? len : 0, inner: i < way.length - 1 }); });
     return steps;
+  }
+
+  // The road ends m along, and one turns round there, for who is d m along.
+  #back(m, d) {
+    const i = this.steps.findIndex(q => q.end >= m), q = this.steps[i], u = along(q, m), { len } = this.graph.edges[q.e];
+    this.choice = null;
+    this.built = Infinity;
+    this.#follow([...this.steps.slice(0, i), { ...q, end: m, u, inner: true, ways: null }, { e: q.e, s: -q.s, end: m + (q.s > 0 ? u : len - u), u: q.s > 0 ? 0 : len }], d);
   }
 
   // From here on the road goes by these steps, for who is d m along: it stays up to where they part from those it had.
@@ -202,14 +214,13 @@ export class Explorer {
     this.steps = steps;
     for (const a of [route.lat, route.lon, route.ele, own]) a.length = Math.min(a.length, n);
     route.n = route.lat.length;
-    for (const w of this.windows) w.until = Math.min(w.to, parting(w.steps, steps));
     this.#on(m);
   }
 
   // Where d m along steps is, east and north.
   #spot(steps, d) {
-    const { e, s, end } = steps.find(q => q.end >= d) || steps.at(-1), q = this.graph.edges[e];
-    return pointOf(q, s > 0 ? q.len - end + d : end - d);
+    const step = steps.find(q => q.end >= d) || steps.at(-1);
+    return pointOf(this.graph.edges[step.e], along(step, d));
   }
 
   // The ways on at the end of step i of steps, each the roads it takes: {on, left, right}: on what one rides without a choice, there always (back,
@@ -274,17 +285,23 @@ export class Explorer {
     return this.choice ? this.#lay(this.choice.plain, d + AHEAD) : this.steps;
   }
 
+  // Where the road ends next, for who rides d m along, or did in the last `past` m, and one turns round: a dead end, the edge of the
+  // world, or that of what is built, near by.
+  end(d, past = 0) {
+    const { steps, built } = this, end = steps.find((q, i) => q.end > d - past && steps[i + 1]?.e === q.e && steps[i + 1].s !== q.s)?.end ?? Infinity;
+    return built < Math.min(end, d + SOON) ? built : end;
+  }
+
   // The turns there are, for who rides d m along: {left, right: {in: m from here}, chosen: the one that is, 'left', 'right' or '', back: in
   // how many m the road ends and one turns round}. One is chosen at a time: left and right are the next of each on the road without it, at
   // least LEAST m ahead and as far as it is laid.
   turns(d) {
-    const steps = this.#plain(d), out = { left: null, right: null, chosen: this.choice?.to || '', back: Infinity };
+    const steps = this.#plain(d), out = { left: null, right: null, chosen: this.choice?.to || '', back: this.end(d) - d };
     steps.forEach((q, i) => {
       if (q.inner || q.end < d + LEAST || q.end > d + AHEAD) return;
       const ways = this.#ways(steps, i);
       for (const to of ['left', 'right']) if (ways[to]) out[to] ||= { in: q.end - d };
     });
-    this.steps.forEach((q, i) => { if (q.end > d && this.steps[i + 1]?.e === q.e && this.steps[i + 1].s !== q.s) out.back = Math.min(out.back, q.end - d); });
     return out;
   }
 
@@ -300,21 +317,56 @@ export class Explorer {
     return true;
   }
 
+  // Where the way is lit, from d m along up to `to`: [[from, to]], round each junction with a choice, and round the end of the road.
+  lit(d, to) {
+    const { steps, built } = this, end = this.end(d, LIT[1]), out = [];
+    const add = (m, last) => { if (last + LIT[1] > d && m - LIT[0] < to) out.push([m - LIT[0], last + LIT[1]]); };
+    steps.forEach((q, i) => {
+      if (q.end === end) add(end, end);
+      if (q.inner || q.end < d - LIT[1] - CLUSTER || q.end > to + LIT[0]) return;
+      const { left, right } = this.#ways(steps, i);
+      while (steps[i + 1]?.inner) i++; // through all of it
+      if (left || right) add(q.end, steps[i].end);
+    });
+    if (end === built) add(end, end);
+    // Those that meet are one; and nothing past the end of what is built.
+    return out.sort((a, b) => a[0] - b[0]).reduce((all, [a, b]) => {
+      const last = all.at(-1);
+      if (a <= last?.[1]) last[1] = Math.max(last[1], b); else all.push([a, b]);
+      return all;
+    }, []).filter(([a]) => a < built).map(([a, b]) => [a, end === built ? Math.min(b, built) : b]);
+  }
+
+  // Up to where the world of a window is as finished round the road as it goes now as by the road it was made for, m along.
+  whole(w) {
+    const { route, graph: { lat0, lon0 } } = this, { until, route: own } = w;
+    if (w.grew === route.grows) return w.whole;
+    const xy = (r, i) => [(r.lon[i] - lon0) * M * Math.cos(lat0 * rad), (r.lat[i] - lat0) * M], near = Array.from({ length: own.n }, (_, i) => xy(own, i));
+    let i = Math.ceil(until / STEP);
+    while (i < route.n) { const [x, y] = xy(route, i); if (!near.some(q => Math.hypot(q[0] - x, q[1] - y) <= WHOLE)) break; i++; }
+    w.grew = route.grows;
+    return (w.whole = i < route.n ? (i - 1) * STEP : Infinity);
+  }
+
   // The road round d as one small route of its own, for the 3D world: {route, from: where it begins, own, until: to where it is the road
-  // ridden, less once another turn is chosen, to: up to where it has one, steps: by which}, m along.
+  // ridden, less once another turn is chosen, to: up to where it has one}, m along.
   window(d) {
     const from = Math.max(0, Math.floor((d - BEHIND) / 30) * 30), i = from / STEP, { route, own } = this, cut = a => a.slice(i), n = route.n - i;
-    const w = { from, until: route.total, to: route.total, steps: this.steps, own: own.slice(i) };
+    const { total: to } = route, was = this.steps, now = () => this.steps;
+    const w = { from, to, own: own.slice(i), get until() { return Math.min(to, parting(was, now())); } };
     w.route = { ...route, grows: 0, n, total: (n - 1) * STEP, lat: cut(route.lat), lon: cut(route.lon), ele: cut(route.ele) };
     w.route.surface = surfaces(w, w.route);
-    this.windows = [...this.windows.slice(-5), w];
     return w;
   }
 }
 
+// Where on its road a step is, d m along.
+const along = ({ s, end, u }, d) => u - s * (end - d);
+
 // How far along two roads part, or the shorter ends.
 function parting(a, b) {
-  const i = a.findIndex(({ e, s }, k) => e !== b[k]?.e || s !== b[k].s);
+  const i = a.findIndex(({ e, s, end }, k) => e !== b[k]?.e || s !== b[k].s || end !== b[k].end), p = a[i], q = b[i];
+  if (p && q && p.e === q.e && p.s === q.s) return Math.min(p.end, q.end); // one of them turns round on it
   return (a[i - 1] || a.at(-1)).end;
 }
 
