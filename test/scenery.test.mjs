@@ -739,9 +739,9 @@ test('a road that comes onto itself goes onto its first line over some metres, n
 test('where our road passes over itself it is on a deck, and nothing of it stands on the road below nor on the one above: Sa Calobra', need('reis'), () => {
   const { world, route } = load('reis'), s = S.build(world, route), place = S.placer(route, s.lat0, s.lon0);
   assert.equal(s.stats.bridges.decks, 2, 'on the way down and on the way up');
-  // Under it, over the whole lane, there is 4 m of air; and over it, where it climbs in a bend.
+  // Under it, on the way up and over the whole lane, there is 4 m of air; and over it, where it climbs in a bend.
   let over = 0;
-  for (const [from, to] of [[[39.83192, 2.81586], [39.83213, 2.81607]], [[39.83216, 2.81579], [39.83188, 2.81616]]].map(two => two.map(p => metreAt(route, p)))) for (let d = from; d <= to; d++) for (const off of [-2.5, 0, 2.5]) {
+  for (const [from, to] of [[[39.83192, 2.81586], [39.83213, 2.81607]], [[39.83216, 2.81579], [39.83188, 2.81616]]].map(two => two.map(p => metreAt(route, p, 20000)))) for (let d = from; d <= to; d++) for (const off of [-2.5, 0, 2.5]) {
     const p = place(d), x = p.x + Math.cos(p.dir) * off, y = p.y - Math.sin(p.dir) * off;
     for (const kind of ['road', 'near']) for (const [blk, n] of triangles(s, kind)) {
       const o = blk * 6;
@@ -750,8 +750,7 @@ test('where our road passes over itself it is on a deck, and nothing of it stand
       const u = ((B[1] - C[1]) * (x - C[0]) + (C[0] - B[0]) * (y - C[1])) / e, v = ((C[1] - A[1]) * (x - C[0]) + (A[0] - C[0]) * (y - C[1])) / e;
       if (!(u >= 0 && v >= 0 && u + v <= 1)) continue;
       const z = u * A[2] + v * B[2] + (1 - u - v) * C[2] - p.z;
-      // The road is ridden both ways, and drawn for each: in a bend the edge of the one lies up to 0.3 m over the other's.
-      assert.ok(z < 0.35 || z > 4, `${z.toFixed(2)} m over the road at ${d} m, ${off} m right`);
+      assert.ok(z < 0.15 || z > 4, `${z.toFixed(1)} m over the road at ${d} m, ${off} m right`);
       if (z > 4) over++;
     }
   }

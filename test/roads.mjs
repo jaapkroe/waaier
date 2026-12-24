@@ -8,9 +8,10 @@ export const ROADS = LIGHT.map(p => ({ ...p, ...JSON.parse(readFileSync(new URL(
 
 // How far along the route it comes by this place, [lat, lon], the first time: a test names a spot by its place on earth, so that a longer
 // run-in or another start does not move it. Its road has to pass there, within 20 m.
-export function metreAt(route, [lat, lon]) {
+// from: where to begin, m, on a road ridden both ways.
+export function metreAt(route, [lat, lon], from = 0) {
   let best = 20, on = -1;
-  for (let d = 0; d < route.total; d++) {
+  for (let d = from; d < route.total; d++) {
     const p = at(route, d), off = meters(p.lat, p.lon, lat, lon);
     if (off < best - 0.5) { best = off; on = d; }
   }
