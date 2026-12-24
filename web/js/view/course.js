@@ -95,6 +95,9 @@ export class Course {
   // In another look: its colours read again.
   recolour() { this.ink = ''; this.drawn = ''; }
 
+  // Not where the rider turned it off, nor in a view too low for it (app.css).
+  get seen() { return this.canvas.clientWidth > 0; }
+
   // The words, a few times a second. d: where I am.
   update(now) {
     this.last = now;

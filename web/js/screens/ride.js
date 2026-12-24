@@ -152,7 +152,7 @@ export function rideScreen(app) {
   let zoom = store.get('zoom') === 'all' ? 'all' : 'near';
   const flipZoom = () => { zoom = zoom === 'all' ? 'near' : 'all'; store.set('zoom', zoom); course?.show(zoom); corner?.show(zoom); };
   const course = s.route && !s.route.flat ? new Course(s.route, { zoom, tap: flipZoom, finish: s.finish, land, wind: s.wind }) : null;
-  const wind = s.wind && !course && windMark(s.wind); // in the plan's line then
+  const wind = s.wind && windMark(s.wind); // in the plan's line, while there is no profile to see with one
   // Zen, a rider sitting cross-legged: only the picture and the riders; all
   // else over it goes (css), and the ride goes on under it. A tap again, or
   // Escape, brings it back. Kept on the device.
@@ -923,7 +923,7 @@ export function rideScreen(app) {
     }
 
     if (course) course.update({ d: s.watching ? look ?? 0 : r.d || 0 });
-    if (wind) wind.at(heading(s.route, s.watching ? look ?? 0 : r.d || 0));
+    if (wind) { wind.el.hidden = !!course?.seen; wind.at(heading(s.route, s.watching ? look ?? 0 : r.d || 0)); }
 
     // The one at the front, ringed yellow, as on the profile; who watches is not on the road.
     const places = [...(s.watching ? [] : [{ id: s.you, d: r.d ?? 0 }]), ...s.others];

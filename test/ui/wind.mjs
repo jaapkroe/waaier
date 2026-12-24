@@ -4,7 +4,7 @@
 // group: each has the same place across the road on both screens.
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { asReal, demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
+import { asReal, demo, launch, legs, peek, rider, serve, settings, sleep } from './lib.mjs';
 
 const stop = await serve();
 const b = await launch();
@@ -39,7 +39,15 @@ try {
   await until('all of the echelon in the picture', async () => { const all = await drawn(); return all.length >= 4 && all.every(Boolean); });
   // An arrow over the profile, in words for who cannot see it; and the line over the road says where I ride, with a ? for what that is.
   assert.match(await page.locator('.course').getAttribute('aria-label'), new RegExp(` windkracht 6, .*van ${x.air.side > 0 ? 'links' : 'rechts'}, `));
-  assert.match(await page.locator('.c-wind .icon').evaluate(e => e.style.transform), /^rotate\(-?\d+deg\)$/);
+  const arrow = page.locator('.course .c-wind .icon'), inPlan = page.locator('.plan .c-wind');
+  assert.match(await arrow.evaluate(e => e.style.transform), /^rotate\(-?\d+deg\)$/);
+  assert.equal(await inPlan.isVisible(), false, 'one arrow');
+  // Without the profile, turned off or in a view too low for it, it stands in the plan's line.
+  const part = async on => { await (await settings(page, 'Scherm')).getByRole('switch', { name: /^Hoogteprofiel/ }).click(); await page.keyboard.press('Escape');
+    await until(`the profile ${on ? 'on' : 'off'}`, async () => (await arrow.isVisible()) === on && (await inPlan.isVisible()) !== on); };
+  await part(false);
+  assert.match(await inPlan.textContent(), new RegExp(`^ windkracht 6, .*van ${x.air.side > 0 ? 'links' : 'rechts'}, $`));
+  await part(true);
   // Whether I am in a lee, or in the gutter, is up to who rides where (test/wind.test.mjs): here each is given.
   const line = page.locator('.shelter'), given = (among, cf) => peek(page, `app => { const { lee, ride } = app.session; lee.among = () => '${among}';
     Object.defineProperty(ride, 'cf', { get: () => ${cf}, set() {}, configurable: true }); }`);
