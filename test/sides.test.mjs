@@ -346,6 +346,13 @@ test('between two legs of a hairpin that part their sides meet halfway, along an
   for (let y = 80; y <= 170; y += 0.7) for (let x = 5; x < far(y) - 5; x += 0.4) assert.ok(top(s, x, y)[0] > 99.5, `${(100 - top(s, x, y)[0]).toFixed(1)} m under the lower leg at ${x.toFixed(1)}, ${y.toFixed(1)}`);
 });
 
+// The land between two stretches of ours was as much the one's as the other's up to their edges: a pavement lay a metre up beside the lower.
+test('round the corner of a steep street the ground beside us begins at our edge, and a path there lies level with us', () => {
+  const pts = Array.from({ length: 41 }, (_, i) => (i < 21 ? [0, 100 + i * 10] : [(i - 20) * 10, 300])), falls = (x, y) => 100 + 0.14 * Math.max(0, 300 - y) * Math.min(1, Math.max(0, (60 - x) / 60));
+  const { s } = world({ pts, z: falls, land: 5, style: 'nl', country: 'NL', roads: [['footway', null, [[14, 292], [60, 292]]]] });
+  for (let x = 16; x <= 40; x += 2) near(top(s, x, 292)[0], 100, 0.35, `the path at ${x} m`);
+});
+
 test('inside a sharp bend the ground goes from the one leg to the edge of the other, though that lies aslant', () => {
   // The bend of the national championships of 2026 at 2,000 m, down round a hill.
   const round = [[0, 0], [-2, 4.4], [-3.9, 8.8], [-5.8, 13.2], [-7.6, 17.5], [-9.5, 21.9], [-11.4, 26.3], [-13.2, 30.8], [-14.4, 35.4], [-13.3, 39.6], [-8.7, 39.5], [-4.1, 38.4]];

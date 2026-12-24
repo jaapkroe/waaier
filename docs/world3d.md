@@ -166,7 +166,7 @@ up from nothing at its ends, as at a street's mouth or where the slope turns
 from up to down. Where two kinds meet, the firmer runs on low before the other,
 a wall stone by stone. Along a lake or a river
 the side runs on down into the water, its shore evened out. Inside a hairpin
-the land lies between the two legs, over neither: the sides of both meet
+the land goes evenly from the one leg to the other, over neither: the sides of both meet
 halfway, and where they are close it goes up in walls. Over a drop or by the
 water stands the country's guard rail or wall (`barriers.js`). Over a road hewn
 into a cliff, as Chapman's Peak Drive, hangs a gallery or the rock itself

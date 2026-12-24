@@ -75,7 +75,7 @@ export function shapeSides(W) {
   const apart = (a, b) => { const d = Math.abs(a - b); return route.loop ? Math.min(d, route.total - d) : d; };
   const across = (p, off) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off];
   // The land itself, brought to the road's height, d m from the middle of it
-  // at sample n; between two stretches of it to both, each the more the nearer it is.
+  // at sample n; between two stretches of it evenly from the edge of the one to that of the other.
   const base = (x, y, d, n) => {
     const w = waterAt(x, y), quay = quayAt?.(x, y);
     if (quay?.[0] > 0 && quay[0] < WIDE + 4) return quay[1];
@@ -88,7 +88,7 @@ export function shapeSides(W) {
     if (o?.water && out > 0) return Math.min(l, o.z + o.up + 0.2 * out);
     // Between the two, as inside a hairpin, no hill stands over both.
     if (q) l -= Math.max(0, l - Math.max(z, q.z)) * smooth(NARROW + 6, NARROW, Math.max(d, far));
-    const to = its > 0 && own + its > 0 ? (own * own * z + its * its * q.z) / (own * own + its * its) : z;
+    const mine = own * Math.max(0.1, far - (q?.q.w || 0) / 2), yours = its * Math.max(0.1, d - p.q.w / 2), to = yours > 0 ? (mine * z + yours * q.z) / (mine + yours) : z;
     const lies = l + (to - l) * Math.max(own, its) + bank, line = lineBy(x, y, offOurs(x, y, d, n));
     // At a bridge's end it lies as high as that has it (bridges.js).
     return Math.max(line ? lies + (line[1] + bank - lies) * line[0] : lies, tipAt(x, y) ?? -Infinity);
