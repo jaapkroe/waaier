@@ -125,8 +125,12 @@ function send(m) {
 }
 const emit = (t, m) => handlers[t]?.(m);
 
+// One that is not open within OPENS ms is given up for another: the first of
+// an app just started may hang, and its phone waits a minute or more to say so.
+const OPENS = 10000;
 function connect() {
   const s = (ws = new WebSocket(socket()));
+  setTimeout(() => { if (s === ws && want && s.readyState === 0) { connect(); s.close(); } }, OPENS);
   s.onopen = () => {
     hello(s);
     trip = Infinity;

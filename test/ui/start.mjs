@@ -111,6 +111,18 @@ try {
   await shot(t, 'count-alone');
   assert.deepEqual(t.errors, []);
   console.log('ok  alone the same: until the road is there, or a tap, and three seconds');
+
+  // The first connection of an app just started may hang, neither open nor closed: another is tried, and the group is there.
+  const h = await rider(b, 'Hein', { ftp: 220 }, { set, before: ctx => ctx.addInitScript(() => {
+    const W = WebSocket;
+    window.hung = 0;
+    window.WebSocket = class { constructor(...x) { return window.hung++ ? new W(...x) : { readyState: 0, send() {}, close() {} }; } };
+  }) });
+  await h.page.getByRole('button', { name: /Samen rijden/ }).click();
+  await until('a group', async () => /^[A-Z]{4}$/.test((await h.page.textContent('.code', { timeout: 200 })).trim()), 20000);
+  assert.equal(await h.page.evaluate(() => window.hung), 2, 'the second one');
+  assert.deepEqual(h.errors, []);
+  console.log('ok  a connection that hangs as the app starts is tried again');
 } finally {
   await b.close();
   stop();
