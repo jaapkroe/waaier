@@ -157,7 +157,7 @@ names the photos its values rest on.
   where. A place that builds differently from its region, as Podhale does, has
   an entry of its own (`OWN`).
 - **The country** (`LANDS`): what the rules of its roads make. Lines, guard
-  rails, posts, lamps, town signs, bus stops, and the side you keep to.
+  rails, posts, lamps, town signs, bus stops, number plates, and the side you keep to.
 
 What neither says about one stretch of road is in
 `web/js/engine/stretches.js`, by its place on earth: no lines here, a rail on
@@ -379,7 +379,8 @@ there is none.
 
 Cars drive on the roads near ours and towards us on our own, never through you:
 they move aside, you make room, and if that fails the car is not there. They
-follow the ride's clock, so everyone meets the same one.
+follow the ride's clock, so everyone meets the same one. Their number plates are of
+the colours of the country.
 
 `actors3d.js` draws them, each kind a small model at its real size
 (`models3d.js`), with joints: cows graze, people clap, and in the rain half of

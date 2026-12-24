@@ -64,7 +64,7 @@ const REGION = {
 REGION.inner = v => v === null || (v.inner === null && Object.entries(REGION).every(([k, ok]) => ok(v[k], v)));
 const LAND = {
   mid: m => colour(m.c) && (m.dash === undefined || (m.dash[0] > 0 && m.dash[1] > m.dash[0])) && (m.double === undefined || m.double === true),
-  lesser: v => v === null || (!v.mid && (v.edge === null || (v.edge.dash[0] > 0 && v.edge.dash[1] > v.edge.dash[0] && v.edge.in > 0))),
+  lesser: v => v === null || (!v.mid && (v.edge === null || (v.edge.dash[0] > 0 && v.edge.dash[1] > v.edge.dash[0] && v.edge.in > 0))), plates: v => v.length === 2 && colours(v),
   edge: colour, edgeIn: v => v > 0 && v < 1, rail: v => v === 'wall' || colour(v), tubes: v => typeof v === 'boolean', posts: v => v === null || (colour(v[0]) && colour(v[1]) && v[2] > 0.5 && v[2] <= 2.5),
   lamp: v => v === 'arm' || v === 'lantern', sign: v => v.slice(0, 3).every(colour) && (v.length === 3 || v[3] === true),
   kerb: v => v === null || colours(v), wires: v => v === null || colour(v), masts: v => typeof v === 'boolean', stop: colour, post: colour, left: v => typeof v === 'boolean',

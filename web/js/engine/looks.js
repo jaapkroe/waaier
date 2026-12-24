@@ -836,20 +836,21 @@ for (const R of [REGIONS, OWN].flatMap(t => Object.values(t))) if (R.inner) R.in
 // town sign [rim, field, letters, in capitals]; kerb: a kerb along our road
 // in town, [colour] or [two colours by turns], or none; wires: poles with
 // wires along our road in town, the poles' colour, or none; masts: a
-// railway under wires; stop: the bus stop's sign; post: its letter boxes; left: one keeps left.
+// railway under wires; stop: the bus stop's sign; post: its letter boxes; plates: the number plates of its cars, before and behind; left: one keeps left.
 // The rhythm of a dashed line is the country's rule as we know it, not
 // measured from the photos; 3 in every 12 m where we know of none.
 const WHITE = '#dcdcd4', YELLOW = '#d2a13d', STEEL = '#9d9f9d', WOOD = '#7a5a3c', CONCRETE = '#a8a6a0';
 const SIGN = ['#111111', '#ffffff', '#111111'];
 const LAND = { mid: { c: WHITE, dash: [3, 12] }, lesser: null, edge: WHITE, edgeIn: 0.18, rail: STEEL, tubes: false, posts: null, lamp: 'arm', sign: SIGN, kerb: null, wires: null,
-  masts: true, stop: '#e3c23a', post: '#d9b02c', left: false };
+  masts: true, stop: '#e3c23a', plates: ['#e8e7e1', '#e8e7e1'], post: '#d9b02c', left: false };
 // The line down a cycle or foot path: white dashes, whatever the roads
 // have (the Golden Gate's footway has no double yellow, Hawk Hill #4 #5).
 export const PATH = LAND.mid;
 export const LANDS = {
   // White on blue town signs; no poles or wires. On its roads of 60 km/h a broken line along each edge and none between (drenthe #4884,
   // amstel #8900 #9937, amsterdam #23245), on its main roads two unbroken ones (bollenstreek #1430 #18590, amstel #700, heuvelland #22200, oosterschelde #41487).
-  NL: { mid: { c: WHITE, double: true }, lesser: { mid: null, edge: { dash: [1, 5], in: 0.5 } }, sign: ['#ffffff', '#1d4f91', '#ffffff'], post: '#d9762c' },
+  NL: { mid: { c: WHITE, double: true }, lesser: { mid: null, edge: { dash: [1, 5], in: 0.5 } }, sign: ['#ffffff', '#1d4f91', '#ffffff'], post: '#d9762c',
+    plates: ['#dcc46a', '#dcc46a'] },
   // Concrete poles with wires along the roads (Huy #3 #0 #8; Kwaremont #7
   // #1 #3 out of town, where we draw no wires). Its lesser roads have dashes down the middle and nothing along the edges
   // (ronde #18254, depanne #17062 #22312 #24937).
@@ -933,7 +934,7 @@ export const LANDS = {
   NC: { masts: false, post: '#d9a92e' },
   MP: { mid: { c: YELLOW, double: true }, wires: CONCRETE, masts: false, post: '#35528a' },
   // White dashes down the middle, no posts along the edge (8 photos of the Bealach, 9 of London), red letter boxes.
-  GB: { mid: { c: WHITE, dash: [4, 6] }, masts: false, post: '#b3202a', left: true },
+  GB: { plates: ['#e8e7e1', '#d9b840'], mid: { c: WHITE, dash: [4, 6] }, masts: false, post: '#b3202a', left: true },
   // White dashes down the middle (Willunga #1 #2 #3 #5 #8 #9; a double line
   // only in a bend, #4), white posts with red reflectors (#4 #2 #3).
   AU: { posts: ['#f2f2ee', '#c43c32', 1], masts: false, post: '#b03a30', left: true },

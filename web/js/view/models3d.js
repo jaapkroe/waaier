@@ -14,7 +14,7 @@ export const CORNER = 10; // numbers to a corner: place, normal, paint + 32 × j
 // coat); the others are these colours, and how much they shine, 0..1.
 const FIXED = {
   glass: ['#39454d', 0.9], tyre: ['#2b2c2e', 0.05], rim: ['#a9adb0', 0.5], lamp: ['#f1f0e6', 0.8], tail: ['#a82420', 0.7], trim: ['#2f3234', 0.15],
-  hoof: ['#4a423c', 0], beak: ['#d9912f', 0], bill: ['#b4452f', 0], pale: ['#ece8dd', 0], pink: ['#cf9d92', 0], plate: ['#dcc46a', 0.1], steel: ['#b4b9bb', 0.4],
+  hoof: ['#4a423c', 0], beak: ['#d9912f', 0], bill: ['#b4452f', 0], pale: ['#ece8dd', 0], pink: ['#cf9d92', 0], steel: ['#b4b9bb', 0.4],
   wood: ['#a58c68', 0], eye: ['#1d1a18', 0.3], orange: ['#d9812a', 0.3], horn: ['#cdbfa0', 0.1], black: ['#26282a', 0.1], red: ['#b03a30', 0],
 };
 export const PAINTS = ['a', 'b', 'c', 'd', ...Object.keys(FIXED), 'shin', 'sleeve'];
@@ -483,8 +483,9 @@ function car(name, level) {
   }
   const [y0] = f.low[0], [yb] = f.low.at(-1);
   S.box([-0.42, y0 - 0.08, 0.36], [0.42, y0 + 0.012, 0.5], 'black');
-  S.box([-0.26, y0 - 0.02, 0.4], [0.26, y0 + 0.024, 0.49], 'plate');
-  S.box([-0.26, yb - 0.018, 0.5], [0.26, yb + 0.05, 0.61], 'plate');
+  // Its number plates, each of its country's colour (looks.js).
+  S.box([-0.26, y0 - 0.02, 0.4], [0.26, y0 + 0.024, 0.49], 'b');
+  S.box([-0.26, yb - 0.018, 0.5], [0.26, yb + 0.05, 0.61], 'c');
   if (name === 'van' && near) { S.box([-0.008, -2.655, 0.5], [0.008, -2.6, 2.2], 'trim'); for (const e of SIDES) S.box([e * 1.004 - 0.004, 0.3, 0.45],
     [e * 1.004 + 0.004, 0.32, 1.95], 'trim'); }
   return { shape: S, head: [0, 0, 0, 0], walks: 0 };

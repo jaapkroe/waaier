@@ -7,6 +7,7 @@ import { aside, driving } from '../engine/actors.js';
 import { GONE, bird, startles } from '../engine/herds.js';
 import { EX } from '../engine/seen.js';
 import { indexed } from './indexed.js';
+import { country } from '../engine/looks.js';
 import { CORNER, LEVELS, SHAPES, modelOf } from './models3d.js';
 import { ACTOR_FS, ACTOR_VS, FOOT_FS, FOOT_VS, HAS, POSES } from './shaders/actors.js';
 import { DEPTH_FS } from './shaders/ground.js';
@@ -85,7 +86,7 @@ function looks(kind, seed, land, covered) {
   if (kind === 'umbrella') return [0, [one(UMBRELLAS, u(23)), '#ffffff', '#ffffff', '#ffffff']];
   if (kind === 'barrier' || kind === 'arch') return [0, [...RACE, ...RACE]];
   const c = COATS[kind];
-  if (!c) { const a = one(kind === 'van' ? VANS : PAINT, u(3)); return [0, [a, a, a, a]]; }
+  if (!c) { const a = one(kind === 'van' ? VANS : PAINT, u(3)); return [0, [a, ...country(land).plates, a]]; }
   const [a, b, d = b] = one(c.of, u(3));
   return [HAS.horns * (kind === 'deer' ? u(5) < 0.4 : true) + (u(7) < (c.lies || 0) ? HAS.lies : 0), [a, b, d, d]];
 }
