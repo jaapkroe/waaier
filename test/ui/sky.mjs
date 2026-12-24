@@ -33,12 +33,14 @@ try {
   await solo.getByRole('button', { name: /^Posbank/ }).click();
   const routes = page.getByRole('dialog', { name: 'Kies een route' });
   assert.equal(await routes.getByRole('radio', { name: 'Europa' }).getAttribute('aria-checked'), 'true', 'where the chosen one lies');
-  // Nine countries: the chosen one's open, the others each a line of its routes, open on a tap.
+  // The chosen one's country is open, the others each a line of its routes, open on a tap.
   const land = n => routes.getByRole('button', { name: new RegExp(`^${n} `) });
   assert.equal(await land('Nederland').getAttribute('aria-expanded'), 'true', 'the country of the chosen one open');
   assert.equal(await land('Frankrijk').getAttribute('aria-expanded'), 'false');
-  assert.match(await land('Frankrijk').textContent(), /5 routes: Ballon d’Alsace, Paris, Mont Ventoux, Paris–Roubaix, Alpe d’Huez$/, 'the shortest first');
-  assert.equal(await routes.locator('.land-head').count(), 9, 'the routes of nine countries');
+  const of = part => ROADS.filter(r => partOf(r.land) === part), countries = new Set(of('europe').map(r => r.land)).size;
+  const french = ROADS.filter(r => r.land === 'FR').sort((x, y) => x.total - y.total).map(r => r.name);
+  assert.ok((await land('Frankrijk').textContent()).endsWith(`${french.length} routes: ${french.join(', ')}`), 'the shortest first');
+  assert.equal(await routes.locator('.land-head').count(), countries, 'each country with a route');
   await land('Frankrijk').click();
   await routes.getByRole('button', { name: /^Mont Ventoux/ }).waitFor();
   const chosen = routes.locator('[aria-current=true]');
@@ -54,7 +56,6 @@ try {
   // its routes, of every country; a part without that kind shows all, and
   // back in the first it is picked still.
   {
-    const of = part => ROADS.filter(r => partOf(r.land) === part);
     const kinds = part => KINDS.filter(k => of(part).some(r => r.kind === k)), row = routes.getByRole('radiogroup', { name: 'Soort' }).getByRole('radio');
     const [far, kind] = ['africa', 'asia', 'oceania'].flatMap(p => kinds('europe').filter(k => !kinds(p).includes(k)).map(k => [p, k]))[0];
     const shown = async () => (await routes.locator('.list-row .pick b').allInnerTexts()).sort(), names = list => list.map(r => r.name).sort();
@@ -66,7 +67,7 @@ try {
     await routes.getByRole('radio', { name: 'Europa' }).click();
     assert.equal(await row.nth(1 + kinds('europe').indexOf(kind)).getAttribute('aria-checked'), 'true');
     await row.first().click();
-    assert.equal(await routes.locator('.land-head').count(), 9, 'all of them again');
+    assert.equal(await routes.locator('.land-head').count(), countries, 'all of them again');
   }
   // Each route's road from above, small beside it; a tap shows it on the
   // map as after a ride, zoomed the same way, its start and which way it
