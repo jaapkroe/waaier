@@ -6,7 +6,7 @@ import { between, elements } from './xml.js';
 
 const R = 6371008.8;
 const rad = Math.PI / 180;
-const MAX_POINTS = 6000;
+const MAX_POINTS = 10001; // a point every 10 m up to 100 km
 const MAX_GRADE = 0.2;
 
 export function meters(aLat, aLon, bLat, bLon) {

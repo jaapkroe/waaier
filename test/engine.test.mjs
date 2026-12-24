@@ -985,6 +985,10 @@ test('GPX in, the same road out, also over the wire', () => {
   near(R.at(up, 1500).grade, 0.05, 0.008, 'grade of the height map');
   near(up.gain, 150, 12);
   assert.equal(R.build('short', g.points.slice(0, 2)), null);
+  // Of 98 km: still a point every 10 m, sent and unpacked too.
+  const long = R.build('lang', Array.from({ length: 9801 }, (_, i) => ({ lat: 46 + (i * 10) / 111195, lon: 8, ele: 400 })));
+  near(long.step, 10, 0.01);
+  assert.equal(R.unpack(R.pack(long)).n, long.n);
   assert.equal(R.unpack({ lat: [1], lon: [1], ele: [1], step: 10 }), null);
 });
 
