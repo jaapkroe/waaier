@@ -545,7 +545,9 @@ function trendBoard(all) {
 function recordBoards(app, all) {
   const best = powerRecords(all);
   const ours = id => app.roads.find(r => r.id === id);
-  const roadName = x => x.gpx ?? (x.road === 'open' ? T('Open weg', 'Open road') : ours(x.road)?.name || WENT[x.road]?.name || x.road);
+  // One that went says so: the one in its place may have the same name.
+  const went = id => WENT[id] && T(`${WENT[id].name}, oude route`, `${WENT[id].name}, old route`);
+  const roadName = x => x.gpx ?? (x.road === 'open' ? T('Open weg', 'Open road') : ours(x.road)?.name || went(x.road) || x.road);
   // Of one's own route or one that went it is not known here whether it was a lap.
   const lap = x => (x.gpx != null || WENT[x.road] ? T('De route', 'The route') : ours(x.road)?.loop === false ? T('Hele route', 'Whole route') : T('Ronde', 'Lap'));
   const roads = roadRecords(store.get('records'));

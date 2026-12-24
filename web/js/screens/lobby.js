@@ -37,8 +37,8 @@ const nameOf = w => inLang(w.name);
 const aboutOf = w => inLang(w.about) || '';
 const DEFAULT = { mode: 'ride', route: FIRST, even: true, together: false };
 // Of a route that went: that a plan of before now has another.
-const sayWent = id => note(T(`De route ${WENT[id].name} is er niet meer. Een andere staat nu voor je klaar.`,
-  `The route ${WENT[id].name} is no longer there. Another is now ready for you.`), { ms: 6000 });
+const sayWent = id => note(T(`De route ${WENT[id].name} is vervangen. De nieuwe staat voor je klaar.`,
+  `The route ${WENT[id].name} was replaced. The new one is ready for you.`), { ms: 6000 });
 
 // The plan of a ride, as three questions. ctx: {plan, road, wait, set(plan), setRoad(packed), can, solo, redraw};
 // wait: one of ours as the light list has it, while its road comes.

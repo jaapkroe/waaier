@@ -354,7 +354,7 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
   await pastRides(f.page);
   await f.page.evaluate(() => localStorage.setItem('waaier.records', JSON.stringify({ oud: { secs: 1500, at: Date.now() } })));
   await f.page.evaluate(async () => { (await import('/js/roads.js')).WENT.oud = { name: 'Oude berg', now: 'veluwezoom' }; });
-  const said = f.page.locator('#note.show', { hasText: 'De route Oude berg is er niet meer. Een andere staat nu voor je klaar.' });
+  const said = f.page.locator('#note.show', { hasText: 'De route Oude berg is vervangen. De nieuwe staat voor je klaar.' });
   const keeps = name => f.page.evaluate(k => JSON.parse(localStorage.getItem('waaier.' + k)), name);
   const hush = () => f.page.evaluate(() => document.getElementById('note').classList.remove('show'));
   await f.page.getByRole('button', { name: /Alleen rijden/ }).click();
@@ -375,7 +375,7 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
   await f.page.keyboard.press('Escape');
   await f.page.getByRole('button', { name: /Mijn ritten/ }).click();
   await f.page.getByRole('radio', { name: 'Records' }).click();
-  assert.match(await f.page.locator('.stretch').innerText(), /^Oude berg\s+De route\s+25:00/, 'its times under the name it had');
+  assert.match(await f.page.locator('.stretch').innerText(), /^Oude berg, oude route\s+De route\s+25:00/, 'its times under the name it had');
   await f.page.getByRole('button', { name: 'Terug' }).click();
   const there = () => until('the new one, with its road', () => peek(f.page, '(app, net) => net.room.plan.route === "veluwezoom" && net.route?.name === "Posbank en Veluwezoom"'));
   await f.page.getByRole('button', { name: /^Samen rijden/ }).first().click();
