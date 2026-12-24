@@ -287,7 +287,7 @@ export const REGIONS = {
     herds: ALMS },
   // Provence and Tuscany: stone and render in ochre and cream under low
   // terracotta roofs, pale limestone, garrigue, holm oaks and pines,
-  // cypresses (Ventoux #6 #0 #9 #1, #7; Strade: no photos); its grass is dry (bedoin #8077 #10385).
+  // cypresses (Ventoux #6 #0 #9 #1, #7; Strade: no photos); its grass is dry, under the olives too (bedoin #8077 #10385).
   med: { garden: [['wall', 1.2], ['wall', 1.5], ['hedge', 1.4], ['rails', 1.3]],
     cut: { wall: 0.15, rock: 0.45 }, stone: '#b5ab92', soil: '#a08a66',
     row: [6, 9], eaves: 0.4, barge: 0.12, trim: ['#c2ab86', '#b59a76'], plinth: ['#a8977c', '#9a8b74'], foot: 0.3, window: [0.9, 1.35],
@@ -297,7 +297,7 @@ export const REGIONS = {
     cobble: '#8c8478', gravel: '#ddd3bd', hill: true, shapes: ['gabled', 'gabled', 'hipped'], pitch: 22, frame: '#e9e2d3', doors: ['#6b4a32', '#5a3d2a', '#3f5f4a', '#4f6f86'],
     shutters: ['#5f7f5a', '#7a5232', '#6d8a99', '#8a9a7a', '#a8b6b0'], church: { ...CHURCH_HILL, wall: '#ddcfb0' },
     ground: { rock: ['#b0a998', '#c0b9a9', 1], scrub: ['#6f7748', '#8b8355', 1], heath: ['#6f7748', '#8b8355', 1], sand: ['#c6b78f', '#c6b78f', 0],
-      grass: ['#7f7d4c', '#9a8f62', 1], meadow: ['#7f7d4c', '#9a8f62', 1] },
+      grass: ['#7f7d4c', '#9a8f62', 1], meadow: ['#7f7d4c', '#9a8f62', 1], orchard: ['#7f7d4c', '#9a8f62', 1] },
     leaf: { broad: ['#42562b', '#4a5d30', '#3c4e27'], pine: ['#40512c', '#485a31'], poplar: ['#2b3c22', '#304226'], fruit: ['#6d7547', '#777f50'] },
     trees: { forest: { holm: 0.42, oak: 0.33, pine: 0.08, cypress: 0.05, broad: 0.12 }, orchard: { olive: 1 }, open: { oak: 0.35, olive: 0.35, cypress: 0.3 },
       scrub: { bush: 0.6, holm: 0.3, oak: 0.1 }, heath: { bush: 0.6, holm: 0.4 }, rest: { cypress: 0.35, broad: 0.35, olive: 0.3 }, map: { broad: 0.6, cypress: 0.4 },

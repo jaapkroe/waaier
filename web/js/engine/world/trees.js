@@ -139,10 +139,10 @@ export function plantTrees(W) {
   }
   // Bushes, thickest along a wood's edge: by our road, and where other land begins.
   if (DET.bushes) squares(0, DET.bushes, 2.6, (x, y, i, j) => {
-    const k = cls.nearest(x, y), r = hash2(i * 7, j * 11);
-    if (r > (k === FOREST ? EDGE : UNDER[k] || 0)) return;
+    const k = cls.nearest(x, y), r = hash2(i * 7, j * 11), many = k === FOREST ? EDGE : UNDER[k] || 0;
+    if (r > many) return;
     const belt = beltAt(T, G.at(x, y));
-    if (belt && !belt[1]) return;
+    if (belt && (!belt[1] || r > many * (belt[2] ?? 1))) return;
     if (k === FOREST && r > UNDER[k]) {
       // By a road through it, the wood is closed here and open there, where one looks in between its trunks.
       const hit = nearRoad(x, y, 24), byRoad = hit.n >= 0 && hit.d < road[hit.n].q.w / 2 + 7 && noise(x, y, 110) > 0.5;

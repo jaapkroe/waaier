@@ -1340,6 +1340,12 @@ test('the heart of an old town is paved, its narrow homes with a front of their 
   assert.equal(beams(new1), 0);
 });
 
+// On the moor of the Highlands, 80 m up, hardly a bush grows, by the road neither, where its region gives a share (looks.js's high); down by the sea they do.
+test('a belt with few trees has few bushes along the road too', () => {
+  const bushes = z => (world({ z: () => z, land: 15, style: 'highland', country: 'GB' }).s.trees.bush?.length || 0) / 8, low = bushes(5), moor = bushes(80);
+  assert.ok(low > 300 && moor < low * 0.05, `${low} down by the sea, ${moor} on the moor`);
+});
+
 // A square, over a hundred metres from the last houses of such a heart is paved, not a lawn; as far from a suburb it is grass. And the wood along a
 // road through London is a park, with a pavement beside the road; in the Netherlands a wood.
 test('a square beside the heart of a town is paved, and the woods of a great city are parks', () => {
