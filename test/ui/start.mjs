@@ -56,6 +56,17 @@ try {
   assert.equal(await a.page.evaluate(() => [...document.querySelectorAll('.tile .live')].map(e => e.textContent).join('')), '', 'nobody is said not to ride');
   for (const o of [x, y, z]) assert.deepEqual(o.on, [145, 145, 142.5], 'all behind the line, each where the others see them');
   assert.ok(await p.page.evaluate(() => !!document.querySelector('.before .loading')), 'with the bar of what he waits for himself');
+  // On a small phone too the two bars leave the buttons and each other free.
+  for (const [width, height] of [[320, 568], [360, 640], [740, 360], [667, 375]]) {
+    await p.page.setViewportSize({ width, height });
+    await sleep(500);
+    await shot(p, `wait-${width}`);
+    assert.equal(await p.page.evaluate(() => {
+      const of = q => [...document.querySelectorAll(q)].filter(e => e.checkVisibility()).map(e => [q, e.getBoundingClientRect()]), bars = [...of('.loading'), ...of('.waits')];
+      const over = ([, a], [, b]) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 0.5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 0.5;
+      return bars.flatMap((x, i) => [...bars.slice(i + 1), ...of('.tools button'), ...of('.callbtns button'), ...of('.race'), ...of('.course')].filter(y => over(x, y)).map(y => `${x[0]} over ${y[0]}`)).join();
+    }), '', `at ${width} by ${height}`);
+  }
   console.log('ok  the start waits for who has no road yet, and all see for whom, in rows behind the line');
 
   // The host has had enough of it: five seconds, and off, all at one moment.
@@ -125,6 +136,7 @@ try {
   await shot(t, 'count-alone');
   // A page held up over the start, as a phone's is while it takes in a world, rode no longer than the ride is on.
   const held = await peek(t.page, `async app => { const s = app.session, nap = ms => new Promise(r => setTimeout(r, ms));
+    (await import('/js/ble/sensors.js')).sensors.now = () => ({ power: 200, cadence: 90 }); // the legs go on
     while (s.wait > 2.5) await nap(20);
     for (const t0 = Date.now(); Date.now() - t0 < 6000;);
     await nap(200);
@@ -136,7 +148,6 @@ try {
   // The first connection of an app just started may hang, neither open nor closed: another is tried, and the group is there.
   const h = await rider(b, 'Hein', { ftp: 220 }, { set, before: ctx => ctx.addInitScript(() => {
     const W = WebSocket;
-    (await import('/js/ble/sensors.js')).sensors.now = () => ({ power: 200, cadence: 90 }); // the legs go on
     window.hung = 0;
     window.WebSocket = class { constructor(...x) { return window.hung++ ? new W(...x) : { readyState: 0, send() {}, close() {} }; } };
   }) });

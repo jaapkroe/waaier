@@ -672,6 +672,9 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
    flags come at the top, the count in the middle. */
 .before { position: absolute; left: 50%; bottom: 62px; z-index: 2; transform: translateX(-50%); width: min(360px, calc(100% - 24px)); display: grid; gap: 8px; pointer-events: none; }
 .has-course .before { bottom: calc(var(--course) + 62px); }
+/* Until the start nothing else stands on the profile. */
+.has-course:has(.waits:not([hidden])) .before { bottom: calc(var(--course) + 16px); }
+:where(.credited) .has-course:has(.waits:not([hidden])) .before { bottom: calc(var(--course) + 38px); }
 .loading { display: flex; flex-direction: column; gap: 5px; padding: 10px 14px 9px; border-radius: 10px; background: var(--glass); pointer-events: none; transition: opacity .6s .5s; }
 .loading.done { opacity: 0; }
 .l-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 17px; line-height: 1.2; }
@@ -680,12 +683,21 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .l-track i { display: block; height: 100%; width: 0; border-radius: 5px; background: linear-gradient(90deg, var(--go), var(--lead)); transition: width .25s; }
 .l-say { font-weight: 600; font-size: 15px; line-height: 1.25; min-height: 1.25em; }
 .loading small { font-size: 13px; }
-@container view (max-height: 400px) { .loading { padding: 6px 12px; gap: 3px; } .loading small { display: none; } }
+@container view (max-height: 400px) {
+  .loading { padding: 6px 12px; gap: 3px; }
+  .loading small, .before:has(> .waits:not([hidden])) .l-say { display: none; }
+  .before { gap: 4px; }
+}
 @container view (max-height: 260px) {
   .has-course .before { bottom: 118px; }
-  .has-course:has(.waits:not([hidden])) .before { bottom: 84px; }
+  .has-course:has(.waits:not([hidden])) .before { bottom: 90px; }
 }
 @container view (max-height: 180px) { .has-course .before, .has-course:has(.waits:not([hidden])) .before { bottom: 28px; } }
+/* Low and wide, whom it waits for and the bar of the world side by side. */
+@container view (min-width: 480px) and (max-height: 300px) {
+  .before:has(> .loading + .waits:not([hidden])) { width: calc(100% - 24px); grid-template-columns: 3fr 2fr; align-items: end; }
+  .before > .loading { order: 1; }
+}
 /* Before the start, while it waits: for whom, how long at most, and not to wait. */
 .waits { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--glass); pointer-events: auto; }
 .waits[hidden], .waits > [hidden] { display: none; }
