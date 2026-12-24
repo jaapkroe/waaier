@@ -5,7 +5,7 @@ import { beltAt } from './kinds.js';
 import { layRoads } from './laid.js';
 import { FARM, GRASS, PAVED, ROCK, SEA, TOWN, WATER } from './land.js';
 import { EX, ROAD_STEP } from './levels.js';
-import { cellKey, smooth, toLine } from './maths.js';
+import { cellKey, smooth, spot, toLine } from './maths.js';
 import { crossingOf } from './over.js';
 
 const POND = 300, NEAR_WATER = 150; // m
@@ -327,7 +327,7 @@ export function shapeLand(W) {
 
 // The land over a sunken road, which no map has (stretches.js's banks): from BRINK m from its edge up as steep as earth
 // lies, level to 30 m, and down to its own at 70 m; it comes and goes over some 40 m along, and another road goes through it,
-// also a path, where that comes to ours: any other goes over it.
+// also a path, where that comes to ours or leads from one that does to another: any other goes over it.
 const BRINK = 0.8;
 function raiseBanks(W, ground) {
   const { world, road, near, nearRoad } = W, N = road.length, through = [];
@@ -338,7 +338,18 @@ function raiseBanks(W, ground) {
   }
   const high = (x, y) => { const p = road[nearRoad(x, y, 70).n]; return !!p && p.bank[0] + p.bank[1] > 0; };
   const meets = ([x, y]) => { const { n, d } = nearRoad(x, y, 10); return n >= 0 && d < road[n].q.w / 2 + 1; };
-  for (const [k, , pts, bridge] of world.roads || []) if (!bridge && (!/footway|path|steps|track|bridleway/.test(k) || pts.some(meets))) for (let i = 1; i < pts.length; i++) {
+  const roads = (world.roads || []).filter(r => !r[3]), open = roads.filter(([k, , pts]) => !/footway|path|steps|track|bridleway/.test(k) || pts.some(meets));
+  // Nor does one go up over it, by itself or with others, that leads from such a one to such a one: those that are left when all are taken
+  // away that end elsewhere, or in nothing.
+  const lead = new Set(open.flatMap(([, , pts]) => pts.map(spot))), from = new Set(open), ends = pts => [pts[0], pts.at(-1)];
+  let links = roads.filter(r => !from.has(r) && ends(r[2]).every(p => high(...p)));
+  for (let was = -1; was !== links.length;) {
+    const many = new Map();
+    was = links.length;
+    for (const [, , pts] of links) for (const k of new Set(pts.map(spot))) many.set(k, (many.get(k) || 0) + 1);
+    links = links.filter(([, , pts]) => ends(pts).every(p => lead.has(spot(p)) || many.get(spot(p)) > 1));
+  }
+  for (const [, , pts] of [...open, ...links]) for (let i = 1; i < pts.length; i++) {
     const [a, b] = [pts[i - 1], pts[i]], hit = nearRoad((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, 40);
     const ours = hit.n >= 0 && hit.d < 4 && Math.abs(Math.cos(road[hit.n].dir - Math.atan2(b[0] - a[0], b[1] - a[1]))) > 0.85;
     if (!ours && (high(...a) || high(...b))) through.push([a, b]);

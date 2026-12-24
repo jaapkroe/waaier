@@ -1061,6 +1061,9 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   // A path that comes to ours goes through it, where it lay over it as a sheet.
   const through = world({ z: () => 100, style: 'nl', country: 'NL', id: 'cauberg', roads: [['path', null, [[0, 590], [60, 590]]]] }).s;
   for (let x = 4; x < 19; x += 1) near(top(through, x, 590)[0], 100, 0.25, `the path ${x} m from ours`);
+  // So does one that leads from such a path to another, along ours: it went up over the bank between them.
+  const link = having([[150, 450, { banks: [0, 4] }]], { z: () => 100, style: 'nl', country: 'NL', roads: [[[0, 270], [12, 270]], [[12, 270], [12, 300]], [[12, 300], [12, 330]], [[12, 330], [0, 330]]].map(p => ['path', null, p]) });
+  for (let y = 272; y < 330; y += 4) near(top(link, 12, y)[0], 100, 0.25, `the path along ours at ${y} m`);
   // Below the Furka guard stones stand over the drop, with room between them.
   const falls = x => (x > 5 ? 100 - 2 * (x - 5) : 100), tall = (s, x, from) => Array.from({ length: 200 }, (_, i) => top(s, x, from + i * 0.1)[0] > 100.4).filter(Boolean).length;
   const stones = tall(having([[300, LONG, STRETCHES.furka[0].has]], { z: falls, country: 'CH' }), 3.9, 400);
