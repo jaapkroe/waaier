@@ -150,6 +150,7 @@ export class Explorer {
     this.own = [];     // of each point its road's class and surface, and whether it is on a bridge
     this.choice = null; // the turn that is chosen and can be taken back: {to, step: at whose end, plain: the steps without it}
     this.built = Infinity; // m along: up to where the world is built, while more of it is waited for (view/world3d.js)
+    this.parted = 0;       // how often another road came ahead: by a choice, or where one turned round for want of a world
     this.deep = new Map();
     const [x, y] = this.#xy(lat, lon), first = nearest(graph, x, y, dir * rad);
     // The road behind the start: as if one rode off the other way, turned round.
@@ -220,6 +221,7 @@ export class Explorer {
   #follow(steps, d) {
     const { route, own } = this, m = Math.max(route.total, d + AHEAD + MORE), n = Math.floor(parting(this.#lay(steps, m), this.steps) / STEP) + 1;
     this.steps = steps;
+    this.parted++;
     for (const a of [route.lat, route.lon, route.ele, own]) a.length = Math.min(a.length, n);
     route.n = route.lat.length;
     this.#on(m);

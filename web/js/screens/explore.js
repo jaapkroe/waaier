@@ -25,11 +25,12 @@ const KEYS = { ArrowLeft: 'left', ArrowUp: 'on', ArrowRight: 'right' };
 const far = m => (m < 195 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : m < 975 ? `${Math.round(m / 50) * 50} m` : `${fmt.km(m, 1)} km`);
 
 // Left, straight on and right: always there, each turn with how far it is; the one that is taken is lit. session: that of who
-// explores; turned(): the road goes another way.
+// explores; turned(): another road lies ahead.
 export class Turns {
   constructor(session, turned) {
     this.s = session;
     this.turned = turned;
+    this.parted = session.explorer.parted;
     const make = (to, name) => {
       const small = h('small', {}), el = btn('', () => this.take(to), { cls: to === 'on' ? 'ahead' : to, 'aria-pressed': 'false' });
       el.append(icon('up'), h('span', {}, name, small));
@@ -46,11 +47,12 @@ export class Turns {
     addEventListener('keydown', this.key);
   }
 
-  take(to) { if (this.s.explorer.turn(to, this.s.ride.d || 0)) this.turned(); this.update(); }
+  take(to) { this.s.explorer.turn(to, this.s.ride.d || 0); this.update(); }
 
   // A few times a second: the turns from where I ride now.
   update() {
-    const o = (this.now = this.s.explorer.turns(this.s.ride.d || 0));
+    const { explorer } = this.s, o = (this.now = explorer.turns(this.s.ride.d || 0));
+    if (explorer.parted !== this.parted) { this.parted = explorer.parted; this.turned(); }
     for (const { to, name, el, small } of this.all) {
       const x = o[to], text = x ? far(x.in) : '';
       if (small.textContent !== text) small.textContent = text;

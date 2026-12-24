@@ -1102,6 +1102,7 @@ export function rideScreen(app) {
     else if (loading) loading.update(world3d?.progress, t0);
     street?.update(d);
     const bare = !!street?.live;
+    if (bare && s.explorer) s.explorer.built = Infinity; // no world is waited for where a photo shows
     el.classList.toggle('photos', bare);
     // Whose photos, or whose map the 3D world or the drawn road is made from.
     const credit = bare ? street.by : three ? shown.by : dark ? '' : world.by;

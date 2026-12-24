@@ -188,6 +188,7 @@ test('where the world is not built in time one turns round, back over the road o
   }
   for (const m of [0, 50, 200]) near(xy(y.route, E + m), [J - E + m, 1000]);
   assert.equal(Math.round(v.until), J);
+  assert.deepEqual([x.parted, y.parted], [1, 2], 'how often another road came ahead: the turn, and the turn and round');
   for (let i = 1; i < y.route.n; i++) assert.ok(Math.abs(y.route.ele[i] - y.route.ele[i - 1]) < 0.1);
 });
 
