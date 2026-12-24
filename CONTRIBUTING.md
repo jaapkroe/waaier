@@ -108,7 +108,8 @@ world skips it and says so.
   `test/`, the server a Go test in `server/`, a screen its browser check in
   `test/ui/`; what a change to the 3D world changes, `make views` shows. A
   test is deterministic (a fixed seed where chance plays), says in a comment
-  what it proves, and keeps `make test` quick.
+  what it proves, and keeps `make test` quick. It names a spot of a route by
+  its place on earth (`metreAt` in `test/roads.mjs`), not by its metre.
 - A change that needs a new mechanism (a new message, a server setting, a new
   kind of file) goes to the owner first, in an issue, with the simpler
   alternative. A new mechanism replaces an old one where it can.

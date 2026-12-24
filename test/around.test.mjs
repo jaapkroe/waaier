@@ -8,7 +8,7 @@ import { lines } from '../web/js/engine/lines.js';
 import { LANDS, REGIONS } from '../web/js/engine/looks.js';
 import { build, unpack } from '../web/js/engine/route.js';
 import { EX, Grid, acrossAt } from '../web/js/engine/scenery.js';
-import { ROADS } from './roads.mjs';
+import { ROADS, metreAt } from './roads.mjs';
 
 globalThis.devicePixelRatio ??= 1;
 const lands = new Map();
@@ -102,18 +102,24 @@ test('the road lies under its own middle from end to end, and is one where it me
 
 // stretches.js, as in 3D: no line down the middle in Mallorca, none at all high on the Vršič, orange in the bends of Mount Azami and white between them.
 test('each route has its own lines, red lanes and rails', () => {
-  const what = (id, d) => { const land = landOf(ROADS.find(p => p.id === id)); return new Set([-4, 0, 4].flatMap(e => { const { x, y } = land.place(d + e); return land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats.filter(f => f[4] !== undefined).map(([k]) => k); })); };
+  const what = (id, spot) => {
+    const land = landOf(ROADS.find(p => p.id === id)), d = metreAt(land.route, spot);
+    return new Set([-4, 0, 4].flatMap(e => { const { x, y } = land.place(d + e); return land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats.filter(f => f[4] !== undefined).map(([k]) => k); }));
+  };
   const LINES = ['line mid', 'line edge', 'white', 'path'];
-  for (const [id, d, all] of [['calobra', 5700, ['line edge']], ['vrsic', 9200, []], ['azami', 5000, ['line mid', 'line edge']], ['azami', 2000, ['line edge', 'white']], ['cauberg', 600, ['white', 'path']]]) {
-    const on = what(id, d);
-    assert.deepEqual(LINES.filter(k => on.has(k)), all, `${id} at ${d} m`);
+  for (const [id, spot, all] of [['calobra', [39.83014, 2.80476], ['line edge']], ['vrsic', [46.43975, 13.75928], []], ['azami', [35.36258, 138.82212], ['line mid', 'line edge']],
+    ['azami', [35.36202, 138.85332], ['line edge', 'white']], ['cauberg', [50.86128, 5.82541], ['white', 'path']]]) {
+    const on = what(id, spot);
+    assert.deepEqual(LINES.filter(k => on.has(k)), all, `${id} at ${spot}`);
   }
-  for (const [id, d, rail] of [['stelvio', 9000, 'wall'], ['calobra', 6250, 'logs'], ['angliru', 6000, 'rail']]) assert.ok(what(id, d).has(rail), `${id} at ${d} m`);
+  for (const [id, spot, rail] of [['stelvio', [46.53347, 10.4769], 'wall'], ['calobra', [39.83095, 2.80638], 'logs'], ['angliru', [43.2432, -5.92016], 'rail']]) {
+    assert.ok(what(id, spot).has(rail), `${id} at ${spot}`);
+  }
 });
 
 // The Waalbrug's lanes beside our cycle path.
 test('a road beside ours over the water lies on a deck, as ours does', () => {
-  const land = landOf(ROADS.find(p => p.id === 'nijmegen')), { x, y } = land.place(5290), i = Math.floor(x / CELL), j = Math.floor(y / CELL);
+  const land = landOf(ROADS.find(p => p.id === 'nijmegen')), { x, y } = land.place(metreAt(land.route, [51.86195, 5.84416])), i = Math.floor(x / CELL), j = Math.floor(y / CELL);
   const all = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => land.square(i + a, j + b)?.flats.map(([what, , , , leg]) => (leg === undefined ? what : '')) || [])).filter(l => l.includes('r'));
   assert.ok(all.length);
   for (const l of all) assert.ok(l.includes('deck') && l.lastIndexOf('deck') < l.indexOf('r'), l.join(' '));
@@ -269,7 +275,7 @@ function covered(w, fills, d, aheads) {
 test('round a hairpin nothing covers the road ahead: no tree below its edge, no wall, no bank', async () => {
   const { World } = await import('../web/js/view/world.js');
   const over = [];
-  for (const [id, ...spots] of [['stelvio', 1870, 2740], ['alpe'], ['vrsic', 5830, 6670], ['huy', 5470], ['strade', 6990]]) {
+  for (const [id, ...spots] of [['stelvio', [46.54484, 10.50504], [46.54132, 10.50203]], ['alpe'], ['vrsic', [46.44466, 13.77452], [46.44277, 13.76951]], ['huy', [50.51906, 5.24618]], ['strade', [43.28684, 11.54614]]]) {
     const route = unpack(ROADS.find(p => p.id === id)), { fills, canvas } = painter(), w = Object.assign(new World(canvas), { patience: Infinity });
     w.draw({ route, d: 0, dt: 0.07, riders: [] });
     // The sharpest bends, each ridden into.
@@ -277,7 +283,7 @@ test('round a hairpin nothing covers the road ahead: no tree below its edge, no 
     const sharp = land.P.filter(p => { const t = land.place(p.d + 12).dir - land.place(Math.max(0, p.d - 12)).dir; return Math.abs(Math.atan2(Math.sin(t), Math.cos(t))) > 2.3; });
     const bends = sharp.filter((p, i) => !i || p.d - sharp[i - 1].d > 40).slice(0, 8).map(p => p.d);
     assert.ok(spots.length || bends.length > 2, id);
-    for (const d of [...bends, ...spots]) {
+    for (const d of [...bends, ...spots.map(p => metreAt(route, p))]) {
       const draw = d => w.draw({ route, d, dt: 0.28, eye: 0.75, riders: [] });
       w.cam = null;
       for (let q = 14; q > 0; q -= 2) draw(d - q);
@@ -294,22 +300,22 @@ test('round a hairpin nothing covers the road ahead: no tree below its edge, no 
 // of it, and so is the road where it bends along it.
 test('no building is painted over a rider or a road before it', async () => {
   const { World } = await import('../web/js/view/world.js');
-  for (const [id, d, ahead] of [['strade', 130, 6], ['nijmegen', 8390, 6], ['alpe', 13430, 6], ['huy', 410, 25], ['montroyal', 5100, 60]]) {
-    const { fills, canvas } = painter(), route = unpack(ROADS.find(p => p.id === id)), w = Object.assign(new World(canvas), { patience: Infinity });
+  for (const [id, spot, ahead] of [['strade', [43.24096, 11.55349], 6], ['nijmegen', [51.84885, 5.85586], 6], ['alpe', [45.09294, 6.06606], 6], ['huy', [50.51631, 5.2462], 25], ['montroyal', [45.49921, -73.61593], 60]]) {
+    const { fills, canvas } = painter(), route = unpack(ROADS.find(p => p.id === id)), d = metreAt(route, spot), w = Object.assign(new World(canvas), { patience: Infinity });
     w.draw({ route, d, dt: 0.03, eye: 0.75, riders: [{ id: 1, d: d + ahead, side: 0, color: '#123456' }] });
     const [{ x, y, k }] = canvas.riders, after = fills.slice(fills.findLastIndex(([c]) => c === '#123456') + 1).filter(([, q]) => inside(q, x, y - 1.2 * k));
     assert.deepEqual(after.map(([c]) => c), [], `${id} at ${d} m: over the rider ${ahead} m ahead`);
   }
   const { fills, canvas } = painter(), route = unpack(ROADS.find(p => p.id === 'montroyal')), w = Object.assign(new World(canvas), { patience: Infinity });
-  for (const d of [5042, 5045, 5047]) { fills.length = 0; w.cam = null; w.draw({ route, d, dt: 0.03, eye: 0.75 - open(route).path.lane, riders: [] }); assert.deepEqual(covered(w, fills, d, [10, 15]), []); }
+  for (const d of [[45.49887, -73.61629], [45.4989, -73.6163], [45.49891, -73.6163]].map(p => metreAt(route, p))) { fills.length = 0; w.cam = null; w.draw({ route, d, dt: 0.03, eye: 0.75 - open(route).path.lane, riders: [] }); assert.deepEqual(covered(w, fills, d, [10, 15]), []); }
 });
 
 // A house goes out of the picture past its side, never at once while a wall
 // of it is still in sight near by.
 test('a house one rides by stays until it is out of the picture', async () => {
   const { World } = await import('../web/js/view/world.js');
-  for (const [id, d0] of [['nijmegen', 3340], ['mosel', 3030], ['montroyal', 5043]]) {
-    const { canvas } = painter(), route = unpack(ROADS.find(p => p.id === id)), w = Object.assign(new World(canvas), { patience: Infinity });
+  for (const [id, spot] of [['nijmegen', [51.86016, 5.86461]], ['mosel', [49.93952, 7.05553]], ['montroyal', [45.49888, -73.61629]]]) {
+    const { canvas } = painter(), route = unpack(ROADS.find(p => p.id === id)), d0 = metreAt(route, spot), w = Object.assign(new World(canvas), { patience: Infinity });
     const houses = () => w.levels.flatMap(l => [...l.low, ...l.stands]).filter(o => o.what === 'house').map(o => o.whole || o);
     let was = [], n = 0;
     for (let d = d0; d < d0 + 80; d += 1) {
@@ -342,23 +348,27 @@ test('the start and the finish lie across the open road', async () => {
 // Setts lie in rows over the width of the road, and gravel has two worn
 // tracks; asphalt has neither.
 test('cobbles are rows of setts, and gravel has tracks', () => {
-  const on = (id, d) => { const land = open(unpack(ROADS.find(p => p.id === id))), { x, y } = land.place(d); return { half: land.own(d).half, flats: land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats }; };
-  const { half, flats } = on('arenberg', 1000), joints = flats.filter(([what]) => what === 'joint');
+  const on = (id, spot) => {
+    const land = open(unpack(ROADS.find(p => p.id === id))), d = metreAt(land.route, spot), { x, y } = land.place(d);
+    return { half: land.own(d).half, flats: land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats };
+  };
+  const { half, flats } = on('arenberg', [50.39534, 3.4167]), joints = flats.filter(([what]) => what === 'joint');
   assert.ok(joints.length > 25, `${joints.length} joints in 20 m`);
   const wide = ([, p]) => Math.max(...p.filter((_, q) => q % 3 === 0).map((x, n) => Math.hypot(x - p[0], p[n * 3 + 1] - p[1])));
   assert.ok(joints.filter(j => wide(j) > half * 2 - 0.3).length > joints.length / 2);
   assert.ok(flats.filter(([what]) => what === 'cobble dark').length > 25);
-  assert.ok(on('strade', 3000).flats.filter(([what]) => what === 'track').length >= 2);
-  assert.ok(on('alpe', 3000).flats.every(([what]) => !['joint', 'track'].includes(what)));
+  assert.ok(on('strade', [43.2631, 11.54786]).flats.filter(([what]) => what === 'track').length >= 2);
+  assert.ok(on('alpe', [45.06816, 6.04471]).flats.every(([what]) => !['joint', 'track'].includes(what)));
 });
 
 // A pavement runs along a street with houses, not where the map says town and nobody lives.
 test('a street has a pavement, a road through the land a dark verge', () => {
-  const what = (id, d) => { const land = open(unpack(ROADS.find(p => p.id === id))), { x, y } = land.place(d); return new Set(land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats.map(([k]) => k)); };
-  for (const [id, d, street] of [['kwaremont', 1700, true], ['kigali', 1500, true], ['alpe', 13000, true], ['alpe', 3870, false], ['strade', 3000, false], ['willunga', 2380, false]]) {
-    const all = what(id, d);
-    assert.deepEqual([all.has('pavement'), all.has('verge')], [street, !street], `${id} at ${d} m`);
-    assert.ok(!street || !all.has('line edge'), `${id} at ${d} m: no edge lines in a street`);
+  const what = (id, spot) => { const land = open(unpack(ROADS.find(p => p.id === id))), { x, y } = land.place(metreAt(land.route, spot)); return new Set(land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats.map(([k]) => k)); };
+  for (const [id, spot, street] of [['kwaremont', [50.77581, 3.52586], true], ['kigali', [-1.96706, 30.04945], true], ['alpe', [45.09263, 6.06161], true], ['alpe', [45.07089, 6.04431], false],
+    ['strade', [43.2631, 11.54786], false], ['willunga', [-35.28834, 138.57539], false]]) {
+    const all = what(id, spot);
+    assert.deepEqual([all.has('pavement'), all.has('verge')], [street, !street], `${id} at ${spot}`);
+    assert.ok(!street || !all.has('line edge'), `${id} at ${spot}: no edge lines in a street`);
   }
 });
 
@@ -412,8 +422,8 @@ test('a lap on, the picture is the same', async () => {
 // and in fog, paints the same as one that is new.
 test('what was painted before is painted anew as the sky or the way to it changes', async () => {
   const { World } = await import('../web/js/view/world.js');
-  for (const [id, d] of [['nijmegen', 1095], ['alpe', 6897]]) {
-    const route = unpack(ROADS.find(p => p.id === id)), sky = (season, weather) => ({ season, time: 'day', weather, lat: route.lat[0] });
+  for (const [id, spot] of [['nijmegen', [51.84587, 5.87173]], ['alpe', [45.07624, 6.05188]]]) {
+    const route = unpack(ROADS.find(p => p.id === id)), d = metreAt(route, spot), sky = (season, weather) => ({ season, time: 'day', weather, lat: route.lat[0] });
     const { fills, canvas } = painter(), old = Object.assign(new World(canvas), { patience: Infinity });
     const at = (w, d, s) => { w.setSky(s); w.cam = null; w.draw({ route, d, dt: 0, riders: [] }); };
     for (const [m, s] of [[d - 90, sky('summer', 'clear')], [d - 40, sky('summer', 'fog')], [d, sky('winter', 'rain')]]) at(old, m, s);

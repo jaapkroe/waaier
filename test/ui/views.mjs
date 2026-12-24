@@ -32,6 +32,7 @@ import { join } from 'node:path';
 import { at, unpack } from '../../web/js/engine/route.js';
 import { hairpins } from '../../web/js/engine/scenery.js';
 import { SOURCES, choose } from '../../web/js/view/street.js';
+import { metreAt } from '../roads.mjs';
 import { URL, launch, serve, skip, world } from './lib.mjs';
 
 const W = 960, H = 540;
@@ -42,11 +43,11 @@ const APART = 100;       // m: a spot nearer than this to one before it is left 
 const CHANGED = 0;       // of the pixels, more than this: the view changed
 const OFF = 8;           // in a colour (0-255), more than this: the pixel changed
 const WIDE = 90;         // m the wide view of --refs goes back (world3d.js's wider)
-// Spots looked at on purpose, m along the route of me, and why (the camera
+// Spots looked at on purpose, the place of me on the route, and why (the camera
 // stands 7 m behind: at a photo's spot, it is 7 m further).
 const SPOTS = {
-  alpe: [[1770, 'towards hairpin 20: its sign, the wall and the trees'], [3600, 'above hairpin 16: the road climbs on, the valley beside it']],
-  nk2026: [[3623, 'Beek, Rijksstraatweg 185: the church'], [5095, 'Beek, Nieuwe Holleweg 53: the junction']],
+  alpe: [[[45.06679, 6.04188], 'towards hairpin 20: its sign, the wall and the trees'], [[45.0715, 6.04745], 'above hairpin 16: the road climbs on, the valley beside it']],
+  nk2026: [[[51.82856, 5.92523], 'Beek, Rijksstraatweg 185: the church'], [[51.82663, 5.92247], 'Beek, Nieuwe Holleweg 53: the junction']],
 };
 
 const args = process.argv.slice(2);
@@ -77,7 +78,7 @@ function spotsOf(id, road, route) {
     d = Math.round(Math.min(Math.max(d, 30), route.total - 30));
     if (!out.some(([x]) => Math.abs(x - d) < APART)) out.push([d, why]);
   };
-  for (const [d, why] of SPOTS[id] || []) add(d, why);
+  for (const [p, why] of SPOTS[id] || []) add(metreAt(route, p), why);
   const bridge = (road.water || []).find(w => w[2]);
   if (bridge) add((bridge[0] + bridge[1]) / 2, 'a bridge');
   const loose = (road.surface || [])[0];

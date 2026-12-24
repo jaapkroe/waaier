@@ -8,7 +8,7 @@ import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, RED_PATH, REGIONS, region } from '../web/js/engine/looks.js';
 import { NEAR, heavy, odd } from './odd.mjs';
-import { ROADS } from './roads.mjs';
+import { ROADS, metreAt } from './roads.mjs';
 import { bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/rider3d.js';
@@ -59,6 +59,9 @@ const load = id => {
   return { world: S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route: R.unpack(ROUTES.find(r => r.id === id)) };
 };
 const alpe = has('alpe') ? load('alpe') : null;
+// Places on the Alpe's road: where it is straight with nothing near, on the straight after its second bend, and in its bends.
+const FREE = [45.06722, 6.0395], STRAIGHT = [45.06816, 6.04471];
+const BENDS = [[45.07172, 6.03929], [45.0666, 6.04221], [45.0678, 6.04202], [45.06614, 6.04329], [45.06871, 6.04287], [45.07193, 6.0479], [45.07109, 6.04439], [45.07264, 6.05112]];
 let raised = null, built = null;
 const alpeRaised = () => (raised ||= S.raise(alpe.world, alpe.route)), alpeBuilt = () => (built ||= packWorld(alpeRaised()));
 
@@ -107,10 +110,6 @@ function* own(s, kind) {
 // The material of corner v: its own, of its triangle's three.
 const matOf = (s, v) => { const k = s.mat[v * 4 + 3]; return s.mat[v * 4 + (k === 3 ? 0 : k)]; };
 const inked = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)).join();
-
-// What holds in every world, each checked on its own route.
-const CLIMBS = ['ventoux', 'angliru', 'calobra', 'stelvio', 'furka', 'schauinsland', 'vrsic', 'glockner', 'kitzhorn', 'patios', 'chinesa', 'azami', 'crown'];
-const SIGNS = { alpe: 'bends km', ballon: 'km', ...Object.fromEntries(CLIMBS.map(id => [id, 'km'])) };
 
 // Tiles of the near ground, the coarser the further from the road, over hills some 600 m apart: where two of another
 // fineness meet, each corner of the finer one on the other's edge lies on the line along it, so no crack shows there,
@@ -459,6 +458,7 @@ test('a box in the air, a wall in the lane, a slab that ends over nothing and gr
   assert.deepEqual([...new Set(seen())].sort(), ['across 12180', 'ends 12260', 'foot 12100', 'foot 12260', 'under 12340']);
 });
 
+// What holds in every world, each checked on its own route.
 for (const id of IDS.filter(id => id !== 'alpe')) {
   test(`the world of ${id}: its region, country and signs, under its route, in blocks, cut to the road, no house on it`, () => {
     const w = load(id), W = S.raise(w.world, w.route), s = packWorld(W);
@@ -494,7 +494,7 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     nothingOnRoads(s, w, id);
     noHoles(s, w, id);
     noMoreOdd(W, id);
-    const want = new Set((SIGNS[id] || '').split(' '));
+    const want = new Set((JSON.parse(readFileSync(new URL(`../routes/${id}.json`, import.meta.url), 'utf8')).world.signs || '').split(' '));
     // A board at each hairpin, on the roads that have them (landmarks.js).
     const board = bendsAt(w.world.lat0, w.world.lon0), bends = s.signs.filter(g => g.kind === 'bend');
     assert.equal(bends.length, board ? S.hairpins(w.route).length : 0, `${id}: a board at each hairpin, or none`);
@@ -583,7 +583,7 @@ test('a tree has the pictures of its leaves and its bark', () => {
 test('where a road turns back on itself one rides round, from one side of it to the other, without a jump; so does the camera', () => {
   let ends = 0;
   for (const p of ROADS) {
-    const r = Object.assign(R.unpack(p), { id: p.id }), place = S.placer(r, r.lat[0], r.lon[0]), T = r.total, at = new Set([place.turn(T, 40), p.id === 'posbank' ? place.turn(2840, 40) : null]);
+    const r = Object.assign(R.unpack(p), { id: p.id }), place = S.placer(r, r.lat[0], r.lon[0]), T = r.total, at = new Set([place.turn(T, 40), p.id === 'posbank' ? place.turn(T / 2, 40) : null]);
     at.delete(null);
     if (at.has(T)) ends++;
     if (p.id === 'posbank') assert.equal(at.size, 2, 'and the one halfway');
@@ -608,7 +608,8 @@ test('where a road turns back on itself one rides round, from one side of it to 
   assert.equal(ends, 27, 'the roads and laps that end so');
   // Posbank there: as far on as ridden, where it stood still for 19 m.
   const r = R.unpack(ROADS.find(p => p.id === 'posbank')), place = S.placer(r, r.lat[0], r.lon[0]);
-  for (let d = 2790; d < 2880; d++) if (place.turn(d + 0.5, 1) === null) near(Math.hypot(place(d + 1).x - place(d).x, place(d + 1).y - place(d).y), 1, 0.15, `at ${d} m`);
+  const half = Math.round(r.total / 2);
+  for (let d = half - 50; d < half + 40; d++) if (place.turn(d + 0.5, 1) === null) near(Math.hypot(place(d + 1).x - place(d).x, place(d + 1).y - place(d).y), 1, 0.15, `at ${d} m`);
 });
 
 // The map gives a hairpin a few points, and its corner cut takes metres off the
@@ -689,7 +690,7 @@ test('where our road passes over itself it is on a deck, and nothing of it stand
   assert.equal(s.stats.bridges.decks, 1);
   // Under it, over the whole lane, there is 4 m of air; and over it, where it climbs in a bend.
   let over = 0;
-  for (const [from, to] of [[9230, 9260], [9365, 9410]]) for (let d = from; d <= to; d++) for (const off of [-2.5, 0, 2.5]) {
+  for (const [from, to] of [[[39.83192, 2.81586], [39.83213, 2.81607]], [[39.83216, 2.81579], [39.83188, 2.81616]]].map(two => two.map(p => metreAt(route, p)))) for (let d = from; d <= to; d++) for (const off of [-2.5, 0, 2.5]) {
     const p = place(d), x = p.x + Math.cos(p.dir) * off, y = p.y - Math.sin(p.dir) * off;
     for (const kind of ['road', 'near']) for (const [blk, n] of triangles(s, kind)) {
       const o = blk * 6;
@@ -707,9 +708,9 @@ test('where our road passes over itself it is on a deck, and nothing of it stand
 
 test('the Waalbrug is straight, and its roadway lies beside the cycle path', need('nijmegen'), () => {
   const nij = load('nijmegen'), place = S.placer(nij.route, nij.world.lat0, nij.world.lon0);
-  const a = place(1760), b = place(2040), L = Math.hypot(b.x - a.x, b.y - a.y);
+  const [from, to] = [[51.84966, 5.87229], [51.85206, 5.87106]].map(p => metreAt(nij.route, p)), a = place(from), b = place(to), L = Math.hypot(b.x - a.x, b.y - a.y);
   let off = 0;
-  for (let d = 1760; d <= 2040; d += 1) { const p = place(d); off = Math.max(off, Math.abs(((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / L)); }
+  for (let d = from; d <= to; d += 1) { const p = place(d); off = Math.max(off, Math.abs(((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / L)); }
   assert.ok(off < 0.6, `${off.toFixed(2)} m off the straight line over the bridge`);
   // The cars' roadway on the deck beside the cycle path, over the Waalbrug and De Oversteek.
   const s = S.build(nij.world, nij.route);
@@ -722,7 +723,7 @@ test('a bridge is a deck on piers over the land, not a dike; an arch over the Wa
   assert.equal(s.stats.bridges.arches, 2, `the Waalbrug and De Oversteek: ${JSON.stringify(s.stats.bridges)}`);
   assert.ok(s.stats.bridges.piers >= 10, JSON.stringify(s.stats.bridges));
   // On the Waalbrug over the bank to the south and over the river, and on De Oversteek.
-  for (const d of [1740, 1950, 5750]) {
+  for (const d of [[51.84948, 5.87238], [51.85129, 5.87146], [51.85817, 5.84144]].map(p => metreAt(nij.route, p))) {
     const p = place(d);
     for (const off of [-8, 0, 8]) assert.ok(p.z - g.at(p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off) > 5, `ground ${off} m off the deck at ${d} m`);
   }
@@ -742,7 +743,7 @@ test('a bridge has its railings and a deck as wide as both roads in a hilly styl
   // Each of the boxes that stand on it (fittings.js): where, and how high, m.
   const { box } = s.fits, view = new DataView(box.buffer, box.byteOffset), boxes = Array.from({ length: box.length / 32 }, (_, i) =>
     [view.getFloat32(i * 32, true), view.getFloat32(i * 32 + 4, true), view.getUint16(i * 32 + 16, true) / 200]);
-  for (const d of [1100, 1300, 1800]) {
+  for (const d of [[37.81536, -122.47818], [37.81715, -122.47839], [37.82163, -122.47891]].map(p => metreAt(hh.route, p))) {
     const p = place(d), out = (off, z = 0) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off, z];
     // The triangles of the road and its marks round here, from above: the highest at a spot.
     const tris = [];
@@ -848,15 +849,15 @@ test('the Golden Gate hangs from its cables over its towers, with no pier in the
 });
 
 test('a railway bridge over our road stands 4 m clear of it, and no tree on a railway: the Trouée d\'Arenberg, Nijmegen\'s cycle path', need('arenberg', 'nijmegen'), () => {
-  // Where the mine railway crosses the cobbles (271 m) and where the railway
-  // crosses the cycle path in Nijmegen (3.79 km), the map has a bridge some
+  // Where the mine railway crosses the cobbles and where the railway
+  // crosses the cycle path in Nijmegen, the map has a bridge some
   // 30 and 70 m long, on the ground beyond. Over the road there nothing lies
   // between it and RAIL_CLEAR (4 m) over it, give or take the road's slope,
   // but the deck does, over it. No tree stands within 2 m of a railway's
   // line, on a bridge or not: some 140 stood on Arenberg's when only its
   // bridges were kept free.
-  for (const [id, a, b] of [['arenberg', 150, 350], ['nijmegen', 3700, 3880]]) {
-    const w = load(id), s = S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0), ps = [];
+  for (const [id, ...ends] of [['arenberg', [50.38896, 3.4233], [50.39046, 3.42175]], ['nijmegen', [51.86204, 5.86091], [51.86243, 5.85864]]]) {
+    const w = load(id), s = S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0), ps = [], [a, b] = ends.map(p => metreAt(w.route, p));
     for (let d = a; d <= b; d += 2) ps.push(Object.assign(place(d), { d }));
     const tris = [];
     for (const kind of ['road', 'mark', 'near']) for (const [, n] of triangles(s, kind)) {
@@ -891,9 +892,9 @@ test('no tree reaches through a bridge\'s deck: the Waalbrug, the Golden Gate', 
   // Of the trees that stand 3 m or more below our road where it runs on a
   // deck and reach higher than it, the crowns (KIND's wide)
   // keep 20 m off our road: beyond those decks, with the cars' roadway
-  // beside ours. They stood through the Waalbrug's deck at 1.7 km.
-  for (const [id, a, b] of [['nijmegen', 1500, 2100], ['hawkhill', 0, 2400]]) {
-    const w = load(id), s = S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0), ps = [];
+  // beside ours. They stood through the Waalbrug's deck.
+  for (const [id, ...ends] of [['nijmegen', [51.84744, 5.8735], [51.85257, 5.87078]], ['hawkhill', [37.80673, -122.4756], [37.82693, -122.47954]]]) {
+    const w = load(id), s = S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0), ps = [], [a, b] = ends.map(p => metreAt(w.route, p));
     for (let d = a; d <= b; d += 2) ps.push(place(d));
     for (const kind of S.TREES) for (let i = 0; i < s.trees[kind].length; i += 8) {
       const [x, y, z, size] = s.trees[kind].subarray(i, i + 4);
@@ -1006,11 +1007,12 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
   assert.ok(stone(k) < 250, `hardly a wall by the lane up the Kitzbüheler Horn, but behind a pavement over a drop: ${stone(k)}`);
 });
 
-// A zebra across the Alpe's road at 2990 m and 5005 m, in the US (two
-// solid yellow lines) and in France (white dashes, one starting at each):
+// A zebra across the Alpe's road at two places, in the US (two
+// solid yellow lines) and in France (white dashes):
 // the line down the middle stops 2.5 m before it and goes on 2.5 m after.
+// Both on a whole 5 m, where a dash begins.
 test('the line down the middle stops at a zebra', need('alpe'), () => {
-  const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), at = [2990, 5005].map(d => place(d));
+  const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), at = [[45.06807, 6.04468], [45.07501, 6.04866]].map(p => place(5 * Math.round(metreAt(alpe.route, p) / 5)));
   const points = [...(alpe.world.points || []), ...at.map(p => ['crossing', p.x, p.y])];
   for (const [land, c] of [['US', LANDS.US.mid.c], ['FR', LANDS.FR.mid.c]]) {
     const s = S.build({ ...alpe.world, land, points }, alpe.route), want = inked(c), near = [0, 0];
@@ -1051,9 +1053,9 @@ test('the start, the finish and the lines of a climb lie across the road', need(
 });
 
 test('a street that leaves ours is one piece with it: round kerbs, no verge across its mouth, its lines where it is the main road', need('alpe'), () => {
-  // Ours a secondary road, straight at 600 m with nothing near; the map's
+  // Ours a secondary road, straight at FREE with nothing near; the map's
   // roads only a residential street to the left, or a primary across.
-  const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), D = 600;
+  const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), D = metreAt(alpe.route, FREE);
   // (X, Y): X m on along ours, Y m to its left.
   const at = (X, Y) => { const q = place(D + X); return [q.x - Math.cos(q.dir) * Y, q.y + Math.sin(q.dir) * Y]; };
   const frame = (x, y) => { const q = place(D); return [(x - q.x) * Math.sin(q.dir) + (y - q.y) * Math.cos(q.dir), -(x - q.x) * Math.cos(q.dir) + (y - q.y) * Math.sin(q.dir)]; };
@@ -1153,16 +1155,16 @@ test('the drawn road knows where water lies on both sides: a dam, a bridge, and 
 
 test('the Oosterscheldekering and the bridges of Nijmegen on piers in the drawn road, as routes.json has them', () => {
   const on = (w, d) => w.find(([a, b]) => d >= a && d < b)?.[2];
-  const z = R.unpack(ROUTES.find(r => r.id === 'zeeland')).water;
-  for (const d of [1000, 2800, 8000]) assert.equal(on(z, d), 1, `on the barrier at ${d} m: ${JSON.stringify(z)}`);
-  for (const d of [300, 5000, 10500]) assert.equal(on(z, d), undefined, `on land at ${d} m`);
+  const zr = R.unpack(ROUTES.find(r => r.id === 'zeeland')), z = zr.water;
+  const [sea, land] = [[[51.66119, 3.72264], [51.64579, 3.71697], [51.60813, 3.68316]], [[51.66641, 3.72056], [51.63201, 3.69588], [51.59204, 3.66434]]].map(list => list.map(p => metreAt(zr, p)));
+  for (const d of sea) assert.equal(on(z, d), 1, `on the barrier at ${d} m: ${JSON.stringify(z)}`);
+  for (const d of land) assert.equal(on(z, d), undefined, `on land at ${d} m`);
   // The barrier is no loop: ridden back from its end, over the same water.
-  const zr = R.unpack(ROUTES.find(r => r.id === 'zeeland'));
   assert.equal(zr.loop, false);
-  for (const d of [1000, 2800, 8000]) assert.equal(R.waterAt(zr, 2 * zr.total - d), 2, `back on the barrier at ${d} m`);
-  for (const d of [300, 5000, 10500]) assert.equal(R.waterAt(zr, 2 * zr.total - d), 0, `back on land at ${d} m`);
-  const n = R.unpack(ROUTES.find(r => r.id === 'nijmegen')).water;
-  for (const d of [1950, 5750]) assert.equal(on(n, d), 1, 'the Waalbrug and De Oversteek');
+  for (const d of sea) assert.equal(R.waterAt(zr, 2 * zr.total - d), 2, `back on the barrier at ${d} m`);
+  for (const d of land) assert.equal(R.waterAt(zr, 2 * zr.total - d), 0, `back on land at ${d} m`);
+  const n = R.unpack(ROUTES.find(r => r.id === 'nijmegen'));
+  for (const p of [[51.85129, 5.87146], [51.85817, 5.84144]]) assert.equal(on(n.water, metreAt(n, p)), 1, 'the Waalbrug and De Oversteek');
   // Made from the worlds: node routes/routes.mjs when one changes.
   for (const id of IDS) {
     const x = id === 'alpe' ? alpe : load(id);
@@ -1279,7 +1281,7 @@ test('the 3D road looks like its surface: the clinkers of Nijmegen, without line
   }
   assert.ok(seen > 40, `${seen} points of red-brown clinkers`);
   // The Waalbrug, of asphalt.
-  for (const d of [1500, 1900]) {
+  for (const d of [[51.84744, 5.8735], [51.85086, 5.87168]].map(p => metreAt(nij.route, p))) {
     const [c, m] = at(d);
     assert.ok(c.size && !c.has(clinker), `asphalt at ${d} m`);
     assert.deepEqual(m, [mat('asphalt')], `asphalt at ${d} m`);
@@ -1419,9 +1421,9 @@ test('in a hairpin the road above shows a bank, never its underside', need('alpe
 });
 
 test('no tree, bush or hedge on the map\'s other roads', need('alpe'), () => {
-  // At 600 m, with nothing near, a street 5 m wide 40 m to the left of
+  // At FREE a street 5 m wide 40 m to the left of
   // ours: the map's trees down its middle and 12 m beside it, a hedge across it.
-  const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), q = place(600);
+  const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), q = place(metreAt(alpe.route, FREE));
   const at = (X, Y) => [q.x + Math.sin(q.dir) * X - Math.cos(q.dir) * Y, q.y + Math.cos(q.dir) * X + Math.sin(q.dir) * Y];
   const left = ([x, y]) => -(x - q.x) * Math.cos(q.dir) + (y - q.y) * Math.sin(q.dir);
   const on = [], by = [];
@@ -1467,7 +1469,7 @@ test('trees stand off the road; the climb has its 21 hairpins and a post every k
 
 test('the camera rides behind me and looks ahead along the road, up a climb', need('alpe'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
-  const d = 3000;
+  const d = metreAt(alpe.route, STRAIGHT);
   let cam = null;
   for (let t = d - 60; t <= d; t += 0.2) cam = S.camera(place, t, 0, cam, 1 / 30);
   const me = place(d), back = place(d - S.BACK);
@@ -1500,7 +1502,7 @@ test('the camera rides behind me and looks ahead along the road, up a climb', ne
   const b = [back.x - Math.sin(cam.yaw) * 50, back.y - Math.cos(cam.yaw) * 50];
   assert.equal(S.sight(view, cam, [b[0] - 5, b[1] - 5, back.z, b[0] + 5, b[1] + 5, back.z + 2]), Infinity);
   // In a hairpin it looks round, but keeps me in the middle half of a phone held upright.
-  for (const bend of [1130, 3530, 9920]) {
+  for (const bend of [[45.07186, 6.03907], [45.07198, 6.04799], [45.0835, 6.06253]].map(p => metreAt(alpe.route, p))) {
     let c = null;
     for (let t = bend - 60; t <= bend + 10; t += 0.2) {
       c = S.camera(place, t, 0, c, 1 / 30, S.room(390, 550));
@@ -1523,7 +1525,7 @@ test('the wide view goes back over my group and who comes up behind, and higher'
   assert.equal(S.wideBack(500, [495, 400]), 5 + spare, 'not one 100 m behind');
   assert.equal(S.wideBack(500, [495, 485, 475, 465, 455, 445, 435, 425, 415, 405]), max, 'never further than the most');
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
-  const d = 3000, back = S.wideBack(d, [d - 40]);
+  const d = metreAt(alpe.route, STRAIGHT), back = S.wideBack(d, [d - 40]);
   let cam = null;
   for (let t = d - 60; t <= d; t += 0.2) cam = S.camera(place, t, 0, cam, 1 / 30, 0.3, back);
   const at = place(d - back), me = place(d), behind = place(d - 40);
@@ -1567,19 +1569,19 @@ function wideAt(place, d, rel = [5, -8, -15, -25, -40], fr = { x: 0, y: 0, w: 39
 test('the wide view looks at the middle of my group: round a hairpin, and past the end of a road ridden back', need('alpe'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   // On a straight: all of us, and I am big enough to find.
-  const straight = wideAt(place, 3000);
-  for (const x of [3005, 3000, 2992, 2985, 2975, 2960]) assert.ok(straight.seen(x), `on a straight, ${x - 3000} m`);
+  const mid = metreAt(alpe.route, STRAIGHT), bends = BENDS.map(p => metreAt(alpe.route, p)), straight = wideAt(place, mid);
+  for (const x of [5, 0, -8, -15, -25, -40]) assert.ok(straight.seen(mid + x), `on a straight, ${x} m`);
   assert.ok(straight.tall >= 14, `I am ${straight.tall.toFixed(1)} px`);
   // In hairpins: those behind ride round beside the camera; it looks at us,
   // and opens its lens as far as it has to (the one ahead may fall out).
-  for (const d of [1160, 1850, 2050, 2320, 3540]) {
+  for (const d of bends.filter((_, k) => k < 4 || k === 5)) {
     const v = wideAt(place, d);
     for (const x of [0, -8, -15, -25]) assert.ok(v.seen(d + x), `in the hairpin at ${d}, ${x} m`);
   }
   // A phone on its side, the picture between the tiles and the profile
   // 670 × 190: the camera lower, so that we are not tiny.
   const side = { x: 170, y: 50, w: 670, h: 190 };
-  for (const d of [600, 3000]) {
+  for (const d of [metreAt(alpe.route, FREE), mid]) {
     const v = wideAt(place, d, undefined, side);
     for (const x of [5, 0, -8, -15, -25, -40]) assert.ok(v.seen(d + x), `on its side at ${d}, ${x} m`);
     assert.ok(v.cam.zoom > 0.8 && v.cam.z - v.cam.ground < S.upFor(S.wideBack(d, [d - 40])), `on its side, lower: lens ${v.cam.zoom.toFixed(2)}`);
@@ -1589,7 +1591,7 @@ test('the wide view looks at the middle of my group: round a hairpin, and past t
   // and the buttons, over the profile (844 × 390): all of us, feet to head;
   // the picture is flat, so who rides aside lies further up or down in it.
   const low = { x: 177, y: 104, w: 667, h: 129 };
-  for (const d of [1160, 1850, 2050, 2320, 2670, 3540, 3900, 4660]) {
+  for (const d of bends) {
     const v = wideAt(place, d, undefined, low);
     for (const x of [5, 0, -8, -15, -25, -40]) assert.ok(v.whole(d + x), `on its side in the hairpin at ${d}, ${x} m`);
     assert.ok(v.tall >= 18, `on its side in the hairpin at ${d} I am ${v.tall.toFixed(1)} px`);

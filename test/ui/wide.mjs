@@ -2,6 +2,8 @@
 // rides behind me; a tap on a tile does not switch it. In 3D and in 2D. And
 // zen: the picture with the riders alone; and a 3D world that loses the GPU.
 import assert from 'node:assert/strict';
+import { unpack } from '../../web/js/engine/route.js';
+import { ROADS, metreAt } from '../roads.mjs';
 import { demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
 
 const stop = await serve();
@@ -128,7 +130,7 @@ try {
     assert.equal(far.behind, true, 'the one 40 m behind is in sight');
     // In a hairpin: who rides round it behind me too, and I.
     const at = d => peek(page, `app => { const s = app.session; Object.assign(s.ride, { d: ${d}, v: 0 }); s.others = [{ id: 'bot0', d: ${d + 5}, speed: 0, cadence: 80 }, { id: 'bot1', d: ${d - 8}, speed: 0, cadence: 80 }]; }`);
-    await at(2050);
+    await at(metreAt(unpack(ROADS.find(r => r.id === 'alpe')), [45.0678, 6.04202]));
     await sleep(3500);
     const round = await page.evaluate(() => {
       const c = document.querySelector('canvas.world'), top = document.querySelector('.dash').getBoundingClientRect().top;

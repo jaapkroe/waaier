@@ -9,6 +9,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { demo, launch, peek, rider, serve, sleep, PORT } from '../../test/ui/lib.mjs';
+import { ROADS, metreAt } from '../../test/roads.mjs';
+import { unpack } from '../../web/js/engine/route.js';
 
 const LAPTOP = { width: 1200, height: 675, touch: false }, PHONE = { width: 390, height: 780, scale: 2 }, SMALL = { width: 880, height: 495, touch: false };
 
@@ -24,24 +26,29 @@ const CREW = [
   ['Kofi', { ftp: 275, color: 8, skin: 6, hair: 1, kit: { design: 11, second: 7, shorts: 10, helmet: 9, socks: 7, high: 2, bike: 7 } }],
 ];
 
-// The rides: where on the route (m; under 0: before its end), who with (m ahead
+// The rides: where on the route (at: the place, [lat, lon]; or m before its end), who with (m ahead
 // of the host, or behind), how hard, how fast, in which sky. plan: more of the
 // plan; set: my settings; workout: one of ours, and the second it is at; coach:
 // the host watches, and has the coach's screen.
 const RIDES = {
-  alpe: { route: 'alpe', at: 8947, with: [3.2, 6.6, 10, 14, 19], watts: 268, v: 4.3, sky: {}, size: { ...LAPTOP, height: 640 } },
-  mosel: { route: 'mosel', at: 4326, with: [1.2, 5, 9], watts: 205, v: 9.4, sky: { season: 'autumn' }, size: SMALL, set: { zen: true } },
-  zeeland: { route: 'zeeland', at: 3000, with: [2.5, 5, 7.5, 10, 12.5], watts: 236, v: 10.8, sky: { weather: 'clouds' }, size: SMALL, set: { zen: true } },
-  kwaremont: { route: 'kwaremont', at: 2100, with: [3, 5, 9], watts: 291, v: 5.8, sky: { season: 'spring' }, size: SMALL, set: { zen: true } },
-  bled: { route: 'bled', at: 1500, with: [4, 9], watts: 176, v: 8.6, sky: { season: 'autumn', time: 'evening' }, size: SMALL, set: { zen: true } },
-  stelvio: { route: 'stelvio', at: 6000, with: [1.2, 5, 9], watts: 248, v: 4.1, sky: { weather: 'rain' }, size: SMALL, set: { zen: true } },
-  golden: { route: 'hawkhill', at: 1500, with: [1.2, 5, 9, 14], watts: 224, v: 9.1, sky: {}, size: SMALL, set: { zen: true } },
-  strade: { route: 'strade', at: 5000, with: [1.2, 5, 9], watts: 233, v: 8.1, sky: { time: 'evening' }, size: SMALL, set: { zen: true } },
+  alpe: { route: 'alpe', at: [45.08214, 6.06223], with: [3.2, 6.6, 10, 14, 19], watts: 268, v: 4.3, sky: {}, size: { ...LAPTOP, height: 640 } },
+  mosel: { route: 'mosel', at: [49.94592, 7.04052], with: [1.2, 5, 9], watts: 205, v: 9.4, sky: { season: 'autumn' }, size: SMALL, set: { zen: true } },
+  zeeland: { route: 'zeeland', at: [51.64418, 3.71569], with: [2.5, 5, 7.5, 10, 12.5], watts: 236, v: 10.8, sky: { weather: 'clouds' }, size: SMALL, set: { zen: true } },
+  kwaremont: { route: 'kwaremont', at: [50.77251, 3.52794], with: [3, 5, 9], watts: 291, v: 5.8, sky: { season: 'spring' }, size: SMALL, set: { zen: true } },
+  bled: { route: 'bled', at: [46.36901, 14.10811], with: [4, 9], watts: 176, v: 8.6, sky: { season: 'autumn', time: 'evening' }, size: SMALL, set: { zen: true } },
+  stelvio: { route: 'stelvio', at: [46.53247, 10.48838], with: [1.2, 5, 9], watts: 248, v: 4.1, sky: { weather: 'rain' }, size: SMALL, set: { zen: true } },
+  golden: { route: 'hawkhill', at: [37.81894, -122.4786], with: [1.2, 5, 9, 14], watts: 224, v: 9.1, sky: {}, size: SMALL, set: { zen: true } },
+  strade: { route: 'strade', at: [43.27346, 11.54397], with: [1.2, 5, 9], watts: 233, v: 8.1, sky: { time: 'evening' }, size: SMALL, set: { zen: true } },
   finish: { route: 'alpe', at: -60, with: [1.2, 5, 9, 13], watts: 402, v: 7.9, plan: { even: false, together: false, finish: { laps: 1 } }, sky: {} },
-  coach: { route: 'posbank', at: 1400, with: [0, 3, 6, 8, 11, 14], watts: 300, v: 8.4, sky: {}, coach: true, workout: ['vo2', 1040], size: { ...LAPTOP, height: 760 }, set: { view: '2d' } },
-  workout: { route: 'lavaux', at: 2700, with: [4, 8], watts: 291, v: 8.6, sky: { season: 'autumn', time: 'evening' }, workout: ['vo2', 1010], size: PHONE, set: { scale3d: 1 } },
-  flat: { route: 'cauberg', at: 2200, with: [1.2, 5, 9], watts: 219, v: 8.2, sky: {}, set: { view: '2d' } },
+  coach: { route: 'posbank', at: [52.01615, 6.02833], with: [0, 3, 6, 8, 11, 14], watts: 300, v: 8.4, sky: {}, coach: true, workout: ['vo2', 1040], size: { ...LAPTOP, height: 760 }, set: { view: '2d' } },
+  workout: { route: 'lavaux', at: [46.49071, 6.71488], with: [4, 8], watts: 291, v: 8.6, sky: { season: 'autumn', time: 'evening' }, workout: ['vo2', 1010], size: PHONE, set: { scale3d: 1 } },
+  flat: { route: 'cauberg', at: [50.85568, 5.81275], with: [1.2, 5, 9], watts: 219, v: 8.2, sky: {}, set: { view: '2d' } },
 };
+// Where that is, in m along the route.
+for (const o of Object.values(RIDES)) {
+  const road = unpack(ROADS.find(r => r.id === o.route));
+  o.d = Array.isArray(o.at) ? metreAt(road, o.at) : road.total + o.at;
+}
 
 const args = process.argv.slice(2), at = args.indexOf('--out'), out = at < 0 ? 'docs/screenshots' : args.splice(at, 2)[1];
 mkdirSync(out, { recursive: true });
@@ -70,7 +77,7 @@ const open = (o = {}) => rider(b, 'Daan', ME, { ...LAPTOP, lang: 'en', ...o, set
 // host, whose place it hears from the server as any rider's app does; with a
 // host who only coaches, from the ride's spot on.
 function along(code, k, gap, o) {
-  const { watts, v, coach, at } = o;
+  const { watts, v, coach, d } = o;
   const ws = new WebSocket(`ws://localhost:${PORT}/ws`), [name, looks] = CREW[k], t0 = Date.now();
   const say = m => ws.readyState === 1 && ws.send(JSON.stringify(m));
   const pos = d => say({ t: 'pos', p: [d + gap, coach ? v : 0.01, coach ? v : 0.01, Math.round(looks.ftp * (watts / ME.ftp) * (k === 3 ? 0.88 : 1 + 0.04 * Math.sin(k * 2 + Date.now() / 3000))), 84 + ((k * 5) % 11),
@@ -83,7 +90,7 @@ function along(code, k, gap, o) {
     const x = m.t === 'pack' && m.r.find(q => q[0] === host);
     if (x && !coach && !o.spot) pos(x[2][0]);
   };
-  const timer = setInterval(() => { if (coach || o.spot) pos(coach ? at + ((Date.now() - t0) / 1000) * v : o.spot); }, 250);
+  const timer = setInterval(() => { if (coach || o.spot) pos(coach ? d + ((Date.now() - t0) / 1000) * v : o.spot); }, 250);
   return { stop: () => { clearInterval(timer); ws.close(); } };
 }
 
@@ -125,9 +132,8 @@ async function ride(name) {
   if (o.set?.view !== '2d') await page.evaluate(() => window.w3.pictures);
   // Held at the spot while it is drawn, which takes seconds here; the others
   // came by there as many seconds ago as they are ahead (engine/race.js).
-  if (!o.coach) o.spot = await page.evaluate(async ({ at, v }) => {
+  if (!o.coach) o.spot = await page.evaluate(async ({ d, v }) => {
     const { app } = await import('/js/main.js'), { Trail } = await import('/js/engine/race.js'), s = app.session, { ride } = s, step = ride.step;
-    const d = at < 0 ? (s.finish || s.route.total) + at : at;
     const hold = () => {
       Object.assign(ride, { d, v });
       for (const { id, d: there } of s.others) {

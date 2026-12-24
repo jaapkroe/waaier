@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { build, unpack } from '../web/js/engine/route.js';
 import { lines, passes, pattern } from '../web/js/engine/lines.js';
 import * as X from '../web/js/engine/race.js';
-import { ROADS } from './roads.mjs';
+import { ROADS, metreAt } from './roads.mjs';
 
 const roads = Object.fromEntries(ROADS.map(p => [p.id, unpack(p)]));
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
@@ -231,15 +231,21 @@ test('each one\'s place and gap, for a rider and for who watches', () => {
 // and at the ends of each stretch of setts: one on one spot.
 test('the lines across the road: the start, the finish, the climbs, the sprint and the cobbles', () => {
   const at = (id, finish, land) => lines(roads[id], finish, land).map(l => `${Math.round(l.at)} ${l.kind}${l.end ? ' end' : ''}`);
-  assert.deepEqual(at('kwaremont', 0, 'BE'), ['0 line end', '460 kom', '3321 kom end', '5912 kom', '6402 kom end', '8283 sprint',
-    '1110 cobbles', '2411 cobbles end', '5972 cobbles', '6332 cobbles end'], 'a loop: its start is its finish, and the end of the sprint');
+  // Each where it lies on earth: what, and its place.
+  const lies = (id, land, want, why) => {
+    const all = lines(roads[id], 0, land);
+    assert.deepEqual(all.map(l => l.kind + (l.end ? ' end' : '')), want.map(([what]) => what), why);
+    want.forEach(([what, spot], i) => near(all[i].at, spot < 0 ? roads[id].total + spot : spot === 0 ? 0 : metreAt(roads[id], spot), 15, `${id}: ${what}`));
+  };
+  lies('kwaremont', 'BE', [['line end', 0], ['kom', [50.78641, 3.52419]], ['kom end', [50.76464, 3.5363]], ['kom', [50.78217, 3.54405]], ['kom end', [50.78269, 3.54888]], ['sprint', -500],
+    ['cobbles', [50.78097, 3.52571]], ['cobbles end', [50.77002, 3.52977]], ['cobbles', [50.78266, 3.54407]], ['cobbles end', [50.78207, 3.54902]]], 'a loop: its start is its finish, and the end of the sprint');
   const nl = at('nijmegen', 0, 'NL');
   assert.ok(roads.nijmegen.surface.some(([a, b, k]) => k === 'paving_stones' && b - a > 100) && !nl.some(l => l.includes('cobbles')), 'the clinkers of a Dutch street are no cobbles');
   assert.ok(!at('vrsic', 0, 'SI').some(l => l.includes('cobbles')), 'nor is a hairpin of setts a stretch');
   const road = roads.alpe, end = Math.round(road.total);
-  assert.deepEqual(at('alpe', 0, 'FR'), [`${end} line end`, '0 line', '40 kom', '13764 kom end', '13293 sprint']);
+  lies('alpe', 'FR', [['line end', [45.09249, 6.06875]], ['line', 0], ['kom', [45.06294, 6.03835]], ['kom end', [45.09223, 6.06865]], ['sprint', -500]]);
   assert.deepEqual(at('alpe', X.finishLine({ laps: 1 }, road), 'FR').slice(0, 2), [`${end} line end`, '0 line']);
-  assert.deepEqual(at('alpe', X.finishLine({ laps: 2 }, road), 'FR').slice(0, 2), ['0 line end', '40 kom'], 'back at the start');
+  assert.deepEqual(at('alpe', X.finishLine({ laps: 2 }, road), 'FR').slice(0, 2), ['0 line end', `${Math.round(lines(road, 0, 'FR')[2].at)} kom`], 'back at the start');
   assert.deepEqual(at('alpe', 20000, 'FR').slice(0, 2), [`${Math.round(2 * road.total - 20000)} line end`, '0 line'], 'on the way back');
   // After any number of laps the finish is the line of the start, whatever the rounding.
   for (let n = 1; n <= 30; n++) for (const r of [roads.kwaremont, roads.zevenheuvelen]) assert.equal(lines(r, X.finishLine({ laps: n }, r), 'BE')[0].at, 0, `${n} laps`);

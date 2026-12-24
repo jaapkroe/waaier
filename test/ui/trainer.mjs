@@ -9,6 +9,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { unpack } from '../../web/js/engine/route.js';
+import { ROADS, metreAt } from '../roads.mjs';
 import { URL, demo, launch, peek, rider, serve, settings, skip, sleep, world } from './lib.mjs';
 
 // ms: a 3D world is there by then, and what a tap in one does, without a GPU and beside other work too.
@@ -198,7 +200,8 @@ try {
   await kw.page.getByRole('button', { name: 'Start', exact: true }).click();
   await kw.page.locator('.course').waitFor();
   assert.equal(await kw.page.locator('.step span').first().textContent(), 'Tegen de klok · FTP %-niveau');
-  await peek(kw.page, 'app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: 1500, v: 0 }); }');
+  const setts = metreAt(unpack(ROADS.find(r => r.id === 'kwaremont')), [50.77753, 3.5252]);
+  await peek(kw.page, `app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: ${setts}, v: 0 }); }`);
   await kw.page.locator('.c-surface', { hasText: 'kasseien' }).waitFor({ timeout: 5000 });
   assert.deepEqual(kw.errors, []);
   await kw.ctx.close();
