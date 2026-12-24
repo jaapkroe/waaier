@@ -8,7 +8,7 @@
 # Heights from Terrarium tiles, as the worlds have. A bridge's heights are
 # drawn straight from one end to the other, with a gentle rise over a long
 # one: the height map has the river under it, not the deck.
-import json, math, os, sys, heapq, urllib.request
+import json, math, os, subprocess, sys, heapq, urllib.request
 import numpy as np
 import pyarrow.dataset as ds
 import pyarrow.compute as pc
@@ -74,8 +74,11 @@ ROADS = {None: {}, 'bike': BIKE, 'road': ROAD, 'pass': PASS}
 
 
 def entry(rid):
-    with open(os.path.join(HERE, rid + '.json'), encoding='utf-8') as f:
-        return json.load(f)
+    # entry.mjs reads it and says what is wrong with it.
+    out = subprocess.run(['node', os.path.join(HERE, 'entry.mjs'), rid], stdout=subprocess.PIPE)
+    if out.returncode:
+        sys.exit(1)
+    return json.loads(out.stdout)
 
 
 def segments(bbox):
@@ -89,6 +92,8 @@ def segments(bbox):
 
 def main(rid):
     route = entry(rid)
+    if 'way' not in route:
+        sys.exit(f'routes/{rid}.json: way is missing: its road is not over the roads of Overture Maps')
     cfg = route['way']
     roads = {**ROADS[cfg.get('roads')], **cfg.get('costs', {})}
     lat0 = (cfg['bbox'][1] + cfg['bbox'][3]) / 2

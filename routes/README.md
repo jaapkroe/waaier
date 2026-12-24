@@ -5,6 +5,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
 | File | What it is |
 |---|---|
 | `<id>.json` | a route's entry: all there is to say of it ([below](#an-entry)) |
+| `entry.mjs` | reads and checks an entry, for all that use one: it says which field is missing or wrong |
 | `<id>.gpx` | its road: made by `route.py`, or published by others (the NK 2026 lap) |
 | `routes.txt` | roads without a GPX file, as Valhalla gave them, leg by leg: the shape and the heights (its head says how) |
 | `routes.mjs` | builds `web/routes.json` and `web/roads/` from these |
@@ -65,7 +66,7 @@ its length, climbing, water and surface.
 
 A new route needs:
 
-- its entry, `<id>.json`, and its road, `<id>.gpx` (`make test` checks both);
+- its entry, `<id>.json`, and its road, `<id>.gpx`;
 - in `web/js/engine/stretches.js`, what photos show of its road that the map
   does not say: lines, rails, red lanes, by place on earth;
   `node routes/stretch.mjs ballon 1200 1800` gives the place of a stretch by its metres;

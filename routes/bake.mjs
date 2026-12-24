@@ -429,10 +429,11 @@ async function main() {
     options = { id: basename(what, '.gpx') };
     out = out0 || what.replace(/\.gpx$/, '.bin');
   } else {
+    // Imported only here: the server's image, which bakes no route of ours, does not have it.
+    const { land, world } = (await import('./entry.mjs')).entry(what);
     const web = join(HERE, '..', 'web'), road = JSON.parse(readFileSync(join(web, 'roads', `${what}.json`), 'utf8'));
     const sum = (a, k) => { let s = 0; return a.map(v => (s += v) / k); };
     route = { lat: sum(road.lat, 1e5), lon: sum(road.lon, 1e5), ele: sum(road.ele, 10) };
-    const { land, world } = JSON.parse(readFileSync(join(HERE, `${what}.json`), 'utf8'));
     options = { signs: '', ...world, id: what, land };
     out = out0 || join(web, 'worlds', `${what}.bin`);
   }

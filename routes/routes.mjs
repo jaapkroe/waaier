@@ -14,13 +14,13 @@ import { build, meters, pack, parseGpx, unpack } from '../web/js/engine/route.js
 import * as scenery from '../web/js/engine/scenery.js';
 import { sketch } from '../web/js/engine/tiles.js';
 import { around as make } from './around.mjs';
+import { entry, ids as all } from './entry.mjs';
 import { goUnder } from './under.mjs';
 
 const read = (file, base = import.meta.url) => readFileSync(new URL(file, base), 'utf8');
-const all = readdirSync(new URL('.', import.meta.url)).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
-const ids = process.argv.length > 2 ? process.argv.slice(2) : all;
-const wrong = ids.filter(id => !all.includes(id));
-if (wrong.length) { console.error(`no routes/${wrong[0]}.json`); process.exit(1); }
+const stop = why => { console.error(why); process.exit(1); };
+const ids = process.argv.length > 2 ? process.argv.slice(2) : all, entries = {};
+for (const id of ids) try { entries[id] = entry(id); } catch (e) { stop(e.message); }
 
 function decode(s) {
   const out = [];
@@ -69,8 +69,9 @@ mkdirSync(dir, { recursive: true });
 // from above as a small drawing (sketch in web/js/engine/tiles.js).
 const SHAPE = 61;
 const made = ids.map(id => {
-  const m = JSON.parse(read(`${id}.json`));
+  const m = entries[id];
   if (existsSync(new URL(`${id}.gpx`, import.meta.url))) roads[id] = parseGpx(read(`${id}.gpx`)).points;
+  if (!roads[id]) stop(`${id}: no road: ${m.way ? `python routes/route.py ${id} makes routes/${id}.gpx` : `routes/${id}.gpx is not there, nor its legs in routes.txt`}`);
   const pts = m.back ? [...roads[id], ...roads[id].slice(0, -1).reverse()] : roads[id];
   // Where a router was sent to a point off the way, it rides there and back:
   // cut out (not the turn of an out-and-back route, which is longer).

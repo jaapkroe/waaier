@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
-import { KINDS, grouped, landOf, partOf } from '../web/js/engine/lands.js';
-import { REGIONS } from '../web/js/engine/looks.js';
+import { entry, faults, ids } from '../routes/entry.mjs';
+import { grouped, landOf, partOf } from '../web/js/engine/lands.js';
 import { unpack } from '../web/js/engine/route.js';
 
 test('the routes by part of the world and country: the most routes first; without a land the Netherlands', () => {
@@ -18,28 +18,35 @@ test('the routes by part of the world and country: the most routes first; withou
   assert.deepEqual(g[2].lands.map(l => l.land), ['CO', 'US'], 'as many: by name');
 });
 
-test('every route of routes.json has a country, and a known one', () => {
-  const routes = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
-  for (const r of routes) assert.match(landOf(r), /^[A-Z]{2}$/, r.id);
-  assert.ok(grouped(routes).length >= 1);
-});
-
 // One file for each route holds all of it (routes/README.md): what the choice
 // shows, where its road comes from, and how its world is baked.
 test('each route has its entry in routes/, and routes.json says the same', () => {
   const dir = new URL('../routes/', import.meta.url), files = readdirSync(dir), light = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
-  const ids = files.filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort(), legs = readFileSync(new URL('routes.txt', dir), 'utf8');
+  const legs = readFileSync(new URL('routes.txt', dir), 'utf8');
   assert.deepEqual(light.map(p => p.id), ids, 'by id: node routes/routes.mjs');
   assert.deepEqual(files.filter(f => f.endsWith('.gpx') && !ids.includes(f.slice(0, -4))), [], 'no road without a route');
   for (const p of light) {
-    const { name, land, kind, hint, src, licence, smooth, back, way, world, note, ...more } = JSON.parse(readFileSync(new URL(`${p.id}.json`, dir), 'utf8'));
-    assert.deepEqual(more, {}, `${p.id}: what nothing reads`);
+    const { name, land, kind, hint, src, world } = entry(p.id);
     assert.deepEqual([p.name, p.land, p.kind, p.hint, p.src, p.world], [name, land, kind, hint, src, !!world], `${p.id}: node routes/routes.mjs ${p.id}`);
-    assert.ok(KINDS.includes(kind) && hint.length === 2 && src && licence && smooth > 0, p.id);
     assert.ok(files.includes(`${p.id}.gpx`) || legs.includes(`\nleg ${p.id} `), `${p.id}: no road`);
-    assert.ok(!way || (way.via.length > 1 && way.bbox.length === 4 && (way.roads || way.costs) && [undefined, 'bike', 'road', 'pass'].includes(way.roads)), `${p.id}: its way`);
-    assert.ok(REGIONS[world.style] && world.margin > 0 && world.zoom > 10 && world.fog > 0 && typeof world.far === 'boolean', `${p.id}: its world`);
   }
+});
+
+// Who makes a route hears at the first step which field is forgotten or
+// mistyped, not from what goes wrong with it later.
+test('an entry with a field missing, wrong or unknown is refused, and it says which', () => {
+  const whole = entry('stelvio'), without = path => { const m = structuredClone(whole), keys = path.split('.'), last = keys.pop(); delete keys.reduce((o, k) => o[k], m)[last]; return faults(m); };
+  for (const path of ['name', 'land', 'kind', 'hint', 'src', 'licence', 'smooth', 'world', 'way.bbox', 'way.via', 'way.zoom', 'way.roads', 'world.margin', 'world.zoom', 'world.far', 'world.style', 'world.fog'])
+    assert.match(without(path)[0] || '', new RegExp(`^${path} is missing: .`), path);
+  for (const path of ['note', 'way.top', 'world.signs', 'way']) assert.deepEqual(without(path), [], `${path} may be left out`);
+  const wrong = more => faults({ ...whole, ...more }).join();
+  assert.match(wrong({ land: 'fr' }), /^land is "fr": a country/);
+  assert.match(wrong({ kind: 'mountain' }), /^kind is "mountain": one of climb, flat/);
+  assert.match(wrong({ hint: ['Alleen Nederlands'] }), /^hint is .*Dutch and one in English$/);
+  assert.match(wrong({ smoth: 120 }), /^smoth is nothing we know$/);
+  assert.match(wrong({ world: { ...whole.world, style: 'vogezen' } }), /^world\.style is "vogezen": a region/);
+  assert.match(wrong({ way: { ...whole.way, via: whole.way.via.map(([lat, lon]) => [lon, lat]) } }), /^way\.via is .*north, east/, 'the wrong way round');
+  assert.throws(() => entry('nergens'), /^Error: no routes\/nergens\.json$/);
 });
 
 // routes.json is light, for the choice; each road a file of its own, and
