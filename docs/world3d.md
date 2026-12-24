@@ -107,6 +107,23 @@ drawn twice. The far ground comes from the piece you are in, and lies lower wher
 a near one is: it fills what is left. In a world without mountains it is the
 world's own ground, coarse (`farOf`).
 
+### Exploring
+
+Who explores rides alone and chooses the turns. The roads come from the world
+itself: `graphOf` in `web/js/engine/explore.js` joins the map's roads where they
+share a point, leaves out what is not for a bicycle (a motorway, a footpath,
+steps) and stops 300 m inside the edge of the world. Each road has heights of its
+own, the ground's, smoothed along the roads and over the junctions and straight
+over the bridges: it is as high wherever you come from.
+
+`Explorer` lays a route over them that is always 1500 m ahead of the rider, a
+route as any other that grows as it is ridden. So speed, slope, trainer, profile
+and recording know nothing of it. At a junction it goes straight on, unless
+another turn is chosen up to 15 m before it: the same kind of road first, then
+the larger. Junctions within 25 m are one, or every cycle path beside a road
+would ask for a choice, and a way counts only where one can ride 400 m on. Where
+the road or the world ends, one turns round.
+
 ## Region and country
 
 A village in Tuscany should not look like one in Limburg. That is in two tables

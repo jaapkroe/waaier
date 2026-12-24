@@ -1,5 +1,6 @@
 // Roads to ride: a GPX file or one of ours, as points at equal distances.
-// A route: {name, loop, step, n, lat[], lon[], ele[], total, gain}.
+// A route: {name, loop, step, n, lat[], lon[], ele[], total, gain}. That of who
+// explores (explore.js) grows as it is ridden: grows, how often it has.
 
 import { ROLLING } from './physics.js';
 import { between, elements } from './xml.js';
@@ -271,9 +272,9 @@ export function startOf(r) {
 
 // Where d metres of riding is on the route. A loop goes round, and before its
 // start lies the end of the lap; any other route is ridden back from its end,
-// and begins at 0.
+// and begins at 0. One that grows ends where it does so far.
 export function place(r, d) {
-  if (!r.loop) d = Math.max(0, d);
+  if (!r.loop) d = Math.max(0, r.grows ? Math.min(d, r.total - 0.01) : d);
   const laps = Math.floor(d / r.total);
   const x = d - laps * r.total;
   const back = !r.loop && laps % 2 === 1;
@@ -392,7 +393,7 @@ export function outlook(r, d, { look = 5000, step = 20, most = 40000 } = {}) {
   return {
     top: on ? { in: (on.to - here) * step, gain: e[on.to] - e[here], grade: on.grade } : null,
     climb: next ? { in: (next.from - here) * step, len: (next.to - next.from) * step, gain: next.gain, grade: next.grade } : null,
-    toGo: r.loop ? r.total * (1 - (lap % 1)) : p.back ? Math.max(0, p.x - start) : r.total - p.x,
+    toGo: r.grows ? undefined : r.loop ? r.total * (1 - (lap % 1)) : p.back ? Math.max(0, p.x - start) : r.total - p.x,
     lap: r.loop ? Math.floor(lap) + 1 : Math.floor(p.laps / 2) + 1,
     back: p.back,
     x: p.x,
