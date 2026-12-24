@@ -2,7 +2,7 @@
 // draws them), how high, beside what, and the streets they face.
 import { DRIVES } from '../actors.js';
 import { inPolygon } from '../geom.js';
-import { BLIND, CHURCHES, FARM, STEEP, homes, house, isChurch, part } from '../house.js';
+import { BLIND, CHURCHES, FARM, PITCHED, STEEP, homes, house, isChurch, part } from '../house.js';
 import { DRAW, landmarks, pier, piersOf } from '../landmarks.js';
 import { made } from '../things.js';
 import { sideOf } from './classes.js';
@@ -94,12 +94,13 @@ export function planStreets(W) {
     }
     return false;
   };
-  // Whether the middle of a road for cars, or of a railway in use, runs through a rectangle len × wid round (x, y), turned ca, sa.
-  const drivenThrough = (x, y, len, wid, ca, sa) => {
+  // Whether the middle of a road for cars, or of a railway in use, runs through a rectangle len × wid round (x, y), turned ca, sa; of
+  // one with an outline of its own (ring), through that.
+  const drivenThrough = (x, y, len, wid, ca, sa, ring = null) => {
     const r = Math.hypot(len, wid) / 2, [i0, i1, j0, j1] = [x - r, x + r, y - r, y + r].map(v => Math.floor(v / BUCKET));
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) for (const [px, py] of driven.get(cellKey(i, j)) || []) {
       const dx = px - x, dy = py - y;
-      if (Math.abs(dx * ca + dy * sa) < len / 2 && Math.abs(-dx * sa + dy * ca) < wid / 2) return true;
+      if (Math.abs(dx * ca + dy * sa) < len / 2 && Math.abs(-dx * sa + dy * ca) < wid / 2 && (!ring || inPolygon([[...ring, ring[0]].flat()], px, py))) return true;
     }
     return false;
   };
@@ -284,6 +285,15 @@ export function drawHouses(W) {
     const u = (u0 + u1) / 2, v = (v0 + v1) / 2;
     return [x + u * ca - v * sa, y + u * sa + v * ca, u1 - u0, v1 - v0];
   };
+  // Whether an outline is clear of the other roads all round.
+  const offStreets = ring => {
+    const clear = offWays(0.2);
+    return ring.every((b, i) => {
+      const a = ring.at(i - 1), n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1])));
+      for (let k = 0; k < n; k++) if (!clear(a[0] + ((b[0] - a[0]) * k) / n, a[1] + ((b[1] - a[1]) * k) / n)) return false;
+      return true;
+    });
+  };
   const houses = { kept: 0, moved: 0, left: 0 }, stand = [];
   // The houses nearest the route, as many as the detail builds: out to
   // where the last of them stands.
@@ -300,10 +310,12 @@ export function drawHouses(W) {
       more = { ...its[8], ...mark?.dress.more };
     if (more.use === 'church' && !CHURCHES.has(kind) && office(mx, my)) more.use = '';
     const ca = Math.cos(ang), sa = Math.sin(ang);
-    const [hx0, hy0, len, wid] = far2(mx, my) < 80 || drivenThrough(mx, my, long, across, ca, sa) ? setBack(mx, my, long, across, ca, sa) : [mx, my, long, across];
-    // Its own outline ends where its rectangle does.
+    // One drawn by its own outline (house.js) is set back only where that stands in a road, and is then cut off there with it.
+    const ring = more.poly && (roof ? !PITCHED.has(roof) : long * across >= 300) ? more.poly : null;
+    const gives = (far2(mx, my) < 80 || drivenThrough(mx, my, long, across, ca, sa, ring)) && !(ring && offStreets(ring));
+    const [hx0, hy0, len, wid] = gives ? setBack(mx, my, long, across, ca, sa) : [mx, my, long, across];
     if (more.poly && (len < long || wid < across)) {
-      for (const [a, b, r] of [[ca, sa, len], [-sa, ca, wid]]) for (const e of [-1, 1]) more.poly = halved(more.poly, ([x, y]) => r / 2 + e * ((x - hx0) * a + (y - hy0) * b));
+      for (const [a, b, r] of [[ca, sa, len], [-sa, ca, wid], [-ca, -sa, len], [sa, -ca, wid]]) more.poly = halved(more.poly, ([x, y]) => r / 2 + (x - hx0) * a + (y - hy0) * b);
       if (more.poly.length < 3) more.poly = undefined;
     }
     // A church's tower stands out beyond its west end.
@@ -311,8 +323,10 @@ export function drawHouses(W) {
     const tower = churchy ? 1.6 * Math.max(4.5, Math.min(8, wid * 0.5)) : kind === 'chapel' ? 1 : 0;
     // With its eaves (its region's) at normal and high.
     const eaves = detail > 0 ? 2 * S.eaves : 0, top = G.at(hx0, hy0) + ht, L = len + tower + eaves, W = wid + eaves;
-    const to = moveOff(hx0, hy0, (dx, dy) => into(hx0 + dx, hy0 + dy, Math.hypot(L, W) / 2, offBox(hx0 + dx, hy0 + dy, L, W, ca, sa), top));
-    if (!to || (!mark && drivenThrough(hx0 + to[0], hy0 + to[1], len, wid, ca, sa))) { houses.left++; continue; }
+    const own = ring && more.poly && offRing(more.poly), off = own ? (dx, dy) => (x, y) => own(x - dx, y - dy) : (dx, dy) => offBox(hx0 + dx, hy0 + dy, L, W, ca, sa);
+    const to = moveOff(hx0, hy0, (dx, dy) => into(hx0 + dx, hy0 + dy, Math.hypot(L, W) / 2, off(dx, dy), top));
+    const there = to && own && more.poly.map(([x, y]) => [x + to[0], y + to[1]]);
+    if (!to || (!mark && drivenThrough(hx0 + to[0], hy0 + to[1], len, wid, ca, sa, there))) { houses.left++; continue; }
     if (to[0] || to[1]) houses.moved++;
     houses.kept++;
     const x = hx0 + to[0], y = hy0 + to[1], key = cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET)), is = [x, y, ca, sa, len / 2, wid / 2];

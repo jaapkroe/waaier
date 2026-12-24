@@ -260,8 +260,8 @@ so.
 Near the road a house has everything: a thick roof, gutters, steps, a hedge or a
 wall round its garden with a path to the door. Further off it is walls and a
 roof. A house that the map puts in our road is moved off it, or left out. One
-that stands in another road is set back to its edge, and left out where cars or
-trains would drive through it; a path goes in at its wall. One in the water is a works,
+that stands in another road, by its own outline where it is drawn by that, is
+set back to its edge, and left out where cars or trains would drive through it; a path goes in at its wall. One in the water is a works,
 as at a lock. No parked car or person stands in a hedge, a wall or a pole
 (`life.js`), and no pole of the wires in a street or in water.
 

@@ -320,7 +320,7 @@ function cutTo(s, { world, route }, id, off = 3) {
 // No house stands on the road, though the map has some a few metres off:
 // nothing within `by` m of its middle stands higher than the road, but a
 // beam 4 m or more over a bridge's deck (the Golden Gate's between the legs
-// of a tower). Few are left out: one in 50, or one where there are few (the
+// of a tower). Few are left out: one in 40 (in the City of London, of large blocks with streets through them), or one where there are few (the
 // Hotel Belvédère on the Furka, with the road round it in a hairpin).
 function noHouseOn(s, w, id, by = 3.5) {
   const { route } = w, place = S.placer(route, s.lat0, s.lon0), bridge = bridged(w);
@@ -338,7 +338,7 @@ function noHouseOn(s, w, id, by = 3.5) {
       assert.ok(Math.hypot(p.x - x, p.y - y) >= by || z <= p.z + 0.5 || (z >= p.z + 4 && (bridge(p.d) || above(p))), `${id}: something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
     }
   }
-  assert.ok(s.stats.houses.left <= Math.max(1, s.stats.houses.kept / 50), `${id}: ${JSON.stringify(s.stats.houses)}`);
+  assert.ok(s.stats.houses.left <= Math.max(1, s.stats.houses.kept / 40), `${id}: ${JSON.stringify(s.stats.houses)}`);
 }
 
 // How wide our road is where it is narrowest within 20 m, m.

@@ -637,6 +637,11 @@ test('no house stands in a street: its side is set back, and with a street right
   for (const x of [-40, -170]) assert.ok(reach(own, x, 294, 12, 50) > 5, `one with a flat roof at ${x} m`);
   for (let x = -49; x <= -31; x += 2) near(top(own, x, 300.6)[0], 50, 0.3, `the street before it at ${x}`);
   for (let x = -179; x <= -161; x += 2) near(top(own, x, 300.6)[0], 50, 0.3, `the street before the far one at ${x}`);
+  // One whose outline goes round the end of a street stands whole, though its rectangle has the street in it.
+  const round = [[-65, 280], [-25, 280], [-25, 290], [-55, 290], [-55, 320], [-65, 320]];
+  const bent = world({ z: () => 50, land: 1, houses: [[-45, 300, 40, 40, 0, 9, 'flat', '', { poly: round }]], roads: [['residential', null, [[-3, 305], [-48, 305]]]] }).s;
+  for (const [x, y] of [[-60, 285], [-60, 315], [-30, 285]]) assert.ok(top(bent, x, y)[0] > 55, `its roof at ${x}, ${y}`);
+  near(top(bent, -40, 305)[0], 50, 0.3, 'the street it goes round');
 });
 
 test('another road lies on the land with a thickness, level from side to side, and nothing over it', () => {
