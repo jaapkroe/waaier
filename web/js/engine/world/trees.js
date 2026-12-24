@@ -5,7 +5,7 @@ import { growStreams } from './streams.js';
 import { CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, fieldAt, paint, PARK, PITCH, ROCK, SAND, SCRUB, SHEETS, summer, TOWN, VINEYARD, WATERS, WET } from './land.js';
 import { EX, GROVE, ROAD_STEP, TILE } from './levels.js';
 import { LAST, PAVEMENT, TOP } from './sides.js';
-import { blend, hash, hash2, noise } from './maths.js';
+import { blend, cellKey, hash, hash2, noise } from './maths.js';
 import { Many } from './mesh.js';
 
 // How many trees stand on a hectare of each land, near our road; further off
@@ -21,6 +21,9 @@ const OPEN = [MEADOW, GRASS, FARM];
 const UNDER = { [FOREST]: 0.13, [SCRUB]: 0.1, [PARK]: 0.03, [HEATH]: 0.02, [WET]: 0.06, [TOWN]: 0.006 }, EDGE = 0.5;
 const CLEAR = 4.6;  // m: a crown over our road hangs no lower
 const TRUNK = 1.5;  // m between our road's edge and a trunk, at the least
+const KERB = 0.7;   // m, of one the map has there, as along a street
+const SET = 2.2;    // m that such a one is moved at most
+const ELMS = 9;     // m between two
 const SHORE = [[3, 0], [-3, 0], [0, 3], [0, -3]];
 const ROW = 260;    // m: so long is a stretch of a road with a row of trees
 
@@ -28,15 +31,18 @@ const ROW = 260;    // m: so long is a stretch of a road with a row of trees
 export function plantTrees(W) {
   const {
     world, detail, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse, onYard, noTree,
-    decks, offWays, stood, beside, onStream, begins,
+    decks, offWays, stood, beside, onStream, begins, topAt, levelBy, inner,
   } = W;
   phase('trees');
   let treeCount = 0;
   // Where a stretch of our road lies open (stretches.js), so far to each side.
   const opens = road.some(p => p.has?.open !== undefined), OPEN_FOR = 90;
+  // How high what stands at (x, y) stands: on the ground, or on a quay's paving; and whether that is out of the water.
+  const stands = (x, y) => topAt(x, y) ?? G.at(x, y), dry = (x, y) => !WATERS.includes(cls.nearest(x, y)) || stands(x, y) > (levelBy(x, y) ?? -Infinity) + 0.4;
   // A tree at (x, y), its size in m, larger or smaller where the road is near: its crown over the road where that hangs
   // high enough, else beside it. Not on a road, a railway or a cut beside ours, in a house, nor its crown through a bridge's deck.
-  const plant = (x, y, kind, size, seed, turn = hash(seed * 7.3) * Math.PI * 2) => {
+  // known: the map has it there, so in a pavement, at the kerb and on the edge of a quay too.
+  const plant = (x, y, kind, size, seed, turn = hash(seed * 7.3) * Math.PI * 2, known = false) => {
     if (!mine(x, y)) return false;
     if (opens && !LOW.includes(kind) && far2(x, y) < OPEN_FOR) {
       const p = road[nearRoad(x, y, OPEN_FOR).n], side = p?.has?.open;
@@ -46,13 +52,13 @@ export function plantTrees(W) {
     if (hit?.n >= 0) {
       if (deck[hit.n]) { if (dRoad < Math.max(edgeOf(hit.n, -1), edgeOf(hit.n, 1)) + size * wide + 1) return false; } else {
         const gap = dRoad - road[hit.n].q.w / 2;
-        if (gap < (CROPS.includes(kind) ? 0.9 + size * wide * 0.7 : low ? 0.7 : TRUNK)) return false;
+        if (gap < (CROPS.includes(kind) ? 0.9 + size * wide * 0.7 : low ? 0.7 : known ? KERB : TRUNK)) return false;
         // Not in a wall, on the face of a rock or a bank or in the ditch beside it, but behind that.
         const { ca, sa, x: px, y: py } = road[hit.n], o = beside[hit.n][(x - px) * ca - (y - py) * sa > 0 ? 1 : 0];
         if (o && !o.deck && (o.ditch > 0 ? gap < o.E[LAST - 2] : Math.abs(o.h) >= 1 && gap < o.E[TOP] + (o.of === 'earth' ? 0.2 : 0.5))) return false;
         // Beyond a pavement, not on it.
         const paved = o?.town && !o.open && !o.deck ? PAVEMENT : 0;
-        if (paved && gap < paved + 0.6) return false;
+        if (paved && !known && gap < paved + 0.6) return false;
         // Over setts through a wood the sky is open (Arenberg).
         if (low) size = CROPS.includes(kind) ? size : Math.min(size, (gap - paved - 0.25) / wide);
         else if (road[hit.n].q.mat === 'setts') size = gap < 2.6 ? 0 : Math.min(size, (gap + 1.2) / wide);
@@ -61,7 +67,7 @@ export function plantTrees(W) {
           const up = CLEAR - (G.at(x, y) - 0.2 - road[hit.n].z) * EX;
           if (gap < size * wide + 0.4 && size * K.low < up) {
             const tall = (up + 0.3 * hash(seed)) / Math.max(K.low, 0.01);
-            size = tall < K.tall * 1.5 ? Math.max(size, tall) : Math.min(size, (gap - 0.4) / wide);
+            size = tall < K.tall * 1.5 ? Math.max(size, tall) : known ? K.tall * 1.5 : Math.min(size, (gap - 0.4) / wide);
           }
         }
         if (size < K.tall * (low ? 0.22 : 0.42)) return false;
@@ -72,10 +78,11 @@ export function plantTrees(W) {
     if (dRoad < 500 && (inHouse(x, y, low ? 0.5 : 1.5) || onYard(x, y) || noTree(x, y))) return false;
     if (onStream(x, y, low ? 0.6 : 1.4)) return false;
     // Nor on the very edge of water, but willows and bushes.
-    if (!low && kind !== 'willow' && dRoad < 160 && SHORE.some(([a, b]) => WATERS.includes(cls.nearest(x + a, y + b)))) return false;
+    if (known && !dry(x, y)) return false;
+    if (!low && !known && kind !== 'willow' && dRoad < 160 && SHORE.some(([a, b]) => WATERS.includes(cls.nearest(x + a, y + b)))) return false;
     if (!offWays(low ? size * wide : 0.6)(x, y)) return false;
     if (dRoad < 160) stood.push([x, y, low ? size * 0.4 : 0.35]);
-    const leaves = now.leaf[kind], z = G.at(x, y) - (low ? 0.1 : 0.2);
+    const leaves = now.leaf[kind], z = stands(x, y) - (low ? 0.1 : 0.2);
     const c = blend(leaves[Math.floor(hash(seed * 3.1) * leaves.length)], [236, 240, 243], now.bare.has(kind) ? 0 : snowAt(z) * 0.3), v = 0.93 + 0.14 * hash(seed * 5.7);
     const b = blockAt(x, y, GROVE, 2);
     (b.trees[kind] ||= new Many()).add(x, y, z, size, c[0] * v, c[1] * v, c[2] * v, turn);
@@ -90,8 +97,10 @@ export function plantTrees(W) {
   const sizeOf = (kind, r) => KIND[kind].tall * (0.72 + r * 0.56);
   for (const [x, y] of world.trees || []) {
     if (!near.inside(x, y)) continue;
-    const kind = pickOf(T.map, hash(x * 0.7 + y));
-    plant(x, y, kind, sizeOf(kind, hash(y)) * 0.9, x + y);
+    const kind = pickOf(T.map, hash(x * 0.7 + y)), { n, d } = nearRoad(x, y, 12), p = road[n], short = p && !deck[n] ? p.q.w / 2 + KERB - d : 0;
+    // One at the kerb of a street that is narrower in life than ours: set back to our kerb.
+    const by = short > 0 && short < SET && d > 0.5 ? (short + 0.01) / d : 0, [dx, dy] = by ? [(x - p.x) * by, (y - p.y) * by] : [0, 0];
+    plant(x + dx, y + dy, kind, sizeOf(kind, hash(y)) * 0.9, x + y, undefined, true);
   }
   // Each square of `cell` m of the tiles that lie from lo to hi m off our road: fn(x, y, i, j), a place in it at random.
   const squares = (lo, hi, cell, fn) => {
@@ -152,6 +161,20 @@ export function plantTrees(W) {
         const land = cls.nearest(p.x + Math.cos(p.dir) * e * 14, p.y - Math.sin(p.dir) * e * 14);
         if (!OPEN.includes(land) && land !== HEATH) continue;
         plant(x, y, kind, sizeOf(kind, 0.35 + 0.4 * hash2(n, e + 3)), n * 7 + e);
+      }
+    }
+  }
+  // Elms along the canals of an old Dutch town, between the street and the water, where the map has no tree.
+  if (S.inner) {
+    const key = (x, y) => cellKey(Math.floor(x / 20), Math.floor(y / 20)), has = new Set((world.trees || []).map(([x, y]) => key(x, y)));
+    for (let n = 1; n + 1 < road.length; n++) {
+      const p = road[n];
+      if (Math.floor((p.d + begins) / ELMS) === Math.floor((road[n - 1].d + begins) / ELMS) || !ours(p.d) || twice[n] || deck[n] || !inner(p.x, p.y)) continue;
+      for (const e of [-1, 1]) {
+        const at = o => [p.x + p.ca * e * (p.q.w / 2 + o), p.y - p.sa * e * (p.q.w / 2 + o)], [x, y] = at(KERB + 0.4);
+        if (mouth[e > 0 ? 1 : 0][n] || ![3, 5, 7, 9].some(o => WATERS.includes(cls.nearest(...at(o))))) continue;
+        if ([-20, 0, 20].some(a => [-20, 0, 20].some(b => has.has(key(x + a, y + b))))) continue;
+        plant(x, y, 'broad', sizeOf('broad', 0.6 + 0.4 * hash2(n, e + 5)), n * 7 + e, undefined, true);
       }
     }
   }
@@ -226,6 +249,8 @@ export function growPlants(W) {
     };
     const TALL = { grass: 0.45, flowers: 0.55, umbels: 0.95, poppies: 0.6, heather: 0.42, fern: 0.75, reed: 1.7 }, SWARD = 0.46;
     // How far from the verge they grow, m, and how much nearer than evenly spread.
+    // So far from our road a shore has its reeds, m, and so many a m.
+    const SHORES = 16, REEDS = 1.6;
     const OUT = { heather: [11, 1.1], fern: [4.5, 1.2] }, PLANT_OUT = [3.4, 1.5], SHADE = 0.97;
     // Grass and flowers half in the colour of the ground they stand in, half in
     // that of grass there, so that none is as brown as a wood's floor, a little
@@ -264,9 +289,16 @@ export function growPlants(W) {
         if (mouth[e > 0 ? 1 : 0][n]) continue;
         // In a town from beyond the pavement on.
         const side = beside[n][e > 0 ? 1 : 0], bank = bankOf(n, e), from = p.q.w / 2 + (side?.town && !side.open ? PAVEMENT + 0.2 : 0);
+        const place = (t, o) => [p.x + ax * t + rx * e * o, p.y + ay * t + ry * e * o];
+        // Along the bank of a water the Low Countries have reeds, with gaps between them; on a quay there are none (put).
+        let shore = S.pollards ? 1 : SHORES;
+        while (shore < SHORES && !WATERS.includes(cls.nearest(...place(0, p.q.w / 2 + shore)))) shore++;
+        if (shore < SHORES) for (let j = 0; j < REEDS * ROAD_STEP; j++) {
+          const seed = (n + begins / ROAD_STEP) * 97 + (e > 0 ? 53 : 0) + j * 5.3 + 0.4, [x, y] = place(hash(seed + 1) * ROAD_STEP, p.q.w / 2 + shore - 0.4 - 1.5 * hash(seed + 2));
+          if (noise(x, y, 34) > 0.42) put('reed', x, y, TALL.reed * (0.8 + 0.5 * hash(seed + 4)), hash(seed + 5) * Math.PI * 2, seed);
+        }
         const at = across(p, e * (from + 1.3)), grows = GROWS[cls.nearest(at[0], at[1])];
         if (!grows) continue;
-        const place = (t, o) => [p.x + ax * t + rx * e * o, p.y + ay * t + ry * e * o];
         // Not on a bank that begins at the road.
         const falls = o => bank.drop >= 0.7 && o < bank.o1, foot = side?.h > 0;
         // Mown now and then, or not at all: some tens of metres of it alike.

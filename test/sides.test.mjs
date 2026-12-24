@@ -1340,6 +1340,27 @@ test('the heart of an old town is paved, its narrow homes with a front of their 
   assert.equal(beams(new1), 0);
 });
 
+// A tree the map has stands where it is, at the kerb and on the edge of a canal; one in the road by the map, where that is narrower than
+// ours, at its edge; none in the water.
+test('the trees of the map stand along a street and its canal', () => {
+  const water = x => x > 15, { W } = world({ z: x => (water(x) ? 0 : 1.5), runs: () => 1.5, k: 'residential', land: x => (water(x) ? WATER : 7), style: 'nl', country: 'NL',
+    trees: [[4, 200], [14, 220], [1.8, 240], [24, 260], [-3.4, 280]] });
+  const at = y => W.stood.filter(s => Math.abs(s[1] - y) < 0.5 && s[2] > 0.3 && Math.abs(s[0]) < 26).map(s => s[0]);
+  near(at(200)[0], 4, 0.01, 'at the kerb');
+  near(at(220)[0], 14, 0.01, 'on the edge of the canal');
+  near(at(240)[0], 3.2, 0.1, 'set back to our kerb');
+  assert.equal(at(260).length, 0, 'none in the water');
+  near(at(280)[0], -3.4, 0.01);
+});
+
+// Reeds stand along the bank of a river beside a road in the Netherlands, and along none of the Alps.
+test('along a river of the Low Countries grow reeds', () => {
+  const at = (style, country) => world({ z: x => (x > 9 ? 0 : 1), runs: () => 1, land: x => (x > 9 ? WATER : 0), style, country, k: 'cycleway' }).W,
+    n = W => [...W.blocks.values()].reduce((t, b) => t + (b.trees.reed?.n || 0), 0);
+  assert.ok(n(at('nl', 'NL')) > 200, `${n(at('nl', 'NL'))} reeds`);
+  assert.equal(n(at('alps', 'FR')), 0);
+});
+
 // Where a railway crosses our road level a barrier stands before it on each side, on the right of who comes there, and none for a tram.
 test('a level crossing has its barriers, a tram none', () => {
   const at = kind => { const { W } = world({ z: () => 2, style: 'nl', country: 'NL', rails: [[kind, [[-200, 300], [0, 300], [200, 300]]]] });

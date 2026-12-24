@@ -274,6 +274,7 @@ A stream or a ditch goes down, never up, near our road in a bed and further off
 on level land (`streams.js`). Under a road, and under what lies higher, it goes on
 as in a pipe; on a steep slope it is not drawn. Its bed comes up at its ends,
 between reeds or grass, and one right beside our road is the ditch of that side.
+In the Low Countries reeds stand along the bank of any water by our road.
 
 The map's kinds of land are taken for what they can be (`settleTowns`): what it has
 as paved is that only where it is nearly level, and a crop grows only where a field
@@ -346,7 +347,9 @@ Woods are as dense as the land has them, with the kinds of the region and, in
 the mountains, of the height: beech in the valley, then spruce, larch, dwarf
 pine, and nothing (`trees` in `looks.js`). By the road trees stand close and
 hang over it, with bushes along the edge; further off fewer and bigger ones do
-the job. None grows in a road, a house or a railway.
+the job. None grows in a road, a house or a railway. One that the map has stands
+where the map has it, at the kerb and on the edge of a quay too, and along the canals
+of an old Dutch town where it has none stand elms.
 
 A tree is a few branches and many cards, each with a [picture](#pictures) of a
 spray of leaves (`trees3d.js`). `forest.js` draws it in three ways: all its
