@@ -16,7 +16,7 @@ const OUT = 0.6, STONES = 5; // m from the asphalt; and between guard stones
 const SLAB = [[0.46, -0.01], [0.46, 0.08], [0.5, 0.11], [0.94, 0.11], [0.96, -0.01]], FACES = [[1, 0], [1, 1], [0, 1], [-1, 0]];
 
 export function putRails(W) {
-  const { road, rails, beside, levelOf, ours, twice, detail, S, blockAt, meshOf, grow } = W;
+  const { road, rails, beside, levelOf, ours, twice, detail, S, blockAt, meshOf, grow, begins } = W;
   const wallMat = FRONTS.find(f => f.name === 'stone').at, stone = hex(S.stone);
   for (const e of [0, 1]) for (let n = 0; n + 1 < road.length; n++) {
     const high = [rails[e][n], rails[e][n + 1]], A = road[n], B = road[n + 1], s = e ? 1 : -1;
@@ -62,7 +62,8 @@ export function putRails(W) {
     // Guard stones: a row of them, square, a little narrower at their top.
     if (of === 'stones') {
       for (let d = Math.ceil(A.d / STONES) * STONES; d < B.d - 1e-6; d += STONES) {
-        const t = (d - A.d) / (B.d - A.d), up = (0.66 + 0.12 * hash2(Math.round(d), e)) * mix(high, t), pale = stone.map(v => v * (0.95 + 0.25 * hash2(Math.round(d), 7 + e)));
+        const t = (d - A.d) / (B.d - A.d), at0 = Math.round(d + begins), up = (0.66 + 0.12 * hash2(at0, e)) * mix(high, t);
+        const pale = stone.map(v => v * (0.95 + 0.25 * hash2(at0, 7 + e)));
         const at = (a, o, z, k) => pt(t + (a * k) / ROAD_STEP, 0.7 + o * k, z);
         const side = (a, o, a1, o1, n3) => quad([at(a, o, -0.3, 0.17), at(a1, o1, -0.3, 0.17), at(a1, o1, up, 0.13), at(a, o, up, 0.13)], n3, pale, wallMat, [0.7, 0.7, 1, 1]);
         side(-1, -1, 1, -1, way(1, 0)); side(-1, 1, 1, 1, way(-1, 0)); side(-1, -1, -1, 1, way(0, 0, -1)); side(1, -1, 1, 1, way(0, 0, 1));
@@ -71,7 +72,7 @@ export function putRails(W) {
       continue;
     }
     // A wall of rubble with a coping of slabs, one or two to a sample, each laid a little otherwise (at the low detail none).
-    const top = high.map((h, i) => (0.56 + 0.1 * noise(road[n + i].d, s * 3, 11)) * h);
+    const top = high.map((h, i) => (0.56 + 0.1 * noise(road[n + i].d + begins, s * 3, 11)) * h);
     quad([pt(0, 0.5, -0.25), pt(1, 0.5, -0.25), pt(1, 0.5, top[1]), pt(0, 0.5, top[0])], way(1, 0), stone, wallMat, [0.66, 0.66, 1, 1]);
     quad([pt(0, 0.92, -1.3), pt(1, 0.92, -1.3), pt(1, 0.92, top[1]), pt(0, 0.92, top[0])], way(-1, 0), stone, wallMat);
     if (!detail) quad([pt(0, 0.5, top[0]), pt(0, 0.92, top[0]), pt(1, 0.92, top[1]), pt(1, 0.5, top[1])], way(0, 1), stone, wallMat);

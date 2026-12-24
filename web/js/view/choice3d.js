@@ -17,6 +17,9 @@ export const load3d = () => (coming ||= import('./world3d.js').then(m => { World
 // baked, once it is there (worlds.js), 'gpx:' and its key.
 export const worldOf = (id, route) => (id === 'gpx' ? served(route) : app.roads.find(r => r.id === id)?.world ? id : null);
 
+// Where the world of one of ours is.
+export const worldUrl = id => new URL(`../../worlds/${id}.bin`, import.meta.url).href;
+
 // How sharp: pixels to a CSS pixel. Unless chosen the screen's own, 1 to 2; a
 // choice goes above the screen's too, and is then drawn finer than it shows
 // (smoother edges). Below 1 for a weak GPU; while frames are slow it goes

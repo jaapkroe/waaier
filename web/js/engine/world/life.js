@@ -9,7 +9,7 @@ import { hairpins } from './line.js';
 export function fillLife(W) {
   const {
     world, route, lines, DET, ours, mine, S, riding, near, cls, road, place, around, nearRoad, wet, deck, G, far2, atZebra, onRoad, mouth, boxOf,
-    toStreet, built, inHouse, offRoad, file, offWays, inTown, stood, stands, signs, rails, surface, tracks,
+    toStreet, built, inHouse, offRoad, file, offWays, inTown, stood, stands, signs, rails, surface, tracks, begins, roams,
   } = W;
   // What they keep off besides the roads and the houses, filed as the ways:
   // streams, railways, fences and hedges, gardens and steps (stands), and what
@@ -32,9 +32,11 @@ export function fillLife(W) {
     }
     return [...best.values()];
   };
+  // The same ones on every window of the road of who explores.
+  const [lat, lon] = roams ? [world.lat0, world.lon0] : [route.lat[0], route.lon[0]], seed = Math.round(lat * 1e5) ^ Math.round(lon * 1e5);
   const lifeAt = d => Math.min(road.length - 1, Math.max(0, Math.round(d / ROAD_STEP)));
   const life = actors(route, {
-    id: world.id, code: world.land, seed: Math.round(route.lat[0] * 1e5) ^ Math.round(route.lon[0] * 1e5), region: S, keep: riding, total: route.total, loop: route.loop,
+    id: world.id, code: world.land, seed, begins, region: S, keep: riding, total: route.total, loop: route.loop,
     step: ROAD_STEP, road: road.map(p => ({ d: p.d, x: p.x, y: p.y, z: p.z, dir: p.dir, w: p.q.w, k: p.k })), place, ours,
     half: d => road[lifeAt(d)].q.w / 2, again: d => onRoad[lifeAt(d)], town: n => inTown[n],
     bare: (n, e) => !!road[n] && !mouth[e > 0 ? 1 : 0][n] && !deck[n] && !onRoad[n],

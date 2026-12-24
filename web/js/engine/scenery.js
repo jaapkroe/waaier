@@ -67,9 +67,12 @@ export { Mesh, unpacked } from './world/mesh.js';
 // too, [span, beside]: its far ground lies under their near ground
 // (docs/world3d.md, "A world in pieces").
 // lines: those painted across our road (lines.js).
+// from: for who explores (explore.js), m along the ride where this route, a
+// window of its road, begins: so that what comes by chance beside the road
+// stands where it stood in the window before.
 export const build = (world, route, options) => packWorld(raise(world, route, options));
 // The world as it is made, before it is packed: W (test/odd.mjs measures it).
-export function raise(world, route, { detail = 1, step, sky, span, beside, held = [[span, beside]], lines = [] } = {}) {
+export function raise(world, route, { detail = 1, step, sky, span, beside, held = [[span, beside]], lines = [], from } = {}) {
   // Of a piece, some 5 km of the route, half the houses of a world in one, which has up to 10 (pieces.js's LONG).
   const t0 = Date.now(), all = LEVELS[detail], DET = span ? { ...all, houses: all.houses / 2 } : all, share = shareOf(world, route, span, beside, held);
   if (span) world = { ...world, far: farOf(world), whole: world.whole || (world.piece ? null : world.near) };
@@ -96,7 +99,7 @@ export function raise(world, route, { detail = 1, step, sky, span, beside, held 
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180);
   const W = {
     world, route, detail, ...share, lines, season, t0, DET, phase, style, S, C, hill, now, own, snowAt, signsOf, riding, near, cls, far,
-    view, kx,
+    view, kx, begins: from || 0, roams: from !== undefined,
   };
   sampleRoad(W);
   layWater(W);

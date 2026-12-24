@@ -217,8 +217,10 @@ export function placer(route, lat0, lon0) {
     if (ring) s = ((s % L) + L) % L; else s = Math.min(L, Math.max(0, s));
     const v = s / h, j = Math.min(N - 2, Math.floor(v)), t = v - j;
     const dir = D[j] + wrap(D[j + 1] - D[j]) * t + (back ? Math.PI : 0);
-    return { x: X[j] + (X[j + 1] - X[j]) * t, y: Y[j] + (Y[j + 1] - Y[j]) * t, z: route.ele[i] + (route.ele[i + 1] - route.ele[i]) * f, dir };
+    const [ax, ay, az] = fn.slip;
+    return { x: X[j] + (X[j + 1] - X[j]) * t + ax, y: Y[j] + (Y[j + 1] - Y[j]) * t + ay, z: route.ele[i] + (route.ele[i + 1] - route.ele[i]) * f + az, dir };
   };
+  fn.slip = [0, 0, 0]; // m that all of it lies aside and higher, while one road gives way to another (view/world3d.js's #course)
   fn.loop = route.loop;
   fn.total = route.total;
   fn.line = c;

@@ -29,6 +29,11 @@ export function dice(...seeds) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+// The stretches of m metres of the ride, by number, that this road has a part of, and more than `least` of the last.
+const cells = ({ total, begins = 0 }, m, least = 0.5) => {
+  const first = Math.floor(begins / m);
+  return Array.from({ length: Math.max(0, Math.ceil((begins + total) / m - least) - first) }, (_, i) => first + i);
+};
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const wrap = a => a - 2 * Math.PI * Math.round(a / (2 * Math.PI));
 const WATER = new Set(['water', 'sea']);
@@ -149,12 +154,13 @@ function fieldsOf(land) {
 // land, z(x, y), free(x, y, r): whether r m round it is off every road,
 // house and thing, and dry, near(x, y) → {d, at}: m to the middle of our
 // road and where along it, ours(d): whether this piece draws it, yards:
-// [{x, y, r}] of farms, homes: [[x, y]] of all houses, also other pieces'}.
+// [{x, y, r}] of farms, homes: [[x, y]] of all houses, also other pieces',
+// begins: m along the ride where its road begins, for who explores}.
 // Out: [{kind, x, y, z, lean (leanOn), dir, size, seed, d, side, herd, rank}];
 // side: m to the right of the road; rank: 0..1, of a detail that draws less
 // than all it draws the lowest.
 export function grazing(land) {
-  const { seed, region, at, z, free, near, ours } = land, out = [];
+  const { seed, region, at, z, free, near, ours, begins = 0 } = land, out = [];
   const steep = (x, y) => Math.hypot(z(x + 2, y) - z(x - 2, y), z(x, y + 2) - z(x, y - 2)) / 4;
   const add = (a, name) => {
     const by = near(a.x, a.y), { l, h } = ANIMALS[a.kind];
@@ -178,9 +184,9 @@ export function grazing(land) {
       if (add({ kind, x: px, y: py, dir, seed: s }, name)) mine.push([px, py]);
     }
   };
-  for (let c = 0; (c + 0.5) * 100 < land.total; c++) for (const side of [-1, 1]) {
-    const r = dice(seed, 1, c, side), d = (c + 0.15 + 0.7 * r()) * 100, kind = pick(region.waders, r()), o = side * (land.half(d) + 9 + 45 * r() ** 1.5);
-    if (!kind || !ours(d) || land.again(d)) continue;
+  for (const c of cells(land, 100)) for (const side of [-1, 1]) {
+    const r = dice(seed, 1, c, side), d = (c + 0.15 + 0.7 * r()) * 100 - begins, kind = pick(region.waders, r()), o = side * (land.half(d) + 9 + 45 * r() ** 1.5);
+    if (!kind || d < 0 || !ours(d) || land.again(d)) continue;
     const p = land.place(d), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
     if (MEADOW.has(open.kind(x, y)) && !out.some(a => Math.hypot(a.x - x, a.y - y) < 12)) stand(kind, x, y, r, kind === 'goose' ? 1.5 : 4, k => MEADOW.has(k));
   }
@@ -198,11 +204,11 @@ export function grazing(land) {
 // road that fly up are herds.js's.
 const CIRCLES = 450; // m of road to one place where some circle, at most
 export function circling(land) {
-  const { region: { raptor, hill }, seed, total, at, z, ours, again } = land, out = [];
+  const { region: { raptor, hill }, seed, at, z, ours, again, begins = 0 } = land, out = [];
   const place = (d, o) => { const p = land.place(d); return [p.x + Math.cos(p.dir) * o, p.y - Math.sin(p.dir) * o]; };
-  for (let c = 0; (c + 0.5) * CIRCLES < total; c++) {
-    const r = dice(seed, 4, c), d = (c + 0.1 + 0.8 * r()) * CIRCLES, side = r() < 0.5 ? -1 : 1, u = r(), s = r();
-    if (!ours(d) || again(d)) continue;
+  for (const c of cells(land, CIRCLES)) {
+    const r = dice(seed, 4, c), d = (c + 0.1 + 0.8 * r()) * CIRCLES - begins, side = r() < 0.5 ? -1 : 1, u = r(), s = r();
+    if (d < 0 || !ours(d) || again(d)) continue;
     const water = [30, 80, 140].flatMap(m => [-m, m]).find(m => at(...place(d, m)) === 'sea' || (at(...place(d, m)) === 'water' && at(...place(d, m * 1.4)) === 'water'));
     // Gulls by a road along the water hang over it as over the water, low: there one sees them.
     const o = Math.abs(water) === 30 ? Math.sign(water) * 12 : water || side * (25 + 45 * r()), [x, y] = place(d, o);
@@ -229,7 +235,7 @@ export function circling(land) {
 // road's edge and the way to it; views: [{x, y}].
 const STREETS = new Set(['residential', 'living_street', 'unclassified', 'tertiary', 'secondary', 'primary']);
 export function parked(land) {
-  const { road, seed, z, free, near, step } = land, out = [];
+  const { road, seed, z, free, near, step, begins = 0 } = land, out = [];
   const car = (kind, x, y, dir, r, d, side) => {
     const on = [z, x, y, dir, VEHICLES[kind].long * 0.62, VEHICLES[kind].wide * 0.85]; // its wheels
     out.push({ kind, x, y, z: feet(...on).reduce((a, b) => a + b) / 4, lean: leanOn(...on), dir: wrap(dir), size: 1, seed: r(), d, side, rank: r() });
@@ -256,7 +262,7 @@ export function parked(land) {
   for (const side of [-1, 1]) for (let n = SLOT; n + SLOT < road.length; n += SLOT) {
     const p = road[n];
     if (!land.town(n) || !STREETS.has(p.k) || !land.ours(p.d) || land.again(p.d)) continue;
-    const full = dice(seed, 5, Math.floor(p.d / 90), side)(), r = dice(seed, 6, n, side);
+    const full = dice(seed, 5, Math.floor((p.d + begins) / 90), side)(), r = dice(seed, 6, n + begins / step, side);
     if (r() > 0.4 + full * 0.55) continue;
     const kind = pick(PARKED, r()) || 'hatch';
     beside(n, side, kind, 0.5 + 0.15 * r(), r); // past the verge
@@ -280,10 +286,10 @@ export function parked(land) {
   // Up to four at a viewpoint, and one now and then by itself in the hills,
   // a camper often: at the first places within 60 m where the verge is level.
   const stops = (land.views || []).map(v => near(v.x, v.y)).filter(v => v.d < 60).map(v => [v.at, 4]);
-  if (land.region.hill) for (let c = 0; c * 1300 < land.total; c++) { const r = dice(seed, 8, c); if (r() < 0.6) stops.push([(c + r()) * 1300, 1]); }
+  if (land.region.hill) for (const c of cells(land, 1300, 0)) { const r = dice(seed, 8, c); if (r() < 0.6) stops.push([(c + r()) * 1300 - begins, 1]); }
   for (const [d, most] of stops) {
-    if (!land.ours(d) || land.again(d)) continue;
-    const r = dice(seed, 9, Math.round(d)), first = r() < 0.5 ? 1 : -1;
+    if (d < 0 || !land.ours(d) || land.again(d)) continue;
+    const r = dice(seed, 9, Math.round(d + begins)), first = r() < 0.5 ? 1 : -1;
     let left = 1 + Math.floor(r() * most);
     for (let i = 0; i < 48 && left; i++) for (const side of [first, -first]) {
       const n = Math.round(d / step) + (i % 2 ? 1 : -1) * Math.ceil(i / 2), p = road[n];
@@ -547,14 +553,14 @@ export function crowds(route, id, { lines = [], hairpins = [], views = [], race 
 // the flag of a country of FLAGS. FULL: the most to a m of road and side.
 const FULL = 1.5;
 export function people(land, crowd) {
-  const { road, seed, z, near, free, step } = land, out = [], home = FLAGS[land.code] && land.code;
+  const { road, seed, z, near, free, step, begins = 0 } = land, out = [], home = FLAGS[land.code] && land.code;
   for (let n = 1; n + 1 < road.length; n++) {
     const p = road[n], k = crowd(p.d), town = land.town(n);
     if (!land.ours(p.d) || land.again(p.d)) continue;
     for (const side of [-1, 1]) {
-      const r = dice(seed, 12, n, side), many = step * (FULL * k ** 1.3 + (town && STREETS.has(p.k) ? 0.012 : 0.0006));
+      const r = dice(seed, 12, n + begins / step, side), many = step * (FULL * k ** 1.3 + (town && STREETS.has(p.k) ? 0.012 : 0.0006));
       // They stand together: where one stands, others do.
-      const lump = 0.35 + 1.3 * dice(seed, 13, Math.floor(p.d / 11), side)(), want = many * (k > 0.5 ? 1 : lump * lump);
+      const lump = 0.35 + 1.3 * dice(seed, 13, Math.floor((p.d + begins) / 11), side)(), want = many * (k > 0.5 ? 1 : lump * lump);
       for (let i = 0; i < want; i++) {
         if (r() > want - i) break;
         const row = Math.floor(r() * Math.min(3, 1 + k * 2.6)), front = p.w / 2 + (land.fence?.(p.d) ? 1.25 : 0.85) + r() * 0.35, along = (r() - 0.5) * step;

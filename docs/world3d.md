@@ -124,6 +124,16 @@ the larger. Junctions within 25 m are one, or every cycle path beside a road
 would ask for a choice, and a way counts only where one can ride 400 m on. Where
 the road or the world ends, one turns round.
 
+The builder shapes one road, ours. So exploring builds the world a window at a
+time: the road from some 300 m behind the rider to where it ends, cut from the
+world's file and built as a small world of its own (`#wander` in
+`view/world3d.js`). The next is built when less than 700 m of the road it has are
+left, or when a turn is chosen nearer than that. Until it is there the old one is
+drawn: past the turn one rides the map's road as it lies there, at the height of
+the drawn ground. The new one takes its place in one picture, and what it lies
+apart from the old one goes in a second or two. It is only for worlds that are
+one file, of our own routes, and only in 3D.
+
 ## Region and country
 
 A village in Tuscany should not look like one in Limburg. That is in two tables

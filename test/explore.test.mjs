@@ -1,13 +1,15 @@
 // The roads one explores (web/js/engine/explore.js): made of a small world by
 // hand, and, where they are made (make worlds), of a real one ridden with turns
-// at random.
+// at random, and built a window at a time.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
 import { Explorer, graphOf } from '../web/js/engine/explore.js';
 import { at, outlook, place, startOf, unpack } from '../web/js/engine/route.js';
-import { Grid, decode } from '../web/js/engine/world/grids.js';
+import { crop, decode, raise } from '../web/js/engine/scenery.js';
+import { Grid } from '../web/js/engine/world/grids.js';
+import { TREES } from '../web/js/engine/world/kinds.js';
 
 // A world of 8 by 8 km round (0, 0), level but for `hill`(x, y), with these roads, each [class, surface, points, ...].
 const SIDE = 800;
@@ -114,11 +116,17 @@ test('a window is the road round the rider as a route of its own, and says from 
   assert.equal(x.window(1000).until, x.route.total);
 });
 
-// A walk of 20 km with turns at random, over the roads of a real world.
-const file = new URL('../web/worlds/groesbeek.bin', import.meta.url);
-test('20 km through a real world: no step, no wall, no end', { skip: !existsSync(file) && 'no world of groesbeek here (make worlds)' }, () => {
+// A real world: its roads, from the start of its route on.
+const file = new URL('../web/worlds/groesbeek.bin', import.meta.url), none = { skip: !existsSync(file) && 'no world of groesbeek here (make worlds)' };
+function real() {
   const b = gunzipSync(readFileSync(file)), r = unpack(JSON.parse(readFileSync(new URL('../web/roads/groesbeek.json', import.meta.url))));
-  const x = new Explorer(graphOf(decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length))), at(r, startOf(r))), q = x.route;
+  const world = decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
+  return { world, x: new Explorer(graphOf(world), at(r, startOf(r))) };
+}
+
+// A walk of 20 km with turns at random.
+test('20 km through a real world: no step, no wall, no end', none, () => {
+  const { x } = real(), q = x.route;
   let seed = 7, taken = 0;
   const chance = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   for (let d = 150; d < 20000; d += 10) {
@@ -134,5 +142,27 @@ test('20 km through a real world: no step, no wall, no end', { skip: !existsSync
     const [a, b2] = [xy(q, (i - 1) * 10), xy(q, i * 10)];
     assert.ok(Math.hypot(a[0] - b2[0], a[1] - b2[1]) < 13, `a step at ${i * 10} m`);
     assert.ok(Math.abs(q.ele[i] - q.ele[i - 1]) <= 2, `a wall at ${i * 10} m`);
+  }
+});
+
+// The next window comes in place of the one drawn, and so must have the same trees, cars and benches along the road, and the road itself.
+test('what stands along the road by chance stands there in the next window too', none, () => {
+  const { world, x } = real(), sky = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
+  const [a, b] = [400, 1130].map(d => {
+    ride(x, d);
+    const w = x.window(d);
+    return { ...w, W: raise({ ...crop(world, w.route, [0, w.route.total]), own: w.own, signs: '' }, w.route, { detail: 1, sky, from: w.from }) };
+  });
+  const from = b.from + 60, to = a.to - 60;
+  // What stands within 60 m of the road that both have.
+  const there = ({ W, from: f }) => {
+    const trees = [...W.blocks.values()].flatMap(bl => TREES.flatMap(k => bl.trees?.[k] || []).flatMap(t => Array.from({ length: t.n }, (_, i) => ({ x: t.a[i * 8], y: t.a[i * 8 + 1] }))));
+    return [...trees, ...W.life.still].filter(p => { const { n, d } = W.nearRoad(p.x, p.y, 60); return n >= 0 && d < 60 && W.road[n].d + f > from && W.road[n].d + f < to; });
+  };
+  const [A, B] = [there(a), there(b)], same = A.filter(p => B.some(q => Math.hypot(p.x - q.x, p.y - q.y) < 0.25)).length;
+  assert.ok(A.length > 500 && same > 0.97 * Math.max(A.length, B.length), `${same} of ${A.length} and ${B.length} are the same`);
+  for (const p of a.W.road) {
+    const n = (p.d + a.from - b.from) / 2.5, q = b.W.road[n];
+    if (p.d + a.from > from && p.d + a.from < to) assert.ok(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 1, `the road lies ${p.x - q.x}, ${p.y - q.y}, ${p.z - q.z} m aside`);
   }
 });

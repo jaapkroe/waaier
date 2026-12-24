@@ -2,7 +2,7 @@
 // it): street furniture, lines of the map, lamps, posts and kerbs.
 import { along, HANGS, lamp, SAG, thing } from '../things.js';
 import { FARM, PAINT_MAT } from './land.js';
-import { EX, REACH } from './levels.js';
+import { EX, REACH, ROAD_STEP } from './levels.js';
 import { hash, hex } from './maths.js';
 
 const WIRE = hex('#8b8f90');
@@ -122,12 +122,14 @@ export function drawAlong(W) {
 // straw is in, its bales.
 const STREET = ['waste_basket', 'planter', 'bench', 'post_box', 'planter', 'bicycle_parking', 'bollards', null];
 export function furnish(W) {
-  const { detail, season, ours, near, cls, road, nearRoad, deck, onRoad, inTown, mouth, bankOf, G, inHouse, offWays, stood, DET, ctx } = W;
+  const { detail, season, ours, near, cls, road, nearRoad, deck, onRoad, inTown, mouth, bankOf, G, inHouse, offWays, stood, DET, ctx, begins } = W, n0 = begins / ROAD_STEP;
   if (!detail) return;
   const alone = (x, y, r) => stood.every(([a, b]) => Math.abs(a - x) > r || Math.abs(b - y) > r);
-  for (const e of [-1, 1]) for (let n = 10 + (e > 0 ? 7 : 0); n < road.length; n += 11 + Math.floor(hash(n * 1.3 + e) * 8)) {
+  for (const e of [-1, 1]) for (let i = 10 + (e > 0 ? 7 : 0); i - n0 < road.length; i += 11 + Math.floor(hash(i * 1.3 + e) * 8)) {
+    const n = i - n0;
+    if (n < 3) continue;
     const p = road[n], side = mouth[e > 0 ? 1 : 0], o = e * (p.q.w / 2 + 1.72), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o,
-      what = STREET[Math.floor(hash(n * 7.1 + e) * STREET.length)];
+      what = STREET[Math.floor(hash(i * 7.1 + e) * STREET.length)];
     if (!what || !inTown[n] || deck[n] || onRoad[n] || !ours(p.d) || !near.inside(x, y) || [-3, -2, -1, 0, 1, 2, 3].some(k => side[n + k]) || bankOf(n, e).drop > 0.4) continue;
     if (inHouse(x, y, 0.45) || !offWays(1.2)(x, y) || nearRoad(x, y, 12).d < p.q.w / 2 + 1.4 || !alone(x, y, 2.6)) continue;
     // Its front (things.js's dir) to the road, a letter box's too.
@@ -139,11 +141,13 @@ export function furnish(W) {
     stood.push([x, y, { bollards: 3.3, bicycle_parking: 1.6, bench: 1 }[what] || 0.5]);
   }
   if (season !== 'summer' && season !== 'autumn') return;
-  for (const e of [-1, 1]) for (let n = 20; n < road.length; n += 52) {
-    const p = road[n], off = 14 + 26 * hash(n * 3.7 + e), k = 3 + Math.floor(hash(n * 5.9 + e) * 4), turn = hash(n + e) * Math.PI;
-    if (hash(n * 2.3 + e * 1.7) > 0.3 || !ours(p.d) || inTown[n]) continue;
+  for (const e of [-1, 1]) for (let m = 20; m - n0 < road.length; m += 52) {
+    const n = m - n0;
+    if (n < 0) continue;
+    const p = road[n], off = 14 + 26 * hash(m * 3.7 + e), k = 3 + Math.floor(hash(m * 5.9 + e) * 4), turn = hash(m + e) * Math.PI;
+    if (hash(m * 2.3 + e * 1.7) > 0.3 || !ours(p.d) || inTown[n]) continue;
     for (let i = 0; i < k; i++) {
-      const f = (i - k / 2) * 13 + 4 * hash(n + i), o = e * (p.q.w / 2 + off + (i % 2) * 9), x = p.x + Math.cos(p.dir) * o + Math.sin(p.dir) * f,
+      const f = (i - k / 2) * 13 + 4 * hash(m + i), o = e * (p.q.w / 2 + off + (i % 2) * 9), x = p.x + Math.cos(p.dir) * o + Math.sin(p.dir) * f,
         y = p.y - Math.sin(p.dir) * o + Math.cos(p.dir) * f;
       if (!near.inside(x, y) || cls.nearest(x, y) !== FARM || nearRoad(x, y, 30).d < p.q.w / 2 + 6 || !offWays(3)(x, y) || inHouse(x, y, 3) || DET.furniture < off) continue;
       const lies = [[2, 0], [-2, 0], [0, 2], [0, -2]].map(([a, b]) => G.at(x + a, y + b));
