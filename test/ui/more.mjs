@@ -1063,10 +1063,10 @@ try {
   assert.deepEqual(await peek(q.page, '(app) => [app.session.times, app.session.records, app.session.race().line]'), [{}, [], 0]);
   assert.match(await q.page.locator('.m-rpm').innerText(), /^\d+\s+rpm$/, 'without a target the unit');
   // Past the sign of a village its name, for a moment.
-  await peek(q.page, '(app) => app.session.jump(5002)');
-  await until('the village', async () => (await q.page.locator('.shelter').innerText()) === 'Valkenlaagte', 5000);
+  await peek(q.page, '(app) => app.session.jump(5642)');
+  await until('the village', async () => (await q.page.locator('.shelter').innerText()) === 'Beek', 5000);
   await peek(q.page, '(app) => app.session.jump(4000)');
-  await until('and no more', async () => !/Valkenlaagte/.test(await q.page.locator('.shelter').innerText()), 5000);
+  await until('and no more', async () => !/Beek/.test(await q.page.locator('.shelter').innerText()), 5000);
   await peek(q.page, `(app) => { const s = app.session, one = [{ id: 's', secs: 1 }]; s.splits = { step: () => one.splice(0), now: () => [] }; }`);
   await until('the sprint timed', () => peek(q.page, '(app) => app.session.records.length === 1'));
   await tap('Stop');

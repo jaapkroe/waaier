@@ -71,8 +71,8 @@ async function underMeter(page) {
 }
 try {
   for (const kind of ['ftms', 'fec', 'power', 'deaf']) {
-    // On the last lap of the Amstel Gold Race, of asphalt where it starts.
-    const solo = { plan: { mode: 'ride', route: 'amstel', even: true, bots: 0 }, road: null, v: 2 };
+    // On the Veluwezoom, of asphalt where it starts.
+    const solo = { plan: { mode: 'ride', route: 'veluwezoom', even: true, bots: 0 }, road: null, v: 2 };
     const r = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false, solo } });
     await r.page.evaluate(fake, kind);
     const { page } = r;
