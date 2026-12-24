@@ -1344,7 +1344,7 @@ test('the heart of an old town is paved, its narrow homes with a front of their 
 test('the lesser roads of the Netherlands have broken lines along their edges and none between', () => {
   const at = (k, country) => { const { W, s } = world({ z: () => 2, k, style: 'nl', country, roads: [[k, 'paved', [[3, 300], [200, 300]]]] });
     const has = W.road[80].has, side = Array.from({ length: 24 }, (_, i) => 80 + i / 2);
-    return [has.mid && 'mid', has.edge.dash?.join(' ') || 'edge', side.some(x => [0, 0.12].some(o => over(s, x, 300 + o, ['mark']).length)) && 'mid']; };
+    return [has.mid && 'mid', has.edge && (has.edge.dash?.join(' ') || 'edge'), side.some(x => [0, 0.12].some(o => over(s, x, 300 + o, ['mark']).length)) && 'mid']; };
   assert.deepEqual(at('tertiary', 'NL'), [null, '1 5', false]);
   assert.deepEqual(at('secondary', 'NL'), ['mid', 'edge', 'mid']);
   assert.deepEqual(at('tertiary', 'FR'), ['mid', 'edge', 'mid']);
@@ -1358,6 +1358,7 @@ test('a dike lies along the road where its stretch has one', () => {
     near(at(-14), 1 + (14 - 2.5 - 2.5) / 3, 0.35, 'up its slope');
     assert.equal(W.beside[120][0].h, 0, 'no face of earth');
     near(at(-28), 7, 0.4, 'its crest');
+  assert.deepEqual(at('tertiary', 'BE'), ['mid', null, 'mid'], 'in Belgium one down the middle and none along the edges');
     near(at(-62), 1, 0.4, 'the land beyond');
     near(at(8), 1, 0.1, 'the other side');
     near(W.G.at(-20, 100), 1, 0.1, 'before it begins');

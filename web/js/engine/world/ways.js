@@ -717,7 +717,8 @@ export function drawWays(W) {
   // road of a junction it is not; along the edges where no other road,
   // kerb or ours lies over them.
   for (const w of ways) {
-    const q = w.r.q, own = w.r.k === 'tertiary' && C.lesser, mid = own ? own.mid : midOf(q), pts = [0, 1].reduce((l, e) => cutShort(l, e, (w.frays?.[e] || 0) * 1.3), w.pts);
+    const q = w.r.q, own = w.r.k === 'tertiary' && C.lesser, mid = own && own.mid !== undefined ? own.mid : midOf(q),
+      pts = [0, 1].reduce((l, e) => cutShort(l, e, (w.frays?.[e] || 0) * 1.3), w.pts);
     if (w.gone || (!q.edge && !mid) || !w.pts.some(([x, y]) => far2(x, y) < LINES)) continue;
     // What lies over it: ours, the other roads there, of one junction with it or not, and the kerbs of its junctions.
     const ours = ourBand.filter(b => meet(b.box, w.box)).map(b => b.shape), arms = w.knots.flatMap(J => J.arms.filter(a => a.way?.band && a.way !== w));
@@ -729,7 +730,7 @@ export function drawWays(W) {
         if (before((quad[0][0] + quad[2][0]) / 2, (quad[0][1] + quad[2][1]) / 2)) markAt(quad, mid.c);
       }
     }
-    if (q.edge) {
+    if (q.edge && own?.edge !== null) {
       const others = ways.filter(o => o !== w && !o.gone && o.band && meet(o.box, w.box)).map(o => o.band), o = w.r.hw - (own?.edge?.in ?? C.edgeIn) - 0.06;
       const over = [...ours, ...others, ...w.knots.flatMap(J => J.K.kerbs.map(k => k.shape))];
       for (const piece of outside([aside(pts, o), aside(pts, -o)], over)) for (const quad of stripsAlong(piece, -0.06, 0.06, own?.edge?.dash)) markAt(quad, edgeLine);
