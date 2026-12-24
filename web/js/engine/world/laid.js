@@ -42,7 +42,7 @@ const over = (A, B, hw, fn) => {
 // stands on that there, m (heights.js), which they go up on and down from as well. ends: where the
 // map's bridges over ours come down. own(x, y): our road there, {off: m from its edge, share: how much the land is brought to it,
 // 0..1, z, dir, verge: m from its edge that the land is as high as it}, with tip at a bridge's end, with top, how high they come at most, under its
-// deck, and on, how high that lies over (x, y); or null. Gives:
+// deck, and on: whether that lies over (x, y); or null. Gives:
 //   laid(k, off)       how much the land at sample k, off m from ours' edge, lies as one of those roads does, 0..1
 //   lineBy(x, y, off)  [how much it does at (x, y), for the ground's small cells, how high the road there is], or null; of two that lie by it at
 //                      different heights the lower: the ground does not come up through that, and the other stands on its edge (ways.js's rim)
@@ -259,13 +259,13 @@ function setHeights(P, ends, round, own) {
     if (!o) return;
     const along = Math.abs(wx * Math.sin(o.dir) + wy * Math.cos(o.dir));
     // The map's own line of the road that ours rides over a bridge: that is on the deck, and nothing under it.
-    if (o.on !== undefined && along > 0.85) { p.ours = true; p.pin = Infinity; p.z = p.to = o.on; return; }
+    p.ours = o.on && along > 0.85;
     if (o.top && !(p.base > o.z - LOW)) { p.top = o.top; p.z = Math.min(p.z, p.top); return; }
     const share = (p.share = o.share * (1 - smooth(0, RAMP / 2, free.get(i) || 0)));
     p.pin = share > 0.5 && (o.off < Math.max(p.foot ? o.verge : 1.5, p.hw + 0.5) || (p.foot && p.next.length < 2)) ? Infinity : 40 * share * share * smooth(0.7, 0.95, along);
     p.to = o.z;
     // The ground beside ours, up to FROM m, has all of it there; but not of one that runs along ours, nor on a bridge.
-    p.ours = p.pin === Infinity && !o.top && (o.tip || (p.foot ? o.off < 1.5 : o.off + along * p.hw < FROM));
+    p.ours ||= p.pin === Infinity && !o.top && (o.tip || (p.foot ? o.off < 1.5 : o.off + along * p.hw < FROM));
     if (p.pin === Infinity) p.z = p.to;
   });
   // Each as near to the land's height, to how that rises along it, to who lies beside it and to ours, as those pull at it.

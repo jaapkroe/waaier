@@ -288,7 +288,7 @@ export function shapeLand(W) {
     // What comes onto a bridge with ours does so at its end, beside us.
     if (tip !== null && tip > p.z - 0.5) return { off: 0, share: 1, z: tip, dir: p.dir, tip: true };
     if (!p || deck[n] === 2) return null;
-    const under = deck[n] && d < Math.max(edgeOf(n, -1), edgeOf(n, 1)) + 1 ? { top: p.z - UNDER_DECK - 0.3, dir: p.dir, on: d < p.q.w / 2 ? p.z : undefined } : null;
+    const under = deck[n] && d < Math.max(edgeOf(n, -1), edgeOf(n, 1)) + 1 ? { top: p.z - UNDER_DECK - 0.3, dir: p.dir, on: d < p.q.w / 2 } : null;
     // At a bridge's end it can cross ours, under its asphalt there so that this lies on top to its edge, or go under it.
     if (deck[n] && (d > p.q.w / 2 + 2 || !tips.some(t => Math.abs(t.n - n) < 4))) return under;
     // On the bank over a sunken road it lies as that does, but evenly.
