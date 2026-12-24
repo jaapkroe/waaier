@@ -13,7 +13,7 @@
   "way": {
     "bbox": [5.998, 45.049, 6.083, 45.137],
     "zoom": 14,
-    "costs": {"cycleway": 1.0, "residential": 1.6, "living_street": 1.2, "unclassified": 1.6, "tertiary": 1.3, "service": 4, "secondary": 1.1, "primary": 1.1},
+    "costs": {"cycleway": 1.8, "residential": 1.6, "living_street": 1.2, "unclassified": 1.6, "tertiary": 1.3, "service": 4, "secondary": 1.1, "primary": 1.1},
     "median": 300,
     "via": [
       [45.09274, 6.01089], [45.05489, 6.03079], [45.05871, 6.03915], [45.07134, 6.04722], [45.0809, 6.0588], [45.0823, 6.0622],
