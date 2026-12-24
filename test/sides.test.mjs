@@ -663,6 +663,16 @@ test('no house stands in a street: its side is set back, and with a street right
   near(top(bent, -40, 305)[0], 50, 0.3, 'the street it goes round');
 });
 
+// Sun Moon Lake. The map's line of our own road was a road under our bridge, that cut a level bed 20 m wide into the slope above; and the land
+// went down to a lake below us from beyond our road on.
+test('beside our bridge along a slope, and above our road over a lake, the land lies as the height map has it', () => {
+  const valley = (x, y) => (y > 230 && y < 370 ? 200 : 209.5) - 1.4 * x;
+  const { s } = world({ z: valley, runs: () => 210, land: (x, y) => (Math.abs(y - 300) < 12 && x > -8 ? 8 : 1), roads: [['secondary', null, [[0.5, 40], [0.5, 560]]]] });
+  for (let y = 240; y <= 360; y += 10) for (const x of [-20, -16, -12]) near(top(s, x, y)[0], valley(x, y), 5, `the slope over the bridge at ${x}, ${y}`);
+  const shore = world({ z: x => Math.max(140, 200 - 0.6 * x), land: x => (x > 14 ? 8 : 1) }).s;
+  for (let y = 100; y <= 500; y += 10) for (const x of [-20, -16, -12]) near(top(shore, x, y)[0], 200 - 0.6 * x, 3, `the slope over the lake at ${x}, ${y}`);
+});
+
 // The other carriageway of our road, half a metre from it: the ground beside ours was taken to have all of it, and its far half lay up the slope (Jebel Hafeet).
 test('a carriageway right beside ours lies level from side to side on a slope', () => {
   const { s } = world({ z: (x, y) => 200 + 0.03 * y - 0.5 * x, runs: (x, y) => 200 + 0.03 * y, land: 1, roads: [['secondary', null, [[-6.2, 40], [-6.2, 560]]]] });

@@ -108,10 +108,13 @@ export function layWater(W) {
 
 // How much lower the banks of the water lie than the map has them, by their sample. Where the water lies lower than the map has it, also a
 // cell out from its shore, the map is too coarse for the bank, and that would be a cliff of one cell, in steps: it goes down with it, less
-// and less so over BANK cells. Not in a town, which holds it with a quay.
+// and less so over BANK cells. Not in a town, which holds it with a quay, nor by our road or beyond it.
 const BANK = 3, SHARE = [0.75, 0.4, 0.15];
-function banksOf({ near, cls, flat, isWet }) {
-  const { w, h, data } = near, out = new Map(), built = k => { const c = cls.nearest(near.x(k % w), near.y(Math.floor(k / w))); return c === TOWN || c === PAVED; };
+function banksOf({ near, cls, flat, isWet, nearRoad }) {
+  const { w, h, data } = near, out = new Map(), built = k => {
+    const x = near.x(k % w), y = near.y(Math.floor(k / w)), c = cls.nearest(x, y);
+    return c === TOWN || c === PAVED || nearRoad(x, y, 12).d < 9;
+  };
   let edge = [];
   for (let j = 1; j < h - 1; j++) for (let i = 1; i < w - 1; i++) {
     const k = j * w + i;
@@ -283,9 +286,9 @@ export function shapeLand(W) {
     if (dist[Math.floor((near.y1 - y) / near.cell) * near.w + Math.floor((x - near.x0) / near.cell)] > 1e8) return null;
     const { n, d } = nearRoad(x, y, R), p = road[n], tip = p ? tipAt(x, y) : null;
     // What comes onto a bridge with ours does so at its end, beside us.
-    if (tip !== null && tip > p.z - 0.5) return { off: 0, share: 1, z: tip, dir: p.dir };
+    if (tip !== null && tip > p.z - 0.5) return { off: 0, share: 1, z: tip, dir: p.dir, tip: true };
     if (!p || deck[n] === 2) return null;
-    const under = deck[n] && d < Math.max(edgeOf(n, -1), edgeOf(n, 1)) + 1 ? { top: p.z - UNDER_DECK - 0.3 } : null;
+    const under = deck[n] && d < Math.max(edgeOf(n, -1), edgeOf(n, 1)) + 1 ? { top: p.z - UNDER_DECK - 0.3, dir: p.dir, on: d < p.q.w / 2 ? p.z : undefined } : null;
     // At a bridge's end it can cross ours, under its asphalt there so that this lies on top to its edge, or go under it.
     if (deck[n] && (d > p.q.w / 2 + 2 || !tips.some(t => Math.abs(t.n - n) < 4))) return under;
     // On the bank over a sunken road it lies as that does, but evenly.
