@@ -1356,6 +1356,7 @@ test('a dike lies along the road where its stretch has one', () => {
   try {
     const { W } = world({ z: () => 1, k: 'unclassified', land: x => (x < -90 ? WATER : 0), style: 'coast', country: 'NL' }), at = x => W.G.at(x, 300);
     near(at(-14), 1 + (14 - 2.5 - 2.5) / 3, 0.35, 'up its slope');
+    assert.equal(W.beside[120][0].h, 0, 'no face of earth');
     near(at(-28), 7, 0.4, 'its crest');
     near(at(-62), 1, 0.4, 'the land beyond');
     near(at(8), 1, 0.1, 'the other side');

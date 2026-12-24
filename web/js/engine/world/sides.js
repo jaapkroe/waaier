@@ -237,6 +237,7 @@ export function shapeSides(W) {
       if (o.leg) return o.leg.up < -1 ? o.up : 0;
       // Not on the inside of a hairpin; nor where another road goes up through it, only beyond one that runs along with ours.
       if (road[n].bend * o.s > 0.045 || o.cut) return 0;
+      if (road[n].has.dike?.[o.s > 0 ? 1 : 0]) return 0; // a slope from its foot on
       if (o.up > 1.1 && (hill || banked(n, o))) return Math.min(o.town ? 2.2 : 5.2, o.up * 0.72);
       if (o.up < -1 && o.water) return o.up - 0.2; // down into it
       if (o.up < -1) return Math.max(o.town ? -2.2 : -7, o.up * 0.9);

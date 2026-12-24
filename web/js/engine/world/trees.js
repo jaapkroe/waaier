@@ -33,19 +33,19 @@ const ROW = 260;    // m: so long is a stretch of a road with a row of trees
 export function plantTrees(W) {
   const {
     world, detail, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse, onYard, noTree,
-    decks, offWays, stood, beside, onStream, begins, topAt, levelBy, inner,
+    decks, offWays, stood, beside, onStream, begins, topAt, levelBy, inner, bankAt,
   } = W;
   phase('trees');
   let treeCount = 0;
   // Where a stretch of our road lies open (stretches.js), so far to each side.
-  const opens = road.some(p => p.has?.open !== undefined), OPEN_FOR = 90;
+  const opens = road.some(p => p.has?.open !== undefined), diked = road.some(p => p.has?.dike), OPEN_FOR = 90;
   // How high what stands at (x, y) stands: on the ground, or on a quay's paving; and whether that is out of the water.
   const stands = (x, y) => topAt(x, y) ?? G.at(x, y), dry = (x, y) => !WATERS.includes(cls.nearest(x, y)) || stands(x, y) > (levelBy(x, y) ?? -Infinity) + 0.4;
   // A tree at (x, y), its size in m, larger or smaller where the road is near: its crown over the road where that hangs
   // high enough, else beside it. Not on a road, a railway or a cut beside ours, in a house, nor its crown through a bridge's deck.
   // known: the map has it there, so in a pavement, at the kerb and on the edge of a quay too.
   const plant = (x, y, kind, size, seed, turn = hash(seed * 7.3) * Math.PI * 2, known = false) => {
-    if (!mine(x, y)) return false;
+    if (!mine(x, y) || (diked && far2(x, y) < 70 && bankAt(x, y) > 0.2)) return false; // on a dike grows grass
     if (opens && !LOW.includes(kind) && far2(x, y) < OPEN_FOR) {
       const p = road[nearRoad(x, y, OPEN_FOR).n], side = p?.has?.open;
       if (side === 0 || (side && ((x - p.x) * p.ca - (y - p.y) * p.sa) * side > 0)) return false;
