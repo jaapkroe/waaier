@@ -1,5 +1,5 @@
 // The route's line as the 3D world draws it, and where on it a place is.
-import { at, climbs, place, turn } from '../route.js';
+import { at, climbs, meters, place, turn } from '../route.js';
 import { M } from './levels.js';
 import { smooth, wrap } from './maths.js';
 
@@ -29,10 +29,14 @@ export function numbered(route, up) {
   const [foot, top] = climbOf(route);
   return hairpins(route).filter(b => b.d > foot && b.d < top).map((b, i, all) => ({ ...b, n: up ? i + 1 : all.length - i }));
 }
-// The roads whose hairpins have a board each (view/signs3d.js draws it): look: how it is there; up: counted from the foot, not down to the top; within r m.
+// The climbs whose hairpins have a board each (view/signs3d.js draws it): look: how it is there; up: counted from the foot, not down to the top; for a road
+// whose climb has its top within r m of at.
 const BENDS = [{ at: [45.09, 6.07], r: 8000, look: 'alpe' }, { at: [46.53, 10.5], r: 9000, look: 'stelvio' }, { at: [46.44, 13.76], r: 9000, look: 'vrsic', up: true },
   { at: [47.13, 12.82], r: 9000, look: 'glockner', up: true }, { at: [47.47, 12.42], r: 5000, look: 'kitzhorn', up: true }];
-export const bendsAt = (lat, lon) => BENDS.find(b => Math.hypot(lat - b.at[0], (lon - b.at[1]) * Math.cos((lat * Math.PI) / 180)) * 111195 < b.r) || null;
+export function boardsOf(route) {
+  const top = at(route, climbOf(route)[1]);
+  return BENDS.find(b => meters(top.lat, top.lon, ...b.at) < b.r) || null;
+}
 
 export const TURN_R = 1;        // m: who rides near the middle turns back at the end no tighter than this
 

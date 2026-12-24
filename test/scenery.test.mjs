@@ -15,7 +15,7 @@ import { KIT } from '../web/js/view/rider3d.js';
 import { SURFACES } from '../web/js/view/signs3d.js';
 import { layersOf, model } from '../web/js/view/trees3d.js';
 import { FIT, STUFF } from '../web/js/engine/fittings.js';
-import { bendsAt, climbOf, numbered } from '../web/js/engine/world/line.js';
+import { boardsOf, climbOf, numbered } from '../web/js/engine/world/line.js';
 import { packWorld } from '../web/js/engine/world/pack.js';
 import { FRONTS, FRONT_AT } from '../web/js/engine/things.js';
 
@@ -518,7 +518,7 @@ for (const id of IDS) {
     noMoreOdd(W, id);
     const want = new Set((JSON.parse(readFileSync(new URL(`../routes/${id}.json`, import.meta.url), 'utf8')).world.signs || '').split(' '));
     // A board at each hairpin of its climb, on the roads that have them (line.js), and a post every kilometre of that.
-    const board = bendsAt(w.world.lat0, w.world.lon0), bends = s.signs.filter(g => g.kind === 'bend');
+    const board = boardsOf(w.route), bends = s.signs.filter(g => g.kind === 'bend');
     assert.equal(bends.length, board ? numbered(w.route).length : 0, `${id}: a board at each hairpin, or none`);
     assert.ok(bends.every(g => g.look === board.look), `${id}: as there`);
     assert.equal(s.signs.filter(g => g.kind === 'km').length, want.has('km') ? posts(w.route) : 0, `${id}: km posts`);

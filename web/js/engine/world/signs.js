@@ -3,7 +3,7 @@ import { hex } from '../things.js';
 import { camera, hidden } from './camera.js';
 import { PAVED, TOWN } from './land.js';
 import { ROAD_STEP } from './levels.js';
-import { bendsAt, climbOf, numbered } from './line.js';
+import { boardsOf, climbOf, numbered } from './line.js';
 import { cellKey, wrap } from './maths.js';
 
 // How big a sign is, m: its board, wide and high, and how far up it hangs (a stone: 0); a town's as long as its name.
@@ -47,7 +47,7 @@ export function putSigns(W) {
     }
   };
   const half = d => road[Math.min(road.length - 1, Math.round(d / ROAD_STEP))].q.w / 2;
-  const board = bendsAt(world.lat0, world.lon0) || (signsOf.has('bends') ? { look: 'alpe' } : null);
+  const board = boardsOf(route) || (signsOf.has('bends') ? { look: 'alpe' } : null);
   if (board) {
     numbered(route, board.up).forEach(bd => {
       if (!ours(bd.d)) return;

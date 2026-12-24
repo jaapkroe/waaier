@@ -2,14 +2,14 @@
 // village at its sign, as web/roads/<id>.json has them, and each hairpin of
 // a climb whose bends have a number on a board (docs/world3d.md, "Signs").
 import { place } from './route.js';
-import { bendsAt, numbered } from './world/line.js';
+import { boardsOf, numbered } from './world/line.js';
 
 const SHOWN = 60; // m past its sign a name is said
 
 // [{at, name} or {at, bend}], at in m along the route, in the order they come.
 export function names(route) {
   if (!route?.lat) return [];
-  const board = bendsAt(route.lat[0], route.lon[0]);
+  const board = boardsOf(route);
   return [...(route.around?.signs || []).map(([at, name]) => ({ at, name })), ...(board ? numbered(route, board.up) : []).map(b => ({ at: b.d, bend: b.n }))]
     .sort((a, b) => a.at - b.at);
 }
