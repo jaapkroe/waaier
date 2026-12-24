@@ -31,6 +31,10 @@ test('a road ridden again is the first time\'s, and held there', () => {
   assert.deepEqual([h.at, h.own], [of(1500), of(2 * L + 1500)], 'under the rider: the first lap\'s piece, and the third\'s own road');
   assert.ok([of(2500), of(500)].every(k => h.want.includes(k)), 'and those round the first\'s');
   assert.ok(held.with[of(L - 100)].includes(0), 'at the end of a lap the next one\'s start, the first piece');
+  // On a lap that runs on into itself what lies behind the start comes before what is a piece ahead; so does it for who stands behind it.
+  const round = road(Array.from({ length: 1201 }, (_, i) => [2000 * Math.sin((i * Math.PI) / 600), 2000 * Math.cos((i * Math.PI) / 600)])), ring = new S.Held(spans(round, 6), round);
+  assert.deepEqual(ring.at(20).want.slice(0, 3), [0, 5, 1]);
+  assert.equal(ring.at(-20).at, 5);
   const line = snake(1, 12000, 0);
   assert.deepEqual(new S.Held(spans(line, 12), line).at(2500), { at: 2, own: 2, want: [2, 3, 1] });
 });
