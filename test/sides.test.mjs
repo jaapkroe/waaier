@@ -631,6 +631,12 @@ test('no house stands in a street: its side is set back, and with a street right
   assert.ok(reach(beside, -40, 293, 12, 50) > 5, 'one that stands in it with a side');
   for (let x = -49; x <= -31; x += 2) near(top(beside, x, 300.6)[0], 50, 0.3, 'whose side is set back');
   assert.ok(reach(world({ z: () => 50, land: 1, houses: at(-40), roads: street('footway') }).s, -40, 300, 12, 50) > 5, 'at a path');
+  // One with an outline of its own is cut off there too, and so is one far off our road.
+  const poly = [[-50, 291], [-30, 291], [-30, 301], [-40, 301], [-40, 299.6], [-50, 299.6]], far = [-170, 298, 20, 10, 0, 7, 'flat', 'house', {}];
+  const own = world({ z: () => 50, land: 1, houses: [[-40, 296, 20, 10, 0, 7, 'flat', 'house', { poly }], far], roads: [['residential', null, [[-3, 302], [-260, 302]]]] }).s;
+  for (const x of [-40, -170]) assert.ok(reach(own, x, 294, 12, 50) > 5, `one with a flat roof at ${x} m`);
+  for (let x = -49; x <= -31; x += 2) near(top(own, x, 300.6)[0], 50, 0.3, `the street before it at ${x}`);
+  for (let x = -179; x <= -161; x += 2) near(top(own, x, 300.6)[0], 50, 0.3, `the street before the far one at ${x}`);
 });
 
 test('another road lies on the land with a thickness, level from side to side, and nothing over it', () => {

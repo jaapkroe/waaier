@@ -11,6 +11,12 @@ import { EX, M } from './levels.js';
 import { blend, cellKey, hash, hex } from './maths.js';
 import { PAVEMENT } from './sides.js';
 
+// The part of a ring where at([x, y]) is over 0, cut off straight.
+const halved = (ring, at) => ring.flatMap((b, i) => {
+  const a = ring.at(i - 1), u = at(a), v = at(b), t = u / (u - v);
+  return [...(u > 0 !== v > 0 ? [[a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]] : []), ...(v > 0 ? [b] : [])];
+});
+
 // A ring with the box round it, its middle and how far it reaches from there.
 function ringed(ring) {
   const xs = ring.map(q => q[0]), ys = ring.map(q => q[1]), box = [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)];
@@ -204,15 +210,7 @@ export function drawHouses(W) {
     around(q.x, q.y, q.r, (p, n) => { if (deck[n] && off(p.x, p.y) === 0) through.push(p); });
     const p = through[through.length >> 1], up = p && p.z + ARCH - z;
     if (!p || z + q.bottom > p.z + ARCH || q.top < up + 3) return [q];
-    const ca = Math.cos(p.dir), sa = Math.sin(p.dir), side = e => {
-      const at = ([x, y]) => e * ((x - p.x) * ca - (y - p.y) * sa) - p.q.w / 2 - 0.8, ring = [];
-      q.ring.forEach((b, i) => {
-        const a = q.ring.at(i - 1), u = at(a), v = at(b), t = u / (u - v);
-        if (u > 0 !== v > 0) ring.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]);
-        if (v > 0) ring.push(b);
-      });
-      return ring;
-    };
+    const ca = Math.cos(p.dir), sa = Math.sin(p.dir), side = e => halved(q.ring, ([x, y]) => e * ((x - p.x) * ca - (y - p.y) * sa) - p.q.w / 2 - 0.8);
     const legs = [1, -1].map(side).filter(ring => ring.length > 2).map(ring => ({ ...q, ...ringed(ring), bottom: 0, top: up }));
     return [{ ...q, bottom: up }, ...legs];
   }
@@ -302,7 +300,12 @@ export function drawHouses(W) {
       more = { ...its[8], ...mark?.dress.more };
     if (more.use === 'church' && !CHURCHES.has(kind) && office(mx, my)) more.use = '';
     const ca = Math.cos(ang), sa = Math.sin(ang);
-    const [hx0, hy0, len, wid] = far2(mx, my) < 80 ? setBack(mx, my, long, across, ca, sa) : [mx, my, long, across];
+    const [hx0, hy0, len, wid] = far2(mx, my) < 80 || drivenThrough(mx, my, long, across, ca, sa) ? setBack(mx, my, long, across, ca, sa) : [mx, my, long, across];
+    // Its own outline ends where its rectangle does.
+    if (more.poly && (len < long || wid < across)) {
+      for (const [a, b, r] of [[ca, sa, len], [-sa, ca, wid]]) for (const e of [-1, 1]) more.poly = halved(more.poly, ([x, y]) => r / 2 + e * ((x - hx0) * a + (y - hy0) * b));
+      if (more.poly.length < 3) more.poly = undefined;
+    }
     // A church's tower stands out beyond its west end.
     const churchy = kind !== 'chapel' && isChurch(kind, more, len * wid);
     const tower = churchy ? 1.6 * Math.max(4.5, Math.min(8, wid * 0.5)) : kind === 'chapel' ? 1 : 0;
