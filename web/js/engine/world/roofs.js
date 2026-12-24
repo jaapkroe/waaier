@@ -45,7 +45,8 @@ export function drawRoofs(W) {
     for (const [k, f, on] of [[0, -1, road[n - 1]], [1, 1, road[n + 2]]]) {
       if (on?.has.roof === roof) continue;
       const ids = P[k].map((at, j) => put(at, [ends[k].sa * f, ends[k].ca * f, 0], ends[k].d, sharp ? 8 : j, 0.9));
-      const flat = P[k].map(([x, y, z]) => [(x - ends[k].x) * ends[k].ca - (y - ends[k].y) * ends[k].sa, z]);
+      // earcut's ring goes anticlockwise: the cliff on its left, whichever side it is on.
+      const flat = P[k].map(([x, y, z]) => [((x - ends[k].x) * ends[k].ca - (y - ends[k].y) * ends[k].sa) * -e, z]);
       for (const t of earcut(flat)) m.tri(...t.map(i => ids[i]));
     }
     if (sharp && Math.floor(p.d / COLUMN) !== Math.floor((p.d - ROAD_STEP) / COLUMN)) {

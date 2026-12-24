@@ -1163,29 +1163,31 @@ test('where our road joins its earlier pass there is only asphalt, and no side o
   }
 });
 
-test('a road hewn into a cliff has a roof over it, clear of who rides there, and no rail under it', () => {
-  const hewn = [[0, 600, { rail: { of: 'wall', side: 1 } }], [100, 300, { roof: { of: 'gallery', side: -1 }, rail: {} }], [300, 500, { roof: { of: 'rock', side: -1 }, rail: {} }]];
-  // The cliff to the left, the sea far below on the right.
-  const s = having(hewn, { z: x => (x < -3 ? 100 + Math.min(60, -3 * (x + 3)) : x > 4 ? Math.max(60, 100 - 2 * (x - 4)) : 100), style: 'cape', country: 'ZA' });
-  for (const [y, high] of [[60, 0], [150, 1], [250, 1], [350, 1], [450, 1], [540, 0]]) for (const x of [-2.5, 0, 2.5]) {
-    const up = over(s, x, y).map(([z]) => z - 100).filter(z => z > 0.6);
-    assert.equal(up.length > 0, !!high, `at ${y} m, ${x} m aside`);
-    if (high) assert.ok(Math.min(...up) > 4.2, `${Math.min(...up)} m over the road at ${y} m, ${x} m aside`);
+test('a road hewn into a cliff has a roof over it, clear of who rides there, and no rail under it, on whichever side the cliff is', () => {
+  for (const e of [-1, 1]) {
+    const hewn = [[0, 600, { rail: { of: 'wall', side: -e } }], [100, 300, { roof: { of: 'gallery', side: e }, rail: {} }], [300, 500, { roof: { of: 'rock', side: e }, rail: {} }]];
+    // The cliff on that side, the sea far below on the other.
+    const s = having(hewn, { z: (v, y, x = -e * v) => (x < -3 ? 100 + Math.min(60, -3 * (x + 3)) : x > 4 ? Math.max(60, 100 - 2 * (x - 4)) : 100), style: 'cape', country: 'ZA' });
+    for (const [y, high] of [[60, 0], [150, 1], [250, 1], [350, 1], [450, 1], [540, 0]]) for (const x of [-2.5, 0, 2.5]) {
+      const up = over(s, x, y).map(([z]) => z - 100).filter(z => z > 0.6);
+      assert.equal(up.length > 0, !!high, `at ${y} m, ${x} m aside`);
+      if (high) assert.ok(Math.min(...up) > 4.2, `${Math.min(...up)} m over the road at ${y} m, ${x} m aside`);
+    }
+    // It is closed where it begins and ends, but not over the road.
+    const run = s.runs.road, ends = [];
+    for (let i = 0; i < run.length; i += 3) for (let n = run[i + 1]; n < run[i + 1] + run[i + 2]; n += 3) {
+      const t = [0, 1, 2].map(q => s.pos.subarray(s.idx[n + q] * 3, s.idx[n + q] * 3 + 3));
+      if (Math.max(...t.map(c => c[1])) - Math.min(...t.map(c => c[1])) < 0.01 && Math.max(...t.map(c => c[2])) > 103) ends.push(t);
+    }
+    assert.ok(ends.length > 20);
+    for (const [a, b, c] of ends) for (const x of [-2.5, -1, 0, 1, 2.5]) for (const z of [100.5, 102, 104]) {
+      const side = ([p, , q], [r, , t]) => (r - p) * (z - q) - (t - q) * (x - p), k = [side(a, b), side(b, c), side(c, a)];
+      assert.ok(Math.min(...k) < 0 && Math.max(...k) > 0, `a wall ${z - 100} m over the road, ${x} m aside, at ${a[1].toFixed(0)} m`);
+    }
+    // Its rail (over the shoulder, waist high) stands before the roof, not under it.
+    const railed = y => [3.8, 3.9, 4].some(x => over(s, -e * x, y).some(([z]) => z > 100.4 && z < 101.5));
+    assert.ok(railed(61) && !railed(151.2) && !railed(400));
   }
-  // It is closed where it begins and ends, but not over the road.
-  const run = s.runs.road, ends = [];
-  for (let i = 0; i < run.length; i += 3) for (let n = run[i + 1]; n < run[i + 1] + run[i + 2]; n += 3) {
-    const t = [0, 1, 2].map(q => s.pos.subarray(s.idx[n + q] * 3, s.idx[n + q] * 3 + 3));
-    if (Math.max(...t.map(c => c[1])) - Math.min(...t.map(c => c[1])) < 0.01 && Math.max(...t.map(c => c[2])) > 103) ends.push(t);
-  }
-  assert.ok(ends.length > 20);
-  for (const [a, b, c] of ends) for (const x of [-2.5, -1, 0, 1, 2.5]) for (const z of [100.5, 102, 104]) {
-    const side = ([p, , q], [r, , t]) => (r - p) * (z - q) - (t - q) * (x - p), k = [side(a, b), side(b, c), side(c, a)];
-    assert.ok(Math.min(...k) < 0 && Math.max(...k) > 0, `a wall ${z - 100} m over the road, ${x} m aside, at ${a[1].toFixed(0)} m`);
-  }
-  // Its rail (over the shoulder, waist high) stands before the roof, not under it.
-  const railed = y => [3.8, 3.9, 4].some(x => over(s, x, y).some(([z]) => z > 100.4 && z < 101.5));
-  assert.ok(railed(61) && !railed(151.2) && !railed(400));
 });
 
 test('the posts of a stretch stand on both sides of it, but in no bank', () => {
