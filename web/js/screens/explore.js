@@ -43,6 +43,7 @@ export class Turns {
       if (!to || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select') || document.querySelector('dialog[open]')) return;
       e.preventDefault();
       this.take(to);
+      if (this.el.contains(document.activeElement)) this.all.find(x => x.to === to).el.focus(); // the ring goes with it
     };
     addEventListener('keydown', this.key);
   }

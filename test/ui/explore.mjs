@@ -35,6 +35,9 @@ async function streets({ page }) {
       assert.deepEqual(now, { lit: [way], goes: way }, `${order.join(', then ')} by ${by}, the ${west < east ? 'left' : 'right'} one nearer`);
       await until('the line says so', () => page.evaluate(w => document.querySelector('.shelter').textContent.includes(w), WAYS[way]), 5000);
     }
+    // A key after a button: the ring of the one pressed goes with it.
+    await page.keyboard.press(KEYS.on);
+    assert.ok(await page.evaluate(() => document.activeElement.matches('.turns .ahead[aria-pressed="true"]')), 'the ring is on the one taken');
     await peek(page, 'app => app.finish({ drop: true })');
   }
   console.log('ok  right and then left goes left, left and then right goes right, by key and by button, whichever comes first');
