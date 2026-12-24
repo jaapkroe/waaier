@@ -796,7 +796,7 @@ export function rideScreen(app) {
     // Each target judged: green on it, yellow near, red far off, with an
     // arrow the way to go.
     const a = t.at;
-    const riding = w > 20 || (v.cadence || 0) > 20;
+    const riding = wait === 0 && (w > 20 || (v.cadence || 0) > 20);
     const jp = s.workout && a && !a.done && s.clock.run && riding && t.watts ? judge(w, t.watts, powerMargin(t.watts)) : null;
     const jr = t.rpm && v.cadence !== undefined && riding ? judge(v.cadence, t.rpm, 5) : null;
     const jh = t.hr && v.hr ? judge(v.hr, t.hr, 5, { ceiling: true }) : null;
@@ -945,7 +945,7 @@ export function rideScreen(app) {
           : s.since > SET_OFF && h('span', { class: 'idle' }, T('rijdt niet', 'not riding')));
         continue;
       }
-      if (!s.workout && !s.watching) { fill(live); continue; }
+      if ((!s.workout && !s.watching) || (wait > 0 && id !== s.you)) { fill(live); continue; }
       const x = p ? shares.add(id, ms, p.power) : 0;
       fill(live, p && (p.power > 0 || p.speed > 0.5 || id === s.you)
         ? [h('span', { class: 'w' }, Math.round(x) + ' W'), h('span', { class: 'pct' }, fmt.pct(x / (rider?.ftp || 200)) + ' FTP'),

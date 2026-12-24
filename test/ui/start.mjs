@@ -53,6 +53,7 @@ try {
   assert.ok(x.button && !y.button && !z.button, 'the host alone may start sooner');
   assert.match(x.most, /^Nog hooguit (5\d|60) s$/);
   assert.deepEqual([x.count, y.count, z.count], ['', '', ''], 'no count yet');
+  assert.equal(await a.page.evaluate(() => [...document.querySelectorAll('.tile .live')].map(e => e.textContent).join('')), '', 'nobody is said not to ride');
   for (const o of [x, y, z]) assert.deepEqual(o.on, [145, 145, 142.5], 'all behind the line, each where the others see them');
   assert.ok(await p.page.evaluate(() => !!document.querySelector('.before .loading')), 'with the bar of what he waits for himself');
   console.log('ok  the start waits for who has no road yet, and all see for whom, in rows behind the line');

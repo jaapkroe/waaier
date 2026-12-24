@@ -22,7 +22,7 @@ try {
   await until('riding', () => peek(page, 'app => app.session?.ride.v > 5'), 30000);
   assert.deepEqual(await peek(page, 'app => app.session.book'), {}, '... nor on the way');
   await legs(page, 210);
-  await peek(page, 'app => app.session.jump(3000)');
+  await peek(page, 'app => app.session.jump(3600)'); // past its last bend: two kilometres straight on
   const at = () => peek(page, `app => { const s = app.session, r = s.ride, air = s.roadAt(r.d).air; return { air, width: s.roadAt(r.d).width, v: r.v, on: [...s.lee.all.values()].map(x => ({ id: x.id, S: x.S, to: x.to })),
     side: [s.you, ...s.others.map(o => o.id)].map(id => s.bunch.of(id, 0).side), wind: s.rec.meta.wind, records: s.records, keep: s.bunch.keep }; }`);
   await until('an echelon', async () => { const x = await at(); return x.on.filter(o => o.S > 0.25).length >= 4 && Math.max(...x.side) - Math.min(...x.side) > 1.2; }, 60000);

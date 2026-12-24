@@ -649,6 +649,12 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .shelter.lead { background: var(--lead); color: var(--on-lead); }
 /* The call's buttons are at the other end of its line: over them where it reaches that far. */
 @container view (max-width: 520px) { .view:has(.callbtns > *) .shelter { margin-bottom: 52px; } }
+@container view (max-width: 660px) { .view:has(.callbtns > *) .before { margin-bottom: 52px; } }
+/* Where there is no room for both, first whom the start waits for. */
+@container view (max-width: 660px) and (max-height: 300px) {
+  .view:has(.callbtns > *) .before { margin-bottom: 0; }
+  .view:has(.waits:not([hidden])) .callbtns { display: none; }
+}
 /* While the 3D world is built: a bar, how far, and what is being done. Low
    in the picture, over the profile and the line on it: what is said and the
    flags come at the top, the count in the middle. */
@@ -663,7 +669,11 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .l-say { font-weight: 600; font-size: 15px; line-height: 1.25; min-height: 1.25em; }
 .loading small { font-size: 13px; }
 @container view (max-height: 400px) { .loading { padding: 6px 12px; gap: 3px; } .loading small { display: none; } }
-@container view (max-height: 260px) { .has-course .before { bottom: 118px; } }
+@container view (max-height: 260px) {
+  .has-course .before { bottom: 118px; }
+  .has-course:has(.waits:not([hidden])) .before { bottom: 84px; }
+}
+@container view (max-height: 180px) { .has-course .before, .has-course:has(.waits:not([hidden])) .before { bottom: 28px; } }
 /* Before the start, while it waits: for whom, how long at most, and not to wait. */
 .waits { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--glass); pointer-events: auto; }
 .waits[hidden], .waits > [hidden] { display: none; }

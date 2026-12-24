@@ -69,6 +69,8 @@ const icu = (route, req) => route.fulfill(new URL(req.url()).pathname.endsWith('
   ? { contentType: 'application/json', body: JSON.stringify([{ id: 42, name: 'Drempel 2×20', workout_file_base64: ZWO }, { id: 43, name: 'Rustig' }]) }
   : { status: 200, contentType: 'application/json', body: '{"id":"i7"}' });
 const b = await launch();
+// The ride has begun: nobody waited for any more, and no count.
+const off = p => p.waitForFunction(() => document.querySelector('.count')?.textContent === '' && document.querySelector('.waits')?.hidden, null, { timeout: 90000 });
 let errors = [];
 for (const [size, [width, height]] of Object.entries(SIZES)) {
   // A club she rides with, under Meedoen on the home screen.
@@ -137,7 +139,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await tap(/^Nederland/); await see('routes'); await page.keyboard.press('Escape'); // our longest names
   // The weather, with the route.
   await tap(/Seizoen, tijd en weer/); await see('sky'); await page.keyboard.press('Escape');
-  await tap('Start', { exact: true }); await sleep(4500); await see('solo-training');
+  await tap('Start', { exact: true }); await off(page); await sleep(1500); await see('solo-training');
   await tap(/^Niveau voor iedereen 100%: wat is dat/); await see('level'); await page.keyboard.press('Escape');
   await big(true); await see('solo-training-big');
   await screen(['radio', 'Donker']); await see('solo-training-big-dark'); await big(false); await see('solo-training-dark');
@@ -250,7 +252,10 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Ophangen'); await friends[0].page.getByRole('button', { name: 'Ophangen' }).click();
   await page.getByRole('radio', { name: 'Training' }).click(); await sleep(200);
   await tap(/Wijzig/); await tap(/^Sweetspot 3×10/);
-  await tap(/Start de rit/); await sleep(7500); await see('group-coach');
+  // The start waits for who has no road yet: for the host here, as on a phone that still makes its world.
+  await page.evaluate(async () => { const { Session } = await import('/js/session.js'); Session.prototype.there = () => {}; });
+  await tap(/Start de rit/); await page.locator('.waits').waitFor(); await see('group-waits');
+  await page.locator('.waits').getByRole('button', { name: 'Start nu' }).click(); await off(page); await sleep(2000); await see('group-coach');
   await look(mate.page, 'mate-ride');
   await tap('Niveau van Christiaan aanpassen'); await see('ride-rider'); await page.keyboard.press('Escape');
   // The first interval, its count; the rest after it, the count of those
@@ -353,7 +358,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await np.getByRole('radio', { name: 'Training' }).click();
   await np.locator('dialog button.pick').first().click();
   await press(/^FTP-test/); await look(np, 'solo-test');
-  await press('Start', { exact: true }); await sleep(3000);
+  await press('Start', { exact: true }); await off(np);
   await press('Volgende stap'); await np.getByRole('button', { name: 'Ik kan niet meer' }).waitFor({ timeout: 10000 }); await look(np, 'ride-test');
   // Kept from 30 seconds on: these few made more, once there is one.
   await np.evaluate(async () => {
