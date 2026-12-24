@@ -333,7 +333,8 @@ export function drawHouses(W) {
     houses.kept++;
     const x = hx0 + to[0], y = hy0 + to[1], key = cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET)), is = [x, y, ca, sa, len / 2, wid / 2];
     (built.get(key) || built.set(key, []).get(key)).push(is);
-    is.of = { x, y, len, wid, ang, ht, roof, kind, more, dx: to[0], dy: to[1], seed: x * 0.37 + y * 1.3, near: far2(x, y), kin: null, R: mark?.R || S };
+    is.of = { x, y, len, wid, ang, ht, roof: own ? roof || 'flat' : roof, outlined: !!own, kind, more,
+      dx: to[0], dy: to[1], seed: x * 0.37 + y * 1.3, near: far2(x, y), kin: null, R: mark?.R || S };
     is.home = !BLIND.has(kind) && !FARM.has(kind) && !churchy && len * wid < 600;
     stand.push(is);
   }
@@ -376,7 +377,7 @@ export function drawHouses(W) {
       Object.assign(h, { len: h.wid, wid: h.len, ang: h.ang + Math.PI / 2, party: [b, c, d, a] });
     }
     // A long one is a row itself, as far off as one sees that.
-    const n = h.near < (detail ? 1.5 * DET.glass : DET.whole) ? homes(h.R, h) : 1, ca = Math.cos(h.ang), sa = Math.sin(h.ang);
+    const n = !h.outlined && h.near < (detail ? 1.5 * DET.glass : DET.whole) ? homes(h.R, h) : 1, ca = Math.cos(h.ang), sa = Math.sin(h.ang);
     for (let k = 0; k < n; k++) {
       const u = (k - (n - 1) / 2) * (h.len / n), x = h.x + u * ca, y = h.y + u * sa;
       draw({ ...h, x, y, len: h.len / n, ang: h.ang, seed: h.seed + k * 13.7, party: n > 1 ? [h.party[0], k < n - 1 || h.party[1], h.party[2], k > 0 || h.party[3]] : h.party,
