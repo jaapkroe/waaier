@@ -32,6 +32,10 @@ try {
   assert.deepEqual(x.wind, plan.wind);
   if (process.argv[2]) { mkdirSync(process.argv[2], { recursive: true }); await page.screenshot({ path: `${process.argv[2]}/wind.png` }); }
   console.log(`ok  ${x.on.filter(o => o.S > 0.25).length} of ten in a lee, over ${(Math.max(...x.side) - Math.min(...x.side)).toFixed(1)} m of a road of ${x.width} m`);
+  // The wide view has all of it in the picture, from the one edge of the road to the other.
+  const drawn = () => peek(page, `app => { const c = document.querySelector('canvas.world'), s = app.session, d = s.ride.d, at = new Map(c.riders.map(r => [r.id, r]));
+    return s.others.filter(o => Math.abs(o.d - d) < 20).map(o => { const r = at.get(o.id); return !!r && r.x > 0 && r.x < c.clientWidth && r.y > 0 && r.y < c.clientHeight; }); }`);
+  await until('all of the echelon in the picture', async () => { const all = await drawn(); return all.length >= 4 && all.every(Boolean); });
   // An arrow over the profile, in words for who cannot see it; and the line over the road says where I ride, with a ? for what that is.
   assert.match(await page.locator('.course').getAttribute('aria-label'), new RegExp(` windkracht 6, .*van ${x.air.side > 0 ? 'links' : 'rechts'}, `));
   assert.match(await page.locator('.c-wind .icon').evaluate(e => e.style.transform), /^rotate\(-?\d+deg\)$/);
