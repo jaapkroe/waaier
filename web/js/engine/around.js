@@ -465,7 +465,7 @@ export class Land {
         for (const e of [-1, 1]) for (const T of stretches(e * edge)) band('pavement', e * half, e * edge, 0.02, 0.02, T, 170);
         band('kerb', -half - 0.15, half + 0.15, 0.03, 0.03, S, 90);
       } else band(wet === 2 ? 'deck' : 'verge', -edge, edge, 0.02, 0.02, S, wet === 2 ? Infinity : 170);
-      const what = kind || (own.path ? 'path' : 'road');
+      const what = kind || (own.path && !has.path ? 'path' : 'road');
       band(what, -half, half);
       this.#marks(band, each, S, own, kind, street, has);
       const { posts } = this.rules;

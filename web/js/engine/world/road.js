@@ -62,12 +62,14 @@ export function sampleRoad(W) {
   const stretches = stretchesOn(route), hints = hintsOf(stretches), has = new Map(), marks = (l, c) => l && { in: C.edgeIn, side: 0, ...marksOf({ c, ...l }) };
   const rail = C.rail === 'wall' ? { of: 'wall' } : { of: C.tubes ? 'tubes' : 'beam', c: C.rail };
   for (const p of road) {
-    const own = hints(p.d), { mid, edge, mat } = p.q, bare = mat !== 'asphalt';
+    const own = hints(p.d), { mid, edge, mat } = p.q, bare = mat !== 'asphalt', path = mid === 'path';
+    // On a path our asphalt is that of the paths there; the lanes and the lines along the edges are of the road beside it.
+    if (path && own.path && !bare) p.q = { ...p.q, colour: own.path };
     if (!has.has(own)) has.set(own, new Map());
     const at = has.get(own), key = `${mid} ${edge} ${bare}`;
     if (!at.has(key)) {
-      at.set(key, { rail, ...own, mid: marks(bare || own.mid === null ? null : mid === 'path' ? PATH : own.mid || (mid && C.mid), C.mid.c),
-        edge: marks(bare ? null : own.edge === undefined ? edge && {} : own.edge, C.edge) });
+      at.set(key, { rail, ...own, red: !path && own.red, mid: marks(bare || own.mid === null ? null : path ? PATH : own.mid || (mid && C.mid), C.mid.c),
+        edge: marks(bare || path ? null : own.edge === undefined ? edge && {} : own.edge, C.edge) });
     }
     p.has = at.get(key);
   }

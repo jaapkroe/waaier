@@ -930,6 +930,16 @@ test('on level land ours dips under a main road, which stays level; no hill is b
   assert.equal(top(wet, 30, 205)[1], nameOf(WATER_MAT));
 });
 
+test('a cycle path of ours is of the asphalt a stretch gives the paths there, without the lanes and the edge lines of the road beside it', () => {
+  STRETCHES.t = [{ from: [LAT, LON], to: [LAT + LONG / M, LON], has: { red: true, edge: {}, path: '#9e9a97' } }];
+  try {
+    const [path, road] = ['cycleway', 'secondary'].map(k => world({ z: () => 100, style: 'nl', country: 'NL', k }).W.road.find(p => p.d >= 400));
+    assert.equal(path.q.colour, '#9e9a97');
+    assert.ok(!path.has.red && !path.has.edge && path.has.mid);
+    assert.ok(road.q.colour !== '#9e9a97' && road.has.red && road.has.edge);
+  } finally { delete STRETCHES.t; }
+});
+
 test("a railway's bank that comes to its bridge over ours is closed there by a wall", () => {
   const { s } = world({ z: () => 100, land: 4, style: 'nl', country: 'NL', rails: [['standard_gauge', [[-150, 300], [-20, 300]]], ['standard_gauge', [[-20, 300], [20, 300]], 1], ['standard_gauge', [[20, 300], [150, 300]]]] });
   for (const e of [-1, 1]) {

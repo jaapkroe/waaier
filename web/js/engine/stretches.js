@@ -21,7 +21,7 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //   posts a post each side, {c: its colour, band: that of the bands round it, high, every, m, wire: whether wires run along them}
 //   roof  what hangs over it, {of: 'gallery' (concrete on columns) or 'rock' (half a tunnel), side: -1 or 1, where the cliff is}
 //   kerb  false: no kerb and pavement, though houses stand there
-//   path  the asphalt of the path beside it, where the map or its country has another
+//   path  the asphalt of the path beside it, or of ours where we ride one, where its country has another
 //   red   a red lane for cyclists down each side, a broken white line along it
 //   banks how high the land stands over a sunken road, left and right, m: earth, or what it was cut into (cut)
 //   cut   of what the slopes it was cut into are, where its region (looks.js) has another
