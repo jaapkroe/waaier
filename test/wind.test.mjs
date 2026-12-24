@@ -1,0 +1,124 @@
+// The wind (engine/wind.js, docs/physics.md "Wind"): what it does to who rides
+// alone, whose lee is where, how many fit in it, and that nobody's shelter flickers.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Bunch } from '../web/js/engine/bunch.js';
+import { Company } from '../web/js/engine/company.js';
+import { BIKE_LEN, STILL, blown, drag, powerAt, saving, speedAt, step } from '../web/js/engine/physics.js';
+import { FELT, wheels } from '../web/js/engine/race.js';
+import { Ride } from '../web/js/engine/ride.js';
+import { Lee, airAt, fit, speedOf, windOf } from '../web/js/engine/wind.js';
+
+const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
+const seeded = (x = 7) => () => ((x = (x * 16807) % 2147483647) / 2147483647);
+const kmh = air => speedAt(200, 0, 75, 1, undefined, air) * 3.6;
+
+test('a headwind slows, a tailwind pushes, a side wind slows a little; no wind changes nothing', () => {
+  near(kmh(STILL), 34.0, 0.05);
+  near(kmh({ head: 4, side: 0 }), 25.7, 0.05);
+  near(kmh({ head: -4, side: 0 }), 43.4, 0.05);
+  near(kmh({ head: 0, side: 6 }), 32.0, 0.05);
+  for (let v = 0; v < 22; v += 0.37) assert.equal(drag(v, 0.03, 71, 0.63), drag(v, 0.03, 71, 0.63, undefined, { head: 0, side: 0 }));
+  // Standing still in a wind from behind of 8 m/s one is pushed off, no faster than the wind goes.
+  let v = 0;
+  for (let t = 0; t < 600; t += 0.1) v = step(v, 0, 0, 75, 1, 0.1, undefined, 0, { head: -8, side: 0 });
+  assert.ok(v > 3 && v < 8, `${v.toFixed(1)} m/s`);
+  // What a trainer is told: as many times the drag of still air, at this speed; never a pull.
+  near(blown(9, { head: 4, side: 0 }) * 81, 169, 1e-9);
+  assert.equal(blown(5, { head: -8, side: 0 }), 0);
+  assert.ok(Number.isFinite(blown(0, { head: 8, side: 0 })));
+});
+
+test('the wind of a plan: its force at a rider, and from which side of the road it comes', () => {
+  near(speedOf(5), 6, 0.05, 'five Beaufort, m/s');
+  near(speedOf(6), 7.9, 0.05);
+  const north = windOf({ bft: 5, from: 0 }), air = dir => { const { head, side } = airAt(north, dir); return [head, side].map(x => Math.round(x) + 0); };
+  assert.deepEqual([0, 90, 180, 270].map(air), [[6, 0], [0, 6], [-6, 0], [0, -6]], 'north against it, east from the left, south with it, west from the right');
+  for (const none of [undefined, null, {}, { bft: 0, from: 0 }, { bft: 5 }, { bft: 'x', from: 0 }]) assert.equal(windOf(none), null);
+});
+
+// Riders one behind the other, back m from front wheel to front wheel, at v.
+const file = (n, back, v = 9) => Array.from({ length: n }, (_, id) => ({ id, d: 100 - back * id, v }));
+const settle = (riders, air, width) => { const lee = new Lee(); for (let i = 0; i < 6; i++) lee.step(0.1, riders, () => ({ air, width })); return lee; };
+
+test('straight against the wind the lee is as in still air: behind the wheel, more in a line', () => {
+  const line = file(6, BIKE_LEN + 0.5), lee = settle(line, { head: 5, side: 0 }, 5);
+  for (const r of line) {
+    const [a, b] = [lee.of(r.id), saving(r, line)];
+    near(a.S, b.S, 1e-9, `S of ${r.id}`);
+    near(a.cf, b.cf, 1e-9, `cf of ${r.id}`);
+    assert.equal(a.wheel?.id, b.wheel?.id);
+    assert.equal(lee.place(r.id), null, 'and each on a line of its own (bunch.js)');
+  }
+});
+
+test('in a side wind the lee is aside of the wheel: an echelon, as many as the road is wide', () => {
+  assert.deepEqual([3.2, 5, 6].map(fit), [5, 8, 10]);
+  for (const side of [6, -6, 8, -8]) for (const width of [3.2, 5, 6]) {
+    // Each as far back as right beside the wheel ahead asks.
+    const v = 9, back = (0.55 * v) / Math.abs(side) + 0.01, all = file(14, back, v), lee = settle(all, { head: 0, side }, width), at = i => lee.all.get(i);
+    const first = all.findIndex((r, i) => i > 0 && lee.of(i).S < 0.2), W = width / 2 - 0.4;
+    assert.ok(Math.abs(first - fit(width)) <= 1, `${side} m/s on ${width} m: ${first} in it`);
+    near(at(0).y, -Math.sign(side) * W, 1e-9, 'who leads rides at the windward edge');
+    for (let i = 1; i < first; i++) {
+      assert.ok(Math.sign(side) * (at(i).y - at(i - 1).y) > 0.54, 'each to the lee of the one before');
+      assert.ok(lee.of(i).S > 0.3 && lee.of(i).wheel.id < i, `${i}: ${lee.of(i).S.toFixed(2)}`);
+    }
+    for (const r of all) assert.ok(Math.abs(at(r.id).y) <= W + 1e-9, 'nobody off the road');
+    // Right behind the wheel, as in still air, there is next to nothing on a road too narrow to move aside.
+    assert.ok(settle(file(2, BIKE_LEN + 0.5, v), { head: 0, side }, 1).of(1).S === 0);
+  }
+  // Who sits in whose wheel, and who leads, on the screen too.
+  const all = file(3, 0.85), lee = settle(all, { head: 0, side: 6 }, 5);
+  assert.deepEqual([...wheels(all, lee)], [[0, null], [1, 0], [2, 1]]);
+  assert.ok(lee.of(0).cf < 1 && lee.of(1).S > FELT);
+});
+
+// Ten: nine of the company on 2.9 W/kg, and I on as many watts, for secs s;
+// each(t) after every step.
+function ten({ air, width, secs, seed = 1, watts = 217, each }) {
+  const co = new Company('ABCDEFGHI'.split(''), { ftp: 240, kg: 75, even: false, wkg: 2.9, random: seeded(seed) }), me = new Ride({ ftp: 240, kg: 75, d: 7.7 }), lee = new Lee();
+  const road = () => ({ grade: 0, crr: 0.005, air, width }), all = [me, ...co.bots.map(b => b.ride)];
+  for (let t = 0; t < secs; t += 0.1) {
+    const seen = co.seen(), mine = { id: 'me', d: me.d, v: me.v, power: watts, wind: me.wind, ftp: 240 };
+    lee.step(0.1, [mine, ...seen], road);
+    co.step(0.1, { effort: 0.9, road, me: mine, lee });
+    me.step(0.1, { power: watts, ...road(), others: seen, lee: lee.of('me') });
+    each?.(t, all, lee, [{ id: 'me', d: me.d, v: me.v, me: true }, ...co.seen()]);
+  }
+  return all;
+}
+
+test('ten in a side wind: their shelter does not flicker, and who does not fit is dropped at the same watts', () => {
+  for (const side of [6, 8]) for (const width of [3.2, 5, 6]) {
+    let jumps = 0, most = 0, was = null, room = 0, k = 0;
+    const all = ten({ air: { head: 0, side }, width, secs: 420, each: (t, all) => {
+      if (t < 120) return; // from the start they first find their places
+      all.forEach((r, i) => { const by = Math.abs(r.S - (was?.[i] ?? r.S)); jumps += by > 0.05; most = Math.max(most, by); });
+      was = all.map(r => r.S);
+      if (t > 240) { k++; room += all.filter(r => r.S > 0.2).length; }
+    } });
+    assert.ok(jumps / 5 / 10 < 1, `${side} m/s on ${width} m: ${(jumps / 50).toFixed(2)} jumps of the shelter a rider a minute`);
+    assert.ok(most < 0.45, `the largest in a tenth of a second ${most.toFixed(2)}`);
+    // Those who hang together at the front are no more than fit there.
+    const ds = all.map(r => r.d).sort((a, b) => b - a), first = ds.findIndex((d, i) => i > 0 && ds[i - 1] - d > BIKE_LEN);
+    assert.ok(first === -1 ? fit(width) >= 10 : first <= fit(width), `${first} in the first echelon on ${width} m`);
+    assert.ok(room / k > 0.4 * Math.min(10, fit(width)), `${(room / k).toFixed(1)} of ten in a lee`);
+  }
+});
+
+test('drawn, an echelon lies across the road and nobody rides through another', () => {
+  for (const keep of [1, -1]) {
+    const bunch = new Bunch({ keep }), side = 7, width = 5, W = width / 2 - 0.4;
+    let through = 0, n = 0, wide = 0;
+    ten({ air: { head: 0, side }, width, secs: 240, each: (t, all, lee, on) => {
+      bunch.step(0.1, on, () => ({ lo: -W - keep * 0.6, hi: W - keep * 0.6, mid: -keep * 0.6 }), lee);
+      if (t < 120) return;
+      const at = on.map(r => bunch.of(r.id, r.d));
+      at.forEach((p, i) => { for (const q of at.slice(i + 1)) { n++; through += Math.abs(p.d - q.d) < BIKE_LEN && Math.abs(p.side - q.side) < 0.5; } });
+      wide += Math.max(...at.map(p => p.side)) - Math.min(...at.map(p => p.side)) > 0.6 * 2 * W;
+    } });
+    assert.ok(through / n < 0.002, `${(100 * through / n).toFixed(2)}% of the pairs in each other`);
+    assert.ok(wide > 0.8 * 1200, 'over most of the road');
+  }
+});

@@ -3,7 +3,8 @@
 // each one is, and riders come up beside each other and past; here each
 // keeps a line of its own, and who comes up from behind goes round, with
 // room and no faster aside than a rider moves. No speed, gap or shelter
-// changes: only where we are drawn.
+// changes: only where we are drawn. In a side wind one's place does matter,
+// and wind.js says it: here it is only ridden to.
 //
 // The physics lets at most four ride side by side (ride.js's FULL), but on the
 // same watts they overlap by any part of a bike, and moving aside takes time.
@@ -59,6 +60,19 @@ export const bending = dir => [-5, -2.5, 0, 2.5].reduce((sum, m) => sum + betwee
 export const leaning = (v, turn, ay = 0) => clamp(Math.atan((v * v * turn + ay) / G), -0.5, 0.5);
 // How far y is outside a..b.
 const away = (y, { a, b }) => (y < a ? a - y : y > b ? y - b : 0);
+// The riders from the front to the back, was the ids as they were before, who is
+// new by where they ride: ahead(a, b, first) says whether a goes before b, first
+// whether it did.
+export function inOrder(riders, was, ahead) {
+  const on = new Map(riders.map(r => [r.id, r])), known = new Set(was), out = [];
+  const left = [...was.filter(id => on.has(id)).map(id => on.get(id)), ...riders.filter(r => !known.has(r.id)).sort((a, b) => b.d - a.d)];
+  const rank = new Map(left.map((r, i) => [r, i]));
+  while (left.length) {
+    const i = left.findIndex(r => !left.some(o => o !== r && ahead(o, r, rank.get(o) < rank.get(r))));
+    out.push(...left.splice(Math.max(0, i), 1));
+  }
+  return out;
+}
 // The road where nothing says how wide it is: a path as the drawn road's.
 export const PATH = () => ({ lo: -1.5, hi: 1.5, mid: 0 });
 
@@ -73,8 +87,9 @@ export class Bunch {
 
   // riders: [{id, d, v, me}], where each is now, dt s on. room(d): how far
   // right (hi) and left (lo) of the riders' path one can ride there, and
-  // where the middle of the road is (mid).
-  step(dt, riders, room = PATH) {
+  // where the middle of the road is (mid). lee: who has what place in a wind
+  // (wind.js), stepped already: in a side wind each goes there.
+  step(dt, riders, room = PATH, lee = null) {
     const { all } = this;
     this.t += dt;
     const on = new Map(riders.map(r => [r.id, r]));
@@ -103,7 +118,12 @@ export class Bunch {
     for (const [i, p] of across.entries()) for (const q of across.slice(i + 1)) if (beside(p, q)) q.hi = Math.max(q.lo, Math.min(q.hi, p.hi - MIN));
     for (const [i, q] of across.reverse().entries()) for (const p of across.slice(i + 1)) if (beside(p, q)) p.lo = Math.min(p.hi, Math.max(p.lo, q.lo + MIN));
     // Each finds its place, those in front first: who is behind goes round.
-    list.forEach((s, i) => { s.to = this.#pick(s, i, list); if (s.y === null) s.y = s.to; });
+    list.forEach((s, i) => {
+      const y = lee?.place(s.id) ?? null;
+      if (y === null) s.to = this.#pick(s, i, list);
+      else Object.assign(s, { to: clamp(s.mid + this.keep * y, s.lo, s.hi), busy: true, tight: false });
+      if (s.y === null) s.y = s.to;
+    });
     this.#aside(dt, list);
     this.#along(dt, list);
     return this;
@@ -120,18 +140,11 @@ export class Bunch {
   // another leads by LEAD, and is clear of it, not still drawn behind its
   // wheel: riders side by side do not change about.
   #ordered(on) {
-    const { all } = this, was = this.order.filter(id => on.has(id)).map(id => on.get(id));
-    const left = [...was, ...[...on.values()].filter(r => !all.has(r.id)).sort((a, b) => b.d - a.d)], out = [];
-    const rank = new Map(left.map((r, i) => [r, i]));
-    const ahead = (a, b) => { // a before b
+    const { all } = this;
+    return inOrder([...on.values()], this.order, (a, b, first) => { // a before b
       const x = a.d - b.d, p = all.get(a.id), q = all.get(b.id), free = !p || !q || clear(p.y - q.y) || Math.abs(x) > 2 * ALONG || Math.abs(x + p.a - q.a) > BIKE_LEN;
-      return free ? x > LEAD : rank.get(a) < rank.get(b);
-    };
-    while (left.length) {
-      const i = left.findIndex(r => !left.some(o => o !== r && ahead(o, r)));
-      out.push(...left.splice(Math.max(0, i), 1));
-    }
-    return out;
+      return free ? x > LEAD : first;
+    });
   }
 
   // The best place across for s: near its own line, clear of who is beside

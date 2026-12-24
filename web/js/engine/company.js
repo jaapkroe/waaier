@@ -6,7 +6,8 @@
 // W/kg: a group that rides its own pace, to hang on to or be dropped by.
 // In a race they answer an attack and sprint for the line, as long as their
 // legs have it.
-import { BIKE_KG, BIKE_LEN, CRR, HOLD, drag, powerAt, shelter } from './physics.js';
+import { BIKE_KG, BIKE_LEN, CRR, HOLD, STILL, drag, powerAt, shelter } from './physics.js';
+import { FELT } from './race.js';
 import { Ride } from './ride.js';
 
 export const MOOD = 0.025;
@@ -48,6 +49,8 @@ const MARGIN = 0.06; // it comes past one that rides, in the wind, this much und
 const DIG = 1.2;     // it closes a gap to a wheel it can hold on up to this much of its aim
 const W0 = 0.4;      // /s: how fast it settles on a wheel
 const EASE = 0.8;    // ... easing to no less than this much of what the wheel needs
+const BRAKE = 0.2;   // ... beside a wheel, in a side wind: there a little too far on is out of the lee, and in the way
+const CALM = 1.4;    // ... and in a wind it comes up this much more calmly: too fast is through those who sit there
 const WALK = 1.6;    // m/s: up a climb it goes no slower than this while its aim holds it, and behind me while its strength does: slower, nobody stays upright
 const RAMP = 0.4;   // of FTP a second: its legs push no sooner harder or softer than this
 // A race (docs/physics.md, "The company"). What legs have over their own
@@ -110,8 +113,9 @@ export class Company {
 
   // effort: the company's (above); me: my rider as ride.js sees the others,
   // with its watts in the wind (Ride.wind); road(d): the slope and rolling
-  // resistance where a bot is, {grade, crr}; together: keep together.
-  step(dt, { effort, me, grade = 0, crr = CRR, road = () => ({ grade, crr }), together = false }) {
+  // resistance where a bot is, {grade, crr}, and the wind (air); lee: what we
+  // save each other in it (wind.js), stepped already; together: keep together.
+  step(dt, { effort, me, grade = 0, crr = CRR, road = () => ({ grade, crr }), together = false, lee = null }) {
     // Each sees the others where they were, as my rider does: not one that
     // already moved on.
     const seen = this.seen();
@@ -138,11 +142,11 @@ export class Company {
       const others = [me, ...seen.filter(o => o.id !== b.id)];
       const here = road(b.ride.d);
       const r = b.ride;
-      const least = Math.min(r.watts(r.ftp * (ahead < 0 ? Math.max(full, this.able) : full)), powerAt(WALK, here.grade, r.body, 1, here.crr));
-      const push = r.real(Math.max(least, this.#watts(b, r.watts(r.ftp * mine), others, here)));
+      const least = Math.min(r.watts(r.ftp * (ahead < 0 ? Math.max(full, this.able) : full)), powerAt(WALK, here.grade, r.body, 1, here.crr, here.air));
+      const push = r.real(Math.max(least, this.#watts(b, r.watts(r.ftp * mine), others, here, lee)));
       b.watts = clamp(push, b.watts - RAMP * r.ftp * dt, b.watts + RAMP * r.ftp * dt);
       if (this.line) this.#tire(b, dt);
-      b.ride.step(dt, { power: b.watts, ...here, others });
+      b.ride.step(dt, { power: b.watts, ...here, others, lee: lee?.of(b.id) });
     }
   }
 
@@ -163,25 +167,30 @@ export class Company {
   // wheel it can hold, else up to its aim (in a race up to HARD times its
   // strength while its legs last), and down to EASE of what holding
   // that wheel needs, as a rider eases rather than stop pedalling in a wheel.
-  #watts(b, aim, others, { grade, crr }) {
+  // In a wind (lee) who is ahead of it is who has a place before it, it goes
+  // round nobody to where there is no place left, nor past one who is itself in
+  // a lee: that one does not set the pace.
+  #watts(b, aim, others, { grade, crr, air = STILL }, lee = null) {
     const r = b.ride;
     const strong = x => r.watts(r.ftp * this.able * x);
     const left = this.line - r.d;
     if (left > 0 && left < r.v * SPRINT * b.punch && b.legs > 0) return Math.max(aim, strong(1 + KICK * b.punch));
     const room = o => o.d - BIKE_LEN - r.d;
-    const ahead = others.filter(o => o.d > r.d && o.v > 0.3).sort((x, y) => x.d - y.d);
-    const i = ahead.findIndex((o, k) => room(o) <= REACH && !(ahead[k + 1] && room(ahead[k + 1]) <= REACH && ahead[k + 1].d - BIKE_LEN - o.d > LOSE));
+    const ahead = (lee ? lee.before(b.id).map(id => others.find(o => o.id === id)) : others.filter(o => o.d > r.d).sort((x, y) => x.d - y.d)).filter(o => o?.v > 0.3);
+    const past = (o, n) => n && room(n) <= REACH && n.d - BIKE_LEN - o.d > LOSE && (!lee || lee.behind(b.id, n.id).S > 0);
+    const i = ahead.findIndex((o, k) => room(o) <= REACH && !past(o, ahead[k + 1]));
     const t = i >= 0 && room(ahead[i]) <= REACH ? ahead[i] : null;
-    if (!t || (t.wind ?? Infinity) <= (b.going === t.id ? 1 : 1 - MARGIN) * aim) {
+    if (!t || (!(lee?.of(t.id).S > FELT) && (t.wind ?? Infinity) <= (b.going === t.id ? 1 : 1 - MARGIN) * aim)) {
       b.going = t?.id ?? null;
       return aim;
     }
     b.going = null;
     const kg = r.body;
-    const need = powerAt(t.v, grade, kg, 1 - shelter(HOLD), crr);
+    const { hold, S } = lee ? lee.behind(b.id, t.id) : { hold: HOLD, S: shelter(HOLD) };
+    const need = powerAt(t.v, grade, kg, 1 - S, crr, air);
     const most = left > 0 && !b.spent && need <= strong(HARD) ? Math.max(DIG * aim, strong(HARD)) : need <= aim ? DIG * aim : aim;
-    const a = clamp(W0 * W0 * (room(t) - HOLD) + 2 * W0 * (t.v - r.v), -0.5, 0.5);
-    return clamp((drag(r.v, grade, kg, r.cf, crr) + (kg + BIKE_KG) * a) * Math.max(1, r.v), Math.min(EASE * need, aim), most);
+    const a = clamp(W0 * W0 * (room(t) - hold) + 2 * W0 * (lee ? CALM : 1) * (t.v - r.v), -0.5, 0.5);
+    return clamp((drag(r.v, grade, kg, r.cf, crr, air) + (kg + BIKE_KG) * a) * Math.max(1, r.v), Math.min((hold < HOLD ? BRAKE : EASE) * need, aim), most);
   }
 
   // The bots as my rider and the screen see them.

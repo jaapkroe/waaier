@@ -3,7 +3,8 @@
 // and what is odd is counted, per route, with the metre of the worst. And the
 // road itself, all of it, where they ride: every stretch of it that is odd is
 // named with --road. What stands in it or beside it as it cannot: test/odd.mjs.
-//   node test/ten.mjs [--routes alpe,posbank] [--secs 90] [--seed 1] [--jobs 4] [--road]
+//   node test/ten.mjs [--routes alpe,posbank] [--secs 90] [--seed 1] [--jobs 4] [--road] [--wind 5]
+// --wind: in a wind of so many Beaufort from the north, in each other's lee.
 // Not in `make test`: it says what it finds and fails on nothing. Where the
 // worlds are built (make worlds) it rides on their road, with its width and the
 // cars that come; else on a road of 6 m.
@@ -17,8 +18,9 @@ import { Company, RIDERS, companyEffort, likeYou } from '../web/js/engine/compan
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { BIKE_LEN, crrOf } from '../web/js/engine/physics.js';
 import { Ride } from '../web/js/engine/ride.js';
-import { spot, surfaceAt, unpack } from '../web/js/engine/route.js';
+import { heading, spot, surfaceAt, unpack, widthAt } from '../web/js/engine/route.js';
 import * as S from '../web/js/engine/scenery.js';
+import { Lee, airAt } from '../web/js/engine/wind.js';
 import { LIGHT, ROADS } from './roads.mjs';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -40,7 +42,7 @@ const LINES = [-0.95, 0.1, 0.75]; // where they ride, m from their path toward t
 
 // The nine beside me: the company like me, the company at a level of its own,
 // or nine who each ride as they like, some 60 to 85% of FTP with a dig now and then.
-function riders(how, seed, d) {
+function riders(how, seed, d, lee) {
   const rnd = seeded(seed), ftp = 265, kg = 72, me = new Ride({ ftp, kg, d: d + 7.7 });
   let like = { avg: null, secs: 0 }, next = 0, mine = 0;
   if (how === 'own') {
@@ -48,7 +50,8 @@ function riders(how, seed, d) {
     const seen = () => who.map((w, i) => ({ id: i ? 'r' + i : 'me', d: w.ride.d, v: w.ride.v, power: w.ride.power }));
     return { seen, step(t, road) {
       const all = seen();
-      who.forEach((w, i) => w.ride.step(DT, { power: ftp * w.base * (1 + 0.1 * Math.sin(t / 11 + w.a) + (t > w.dig && t < w.dig + 20 ? 0.3 : 0)), ...road(w.ride.d), others: all.filter((_, k) => k !== i) }));
+      lee?.step(DT, all, road);
+      who.forEach((w, i) => w.ride.step(DT, { power: ftp * w.base * (1 + 0.1 * Math.sin(t / 11 + w.a) + (t > w.dig && t < w.dig + 20 ? 0.3 : 0)), ...road(w.ride.d), others: all.filter((_, k) => k !== i), lee: lee?.of(i ? 'r' + i : 'me') }));
     } };
   }
   const co = new Company(Object.keys(RIDERS).slice(0, 9), { ftp, kg, even: false, wkg: how === 'like' ? 0 : 2.6, random: seeded(seed) });
@@ -56,8 +59,9 @@ function riders(how, seed, d) {
   return { seen: () => [{ id: 'me', d: me.d, v: me.v }, ...co.seen()], step(t, road) {
     if (t >= next) { next++; mine = 0.7 * ftp + (rnd() - 0.5) * 12; like = likeYou(like, mine / ftp, me.saved); }
     const others = co.seen();
-    co.step(DT, { effort: companyEffort(like), road, me: { id: 'me', d: me.d, v: me.v, power: mine, wind: me.wind, ftp } });
-    me.step(DT, { power: mine, ...road(me.d), others });
+    lee?.step(DT, [{ id: 'me', d: me.d, v: me.v }, ...others], road);
+    co.step(DT, { effort: companyEffort(like), road, lee, me: { id: 'me', d: me.d, v: me.v, power: mine, wind: me.wind, ftp } });
+    me.step(DT, { power: mine, ...road(me.d), others, lee: lee?.of('me') });
   } };
 }
 
@@ -67,24 +71,25 @@ function world(id, route) {
   const b = gunzipSync(readFileSync(file)), w = S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), s = S.build(w, route, { detail: 1 });
   return { lat0: s.lat0, lon0: s.lon0, lane: s.lane, leeway: s.leeway, cars: s.life.ways.filter(x => x.own !== null) };
 }
-function part(id, { secs, seed }) {
+function part(id, { secs, seed, wind }) {
   const k = LIGHT.findIndex(r => r.id === id), route = unpack(ROADS[k]), w = world(id, route);
   const place = S.placer(route, w?.lat0 ?? route.lat[0], w?.lon0 ?? route.lon[0]), keep = keepsLeft(LIGHT[k].land) ? -1 : 1;
   const path = w || { lane: keep, leeway: S.leewayOf(place, new Float32Array(Math.ceil(route.total / 2.5) + 2).fill(3)) };
   place.keep = keep;
   const rnd = seeded(1000 * seed + 37 * k + 1), odd = Object.fromEntries(Object.keys(ODD).map(o => [o, { n: 0, at: null, worst: 0 }])), T = route.total;
   const add = (o, n, d, how, what = '') => { odd[o].n += n; if (how > odd[o].worst) Object.assign(odd[o], { worst: how, at: Math.round(d), what }); };
-  const road = d => ({ grade: spot(route, d).grade, crr: crrOf(surfaceAt(route, d)) }), end = place.turn(T, 40) !== null;
+  const road = d => ({ grade: spot(route, d).grade, crr: crrOf(surfaceAt(route, d)),
+    ...(wind ? { air: airAt({ bft: wind, from: 0 }, heading(route, d)), width: widthAt(route, d) } : {}) }), end = place.turn(T, 40) !== null;
   rnd();
   const starts = [['like', rnd() * (T - 1500)], ['level', rnd() * (T - 1500)], ['own', rnd() * (T - 1500)], ...(end ? [['own', T - 260]] : [])];
   let mins = 0;
   for (const [how, d0] of starts) {
-    const all = riders(how, seed + k, Math.max(0, d0)), bunch = new Bunch({ keep }), was = new Map(), gone = new Set();
+    const lee = wind ? new Lee() : null, all = riders(how, seed + k, Math.max(0, d0), lee), bunch = new Bunch({ keep }), was = new Map(), gone = new Set();
     for (let t = 0; t < secs; t += DT) {
       all.step(t, road);
       const now = all.seen();
       const cars = driving(w?.cars || [], 1000 * seed + t), x = d => (route.loop ? ((d % T) + T) % T : d);
-      bunch.step(DT, now.map(r => ({ ...r, me: r.id === 'me' })), d => makeWay(S.acrossAt(path, route, d), x(d), cars));
+      bunch.step(DT, now.map(r => ({ ...r, me: r.id === 'me' })), d => makeWay(S.acrossAt(path, route, d), x(d), cars), lee);
       if (t < 5) continue;
       mins += DT / 60;
       const drawn = now.map(r => { const b = bunch.of(r.id, r.d); return { ...r, ...b, off: S.pathAt(path, route, b.d, b.side) }; });
@@ -138,7 +143,7 @@ if (!isMainThread) {
   parentPort.on('message', id => { if (!id) process.exit(0); parentPort.postMessage(part(id, workerData)); });
 } else {
   const arg = (k, v) => { const i = process.argv.indexOf('--' + k); return i < 0 ? v : process.argv[i + 1]; };
-  const ids = arg('routes', LIGHT.map(r => r.id).join(',')).split(','), o = { secs: +arg('secs', 90), seed: +arg('seed', 1) }, rows = [], left = [...ids];
+  const ids = arg('routes', LIGHT.map(r => r.id).join(',')).split(','), o = { secs: +arg('secs', 90), seed: +arg('seed', 1), wind: +arg('wind', 0) }, rows = [], left = [...ids];
   await Promise.all(Array.from({ length: Math.min(ids.length, +arg('jobs', cpus().length)) }, () => new Promise((done, fail) => {
     const w = new Worker(new URL(import.meta.url), { workerData: o });
     const next = () => { const id = left.shift(); if (!id) w.terminate().then(done); else w.postMessage(id); };

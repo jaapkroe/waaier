@@ -8,6 +8,8 @@ ten times a second, in `web/js/engine/physics.js` and `ride.js`.
 
     m·a = η·P/v − m·g·(sin θ + Crr·cos θ) − ½·ρ·CdA·CF·v²
 
+(Without a wind; [with one](#wind) the air comes at another speed than yours.)
+
 | | |
 |---|---|
 | m | you and 9 kg of bike |
@@ -93,7 +95,7 @@ so you wait right behind until one of the four moves on or drops back
 them, and from 5% faster than the fastest of the four not at all: then they make
 room for you. This is a light brake, never a pull, and the numbers are ours. It
 is the same on every phone, whatever the width of the road, so that all phones
-agree.
+agree. (In a wind as many ride side by side as the road is wide.)
 
 **Across the road** each rider has a line of its own, and leaves it only to go
 round someone (`bunch.js`). They move out in time, make room for each other and
@@ -106,11 +108,79 @@ Blocken et al. (2013), Computers & Fluids 71:435-445. Spoelstra et al. (2021),
 TU Delft, found some shelter still beyond 3 m, outdoors. Zdravkovich et al.
 (1996), as cited: a third of the saving is gone 10 cm aside, which we leave out.
 
+## Wind
+
+A ride may have a wind: a force in Beaufort and where it blows from, chosen
+before the start (`wind` in the plan), the same everywhere and for everyone, all
+ride long. Without one everything is as above, to the digit. The code is
+`wind.js`; the forces are in `physics.js`.
+
+**Its force.** The air drags by its own speed past you, h m/s against you and s
+from the side:
+
+    ½·ρ·CdA·CF·(v + h)·√((v + h)² + s²)
+
+That is the wind at your height, 0.64 of the 10 m wind a forecast gives: 6 m/s
+at 5 Beaufort, 8 at 6. A tailwind faster than you ride pushes. CdA stays the
+same whatever side the air comes from, which is a simplification. So 200 W and
+75 kg on the flat:
+
+| the wind | |
+|---|---|
+| none | 34.0 km/h |
+| 4 m/s against | 25.7 km/h |
+| 4 m/s with you | 43.4 km/h |
+| 6 m/s from the side | 32.0 km/h |
+
+**The lee** of a rider runs back along the air's own way: straight behind the
+wheel in a headwind, aside of it in a side wind. A place in it is worth the s(c)
+of above, c along the air's way, more in a line as above, and less aside of its
+middle, down to nothing at 0.55 m (ours).
+
+**The echelon** (Dutch: *waaier*) follows from that. Two that overlap ride 0.55
+m aside of each other at the least, elbow to elbow, so in a side wind the best
+place is beside and a little behind the one ahead, to the lee. Who leads rides
+at the windward edge, and each next one further across, until 0.4 m from the
+other edge:
+
+| the road | in one echelon at the most |
+|---|---|
+| 3.2 m, a cycle path | 5 |
+| 5 m | 8 |
+| 6 m | 10 |
+
+There is no lee left for who comes after: at 35 km/h and 8 m/s from the side
+that is 269 W alone, against some 180 in the lee. Who does not fit is dropped at
+the same watts, or starts a second echelon at the windward edge.
+
+**Nobody steers.** Your place across follows from who rides where along the
+road, those in front first, the same on every phone. You move there at 0.6 m/s
+at the most, never through somebody beside you, and your shelter is that of
+where you are. Who holds a place keeps it until another leads by 0.8 m. The
+picture draws those places (`bunch.js`). How wide the road is comes with the
+route (`width` in `web/roads/<id>.json`, by the class of the road on the map); 5
+m where nothing says.
+
+**The computer's riders** sit where the lee is, go round nobody to where no
+place is left, and come up to a wheel more calmly than in still air.
+
+**Records.** A ride with a wind sets none.
+
+**Sources.** The force of wind on a rider in this form: Martin et al. (1998), J
+Appl Biomech 14:276-291. Echelons in a wind tunnel, on models of 1:32: an
+article in SN Applied Sciences (2021, doi 10.1007/s42452-021-04233-z), by which
+an echelon of four pays from some 30° between the air and the road, and a
+sheltered rider at 50° has less than 30% of the drag of the one in the gutter:
+more shelter than here. Shelter lost aside: Zdravkovich et al. (1996) and Barry
+et al. (2014), Procedia Engineering 72:774-779. Of these four we read abstracts
+and what others cite of them, not the papers.
+
 ## On the trainer
 
 A trainer that follows the road gets three things: the slope (times how steep
 you want it to feel), the Crr of the surface, and the wind drag ρ·CdA·CF. So on
-a wheel the pedals get lighter, and on gravel heavier. The limits of each
+a wheel the pedals get lighter, and on gravel heavier. With a wind the drag is
+the one that gives the same force at your speed. The limits of each
 protocol are in `web/js/ble/`. What the trainer does not get is the band of
 *Together* or the brake above: those move your rider, not your legs.
 
@@ -205,7 +275,7 @@ In `web/js/engine/race.js`.
   last 500 m, unless it is uphill) and the finish. A stretch counts when you
   rode it whole, forward, in one lap.
 - **Records** stay on your device. What the demo trainer pedalled, or what you
-  jumped over, sets none.
+  jumped over, sets none, nor does a ride with a [wind](#wind).
 - **Badges** and the **streak** come from the rides on the device: firsts, a
   win, a record, 100 and 1000 km, weeks in a row.
 

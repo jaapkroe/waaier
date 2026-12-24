@@ -8,7 +8,7 @@
 //
 // others: [{id, d, v, power}] at this moment: where, how fast and its watts
 // (0: not pedalling).
-import { BIKE_KG, BIKE_LEN, CRR, EVEN, HOLD, RHO, cda, saving, speedAt, step } from './physics.js';
+import { BIKE_KG, BIKE_LEN, CRR, EVEN, HOLD, RHO, STILL, cda, saving, speedAt, step } from './physics.js';
 
 const IDLE = 3;           // s: who has not pedalled for this long is out of the band
 
@@ -52,15 +52,15 @@ export function band(riders) {
 export const FULL = { N: 4, GAP: 0.3, S: 0.8, BACK: 0.4, A: 2.5, FASTER: 0.05 };
 
 // How fast me may go for want of room, m/s, among others [{d, v}], when my
-// watts hold `alone` m/s without them: only those ahead of me count, so of a
+// watts hold `alone` m/s without them, where n ride side by side: only those ahead of me count, so of a
 // row too full the last one gives way. Side by side at a wheel ride who
 // overlap it from behind: all of those overlap each other.
-export function mostSpeed(me, others, alone = 0) {
+export function mostSpeed(me, others, alone = 0, n = FULL.N) {
   const ahead = others.filter(o => o.d > me.d);
   let most = Infinity;
   for (const w of ahead) {
     const row = ahead.filter(o => o.d <= w.d && w.d - o.d < BIKE_LEN);
-    if (row.length < FULL.N) continue;
+    if (row.length < n) continue;
     const held = Math.max(w.v / 2, w.v + (Math.max(-FULL.BACK, w.d - BIKE_LEN - me.d) - FULL.GAP) / FULL.S);
     const past = Math.max(0, (alone / Math.max(...row.map(o => o.v)) - 1) / FULL.FASTER);
     if (past < 1) most = Math.min(most, held + (alone - held) * past);
@@ -74,6 +74,7 @@ export class Ride {
   constructor({ ftp, kg, even = false, together = false, d = 0, eta = 1 }) {
     Object.assign(this, { ftp, kg, even, together, d, eta });
     this.v = 0;
+    this.air = STILL;     // the wind where I am
     this.cf = 1;          // the share of the wind that is left
     this.S = 0;           // the share that a wheel ahead takes
     this.power = 0;       // smoothed over a second or so
@@ -92,25 +93,28 @@ export class Ride {
   // My watts in the wind: what I ride and what my shelter saves me (spare); not
   // what those behind me save me in front, as whoever comes past gets that too.
   // And the share of them that it saves (saved).
-  get spare() { return this.S * 0.5 * RHO * cda(this.body) * this.v ** 3; }
+  get spare() { const u = this.v + this.air.head; return this.S * 0.5 * RHO * cda(this.body) * u * Math.hypot(u, this.air.side) * this.v; }
   get wind() { return this.watts(this.power) + this.spare; }
   get saved() { return this.spare / (this.wind || 1); }
 
-  // grade and crr: the slope and the rolling resistance where I am.
-  step(dt, { power, grade, crr = CRR, others = [] }) {
+  // grade, crr and air: the slope, the rolling resistance and the wind where I
+  // am. lee: what the others save me in a wind (wind.js, Lee.of).
+  step(dt, { power, grade, crr = CRR, air = STILL, others = [], lee = null }) {
     this.t += dt;
     this.power += (power - this.power) * Math.min(1, dt / 1.2);
     const kg = this.body;
     const seen = others.filter(o => o.v > 0.3);
-    const { S, cf } = saving(this, seen);
+    const { S, cf } = lee || saving(this, seen);
+    this.air = air;
     this.S = S;
     this.cf = cf;
     this.band = this.together ? this.#band(seen, power) : 0;
-    const v = step(this.v, this.watts(this.power), grade, kg, this.cf, dt, crr, this.band);
-    const most = mostSpeed(this, seen, speedAt(this.watts(this.power), grade, kg, 1, crr));
+    const v = step(this.v, this.watts(this.power), grade, kg, this.cf, dt, crr, this.band, air);
+    const most = mostSpeed(this, seen, speedAt(this.watts(this.power), grade, kg, 1, crr, air), lee?.room);
     this.v = Math.min(v, Math.max(most, this.v - FULL.A * dt));
     this.d += this.v * dt;
-    this.passing = seen.some(o => o.d > this.d && o.d - BIKE_LEN < this.d && this.v > o.v);
+    // Beside a wheel in its lee is no passing.
+    this.passing = !(lee && S > 0) && seen.some(o => o.d > this.d && o.d - BIKE_LEN < this.d && this.v > o.v);
     return this;
   }
 

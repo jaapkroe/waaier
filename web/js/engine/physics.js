@@ -38,8 +38,8 @@ export function shelter(c) {
   return shelter(2) * (ZONE - c) / (ZONE - 2);
 }
 
-const LINE = 0.1;    // a tenth more of it for each rider more in the line ahead ...
-const LINE_N = 3;    // ... up to three
+export const LINE = 0.1; // a tenth more of it for each rider more in the line ahead ...
+export const LINE_N = 3; // ... up to three
 const ROUND_V = 0.5; // m/s: going round a slower rider one overlaps, the shelter is gone at this much faster
 // The one in front: one up to LEAD_C m behind its back wheel takes LEAD off
 // its air drag, a line of two or three more (Blocken 2013, Barry 2015).
@@ -80,25 +80,34 @@ export function saving(me, others) {
   return { S, wheel, c, lead: LEAD[n], cf: 1 - Math.max(S, LEAD[n]) };
 }
 
+// The air over the road, m/s at a rider's height: head, against who rides
+// there (a tailwind is under 0), and side, from the left (from the right:
+// under 0). STILL: none, as every ride without wind.
+export const STILL = { head: 0, side: 0 };
+
 // What holds a rider back, in newton. grade is a fraction (0.05 = 5%); crr
-// that of the road there.
-export function drag(v, grade, kg, cf = 1, crr = CRR) {
+// that of the road there; air the wind there. The air drags by its speed past
+// the rider, along the way he goes; a tailwind faster than he rides pushes.
+export function drag(v, grade, kg, cf = 1, crr = CRR, air = STILL) {
   const m = kg + BIKE_KG;
   const cos = 1 / Math.sqrt(1 + grade * grade);
-  return m * G * (grade * cos + crr * cos) + 0.5 * RHO * cda(kg) * cf * v * v;
+  return m * G * (grade * cos + crr * cos) + 0.5 * RHO * cda(kg) * cf * (v + air.head) * Math.hypot(v + air.head, air.side);
 }
+// How many times that of still air the air's drag is at v: what a trainer
+// that knows no wind is told. Below 1 m/s as at 1.
+export const blown = (v, air) => Math.max(0, ((v + air.head) * Math.hypot(v + air.head, air.side)) / Math.max(1, v) ** 2);
 
 // The power it takes to hold v.
-export const powerAt = (v, grade, kg, cf = 1, crr = CRR) => Math.max(0, drag(v, grade, kg, cf, crr) * v);
+export const powerAt = (v, grade, kg, cf = 1, crr = CRR, air = STILL) => Math.max(0, drag(v, grade, kg, cf, crr, air) * v);
 
 // The speed that a power holds: bisection, as the power grows with v
 // wherever it is above zero.
-export function speedAt(power, grade, kg, cf = 1, crr = CRR) {
+export function speedAt(power, grade, kg, cf = 1, crr = CRR, air = STILL) {
   let lo = 0;
   let hi = MAX_V;
   for (let i = 0; i < 22; i++) {
     const v = (lo + hi) / 2;
-    if (drag(v, grade, kg, cf, crr) * v < power) lo = v;
+    if (drag(v, grade, kg, cf, crr, air) * v < power) lo = v;
     else hi = v;
   }
   return lo;
@@ -107,8 +116,8 @@ export function speedAt(power, grade, kg, cf = 1, crr = CRR) {
 // One step of dt seconds. force: more in newton, the band of a group
 // (ride.js).
 const START = 0.5; // m/s: below it the push is that of this speed: watts on a wheel that stands would be a push without end
-export function step(v, power, grade, kg, cf, dt, crr = CRR, force = 0) {
+export function step(v, power, grade, kg, cf, dt, crr = CRR, force = 0, air = STILL) {
   const push = power / Math.max(START, v);
-  const a = (push - drag(v, grade, kg, cf, crr) + force) / (kg + BIKE_KG);
+  const a = (push - drag(v, grade, kg, cf, crr, air) + force) / (kg + BIKE_KG);
   return Math.min(MAX_V, Math.max(0, v + a * dt));
 }

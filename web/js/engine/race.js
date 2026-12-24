@@ -77,12 +77,12 @@ export function field(all, now, order, front = false) {
 }
 
 // Who sits in whose wheel, by the shelter the physics gives each one where
-// it rides (saving): riders [{id, d, v}] → Map of id → the id of the wheel
+// it rides (saving; in a wind lee, wind.js): riders [{id, d, v}] → Map of id → the id of the wheel
 // that takes more than FELT of its air drag, or null. Who stands still
 // shelters nobody, as on the road (ride.js).
-export function wheels(riders) {
+export function wheels(riders, lee = null) {
   const on = riders.filter(o => o.v > 0.3);
-  return new Map(riders.map(r => { const { S, wheel } = saving(r, on); return [r.id, S > FELT ? wheel.id : null]; }));
+  return new Map(riders.map(r => { const { S, wheel } = lee ? lee.of(r.id) : saving(r, on); return [r.id, S > FELT ? wheel.id : null]; }));
 }
 
 // Leading: someone in my wheel, and I in nobody's. w: wheels().
