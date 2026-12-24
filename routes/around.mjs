@@ -6,6 +6,7 @@ import { CELL, FARS, FLAT, FURTHER, LAND, NEAR, NEARS, OWN, REACH, ROUND, STEP, 
 import { chance } from '../web/js/engine/herds.js';
 import { region } from '../web/js/engine/looks.js';
 import { isTrail, placer, steady, surfaces } from '../web/js/engine/scenery.js';
+import { townAt } from '../web/js/engine/world/signs.js';
 
 // The classes of land by the numbers a world has them (scenery.js), in LAND's letters.
 const LETTERS = 'gambhsrtwwnqopkukkv';
@@ -220,8 +221,8 @@ function townSigns(world, { P }, K) {
     inside += 20;
     if (inside < 60) continue;
     if (outside >= 400 && d > 150) {
-      const [far, t] = towns.map(o => [hyp(o[0] - x, o[1] - y), o[2]]).sort((a, b) => a[0] - b[0])[0];
-      if (far < 3000 && !(last?.[1] === t && d - last[0] < 2500)) { last = [d - 60, t]; out.push(last); }
+      const t = townAt(towns, x, y)?.[2];
+      if (t && !(last?.[1] === t && d - last[0] < 2500)) { last = [d - 60, t]; out.push(last); }
     }
     outside = 0;
   }

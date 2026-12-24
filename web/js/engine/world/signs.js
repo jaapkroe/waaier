@@ -11,6 +11,17 @@ const SIZE = { alpe: [1.5, 0.8, 2.15], stelvio: [0.74, 1.05, 1.5], vrsic: [0.66,
 export const sized = g => ({ ...g, size: SIZE[g.look || g.kind] || [Math.min(2.4, 0.5 + g.name.length * 0.13), 0.75, 1.85] });
 const ZINC = hex('#9aa0a6'), OAK = hex('#6b5138'), STONE = hex('#e6e3d8');
 
+// The place of the map whose name stands on a sign at x, y: the nearest, a hamlet as if twice as far (the built-up land by one is
+// mostly of the town it lies at); or undefined, with none within 3 km. towns: the localities of world.towns.
+export function townAt(towns, x, y) {
+  let best, least = Infinity;
+  for (const t of towns) {
+    const m = Math.hypot(t[0] - x, t[1] - y), as = t[4] === 'hamlet' ? 2 * m : m;
+    if (m < 3000 && as < least) [best, least] = [t, as];
+  }
+  return best;
+}
+
 // The signs on a climb and at a town.
 export function putSigns(W) {
   const { world, route, ours, phase, hill, signsOf, riding, cls, road, place, BUCKET, deck, G, L, onRoad, built, fitAt } = W;
@@ -69,9 +80,8 @@ export function putSigns(W) {
 
   // Where the road comes into a town or village: its name on a sign at the
   // verge on the riders' side. In: the land on both sides built-up and
-  // houses round it for 60 m, after 400 m or more outside. The name: the
-  // nearest place of the map within 3 km (not a quarter of one), not the
-  // one just passed.
+  // houses round it for 60 m, after 400 m or more outside. The name:
+  // townAt's, not the one just passed.
   const towns = (world.towns || []).filter(t => t[3] === 'locality');
   if (towns.length) {
     const builtUp = p => {
@@ -100,8 +110,7 @@ export function putSigns(W) {
       inRun += 20;
       if (out >= 400 && inRun >= 60 && p.d > 150) {
         const at0 = road[before(n - 24)], here = road[Math.max(0, n - 24)];
-        let best = null, bd = 3000;
-        for (const t of towns) { const dd = Math.hypot(t[0] - here.x, t[1] - here.y); if (dd < bd) { bd = dd; best = t; } }
+        const best = townAt(towns, here.x, here.y);
         if (best && !(best[2] === last && p.d - lastD < 2500)) {
           // Its inner edge half a metre from the asphalt.
           const w = riding * (at0.q.w / 2 + 0.5 + sized({ kind: 'town', name: best[2] }).size[0] / 2);

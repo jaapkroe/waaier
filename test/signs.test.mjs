@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { LANDS } from '../web/js/engine/looks.js';
-import { sized } from '../web/js/engine/world/signs.js';
+import { sized, townAt } from '../web/js/engine/world/signs.js';
 import { SURFACES, boardOf } from '../web/js/view/signs3d.js';
 
 globalThis.DOMMatrix ??= class { scale() { return this; } };
@@ -60,4 +60,13 @@ test('the signs wear the pictures of SURFACES, or none', () => {
   const names = SURFACES.map(s => s.name).sort();
   assert.deepEqual([...asked].sort(), names);
   assert.deepEqual([...worn].sort(), names);
+});
+
+test('a sign has the name of the nearest place, of a town sooner than of a hamlet beside it: Groesbeek, not De Kamp', () => {
+  const towns = [[665, 430, 'De Kamp', 'locality', 'hamlet'], [0, -1180, 'Groesbeek', 'locality', 'town'], [0, 4000, 'Berg en Dal', 'locality', 'village']];
+  assert.equal(townAt(towns, 0, 0)[2], 'Groesbeek');
+  assert.equal(townAt(towns, 600, 400)[2], 'De Kamp', 'in the hamlet itself');
+  assert.equal(townAt(towns, 0, 1200)[2], 'De Kamp');
+  assert.equal(townAt(towns, 3000, 1500)[2], 'De Kamp', 'the only one within 3 km');
+  assert.equal(townAt(towns, 9000, 0), undefined);
 });
