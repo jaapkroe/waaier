@@ -864,16 +864,17 @@ test('a bridge the map begins on our road lies as high as that there, and nothin
   for (let y = 246; y < 300; y += 1) for (const x of [-2, 0, 1, 2]) for (const [z] of over(s, x, y)) assert.ok(z < dip(x, y) + 0.15, `${z - dip(x, y)} m over us at ${x}, ${y}`);
 });
 
-test('a bridge of the map that lies on the land but for a hand gets no deck there, and no rails', () => {
-  const drawn = high => {
+test('a bridge of the map that lies on the land but for a hand gets no deck there, and no rails, nor one over a ditch', () => {
+  const drawn = (high, to = 12) => {
     let n = 0;
-    const pen = { band: () => n++, ribbon: () => n++, box: () => n++ }, P = Array.from({ length: 20 }, (_, i) => ({ x: 10, y: i * 2, z: 100 + (i > 8 && i < 12 ? high : 0), s: i * 2 }));
+    const pen = { band: () => n++, ribbon: () => n++, box: () => n++ }, P = Array.from({ length: 20 }, (_, i) => ({ x: 10, y: i * 2, z: 100 + (i > 8 && i < to ? high : 0), s: i * 2 }));
     drawOvers({ overs: new Map(), sides: [{ bridge: 1, pts: [], P, hw: 3.5, runs: [{ i: 0, j: 19 }] }], mine: () => true, near: { inside: () => true }, G: { at: () => 100 },
       byDeck: () => false, penAt: () => pen, cut: pts => [pts], CONCRETE: [1, 1, 1] });
     return n;
   };
   assert.equal(drawn(0.3), 0);
   assert.ok(drawn(1.5) > 5);
+  assert.equal(drawn(0.6, 10), 0);
 });
 
 test('along the fields of the low lands there is a ditch here and there, and none in the hills', () => {

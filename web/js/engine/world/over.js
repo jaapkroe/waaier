@@ -8,6 +8,7 @@ import { hex, spot } from './maths.js';
 const AWAY = 18;  // m from the middle of ours to where such a bridge ends: there the land is its own again (heights.js)
 const ON = 9;     // m that its deck goes on over the bank it ends on
 const WALKED = /footway|steps|path|pedestrian/, STEEP = 4; // on foot it goes up 1 m in so many
+const SHORT = 5;  // m: a bridge that stands clear of the land for less, over a dip or a ditch, has no deck to see
 const BANK = 10;  // m: how wide the top of that bank is, each side of its middle
 
 // A line of the map's as points 2 m apart, with its own among them: [x, y, height, m along, whether it is the map's].
@@ -181,7 +182,7 @@ export const deckAt = ({ run }) => {
 };
 
 // Their decks, with a rail each side, and what carries them (ways.js draws the road on it); and those of the map's other bridges, where
-// they stand clear of the land, half a metre or more somewhere, and are not on our deck.
+// they stand clear of the land, for SHORT m or more and half a metre somewhere, and are not on our deck.
 export function drawOvers(W) {
   const { overs, sides, mine, near, G, byDeck, penAt, cut, CONCRETE } = W, STEEL = hex('#7f8a8c'), over = new Set([...overs.keys()].map(r => r[2]));
   const decks = [...overs.values()].map(({ run, wide }) => ({ run, wide, deep: DECK }));
@@ -190,7 +191,8 @@ export function drawOvers(W) {
     for (let a = i; a <= j; a++) if (free(a)) {
       let b = a, most = clear(a);
       while (free(b + 1)) most = Math.max(most, clear(++b));
-      if (most >= 0.5) decks.push({ run: P.slice(Math.max(i, a - 1), Math.min(j, b + 1) + 1).map(p => [p.x, p.y, p.z, p.s]), wide: 2 * hw, deep: hw < 2 ? DECK / 2 : DECK });
+      const from = Math.max(i, a - 1), to = Math.min(j, b + 1);
+      if (most >= 0.5 && P[to].s - P[from].s >= SHORT) decks.push({ run: P.slice(from, to + 1).map(p => [p.x, p.y, p.z, p.s]), wide: 2 * hw, deep: hw < 2 ? DECK / 2 : DECK });
       a = b;
     }
   }
