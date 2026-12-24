@@ -50,7 +50,9 @@ half. Not in Zen, and not for who asked their device for less motion.
 
 ## The surroundings
 
-The wind grows with your speed and drops when you get on a wheel. Tyres hiss on
+The wind is as loud as the air goes past you: it grows with your speed, more in
+a [headwind](physics.md#wind) and less with one behind you, and drops when you
+get on a wheel. Tyres hiss on
 asphalt, rattle on setts and crackle on gravel. Stop pedalling and the freewheel
 ticks. Rain falls as hard as it looks (`ambience`), and birds sing by the
 season, the hour and the height, but not in the rain (`birds`).

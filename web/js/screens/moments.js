@@ -266,7 +266,7 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
     const r = s.ride, d = r.d || 0;
     duck(call.in, call.level);
     surround(s.watching || s.wait > 0 || r.d == null ? null : {
-      ...ambience({ v: r.speed, cf: r.cf, surface: s.surface, coasting: !pedalling, rain: rainOf(sky()) }),
+      ...ambience({ v: r.speed, blows: r.air, cf: r.cf, surface: s.surface, coasting: !pedalling, rain: rainOf(sky()) }),
       birds: birds(sky(), spot(s.route, d).ele), near: heard(near(d), s.route, d, s.finish) });
   }
   return { el: flag.el, tick, due, get on() { return flag.on; }, close: () => ride(false) };

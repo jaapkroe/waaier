@@ -2,6 +2,7 @@
 // moment gets, when a countdown ticks, how loud the wind, the tyres and the
 // rain are, and what is heard of what stands beside the road. sound.js makes
 // the sound of it. docs/sound.md. No DOM.
+import { STILL } from './physics.js';
 import { place, spot } from './route.js';
 import { rainOf, snowLine } from './sky.js';
 import { at, intervalOf, intervals } from './workout.js';
@@ -145,11 +146,12 @@ const WHEEL = 2.1, PAWLS = 24;    // m a turn, and the clicks of the freewheel i
 const HARD = 11;                  // m/s: some 40 km/h, where the wind is as loud as WIND
 const WIND = 0.22;
 
-// How loud each layer is, 0 to 1, and at what pitch, Hz. v: m/s; cf: the
-// share of the wind that is left in a wheel (ride.js), so that a wheel is
-// heard as calmer air; coasting: rolling without pedalling; rain: 0 to 1.
-export function ambience({ v = 0, cf = 1, surface = '', coasting = false, rain = 0 } = {}) {
-  const air = Math.min(1.25, (v / HARD) * Math.sqrt(cf)), roll = Math.min(1.3, v / HARD);
+// How loud each layer is, 0 to 1, and at what pitch, Hz. v: m/s; blows: the
+// air where I ride (ride.js's air), so that the wind is as loud as the air goes
+// past me, a headwind louder than a tailwind; cf: the share of it that is left
+// in a wheel (ride.js), heard as calmer air; coasting: rolling without pedalling; rain: 0 to 1.
+export function ambience({ v = 0, blows = STILL, cf = 1, surface = '', coasting = false, rain = 0 } = {}) {
+  const past = Math.hypot(v + blows.head, blows.side), air = Math.min(1.25, (past / HARD) * Math.sqrt(cf)), roll = Math.min(1.3, v / HARD);
   const [level, hz, rough] = TYRE[surface] || TYRE[''];
   return { wind: WIND * air ** 2, windHz: 250 + 500 * air, tyre: level * roll, tyreHz: hz, rough, stones: v / STONE,
     hub: coasting && v > 1 ? 0.05 : 0, hubHz: (v / WHEEL) * PAWLS, rain: 0.06 * rain };

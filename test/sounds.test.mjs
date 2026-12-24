@@ -149,6 +149,11 @@ test('the surroundings: none at a standstill, more with speed, calm in a wheel',
   assert.ok(slow.wind < fast.wind && slow.tyre < fast.tyre && slow.windHz < fast.windHz);
   assert.ok(wheel.wind < 0.7 * fast.wind && wheel.windHz < fast.windHz, 'in a wheel');
   assert.equal(wheel.tyre, fast.tyre, 'the tyres go on');
+  // In a wind it is the air past me that sounds: more against me, less behind me, and also while I stand.
+  const [head, tail, side] = [[6, 0], [-6, 0], [0, 6]].map(([head, side]) => ambience({ v: 8, blows: { head, side } }).wind), none = ambience({ v: 8 }).wind;
+  assert.ok(tail < none && none < side && side < head, [tail, none, side, head].join());
+  assert.equal(ambience({ v: 6, blows: { head: -6, side: 0 } }).wind, 0, 'as fast as the wind behind me: still air');
+  assert.ok(ambience({ blows: { head: 0, side: 6 } }).wind > 0);
   assert.ok(ambience({ v: 8, surface: 'paving_stones' }).rough > ambience({ v: 8 }).rough, 'setts rattle');
   assert.ok(ambience({ v: 8, coasting: true }).hub > 0 && !ambience({ v: 8 }).hub, 'the freewheel, coasting');
   for (const x of ['wind', 'tyre', 'hub', 'rain']) assert.ok(ambience({ v: 25, surface: 'gravel', coasting: true, rain: 1 })[x] <= 0.45, x);
