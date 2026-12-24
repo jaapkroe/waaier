@@ -599,6 +599,16 @@ test('a tree has the pictures of its leaves and its bark', () => {
   assert.deepEqual(of('pine', false), ['pine', 'pine-bark']);
 });
 
+// A lap up a stem and back down over it, past its own start, in which it bends a little: halfway it comes nearer to that than where it begins.
+test('a lap that comes by its start once more on its way is drawn where its road is', () => {
+  const k = 111195.08, corners = [[0, 0], [0, 600], [200, 600], [200, 400], [0, 400], [0, -300], [60, -300], [60, -240], [8, -240], [0, 0]];
+  const r = R.build('stem', corners.map(([x, y]) => ({ lat: y / k, lon: x / k, ele: 10 })), { loop: true }), place = S.placer(r, 0, 0);
+  for (let i = 0; i < r.n - 1; i++) {
+    const p = place(i * r.step), off = Math.hypot(p.x - r.lon[i] * k, p.y - r.lat[i] * k);
+    assert.ok(off < 20, `at ${Math.round(i * r.step)} m it is drawn ${off.toFixed(0)} m off`);
+  }
+});
+
 // On every road: who rides on, on whatever side of the middle, is drawn as far
 // on, also where the road turns back on itself: at its end, at the seam of a lap
 // that goes out and back, and halfway one (Posbank, 2.8 km).

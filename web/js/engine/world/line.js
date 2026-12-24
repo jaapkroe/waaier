@@ -174,7 +174,11 @@ export function line(route, lat0, lon0) {
   const S = new Float64Array(n);
   {
     let j0 = 0;
-    if (ring) { let best = Infinity; for (let j = 0; j < N - 1; j++) { const dd = Math.hypot(CX[j] - X[0], CY[j] - Y[0]); if (dd < best) { best = dd; j0 = j; } } }
+    // A lap may come by its start once more on its way: it begins near an end of its line.
+    if (ring) for (let j = 0, best = Infinity; j < N - 1; j++) {
+      const dd = Math.min(j, N - 1 - j) * h < T[0] + 40 ? Math.hypot(CX[j] - X[0], CY[j] - Y[0]) : Infinity;
+      if (dd < best) { best = dd; j0 = j; }
+    }
     S[0] = ring ? j0 * h : 0;
     const look = Math.ceil(30 / h);
     for (let i = 1; i < n; i++) {
