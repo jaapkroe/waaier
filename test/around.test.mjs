@@ -100,15 +100,15 @@ test('the road lies under its own middle from end to end, and is one where it me
   }
 });
 
-// stretches.js, as in 3D: no line down the middle in Mallorca, none at all high on the Vršič, orange in the bends of Mount Azami and white between them.
+// stretches.js, as in 3D: no line down the middle in Mallorca, none at all high on the Vršič, orange up the Mikuni Pass and white near its top.
 test('each route has its own lines, red lanes and rails', () => {
   const what = (id, spot) => {
     const land = landOf(ROADS.find(p => p.id === id)), d = metreAt(land.route, spot);
     return new Set([-4, 0, 4].flatMap(e => { const { x, y } = land.place(d + e); return land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats.filter(f => f[4] !== undefined).map(([k]) => k); }));
   };
   const LINES = ['line mid', 'line edge', 'white', 'path'];
-  for (const [id, spot, all] of [['calobra', [39.83014, 2.80476], ['line edge']], ['vrsic', [46.43975, 13.75928], []], ['azami', [35.36258, 138.82212], ['line mid', 'line edge']],
-    ['azami', [35.36202, 138.85332], ['line edge', 'white']], ['amstel', [50.86128, 5.82541], ['white', 'path']]]) {
+  for (const [id, spot, all] of [['calobra', [39.83014, 2.80476], ['line edge']], ['vrsic', [46.43975, 13.75928], []], ['fuji', [35.38269, 138.94277], ['line mid', 'line edge']],
+    ['fuji', [35.40263, 138.92235], ['line edge', 'white']], ['amstel', [50.86128, 5.82541], ['white', 'path']]]) {
     const on = what(id, spot);
     assert.deepEqual(LINES.filter(k => on.has(k)), all, `${id} at ${spot}`);
   }
@@ -131,7 +131,7 @@ test('a road beside ours over the water lies on a deck, as ours does', () => {
 test('a river is no sea on the skyline, and water behind a hill is not seen', () => {
   const each = (id, f) => { const land = landOf(ROADS.find(p => p.id === id)); for (let d = 0; d < land.total; d += 125) { const s = land.skyline(d, land.place(d).z + 2.4); s.sea.forEach((v, q) => v !== null && f(v, s, q, d)); } };
   for (const id of ['fleche', 'groesbeek', 'veluwezoom', 'boxmeer']) each(id, (v, { near }, q, d) => assert.ok(v < near[q] + 0.012, `${id} at ${d} m, ${q * 5}°: water at ${v.toFixed(3)}, land at ${near[q].toFixed(3)}`));
-  for (const id of ['oosterschelde', 'lavaux', 'hawkhill', 'chapman']) { let far = 0; each(id, v => { if (Math.abs(v) < 0.03) far++; }); assert.ok(far > 50, `${id}: ${far}`); }
+  for (const id of ['oosterschelde', 'lavaux', 'hawkhill', 'capetown']) { let far = 0; each(id, v => { if (Math.abs(v) < 0.03) far++; }); assert.ok(far > 50, `${id}: ${far}`); }
 });
 
 // The animals stand on their land: none on a road, in a house or, unless it
@@ -364,7 +364,7 @@ test('cobbles are rows of setts, and gravel has tracks', () => {
 // A pavement runs along a street with houses, not where the map says town and nobody lives.
 test('a street has a pavement, a road through the land a dark verge', () => {
   const what = (id, spot) => { const land = open(unpack(ROADS.find(p => p.id === id))), { x, y } = land.place(metreAt(land.route, spot)); return new Set(land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats.map(([k]) => k)); };
-  for (const [id, spot, street] of [['ronde', [50.8448, 3.6075], true], ['kigali', [-1.96706, 30.04945], true], ['huez', [45.09144, 6.06369], true], ['huez', [45.07089, 6.04431], false],
+  for (const [id, spot, street] of [['ronde', [50.8448, 3.6075], true], ['kigali2025', [-1.96706, 30.04945], true], ['huez', [45.09144, 6.06369], true], ['huez', [45.07089, 6.04431], false],
     ['strade', [43.2631, 11.54786], false], ['willunga', [-35.28834, 138.57539], false]]) {
     const all = what(id, spot);
     assert.deepEqual([all.has('pavement'), all.has('verge')], [street, !street], `${id} at ${spot}`);

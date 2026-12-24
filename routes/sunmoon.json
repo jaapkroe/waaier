@@ -1,0 +1,25 @@
+{
+  "name": "Sun Moon Lake",
+  "land": "TW",
+  "kind": "hills",
+  "hint": [
+    "Rond het bergmeer van Taiwan",
+    "Round Taiwan’s mountain lake"
+  ],
+  "note": "Nantou: round Sun Moon Lake, clockwise from Shuishe by the Wenwu Temple, Ita Thao and the Toushe basin.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 300,
+  "way": {
+    "bbox": [120.876, 23.812, 120.964, 23.892],
+    "zoom": 13,
+    "costs": { "primary": 1, "secondary": 1, "tertiary": 1, "trunk": 1, "cycleway": 1.3, "unclassified": 1.3, "residential": 1.8, "service": 3 },
+    "tunnels": 200,
+    "via": [
+      [23.86933, 120.91636], [23.87211, 120.92056], [23.8684, 120.93166], [23.85841, 120.94408], [23.85138, 120.93605],
+      [23.84635, 120.93171], [23.85097, 120.92233], [23.85158, 120.91291], [23.83337, 120.91744], [23.83226, 120.9051],
+      [23.83368, 120.89624], [23.8446, 120.90151], [23.85524, 120.90195], [23.86933, 120.91636]
+    ]
+  },
+  "world": { "margin": 1300, "zoom": 12, "far": true, "style": "subtropic", "fog": 8000 }
+}

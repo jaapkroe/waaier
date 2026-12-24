@@ -86,7 +86,7 @@ export const BASE = {
     church: { wall: 'brick', roof: '#4f5560', spire: 0.65, copper: 0.3 },
   // city: a big city, its ground between the houses of stone and not gardens.
   city: false,
-  // bare: what its bare land is of, where the map has nothing growing: rock, or sand.
+  // bare: what its bare land is of, where the map has nothing growing: rock, sand, or what grew there and was cut.
   bare: 'rock',
   // ground: the colours of a class of land where they differ from
   // scenery.js's ([two colours mixed by noise, how much]); leaf: of a kind
@@ -496,6 +496,62 @@ export const REGIONS = {
     raptor: 'eagle',
     herds: { ...HERDS, open: { sheep: 0.4, highland: 0.14 }, farm: { sheep: 0.3 }, heath: { sheep: 0.22, deer: 0.12, highland: 0.08 }, wet: { sheep: 0.15, deer: 0.05 },
       scrub: { sheep: 0.2, deer: 0.1 }, rock: { sheep: 0.1 }, sand: { gull: 0.4 }, water: { gull: 0.3 } } },
+  // Hell's Gate in the Rift Valley, by its photos: dry olive and straw grass
+  // on grey-brown earth, bushes and low trees with dull leaves along the road,
+  // walls of orange basalt beyond them; dusty grey gravel. No houses seen near.
+  savanna: { garden: [['hedge', 1.3], null, null], yards: false,
+    cut: { wall: 0, rock: 0.35 }, stone: '#a79a86', soil: '#9c8367', dry: true, hill: true,
+    road: '#8d8b84', gravel: '#b7ab9a', verge: '#8f8262',
+    row: [5, 7.5], trim: ['#6b5a4a', '#8f8a80'], under: '#6b5a4a', gutter: null, thick: 0.1, barge: 0.5, parapet: 0.35, plinth: ['#7a6a5a'], foot: 0.4,
+    window: [1.1, 1.1], panes: ['bars', 'pair'], deep: 0.09, porch: 0.4, porchOf: 'roof', dormers: 0, chimneys: 0, skylights: 0, shops: 0.3, stalls: true,
+    walls: ['#efe6cf', '#e0d2b4', '#c9b08a', '#d9cdb8'], roofs: ['#7d7f81', '#6f7173', '#6f8573', '#80463e'], roofing: 'iron',
+    floors: [1], shapes: ['gabled', 'hipped', 'skillion'], pitch: 18, eaves: 0.6, frame: '#ece8de', doors: ['#6b4a32', '#3f6a5a', '#4f6f86'], wall: '#8a7f72',
+    church: { wall: '#ece6d8', roof: '#7d7f81', roofOf: 'iron', spire: 0, copper: 0 },
+    ground: { grass: ['#8b8156', '#a3956c', 1], meadow: ['#8b8156', '#a3956c', 1], scrub: ['#6d6c48', '#87805a', 1], forest: ['#565b38', '#6b6a48', 1],
+      heath: ['#87805a', '#9c8f69', 1], sand: ['#a58d70', '#b9a688', 1], rock: ['#9a6b4c', '#b58a62', 1] },
+    leaf: { broad: ['#5f673f', '#6b7147', '#545d3a'], bush: ['#5d6440', '#6a6f49', '#737550'], olive: ['#6d7450', '#767c58', '#646b49'] },
+    trees: { orchard: { fruit: 1 }, forest: { olive: 0.45, holm: 0.2, bush: 0.35 }, scrub: { bush: 0.7, olive: 0.3 }, heath: { bush: 0.8, olive: 0.2 },
+      open: { olive: 0.35, bush: 0.65 }, rest: { olive: 0.4, broad: 0.3, bush: 0.3 }, map: { broad: 0.5, olive: 0.5 } },
+    raptor: 'vulture', waders: { stork: 0.04 },
+    herds: { open: { zebra: 0.3, deer: 0.24 }, farm: { goat: 0.15, cow: 0.1 }, scrub: { zebra: 0.22, deer: 0.24 }, heath: { zebra: 0.22, deer: 0.24 },
+      forest: { deer: 0.1, monkey: 0.06 }, rock: { goat: 0.05 }, water: { duck: 0.35 } } },
+  // Jebel Hafeet, by its photos: gravel plains and bare limestone, sand to
+  // brown; clipped trees and palms where they are watered; a wall of pale
+  // concrete on both sides of the climb. Al Ain: low blocks with flat roofs behind walls.
+  desert: { garden: [['wall', 1.9], ['wall', 1.6]], yards: false,
+    cut: { wall: 0, rock: 1 }, stone: '#d3cdbf', soil: '#b89d78', dry: true, hill: true, bare: 'rock',
+    road: '#77736d', gravel: '#c7b18c', verge: '#b9a27d',
+    row: null, trim: ['#e2dac8', '#cfc4ad'], gutter: null, parapet: 0.9, plinth: ['#b5a68c', '#c9bda6'], foot: 0.4, window: [1, 1.5], panes: ['pane', 'pair'], deep: 0.2,
+    porch: 0.2, dormers: 0, chimneys: 0, skylights: 0, shops: 0.15,
+    walls: ['#e6d9bf', '#dccbab', '#efe8d8', '#cfb996'], roofs: ['#b9ab93', '#a89a83'], floors: [2, 1, 2, 3], shapes: ['flat'], frame: '#8a7a64',
+    doors: ['#6b4a32', '#8a8f92', '#3f5a6a'], wall: '#d8c9ab', church: null,
+    ground: { grass: ['#8c8a56', '#b39d73', 1], meadow: ['#b09a70', '#c0a982', 1], scrub: ['#b19a72', '#c3ad86', 1], heath: ['#b19a72', '#c3ad86', 1],
+      forest: ['#8a8456', '#a5946a', 1], farm: ['#7f8450', '#a8986a', 1], sand: ['#bba27a', '#cdb68e', 1], rock: ['#a98f6c', '#c2aa85', 1], town: ['#b7a27c', '#c7b38d', 1],
+      wet: ['#8a8a58', '#a89a70', 1] },
+    leaf: { broad: ['#52633a', '#5d6d42', '#485935'], bush: ['#6b7048', '#777a53', '#5f6641'], palm: ['#66743f', '#707d48', '#5c6a3a'] },
+    trees: { orchard: { palm: 1 }, forest: { palm: 0.5, broad: 0.3, bush: 0.2 }, scrub: { bush: 1 }, heath: { bush: 1 }, open: { bush: 1 },
+      rest: { palm: 0.5, broad: 0.5 }, map: { palm: 0.6, broad: 0.4 } },
+    raptor: 'vulture',
+    herds: { open: { goat: 0.2 }, farm: { goat: 0.12 }, scrub: { goat: 0.12, deer: 0.06 }, sand: { goat: 0.05 }, rock: { goat: 0.07 }, water: { duck: 0.2 } } },
+  // Sun Moon Lake, by its photos: a wall of broad trees, bamboo and ferns, betel
+  // palms in ranks for an orchard, retaining walls green with moss; blocks of
+  // three and four floors, tiled or grey, shops below, sheds of iron on the roof.
+  subtropic: { garden: [['wall', 1.2], ['rails', 1.4], null], yards: false,
+    cut: { wall: 0.55, rock: 0.05 }, stone: '#6f744f', soil: '#8a6f50', hill: true,
+    road: '#6f6e6b', gravel: '#b3a48a', verge: '#5f6a39', cobble: '#87807a',
+    row: [4.5, 6], trim: ['#b9b5ac', '#8d8a84'], gutter: null, parapet: 0.9, plinth: ['#7a7772', '#8f8a80'], foot: 0.3, window: [1.6, 1.3], panes: ['pair', 'pane'],
+      round: ['plain'],
+    deep: 0.1, porch: 0.5, balconies: 0.35, railing: 'rails', dormers: 0, chimneys: 0, skylights: 0, shops: 0.5, stalls: true,
+    shopWalls: ['#b8483a', '#3f7f6a', '#d9b04a', '#e4e0d6', '#4f7f9a', '#8f8a80'],
+    walls: ['#cfcac0', '#c3bcae', '#d9cfbc', '#b3aea4', '#c7ab93'], roofs: ['#8f9290', '#6f8f84', '#9a5a48', '#7d7f81'], roofing: 'iron',
+    floors: [3, 3, 4, 2], shapes: ['flat', 'flat', 'flat', 'gabled'], pitch: 16, eaves: 0.4, frame: '#a4a9ad', doors: ['#8a8f92', '#6b4a32', '#3f5a6a'], wall: '#a8a69c',
+      church: null,
+    ground: { ...TROPIC, forest: ['#33462a', '#425230', 1], sand: ['#a38a68', '#b39c7a', 1], farm: ['#6f8040', '#87904e', 1] },
+    leaf: { ...TROPIC_LEAF, broad: ['#4a6034', '#546c38', '#415630', '#64793f'] },
+    trees: { orchard: { palm: 1 }, forest: { broad: 0.62, beech: 0.12, bush: 0.16, palm: 0.1 }, scrub: { bush: 0.8, broad: 0.2 }, open: { broad: 0.5, palm: 0.5 },
+      rest: { broad: 0.8, palm: 0.2 }, map: { broad: 0.85, palm: 0.15 } },
+    raptor: 'eagle', waders: { heron: 0.08 },
+    herds: { open: { goat: 0.15 }, scrub: { goat: 0.08 }, forest: { monkey: 0.06 }, water: { duck: 0.35 } } },
 };
 for (const k in REGIONS) REGIONS[k] = { ...BASE, ...REGIONS[k] };
 // Where a country builds otherwise than the rest of its region: 'style LAND'.
@@ -523,6 +579,41 @@ export const OWN = {
   // Lavaux: three floors wall to wall, cream to yellow, wide eaves over a wooden gallery, green shutters.
   'vosges CH': { walls: ['#e2d8c0', '#d9c898', '#e6dfcc', '#cfc1a2', '#dccfb0'], floors: [3, 3, 2], eaves: 0.8, row: [6, 9], shutters: ['#4f6f52', '#5f7f6a', '#8a8f86'],
     balconies: 0.4 },
+  // Asmara and its escarpment, from what is known of it, no photo: terraces of dry
+  // brown earth, gum trees and juniper; the city's plain blocks of two to four floors
+  // under flat roofs, cream, ochre and faded pastels.
+  'savanna ER': { cut: { wall: 0.45, rock: 0.45 }, stone: '#9c8f7a', soil: '#8f7355', row: [9, 14], floors: [2, 2, 1, 3], shapes: ['flat', 'flat', 'flat', 'gabled'], parapet: 0.7,
+    walls: ['#e3cfa3', '#d9b884', '#efe4cc', '#cf9f7a', '#c7c9b4', '#d8a68c'], roofs: ['#a59a88', '#8a5a48'], shutters: ['#5f7f5a', '#6d8a99', '#7a5a3c'], shuts: 0.6,
+      balconies: 0.35,
+    railing: 'rails', garden: [['wall', 1.5], ['wall', 1.2], null], shops: 0.45, stalls: false,
+    ground: { grass: ['#857a55', '#9d8d68', 1], meadow: ['#857a55', '#9d8d68', 1], scrub: ['#776f4d', '#918262', 1], forest: ['#5f623f', '#77704f', 1],
+      heath: ['#857a55', '#9d8d68', 1],
+      farm: ['#94815d', '#a8926d', 1], sand: ['#a08a68', '#b39d7a', 1], rock: ['#857762', '#9a8a72', 1], town: ['#9c8d70', '#ad9d7f', 1] },
+    trees: { orchard: { olive: 1 }, forest: { cypress: 0.35, gum: 0.35, bush: 0.3 }, scrub: { bush: 0.85, cypress: 0.15 }, open: { gum: 0.5, bush: 0.5 },
+      rest: { gum: 0.5, palm: 0.25, broad: 0.25 }, map: { palm: 0.5, gum: 0.5 } },
+    herds: { open: { goat: 0.3, donkey: 0.1, cow: 0.08 }, farm: { goat: 0.12, donkey: 0.1 }, scrub: { goat: 0.25 }, forest: { monkey: 0.06 }, rock: { goat: 0.12 } } },
+  // The Padang and Marina Bay: pale stone and glass, how high the map says; rain
+  // trees and palms over clipped grass (photos of the lap).
+  'subtropic SG': { hill: false, road: '#8b8a86', verge: '#66743f', garden: [['hedge', 0.8], null, null], yards: true, floors: [4, 3, 4], shapes: ['flat'], row: null,
+    walls: ['#dcd8ce', '#c9c6be', '#b7bcbf', '#e6e1d4', '#a9b2b8'], window: [1.8, 1.7], balconies: 0, stalls: false, shops: 0.2, cornice: true, stone: '#b9b5a8', soil: '#8a6f50',
+    trees: { forest: { oak: 0.6, broad: 0.25, palm: 0.15 }, rest: { oak: 0.55, palm: 0.25, broad: 0.2 }, map: { oak: 0.55, palm: 0.45 }, scrub: { bush: 1 } },
+    herds: { open: { monkey: 0.02 }, water: { duck: 0.1 } } },
+  // Yangshuo, from what is known of it, no photo: grey limestone towers grown over
+  // with scrub, rice in the fields between them, bamboo by the river; bare
+  // concrete and white houses of three and four floors.
+  'subtropic CN': { bare: 'farm', stone: '#9a998d', cut: { wall: 0.2, rock: 0.5 }, walls: ['#d9d5cb', '#c3bfb6', '#e4e0d6', '#b5aea3', '#cbb9a0'], roofs: ['#6f716f', '#5f6366', '#8a8a86'],
+    roofing: 'roof_tiles', shapes: ['flat', 'flat', 'gabled'], pitch: 24,
+    ground: { ...TROPIC, forest: ['#41552f', '#54633a', 1], farm: ['#748a3f', '#90994f', 1], rock: ['#83837a', '#9b9a8f', 1], scrub: ['#58693a', '#6f7a47', 1] },
+    herds: { open: { brown: 0.15 }, farm: { brown: 0.06 }, water: { duck: 0.45 } } },
+  // Chamarel and Le Morne, by a few photos: houses of concrete, one and two floors
+  // under flat roofs; walls of dark basalt; filaos and palms by the lagoon, sugar cane.
+  'rio MU': { floors: [1, 2, 2], shapes: ['flat', 'flat', 'flat', 'hipped'], stone: '#6d6a62', soil: '#8a5c42', garden: [['wall', 1.2], ['hedge', 1.4], ['wall', 1.5]], shops: 0.2,
+    cut: { wall: 0.2, rock: 0.4 }, road: '#7d7a74',
+    ground: { ...TROPIC, farm: ['#76893f', '#8d9a4b', 1], sand: ['#c6b58f', '#d6c8a6', 1] },
+    trees: { orchard: { fruit: 1 }, forest: { broad: 0.62, bush: 0.2, palm: 0.1, pine: 0.08 }, open: { broad: 0.5, palm: 0.3, pine: 0.2 }, rest: { broad: 0.6, palm: 0.3,
+      pine: 0.1 },
+      map: { broad: 0.6, palm: 0.4 } },
+    herds: { open: { deer: 0.15, goat: 0.1 }, forest: { monkey: 0.08 }, scrub: { deer: 0.1 }, water: { duck: 0.2 } } },
 };
 for (const k in OWN) OWN[k] = { ...REGIONS[k.split(' ')[0]], ...OWN[k] };
 
@@ -583,9 +674,24 @@ export const LANDS = {
   // A yellow line along the edges (Chapman #7 #4 #6 #2 #0), stone walls on
   // the sea side (#8 #0 #4).
   ZA: { edge: YELLOW, rail: 'wall', post: '#b03a30', left: true },
-  // An orange line, white tube railings (Azami #3 #8 #0 #6, #7 #5 #9),
-  // orange and white posts (#9 #1), poles with wires (#6 #5).
-  JP: { mid: { c: '#c88148' }, rail: '#e4e6e2', tubes: true, posts: ['#f2f2ee', '#e8892e', 1], wires: '#8f8a80', post: '#b03a30', left: true },
+  // An orange line, white rails and poles with wires (Mikuni #3 #4 #5 #7 #15);
+  // orange and white posts (Azami).
+  JP: { mid: { c: '#c88148' }, rail: '#dfe1dd', posts: ['#f2f2ee', '#e8892e', 1], wires: '#8f8a80', post: '#b03a30', left: true },
+  // A yellow double line, white along the edges, poles of wood (Hell's Gate).
+  KE: { mid: { c: YELLOW, double: true }, wires: WOOD, masts: false, left: true },
+  // As we know it, no photo: walls of stone along the old Italian road.
+  ER: { rail: 'wall', wires: WOOD, masts: false },
+  // Broken white down the middle, a steel rail, poles of concrete (Chamarel).
+  MU: { wires: CONCRETE, masts: false, post: '#b03a30', left: true },
+  // A yellow double line, a rail of tubes (Sun Moon Lake).
+  TW: { mid: { c: YELLOW, double: true }, rail: '#87938c', tubes: true, wires: CONCRETE, post: '#3f7f5a' },
+  // Up Jebel Hafeet a white double line, yellow along the edges, a wall of
+  // concrete where the land falls away.
+  AE: { mid: { c: WHITE, double: true }, edge: YELLOW, rail: 'wall', masts: false },
+  // Yellow along the edges, kerbs painted black and white (Marina Bay).
+  SG: { edge: YELLOW, kerb: ['#2a2a2a', '#f0f0ea'], masts: false, left: true },
+  // As we know it, no photo.
+  CN: { mid: { c: YELLOW, dash: [4, 10] }, kerb: ['#c9c6be'], masts: false, post: '#3f7f5a' },
   // White dashes down the middle, black and white posts, red letter boxes.
   GB: { mid: { c: WHITE, dash: [4, 6] }, posts: ['#f2f2ee', '#1e1e1e', 1], masts: false, post: '#b3202a', left: true },
   // White dashes down the middle (Willunga #1 #2 #3 #5 #8 #9; a double line
@@ -610,7 +716,7 @@ for (const k in LANDS) LANDS[k] = { ...LAND, ...LANDS[k] };
 export const MOUNTAIN = 1200;
 const STYLES = { NL: 'nl', BE: 'flemish', LU: 'meuse', FR: ['vosges', 'alps'], CH: ['vosges', 'tyrol'], DE: ['mosel', 'tyrol'], AT: 'tyrol',
   SI: 'tyrol', IT: ['med', 'tyrol'], ES: 'med', CO: 'andes', BR: 'rio', ZA: 'cape', RW: 'rwanda', JP: 'japan', AU: 'dry', NZ: 'otago',
-  US: 'california', CA: 'america' };
+  US: 'california', CA: 'america', KE: 'savanna', ER: 'savanna', AE: 'desert', TW: 'subtropic', SG: 'subtropic', CN: 'subtropic', MU: 'rio' };
 export function styleOf(land, top) {
   const s = [STYLES[land] ?? 'nl'].flat();
   return s[top >= MOUNTAIN && s.length > 1 ? 1 : 0];
@@ -639,9 +745,11 @@ const WORDS = {
     'SURF'],
   rw: ['RESTAURANT', 'BAR', 'COFFEE SHOP', 'AMATA', 'ALIMENTATION', 'BOUTIQUE', 'SALON', 'PHARMACY', 'MOBILE MONEY', 'HARDWARE', 'IMBUTO', 'QUINCAILLERIE', 'BUTCHERY',
     'TAILOR', 'AIRTIME', 'BAKERY'],
+  zh: ['小吃', '茶', '早餐', '包子', '米粉', '水果', '五金', '超市', '便利店', '文具', '花店', '衣服', '旅社', '布', '酒', '米'],
   ja: ['そば', 'うどん', '喫茶', '食堂', '酒', '理容', 'パン', '薬', '花', '旅館', 'ラーメン', '商店', '茶', '自転車', '寿司', '米'],
 };
-const SPOKEN = { NL: 'nl', BE: 'nl', FR: 'fr', CH: 'fr', DE: 'de', AT: 'de', IT: 'it', SI: 'sl', ES: 'es', CO: 'es', BR: 'pt', RW: 'rw', JP: 'ja', CA: 'fr' };
+const SPOKEN = { NL: 'nl', BE: 'nl', FR: 'fr', CH: 'fr', DE: 'de', AT: 'de', IT: 'it', SI: 'sl', ES: 'es', CO: 'es', BR: 'pt', RW: 'rw', JP: 'ja', CA: 'fr', MU: 'fr',
+  TW: 'zh', CN: 'zh' };
 export const wordsOf = (style, land) => WORDS[(style === 'meuse' && 'fr') || (style === 'tyrol' && land === 'CH' && 'de') || SPOKEN[land] || 'en'];
 
 // The region of a style, the rules of a country: the Netherlands' where

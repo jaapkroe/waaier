@@ -1,0 +1,23 @@
+{
+  "name": "Hell’s Gate",
+  "land": "KE",
+  "kind": "gravel",
+  "hint": [
+    "Gravel in het wildpark van de Rift Valley",
+    "Gravel in the Rift Valley’s wildlife park"
+  ],
+  "note": "Naivasha: Hell's Gate National Park: from Fischer's Tower down Gorge Road between the cliffs, up by the Olkaria wells and over the Buffalo Circuit back.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 250,
+  "way": {
+    "bbox": [36.302, -0.917, 36.397, -0.839],
+    "zoom": 13,
+    "costs": { "track": 1, "unclassified": 1, "tertiary": 1, "secondary": 1, "primary": 1, "residential": 1.2, "service": 1.2, "cycleway": 1, "path": 1.5 },
+    "via": [
+      [-0.85901, 36.36238], [-0.87163, 36.35231], [-0.87642, 36.33813], [-0.8885, 36.32204], [-0.89742, 36.34528],
+      [-0.88971, 36.37735], [-0.87235, 36.36439], [-0.86503, 36.37078], [-0.85901, 36.36238]
+    ]
+  },
+  "world": { "margin": 1500, "zoom": 13, "far": true, "style": "savanna", "fog": 9000 }
+}

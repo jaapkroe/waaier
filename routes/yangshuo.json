@@ -1,0 +1,25 @@
+{
+  "name": "Yangshuo",
+  "land": "CN",
+  "kind": "flat",
+  "hint": [
+    "Vlak tussen karsttorens en rijstvelden",
+    "Flat among karst towers and rice fields"
+  ],
+  "note": "Guangxi: from the edge of Yangshuo by the Ten Mile Gallery to Gaotian and back up the valley of the Yulong River.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 300,
+  "way": {
+    "bbox": [110.444, 24.698, 110.528, 24.787],
+    "zoom": 13,
+    "costs": { "primary": 1, "secondary": 1, "tertiary": 1, "trunk": 1, "cycleway": 1, "unclassified": 1.3, "residential": 1.8, "service": 2.5 },
+    "median": 400,
+    "via": [
+      [24.76254, 110.49726], [24.75288, 110.50755], [24.74541, 110.5069], [24.7377, 110.50511], [24.7316, 110.50604],
+      [24.71812, 110.48162], [24.72197, 110.46389], [24.7246, 110.47269], [24.73807, 110.48689], [24.7455, 110.48859],
+      [24.75402, 110.48687], [24.76677, 110.48959], [24.76254, 110.49726]
+    ]
+  },
+  "world": { "margin": 1800, "zoom": 13, "far": true, "style": "subtropic", "fog": 8000 }
+}

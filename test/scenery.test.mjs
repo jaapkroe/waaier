@@ -401,8 +401,9 @@ function noHoles(s, { route }, id) {
 // `node test/odd.mjs` gives it, and 1 for chance; not named: none. Who solves some lowers its number.
 const MOST = {
   amsterdam: 102.1, groesbeek: 30.5, heuvelland: 29.9, paris: 22.9, fleche: 22.9, liege: 21.1, london: 20.6, oosterschelde: 17.7, bollenstreek: 15.1, drenthe: 14.7, huez: 12.0,
-  amstel: 8.1, chapman: 5.9, calobra: 5.7, depanne: 5.3, stelvio: 4.8, ronde: 4.6, furka: 3.7, lavaux: 3.4, mosel: 3.4, bealach: 3.4, veluwezoom: 3.3, kigali: 2.9, bled: 1.9,
+  amstel: 8.1, calobra: 5.7, depanne: 5.3, stelvio: 4.8, ronde: 4.6, furka: 3.7, lavaux: 3.4, mosel: 3.4, bealach: 3.4, veluwezoom: 3.3, bled: 1.9,
   patios: 1.7, schauinsland: 1.5, hawkhill: 1.4, ballon: 1.2, roubaix: 1.2, vrsic: 1.1,
+  sunmoon: 29.1, hafeet: 19.3, mauritius: 13.2, kigali2025: 12.3, asmara: 7.3, capetown: 4.6, fuji: 2.8, yangshuo: 2, singapore: 1.7,
 };
 function noMoreOdd(W, id) {
   const found = odd(W, undefined, NEAR), much = heavy(found), most = MOST[id] || 0;
@@ -552,11 +553,11 @@ test('three levels of detail: low draws little that is small, high more than nor
   assert.ok(Object.values(normal.trees).filter(a => a.length).length >= 4, Object.keys(normal.trees).join());
 });
 
-// A world keeps all its box has; of a dense town (Kigali's 43,000 houses)
+// A world keeps all its box has; of a dense town (Kigali)
 // each detail builds the houses nearest the route, as many as LEVELS says:
 // kept, or left where there was no room.
-test('each detail builds as many houses as it says, of a world that has more', need('kigali'), () => {
-  const w = load('kigali');
+test('each detail builds as many houses as it says, of a world that has more', need('kigali2025'), () => {
+  const w = load('kigali2025');
   assert.ok(w.world.houses.length > S.LEVELS[1].houses);
   for (const detail of [0, 1]) {
     const { kept, left } = S.build(w.world, w.route, { detail }).stats.houses;
@@ -639,7 +640,7 @@ test('where a road turns back on itself one rides round, from one side of it to 
 // on the Stelvio at 0.07 of their speed, on the Mosel at 0.02. And far from the
 // middle of a tight bend one would stand still too, or fly round it.
 test('round a tight bend riders go on at near the speed they ride, on its inside and on its outside', () => {
-  for (const id of ['stelvio', 'mosel', 'angliru', 'japancup', 'kigali']) {
+  for (const id of ['stelvio', 'mosel', 'angliru', 'fuji', 'kigali2025']) {
     const p = ROADS.find(p => p.id === id), r = R.unpack(p), place = S.placer(r, r.lat[0], r.lon[0]), keep = place.keep = keepsLeft(p.land) ? -1 : 1;
     const path = { lane: 1.1 * keep, leeway: S.leewayOf(place, new Float32Array(Math.ceil(r.total / 2.5) + 2).fill(3)) };
     for (const side of [-0.95, 0.75]) {
@@ -1199,7 +1200,7 @@ test('every route has a world', IDS.length ? {} : { skip: 'no worlds: make world
   assert.deepEqual(IDS, ROUTES.map(r => r.id));
 });
 
-test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off, the sea at 0 m is water', need('chapman'), () => {
+test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off, the sea at 0 m is water', need('capetown'), () => {
   // Below 0 m the tiles give the floor of the sea and errors of their own:
   // the bake lifts both to 0 m (routes/README.md), near the road and far.
   // Away from the road it keeps the heights in steps from 1 m below the
@@ -1214,7 +1215,7 @@ test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off
   // Past the land's classes, off Chapman's Peak: the ground at 0 m has the
   // colour of the sea, blue, not of a wood, and is water to the view (its
   // shadows faint).
-  const c = load('chapman');
+  const c = load('capetown');
   const s = S.build(c.world, c.route, { detail: 0 });
   let [sea, wood] = [0, 0];
   for (const [, n] of triangles(s, 'far')) {

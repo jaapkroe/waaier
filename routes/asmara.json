@@ -1,0 +1,24 @@
+{
+  "name": "Asmara",
+  "land": "ER",
+  "kind": "climb",
+  "hint": [
+    "Uit het dal naar de palmen van Asmara",
+    "From the valley to the palms of Asmara"
+  ],
+  "note": "Eritrea: from the valley south of Nefasit up the old Italian road from Massawa to Asmara, to the end of Harnet Avenue.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 300,
+  "way": {
+    "bbox": [38.914, 15.258, 39.088, 15.378],
+    "zoom": 13,
+    "costs": { "primary": 1, "secondary": 1, "tertiary": 1, "trunk": 1, "cycleway": 1.3, "unclassified": 1.3, "residential": 1.8, "service": 3 },
+    "via": [
+      [15.27821, 39.05652], [15.29446, 39.06812], [15.32741, 39.06368], [15.33407, 39.05417], [15.33099, 39.03528],
+      [15.3413, 39.02766], [15.34625, 39.0087], [15.35756, 38.98908], [15.3534, 38.97619], [15.34281, 38.95523],
+      [15.33679, 38.94633], [15.33628, 38.93449]
+    ]
+  },
+  "world": { "margin": 1500, "zoom": 13, "far": true, "style": "savanna", "fog": 12000, "signs": "km" }
+}

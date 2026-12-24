@@ -38,6 +38,7 @@ const COATS = {
   pig: { coat: 1, of: [['#dcab99', '#dcab99'], ['#d39f8d', '#d39f8d'], ['#d8a897', '#4a3f3b']], grazes: 0.85, lies: 0.3 },
   horse: { of: [['#6f4630', '#2a2320'], ['#8a5a3a', '#8a5a3a'], ['#3f302a', '#231d1b'], ['#a9835e', '#d9cdb8'], ['#cfc9bf', '#a39c92'], ['#7d5136', '#2a2320']], grazes: 0.6 },
   donkey: { of: [['#8d857c', '#4d453f'], ['#6f655d', '#38322e'], ['#7d6a58', '#3f352d']], grazes: 0.6 },
+  zebra: { coat: 5, of: [['#d3cbbc', '#2c2826'], ['#cfc4b0', '#332d29']], grazes: 0.6 },
   deer: { coat: 4, of: [['#94683f', '#6a4a2f'], ['#85603f', '#5a4030']], grazes: 0.5 },
   kangaroo: { coat: 4, of: [['#a07f5c', '#7a5f45'], ['#8c7863', '#6a5a4a']], grazes: 0.4 },
   monkey: { of: [['#7a7060', '#54423a'], ['#6d6050', '#54423a']], grazes: 0.25 },

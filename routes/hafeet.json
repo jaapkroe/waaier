@@ -1,0 +1,23 @@
+{
+  "name": "Jebel Hafeet",
+  "land": "AE",
+  "kind": "climb",
+  "hint": [
+    "De slotklim van de UAE Tour",
+    "The last climb of the UAE Tour"
+  ],
+  "note": "Al Ain: from the edge of the oasis over the plain to Green Mubazzarah and up Jebel Hafeet to the car park at its top.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 350,
+  "way": {
+    "bbox": [55.717, 24.038, 55.797, 24.16],
+    "zoom": 13,
+    "costs": { "primary": 1, "secondary": 1, "tertiary": 1, "trunk": 1, "cycleway": 1.3, "unclassified": 1.3, "residential": 1.8, "service": 3 },
+    "via": [
+      [24.14011, 55.73708], [24.12881, 55.75389], [24.11357, 55.75357], [24.11109, 55.75616], [24.09788, 55.75861],
+      [24.08328, 55.76224], [24.05846, 55.77689]
+    ]
+  },
+  "world": { "margin": 2500, "zoom": 13, "far": true, "style": "desert", "fog": 14000, "signs": "km" }
+}

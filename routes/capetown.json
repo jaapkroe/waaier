@@ -1,0 +1,27 @@
+{
+  "name": "Chapman’s Peak",
+  "land": "ZA",
+  "kind": "hills",
+  "hint": [
+    "Over de kliffen boven de oceaan",
+    "Over the cliffs above the ocean"
+  ],
+  "note": "The Cape Peninsula: from Constantia over Ou Kaapse Weg to Noordhoek, Chapman's Peak Drive to Hout Bay as in the Cape Town Cycle Tour, back over Constantia Nek.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 250,
+  "way": {
+    "bbox": [18.336, -34.141, 18.466, -33.992],
+    "zoom": 13,
+    "costs": { "primary": 1, "secondary": 1, "tertiary": 1, "trunk": 1, "cycleway": 1.3, "unclassified": 1.3, "residential": 1.8, "service": 3 },
+    "tunnels": 300,
+    "median": [1200, [-34.0964, 18.3729], [-34.0466, 18.3618]],
+    "via": [
+      [-34.02258, 18.44586], [-34.02906, 18.4437], [-34.0501, 18.42371], [-34.0618, 18.43338], [-34.08071, 18.43259],
+      [-34.08724, 18.4245], [-34.1077, 18.4029], [-34.1208, 18.39179], [-34.11575, 18.38559], [-34.09655, 18.37287],
+      [-34.08562, 18.35564], [-34.07002, 18.36903], [-34.04664, 18.36176], [-34.02997, 18.35657], [-34.01716, 18.38071],
+      [-34.012, 18.40532], [-34.02113, 18.42125], [-34.01993, 18.44567], [-34.02258, 18.44586]
+    ]
+  },
+  "world": { "margin": 1200, "zoom": 13, "far": true, "style": "cape", "fog": 9000 }
+}

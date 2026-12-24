@@ -26,6 +26,7 @@ export const KINDS = {
   cow: { l: 2.2, h: 1.45, herd: [3, 7] }, brown: { l: 2.1, h: 1.4, herd: [3, 7] }, highland: { l: 2.1, h: 1.35, herd: [2, 5] },
   longhorn: { l: 2.2, h: 1.45, herd: [2, 6] }, sheep: { l: 1.2, h: 0.85, herd: [4, 9] }, goat: { l: 1.1, h: 0.85, herd: [3, 6] },
   pig: { l: 1.5, h: 0.8, herd: [3, 6] }, horse: { l: 2.2, h: 1.6, herd: [1, 3] }, donkey: { l: 1.6, h: 1.2, herd: [1, 3] },
+  zebra: { l: 2, h: 1.35, herd: [3, 7] },
   deer: { l: 1.5, h: 1.05, herd: [2, 4] }, kangaroo: { l: 0.9, h: 1.3, herd: [2, 5] }, monkey: { l: 0.8, h: 0.6, herd: [2, 5] },
   duck: { l: 0.45, h: 0.25, herd: [3, 7], swims: true }, swan: { l: 1, h: 0.45, herd: [1, 3], swims: true }, gull: { l: 0.45, h: 0.3, herd: [3, 7] },
 };

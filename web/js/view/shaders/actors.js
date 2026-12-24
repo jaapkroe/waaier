@@ -177,7 +177,7 @@ void main() {
 }`;
 
 // Lit for each pixel. A coat (uCoat, actors3d.js's COATS): 1 patches of its
-// second colour (aB), 2 wool, 3 long hair, 4 pale below. What shines shows
+// second colour (aB), 2 wool, 3 long hair, 4 pale below, 5 striped in it. What shines shows
 // the sky, more the flatter one looks along it, and the sun.
 export const ACTOR_FS = `#version 300 es
 precision mediump float;
@@ -220,7 +220,11 @@ void main() {
     else if (uCoat == 2) { float w = noise(at * 17.0) - 0.5; c *= 1.0 + 0.4 * w * fine;
       n = normalize(n + 0.5 * fine * vec3(noise(at * 17.0 + 5.0) - 0.5, noise(at * 17.0 + 9.0) - 0.5, w)); }
     else if (uCoat == 3) c *= 1.0 + fine * (0.35 * noise(vec3(at.xy * 60.0, at.z * 9.0)) + 0.2 * noise(vec3(at.xy * 24.0, at.z * 5.0)) - 0.28);
-    else c = mix(c, vec3(0.86, 0.8, 0.7), (1.0 - smoothstep(-0.8, -0.35, vN.z)) * 0.8);
+    else if (uCoat == 5) {
+      // Across its body and neck, and round its legs; of too far off to tell apart, the grey of both.
+      highp float s = mix(vOn.z * 1.3, vOn.y + 0.25 * abs(vOn.x), smoothstep(0.62, 0.8, vOn.z)) + 0.035 * noise(at * 6.0);
+      c = mix(c, vPatch, mix(0.42, smoothstep(-0.25, 0.45, sin(s * 68.0)), fine));
+    } else c = mix(c, vec3(0.86, 0.8, 0.7), (1.0 - smoothstep(-0.8, -0.35, vN.z)) * 0.8);
   }
   float s = sunlit(n, 1.0) * vSunny;
   c = graded(c * light(n, s, uThrough > 0.0 ? 1.0 : vAo, uThrough));

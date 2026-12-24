@@ -14,8 +14,12 @@ export const FIRST = 'groesbeek';
 export const WENT = {
   alpe: { name: 'Alpe d’Huez', now: 'huez' },
   arenberg: { name: 'Trouée d’Arenberg', now: 'roubaix' },
+  azami: { name: 'Fuji Azami Line', now: 'fuji' },
   cauberg: { name: 'Cauberg en Sibbe', now: 'amstel' },
+  chapman: { name: 'Chapman’s Peak', now: 'capetown' },
   huy: { name: 'Mur de Huy', now: 'fleche' },
+  japancup: { name: 'Japan Cup', now: 'fuji' },
+  kigali: { name: 'Mur de Kigali', now: 'kigali2025' },
   kwaremont: { name: 'Kwaremont en Paterberg', now: 'ronde' },
   mook: { name: 'Sint Jansberg', now: 'groesbeek' },
   nijmegen: { name: 'Nijmegen, twee bruggen', now: 'groesbeek' },

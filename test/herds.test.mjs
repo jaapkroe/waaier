@@ -40,6 +40,7 @@ test('each region has its own animals, all of a kind that is known; goats and sh
   }
   const kinds = o => new Set(H.herds(o).filter(a => a.x < 0 && a.x > -700).map(a => a.kind));
   assert.ok(kinds(plain('dry')).has('kangaroo') && !kinds(plain('nl')).has('kangaroo'));
+  assert.ok(kinds(plain('savanna')).has('zebra') && !kinds(plain('rwanda')).has('zebra'));
   assert.ok(kinds(plain('alps', 800)).has('brown') && !kinds(plain('alps', 800)).has('cow') && kinds(plain('alps', 2000)).has('goat'));
 });
 
