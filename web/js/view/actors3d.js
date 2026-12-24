@@ -3,7 +3,7 @@
 // one draw a kind and level. Who is where comes from engine/actors.js (what
 // stands still, once, with the world) and is worked out here for what moves,
 // by the ride's clock. docs/world3d.md, "Life along the road".
-import { FLAGS, aside, driving } from '../engine/actors.js';
+import { aside, driving } from '../engine/actors.js';
 import { GONE, bird, startles } from '../engine/herds.js';
 import { EX } from '../engine/seen.js';
 import { indexed } from './indexed.js';
@@ -67,9 +67,6 @@ const UMBRELLAS = ['#3a4a63', '#45484f', '#8f2f2c', '#3f6f5a', '#2f5f97', '#d0a6
 // The race's colours: the boards on the barriers, and the arch.
 const RACE = ['#3f74ad', '#dcae35'];
 
-// Of a flag its model: its colours over one another, or side by side.
-const flagOf = a => (FLAGS[a.flag][3] ? 'flag across' : 'flag');
-
 const numbers = new Map();
 // '#rrggbb' as one number, its bytes red, green, blue, 255 in the memory of the GPU.
 const packed = c => { let v = numbers.get(c); if (v === undefined) numbers.set(c,
@@ -77,9 +74,8 @@ const packed = c => { let v = numbers.get(c); if (v === undefined) numbers.set(c
 const one = (list, u) => list[Math.floor((u % 1) * list.length)];
 
 // How one looks: [has (HAS), [a, b, c, d]], by its seed; covered: it is cold, or it rains.
-function looks(kind, seed, land, flag, covered) {
+function looks(kind, seed, land, covered) {
   const u = k => (seed * 977.13 * k) % 1;
-  if (flag) return [0, [...flag.slice(0, 3), '#ffffff']];
   if (kind === 'person') {
     const dark = DARK[land] || 0, skin = SKIN[Math.min(SKIN.length - 1, Math.floor(dark + u(3) * (dark ? 2 : 2.7)))], long = u(5) < 0.42, warm = u(7);
     return [(u(11) < 0.3 ? HAS.hat : 0) + (long ? HAS.long : 0) + (covered ? 0 : (warm < 0.55 ? HAS.shins : 0) + (warm < 0.7 ? HAS.sleeves : 0)),
@@ -131,15 +127,15 @@ export class Actors {
       // Where it touches the ground, half as long and as wide: its patch.
       let foot = [0, 0];
       for (let i = 0; i < m.data.length; i += CORNER) if (m.data[i + 2] < 0.3 * m.tall) foot = [Math.max(foot[0], Math.abs(m.data[i + 1])), Math.max(foot[1], Math.abs(m.data[i]))];
-      if (/^(fly|flag|umbrella|arch|barrier)/.test(SHAPES[k])) foot = null;
+      if (/^(fly|umbrella|arch|barrier)/.test(SHAPES[k])) foot = null;
       this.models.set(key, { ...m, data: null, shape, corners, n: idx.length, k, kind: SHAPES[k], coat: COATS[SHAPES[k]] || {}, foot });
     }
     return this.models.get(key);
   }
 
   // One's numbers into the row at o of a Float32Array and the same as Uint32Array.
-  #row(f, u, o, kind, x, y, z, size, dir, seed, extra, [lx, ly, there, road], flag, wet) {
-    const [has, colours] = looks(kind, seed, this.land, flag, wet || this.cold);
+  #row(f, u, o, kind, x, y, z, size, dir, seed, extra, [lx, ly, there, road], wet) {
+    const [has, colours] = looks(kind, seed, this.land, wet || this.cold);
     f.set([x, y, z, size, dir, seed, has, extra, lx, ly, there, road], o);
     colours.forEach((c, i) => { u[o + 12 + i] = packed(c); });
   }
@@ -163,24 +159,23 @@ export class Actors {
   #rows({ life }, wet) {
     const list = [];
     for (const a of life.still) {
-      const dry = !wet || a.kind !== 'person' || a.flag || (a.seed * 531.7) % 1 > 0.55;
-      list.push(dry ? a : { ...a, pose: 'flag' }); // it holds that up as a flag
-      if (a.flag) list.push({ ...a, kind: flagOf(a) });
+      const dry = !wet || a.kind !== 'person' || (a.seed * 531.7) % 1 > 0.55;
+      list.push(dry ? a : { ...a, pose: 'hold' });
       if (!dry) list.push({ ...a, kind: 'umbrella' });
     }
     const all = list.length + life.fences.length + life.gates.length, f = new Float32Array(all * ROW), u = new Uint32Array(f.buffer), kinds = new Uint8Array(all),
       big = new Float32Array(all);
     let n = 0;
-    const put = (kind, a, size, extra, lean, flag) => {
+    const put = (kind, a, size, extra, lean) => {
       const k = SHAPES.indexOf(kind);
       if (k < 0) return;
-      this.#row(f, u, n * ROW, kind, a.x, a.y, a.z, size, a.dir, a.seed ?? 0, extra, lean, flag, wet);
+      this.#row(f, u, n * ROW, kind, a.x, a.y, a.z, size, a.dir, a.seed ?? 0, extra, lean, wet);
       kinds[n] = k;
       big[n++] = size;
     };
     for (const a of list) {
       const { lean: [lx, ly] = [0, 0] } = a; // a person stands upright
-      put(a.kind, a, a.size, a.pose ? POSES.indexOf(a.pose) : 0, [lx * EX, ly * EX, 1, 0], a.kind.startsWith('flag') ? FLAGS[a.flag] : null);
+      put(a.kind, a, a.size, a.pose ? POSES.indexOf(a.pose) : 0, [lx * EX, ly * EX, 1, 0]);
     }
     for (const a of life.fences) put('barrier', a, 1, 0, [0, 0, 1, 0]);
     for (const a of life.gates) put('arch', a, 1, a.w / 2, [0, 0, 1, 0]);
@@ -351,8 +346,8 @@ export class Actors {
       gl.uniform1f(u.uFar, sun ? 1e6 : far);
       if (!sun) {
         gl.uniform1i(u.uCoat, coat.coat || 0);
-        gl.uniform1f(u.uShines, folk || coat.of || /^(flag|umbrella)/.test(m.kind) ? 0 : 0.75);
-        gl.uniform1f(u.uThrough, /^(fly|flag)/.test(m.kind) ? 0.6 : 0);
+        gl.uniform1f(u.uShines, folk || coat.of || m.kind === 'umbrella' ? 0 : 0.75);
+        gl.uniform1f(u.uThrough, m.kind.startsWith('fly') ? 0.6 : 0);
       }
       gl.drawElementsInstanced(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0, n);
       tris += m.tris * n;

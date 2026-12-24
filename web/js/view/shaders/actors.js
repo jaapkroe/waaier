@@ -1,6 +1,6 @@
 // The shaders of who lives, stands and drives along the road
 // (view/actors3d.js), each as many times as there are of it, and of the
-// words painted on the road (view/letters3d.js).
+// word over the finish (view/letters3d.js).
 import { EX, liftOf } from '../../engine/seen.js';
 import { ELBOW, FIXED_AT, JOINTS, PAINTS, SHOULDER, fixed } from '../models3d.js';
 import { SUNLIT } from '../shadows.js';
@@ -10,7 +10,7 @@ const f3 = v => v.toFixed(3), J = Object.fromEntries(JOINTS.map((k, i) => [k, i]
 // What one has besides its model, as bits of aHow.z: a cap, long hair, horns; lying down; bare shins and bare forearms.
 export const HAS = { hat: 1, long: 2, horns: 4, lies: 8, shins: 16, sleeves: 32 };
 // How someone stands (aHow.w).
-export const POSES = ['stand', 'wave', 'clap', 'cheer', 'flag'];
+export const POSES = ['stand', 'wave', 'clap', 'cheer', 'hold'];
 
 // What each of them has, 12 numbers and four colours (actors3d.js's ROW).
 const EACH = `
@@ -136,17 +136,6 @@ void main() {
     if (joint == ${J.tip}) roll(p, n, at, e * (aHow.w * 0.55 - 0.08));
     roll(p, n, vec3(0.0), e * (0.14 + aHow.w * 0.7));
   }
-  if (joint == ${J.cloth}) {
-    float s = p.x - at.x, w = 7.0 * s - t * 8.0 - seed * 30.0;
-    if (at.x > 0.0) {
-      p.y += 0.17 * s * sin(w);
-      p.z += -0.16 * s * s + 0.05 * s * sin(w * 0.6);
-      n = normalize(vec3(-0.17 * (sin(w) + 7.0 * s * cos(w)), 1.0, 0.0)) * sign(n.y);
-    }
-    vec3 q = vec3(0.27, 0.35, 1.05);
-    roll(p, n, q, 0.35 * sin(t * (2.0 + own) + seed * 9.0));
-    nod(p, n, q, -0.12 + 0.12 * sin(t * 1.3 + seed * 5.0));
-  }
   if (joint == ${J.span}) p.x += at.x * aHow.w;
   bool gone = (joint == ${J.hat} && (has & ${HAS.hat}) == 0) || (joint == ${J.long} && (has & ${HAS.long}) == 0) || (joint == ${J.horns} && (has & ${HAS.horns}) == 0);
   if (uWays.y < 0.0) { // people: some jump, all shift their weight
@@ -195,7 +184,7 @@ uniform int uCoat;
 flat in vec3 vPatch;
 flat in float vLit;
 uniform float uShines; // how much its own paint does
-uniform float uThrough; // how much light comes through it, as through a bird's feathers and a flag; that is in the open, all round
+uniform float uThrough; // how much light comes through it, as through a bird's feathers; that is in the open, all round
 out vec4 o;
 ${SUNLIT}
 ${LIGHT}
@@ -272,19 +261,18 @@ in float vDim;
 out vec4 o;
 void main() { vec2 q = vXY * vXY; o = vec4(0.0, 0.0, 0.0, vDim * (1.0 - smoothstep(0.25, 1.0, sqrt(dot(q, q))))); }`;
 
-// Words: on the road as it runs, or on the arch (its face upright). uv: where in their picture; worn 0..1.
+// The word on the arch.
 export const WORD_VS = `#version 300 es
 ${SCENE}
 layout(location = 0) in vec3 aPos;
 layout(location = 1) in vec3 aN;
-layout(location = 2) in vec4 aWord; // where in the picture, how worn, its seed
+layout(location = 2) in vec2 aWord; // where in the picture
 uniform mat4 uM;
 uniform vec3 uCam;
 uniform float uBase;
 out vec3 vP;
 out vec3 vN;
-out highp vec4 vWord;
-out highp vec2 vAt;
+out highp vec2 vWord;
 out float vSunny;
 out float vFog;
 ${HAZE}
@@ -294,11 +282,9 @@ void main() {
   vec3 p = vec3(aPos.xy - uCam.xy, uBase + (aPos.z - uBase) * ${f3(EX)} - uCam.z);
   vFog = haze(p);
   p.z -= fall(p.xy);
-  if (aN.z > 0.5) p.z += 0.13 * ${liftOf('length(p)')}; // as the lines on the road
   vP = p;
   vN = aN;
   vWord = aWord;
-  vAt = fract(aPos.xy / 512.0) * 512.0;
   vSunny = shaded(aPos.xy);
   gl_Position = uM * vec4(p, 1.0);
 }`;
@@ -306,8 +292,7 @@ export const WORD_FS = `#version 300 es
 precision mediump float;
 ${SCENE}
 in vec3 vN;
-in highp vec4 vWord;
-in highp vec2 vAt;
+in highp vec2 vWord;
 in float vSunny;
 in float vFog;
 uniform sampler2D uWords;
@@ -316,18 +301,8 @@ out vec4 o;
 ${SUNLIT}
 ${LIGHT}
 ${GRADED}
-highp float hash(highp vec2 p) { highp vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
-float noise(highp vec2 p) {
-  highp vec2 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(hash(i), hash(i + vec2(1, 0)), f.x), mix(hash(i + vec2(0, 1)), hash(i + vec2(1, 1)), f.x), f.y);
-}
 void main() {
-  float a = texture(uWords, vWord.xy).r, worn = vWord.z;
-  // The road shows through where the wheels have worn it: grains and patches.
-  if (vN.z > 0.5) a *= 1.0 - worn * smoothstep(0.35, 0.85, 0.55 * noise(vAt * 1.7) + 0.45 * noise(vAt * 23.0)) * 1.25;
-  a = clamp(a, 0.0, 1.0) * (1.0 - 0.25 * worn);
+  float a = texture(uWords, vWord).r;
   if (a < 0.02) discard;
-  vec3 c = vN.z > 0.5 ? mix(vec3(0.95, 0.94, 0.91), vec3(0.82, 0.81, 0.78), worn) : vec3(0.93);
-  o = vec4(hazed(graded(c * light(vN, sunlit(vN, 1.0) * vSunny, 1.0)), vFog, vP), a);
+  o = vec4(hazed(graded(vec3(0.93) * light(vN, sunlit(vN, 1.0) * vSunny, 1.0)), vFog, vP), a);
 }`;

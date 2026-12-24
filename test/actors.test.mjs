@@ -105,7 +105,6 @@ test('on an ordinary ride one or two people stand here and there, and a few at t
   assert.ok(folk.length > 5 && folk.length < 40 && most < 5, `${folk.length} on 2 km, ${most} together`);
   // The arch says where the road ends; the paint of the last race is still there.
   assert.ok(life.gates.length === 1 && !life.fences.length);
-  assert.deepEqual(life.painted, A.actors(climb, flat(), LINES, []).painted);
 });
 
 // Its legs stand on level ground beside the road, further out where the kerb is in use, and a car parks clear of them; between a wall
@@ -119,22 +118,10 @@ test('the arch over the finish stands on the ground, not in a wall or a car', ()
   for (const [x, y] of legs) assert.ok(still.every(a => Math.hypot(a.x - x, a.y - y) > (A.VEHICLES[a.kind] ? 1.2 : 0.9)), 'nothing stands in a leg');
 });
 
-test('the finish of a race has an arch over the road and barriers beside it, and the climb words on it', () => {
+test('the finish of a race has an arch over the road and barriers beside it', () => {
   const life = A.actors(climb, flat(), LINES, []);
   assert.equal(life.gates.length, 1);
   assert.ok(life.fences.length > 30 && life.fences.every(f => Math.abs(f.x) > 3.5 && Math.cos(f.dir) * f.x < 0), 'their boards to the road');
-  assert.ok(life.painted.length > 20);
-  for (const p of life.painted) {
-    assert.ok(Math.abs(p.off) + p.wide / 2 < 3.2, `${p.text} runs off the road`);
-    assert.ok(p.text === p.text.toUpperCase());
-  }
-  assert.deepEqual(life.painted.filter(p => p.own >= 0).map(p => p.own), [...Array(life.painted.filter(p => p.own >= 0).length).keys()]);
-  // On the Wall of Huy, where it is steep, its name again and again, as on the road itself.
-  const wall = A.actors({ ...climb, id: 'fleche', ele: climb.ele.map((_, i) => 0.5 * i + Math.min(60, Math.max(0, i - 200))) }, flat({ id: 'fleche', code: 'BE' }), LINES, []).painted;
-  const on = wall.filter(p => p.d > 2020 && p.d < 2580);
-  assert.ok(on.length > 20 && on.every(p => p.text === 'Huy' && p.own < 0) && wall.some(p => p.d < 1980 && p.text !== 'Huy'), `${on.length} times`);
-  // None on a road nobody knows.
-  assert.equal(A.actors({ ...climb, id: 'x' }, flat({ id: 'x' }), LINES, []).painted.length, 0);
 });
 
 test('cars drive on their own side, each on from where it was, and never on two places at once', () => {

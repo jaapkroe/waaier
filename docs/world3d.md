@@ -355,9 +355,9 @@ on the drives and a few people about.
 
 People come out for a race: near the top, in the hairpins of the famous climbs,
 at the timed lines, and thicker towards the finish. On an ordinary Tuesday you
-get one or two. The names on the road are there all year, and one of them may be
-a friend's (`letters3d.js`). The arch stands over the finish, or as near to it as
-there is level ground for both its legs; between a wall and a drop there is none.
+get one or two. The arch (its word: `letters3d.js`) stands over the finish, or as
+near to it as there is level ground for both its legs; between a wall and a drop
+there is none.
 
 Cars drive on the roads near ours and towards us on our own, never through you:
 they move aside, you make room, and if that fails the car is not there. They

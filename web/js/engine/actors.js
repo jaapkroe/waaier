@@ -12,7 +12,6 @@
 // (world/life.js makes it; each function here says what it asks of it).
 import { FIELD, KINDS, chance, flocks, herd, tractor } from './herds.js';
 import { segments } from './race.js';
-import { at as placeOn } from './route.js';
 import { nearby } from './sounds.js';
 
 // ---------- chance that is the same everywhere ----------
@@ -86,38 +85,8 @@ export const FAME = {
   ghisallo: 0.6, sella: 0.5, madrid: 0.5, teide: 0.3, girona: 0.2,
   fuji: 0.6, hafeet: 0.6, singapore: 0.5, asmara: 0.5,
 };
-const FEW = 0.1; // the fame of any other route
-const PAINTED = 0.5; // from this fame on, names and cheers are painted on the road
-
-// How each country cheers, as it is painted on the road, and first names
-// there: invented fans', of nobody in particular.
-const CHEERS = {
-  NL: ['HUP HUP', 'KOM OP', 'HUP', 'ZET HEM OP', 'BIJNA!'], BE: ['KOM OP', 'ALLEZ', 'HUP', 'ALLEZ ALLEZ', 'DOORGAAN'], FR: ['ALLEZ', 'ALLEZ ALLEZ', 'COURAGE', 'VAS-Y', 'ALLEZ!'],
-  IT: ['FORZA', 'DAI DAI', 'VAI!', 'DAI', 'FORZA!'], ES: ['VENGA', '¡VAMOS!', 'ÁNIMO', 'VENGA VENGA', 'AÚPA'], CH: ['HOPP', 'HOPP HOPP', 'ALLEZ', 'HOPP SCHWIIZ'],
-  AT: ['AUF GEHT’S', 'HOPP', 'GEMMA', 'LOS LOS'], DE: ['AUF GEHT’S', 'LOS', 'HOPP HOPP', 'ZIEH!'], SI: ['GREMO', 'DAJMO', 'BRAVO', 'GREMO!'],
-  PL: ['DAWAJ', 'DAWAJ DAWAJ', 'JAZDA', 'HEJ HEJ'],
-  CO: ['VAMOS', '¡DALE!', 'VAMOS'], RW: ['KOMERA', 'ALLEZ', 'KOMERA!'], JP: ['ファイト', '頑張れ', 'GO GO'], CA: ['ALLEZ', 'LET’S GO', 'GO GO GO'],
-  PT: ['FORÇA', 'VAMOS', 'BORA', 'FORÇA!'],
-};
-const NAMES = {
-  NL: ['JIP', 'SANNE', 'TEUN', 'FLEUR', 'MEES', 'NOOR', 'OPA JAN', 'ROOS'], BE: ['JEF', 'LIEN', 'STAF', 'AMBER', 'WARD', 'ELKE', 'MIEL', 'LORE'],
-  FR: ['LUCAS', 'CHLOÉ', 'HUGO', 'MANON', 'PAPA', 'LÉA', 'JULES', 'ZOÉ'], IT: ['LUCA', 'GIULIA', 'NONNO', 'CHIARA', 'PIPPO', 'SARA'],
-  ES: ['PABLO', 'LUCÍA', 'IKER', 'CARMEN', 'PACO', 'NEREA'], CH: ['URS', 'NINA', 'BEAT', 'LENA'], AT: ['SEPP', 'LENA', 'HANNES', 'RESI'],
-  DE: ['MAX', 'LENA', 'OTTO', 'MIA'], RW: ['KEZA', 'MANZI', 'GANZA'], JP: ['ユイ', 'ハル', 'ケン'], CA: ['MAËL', 'ZOE', 'LIAM'], SI: ['MIHA', 'ANJA', 'JAKA'],
-  PL: ['KUBA', 'ZOSIA', 'JANEK', 'HANIA'],
-  PT: ['JOÃO', 'INÊS', 'TIAGO', 'MARTA'],
-};
-// Of a route its own word, which stands on the road of its last climb in truth; where that climbs more than `steep` that word alone, one after another.
-const OWN = { fleche: { word: 'Huy', steep: 0.09 } };
-const ANYWHERE = { cheers: ['GO GO GO', 'COME ON', 'GO!', 'DIG IN'], names: ['ALEX', 'SAM', 'KIM', 'ROBIN', 'CHARLIE'] };
-// The flags waved there (view/actors3d.js draws them): three colours, side
-// by side (across) or over one another.
-export const FLAGS = {
-  NL: ['#ae1c28', '#f4f4f0', '#21468b'], BE: ['#1c1c1c', '#f2c230', '#c8202c', true], FR: ['#23408f', '#f4f4f0', '#d3303c', true],
-  IT: ['#1f8a4c', '#f4f4f0', '#c8303a', true], ES: ['#b8222c', '#f0b929', '#b8222c'], DE: ['#1c1c1c', '#c8202c', '#f2c230'], AT: ['#c8303a', '#f4f4f0', '#c8303a'],
-  CO: ['#f2c230', '#21468b', '#c8202c'], RW: ['#2f8fd0', '#f2c230', '#2a8a4a'], SI: ['#f4f4f0', '#21468b', '#c8202c'], IE: ['#1f8a4c', '#f4f4f0', '#e8842c', true],
-};
-const ABROAD = ['NL', 'BE', 'FR', 'IT', 'ES', 'DE', 'CO'];
+const FEW = 0.1;   // the fame of any other route
+const KNOWN = 0.5; // from this fame on people stand along its cobbles too
 
 // ---------- animals ----------
 
@@ -541,7 +510,7 @@ export function crowds(route, id, { lines = [], hairpins = [], views = [], race 
       k = Math.max(k, f * (0.05 + (u > 0 ? 0.1 + 0.75 * u * u : 0)), f * 0.7 * smooth(0.4, 0.95, (steep(d) - mean[i]) / (worst[i] - mean[i])) * smooth(0.05, 0.11, steep(d)));
       for (const b of hairpins) if (Math.abs(b.d - d) < 30) k = Math.max(k, f * 0.55 * (1 - Math.abs(b.d - d) / 60));
     }
-    if (fame >= PAINTED && cobbles.some(([a, b]) => d > a && d < b)) k = Math.max(k, 0.42 * fame);
+    if (fame >= KNOWN && cobbles.some(([a, b]) => d > a && d < b)) k = Math.max(k, 0.42 * fame);
     for (const { at, kind, end } of lines) {
       const m = by(d, at), finish = kind === 'line' && end;
       if (finish) k = Math.max(k, (0.55 + 0.45 * fame) * (0.3 * smooth(-600, -170, m) + 0.7 * smooth(-170, -30, m)) * smooth(35, 15, m));
@@ -552,13 +521,13 @@ export function crowds(route, id, { lines = [], hairpins = [], views = [], race 
   };
 }
 
-// Who stands there: [{x, y, z, dir, size, seed, pose, flag, d, side, rank}],
+// Who stands there: [{x, y, z, dir, size, seed, pose, d, side, rank}],
 // in up to three rows from 1 m off the road's edge, faces to the road and
-// to who comes. pose: cheer (both arms up), wave, clap, stand, or flag, with
-// the flag of a country of FLAGS. FULL: the most to a m of road and side.
+// to who comes. pose: cheer (both arms up), wave, clap or stand. FULL: the
+// most to a m of road and side.
 const FULL = 1.5;
 export function people(land, crowd) {
-  const { road, seed, z, near, free, step, begins = 0 } = land, out = [], home = FLAGS[land.code] && land.code;
+  const { road, seed, z, near, free, step, begins = 0 } = land, out = [];
   for (let n = 1; n + 1 < road.length; n++) {
     const p = road[n], k = crowd(p.d), town = land.town(n);
     if (!land.ours(p.d) || land.again(p.d)) continue;
@@ -584,16 +553,15 @@ export function people(land, crowd) {
         if (!o) continue;
         // Towards the road, and down it to who comes.
         const to = p.dir + Math.PI + side * (0.5 + 0.9 * look), lively = Math.min(1, 0.25 + k * 1.1);
-        const pose = u < 0.06 * lively ? 'flag' : u < 0.36 * lively ? 'cheer' : u < 0.6 * lively ? 'wave' : u < 0.88 * lively ? 'clap' : 'stand';
-        out.push({ kind: 'person', x, y, z: z(x, y), dir: wrap(to), size: (child ? 0.66 : 0.94 + 0.13 * s), seed: s, pose, d: p.d, side: side * o, rank,
-          flag: pose === 'flag' ? (home && look < 0.55 ? home : ABROAD[Math.floor(look * 997) % ABROAD.length]) : undefined });
+        const pose = u < 0.36 * lively ? 'cheer' : u < 0.6 * lively ? 'wave' : u < 0.88 * lively ? 'clap' : 'stand';
+        out.push({ kind: 'person', x, y, z: z(x, y), dir: wrap(to), size: (child ? 0.66 : 0.94 + 0.13 * s), seed: s, pose, d: p.d, side: side * o, rank });
       }
     }
   }
   return out;
 }
 
-// ---------- what fans leave on the road ----------
+// ---------- the finish ----------
 
 // The arch over the finish, or as near to it as its legs have room on level
 // ground beside the road (ROOM m off it, the first that fits; LEG m thick), and in a race the barriers before and after it: gates [{x,
@@ -628,46 +596,15 @@ export function finish(land, lines) {
   return { gates, fences };
 }
 
-// The words painted on a climb everyone knows, for the riders coming up:
-// [{d, off, long, wide, text, own, worn, seed}]: d: where along the road its
-// middle lies, off: m right of the road's middle, long and wide, m, along the
-// road and across it; worn 0..1. own: the number of the rider of the group
-// whose name goes there instead, where there are so many (view/actors3d.js).
-export function painted(route, land, lines, crowd) {
-  const fame = FAME[land.id] ?? FEW, climbs = segments(route).filter(c => c.kind === 'kom'), out = [];
-  if (fame < PAINTED) return out;
-  const names = NAMES[land.code] || ANYWHERE.names;
-  const taken = lines.map(l => l.at);
-  let own = 0;
-  for (const c of climbs) {
-    const known = c === climbs.at(-1) ? OWN[land.id] : null, cheers = [...(CHEERS[land.code] || ANYWHERE.cheers), ...(known ? Array(4).fill(known.word) : [])];
-    const from = Math.max(c.from + Math.min(known ? 120 : 500, (c.to - c.from) * 0.3), c.to - 5000);
-    for (let d = from, i = 0; d < c.to - 12; i++) {
-      const r = dice(land.seed, 14, Math.round(c.from), i), k = crowd(d), n = Math.round(d / land.step), p = land.road[n], u = r(), worn = 0.05 + 0.6 * r(), a = r(), b = r();
-      const steep = known?.steep < placeOn(route, d).grade, mine = !steep && u < 0.34;
-      const text = steep ? known.word : mine || u > 0.72 ? names[Math.floor(a * names.length)] : cheers[Math.floor(a * cheers.length)];
-      const wide = Math.min((p?.w || 0) - 0.9, Math.max(1.5, [...text].length * (0.42 + 0.16 * b))), long = 1.5 + 0.9 * r();
-      const off = ((p?.w || 0) - 0.7 - wide) * (r() - 0.5);
-      const here = d;
-      // Closer together the nearer the top.
-      const room = 6 + 46 * r();
-      d += long + 1.5 + (steep ? 8 + room / 6 : room * (1.15 - Math.min(1, k * 1.3)));
-      if (!p || !land.ours(here) || land.again(here) || !land.wheels(n) || taken.some(t => Math.abs(t - here) < long / 2 + 4) || land.crossed?.(here)) continue;
-      out.push({ d: here, off, long, wide, text, own: mine ? own++ : -1, worn, seed: r() });
-    }
-  }
-  return out;
-}
-
 // ---------- all of it ----------
 
 // Everything along a route, or the piece of it land.ours says: still (the
-// animals, parked cars, people), flocks (herds.js's), birds, ways, gates, fences, painted, and near. Of
+// animals, parked cars, people), flocks (herds.js's), birds, ways, gates, fences and near. Of
 // what stands still, share (0..1) of the ranks: how much the detail draws.
 export function actors(route, land, lines, hairpins, share = 1) {
   const end = lines.find(l => l.kind === 'line' && l.end), race = !!end?.race;
   const views = (land.views || []).map(v => land.near(v.x, v.y)).filter(v => v.d < 60).map(v => v.at);
-  const [crowd, full] = [race, true].map(race => crowds(route, land.id, { lines, hairpins, views, race }));
+  const crowd = crowds(route, land.id, { lines, hairpins, views, race });
   const by = d => { const u = d - end.at; return land.loop ? u - land.total * Math.round(u / land.total) : u; };
   const { gates, fences } = finish(land, lines), legs = gates.flatMap(g => g.legs);
   const L = { ...land, fence: d => race && by(d) > -63 && by(d) < 27, free: (x, y, r) => land.free(x, y, r) && legs.every(([u, v]) => Math.hypot(x - u, y - v) > r + LEG) };
@@ -683,6 +620,6 @@ export function actors(route, land, lines, hairpins, share = 1) {
   const flown = flocks(sits, L.place, L.total).filter(f => L.ours(f.d) && !L.again(f.d)).map(f => ({ ...f, z: L.z(f.x, f.y), side: sideAt(L.place(f.d), f.x, f.y) }));
   return {
     still: [...animals, ...cars, ...folk].filter(most), flocks: flown, birds, ways: drives, gates: gates.filter(g => land.ours(g.d)), fences: fences.filter(f => land.ours(f.d)),
-    painted: painted(route, L, lines, full), near: nearby([...animals, ...folk, ...birds], land.streams),
+    near: nearby([...animals, ...folk, ...birds], land.streams),
   };
 }

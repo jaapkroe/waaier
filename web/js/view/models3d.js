@@ -25,9 +25,9 @@ const PAINT = Object.fromEntries(PAINTS.map((k, i) => [k, i]));
 // How a corner moves: head: an animal's, down to the grass and up again;
 // tail; legA, legB: a leg, and one that goes the other way; wheel; arm,
 // fore: a person's upper arm and forearm; wing, tip: a bird's, near the body
-// and further out; cloth: a flag's; span: to its side by half the width it
+// and further out; span: to its side by half the width it
 // is told. hat, long, horns: there or not, by the one's options, of value 1, 2 and 4.
-export const JOINTS = ['none', 'head', 'tail', 'legA', 'legB', 'wheel', 'arm', 'fore', 'wing', 'tip', 'cloth', 'span', 'hat', 'long', 'horns'];
+export const JOINTS = ['none', 'head', 'tail', 'legA', 'legB', 'wheel', 'arm', 'fore', 'wing', 'tip', 'span', 'hat', 'long', 'horns'];
 const JOINT = Object.fromEntries(JOINTS.map((k, i) => [k, i]));
 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -394,20 +394,7 @@ function person(level) {
   return { shape: S, head: [0, 0, 0, 0], walks: 0 };
 }
 
-// A flag on its pole, held up beside who waves it: its colours over one
-// another, or side by side from the pole.
-function flag(level, across) {
-  const S = new Shape(), J = p => ['cloth', p, 0.35, 1.05], X = 0.27, W = 1.25, H = 0.84, Z = 2.1, n = [12, 6, 3][level], ways = ['a', 'b', 'c'];
-  S.tube([[X, 0.35, 0.95, 0.014], [X, 0.35, 3, 0.011]], level ? 3 : 6, 'wood', J(0));
-  for (let i = 0; i < n; i++) for (let k = 0; k < (across ? 1 : 3); k++) {
-    const [u, v] = [i / n, (i + 1) / n], h = across ? [0, 1] : [k / 3, (k + 1) / 3], paint = across ? ways[Math.min(2, Math.floor(((i + 0.5) / n) * 3))] : ways[2 - k];
-    const at = (s, t) => [X + s * W, 0.35, Z + t * H], joint = J(X);
-    S.sheet(at(u, h[0]), at(v, h[0]), at(v, h[1]), at(u, h[1]), paint, joint);
-  }
-  return { shape: S, head: [0, 0, 0, 0], walks: 0 };
-}
-
-// An umbrella, held up as a flag is.
+// An umbrella, on its stick, held up beside who stands under it.
 function umbrella(level) {
   const S = new Shape(), n = [12, 8, 5][level], [x, y] = [0.1, 0.1], open = { ends: [false, false] };
   S.tube([[0.25, 0.33, 1.08, 0.012], [x, y, 2.34, 0.008]], level ? 3 : 5, 'trim', undefined, open);
@@ -653,7 +640,7 @@ function arch(level) {
 const KINDS = {
   ...Object.fromEntries(Object.keys(FOUR).map(k => [k, l => four(k, l)])), brown: l => four('cow', l), kangaroo, monkey,
   ...Object.fromEntries(Object.keys(FOWL).map(k => [k, l => fowl(k, l)])), ...Object.fromEntries(Object.keys(FLYING).map(k => [`fly ${k}`, l => flying(k, l)])),
-  person, umbrella, flag: l => flag(l, false), 'flag across': l => flag(l, true), ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper,
+  person, umbrella, ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper,
     tractor, moto, barrier, arch,
 };
 export const SHAPES = Object.keys(KINDS);

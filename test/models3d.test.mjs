@@ -12,7 +12,7 @@ import { CORNER, JOINTS, PAINTS, SHAPES, modelOf } from '../web/js/view/models3d
 const models = Object.fromEntries(SHAPES.map(k => [k, [0, 1, 2].map(l => modelOf(k, l))]));
 
 test('all that lives and drives along a road has a shape', () => {
-  for (const k of [...Object.keys(ANIMALS), ...Object.keys(VEHICLES), 'person', 'umbrella', 'flag', 'flag across', 'barrier', 'arch', 'fly crow', 'fly gull',
+  for (const k of [...Object.keys(ANIMALS), ...Object.keys(VEHICLES), 'person', 'umbrella', 'barrier', 'arch', 'fly crow', 'fly gull',
     ...Object.values(REGIONS).map(r => `fly ${r.raptor}`)]) assert.ok(models[k], k);
 });
 

@@ -176,12 +176,11 @@ function land(f) {
 // The houses' windows and doors, and what else there is much of.
 function fittings(f) { f.world.fittings.draw(f, f.shaded); }
 
-// What is flat on the road: names and cheers, the patches under who stands there and under the riders.
+// What is flat on the road: the patches under who stands there and under the riders.
 function onRoad(f) {
-  const { gl, world, plain, shaded } = f, use = p => f.use(p);
+  const { gl, world, plain } = f, use = p => f.use(p);
   f.over(true, false);
   f.nearer(3, 6);
-  f.count(world.letters.draw(use, shaded, false));
   if (!plain) f.count([0, world.actors.feet(use)]);
   f.use(world.patch);
   gl.bindVertexArray(world.boardVao);
@@ -203,7 +202,7 @@ function life(f) { f.count(f.world.actors.draw(p => f.use(p), f.shaded), 'life')
 // The word over the finish.
 function banners(f) {
   f.over(true, false);
-  f.count(f.world.letters.draw(p => f.use(p), f.shaded, true));
+  f.count(f.world.letters.draw(p => f.use(p), f.shaded));
   f.over(false);
 }
 

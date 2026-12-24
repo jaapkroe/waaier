@@ -311,7 +311,7 @@ export class World3D {
     this.parts.set(k, part);
     this.forest.add(k, part);
     this.actors.add(k, m.life);
-    this.letters.add(k, m.life, win?.place || this.place);
+    this.letters.add(k, m.life);
     this.nears = null;
     this.light.far = m.fog;
     this.built = m.stats;
@@ -375,7 +375,7 @@ export class World3D {
     this.patch = make(BOARD_VS, PATCH_FS);
     this.sign = make(BOARD_VS, SIGN_FS);
     this.skyP = make(SKY_VS, SKY_FS);
-    // Who is along the road, and what they painted on it.
+    // Who is along the road, and the word over the finish.
     this.actors = new Actors(gl, make, !!this.shadows, this.#cold);
     this.fittings = new Fittings(gl, make, !!this.shadows);
     this.letters = new Letters(gl, make, !!this.shadows, target => this.#sharp(target));
@@ -499,8 +499,6 @@ export class World3D {
     const riders = this.#riders(view, w, s);
     // Who is along the road moves on also while the riders stand still: some pictures a second for that, but at the low detail.
     this.clock = s.clock ?? this.time;
-    // Of the company (session.js's bots) nobody's name is on the road: they have those of known riders.
-    this.letters.riders(s.riders.filter(r => !/^bot\d/.test(r.id)).map(r => r.who || r.name));
     const alive = this.detail ? Math.floor(this.clock * ALIVE) : 0;
     // A piece more or less, or another under the rider (its far ground), is another picture.
     const key = [cam.x.toFixed(2), cam.y.toFixed(2), cam.z.toFixed(2), cam.yaw.toFixed(4), cam.pitch.toFixed(4), w, h, scale, fr.x, fr.y, fr.w, fr.h,

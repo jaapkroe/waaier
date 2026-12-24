@@ -2,9 +2,8 @@
 // road"), on the GPU of a browser, at the end of a race up the Ventoux: a crowd
 // and the arch are drawn, fewer at a lower detail and while frames are slow,
 // within the triangles there is room for; they move while nobody rides, but
-// not at the low detail; a rider's own name is among the words on the road,
-// and none of the company's; the sound has what is near; and WebGL has no
-// fault to say of it.
+// not at the low detail; the sound has what is near; and WebGL has no fault to
+// say of it.
 // node test/ui/life.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -46,11 +45,11 @@ try {
       const later = draw(1000.5);
       let moved = 0;
       for (let i = 0; i < first.px.length; i += 4) if (Math.abs(first.px[i] - later.px[i]) + Math.abs(first.px[i + 1] - later.px[i + 1]) > 20) moved++;
-      const words = [...w.parts.values()].length && w.letters.names, tell = ({ px, ...o }) => o, near = w.near, fault = gl.getError();
+      const tell = ({ px, ...o }) => o, near = w.near, fault = gl.getError();
       // As while frames are slow, or on a hot phone (engine/pace.js's ladder): first the people.
       Object.defineProperty(w, 'step', { get: () => [1, 1] });
       w.drawn = '';
-      return { first: tell(first), same: tell(same), later: tell(later), moved, words, near, fault, slow: tell(draw(1001)), png };
+      return { first: tell(first), same: tell(same), later: tell(later), moved, near, fault, slow: tell(draw(1001)), png };
     });
     assert.ok(!got.failed, got.failed);
     assert.deepEqual(faults, []);
@@ -62,7 +61,6 @@ try {
       assert.ok(got.later.drew && got.moved > 300, `${got.moved} pixels moved in half a second`);
       assert.ok(got.slow.life < got.first.life * 0.6, `${got.slow.life} of ${got.first.life} while frames are slow`);
     } else assert.ok(!got.later.drew, 'the low detail stands still with the riders');
-    assert.deepEqual(got.words, ['WIEBE']);
     assert.ok(got.near.some(n => n.kind === 'crowd') && got.near.every((n, i, all) => !i || n.d >= all[i - 1].d), 'what the sound has');
     await page.close();
     console.log(`ok  detail ${detail}: ${got.first.life} of ${got.first.tris} triangles, ${got.first.draws} draws${detail ? `, ${got.moved} pixels moved` : ''}`);
