@@ -41,6 +41,19 @@ test('the wind of a plan: its force at a rider, and from which side of the road 
 const file = (n, back, v = 9) => Array.from({ length: n }, (_, id) => ({ id, d: 100 - back * id, v }));
 const settle = (riders, air, width) => { const lee = new Lee(); for (let i = 0; i < 6; i++) lee.step(0.1, riders, () => ({ air, width })); return lee; };
 
+test('who is said to be in the echelon, and who in the gutter: only in a side wind, close behind others', () => {
+  const v = 9, side = 8, back = (0.55 * v) / side + 0.01, W = 5 / 2 - 0.4, all = file(10, back, v), at = lee => all.map(r => lee.among(r.id));
+  const full = at(settle(all, { head: 0, side }, 5)), first = full.indexOf('gutter');
+  assert.equal(full[0], '', 'who leads has no lee and is in no gutter');
+  assert.ok(first > 4 && full.slice(1, first).every(x => x === 'echelon'), full.join());
+  assert.equal(fit(2 * W + 0.8), first, 'as many as fit, and then the gutter');
+  assert.deepEqual(at(settle(all, { head: 8, side: 0 }, 5)), all.map(() => ''), 'none straight against the wind');
+  const alone = settle([all[0], { ...all[1], d: 80 }], { head: 0, side }, 5);
+  assert.deepEqual([0, 1].map(id => alone.among(id)), ['', ''], 'nor 20 m behind');
+  const close = settle([all[0], { ...all[1], d: 94 }], { head: 0, side }, 5);
+  assert.deepEqual([0, 1].map(id => close.among(id)), ['', ''], 'nor a few metres behind one with room beside it: a gap to close');
+});
+
 test('straight against the wind the lee is as in still air: behind the wheel, more in a line', () => {
   const line = file(6, BIKE_LEN + 0.5), lee = settle(line, { head: 5, side: 0 }, 5);
   for (const r of line) {

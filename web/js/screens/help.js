@@ -117,6 +117,8 @@ function rideSheet() {
       [T('Tik op het beeld', 'Tap the picture'), T('en je ziet het van verder weg, ook wie er achter je rijdt.', 'to see it from further back, with who is behind you.')],
       [T('Tik op het hoogteprofiel', 'Tap the height profile'), T('voor de hele route, of weer alleen de weg om je heen.',
         'for the whole route, or just the road around you again.')],
+      [T('Een pijl met een getal', 'An arrow with a number'), T('is de wind, als je die koos: omlaag is tegen, omhoog is mee.',
+        'is the wind, if you picked one: down is against you, up is with you.')],
       [T('Tik op een renner', 'Tap a rider'), T('voor een duim omhoog.', 'to give a thumbs-up.')],
       [T('Tik op het poppetje in kleermakerszit', 'Tap the figure sitting cross-legged'), T('en je hebt alleen de weg en de renners nog. Nog een keer, en alles is terug.',
         'and only the road and the riders are left. Tap again and all of it is back.')],

@@ -34,6 +34,10 @@ export const fit = width => Math.max(1, Math.floor((width - 2 * EDGE) / MIN + 1e
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 // How far aside of p one must be: MIN beside it, less from HOLD behind its wheel.
 const aside = (p, s) => MIN * clamp((BIKE_LEN + HOLD - Math.abs(p.d - s.d)) / HOLD, 0, 1);
+// How far behind another's front wheel s best rides in its lee: right beside it
+// and a little back, or behind its wheel. And whether the road ends before that.
+const aback = s => Math.min(BIKE_LEN + HOLD, Math.max(CLOSE, MIN / s.tan + SPARE));
+const full = (s, p, back) => s.lee * p.to + back * s.tan > s.half + 0.1;
 // The shelter of s at y in the lee of p at py. That lies along the air's own
 // way: worth shelter() at its middle and nothing MIN aside of it, and a tenth
 // more for each more in the line.
@@ -126,6 +130,14 @@ export class Lee {
   // Where the picture has it go across, as y; null without a side wind.
   place(id) { const s = this.all.get(id); return s?.turn > 0 ? s.to : null; }
 
+  // In a side wind: 'echelon' for who is in a lee, 'gutter' for who comes close
+  // behind one in such a lee and finds no room left in that one's; else ''.
+  among(id) {
+    const s = this.all.get(id), p = this.all.get(this.before(id)[0]);
+    if (!(s?.turn > 0)) return '';
+    return s.S > FELT ? 'echelon' : p?.S > FELT && p.d - s.d < BIKE_LEN + ZONE && full(s, p, aback(s)) ? 'gutter' : '';
+  }
+
   // Who have their places before it, the nearest first.
   before(id) { return this.order.slice(0, Math.max(0, this.order.indexOf(id))).reverse(); }
 
@@ -133,9 +145,9 @@ export class Lee {
   // beside it), and what that saves: nothing where the road ends before it. On
   // the windward side of it: first behind its wheel, and then across.
   behind(id, other) {
-    const s = this.all.get(id), p = this.all.get(other), back = s && Math.min(BIKE_LEN + HOLD, Math.max(CLOSE, MIN / s.tan + SPARE));
+    const s = this.all.get(id), p = this.all.get(other), back = s && aback(s);
     if (!s || !p || (s.turn > 0 && s.lee * (s.y - p.y) < 0)) return { hold: HOLD, S: shelter(HOLD) };
-    if (s.lee * p.to + back * s.tan > s.half + 0.1) return { hold: HOLD, S: 0 };
+    if (full(s, p, back)) return { hold: HOLD, S: 0 };
     return { hold: back - BIKE_LEN, S: shelter(Math.max(0, back / s.cos - BIKE_LEN)) };
   }
 }

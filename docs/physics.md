@@ -150,8 +150,9 @@ other edge:
 | 6 m | 10 |
 
 There is no lee left for who comes after: at 35 km/h and 8 m/s from the side
-that is 269 W alone, against some 180 in the lee. Who does not fit is dropped at
-the same watts, or starts a second echelon at the windward edge.
+that is 269 W alone, against some 180 in the lee. Who does not fit is in the
+gutter, as the ride's screen says (`among`): dropped at the same watts, or the
+first of a second echelon at the windward edge.
 
 **Nobody steers.** Your place across follows from who rides where along the
 road, those in front first. Your own phone picks it and tells the others, so

@@ -11,7 +11,7 @@ import { Beat } from '../engine/pace.js';
 import { BIKE_LEN } from '../engine/physics.js';
 import { FELT, leads, wheels } from '../engine/race.js';
 import { stats } from '../engine/recorder.js';
-import { place, spot } from '../engine/route.js';
+import { heading, place, spot } from '../engine/route.js';
 import { BACK, wideBack } from '../engine/world/camera.js';
 import { skyNow, skyOf } from '../engine/sky.js';
 import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zoneOf }
@@ -27,7 +27,7 @@ import { cue } from '../sound.js';
 import { me, store } from '../store.js';
 import { T, ZONES, btn, choice, fill, fmt, h, icon, inkOn, note, placeNote, relive, sheet, stepper } from '../ui.js';
 import { World3D, detail3d, load3d, textures3d, worldOf } from '../view/choice3d.js';
-import { Course } from '../view/course.js';
+import { Course, windMark } from '../view/course.js';
 import { Loading, bakeBar } from '../view/loading.js';
 import { Meter } from '../view/meter.js';
 import { Google, Street } from '../view/street.js';
@@ -97,11 +97,11 @@ export function rideScreen(app) {
   const waits = h('div', { class: 'waits', hidden: true }, h('div', {}, waitsFor, waitsLong), goNow);
   const before = h('div', { class: 'before' }, waits);
   let began = s.wait === 0;
-  // One line over the road. Beside how much out of the wind, a ? for what
-  // that is; the words change in place, so a tap on it is not lost.
+  // One line over the road. Beside how much out of the wind, or where in an
+  // echelon, a ? for what that is; the words change in place, so a tap on it is not lost.
   const hintText = new Text();
   const hint = h('div', { class: 'shelter', 'aria-live': 'off' }, hintText);
-  const windAsk = ask('draft');
+  const asks = { draft: ask('draft'), echelon: ask('echelon') };
   // The race: my place, how far the line is, a climb or sprint under way.
   // How far each of the others is, is on their tile.
   const standing = h('strong');
@@ -151,7 +151,8 @@ export function rideScreen(app) {
   // (an older app kept 'close' too: near).
   let zoom = store.get('zoom') === 'all' ? 'all' : 'near';
   const flipZoom = () => { zoom = zoom === 'all' ? 'near' : 'all'; store.set('zoom', zoom); course?.show(zoom); corner?.show(zoom); };
-  const course = s.route && !s.route.flat ? new Course(s.route, { zoom, tap: flipZoom, finish: s.finish, land }) : null;
+  const course = s.route && !s.route.flat ? new Course(s.route, { zoom, tap: flipZoom, finish: s.finish, land, wind: s.wind }) : null;
+  const wind = s.wind && !course && windMark(s.wind); // in the plan's line then
   // Zen, a rider sitting cross-legged: only the picture and the riders; all
   // else over it goes (css), and the ride goes on under it. A tap again, or
   // Escape, brings it back. Kept on the device.
@@ -895,7 +896,7 @@ export function rideScreen(app) {
         fill(now, h('strong', {}, clock),
           rep?.n > 0 && h('b', { class: 'rep' + (rep.on ? '' : ' off') }, h('span', { class: 'sr' }, T('interval ', 'interval ')),
             rep.on ? `${rep.n}/${rep.of}` : T(`${rep.n}/${rep.of} klaar`, `${rep.n}/${rep.of} done`)), stepAim,
-          avg && h('span', { class: 'avg' }, T('gem. ', 'avg '), h('b', {}, avg)), h('small', { class: 'mode' }, which()));
+          avg && h('span', { class: 'avg' }, T('gem. ', 'avg '), h('b', {}, avg)), h('small', { class: 'mode' }, which()), wind?.el);
         fill(then, next && h('span', {}, next), togo && h('span', { class: 'togo' }, T(`nog ${togo}`, `${togo} to go`)));
       }
       head.style.left = `${Math.min(100, (s.elapsed / length(s.workout)) * 100)}%`;
@@ -911,7 +912,7 @@ export function rideScreen(app) {
     } else {
       const other = !fields.includes('w') ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
       if (aim.textContent !== other) aim.textContent = other;
-      fill(now, h('strong', {}, fmt.time(time)), h('span', {}, which()));
+      fill(now, h('strong', {}, fmt.time(time), wind?.el), h('span', {}, which()));
     }
 
     // The demo trainer's slide: where I ride, while it is not moved.
@@ -922,6 +923,7 @@ export function rideScreen(app) {
     }
 
     if (course) course.update({ d: s.watching ? look ?? 0 : r.d || 0 });
+    if (wind) wind.at(heading(s.route, s.watching ? look ?? 0 : r.d || 0));
 
     // The one at the front, ringed yellow, as on the profile; who watches is not on the road.
     const places = [...(s.watching ? [] : [{ id: s.you, d: r.d ?? 0 }]), ...s.others];
@@ -956,15 +958,16 @@ export function rideScreen(app) {
 
     // One line about the targets, only when one has been missed for a
     // while, and once more when it is put right. Riding free in a group: the
-    // shelter of the wheel.
+    // shelter of the wheel, or in a side wind of the echelon, or that it has no room left.
     let line = s.workout || t.rpm || t.hr ? coach({ jp, jr, jh, t, v }) : '';
     if (line) { told = line; fixed = 0; } else if (told) { told = ''; fixed = ms; }
     if (!line && fixed && ms - fixed < 3000) line = T('Goed zo, weer op doel.', 'Good, on target again.');
     const saved = Math.round((1 - r.cf) * 100);
     const here = !line && placeName();
     if (here) line = here;
-    const air = !line && !s.workout && s.others.length > 0 && 1 - r.cf > FELT;
-    if (air) line = T(`${saved}% uit de wind`, `${saved}% less wind`);
+    const free = !line && !s.workout && s.others.length > 0, air = free && 1 - r.cf > FELT, among = free && s.lee?.among(s.you);
+    if (air) line = (among === 'echelon' ? T('In de waaier: ', 'In the echelon: ') : '') + T(`${saved}% uit de wind`, `${saved}% less wind`);
+    else if (among === 'gutter') line = T('Op de kant: de waaier is vol', 'In the gutter: the echelon is full');
     // On the way to the front, or at it: the wind is yours. What that means, once.
     const front = racing(road);
     mo.tick(a, (v.cadence || 0) > 0 || w > 20);
@@ -984,7 +987,8 @@ export function rideScreen(app) {
     const quiet = !line && said && !document.getElementById('note').classList.contains('show');
     if (quiet) line = said;
     if (hintText.data !== line) hintText.data = line;
-    if ((windAsk.parentNode === hint) !== air) { if (air) hint.append(windAsk); else windAsk.remove(); }
+    const asked = among ? asks.echelon : air ? asks.draft : null;
+    if (asked !== (hint.children[0] || null)) { hint.children[0]?.remove(); if (asked) hint.append(asked); }
     hint.classList.toggle('warn', !!told);
     hint.classList.toggle('said', !!quiet || !!here);
     hint.classList.toggle('lead', !!lead);

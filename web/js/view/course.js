@@ -3,9 +3,11 @@
 // ride's map with it, ride.js). Above it the slope, the height where I ride,
 // and what comes: the top, the next climb, or how far round; between them
 // the route's name, where it fits. A scale bar says how far is how wide; between groups apart, how many
-// seconds. Beside the slope, the road's surface where it is no plain road.
+// seconds. Beside the slope, the road's surface where it is no plain road, and
+// in a wind which way it blows as I ride.
 import { gap } from '../engine/race.js';
-import { ahead, outlook, place, setts, startOf, surfaceAt } from '../engine/route.js';
+import { ahead, heading, outlook, place, setts, startOf, surfaceAt } from '../engine/route.js';
+import { airAt } from '../engine/wind.js';
 import { T, fmt, h, icon, inkOn } from '../ui.js';
 
 // The one that follows the road: metres behind me, ahead, and a height every
@@ -37,11 +39,35 @@ const length = m => (m < 1000 ? `${m} m` : `${m / 1000} km`);
 const SURFACE = { paving_stones: land => (setts(land) ? T('kasseien', 'cobbles') : T('klinkers', 'cobbles')), gravel: () => T('grind', 'gravel'),
   dirt: () => T('onverhard', 'dirt'), unpaved: () => T('onverhard', 'unpaved') };
 
+// Where the air comes from as I ride, by eighths of the way round to the right.
+const SIDES = () => [T('tegen', 'against you'), T('schuin tegen, van rechts', 'from ahead on the right'), T('van rechts', 'from the right'),
+  T('schuin mee, van rechts', 'from behind on the right'), T('mee', 'behind you'), T('schuin mee, van links', 'from behind on the left'),
+  T('van links', 'from the left'), T('schuin tegen, van links', 'from ahead on the left')];
+// Air (wind.js's airAt) as an arrow the way it goes, up the way I ride: degrees
+// round to the right, by 15, so that it does not tremble; and which of SIDES.
+export const blowing = ({ head, side }) => ({ turn: Math.round((Math.atan2(side, -head) * 12) / Math.PI) * 15,
+  from: (Math.round((Math.atan2(-side, head) * 4) / Math.PI) + 8) % 8 });
+
+// The wind on the ride's screen: that arrow with its force, in words for who
+// cannot see it. at(dir): I ride `dir` degrees now.
+export function windMark(wind) {
+  const arrow = icon('up'), words = h('small', { class: 'sr' });
+  let last;
+  return { el: h('i', { class: 'c-wind' }, arrow, h('span', { class: 'sr' }, T(' windkracht ', ' wind force ')), String(wind.bft), words),
+    at(dir) {
+      const { turn, from } = blowing(airAt(wind, dir));
+      if (last === (last = `${turn} ${from}`)) return;
+      arrow.style.transform = `rotate(${turn}deg)`;
+      words.textContent = `, ${SIDES()[from]}, `;
+    } };
+}
+
 export class Course {
   // route: with heights. zoom: 'near' or 'all', changed by show(); tap: what a tap does.
   // finish: where the ride ends, in metres from the start; 0 for no end.
   // land: the route's country (routes.json), for what its paving stones are called.
-  constructor(route, { zoom = 'near', tap, finish = 0, land } = {}) {
+  // wind: the ride's (wind.js's windOf), or none.
+  constructor(route, { zoom = 'near', tap, finish = 0, land, wind } = {}) {
     this.route = route;
     this.land = land;
     this.finish = finish;
@@ -49,7 +75,8 @@ export class Course {
     this.canvas = h('canvas', { 'aria-hidden': 'true' });
     this.slope = h('span');
     this.ele = h('span', { class: 'c-ele' });
-    this.left = h('span', { class: 'c-left' }, this.slope, this.ele);
+    this.wind = wind && windMark(wind);
+    this.left = h('span', { class: 'c-left' }, this.slope, this.wind?.el, this.ele);
     this.right = h('span', { class: 'c-right' });
     this.name = h('span', { class: 'c-name' }, route.name || '');
     this.top = h('span', { class: 'c-top' }, this.left, this.name, this.right);
@@ -80,6 +107,7 @@ export class Course {
     this.el.classList.toggle('all', this.zoom === 'all');
     const surface = SURFACE[surfaceAt(r, d)]?.(this.land);
     fill2(this.slope, h('b', {}, fmt.num(grade * 100, 1) + '%'), surface && h('span', { class: 'c-surface' }, ` ${surface}`));
+    this.wind?.at(heading(r, d));
     fill2(this.ele, icon('peak'), h('span', { class: 'sr' }, T(' hoogte ', ' height ')), `${fmt.num(Math.round(here))} m`);
     let what;
     if (this.zoom === 'all') {

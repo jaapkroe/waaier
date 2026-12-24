@@ -32,6 +32,18 @@ try {
   assert.deepEqual(x.wind, plan.wind);
   if (process.argv[2]) { mkdirSync(process.argv[2], { recursive: true }); await page.screenshot({ path: `${process.argv[2]}/wind.png` }); }
   console.log(`ok  ${x.on.filter(o => o.S > 0.25).length} of ten in a lee, over ${(Math.max(...x.side) - Math.min(...x.side)).toFixed(1)} m of a road of ${x.width} m`);
+  // An arrow over the profile, in words for who cannot see it; and the line over the road says where I ride, with a ? for what that is.
+  assert.match(await page.locator('.course').getAttribute('aria-label'), new RegExp(` windkracht 6, .*van ${x.air.side > 0 ? 'links' : 'rechts'}, `));
+  assert.match(await page.locator('.c-wind .icon').evaluate(e => e.style.transform), /^rotate\(-?\d+deg\)$/);
+  await until('in the echelon', async () => /^In de waaier: \d+% uit de wind/.test(await page.locator('.shelter').textContent()), 60000);
+  await page.locator('.shelter').getByRole('button', { name: 'Uitleg: Waaier' }).click();
+  await page.getByRole('dialog', { name: 'Waaier' }).getByText(/rijdt op de kant/).waitFor();
+  await page.keyboard.press('Escape');
+  // No room left: in the gutter, close behind the last of a full road.
+  const [gutter] = await peek(page, `async app => { const s = app.session; s.lee.among = () => 'gutter'; const { cf } = s.ride; Object.defineProperty(s.ride, 'cf', { get: () => 1, set() {}, configurable: true });
+    await new Promise(r => setTimeout(r, 900)); const t = document.querySelector('.shelter').textContent; delete s.lee.among; delete s.ride.cf; s.ride.cf = cf; return [t]; }`);
+  assert.match(gutter, /^Op de kant: de waaier is vol/);
+  console.log('ok  the arrow of the wind, and the line over the road: in the echelon, in the gutter');
   // A lap by a rider's own legs: a time, and no record.
   await asReal(page);
   const total = await peek(page, 'app => app.session.route.total');

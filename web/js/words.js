@@ -90,6 +90,20 @@ const WORDS = {
       'No steering needed. Ride as hard as the one ahead and you stay on the wheel. Ease off and a gap opens; push on and you go past.'),
     T('Kop afgeven? Rij vooraan een poosje 10% rustiger, dan komt de volgende voorbij.',
       'Want to hand over the lead? Ride 10% easier at the front for a while, and the next one comes past.')],
+  wind: () => [T('Wind', 'Wind'),
+    T('Kies je wind bij een rit, dan waait hij overal even hard en uit dezelfde hoek. Op een rondje krijg je hem dus van alle kanten.',
+      'Pick wind for a ride, and it blows as hard everywhere, from the same side. So on a loop you get it from every side.'),
+    T('De pijl op het rijscherm wijst waar de lucht heen gaat: omlaag is tegen, omhoog is mee. Het getal ernaast is de windkracht.',
+      'The arrow on the ride screen points where the air goes: down is against you, up is with you. The number beside it is the wind force, in Beaufort.'),
+    T('Op 200 watt rij je op het vlakke zo’n 34 km/u, en met windkracht 5 recht tegen nog 22. Een rit met wind geeft geen records.',
+      'On 200 watts you ride some 34 km/h on the flat, and 22 straight into a wind of force 5. A ride with wind sets no records.')],
+  echelon: () => [T('Waaier', 'Echelon'),
+    T('Komt de wind van opzij, dan zit je niet recht achter een ander uit de wind, maar schuin ernaast. Zo rijdt een groep schuin over de weg: een waaier.',
+      'With the wind from the side, the shelter is not right behind another rider but beside them, a little back. So a group rides slantwise across the road: an echelon.'),
+    T('Er passen er zoveel in als de weg breed is: zo’n vijf op een fietspad, acht op een weg van 5 meter. Wie er niet meer bij past, rijdt op de kant: vol in de wind.',
+      'It holds as many as the road is wide: some five on a cycle path, eight on a road of 5 metres. Who no longer fits rides in the gutter, with all of the wind.'),
+    T('Sturen hoeft niet: wie voorin rijdt, heeft het eerst een plek. Op de kant? Trap even door tot je ertussen zit, of begin met wie achter je komt een tweede waaier.',
+      'No steering needed: who rides in front has a place first. In the gutter? Push on until you are in, or start a second echelon with who comes behind you.')],
   company: () => [T('Computerrijders', 'Computer riders'),
     T('Voor als je alleen rijdt. Geen echte mensen, wel een echt wiel om achter te zitten.',
       'For when you ride alone. Not real people, but a real wheel to sit on.'),
@@ -139,7 +153,8 @@ const WORDS = {
 };
 
 // The words of the ride screen, for its settings.
-export const RIDE = ['wkg', 'pct', 'zones', 'cadence', 'vam', 'heart', 'lthr', 'erg', 'level', 'even', 'together', 'draft', 'company', 'aim', 'own', 'watch', 'ftp'];
+export const RIDE = ['wkg', 'pct', 'zones', 'cadence', 'vam', 'heart', 'lthr', 'erg', 'level', 'even', 'together', 'draft', 'wind', 'echelon', 'company',
+  'aim', 'own', 'watch', 'ftp'];
 export const KEYS = Object.keys(WORDS);
 export const word = key => WORDS[key]();
 

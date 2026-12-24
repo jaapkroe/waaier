@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Trail } from '../web/js/engine/race.js';
-import { NEAR, apart, pile, scale, scaleAt, secs, stacks, tags } from '../web/js/view/course.js';
+import { NEAR, apart, blowing, pile, scale, scaleAt, secs, stacks, tags } from '../web/js/view/course.js';
 import { fmt } from '../web/js/ui.js';
 
 test('every rider at the real place; too close together, one stack there, the front on top', () => {
@@ -26,6 +26,13 @@ test('a stack shows three at most, me always among them, and how many more', () 
   // Ridden back on the whole route, further on the road is to the left: still the front on top.
   const [back] = stacks([{ n: 'a', x: 50, d: 9000 }, { n: 'b', x: 55, d: 8990 }], 16);
   assert.deepEqual(back.shown.map(o => o.n), ['a', 'b']);
+});
+
+// Up is ahead: the arrow points where the air goes, and the words say where it comes from.
+test('the arrow of the wind turns with the way I ride', () => {
+  const at = (head, side) => { const { turn, from } = blowing({ head, side }); return [((turn % 360) + 360) % 360, from]; };
+  assert.deepEqual([[6, 0], [0, -6], [-6, 0], [0, 6]].map(x => at(...x)), [[180, 0], [270, 2], [0, 4], [90, 6]], 'against me, from the right, with me, from the left');
+  assert.deepEqual([[4, -4], [-4, -4], [-4, 4], [4, 4]].map(x => at(...x)), [[225, 1], [315, 3], [45, 5], [135, 7]]);
 });
 
 test('the profile shows the 1.5 km around me, 500 m of it behind me; the scale bar a round length', () => {
