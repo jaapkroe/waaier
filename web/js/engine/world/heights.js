@@ -265,7 +265,9 @@ export function shapeLand(W) {
   const offOurs = (x, y, d, n) => (past(n, x, y) > 0 || deck[n] === 1 ? Infinity : d - road[n].q.w / 2);
   const railsOver = W.tracks.filter(({ pts, bridge }) => bridge && crossingOf(W, pts) >= 0).map(({ pts }) => pts);
   const bridges = [...over.map(([, pts]) => pts), ...railsOver].flatMap(pts => [pts[0], pts.at(-1)]);
-  const { laid, lineBy, roadBy, lost, lift, cap: capped, uneven } = layRoads(W, land, bridges, (x, y) => {
+  planBanks(W);
+  const bank = W.bankAt || (() => 0);
+  const { laid, lineBy, roadBy, lost, lift, cap: capped, uneven } = layRoads(W, land, bank, bridges, (x, y) => {
     if (dist[Math.floor((near.y1 - y) / near.cell) * near.w + Math.floor((x - near.x0) / near.cell)] > 1e8) return null;
     const { n, d } = nearRoad(x, y, R), p = road[n], tip = p ? tipAt(x, y) : null;
     // What comes onto a bridge with ours does so at its end, beside us.
@@ -274,7 +276,10 @@ export function shapeLand(W) {
     const under = deck[n] && d < Math.max(edgeOf(n, -1), edgeOf(n, 1)) + 1 ? { top: p.z - UNDER_DECK - 0.3 } : null;
     // At a bridge's end it can cross ours, under its asphalt there so that this lies on top to its edge, or go under it.
     if (deck[n] && (d > p.q.w / 2 + 2 || !tips.some(t => Math.abs(t.n - n) < 4))) return under;
-    return { off: d - p.q.w / 2, verge: hill ? 1.5 : 8, share: 1 - blendTo(d - spare(n, x, y)), z: p.z - (deck[n] && d < p.q.w / 2 ? 0.4 : 0), dir: p.dir, ...under };
+    // On the bank over a sunken road it lies as that does, but evenly.
+    const up = bank(x, y);
+    const z = p.z + up - (deck[n] && d < p.q.w / 2 ? 0.4 : 0);
+    return { off: d - p.q.w / 2, verge: hill ? 1.5 : 8, share: up ? 0.3 : 1 - blendTo(d - spare(n, x, y)), z, dir: p.dir, ...under };
   });
   for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) {
     const k = j * near.w + i, x = near.x(i), y = near.y(j), dem = land[k];
@@ -332,7 +337,7 @@ export function shapeLand(W) {
 // also a path, where that comes to ours or leads from one that does to another: any other goes over it. No mound of it is left between two
 // that come out within MOUND m of each other.
 const BRINK = 0.8, MOUND = 30;
-function raiseBanks(W, ground) {
+function planBanks(W) {
   const { world, road, near, nearRoad } = W, N = road.length, through = [];
   W.bankAt = null;
   if (!road.some(p => p.has.banks)) return;
@@ -374,13 +379,16 @@ function raiseBanks(W, ground) {
     for (const [a, b] of through) up = Math.min(up, Math.max(0, toLine(x, y, a, b) - 3.5 - near.cell * smooth(12, 22, hit.d)) / 1.4);
     return up;
   };
-  // Only round the stretches that have one.
+}
+// The ground there, only round the stretches that have one.
+function raiseBanks({ road, near, bankAt }, ground) {
+  if (!bankAt) return;
   const done = new Uint8Array(near.w * near.h), r = Math.ceil(70 / near.cell) + 1;
   for (const p of road) if (p.bank[0] + p.bank[1] > 0) {
     const ci = Math.floor((p.x - near.x0) / near.cell), cj = Math.floor((near.y1 - p.y) / near.cell);
     for (let j = Math.max(0, cj - r); j <= Math.min(near.h - 1, cj + r); j++) for (let i = Math.max(0, ci - r); i <= Math.min(near.w - 1, ci + r); i++) {
       const k = j * near.w + i;
-      if (!done[k]) { done[k] = 1; ground[k] += W.bankAt(near.x(i), near.y(j)); }
+      if (!done[k]) { done[k] = 1; ground[k] += bankAt(near.x(i), near.y(j)); }
     }
   }
 }

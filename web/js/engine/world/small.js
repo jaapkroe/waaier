@@ -150,7 +150,7 @@ class Drawn extends Ground {
 // How high its points are: W's G from here on.
 export function layGround(W) {
   const { near, ground, road, reach, onRoad, deck, G: low, DET, beside, sideBase, surface, topAt, waterAt, bedAt } = W;
-  const { cls, small, past, land, tipAt, pastTip, lineBy, roadBy, offOurs, bankAt, quayAt } = W, w = near.w;
+  const { cls, small, past, land, tipAt, pastTip, lineBy, roadBy, offOurs, quayAt } = W, w = near.w;
   const { by, slots, steep, far, from, way, id, X0, Y0, e } = small, out = new Grid(near, reach);
   const own = new Float32Array(far.length), drawn = new Float32Array(far.length), cap = new Float32Array(far.length).fill(Infinity), hid = new Uint8Array(far.length);
   // Beside each sample a point stays as low as the road's side is within
@@ -208,7 +208,7 @@ export function layGround(W) {
   const quayed = (x, y) => !!quayAt && [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => { const q = quayAt(x + a, y + b); return q && q[0] < q[3] + 3; });
   const onWay = (x, y, k) => {
     const z = fine(k, x, y) === 1 ? roadBy(x, y) : null;
-    return z === null || tipAt(x, y) !== null || quayed(x, y) ? null : z + (bankAt ? bankAt(x, y) : 0);
+    return z === null || tipAt(x, y) !== null || quayed(x, y) ? null : z;
   };
   // How high the road would lie m beyond its end at sample n.
   const goesOn = (n, m) => { const p = road[n], q = road[n ? n - 1 : 1]; return p.z + ((p.z - q.z) * m) / Math.abs(p.d - q.d); };
@@ -232,7 +232,7 @@ export function layGround(W) {
       }
       // Another road goes along a slope level from side to side, its bed cut in and filled up; under a deck of ours too.
       const line = way[v] < VERGE && !atTip ? lineBy(x, y, d < 1e8 ? offOurs(x, y, d, from[v]) : Infinity) : null;
-      if (line) z += (line[1] + (bankAt ? bankAt(x, y) : 0) - z) * line[0] * fine(j * w + i, x, y);
+      if (line) z += (line[1] - z) * line[0] * fine(j * w + i, x, y);
       // The bed of a stream, but where such a road goes over it.
       if (water === null && !atTip) z += (bedAt(x, y, z) - z) * (1 - (line?.[0] || 0)) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
       // Under a quay down to the water, behind it up to the land.

@@ -1081,6 +1081,10 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   const two = having([[150, 450, { banks: [0, 4] }]], { z: () => 100, style: 'nl', country: 'NL', roads: [270, 290].map(y => ['path', null, [[0, y], [60, y]]]) });
   near(top(two, 11, 280)[0], 100, 0.8, 'the land between two paths');
   assert.ok(top(two, 11, 380)[0] > 102.5, 'the bank further on');
+  // One that turns off in the opening to go on along ours goes up the bank as a path does, not with it at once.
+  const along = having([[150, 450, { banks: [0, 4] }]], { z: () => 100, style: 'nl', country: 'NL', roads: [['path', null, [[0, 270], [12, 270], [60, 270]]], ['path', null, [[12, 270], [12, 420]]]] });
+  for (let y = 272; y < 300; y += 2) assert.ok(top(along, 12, y + 2)[0] - top(along, 12, y)[0] < 1.05, `the path up the bank at ${y} m`);
+  assert.ok(top(along, 12, 340)[0] > 103, 'and lies on it further on');
   // Below the Furka guard stones stand over the drop, with room between them.
   const falls = x => (x > 5 ? 100 - 2 * (x - 5) : 100), tall = (s, x, from) => Array.from({ length: 200 }, (_, i) => top(s, x, from + i * 0.1)[0] > 100.4).filter(Boolean).length;
   const stones = tall(having([[300, LONG, STRETCHES.furka[0].has]], { z: falls, country: 'CH' }), 3.9, 400);

@@ -187,7 +187,7 @@ shapes are done by Clipper2 and earcut, in `web/vendor/`.
 In life a road is level from side to side and even along, and the land is cut and
 filled to it. So are they (`laid.js`): each has a line of its own in height, which
 follows the land but not its bumps, goes up or down from our road's edge where it
-leaves that, a path too, and runs level with who lies beside it. The land is then
+leaves that, a path too, also onto the bank of a sunken road, and runs level with who lies beside it. The land is then
 as high as that line, and its own again a few metres on; our banks, faces and
 walls are open for it (`sides.js`). A path and a track follow the land closer, and
 are left out where that is too steep to walk. Steps go up in treads.

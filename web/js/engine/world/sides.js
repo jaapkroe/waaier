@@ -91,7 +91,7 @@ export function shapeSides(W) {
     const mine = own * Math.max(0.1, far - (q?.q.w || 0) / 2), yours = its * Math.max(0.1, d - p.q.w / 2), to = yours > 0 ? (mine * z + yours * q.z) / (mine + yours) : z;
     const lies = l + (to - l) * Math.max(own, its) + bank, line = lineBy(x, y, offOurs(x, y, d, n));
     // At a bridge's end it lies as high as that has it (bridges.js).
-    return Math.max(line ? lies + (line[1] + bank - lies) * line[0] : lies, tipAt(x, y) ?? -Infinity);
+    return Math.max(line ? lies + (line[1] - lies) * line[0] : lies, tipAt(x, y) ?? -Infinity);
   };
   const banked = (n, o) => bankedAt(n, o.s > 0 ? 1 : 0);
   const beside = Array.from({ length: N }, () => [null, null]);

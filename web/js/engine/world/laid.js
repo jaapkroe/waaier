@@ -38,7 +38,8 @@ const over = (A, B, hw, fn) => {
   for (let t = 0; t < 0.999; t += by) for (const o of [-hw, 0, hw]) fn(A.x + dx * t + (dy / l) * o, A.y + dy * t - (dx / l) * o, A.z + (B.z - A.z) * t);
 };
 
-// The land (a Grid's data, on its samples) with those roads laid in it, in place; water they lie in is land there. ends: where the
+// The land (a Grid's data, on its samples) with those roads laid in it, in place; water they lie in is land there. bank(x, y): how high a bank
+// stands on that there, m (heights.js), which they go up on and down from as well. ends: where the
 // map's bridges over ours come down. own(x, y): our road there, {off: m from its edge, share: how much the land is brought to it,
 // 0..1, z, dir, verge: m from its edge that the land is as high as it}, with top, how high they come at most, under its deck, or null. Gives:
 //   laid(k, off)       how much the land at sample k, off m from ours' edge, lies as one of those roads does, 0..1
@@ -49,9 +50,9 @@ const over = (A, B, hw, fn) => {
 //   lift(x, y, z)      one there is no lower than z, on the bank up to a bridge (over.js), and who comes to it goes up to that
 //   cap(x, y)          how high a bank can stand at (x, y): it comes down to each of them that lies lower, its sides 2 in 3
 //   uneven             of a cell, by its first sample, 1 where only the small ones can tell how a road lies
-export function layRoads(W, land, ends, own) {
+export function layRoads(W, land, bank, ends, own) {
   const { near, isWet } = W, { w, h, cell } = near, N = w * h, uneven = new Uint8Array(N), L = new Ground(near, land);
-  const { P, links, at } = linesOf(W, land), bins = new Map(), filed = new Map();
+  const { P, links, at } = linesOf(W, land, bank), bins = new Map(), filed = new Map();
   P.forEach((p, i) => file(bins, binOf(p.x, p.y), i));
   const round = (x, y, fn) => { for (let a = -BIN; a <= BIN; a += BIN) for (let b = -BIN; b <= BIN; b += BIN) for (const i of bins.get(binOf(x + a, y + b)) || NONE) fn(i); };
   setHeights(P, ends.map(p => at.get(spot(p))).filter(i => i !== undefined), round, own);
@@ -82,9 +83,9 @@ export function layRoads(W, land, ends, own) {
     // However steep the land is, all three samples of the ground's triangles that a road lies on are as high as it.
     if (!foot) over(A, B, hw, (x, y) => { const [k, , l, , m] = L.round(x, y); for (const q of [k, l, m]) if (all[q]) most[q] = 1; });
   }
-  for (let k = 0; k < N; k++) if (all[k]) { land[k] += (sum[k] / all[k] - land[k]) * most[k]; isWet[k] = 0; }
+  for (let k = 0; k < N; k++) if (all[k]) { land[k] += (sum[k] / all[k] - bank(near.x(k % w), near.y(Math.floor(k / w))) - land[k]) * most[k]; isWet[k] = 0; }
   // Two of them close by at different heights, as the legs of a hairpin, are more than those samples can tell.
-  for (const [a, b, foot, hw] of free) if (!foot) over(P[a], P[b], hw, (x, y, z) => { if (Math.abs(L.at(x, y) - z) > 0.25) uneven[L.round(x, y)[0]] = 1; });
+  for (const [a, b, foot, hw] of free) if (!foot) over(P[a], P[b], hw, (x, y, z) => { if (Math.abs(L.at(x, y) + bank(x, y) - z) > 0.25) uneven[L.round(x, y)[0]] = 1; });
   const from = off => smooth(0, FROM, off);
   return {
     uneven,
@@ -135,7 +136,7 @@ export function layRoads(W, land, ends, own) {
 // Those roads as lines: their points P (of what: foot 1 where it is walked on, half its width, its weight; z: how high the land is there;
 // next: the points next to it, with how far that is; all: those, and who is at the other end of a bridge), the links between them
 // [a, b, foot, hw, weight], and each point by its place (at): two roads meet in a point of the map's.
-function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
+function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land, bank) {
   const { w, h, cell } = near, C = 25, P = [], links = [], at = new Map(), far = Math.ceil(SEEN[0] / C) + 1;
   // How far ours is, in squares of C m of the frame, so that they are the same in every piece of a world.
   const X0 = Math.floor(near.x0 / C) * C, Y1 = Math.ceil(near.y1 / C) * C, cw = Math.ceil((w * cell) / C) + 2, ch = Math.ceil((h * cell) / C) + 2;
@@ -157,7 +158,7 @@ function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
       sum += by * land[k];
       all += by;
     }
-    return { z: sum / all, wet: all < 1e-7 };
+    return { z: sum / all + bank(x, y), wet: all < 1e-7 };
   };
   const point = (x, y, of) => {
     const key = spot([x, y]), there = at.get(key);
