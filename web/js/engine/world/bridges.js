@@ -79,8 +79,16 @@ export function findDecks(W) {
     byOurs(list, (n, o, way, at) => { if (way > 0.7 && deck[n] === 1 && at <= i + 1) i = at + 1; });
     return i && Math.min(list.length - 1, i + 1);
   };
+  // Where ours lies on the land on such a bridge, its other roads beside ours do too.
+  const lies = pts => {
+    let on = 0, all = 0;
+    byOurs(pts, (n, o, way, at, d) => { if (way > 0.7 && d < 20 && mapped[n] && !deck[n]) on++; });
+    for (let i = 1; i < pts.length; i++) all += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]) / 2;
+    return on > all / 2;
+  };
   const roads = W.world.roads?.flatMap(r => {
     const [k, surf, pts, bridge] = r;
+    if (bridge === 1 && lies(pts)) return [[k, surf, pts]];
     if (bridge === 1 || k === 'steps' || pts.length < 2 || !(ends.has(spot(pts[0])) || ends.has(spot(pts.at(-1))))) return [r];
     const line = runOf(pts, () => 0), last = line.length - 1, a = beyond(line, pts[0]), b = Math.max(a, last - beyond([...line].reverse(), pts.at(-1)));
     if (!a && b === last) return [r];

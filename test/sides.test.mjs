@@ -908,12 +908,22 @@ test('a bridge the map begins on our road lies as high as that there, and nothin
   for (let y = 246; y < 300; y += 1) for (const x of [-2, 0, 1, 2]) for (const [z] of over(s, x, y)) assert.ok(z < dip(x, y) + 0.15, `${z - dip(x, y)} m over us at ${x}, ${y}`);
 });
 
+// Rue Caulaincourt in Paris: its bridge is hardly over the height map, so ours lies on the land there; the map's line of our own road and its
+// pavements were each a bridge, with railings, one of them in our road.
+test('on a bridge of the map where our road lies on the land the pavements beside it do too, and no railing stands in it', () => {
+  // It sags, as a street does and the line from end to end of a bridge does not.
+  const on = [[0, 200], [0, 350]], beside = [[6.5, 200], [6.5, 350]], z = y => 101.5 + 1.8 * Math.min(1, ((y - 275) / 75) ** 2);
+  const { s } = world({ z: () => 100, runs: (x, y) => z(y), land: 5, roads: [['secondary', null, on, 1], ['footway', null, beside, 1], ['footway', null, [[1, 420], [60, 424]], 1]] });
+  for (let y = 190; y < 440; y += 1.3) for (let x = -2.6; x <= 2.6; x += 0.4) near(top(s, x, y)[0], z(y), 0.25, `our road at ${x}, ${y}`);
+  for (let y = 215; y < 335; y += 1.3) for (let x = 3; x <= 8.5; x += 0.25) assert.ok(top(s, x, y)[0] < z(y) + 0.3, `${top(s, x, y)} beside it at ${x}, ${y}`);
+});
+
 test('a bridge of the map that lies on the land but for a hand gets no deck there, and no rails, nor one over a ditch', () => {
   const drawn = (high, to = 12) => {
     let n = 0;
     const pen = { band: () => n++, ribbon: () => n++, box: () => n++ }, P = Array.from({ length: 20 }, (_, i) => ({ x: 10, y: i * 2, z: 100 + (i > 8 && i < to ? high : 0), s: i * 2 }));
     drawOvers({ overs: new Map(), sides: [{ bridge: 1, pts: [], P, hw: 3.5, runs: [{ i: 0, j: 19 }] }], mine: () => true, near: { inside: () => true }, G: { at: () => 100 },
-      byDeck: () => false, penAt: () => pen, cut: pts => [pts], CONCRETE: [1, 1, 1] });
+      byDeck: () => false, offRoad: () => () => true, penAt: () => pen, cut: pts => [pts], CONCRETE: [1, 1, 1] });
     return n;
   };
   assert.equal(drawn(0.3), 0);

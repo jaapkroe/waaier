@@ -182,16 +182,16 @@ export const deckAt = ({ run }) => {
 };
 
 // Their decks, with a rail each side, and what carries them (ways.js draws the road on it); and those of the map's other bridges, where
-// they stand clear of the land, for SHORT m or more and half a metre somewhere, and are not on our deck.
+// they stand clear of the land, for SHORT m or more and half a metre somewhere, and are not on our deck nor on our road.
 export function drawOvers(W) {
-  const { overs, sides, mine, near, G, byDeck, penAt, cut, CONCRETE } = W, STEEL = hex('#7f8a8c'), over = new Set([...overs.keys()].map(r => r[2]));
+  const { overs, sides, mine, near, G, byDeck, offRoad, penAt, cut, CONCRETE } = W, STEEL = hex('#7f8a8c'), over = new Set([...overs.keys()].map(r => r[2]));
   const decks = [...overs.values()].map(({ run, wide }) => ({ run, wide, deep: DECK }));
   for (const { bridge, pts, P, hw, runs } of sides) if (bridge === 1 && !over.has(pts)) for (const { i, j } of runs) {
-    const clear = t => P[t].z - G.at(P[t].x, P[t].y), free = t => t >= i && t <= j && clear(t) > 0.1 && !byDeck(P[t].x, P[t].y);
+    const clear = t => P[t].z - G.at(P[t].x, P[t].y), off = offRoad(hw + 0.5), free = t => t >= i && t <= j && clear(t) > 0.1 && !byDeck(P[t].x, P[t].y) && off(P[t].x, P[t].y);
     for (let a = i; a <= j; a++) if (free(a)) {
       let b = a, most = clear(a);
       while (free(b + 1)) most = Math.max(most, clear(++b));
-      const from = Math.max(i, a - 1), to = Math.min(j, b + 1);
+      const [from, to] = [a - 1, b + 1].map((t, e) => (t >= i && t <= j && off(P[t].x, P[t].y) ? t : [a, b][e]));
       if (most >= 0.5 && P[to].s - P[from].s >= SHORT) decks.push({ run: P.slice(from, to + 1).map(p => [p.x, p.y, p.z, p.s]), wide: 2 * hw, deep: hw < 2 ? DECK / 2 : DECK });
       a = b;
     }
