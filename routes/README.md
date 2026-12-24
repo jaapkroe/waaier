@@ -99,7 +99,8 @@ each costs: `roads` names one of its tables (`bike`; `road`, of those only the
 paved ones, cycle paths and quiet roads first; `pass`, the main road over a
 pass), `costs` changes some of them, or says all without `roads`.
 
-It takes cycle paths before busy roads, skips tunnels (a route may
+It takes cycle paths before busy roads, and of a road in two halves the one
+that goes its way (a metre against a one-way street costs `AGAINST` times as much), skips tunnels (a route may
 pass under one up to `tunnels` m long), and gives a bridge its height:
 straight from bank to bank, with a slight rise. Each point goes to the
 nearest crossing of roads (of the biggest network, not of a lane that only

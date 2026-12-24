@@ -69,6 +69,10 @@ BIKE = {'cycleway': 1.0, 'residential': 1.15, 'living_street': 1.2, 'unclassifie
 ROAD = {k: v for k, v in BIKE.items() if k not in ('path', 'track', 'pedestrian', 'footway')}
 # Up a pass: the road over it, before the lanes beside it.
 PASS = {'primary': 1.0, 'secondary': 1.0, 'tertiary': 1.0, 'trunk': 1.2, 'unclassified': 1.5, 'residential': 1.5}
+# Against a one-way street a metre costs so many times as much: of a road in
+# two halves the route takes the one that goes its way. Whether cyclists may
+# ride it the other way Overture does not say.
+AGAINST = 3
 # What a way's `roads` names; its `costs` go over them, or stand alone.
 ROADS = {None: {}, 'bike': BIKE, 'road': ROAD, 'pass': PASS}
 
@@ -81,13 +85,19 @@ def entry(rid):
     return json.loads(out.stdout)
 
 
+def against(rules, way, a, b):
+    """Whether one may not ride a segment `way` ('forward', 'backward') between fractions a and b."""
+    return any(f['access_type'] == 'denied' and (f['when'] or {}).get('heading') == way and not f['when'].get('mode') and
+               (f['between'] is None or (f['between'][0] < b and f['between'][1] > a)) for f in rules or [])
+
+
 def segments(bbox):
     s3 = fs.S3FileSystem(anonymous=True, region='us-west-2')
     d = ds.dataset(OVERTURE + 'theme=transportation/type=segment', filesystem=s3, format='parquet')
     w, s, e, n = bbox
     f = ((pc.field('bbox', 'xmin') < e) & (pc.field('bbox', 'xmax') > w) & (pc.field('bbox', 'ymin') < n) &
          (pc.field('bbox', 'ymax') > s) & (pc.field('subtype') == 'road'))
-    return d.to_table(columns=['id', 'class', 'names', 'connectors', 'road_flags', 'geometry'], filter=f).to_pylist()
+    return d.to_table(columns=['id', 'class', 'names', 'connectors', 'road_flags', 'access_restrictions', 'geometry'], filter=f).to_pylist()
 
 
 def main(rid):
@@ -135,10 +145,11 @@ def main(rid):
                 continue
             pts = piece(c0['at'], c1['at'])
             length = (c1['at'] - c0['at']) * L
-            for u, v, line in ((c0['connector_id'], c1['connector_id'], pts), (c1['connector_id'], c0['connector_id'], pts[::-1])):
+            for u, v, line, way in ((c0['connector_id'], c1['connector_id'], pts, 'forward'), (c1['connector_id'], c0['connector_id'], pts[::-1], 'backward')):
                 old = edges.setdefault(u, {}).get(v)
-                if old is None or old[0] > length * cost:
-                    edges[u][v] = (length * cost, line, f"{(r['names'] or {}).get('primary') or '-'} ({r['class']})", length)
+                weight = length * cost * (AGAINST if against(r['access_restrictions'], way, c0['at'], c1['at']) else 1)
+                if old is None or old[0] > weight:
+                    edges[u][v] = (weight, line, f"{(r['names'] or {}).get('primary') or '-'} ({r['class']})", length)
     # Each point to the nearest crossing of the biggest network of roads
     # (not to a lane that only joins tracks the bike does not take),
     seen, big = set(), set()
