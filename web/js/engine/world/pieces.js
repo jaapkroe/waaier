@@ -74,14 +74,17 @@ export function nearestD(route, lat0, lon0, spans = null, first = firstTime(rout
 // Whether d m along the route lies in a stretch of it, [from, to].
 const inSpan = (route, d, [a, b]) => d >= a && (d < b || b >= route.total);
 
-// What of a world a piece of it draws (scenery.js's build has what span, beside and held are): mine(x, y): whether what lies there is
-// its; ours(d): whether our road there is: its own stretch, and where the route comes by at another time, in a piece that is not there
-// with it; covered(x, y, most): how far (x, y) lies from the road of the piece drawn with it that has the ground there, m; Infinity where
-// none has within `most`. Of a world in one piece (no span) all of it.
+// What of a world a piece of it draws (scenery.js's build has what span, beside
+// and held are): mine(x, y): whether what lies there is its; ours(d): whether
+// our road there is: where the route came by first in its own stretch, or in a
+// piece that is not there with it; covered(x, y, most): how far (x, y) lies from
+// the road of the piece drawn with it that has the ground there, m; Infinity
+// where none has within `most`. Of a world in one piece (no span) all of it.
 export function shareOf(world, route, span, beside, held) {
   if (!span) return { piece: false, mine: () => true, ours: () => true };
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180), first = firstTime(route), within = (d, s) => inSpan(route, d, s);
-  const at = d => { const i = Math.min(route.n - 1, Math.max(0, Math.round(d / route.step))); return [(route.lon[i] - world.lon0) * kx, (route.lat[i] - world.lat0) * M]; };
+  const point = d => Math.min(route.n - 1, Math.max(0, Math.round(d / route.step)));
+  const at = d => { const i = point(d); return [(route.lon[i] - world.lon0) * kx, (route.lat[i] - world.lat0) * M]; };
   const rest = ([a, b]) => [...(a > 0 ? [[0, a]] : []), ...(b < route.total ? [[b, route.total]] : [])];
   const nearest = (own, others = rest(own)) => nearestD(route, world.lat0, world.lon0, [own, ...others], first);
   const near = nearest(span, beside), others = beside || rest(span), mine = (x, y) => within(near(x, y), span);
@@ -95,7 +98,10 @@ export function shareOf(world, route, span, beside, held) {
   });
   return {
     piece: true, mine,
-    ours: d => within(d, span) || (!others.some(s => within(d, s)) && world.near.inside(...at(d)) && mine(...at(d))),
+    ours: d => {
+      const i = point(d), e = first[i] === i ? d : first[i] * route.step;
+      return within(e, span) || (!others.some(s => within(e, s)) && world.near.inside(...at(e)) && mine(...at(e)));
+    },
     covered: (x, y, most) => {
       for (const { own, by, box } of has) {
         if (x < box[0] - most || x > box[1] + most || y < box[2] - most || y > box[3] + most) continue;
