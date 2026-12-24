@@ -929,7 +929,7 @@ test('a bridge of the map that lies on the land but for a hand gets no deck ther
     let n = 0;
     const pen = { band: () => n++, ribbon: () => n++, box: () => n++ }, P = Array.from({ length: 20 }, (_, i) => ({ x: 10, y: i * 2, z: 100 + (i > 8 && i < to ? high : 0), s: i * 2 }));
     drawOvers({ overs: new Map(), sides: [{ bridge: 1, pts: [], P, hw: 3.5, runs: [{ i: 0, j: 19 }] }], mine: () => true, near: { inside: () => true }, G: { at: () => 100 },
-      byDeck: () => false, offRoad: () => () => true, penAt: () => pen, cut: pts => [pts], CONCRETE: [1, 1, 1] });
+      byDeck: () => false, offRoad: () => () => true, offWays: () => () => true, penAt: () => pen, cut: pts => [pts], CONCRETE: [1, 1, 1] });
     return n;
   };
   assert.equal(drawn(0.3), 0);
