@@ -3,7 +3,7 @@ import { hex } from '../things.js';
 import { camera, hidden } from './camera.js';
 import { PAVED, TOWN } from './land.js';
 import { ROAD_STEP } from './levels.js';
-import { bendsAt, numbered } from './line.js';
+import { bendsAt, climbOf, numbered } from './line.js';
 import { cellKey, wrap } from './maths.js';
 
 // How big a sign is, m: its board, wide and high, and how far up it hangs (a stone: 0); a town's as long as its name.
@@ -56,13 +56,14 @@ export function putSigns(W) {
     });
   }
   if (signsOf.has('km')) {
-    for (let km = 1; km * 1000 < route.total; km++) {
-      if (!ours(km * 1000)) continue;
-      const d0 = km * 1000, { x, y, z, dir } = place(d0), q = place(Math.min(route.total - 1e-6, d0 + 1000)), wa = half(d0);
+    const [foot, top] = climbOf(route);
+    for (let left = 1; top - left * 1000 > foot; left++) {
+      const d0 = top - left * 1000;
+      if (!ours(d0)) continue;
+      const { x, y, z, dir } = place(d0), q = place(Math.min(route.total - 1e-6, d0 + 1000)), wa = half(d0);
       const falls = e => L.at(x + Math.cos(dir) * e * (wa + 4), y - Math.sin(dir) * e * (wa + 4)) < z - 1.2;
       const e = hill && falls(riding) && !falls(-riding) ? -riding : riding, w = wa + 0.25;
-      add({ kind: 'km', left: Math.round((route.total - d0) / 1000),
-        grade: ((q.z - z) / Math.max(1, Math.min(1000, route.total - d0))) * 100, x: x + Math.cos(dir) * e * w, y: y - Math.sin(dir) * e * w, z, dir });
+      add({ kind: 'km', left, grade: (q.z - z) / 10, x: x + Math.cos(dir) * e * w, y: y - Math.sin(dir) * e * w, z, dir });
     }
   }
 

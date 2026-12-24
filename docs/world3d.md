@@ -287,8 +287,10 @@ on earth (`landmarks.js`), so a GPX of your own that passes there has them too.
 ### Signs
 
 The town sign as its country has it, with the nearest place's name. A stone at
-every kilometre of a climb. A board at each hairpin of the climbs that have
-them. They are drawn by the app, and worn by the weather (`signs.js`,
+every kilometre of a climb, with how far it is to the top. A board at each
+hairpin of the climbs that have them. Both stand from the foot of the route's
+largest climb to its top (`climbOf` in `line.js`), not on the run-in or the way
+down. They are drawn by the app, and worn by the weather (`signs.js`,
 `signs3d.js`). The ride also says them as you pass (`names.js`).
 
 ### Trees and plants

@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { nameAt, names } from '../web/js/engine/names.js';
-import { unpack } from '../web/js/engine/route.js';
+import { build, unpack } from '../web/js/engine/route.js';
+import { climbOf, hairpins, numbered } from '../web/js/engine/world/line.js';
 import { ROADS } from './roads.mjs';
 
 const road = id => unpack(ROADS.find(r => r.id === id));
@@ -25,4 +26,15 @@ test('round a loop each village again on each lap; no names without a road, nor 
   assert.ok(beek && list.every(n => !n.bend));
   for (const lap of [0, 1]) assert.equal(nameAt(list, r, lap * r.total + beek.at + 10), beek);
   assert.deepEqual([names(null), names({ ...r, around: undefined })], [[], []]);
+});
+
+// Out over the flat, up with four hairpins, and down the other side with four more.
+test('the boards of a climb stand along the climb, not on the way to it or down from it', () => {
+  const pts = [[45, 6, 700]], go = (km, dir, rise) => { for (let i = 0; i < km * 100; i++) { const [a, o, z] = pts.at(-1); pts.push([a + (Math.cos(dir) * 10) / 111195, o + (Math.sin(dir) * 10) / 78630, z + rise / 100]); } };
+  go(3, 0, 0);
+  for (const rise of [80, -80]) for (let k = 0; k < 5; k++) go(1, k % 2 ? 3.1 : 0.1, rise);
+  const r = build('Berg', pts.map(([lat, lon, ele]) => ({ lat, lon, ele })), { smooth: 50 }), [foot, top] = climbOf(r);
+  assert.ok(Math.abs(foot - 3000) < 700 && Math.abs(top - 8000) < 200, `from ${foot} to ${top} m`);
+  assert.ok(hairpins(r).length >= 8, 'as many on both sides');
+  assert.deepEqual(numbered(r).map(b => [b.n, Math.round(b.d / 1000)]), [[4, 4], [3, 5], [2, 6], [1, 7]]);
 });

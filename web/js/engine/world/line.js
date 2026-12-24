@@ -1,5 +1,5 @@
 // The route's line as the 3D world draws it, and where on it a place is.
-import { at, place, turn } from '../route.js';
+import { at, climbs, place, turn } from '../route.js';
 import { M } from './levels.js';
 import { smooth, wrap } from './maths.js';
 
@@ -15,8 +15,20 @@ export function hairpins(route) {
   }
   return out.filter(b => b.d < route.total - 200);
 }
-// ... with the number (n) on their boards: up from the foot, else down to the top.
-export const numbered = (route, up) => hairpins(route).map((b, i, all) => ({ ...b, n: up ? i + 1 : all.length - i }));
+// The climb of a route, [foot, top] m along it: the one that goes up most, from where the road begins to climb in earnest (FOOT over a
+// km). Its boards and posts stand along that, not along the run-in or the way down again. A dip of up to DIP m does not end it.
+const DIP = 30, FOOT = 0.03;
+export function climbOf({ ele, step }) {
+  const all = climbs(ele, step, { dip: DIP }), c = all.reduce((a, b) => (b.gain > a.gain ? b : a), { from: 0, to: 0, gain: 0 }), km = Math.round(1000 / step);
+  let foot = c.from;
+  while (foot + km < c.to && ele[foot + km] - ele[foot] < FOOT * 1000) foot++;
+  return [foot * step, c.to * step];
+}
+// The hairpins of that climb with the number (n) on their boards: up from the foot, else down to the top.
+export function numbered(route, up) {
+  const [foot, top] = climbOf(route);
+  return hairpins(route).filter(b => b.d > foot && b.d < top).map((b, i, all) => ({ ...b, n: up ? i + 1 : all.length - i }));
+}
 // The roads whose hairpins have a board each (view/signs3d.js draws it): look: how it is there; up: counted from the foot, not down to the top; within r m.
 const BENDS = [{ at: [45.09, 6.07], r: 8000, look: 'alpe' }, { at: [46.53, 10.5], r: 9000, look: 'stelvio' }, { at: [46.44, 13.76], r: 9000, look: 'vrsic', up: true },
   { at: [47.13, 12.82], r: 9000, look: 'glockner', up: true }, { at: [47.47, 12.42], r: 5000, look: 'kitzhorn', up: true }];

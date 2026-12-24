@@ -15,7 +15,7 @@ import { KIT } from '../web/js/view/rider3d.js';
 import { SURFACES } from '../web/js/view/signs3d.js';
 import { layersOf, model } from '../web/js/view/trees3d.js';
 import { FIT, STUFF } from '../web/js/engine/fittings.js';
-import { bendsAt } from '../web/js/engine/world/line.js';
+import { bendsAt, climbOf, numbered } from '../web/js/engine/world/line.js';
 import { packWorld } from '../web/js/engine/world/pack.js';
 import { FRONTS, FRONT_AT } from '../web/js/engine/things.js';
 
@@ -461,6 +461,8 @@ test('a box in the air, a wall in the lane, a slab that ends over nothing and gr
   assert.deepEqual([...new Set(seen())].sort(), ['across -20', 'ends 60', 'foot -100', 'foot 60', 'under 140']);
 });
 
+// A post at each whole kilometre from the top of its climb.
+const posts = route => { const [foot, top] = climbOf(route); return Math.ceil((top - foot) / 1000) - 1; };
 // What holds in every world, each checked on its own route.
 for (const id of IDS.filter(id => id !== 'alpe')) {
   test(`the world of ${id}: its region, country and signs, under its route, in blocks, cut to the road, no house on it`, () => {
@@ -498,11 +500,11 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
     noHoles(s, w, id);
     noMoreOdd(W, id);
     const want = new Set((JSON.parse(readFileSync(new URL(`../routes/${id}.json`, import.meta.url), 'utf8')).world.signs || '').split(' '));
-    // A board at each hairpin, on the roads that have them (landmarks.js).
+    // A board at each hairpin of its climb, on the roads that have them (line.js), and a post every kilometre of that.
     const board = bendsAt(w.world.lat0, w.world.lon0), bends = s.signs.filter(g => g.kind === 'bend');
-    assert.equal(bends.length, board ? S.hairpins(w.route).length : 0, `${id}: a board at each hairpin, or none`);
+    assert.equal(bends.length, board ? numbered(w.route).length : 0, `${id}: a board at each hairpin, or none`);
     assert.ok(bends.every(g => g.look === board.look), `${id}: as there`);
-    assert.equal(s.signs.filter(g => g.kind === 'km').length, want.has('km') ? Math.floor(w.route.total / 1000) : 0, `${id}: km posts`);
+    assert.equal(s.signs.filter(g => g.kind === 'km').length, want.has('km') ? posts(w.route) : 0, `${id}: km posts`);
     // The places it rides into, by name; the windmills of Zeeland, as tall
     // as the map has them.
     const towns = s.signs.filter(g => g.kind === 'town').map(g => g.name);
@@ -1475,7 +1477,7 @@ test('trees stand off the road; the climb has its 21 hairpins and a post every k
   const bends = s.signs.filter(g => g.kind === 'bend');
   assert.deepEqual(bends.map(b => b.n), Array.from({ length: 21 }, (_, i) => 21 - i));
   assert.ok(bends[0].ele < bends[20].ele, 'counted down to the top');
-  assert.equal(s.signs.filter(g => g.kind === 'km').length, Math.floor(alpe.route.total / 1000));
+  assert.equal(s.signs.filter(g => g.kind === 'km').length, posts(alpe.route));
   near(s.lane, 1.3, 0.01, 'the riders keep right on a road 6.4 m wide');
 });
 
