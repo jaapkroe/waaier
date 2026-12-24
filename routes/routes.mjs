@@ -29,8 +29,8 @@ const made = ids.map(id => {
   const m = entries[id];
   if (!existsSync(new URL(`${id}.gpx`, import.meta.url))) stop(`${id}: no road: ${m.way ? `python routes/route.py ${id} makes routes/${id}.gpx` : `routes/${id}.gpx is not there`}`);
   // Where a router was sent to a point off the way, it rides there and back:
-  // cut out (not the turn of an out-and-back route, which is longer).
-  const r = build(m.name, parseGpx(read(`${id}.gpx`)).points, { smooth: m.smooth, spurs: 1000 });
+  // cut out (not a way there and back that is meant, which is longer).
+  const r = build(m.name, parseGpx(read(`${id}.gpx`)).points, { smooth: m.smooth, spurs: 600 });
   let top = 0;
   for (let i = 10; i < r.n; i++) top = Math.max(top, (r.ele[i] - r.ele[i - 10]) / (10 * r.step));
   console.log(`${id}: ${(r.total / 1000).toFixed(1)} km, ${r.gain} m up, steepest 100 m ${(top * 100).toFixed(1)}%, loop ${r.loop}`);
