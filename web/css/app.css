@@ -643,8 +643,9 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .race .list { display: flex; flex-direction: column; min-width: 0; }
 .race strong { font-size: 20px; line-height: 1.15; }
 .alone .race { top: calc(8px + var(--t)); }
-.view:has(.meter) .race { top: 60px; }
-.alone .view:has(.meter) .race { top: calc(60px + var(--t)); }
+.view:has(.meter) .race { top: calc(60px + var(--more, 0px)); }
+.alone .view:has(.meter) .race { top: calc(60px + var(--more, 0px) + var(--t)); }
+.view:has(.meter span:nth-child(4)) { --more: 14px; } /* its line of the pieces of a long world */
 @container view (max-height: 260px) { .race { font-size: 14px; padding: 3px 8px 1px; } .race strong { font-size: 17px; } }
 /* On a low picture (a phone on its side): the race in one line, so that the
    picture under it has room for us all (in the wide view the camera aims
