@@ -20,7 +20,7 @@ test('up the Alpe: bend 21 to 1 as their boards count them, none on the run-in o
   assert.equal(nameAt(all, up, village.at + 5), village);
   assert.equal(nameAt(all, up, 2 * up.total - village.at - 5), undefined, 'nor on the way back down');
   // Counted from the foot where the boards are.
-  assert.equal(names(road('vrsic')).find(n => n.bend).bend, 1);
+  assert.equal(names(road('edelweiss')).find(n => n.bend).bend, 1);
 });
 
 test('round a loop each village again on each lap; no names without a road, nor of a GPX with none', () => {

@@ -142,8 +142,8 @@ names the photos its values rest on.
 
 - **The region** (`REGIONS`): what the land and its builders make. Walls, roofs,
   windows, gardens, setts, verges, the colours of the land and which trees grow
-  where. A place that builds differently from its region, as Bled does, has an
-  entry of its own (`OWN`).
+  where. A place that builds differently from its region, as Podhale does, has
+  an entry of its own (`OWN`).
 - **The country** (`LANDS`): what the rules of its roads make. Lines, guard
   rails, posts, lamps, town signs, bus stops, and the side you keep to.
 

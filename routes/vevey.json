@@ -1,0 +1,26 @@
+{
+  "name": "Lavaux",
+  "land": "CH",
+  "kind": "hills",
+  "hint": [
+    "Langs het meer naar Vevey, terug door de wijngaarden",
+    "By the lake to Vevey, back through the vineyards"
+  ],
+  "note": "Lavaux: from Lutry along the lake by Cully and Saint-Saphorin to Vevey, up to Chardonne, and by Chexbres and the Corniche through the terraces of vines back to Lutry.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 250,
+  "way": {
+    "bbox": [6.667, 46.447, 6.856, 46.523],
+    "zoom": 15,
+    "costs": {"primary": 1.1, "secondary": 1.0, "tertiary": 1.0, "residential": 1.6, "unclassified": 2.2, "living_street": 1.6, "service": 4, "cycleway": 1.2},
+    "tunnels": 60,
+    "median": [400, [46.4992, 6.6975], [46.4672, 6.8345]],
+    "via": [
+      [46.50035, 6.69482], [46.49561, 6.70664], [46.49048, 6.71527], [46.48866, 6.72969], [46.48552, 6.75368], [46.47415, 6.78357],
+      [46.47329, 6.79613], [46.46831, 6.83373], [46.46708, 6.83596], [46.47601, 6.82603], [46.48103, 6.78048], [46.49104, 6.74839],
+      [46.50035, 6.69482]
+    ]
+  },
+  "world": { "margin": 1300, "zoom": 14, "far": true, "style": "vosges", "fog": 12000 }
+}

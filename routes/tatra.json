@@ -1,0 +1,23 @@
+{
+  "name": "Bukowina Tatrzańska",
+  "land": "PL",
+  "kind": "hills",
+  "hint": [
+    "De muur van Gliczarów uit de Ronde van Polen",
+    "The Gliczarów wall of the Tour de Pologne"
+  ],
+  "note": "Below the Tatras: from Bukowina Tatrzańska down the valley of the Białka, over the hills to Szaflary and Biały Dunajec, up the wall of Gliczarów, and along the ridge back.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 250,
+  "way": {
+    "bbox": [19.993, 49.311, 20.132, 49.442],
+    "zoom": 13,
+    "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 1.5, "residential": 1.6},
+    "via": [
+      [49.34225, 20.1075], [49.3788, 20.11166], [49.39567, 20.10572], [49.41499, 20.08066], [49.40171, 20.06007], [49.42235, 20.02634],
+      [49.38312, 20.01325], [49.3698, 20.03777], [49.35129, 20.05337], [49.3306, 20.09672], [49.34225, 20.1075]
+    ]
+  },
+  "world": { "margin": 1300, "zoom": 13, "far": true, "style": "tyrol", "fog": 12000 }
+}

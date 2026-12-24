@@ -36,10 +36,10 @@ own turns, left, right or straight on, at every junction for kilometres around.
 
 | | |
 |:---:|:---:|
-| <img src="docs/screenshots/strade.webp" width="410" alt="A white gravel road in Tuscany in the evening"><br>Tuscany's white roads | <img src="docs/screenshots/mosel.webp" width="410" alt="A rider between the Moselle and its vineyards, in autumn"><br>The Moselle in autumn |
+| <img src="docs/screenshots/strade.webp" width="410" alt="A white gravel road in Tuscany in the evening"><br>Tuscany's white roads | <img src="docs/screenshots/vevey.webp" width="410" alt="Riders on the Corniche of the Lavaux, high above Lake Geneva, in autumn"><br>The Lavaux in autumn |
 | <img src="docs/screenshots/golden.webp" width="410" alt="On the Golden Gate Bridge"><br>The Golden Gate, on the way to Hawk Hill | <img src="docs/screenshots/zeeland.webp" width="410" alt="Along the towers of the storm surge barrier in the Oosterschelde"><br>The storm surge barrier in Zeeland |
 | <img src="docs/screenshots/kwaremont.webp" width="410" alt="The setts of the Oude Kwaremont in spring"><br>The setts of the Kwaremont. That is your name on the road | <img src="docs/screenshots/stelvio.webp" width="410" alt="The climb to the Stelvio in the rain"><br>The Stelvio. You asked for rain |
-| <img src="docs/screenshots/bled.webp" width="410" alt="Autumn on the shore of Lake Bled"><br>Round the lake of Bled, near the end of the day | <img src="docs/screenshots/flat.webp" width="410" alt="The road to the Cauberg drawn flat, with cows"><br>The same world in 2D, cows included |
+| <img src="docs/screenshots/trollstigen.webp" width="410" alt="Riders on Trollstigen, with its hairpins below them"><br>Up the eleven hairpins of Trollstigen | <img src="docs/screenshots/flat.webp" width="410" alt="The road to the Cauberg drawn flat, with cows"><br>The same world in 2D, cows included |
 
 **Feel the wind.** Your speed comes from [real physics](docs/physics.md):
 your watts, the slope, the road and the air. Behind a wheel you catch over a

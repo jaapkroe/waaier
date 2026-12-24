@@ -8,7 +8,7 @@ import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, RED_PATH, REGIONS, region } from '../web/js/engine/looks.js';
 import { NEAR, heavy, odd } from './odd.mjs';
-import { ALPE, CAUBERG, HILLS, KWAREMONT, NIJMEGEN, POSBANK, ROADS, leg, metreAt, upAndDown } from './roads.mjs';
+import { ALPE, CAUBERG, GLOCKNER, HILLS, KWAREMONT, NIJMEGEN, POSBANK, ROADS, SCHAUINSLAND, leg, metreAt, upAndDown } from './roads.mjs';
 import { bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/rider3d.js';
@@ -401,8 +401,9 @@ function noHoles(s, { route }, id) {
 // `node test/odd.mjs` gives it, and 1 for chance; not named: none. Who solves some lowers its number.
 const MOST = {
   amsterdam: 102.1, groesbeek: 30.5, heuvelland: 29.9, paris: 22.9, fleche: 22.9, liege: 21.1, london: 20.6, oosterschelde: 17.7, bollenstreek: 15.1, drenthe: 14.7, huez: 12.0,
-  amstel: 8.1, calobra: 5.7, depanne: 5.3, stelvio: 4.8, ronde: 4.6, furka: 3.7, lavaux: 3.4, mosel: 3.4, bealach: 3.4, veluwezoom: 3.3, bled: 1.9,
-  patios: 1.7, schauinsland: 1.5, hawkhill: 1.4, ballon: 1.2, roubaix: 1.2, vrsic: 1.1,
+  amstel: 8.1, calobra: 5.7, depanne: 5.3, stelvio: 4.8, ronde: 4.6, bealach: 3.4, veluwezoom: 3.3,
+  patios: 1.7, hawkhill: 1.4, roubaix: 1.2,
+  copenhagen: 29, vevey: 18.6, kotor: 11, freiburg: 4.2, trollstigen: 4.2, edelweiss: 3.6, tatra: 1.5,
   sunmoon: 29.1, hafeet: 19.3, mauritius: 13.2, kigali2025: 12.3, asmara: 7.3, capetown: 4.6, fuji: 2.8, yangshuo: 2, singapore: 1.7,
 };
 function noMoreOdd(W, id) {
@@ -535,8 +536,7 @@ for (const id of IDS) {
   });
 }
 const TOWNS = {
-  groesbeek: ['Beek', 'Groesbeek', 'Plasmolen', 'Lent', 'Nijmegen'], amstel: ['Bemelen', 'Valkenburg'], ronde: ['Melden'], lavaux: ['Cully'],
-  mosel: ['Zeltingen-Rachtig'], bled: ['Mlino'],
+  groesbeek: ['Beek', 'Groesbeek', 'Plasmolen', 'Lent', 'Nijmegen'], amstel: ['Bemelen', 'Valkenburg'], ronde: ['Melden'], vevey: ['Cully'],
 };
 
 test('three levels of detail: low draws little that is small, high more than normal', need('amstel'), () => {
@@ -637,10 +637,10 @@ test('where a road turns back on itself one rides round, from one side of it to 
 
 // The map gives a hairpin a few points, and its corner cut takes metres off the
 // road there. All at one spot, riders all but stood still: on the inside of one
-// on the Stelvio at 0.07 of their speed, on the Mosel at 0.02. And far from the
+// on the Stelvio at 0.07 of their speed. And far from the
 // middle of a tight bend one would stand still too, or fly round it.
 test('round a tight bend riders go on at near the speed they ride, on its inside and on its outside', () => {
-  for (const id of ['stelvio', 'mosel', 'angliru', 'fuji', 'kigali2025']) {
+  for (const id of ['stelvio', 'vevey', 'angliru', 'fuji', 'kigali2025']) {
     const p = ROADS.find(p => p.id === id), r = R.unpack(p), place = S.placer(r, r.lat[0], r.lon[0]), keep = place.keep = keepsLeft(p.land) ? -1 : 1;
     const path = { lane: 1.1 * keep, leeway: S.leewayOf(place, new Float32Array(Math.ceil(r.total / 2.5) + 2).fill(3)) };
     for (const side of [-0.95, 0.75]) {
@@ -740,7 +740,7 @@ test('the Waalbrug is straight, and its roadway lies beside the cycle path', nee
   assert.ok(s.stats.bridges.shared > 900, JSON.stringify(s.stats.bridges));
 });
 
-test('a bridge is a deck on piers over the land, not a dike; an arch over the Waal', need('groesbeek'), () => {
+test('a bridge is a deck on piers over the land, not a dike; an arch over the Waal', need('groesbeek', 'novemesto'), () => {
   const nij = leg(load('groesbeek'), ...NIJMEGEN), s = S.build(nij.world, nij.route), place = S.placer(nij.route, s.lat0, s.lon0);
   const g = new S.Ground(s.ground, s.ground.data);
   assert.equal(s.stats.bridges.arches, 2, `the Waalbrug and De Oversteek: ${JSON.stringify(s.stats.bridges)}`);
@@ -750,7 +750,7 @@ test('a bridge is a deck on piers over the land, not a dike; an arch over the Wa
     const p = place(d);
     for (const off of [-8, 0, 8]) assert.ok(p.z - g.at(p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off) > 5, `ground ${off} m off the deck at ${d} m`);
   }
-  for (const [id, w] of [['the Alpe', alpe], ['ballon', load('ballon')]]) {
+  for (const [id, w] of [['the Alpe', alpe], ['novemesto', load('novemesto')]]) {
     assert.equal(S.build(w.world, w.route).stats.bridges.decks, 0, `${id}: no bridges`);
   }
 });
@@ -929,9 +929,9 @@ test('no tree reaches through a bridge\'s deck: the Waalbrug, the Golden Gate', 
 
 // Each faces a stretch of the road before it, 15 to 80 m off, from which
 // the riders see it on their way up.
-test('the signs of a climb stand on its verge, not on the wall beyond it, facing the riders', need('huez'), () => {
-  for (const id of ['alpe', 'ballon']) {
-    const w = id === 'alpe' ? alpe : load(id), s = id === 'alpe' ? alpeBuilt() : S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0);
+test('the signs of a climb stand on its verge, not on the wall beyond it, facing the riders', need('huez', 'edelweiss'), () => {
+  for (const id of ['alpe', 'edelweiss']) {
+    const w = id === 'alpe' ? alpe : leg(load(id), ...GLOCKNER), s = id === 'alpe' ? alpeBuilt() : S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0);
     const line = [];
     for (let d = 0; d < w.route.total; d += 1) line.push(place(d));
     for (const g of s.signs.filter(g => g.kind === 'bend' || g.kind === 'km')) {
@@ -990,7 +990,7 @@ test('where the country drives on the left, the riders keep left and their signs
 
 // Where the land falls away beside a pass road: a low stone wall in France
 // and Italy, a steel guard rail where the country has them (Colombia), and nothing
-// beside a lane over the meadows. The lines as the country paints them:
+// beside a forest track. The lines as the country paints them:
 // white in France; a yellow one down the middle in Colombia; two in the US
 // (as many triangles as the edge lines, two strips each); in South Africa
 // the edge lines yellow, the dashes down the middle white; in New Zealand
@@ -998,7 +998,7 @@ test('where the country drives on the left, the riders keep left and their signs
 // every country: on Hawk Hill, whose route is 2.9 km of cycle path and
 // lanes without lines, the US's double yellow is only on the 50 m of
 // secondary road it begins with (some 100 triangles), not on the path.
-test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', need('huez', 'hawkhill', 'kitzhorn'), () => {
+test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', need('huez', 'hawkhill', 'novemesto'), () => {
   const colours = (s, kind) => {
     const out = new Map();
     for (const [, n] of triangles(s, kind)) { const c = [0, 1, 2].map(k => s.col[s.idx[n] * 4 + k]).join(); out.set(c, (out.get(c) || 0) + 1); }
@@ -1025,8 +1025,8 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
   }
   const hh = load('hawkhill'), h = alone(hh.world, null, hh.route);
   assert.ok(yellow(h) < 150 && white(h) > 60, `Hawk Hill: hardly any yellow (${yellow(h)}), the path's white dashes (${white(h)})`);
-  const kitz = load('kitzhorn'), k = colours(S.build(kitz.world, kitz.route), 'road');
-  assert.ok(stone(k) < 250, `hardly a wall by the lane up the Kitzbüheler Horn, but behind a pavement over a drop: ${stone(k)}`);
+  const nove = load('novemesto'), k = colours(S.build(nove.world, nove.route), 'road');
+  assert.ok(stone(k) < 250, `hardly a wall by the forest tracks of Nové Město: ${stone(k)}`);
 });
 
 // A zebra across the Alpe's road at two places, in the US (two
@@ -1659,8 +1659,8 @@ test('the seasons: fresh in spring, turning in autumn, bare in winter; less of i
   assert.ok(forest(S.seasonColours('winter', 45, true))[1] > forest(winter)[1], 'the green of a fir wood');
 });
 
-test('a world in the season of the ride: bare trees, snow up high; its weather is not in the build', need('ballon'), () => {
-  const w = load('ballon');
+test('a world in the season of the ride: bare trees, snow up high; its weather is not in the build', need('freiburg'), () => {
+  const w = leg(load('freiburg'), ...SCHAUINSLAND);
   const mean = (s, kind, pick = () => true) => {
     const sum = [0, 0, 0];
     let n = 0;

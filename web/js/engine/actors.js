@@ -81,8 +81,8 @@ const DRIVEN = Object.fromEntries(Object.entries(VEHICLES).map(([k, v]) => [k, v
 // knows are full near the top; any other route's have a few.
 export const FAME = {
   huez: 1, bedoin: 0.9, ronde: 1, fleche: 1, roubaix: 0.9, liege: 0.7, paris: 0.7, nocturne: 0.5,
-  angliru: 0.95, amstel: 0.9, stelvio: 0.75, kigali2025: 0.9, glockner: 0.6, furka: 0.5,
-  groesbeek: 0.5, kitzhorn: 0.5, willunga: 0.6, montroyal: 0.45, strade: 0.5, ballon: 0.4, vrsic: 0.4, schauinsland: 0.4, calobra: 0.3, patios: 0.4,
+  angliru: 0.95, amstel: 0.9, stelvio: 0.75, kigali2025: 0.9, edelweiss: 0.6, tatra: 0.7,
+  groesbeek: 0.5, willunga: 0.6, montroyal: 0.45, strade: 0.5, freiburg: 0.4, calobra: 0.3, patios: 0.4,
   fuji: 0.6, hafeet: 0.6, singapore: 0.5, asmara: 0.5,
 };
 const FEW = 0.1; // the fame of any other route
@@ -94,6 +94,7 @@ const CHEERS = {
   NL: ['HUP HUP', 'KOM OP', 'HUP', 'ZET HEM OP', 'BIJNA!'], BE: ['KOM OP', 'ALLEZ', 'HUP', 'ALLEZ ALLEZ', 'DOORGAAN'], FR: ['ALLEZ', 'ALLEZ ALLEZ', 'COURAGE', 'VAS-Y', 'ALLEZ!'],
   IT: ['FORZA', 'DAI DAI', 'VAI!', 'DAI', 'FORZA!'], ES: ['VENGA', '¡VAMOS!', 'ÁNIMO', 'VENGA VENGA', 'AÚPA'], CH: ['HOPP', 'HOPP HOPP', 'ALLEZ', 'HOPP SCHWIIZ'],
   AT: ['AUF GEHT’S', 'HOPP', 'GEMMA', 'LOS LOS'], DE: ['AUF GEHT’S', 'LOS', 'HOPP HOPP', 'ZIEH!'], SI: ['GREMO', 'DAJMO', 'BRAVO', 'GREMO!'],
+  PL: ['DAWAJ', 'DAWAJ DAWAJ', 'JAZDA', 'HEJ HEJ'],
   CO: ['VAMOS', '¡DALE!', 'VAMOS'], RW: ['KOMERA', 'ALLEZ', 'KOMERA!'], JP: ['ファイト', '頑張れ', 'GO GO'], CA: ['ALLEZ', 'LET’S GO', 'GO GO GO'],
 };
 const NAMES = {
@@ -101,9 +102,10 @@ const NAMES = {
   FR: ['LUCAS', 'CHLOÉ', 'HUGO', 'MANON', 'PAPA', 'LÉA', 'JULES', 'ZOÉ'], IT: ['LUCA', 'GIULIA', 'NONNO', 'CHIARA', 'PIPPO', 'SARA'],
   ES: ['PABLO', 'LUCÍA', 'IKER', 'CARMEN', 'PACO', 'NEREA'], CH: ['URS', 'NINA', 'BEAT', 'LENA'], AT: ['SEPP', 'LENA', 'HANNES', 'RESI'],
   DE: ['MAX', 'LENA', 'OTTO', 'MIA'], RW: ['KEZA', 'MANZI', 'GANZA'], JP: ['ユイ', 'ハル', 'ケン'], CA: ['MAËL', 'ZOE', 'LIAM'], SI: ['MIHA', 'ANJA', 'JAKA'],
+  PL: ['KUBA', 'ZOSIA', 'JANEK', 'HANIA'],
 };
 // Of a route its own word, which stands on the road of its last climb in truth; where that climbs more than `steep` that word alone, one after another.
-const OWN = { fleche: { word: 'Huy', steep: 0.09 }, kitzhorn: { word: 'KITZBÜHEL' } };
+const OWN = { fleche: { word: 'Huy', steep: 0.09 } };
 const ANYWHERE = { cheers: ['GO GO GO', 'COME ON', 'GO!', 'DIG IN'], names: ['ALEX', 'SAM', 'KIM', 'ROBIN', 'CHARLIE'] };
 // The flags waved there (view/actors3d.js draws them): three colours, side
 // by side (across) or over one another.

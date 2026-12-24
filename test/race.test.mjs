@@ -294,7 +294,7 @@ test('the lines across the road: the start, the finish, the climbs, the sprint a
     ['cobbles', [50.84223, 3.60281]], ['cobbles end', -1]], 'a loop: its start is its finish, and the end of the sprint');
   const nl = at('groesbeek', 0, 'NL');
   assert.ok(roads.groesbeek.surface.some(([a, b, k]) => k === 'paving_stones' && b - a > 100) && !nl.some(l => l.includes('cobbles')), 'the clinkers of a Dutch street are no cobbles');
-  assert.ok(!at('vrsic', 0, 'SI').some(l => l.includes('cobbles')), 'nor is a hairpin of setts a stretch');
+  assert.ok(roads.freiburg.surface.some(([a, b, k]) => k === 'paving_stones' && b - a < 100) && !at('freiburg', 0, 'DE').some(l => l.includes('cobbles')), 'nor is a short piece of setts a stretch');
   const road = roads.alpe, end = Math.round(road.total);
   lies('alpe', 'FR', [['line end', ALPE[1]], ['line', 150], ['kom end', [45.09032, 6.07001]], ['sprint', -500]], 'its climb begins at the line');
   assert.deepEqual(at('alpe', X.finishLine({ laps: 1 }, road), 'FR').slice(0, 2), [`${end} line end`, '150 line']);

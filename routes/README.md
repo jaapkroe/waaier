@@ -35,10 +35,10 @@ book and for whoever's plan names it: it stays while its road does.
 ## Making a route and its world
 
     python3 -m venv /tmp/v && /tmp/v/bin/pip install pyarrow shapely numpy pillow
-    /tmp/v/bin/python routes/route.py ballon   # → routes/ballon.gpx, for a route over Overture's roads
-    node routes/routes.mjs ballon              # → web/roads/ballon.json and its line in web/routes.json; without a name all of them
-    make worlds IDS=ballon                     # → web/worlds/ballon.bin
-    node routes/routes.mjs ballon              # again: the water, the road's surface and width, what stands round it and its dips come from the world
+    /tmp/v/bin/python routes/route.py freiburg # → routes/freiburg.gpx, for a route over Overture's roads
+    node routes/routes.mjs freiburg            # → web/roads/freiburg.json and its line in web/routes.json; without a name all of them
+    make worlds IDS=freiburg                   # → web/worlds/freiburg.bin
+    node routes/routes.mjs freiburg            # again: the water, the road's surface and width, what stands round it and its dips come from the world
 
 The worlds are not in git (`.gitignore`): a checkout has none until they are
 made. `make worlds` bakes them all with Node, `IDS="huez ronde"` some. It
@@ -68,13 +68,13 @@ A new route needs:
 - its entry, `<id>.json`, and its road, `<id>.gpx`;
 - in `web/js/engine/stretches.js`, what photos show of its road that the map
   does not say: lines, rails, red lanes, by place on earth;
-  `node routes/stretch.mjs ballon 1200 1800` gives the place of a stretch by its metres;
+  `node routes/stretch.mjs freiburg 1200 1800` gives the place of a stretch by its metres;
 - in `web/js/engine/looks.js`, its region in `REGIONS` and its country in
   `LANDS`, if they are not there yet: how its houses, trees and ground look,
   and how its country marks its roads and on which side one keeps;
   and the region's flat colours for the drawn road in `web/js/view/flat.js`;
 - in `web/js/engine/actors.js`, for a famous climb, how many come to watch (`FAME`);
-- a look at what cannot be in its world, `node test/odd.mjs --routes ballon`, and in
+- a look at what cannot be in its world, `node test/odd.mjs --routes freiburg`, and in
   `MOST` in `test/scenery.test.mjs` how much of that is left.
 
 A route that goes, or whose road becomes another (its old times then no

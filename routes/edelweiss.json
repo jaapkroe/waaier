@@ -1,0 +1,27 @@
+{
+  "name": "Großglockner",
+  "land": "AT",
+  "kind": "climb",
+  "hint": [
+    "De Glocknerkönig, van Bruck naar de Edelweißspitze",
+    "The Glocknerkönig, from Bruck to the Edelweißspitze"
+  ],
+  "note": "The course of the Glocknerkönig: from Bruck through the valley by Fusch to Ferleiten, up the Hochalpenstraße, and by the last hairpins, of setts, to the Edelweißspitze.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 400,
+  "way": {
+    "bbox": [12.793, 47.101, 12.851, 47.307],
+    "zoom": 14,
+    "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 1.5, "residential": 1.5, "cycleway": 1.0, "service": 3, "living_street": 2},
+    "median": 200,
+    "top": true,
+    "tunnels": 60,
+    "via": [
+      [47.28628, 12.82352], [47.2755, 12.82648], [47.26994, 12.82494], [47.26001, 12.8255], [47.25062, 12.82609], [47.24237, 12.82477],
+      [47.23328, 12.82517], [47.2253, 12.82644], [47.18651, 12.82514], [47.16899, 12.81358], [47.14376, 12.81544], [47.12896, 12.81298],
+      [47.12138, 12.82987], [47.12358, 12.83078]
+    ]
+  },
+  "world": { "margin": 2200, "zoom": 13, "far": true, "style": "tyrol", "fog": 14000, "signs": "km" }
+}

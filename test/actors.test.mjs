@@ -12,7 +12,7 @@ import { lines } from '../web/js/engine/lines.js';
 import { REGIONS } from '../web/js/engine/looks.js';
 import * as R from '../web/js/engine/route.js';
 import * as S from '../web/js/engine/scenery.js';
-import { ALPE, KWAREMONT, ROADS, leg } from './roads.mjs';
+import { ALPE, KWAREMONT, LAKE, ROADS, leg } from './roads.mjs';
 
 // A straight road north, 3 km, through meadows; a lake from 1 to 1.4 km on
 // the right, a village with houses from 2 km; a road beside ours 60 m to the left.
@@ -254,7 +254,7 @@ function load(id, ends) {
   const all = { world: S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route: R.unpack(packed) };
   return { ...(ends ? leg(all, ...ends) : all), packed };
 }
-for (const [id, ends] of [['furka'], ['ronde', KWAREMONT]]) {
+for (const [id, ends] of [['vevey', LAKE], ['ronde', KWAREMONT]]) {
   test(`on ${id} all of them stand on free ground, and none by the tracks of a railway`, has(id) ? {} : { skip: `no world of ${id}: make worlds` }, () => {
     const { world, route, packed } = load(id, ends), { life, cls } = S.raise(world, route, { detail: 2, lines: lines(route, 0, packed.land) });
     const place = S.placer(route, world.lat0, world.lon0), G = Array.from({ length: Math.floor(route.total / 5) }, (_, i) => place(i * 5));

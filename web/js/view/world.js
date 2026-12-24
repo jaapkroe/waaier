@@ -373,7 +373,7 @@ export class World {
 
   // Far off in flat land a church here and there, and in the Low Countries a mill.
   #landmarks(colour, F, ridge) {
-    const mills = ['nl', 'coast', 'flemish'].includes(this.land.style), { ctx } = this;
+    const mills = ['NL', 'BE'].includes(this.land.country), { ctx } = this;
     for (let i = 0; i < 26; i++) {
       const a = (i + 0.15 + 0.7 * hash(i + 31)) * 0.2417, n = Math.round((a * ROUND) / 2 / Math.PI) % ROUND, q = this.#way(a, ridge[n]), r = hash(i + 57);
       if (!q || r > 0.62) continue;

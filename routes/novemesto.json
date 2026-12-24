@@ -1,0 +1,23 @@
+{
+  "name": "Nové Město",
+  "land": "CZ",
+  "kind": "gravel",
+  "hint": [
+    "Mountainbiken op de paden van de wereldbeker",
+    "Mountain biking on the World Cup’s trails"
+  ],
+  "note": "Nové Město na Moravě: a lap over the trails and forest tracks round the Vysočina Arena, close to the lap of the mountain bike World Cup in length and climbing, not its very line.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 60,
+  "way": {
+    "bbox": [16.032, 49.558, 16.08, 49.606],
+    "zoom": 15,
+    "costs": {"path": 0.7, "track": 2.45, "service": 1.4, "unclassified": 0.7, "tertiary": 1.4, "cycleway": 1.4, "footway": 2.8, "residential": 2.1},
+    "via": [
+      [49.57787, 16.05454], [49.57731, 16.05624], [49.57903, 16.05797], [49.57905, 16.05991], [49.58408, 16.0593], [49.5861, 16.0571],
+      [49.58507, 16.05217], [49.58135, 16.05373], [49.57787, 16.05454]
+    ]
+  },
+  "world": { "margin": 900, "zoom": 15, "far": false, "style": "tyrol", "fog": 4000 }
+}

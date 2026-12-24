@@ -8,17 +8,17 @@ import * as R from '../web/js/engine/route.js';
 import { indexed } from '../web/js/view/indexed.js';
 import { RIDER_CORNER, riderModel } from '../web/js/view/rider3d.js';
 import { CORNER, model } from '../web/js/view/trees3d.js';
-import { ALPE, NIJMEGEN, ROADS, WOODS, leg } from './roads.mjs';
+import { ALPE, NIJMEGEN, ROADS, SCHAUINSLAND, WOODS, leg } from './roads.mjs';
 
-// Of a long lap one stretch: the climb to the Alpe d'Huez, the town of Nijmegen, the woods of the Veluwezoom.
-const LEGS = { huez: ALPE, groesbeek: NIJMEGEN, veluwezoom: WOODS };
+// Of a long lap one stretch: the climb to the Alpe d'Huez, the town of Nijmegen, the climb of the Schauinsland, the woods of the Veluwezoom.
+const LEGS = { huez: ALPE, freiburg: SCHAUINSLAND, groesbeek: NIJMEGEN, veluwezoom: WOODS };
 const has = id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url));
 
 // A picture has no more triangles than its level of detail may (LEVELS' tris)
 // at nine of ten spots, and nowhere a tenth more: on a climb with a view, in a
 // town and in a wood, in winter too, when the trees show their boughs, 40 spots along each, on a wide screen, which sees the most. Without the riders
 // and who is along the road, and without the sun's maps. As the ride has it: of a route over 10 km with all the stretches held there.
-for (const [id, detail, season = 'summer'] of [['huez', 0], ['veluwezoom', 0], ['huez', 1], ['groesbeek', 1], ['veluwezoom', 1], ['vrsic', 1, 'winter'], ['groesbeek', 2]]) {
+for (const [id, detail, season = 'summer'] of [['huez', 0], ['veluwezoom', 0], ['huez', 1], ['groesbeek', 1], ['veluwezoom', 1], ['freiburg', 1, 'winter'], ['groesbeek', 2]]) {
   test(`${id} at the ${S.DETAIL[detail]} detail in ${season} keeps within its triangles`, has(id) ? {} : { skip: `no world of ${id}: make worlds` }, () => {
     const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url))), whole = R.unpack(ROADS.find(r => r.id === id));
     const all = () => { const o = { world: S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route: whole }; return LEGS[id] ? leg(o, ...LEGS[id]) : o; };

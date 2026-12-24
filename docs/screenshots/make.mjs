@@ -32,16 +32,16 @@ const CREW = [
 // the host watches, and has the coach's screen.
 const RIDES = {
   alpe: { route: 'huez', at: [45.08214, 6.06223], with: [3.2, 6.6, 10, 14, 19], watts: 268, v: 4.3, sky: {}, size: { ...LAPTOP, height: 640 } },
-  mosel: { route: 'mosel', at: [49.94592, 7.04052], with: [1.2, 5, 9], watts: 205, v: 9.4, sky: { season: 'autumn' }, size: SMALL, set: { zen: true } },
+  vevey: { route: 'vevey', at: [46.48811, 6.75347], with: [1.2, 5, 9], watts: 205, v: 9.4, sky: { season: 'autumn' }, size: SMALL, set: { zen: true } },
   zeeland: { route: 'oosterschelde', at: [51.64418, 3.71569], with: [2.5, 5, 7.5, 10, 12.5], watts: 236, v: 10.8, sky: { weather: 'clouds' }, size: SMALL, set: { zen: true } },
   kwaremont: { route: 'ronde', at: [50.77251, 3.52794], with: [3, 5, 9], watts: 291, v: 5.8, sky: { season: 'spring' }, size: SMALL, set: { zen: true } },
-  bled: { route: 'bled', at: [46.36901, 14.10811], with: [4, 9], watts: 176, v: 8.6, sky: { season: 'autumn', time: 'evening' }, size: SMALL, set: { zen: true } },
+  trollstigen: { route: 'trollstigen', at: [62.45770, 7.67816], with: [1.2, 5, 9], watts: 252, v: 4.3, sky: {}, size: SMALL, set: { zen: true } },
   stelvio: { route: 'stelvio', at: [46.53247, 10.48838], with: [1.2, 5, 9], watts: 248, v: 4.1, sky: { weather: 'rain' }, size: SMALL, set: { zen: true } },
   golden: { route: 'hawkhill', at: [37.81894, -122.4786], with: [1.2, 5, 9, 14], watts: 224, v: 9.1, sky: {}, size: SMALL, set: { zen: true } },
   strade: { route: 'strade', at: [43.27346, 11.54397], with: [1.2, 5, 9], watts: 233, v: 8.1, sky: { time: 'evening' }, size: SMALL, set: { zen: true } },
   finish: { route: 'bedoin', at: -60, with: [1.2, 5, 9, 13], watts: 402, v: 7.9, plan: { even: false, together: false, finish: { laps: 1 } }, sky: {} },
   coach: { route: 'veluwezoom', at: [52.01615, 6.02833], with: [0, 3, 6, 8, 11, 14], watts: 300, v: 8.4, sky: {}, coach: true, workout: ['vo2', 1040], size: { ...LAPTOP, height: 760 }, set: { view: '2d' } },
-  workout: { route: 'lavaux', at: [46.49071, 6.71488], with: [4, 8], watts: 291, v: 8.6, sky: { season: 'autumn', time: 'evening' }, workout: ['vo2', 1010], size: PHONE, set: { scale3d: 1 } },
+  workout: { route: 'vevey', at: [46.49071, 6.71488], with: [4, 8], watts: 291, v: 8.6, sky: { season: 'autumn', time: 'evening' }, workout: ['vo2', 1010], size: PHONE, set: { scale3d: 1 } },
   flat: { route: 'amstel', at: [50.8519, 5.8014], with: [1.2, 5, 9], watts: 219, v: 8.2, sky: {}, set: { view: '2d' } },
 };
 // Where that is, in m along the route.
@@ -127,7 +127,7 @@ async function ride(name) {
   }, o.watts);
   await until('the route is chosen', () => peek(page, `(app, net) => net.room.plan.route === '${o.route}' && !!net.route`));
   await page.getByRole('button', { name: 'Start the ride' }).click();
-  await until('on the road', () => peek(page, `app => ${o.coach ? 'app.session?.others.length > 3' : 'app.session?.ride.d > 1'}`));
+  await until('on the road', () => peek(page, `app => ${o.coach ? 'app.session?.others.length > 3' : 'app.session?.ride.d > 1'}`), 400000);
   if (o.set?.view !== '2d') await until('the world is there', () => page.evaluate(() => !!window.w3?.ready), 400000);
   if (o.set?.view !== '2d') await page.evaluate(() => window.w3.pictures);
   // Held at the spot while it is drawn, which takes seconds here; the others

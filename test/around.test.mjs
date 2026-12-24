@@ -100,15 +100,16 @@ test('the road lies under its own middle from end to end, and is one where it me
   }
 });
 
-// stretches.js, as in 3D: no line down the middle in Mallorca, none at all high on the Vršič, orange up the Mikuni Pass and white near its top.
+// stretches.js, as in 3D: no line down the middle in Mallorca, none at all up the old road over Kotor, orange up the Mikuni Pass and white near its top; the path of the
+// Curonian Spit is of asphalt without a line, not red as in the Netherlands.
 test('each route has its own lines, red lanes and rails', () => {
   const what = (id, spot) => {
     const land = landOf(ROADS.find(p => p.id === id)), d = metreAt(land.route, spot);
     return new Set([-4, 0, 4].flatMap(e => { const { x, y } = land.place(d + e); return land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats.filter(f => f[4] !== undefined).map(([k]) => k); }));
   };
   const LINES = ['line mid', 'line edge', 'white', 'path'];
-  for (const [id, spot, all] of [['calobra', [39.83014, 2.80476], ['line edge']], ['vrsic', [46.43975, 13.75928], []], ['fuji', [35.38269, 138.94277], ['line mid', 'line edge']],
-    ['fuji', [35.40263, 138.92235], ['line edge', 'white']], ['amstel', [50.86128, 5.82541], ['white', 'path']]]) {
+  for (const [id, spot, all] of [['calobra', [39.83014, 2.80476], ['line edge']], ['kotor', [42.41034, 18.77899], []], ['fuji', [35.38269, 138.94277], ['line mid', 'line edge']],
+    ['fuji', [35.40263, 138.92235], ['line edge', 'white']], ['amstel', [50.86128, 5.82541], ['white', 'path']], ['neringa', [55.4417, 21.07173], []]]) {
     const on = what(id, spot);
     assert.deepEqual(LINES.filter(k => on.has(k)), all, `${id} at ${spot}`);
   }
@@ -131,7 +132,7 @@ test('a road beside ours over the water lies on a deck, as ours does', () => {
 test('a river is no sea on the skyline, and water behind a hill is not seen', () => {
   const each = (id, f) => { const land = landOf(ROADS.find(p => p.id === id)); for (let d = 0; d < land.total; d += 125) { const s = land.skyline(d, land.place(d).z + 2.4); s.sea.forEach((v, q) => v !== null && f(v, s, q, d)); } };
   for (const id of ['fleche', 'groesbeek', 'veluwezoom', 'boxmeer']) each(id, (v, { near }, q, d) => assert.ok(v < near[q] + 0.012, `${id} at ${d} m, ${q * 5}°: water at ${v.toFixed(3)}, land at ${near[q].toFixed(3)}`));
-  for (const id of ['oosterschelde', 'lavaux', 'hawkhill', 'capetown']) { let far = 0; each(id, v => { if (Math.abs(v) < 0.03) far++; }); assert.ok(far > 50, `${id}: ${far}`); }
+  for (const id of ['oosterschelde', 'vevey', 'hawkhill', 'capetown']) { let far = 0; each(id, v => { if (Math.abs(v) < 0.03) far++; }); assert.ok(far > 50, `${id}: ${far}`); }
 });
 
 // The animals stand on their land: none on a road, in a house or, unless it
@@ -167,12 +168,12 @@ test('the sound gets the animals beside the road, and a stream in the hills', ()
 
 // On a pass under snow no cow stands in the picture, and none is heard.
 test('where snow lies nothing grazes', async () => {
-  const { World } = await import('../web/js/view/world.js'), route = unpack(ROADS.find(p => p.id === 'furka'));
+  const { World } = await import('../web/js/view/world.js'), route = unpack(ROADS.find(p => p.id === 'edelweiss')), d = metreAt(route, [47.1503, 12.81195]);
   const at = season => {
     const { canvas } = painter(), w = Object.assign(new World(canvas), { patience: Infinity });
     w.setSky({ season, time: 'day', weather: 'clear', lat: route.lat[0] });
-    w.draw({ route, d: 5150, dt: 0.03, eye: 0.75, riders: [] });
-    return [w.levels.flatMap(l => l.stands).filter(o => o.what === 'animal').length, w.beside(5150).filter(o => o.kind !== 'stream').length];
+    w.draw({ route, d, dt: 0.03, eye: 0.75, riders: [] });
+    return [w.levels.flatMap(l => l.stands).filter(o => o.what === 'animal').length, w.beside(d).filter(o => o.kind !== 'stream').length];
   };
   assert.ok(at('summer').every(n => n > 0), `summer: ${at('summer')}`);
   assert.deepEqual(at('winter'), [0, 0]);
@@ -275,7 +276,7 @@ function covered(w, fills, d, aheads) {
 test('round a hairpin nothing covers the road ahead: no tree below its edge, no wall, no bank', async () => {
   const { World } = await import('../web/js/view/world.js');
   const over = [];
-  for (const [id, ...spots] of [['stelvio', [46.54484, 10.50504], [46.54132, 10.50203]], ['huez'], ['vrsic', [46.44466, 13.77452], [46.44277, 13.76951]], ['fleche'], ['strade', [43.28684, 11.54614]]]) {
+  for (const [id, ...spots] of [['stelvio', [46.54484, 10.50504], [46.54132, 10.50203]], ['huez'], ['kotor'], ['fleche'], ['strade', [43.28684, 11.54614]]]) {
     const route = unpack(ROADS.find(p => p.id === id)), { fills, canvas } = painter(), w = Object.assign(new World(canvas), { patience: Infinity });
     w.draw({ route, d: 0, dt: 0.07, riders: [] });
     // The sharpest bends, each ridden into.
@@ -314,7 +315,7 @@ test('no building is painted over a rider or a road before it', async () => {
 // of it is still in sight near by.
 test('a house one rides by stays until it is out of the picture', async () => {
   const { World } = await import('../web/js/view/world.js');
-  for (const [id, spot] of [['groesbeek', [51.86016, 5.86461]], ['mosel', [49.93952, 7.05553]], ['montroyal', [45.49888, -73.61629]]]) {
+  for (const [id, spot] of [['groesbeek', [51.86016, 5.86461]], ['vevey', [46.47435, 6.78152]], ['montroyal', [45.49888, -73.61629]]]) {
     const { canvas } = painter(), route = unpack(ROADS.find(p => p.id === id)), d0 = metreAt(route, spot), w = Object.assign(new World(canvas), { patience: Infinity });
     const houses = () => w.levels.flatMap(l => [...l.low, ...l.stands]).filter(o => o.what === 'house').map(o => o.whole || o);
     let was = [], n = 0;

@@ -579,10 +579,63 @@ export const OWN = {
   // Lavaux: three floors wall to wall, cream to yellow, wide eaves over a wooden gallery, green shutters.
   'vosges CH': { walls: ['#e2d8c0', '#d9c898', '#e6dfcc', '#cfc1a2', '#dccfb0'], floors: [3, 3, 2], eaves: 0.8, row: [6, 9], shutters: ['#4f6f52', '#5f7f6a', '#8a8f86'],
     balconies: 0.4 },
+  // Copenhagen: blocks of five floors, red and yellow brick by turns with render in cream, white and grey, white windows,
+  // steep roofs of red tiles or slate (photos of the lap at 0.6, 4.0, 9.8).
+  'paris DK': { walls: ['#8f4f3d', '#e2dccb', '#a5654a', '#c9b283', '#d5d1c6', '#7f4a3c'], front: ['brick', 'plaster', 'brick', 'brick', 'plaster', 'brick'],
+    roofs: ['#8a4a38', '#4f5357', '#7f4536', '#5d6369'], roofing: ['roof_tiles', 'slate', 'roof_tiles', 'slate'], shapes: ['gabled', 'mansard'], floors: [5, 5, 4, 6],
+    frame: '#f2f0ea', shutters: null, balconies: 0.25, cornice: false, round: ['plain', 'bricks'], cobble: '#857d74', wall: 'brick',
+    church: { wall: 'brick', roof: '#5f8f7a', spire: 0.65, copper: 0.8 } },
+  // The Romsdal: houses of boards, white, red and ochre, on a foot of stone; birch and planted spruce in the valley, low birch up the
+  // slopes, bare grey rock from some 500 m (Trollstigen 2.9, 7.9, 13.1, 18.4).
+  'highland NO': { walls: ['#e6e2d6', '#8a4438', '#e2dcc8', '#c39a56', '#6f4638', '#dedad0'], front: 'wood', roofs: ['#4a4c50', '#6a4438', '#54575a'], roofing: 'roof_tiles',
+    garden: [['hedge', 1], null, null, null], floors: [1, 2, 2], eaves: 0.5, barge: 0.4, chimneys: 0.6, chimney: 'brick', window: [1.1, 1.25], panes: ['pair', 'cross'],
+    cut: { wall: 0.1, rock: 0.75 }, stone: '#77746f', road: '#83827e', church: { wall: '#e6e2d6', roof: '#474a4e', spire: 0.65, copper: 0 },
+    ground: { grass: ['#626c3d', '#7d7a50', 1], meadow: ['#69773f', '#80804f', 0.9], forest: ['#4f5c33', '#65693f', 1], rock: ['#6f6d69', '#8b8882', 1],
+      heath: ['#5f6a3a', '#777646', 1], scrub: ['#5a6838', '#737a45', 1],
+      wet: ['#646838', '#7d7248', 1] },
+    trees: { forest: { birch: 0.5, spruce: 0.3, broad: 0.2 }, open: { birch: 0.7, broad: 0.3 }, scrub: { birch: 0.5, bush: 0.5 }, heath: { birch: 0.3, bush: 0.7 },
+      wet: { bush: 0.6, birch: 0.4 }, orchard: { fruit: 1 }, rest: { birch: 0.6, broad: 0.25, spruce: 0.15 }, map: { birch: 0.6, broad: 0.4 },
+      high: [[260, { birch: 0.75, bush: 0.25 }, 0.6], [480, { bush: 0.8, birch: 0.2 }, 0.2], [700, null]] },
+    herds: { ...HERDS, open: { sheep: 0.35, brown: 0.12, goat: 0.1 }, farm: { sheep: 0.2 }, heath: { sheep: 0.2 }, scrub: { sheep: 0.15 }, rock: { sheep: 0.08 },
+      water: { gull: 0.2 } } },
+  // The Curonian Spit: fishermen's houses of boards, brown-red with white and blue trim, under red tiles; tall pine woods with birch among it,
+  // pale sand under thin grass (Neringa 4.0, 14.6, 25.2, 27.9).
+  'coast LT': { ditches: 0, dry: true, garden: [['pickets', 0.9], ['hedge', 1], null], walls: ['#7a4436', '#8a4f3a', '#6b4a38', '#c7a86a', '#5f7f95'], front: 'wood', footOf: null,
+    roofs: ['#8f4c3a', '#7f4536', '#9a5a44'], trim: ['#e6e2d6', '#4f7f9f'], frame: '#e8ece8', shutters: ['#4f7f9f', '#e2ded2'], shuts: 0.5, brickFarms: false,
+      floors: [1, 1, 2],
+    path: '#8f8d88', verge: '#8a8358', road: '#87868a', pollards: false,
+    ground: { heath: ['#8a8a5a', '#a39a6e', 1], scrub: ['#7f8252', '#9a946a', 1], sand: ['#c9b98f', '#d6c8a2', 1], grass: ['#7f8450', '#99946a', 1], meadow: ['#7f8450',
+      '#99946a', 1],
+      forest: ['#5d6638', '#7d7a4c', 1] },
+    trees: { ...LOW, forest: { pine: 0.8, birch: 0.15, broad: 0.05 }, open: { pine: 0.5, bush: 0.5 }, scrub: { pine: 0.55, bush: 0.45 }, heath: { pine: 0.5, bush: 0.5 },
+      rest: { pine: 0.5, birch: 0.3, broad: 0.2 }, map: { pine: 0.5, birch: 0.5 } },
+    herds: { ...HERDS, open: { deer: 0.06 }, heath: { deer: 0.05 }, forest: { deer: 0.05 }, scrub: {}, sand: { gull: 0.4 }, water: { gull: 0.25, duck: 0.12, swan: 0.05 } } },
+  // The Vysočina, as it is known, no photo: woods of spruce, houses in render under red tiles.
+  'tyrol CZ': { walls: ['#e6ddc4', '#dcc79a', '#e4d0b8', '#d5d3c8'], uppers: 0.1, pitch: 42, eaves: 0.45, roofs: ['#8a4a38', '#7a4437', '#5a5653'],
+      roofing: 'roof_tiles', balconies: 0.1,
+    flowers: 0.2, shutters: null, trees: { ...ALPINE, forest: { spruce: 0.85, pine: 0.08, birch: 0.07 }, high: [[2350, null]] } },
+  // Podhale: steep high roofs of brown-red sheet or tiles, gables and upper floors of honey-brown wood over a foot of stone;
+  // spruce, and broad trees by the streams (Tatra 4.3, 7.1, 21.3, 26.9).
+  'tyrol PL': { walls: ['#e2d9c4', '#b98a52', '#d9c9a8', '#a87445'], front: ['plaster', 'wood', 'plaster', 'wood'], upper: ['#9a6a3e', '#8a5a36', '#a87a4c'],
+      uppers: 0.75, pitch: 50, eaves: 0.7,
+    roofs: ['#6b3f38', '#5c4238', '#4c4a4c', '#7a4a3f'], roofing: 'iron', shapes: ['gabled', 'half_hipped', 'gabled'], shutters: null, balconies: 0.6, dormers: 0.5,
+      dormer: '#8a5a36',
+    trees: { ...ALPINE, forest: { spruce: 0.75, broad: 0.15, birch: 0.1 }, high: [[900, { spruce: 0.95, larch: 0.05 }]] } },
+  // The bay of Kotor: houses of pale limestone and cream render under red tiles, green shutters; oak and hornbeam scrub with black pines, white rock
+  // (Kotor 2.8, 12.1, 15.8, 19.5).
+  'mallorca ME': { walls: ['#cdc4b0', '#e2d6bd', '#b9b09c', '#e6dcc8'], front: ['stone', 'plaster', 'stone', 'plaster'], roofs: ['#a0553a', '#944c36', '#a8644a'],
+      floors: [2, 3, 2],
+    stone: '#b9b6ab', cut: { wall: 0.1, rock: 0.55 }, road: '#77766f', verge: '#8a7f55', shutters: ['#4f6f52', '#5f7f5a'],
+    ground: { rock: ['#aeaca2', '#c2c0b6', 1], scrub: ['#5c6a40', '#807f54', 1], heath: ['#5c6a40', '#807f54', 1], grass: ['#7c8048', '#958c58', 0.8],
+      meadow: ['#7c8048', '#958c58', 0.8], forest: ['#4c5a30', '#6b6c42', 1] },
+    trees: { orchard: { olive: 1 }, forest: { broad: 0.5, pine: 0.3, bush: 0.2 }, scrub: { bush: 0.7, broad: 0.2, pine: 0.1 }, open: { broad: 0.6, bush: 0.4 },
+      rest: { cypress: 0.25, broad: 0.4, palm: 0.1, olive: 0.25 }, map: { broad: 0.5, palm: 0.2, cypress: 0.3 }, high: [[600, { broad: 0.35, pine: 0.35, bush: 0.3 }, 0.7]] },
+    herds: { ...SOUTH, open: { goat: 0.2, sheep: 0.15 }, scrub: { goat: 0.12 }, forest: {}, water: { gull: 0.25 } } },
   // Asmara and its escarpment, from what is known of it, no photo: terraces of dry
   // brown earth, gum trees and juniper; the city's plain blocks of two to four floors
   // under flat roofs, cream, ochre and faded pastels.
-  'savanna ER': { cut: { wall: 0.45, rock: 0.45 }, stone: '#9c8f7a', soil: '#8f7355', row: [9, 14], floors: [2, 2, 1, 3], shapes: ['flat', 'flat', 'flat', 'gabled'], parapet: 0.7,
+  'savanna ER': { cut: { wall: 0.45, rock: 0.45 }, stone: '#9c8f7a', soil: '#8f7355', row: [9, 14], floors: [2, 2, 1, 3], shapes: ['flat', 'flat', 'flat', 'gabled'],
+      parapet: 0.7,
     walls: ['#e3cfa3', '#d9b884', '#efe4cc', '#cf9f7a', '#c7c9b4', '#d8a68c'], roofs: ['#a59a88', '#8a5a48'], shutters: ['#5f7f5a', '#6d8a99', '#7a5a3c'], shuts: 0.6,
       balconies: 0.35,
     railing: 'rails', garden: [['wall', 1.5], ['wall', 1.2], null], shops: 0.45, stalls: false,
@@ -608,7 +661,8 @@ export const OWN = {
     herds: { open: { brown: 0.15 }, farm: { brown: 0.06 }, water: { duck: 0.45 } } },
   // Chamarel and Le Morne, by a few photos: houses of concrete, one and two floors
   // under flat roofs; walls of dark basalt; filaos and palms by the lagoon, sugar cane.
-  'rio MU': { floors: [1, 2, 2], shapes: ['flat', 'flat', 'flat', 'hipped'], stone: '#6d6a62', soil: '#8a5c42', garden: [['wall', 1.2], ['hedge', 1.4], ['wall', 1.5]], shops: 0.2,
+  'rio MU': { floors: [1, 2, 2], shapes: ['flat', 'flat', 'flat', 'hipped'], stone: '#6d6a62', soil: '#8a5c42', garden: [['wall', 1.2], ['hedge', 1.4], ['wall', 1.5]],
+      shops: 0.2,
     cut: { wall: 0.2, rock: 0.4 }, road: '#7d7a74',
     ground: { ...TROPIC, farm: ['#76893f', '#8d9a4b', 1], sand: ['#c6b58f', '#d6c8a6', 1] },
     trees: { orchard: { fruit: 1 }, forest: { broad: 0.62, bush: 0.2, palm: 0.1, pine: 0.08 }, open: { broad: 0.5, palm: 0.3, pine: 0.2 }, rest: { broad: 0.6, palm: 0.3,
@@ -680,6 +734,18 @@ export const LANDS = {
   JP: { mid: { c: '#c88148' }, rail: '#dfe1dd', posts: ['#f2f2ee', '#e8892e', 1], wires: '#8f8a80', post: '#b03a30', left: true },
   // A yellow double line, white along the edges, poles of wood (Hell's Gate).
   KE: { mid: { c: YELLOW, double: true }, wires: WOOD, masts: false, left: true },
+  // White dashes, lamps over the middle of the street (Copenhagen 0.6, 5.2), red letter boxes.
+  DK: { mid: { c: WHITE, dash: [5, 15] }, post: '#b03a30' },
+  // Yellow down the middle where the road is wide enough; black posts for the snow (Trollstigen 7.9).
+  NO: { mid: { c: YELLOW, dash: [3, 12] }, posts: ['#3a3a38', '#3a3a38', 1.6], masts: false, stop: '#2d5d8a', post: '#b03a30' },
+  // White dashes and white edges on the main road (Neringa 19.9).
+  LT: { masts: false },
+  // As we know it, no photo.
+  CZ: { mid: { c: WHITE, dash: [3, 9] }, post: '#d9762c' },
+  // White dashes and edges, a steel rail, poles of wood with wires (Tatra 1.4, 7.1, 21.3); white on green town signs.
+  PL: { mid: { c: WHITE, dash: [4, 12] }, sign: ['#ffffff', '#1f6b45', '#ffffff'], wires: WOOD, post: '#b03a30' },
+  // White dashes, a steel rail (Kotor 6.5); black on yellow town signs.
+  ME: { mid: { c: WHITE, dash: [3, 9] }, sign: ['#111111', '#f2c230', '#111111'], masts: false },
   // As we know it, no photo: walls of stone along the old Italian road.
   ER: { rail: 'wall', wires: WOOD, masts: false },
   // Broken white down the middle, a steel rail, poles of concrete (Chamarel).
@@ -717,7 +783,8 @@ for (const k in LANDS) LANDS[k] = { ...LAND, ...LANDS[k] };
 export const MOUNTAIN = 1200;
 const STYLES = { NL: 'nl', BE: 'flemish', LU: 'meuse', FR: ['vosges', 'alps'], CH: ['vosges', 'tyrol'], DE: ['mosel', 'tyrol'], AT: 'tyrol',
   SI: 'tyrol', IT: ['med', 'tyrol'], ES: 'med', CO: 'andes', BR: 'rio', ZA: 'cape', RW: 'rwanda', JP: 'japan', AU: 'dry', NZ: 'otago',
-  US: 'california', CA: 'america', KE: 'savanna', ER: 'savanna', AE: 'desert', TW: 'subtropic', SG: 'subtropic', CN: 'subtropic', MU: 'rio' };
+  US: 'california', CA: 'america', KE: 'savanna', ER: 'savanna', AE: 'desert', TW: 'subtropic', SG: 'subtropic', CN: 'subtropic', MU: 'rio',
+  DK: 'flemish', NO: 'highland', LT: 'coast', CZ: 'tyrol', PL: ['nl', 'tyrol'], ME: 'mallorca' };
 export function styleOf(land, top) {
   const s = [STYLES[land] ?? 'nl'].flat();
   return s[top >= MOUNTAIN && s.length > 1 ? 1 : 0];

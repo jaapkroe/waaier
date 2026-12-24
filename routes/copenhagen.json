@@ -1,0 +1,25 @@
+{
+  "name": "København",
+  "land": "DK",
+  "kind": "city",
+  "hint": [
+    "Langs de meren, de Zeemeermin en de grachten",
+    "By the lakes, the Mermaid and the canals"
+  ],
+  "note": "Copenhagen, where the Tour of 2022 began: from Rådhuspladsen by the Lakes to Østerbro, past the Little Mermaid and Amalienborg to Kongens Nytorv, by Christiansborg and Christianshavn, and over Langebro back.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 200,
+  "way": {
+    "bbox": [12.541, 55.649, 12.619, 55.721],
+    "zoom": 10,
+    "costs": {"residential": 1.15, "living_street": 1.3, "unclassified": 1.1, "tertiary": 1.0, "secondary": 1.0, "primary": 1.0, "trunk": 1.3, "pedestrian": 1.6, "service": 2.5, "cycleway": 1.3},
+    "tunnels": 60,
+    "via": [
+      [55.67631, 12.56935], [55.68642, 12.56157], [55.69036, 12.57096], [55.6954, 12.57966], [55.70103, 12.58427], [55.69507, 12.58792],
+      [55.6926, 12.59867], [55.68846, 12.59691], [55.68381, 12.59305], [55.68098, 12.58495], [55.6748, 12.57649], [55.67214, 12.59188],
+      [55.66935, 12.58081], [55.67631, 12.56935]
+    ]
+  },
+  "world": { "margin": 800, "zoom": 10, "far": false, "style": "paris", "fog": 4000 }
+}

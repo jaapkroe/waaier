@@ -507,7 +507,7 @@ export class Land {
         band('gravel dark', e, e + 0.16, 0.06, 0.06, T, 20); } });
       return;
     }
-    if (path) { each(3, 1, T => band('white', -0.05, 0.05, 0.06, 0.06, T, 90)); return; }
+    if (path) { if (has.mid !== null) each(3, 1, T => band('white', -0.05, 0.05, 0.06, 0.06, T, 90)); return; }
     // A red lane for cyclists along each side.
     if (has.red) {
       for (const e of [-1, 1]) band('path', e * (half - 1.15), e * half, 0.055);
@@ -583,7 +583,7 @@ const treeline = r => 3600 - 1500 * Math.min(1.8, (r.lat[0] / 46) ** 2);
 class Mapped extends Land {
   constructor(route, a) {
     super(route);
-    Object.assign(this, { region: region(a.style), rules: country(a.land), style: a.style, by: a.by, owns: a.own, country: a.land, treeline: treeline(route),
+    Object.assign(this, { region: region(a.style, a.land), rules: country(a.land), style: a.style, by: a.by, owns: a.own, country: a.land, treeline: treeline(route),
       x: a.x, y: a.y, w: a.w });
     this.place.keep = this.rules.left ? -1 : 1; // which way round one turns at the end
     this.K = new Uint8Array(a.w * a.cls.length);

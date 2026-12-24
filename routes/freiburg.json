@@ -1,0 +1,24 @@
+{
+  "name": "Schauinsland",
+  "land": "DE",
+  "kind": "climb",
+  "hint": [
+    "De klim van de Schauinslandkönig, vanuit Freiburg",
+    "The climb of the Schauinslandkönig, from Freiburg"
+  ],
+  "note": "From Freiburg through Günterstal to the Bohrer, up the old hillclimb course of the Schauinsland, down by Hofsgrund to Oberried, and by Kirchzarten through the valley of the Dreisam back.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 400,
+  "way": {
+    "bbox": [7.828, 47.881, 7.975, 48.005],
+    "zoom": 14,
+    "costs": {"cycleway": 1.0, "residential": 1.15, "living_street": 1.2, "unclassified": 1.2, "tertiary": 1.3, "service": 1.6, "secondary": 1.3, "primary": 1.6},
+    "median": 250,
+    "via": [
+      [47.98199, 7.84785], [47.96646, 7.85587], [47.95651, 7.86378], [47.94025, 7.86804], [47.92061, 7.87985], [47.91895, 7.89054],
+      [47.90088, 7.89845], [47.9079, 7.93118], [47.93264, 7.95003], [47.96337, 7.95513], [47.97785, 7.89682], [47.98199, 7.84785]
+    ]
+  },
+  "world": { "margin": 1500, "zoom": 14, "far": true, "style": "tyrol", "fog": 7000, "signs": "km" }
+}

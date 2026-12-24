@@ -3,7 +3,7 @@
 # <id>.json, README.md), the way a cyclist would: cycle paths first, big roads
 # last, no motorways, no tunnels.
 #
-#   python routes/route.py ballon groesbeek
+#   python routes/route.py freiburg groesbeek
 #
 # Heights from Terrarium tiles, as the worlds have. A bridge's heights are
 # drawn straight from one end to the other, with a gentle rise over a long

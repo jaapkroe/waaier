@@ -32,6 +32,12 @@ export const CAUBERG = [[50.85336, 5.82257], [50.85814, 5.82178]];
 export const POSBANK = [[52.0275, 6.0215], [52.01102, 6.03045]];
 // The woods of the Imbosch, on that lap.
 export const WOODS = [[52.03229, 6.05669], [52.06183, 6.01306]];
+// The climb of the Schauinsland, from the Bohrer to its top, on the loop from Freiburg.
+export const SCHAUINSLAND = [[47.94025, 7.86804], [47.90699, 7.89094]];
+// The Großglockner from Ferleiten to the Edelweißspitze, on the road there from Bruck.
+export const GLOCKNER = [[47.17190, 12.81594], [47.12358, 12.83078]];
+// The Lavaux's road by the lake, with the railway along it, on the loop there.
+export const LAKE = [[46.48388, 6.75632], [46.47335, 6.7952]];
 // The Posbank up and down again: a lap that goes out and back, turning round at its end and halfway, as none of ours does.
 export function upAndDown() {
   const { route: r } = leg({ route: unpack(ROADS.find(p => p.id === 'veluwezoom')) }, ...POSBANK), down = r.lat.map((lat, i) => ({ lat, lon: r.lon[i], ele: r.ele[i] }));

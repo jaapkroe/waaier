@@ -1,0 +1,25 @@
+{
+  "name": "Kotor",
+  "land": "ME",
+  "kind": "climb",
+  "hint": [
+    "De oude Oostenrijkse weg boven de baai",
+    "The old Austrian road above the bay"
+  ],
+  "note": "Montenegro: from Dobrota along the bay past the walls of Kotor, and up the hairpins of the old road to Cetinje, to the pass of Krstac.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 900,
+  "way": {
+    "bbox": [18.744, 42.379, 18.816, 42.476],
+    "zoom": 14,
+    "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 5, "residential": 6},
+    "tunnels": 60,
+    "median": 400,
+    "via": [
+      [42.45586, 18.76672], [42.42407, 18.77003], [42.40348, 18.76368], [42.39927, 18.77022], [42.40513, 18.78041], [42.40932, 18.78652],
+      [42.42047, 18.79445]
+    ]
+  },
+  "world": { "margin": 1800, "zoom": 13, "far": true, "style": "mallorca", "fog": 12000, "signs": "km" }
+}
