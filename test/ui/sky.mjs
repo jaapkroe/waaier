@@ -190,8 +190,10 @@ try {
   // Street view: the server has no Mapillary token, so the rider's own, with
   // the steps to get one. Photos where there are some, the 3D world beyond.
   // What the 3D world is built with is kept, for the lines across the road.
-  const keep = () => { const post = Worker.prototype.postMessage; window.builds = []; Worker.prototype.postMessage = function (m, ...more) {
-    if (m?.url) { window.builds.push(m); this.addEventListener('message', e => { if (e.data.uses) window.uses = e.data.uses; }); }
+  const keep = () => { const post = Worker.prototype.postMessage; window.builds = []; window.built = 0; window.uses = {}; Worker.prototype.postMessage = function (m, ...more) {
+    if (m?.url) { window.builds.push(m); this.addEventListener('message', e => {
+      for (const [k, v] of Object.entries(e.data.uses || {})) window.uses[k] = [...new Set([...(window.uses[k] || []), ...v])];
+      if (!e.data.progress) window.built++; }); }
     return post.call(this, m, ...more); }; };
   const c = await rider(b, 'Foto', { ftp: 250 }, { before: ctx => ctx.addInitScript(keep),
     set: { view: 'street', detail3d: 0, scale3d: 0.25, solo: { plan: { mode: 'ride', route: 'boxmeer', even: false, bots: 0 }, road: null, v: 2 } } });
@@ -246,8 +248,11 @@ try {
     // It asks for the picture of its sky, of the ride's time of day and weather: there where make skies made them.
     const sky = await c.page.evaluate(() => window.builds.at(-1).sky), there = existsSync(join('web', skyPicture(sky)));
     await until('the picture of its sky', async () => pictures.includes(`/${skyPicture(sky)} ${there ? 200 : 404}`));
-    // And those of its materials, of all that this world has: there where make textures made them. They are asked for once
-    // they are painted (pictures.js), which without a GPU takes a while (the less at the low detail, in few pixels).
+    // And those of its materials, of all that this world has, once each stretch the ride holds is built: there where make
+    // textures made them. They are asked for once they are painted (pictures.js), which without a GPU takes a while (the
+    // less at the low detail, in few pixels).
+    let still = 0;
+    await until('all its stretches', async () => (still = await c.page.evaluate(() => window.built === window.builds.length) ? still + 1 : 0) > 20, 300000);
     const uses = await c.page.evaluate(() => window.uses), leaves = new Set(), ask = list => list.map(p => `/${p} ${existsSync(join('web', p)) ? 200 : 404}`);
     const has = m => uses.mats.includes(m.at || MATERIALS.indexOf(m) + 1), all = [...MATERIALS, ...FRONTS];
     assert.ok(all.some(has) && !all.every(has), `some it has, some not: ${uses.mats}`);
