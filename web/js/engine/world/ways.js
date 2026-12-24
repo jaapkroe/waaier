@@ -16,7 +16,7 @@ const STRIP = 0.7; // m of grass between a pavement and a footway, at least
 
 // The map's other roads, where they are not ours.
 export function planSides(W) {
-  const { world, overs, DET, S, near, cls, road, nearRoad, inTown, kerbed, footway, wet, deck, byDeck, tips, G, land: L, waterAt, lineBy, lost, bankAt, far2, past } = W;
+  const { world, overs, DET, S, near, cls, road, nearRoad, inTown, kerbed, footway, wet, deck, byDeck, tips, G, waterAt, lineBy, lost, far2, past } = W;
   // Its roads and paths as points, 2 m apart near ours and 6 m elsewhere,
   // the map's own among them (corner): which way, and where they run. Where
   // one runs along ours (its middle on ours, the same way: the same road) it
@@ -134,9 +134,8 @@ export function planSides(W) {
       p.rx = dy * k2; p.ry = -dx * k2;
       // Out in the water there is none that is no bridge, but a road on its quay, or up to its bridge (laid.js).
       p.off = !near.inside(p.x, p.y) || (bridge !== 1 && wet(cls.nearest(p.x, p.y)) && (WALKED.test(k) || G.at(p.x, p.y) < (waterAt(p.x, p.y) ?? -Infinity) + 0.2));
-      // Nobody walks up a wall: a path the map has over one ends below it, and goes on above; and none goes where the land is too steep for it.
-      const level = (x, y) => L.at(x, y) + (bankAt ? bankAt(x, y) : 0), climb = (at, m) => Math.abs(at(p.x + dx * m, p.y + dy * m) - at(p.x - dx * m, p.y - dy * m));
-      if (bridge !== 1 && WALKED.test(k) && far2(p.x, p.y) < 60 && (lost(p.x, p.y) || climb(level, 4) > 4 || climb((x, y) => G.at(x, y), 0.8) > 1.1)) p.off = true;
+      // Nobody walks up a wall: a path the map has over one ends below it, and goes on above (laid.js).
+      if (bridge !== 1 && WALKED.test(k) && lost(p.x, p.y)) p.off = true;
       p.under = p.along = false;
       p.z = zOf(p.x, p.y);
       if (far2(p.x, p.y) < 30) {
