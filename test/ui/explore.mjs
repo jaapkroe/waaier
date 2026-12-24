@@ -2,23 +2,44 @@
 // choice, over the roads of a route's world. The buttons and the keys choose
 // the next turn left and right, and take it back; the ride goes that way, on a
 // world built anew along it, in which the rider does not jump, and it is kept
-// as any other. Two minutes: node test/ui/explore.mjs [folder for screenshots]
+// as any other. First, over streets made here, without a world: one turn takes
+// the place of the other. Two minutes: node test/ui/explore.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
 
 const ROUTE = 'groesbeek', out = process.argv[2];
-if (!world(ROUTE)) { skip(ROUTE, 'exploring'); process.exit(0); }
 if (out) mkdirSync(out, { recursive: true });
 const stop = await serve();
 const b = await launch();
 const until = async (what, fn, ms = 60000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
 let a;
 const shot = async name => { if (out) await a.page.screenshot({ path: `${out}/${name}.png`, timeout: 90000 }); };
-try {
-  a = await rider(b, 'Jaap', { ftp: 260, color: 0, kg: 75 }, { set: { solo: { plan: { mode: 'ride', route: ROUTE, even: false, together: false, bots: 2 }, road: null, v: 2 }, detail3d: 0, scale3d: 0.5 } });
-  const { page } = a;
-  await demo(page);
+
+async function streets({ page }) {
+  // A road north with a street to the west and one to the east of it, the one or the other first. Right and then left, or the other way
+  // round, by key and by button: the last one pressed is the way, on the buttons and on the road.
+  const WAYS = { left: ['ArrowLeft', 'linksaf'], right: ['ArrowRight', 'rechtsaf'] };
+  for (const [west, east] of [[700, 1100], [1100, 700]]) {
+    await peek(page, `async app => { const { Explorer, graphOf } = await import('/js/engine/explore.js');
+      const near = { x0: -4000, y1: 4000, w: 800, h: 800, cell: 10, at: () => 10 }, roads = [['tertiary', 'paved', [[0, -3900], [0, 700], [0, 1100], [0, 3900]]],
+        ['residential', 'paved', [[-3900, ${west}], [0, ${west}]]], ['residential', 'paved', [[0, ${east}], [3900, ${east}]]]];
+      const x = new Explorer(graphOf({ lat0: 52, lon0: 6, near, roads }), { lat: 52, lon: 6, dir: 0, name: 'Dorp' });
+      app.start(true, { mode: 'explore', route: 'crossing' }, x.route, x); }`);
+    await until('both turns', () => peek(page, 'app => { const t = app.session?.explorer.turns(app.session.ride.d || 0); return t.left && t.right; }'));
+    for (const by of ['key', 'button']) for (const order of [['right', 'left'], ['left', 'right']]) for (const way of order) {
+      await (by === 'key' ? page.keyboard.press(WAYS[way][0]) : page.locator(`.turns .${way}`).click());
+      const now = await peek(page, `app => { const s = app.session, m = s.explorer.steps.findIndex((q, i, all) => i && (q.e !== all[i - 1].e) && s.explorer.graph.edges[q.e].k === 'residential');
+        return { lit: [...document.querySelectorAll('.turns .btn')].filter(e => e.getAttribute('aria-pressed') === 'true').map(e => e.classList[e.classList.length - 1]), goes: s.explorer.graph.edges[s.explorer.steps[m].e].p.some(q => q[0] < 0) ? 'left' : 'right' }; }`);
+      assert.deepEqual(now, { lit: [way], goes: way }, `${order.join(', then ')} by ${by}, the ${west < east ? 'left' : 'right'} one nearer`);
+      await until('the line says so', () => page.evaluate(w => document.querySelector('.shelter').textContent.includes(w), WAYS[way][1]), 5000);
+    }
+    await peek(page, 'app => app.finish({ drop: true })');
+  }
+  console.log('ok  right and then left goes left, left and then right goes right, by key and by button, whichever comes first');
+}
+
+async function tour({ page }) {
   await page.getByRole('button', { name: /Alleen rijden/ }).click();
   const sheet = page.locator('dialog[open]');
   await sheet.getByRole('radio', { name: 'Verkennen' }).click();
@@ -61,7 +82,7 @@ try {
     await shot(`chosen-${way}`);
     // On to it: some of the way at once, the last of it ridden.
     const z = await at(), end = z.d + z.turns[way].in;
-    const step = await peek(page, 'app => { const s = app.session; return s.explorer.steps.findIndex(q => q.chosen && q.end > s.ride.d); }');
+    const step = await peek(page, 'app => { const x = app.session.explorer; return x.steps.indexOf(x.choice.step); }');
     await peek(page, `async app => { const s = app.session; while (${end} - s.ride.d > 60) { s.ride.d += 20; s.explorer.go(s.ride.d); await new Promise(r => setTimeout(r, 60)); } }`);
     await until('past it', async () => (await at()).d > end + 30);
     await shot(`past-${way}`);
@@ -88,6 +109,13 @@ try {
   assert.ok(!kept.records && !kept.race, 'no times over it');
   await shot('kept');
   console.log('ok  the ride is kept, without times');
+}
+
+try {
+  a = await rider(b, 'Jaap', { ftp: 260, color: 0, kg: 75 }, { set: { solo: { plan: { mode: 'ride', route: ROUTE, even: false, together: false, bots: 2 }, road: null, v: 2 }, detail3d: 0, scale3d: 0.5 } });
+  await demo(a.page);
+  await streets(a);
+  if (world(ROUTE)) await tour(a); else skip(ROUTE, 'exploring its world');
   assert.deepEqual(a.errors, []);
 } catch (e) {
   await shot('failed').catch(() => {});

@@ -118,9 +118,10 @@ over the bridges: it is as high wherever you come from.
 
 `Explorer` lays a route over them that is always 1500 m ahead of the rider, a
 route as any other that grows as it is ridden. So speed, slope, trainer, profile
-and recording know nothing of it. At a junction it goes straight on, unless
-another turn is chosen up to 15 m before it: the same kind of road first, then
-the larger. Junctions within 25 m are one, or every cycle path beside a road
+and recording know nothing of it. At a junction it goes straight on, the same
+kind of road first, then the larger, unless another turn is chosen up to 15 m
+before it. One is chosen at a time: the buttons say how far the next left and
+right are on the road without it, and another takes its place. Junctions within 25 m are one, or every cycle path beside a road
 would ask for a choice, and a way counts only where one can ride 400 m on. Where
 the road or the world ends, one turns round.
 

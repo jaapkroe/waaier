@@ -144,13 +144,14 @@ export class Explorer {
     this.graph = graph;
     this.route = { name, loop: false, grows: 0, flat: false, step: STEP, n: 0, lat: [], lon: [], ele: [], total: 0, gain: 0 };
     this.own = [];     // of each point its road's class and surface, and whether it is on a bridge
+    this.choice = null; // the turn that is chosen and can be taken back: {to, step: at whose end, plain: the steps without it}
     this.windows = []; // those asked for last (window)
     this.deep = new Map();
     const [x, y] = this.#xy(lat, lon), first = nearest(graph, x, y, dir * rad);
     // The road behind the start: as if one rode off the other way, turned round.
     this.skip = first.s > 0 ? graph.edges[first.e].len - first.d : first.d;
     this.steps = [{ e: first.e, s: -first.s, end: graph.edges[first.e].len - this.skip }];
-    this.#lay(START);
+    this.#lay(this.steps, START);
     const last = this.steps.findIndex(q => q.end >= START), back = this.steps.slice(0, last + 1).reverse();
     this.skip = back[0].end - START;
     let end = -this.skip;
@@ -165,7 +166,7 @@ export class Explorer {
 
   // Lays the road on to m along, and its points in the route from the last there is.
   #on(m) {
-    this.#lay(m);
+    this.#lay(this.steps, m);
     const { route, own, graph } = this, { lat0, lon0 } = graph, kx = M * Math.cos(lat0 * rad);
     for (let k = 0, i = route.n; i * STEP <= m; i++) {
       const d = i * STEP;
@@ -183,34 +184,38 @@ export class Explorer {
     route.grows++;
   }
 
-  #lay(m) { while (this.steps.at(-1).end < m) this.#take(this.#ways(this.steps.length - 1).on); }
-
-  // The roads of a way after the last step: only at the end of the last of them one chooses again.
-  #take(way) {
-    way.forEach(([e, s], i) => this.steps.push({ e, s, end: this.steps.at(-1).end + this.graph.edges[e].len, inner: i < way.length - 1 }));
+  // Lays steps on to m along, by the ways one rides without a choice.
+  #lay(steps, m) {
+    while (steps.at(-1).end < m) this.#take(steps, this.#ways(steps, steps.length - 1).on);
+    return steps;
   }
 
-  // The road ends at step i, and goes on by the way given, for who is d m along.
-  #cut(i, way, d) {
-    const { route, own } = this, m = this.steps[i].end, n = Math.floor(m / STEP) + 1;
-    this.steps.length = i + 1;
+  // The roads of a way after the last of steps: only at the end of the last of them one chooses again.
+  #take(steps, way) {
+    way.forEach(([e, s], i) => steps.push({ e, s, end: steps.at(-1).end + this.graph.edges[e].len, inner: i < way.length - 1 }));
+    return steps;
+  }
+
+  // From here on the road goes by these steps, for who is d m along: it stays up to where they part from those it had.
+  #follow(steps, d) {
+    const { route, own } = this, m = Math.max(route.total, d + AHEAD + MORE), n = Math.floor(parting(this.#lay(steps, m), this.steps) / STEP) + 1;
+    this.steps = steps;
     for (const a of [route.lat, route.lon, route.ele, own]) a.length = Math.min(a.length, n);
     route.n = route.lat.length;
-    for (const w of this.windows) w.until = Math.min(w.until, m);
-    this.#take(way);
-    this.#on(d + AHEAD + MORE);
+    for (const w of this.windows) w.until = Math.min(w.to, parting(w.steps, steps));
+    this.#on(m);
   }
 
-  // Where d m along is, east and north, before the end of the steps there are.
-  #spot(d) {
-    const { e, s, end } = this.steps.find(q => q.end >= d) || this.steps.at(-1), q = this.graph.edges[e];
+  // Where d m along steps is, east and north.
+  #spot(steps, d) {
+    const { e, s, end } = steps.find(q => q.end >= d) || steps.at(-1), q = this.graph.edges[e];
     return pointOf(q, s > 0 ? q.len - end + d : end - d);
   }
 
-  // The ways on at the end of step i, each the roads it takes: {on, left, right}: on what one rides without a choice, there always (back,
+  // The ways on at the end of step i of steps, each the roads it takes: {on, left, right}: on what one rides without a choice, there always (back,
   // where there is no other), left and right where there is one.
-  #ways(i) {
-    const step = this.steps[i];
+  #ways(steps, i) {
+    const step = steps[i];
     if (step.ways) return step.ways;
     const { nodes, edges, at } = this.graph, to = ([e, s]) => (s > 0 ? edges[e].b : edges[e].a), J = to([step.e, step.s]);
     const back = [[step.e, -step.s]];
@@ -226,7 +231,7 @@ export class Explorer {
       if (far > CLUSTER) out.push({ way: [...q.way, r], far: q.far });
       else if (!seen.has(n)) { seen.add(n); heap.push({ n, way: [...q.way, r], far }); }
     }
-    const [ax, ay] = this.#spot(Math.max(0, step.end - 20)), [bx, by] = nodes[J], dir = Math.atan2(bx - ax, by - ay), now = this.#kind(i);
+    const [ax, ay] = this.#spot(steps, Math.max(0, step.end - 20)), [bx, by] = nodes[J], dir = Math.atan2(bx - ax, by - ay), now = this.#kind(steps, i);
     const all = out.filter(o => this.#goesOn(o.way.at(-1), ON, new Set([J]))).map(o => {
       const [e, s] = o.way.at(-1), q = edges[e], [px, py] = pointOf(q, s > 0 ? 0 : q.len), [qx, qy] = pointOf(q, s > 0 ? Math.min(30, q.len) : Math.max(0, q.len - 30));
       const turn = wrap(Math.atan2(qx - px, qy - py) - dir) / rad;
@@ -243,10 +248,10 @@ export class Explorer {
   }
 
   // The class of the road ridden: the one of most of the last 150 m before the end of step i.
-  #kind(i) {
-    const { edges } = this.graph, m = {}, end = this.steps[i].end;
-    for (let k = i; k >= 0 && this.steps[k].end > end - 150; k--) {
-      const { e, end: to } = this.steps[k], q = edges[e];
+  #kind(steps, i) {
+    const { edges } = this.graph, m = {}, end = steps[i].end;
+    for (let k = i; k >= 0 && steps[k].end > end - 150; k--) {
+      const { e, end: to } = steps[k], q = edges[e];
       m[q.k] = (m[q.k] || 0) + Math.min(to, to - end + 150, q.len);
     }
     return Object.keys(m).reduce((a, b) => (m[b] > m[a] ? b : a));
@@ -263,43 +268,54 @@ export class Explorer {
     return yes;
   }
 
-  // The turns there are, for who rides d m along: {left, right: {in: m from here, chosen}, chosen: the first that is chosen, 'left', 'right'
-  // or '', back: in how many m the road ends and one turns round}: the next of each at least LEAST m ahead, as far as the road is laid.
+  // The road without the turn that is chosen, up to LEAST m before that: from there on it is the road.
+  #plain(d) {
+    if (this.choice?.step.end < d + LEAST) this.choice = null;
+    return this.choice ? this.#lay(this.choice.plain, d + AHEAD) : this.steps;
+  }
+
+  // The turns there are, for who rides d m along: {left, right: {in: m from here}, chosen: the one that is, 'left', 'right' or '', back: in
+  // how many m the road ends and one turns round}. One is chosen at a time: left and right are the next of each on the road without it, at
+  // least LEAST m ahead and as far as it is laid.
   turns(d) {
-    const out = { left: null, right: null, chosen: '', back: Infinity };
-    this.steps.forEach((q, i) => {
-      if (q.end > d && this.steps[i + 1]?.e === q.e && this.steps[i + 1].s !== q.s) out.back = Math.min(out.back, q.end - d);
+    const steps = this.#plain(d), out = { left: null, right: null, chosen: this.choice?.to || '', back: Infinity };
+    steps.forEach((q, i) => {
       if (q.inner || q.end < d + LEAST || q.end > d + AHEAD) return;
-      const ways = this.#ways(i);
-      out.chosen ||= q.chosen || '';
-      for (const to of ['left', 'right']) if (ways[to]) out[to] ||= { in: q.end - d, chosen: q.chosen === to };
+      const ways = this.#ways(steps, i);
+      for (const to of ['left', 'right']) if (ways[to]) out[to] ||= { in: q.end - d };
     });
+    this.steps.forEach((q, i) => { if (q.end > d && this.steps[i + 1]?.e === q.e && this.steps[i + 1].s !== q.s) out.back = Math.min(out.back, q.end - d); });
     return out;
   }
 
-  // Takes the next turn that way, 'left' or 'right'; 'on': none of those chosen. Whether there was one.
+  // Takes the next turn that way, 'left' or 'right', in place of the one that was chosen; 'on': only takes that back. Whether there was one.
   turn(to, d) {
-    const i = this.steps.findIndex(q => !q.inner && q.end >= d + LEAST && q.end <= d + AHEAD && (to === 'on' ? q.chosen : this.#ways(this.steps.indexOf(q))[to]));
+    const plain = this.#plain(d), { choice } = this;
+    if (to === (choice?.to || 'on')) return !!choice;
+    if (to === 'on') { this.choice = null; this.#follow(plain, d); return true; }
+    const i = plain.findIndex((q, k) => !q.inner && q.end >= d + LEAST && q.end <= d + AHEAD && this.#ways(plain, k)[to]);
     if (i < 0) return false;
-    const q = this.steps[i], way = q.ways[to];
-    if ((q.chosen || 'on') !== to) {
-      q.chosen = to === 'on' ? '' : to;
-      const next = this.steps[i + 1];
-      if (!next || way.some(([e, s], k) => { const o = this.steps[i + 1 + k]; return !o || o.e !== e || o.s !== s; })) this.#cut(i, way, d);
-    }
+    this.choice = { to, step: plain[i], plain };
+    this.#follow(this.#take(plain.slice(0, i + 1), plain[i].ways[to]), d);
     return true;
   }
 
   // The road round d as one small route of its own, for the 3D world: {route, from: where it begins, own, until: to where it is the road
-  // ridden, less once another turn is chosen, to: up to where it has one}, m along.
+  // ridden, less once another turn is chosen, to: up to where it has one, steps: by which}, m along.
   window(d) {
     const from = Math.max(0, Math.floor((d - BEHIND) / 30) * 30), i = from / STEP, { route, own } = this, cut = a => a.slice(i), n = route.n - i;
-    const w = { from, until: route.total, to: route.total, own: own.slice(i) };
+    const w = { from, until: route.total, to: route.total, steps: this.steps, own: own.slice(i) };
     w.route = { ...route, grows: 0, n, total: (n - 1) * STEP, lat: cut(route.lat), lon: cut(route.lon), ele: cut(route.ele) };
     w.route.surface = surfaces(w, w.route);
     this.windows = [...this.windows.slice(-5), w];
     return w;
   }
+}
+
+// How far along two roads part, or the shorter ends.
+function parting(a, b) {
+  const i = a.findIndex(({ e, s }, k) => e !== b[k]?.e || s !== b[k].s);
+  return (a[i - 1] || a.at(-1)).end;
 }
 
 // The road nearest (x, y) that runs along dir (rad), and where on it: {e, s: 1 along it, -1 against, d: m along it}.

@@ -93,6 +93,29 @@ test('the next left and right with how far it is, past a drive that goes nowhere
   assert.ok(z.turns(1340).left.in > 100);
 });
 
+// One turn is chosen at a time: another takes its place, as if straight on had been chosen in between, also where the one chosen first
+// comes before it on the road.
+test('right and then left goes left, and left and then right goes right, whichever of the two comes first', () => {
+  for (const [first, then, side] of [['left', 'right', 1], ['right', 'left', -1]]) for (const nearer of [first, then]) {
+    // A road north with a street to each side of it, at 500 and at 900 m; the street of `first` has one the other way off it.
+    const y = { [nearer]: 500, [nearer === first ? then : first]: 900 }, to = { left: -3000, right: 3000 };
+    const x = new Explorer(graphOf(worldOf([['tertiary', 'paved', [[0, -3000], [0, 500], [0, 900], [0, 3000]]],
+      ...['left', 'right'].map(w => ['residential', 'paved', [[0, y[w]], [to[w] / 10, y[w]], [to[w], y[w]]]]),
+      ['residential', 'paved', [[to[first] / 10, y[first]], [to[first] / 10, -3000]]], ['residential', 'paved', [[to[first] / 10, y[first]], [to[first] / 10, 3000]]]])), where(0, 0, 0));
+    const before = x.turns(150), plain = [...x.route.lat], w = x.window(150), far = way => `${first}, ${then}, ${nearer} nearer: ${JSON.stringify(way)}`;
+    assert.deepEqual([before.left.in, before.right.in], [y.left, y.right].map(Math.round), far(before));
+    assert.ok(x.turn(first, 150));
+    assert.deepEqual(x.turns(150), { ...before, chosen: first }, 'each button says how far its press goes, whichever is chosen');
+    assert.ok(w.until < w.to);
+    assert.ok(x.turn(then, 150));
+    assert.deepEqual(x.turns(150), { ...before, chosen: then });
+    near(xy(x.route, 150 + y[then] + 200), [side * 200, y[then]]);
+    // And taken back: the road and its windows are as they were.
+    assert.ok(x.turn('on', 150));
+    assert.deepEqual([x.turns(150), x.route.lat, w.until], [before, plain, w.to]);
+  }
+});
+
 test('where the road ends, or the world, one turns round, and rides back as high', () => {
   const x = new Explorer(graphOf(worldOf([['residential', 'paved', [[0, 0], [0, 1000]]]], (a, b) => 10 + b / 50)), where(0, 300, 0)), r = x.route;
   assert.ok(Math.abs(x.turns(600).back - 250) < 2);
