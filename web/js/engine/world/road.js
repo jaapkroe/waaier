@@ -155,7 +155,10 @@ export function planMarks(W) {
   // back, or a lap's end on its start): it is there already, drawn once.
   const before = (A, r, within) => {
     let hit = false;
-    around(A.x, A.y, r, p => { hit ||= p.d < A.d - 40 && Math.abs(p.z - A.z) < OVER_SELF && Math.hypot(p.x - A.x, p.y - A.y) < within(p); });
+    around(A.x, A.y, r, p => {
+      const back = A.d - p.d;
+      hit ||= back > 40 && !(ring && route.total - back < 40) && Math.abs(p.z - A.z) < OVER_SELF && Math.hypot(p.x - A.x, p.y - A.y) < within(p);
+    });
     return hit;
   };
   const twice = road.map(A => before(A, 2, () => 1));

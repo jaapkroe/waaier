@@ -28,7 +28,7 @@ function world({ z, k = 'secondary', land = 2, style = 'alps', country = 'FR', b
   const lat = pts.map(([, y]) => LAT + y / M), lon = pts.map(([x]) => LON + x / KX), ele = pts.map(([x, y]) => (more.runs || z)(x, y) - (more.under || 0));
   let total = 0;
   for (let i = 1; i < n; i++) total += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
-  const route = { n, step: total / (n - 1), total, loop: false, lat, lon, ele, grade: ele.map(() => 0) };
+  const route = { n, step: total / (n - 1), total, loop: !!more.loop, lat, lon, ele, grade: ele.map(() => 0) };
   const made = { id: 't', lat0: LAT, lon0: LON, style, land: country, near: new S.Grid(g, heights), cls: new S.Grid(c, cls), far: null, view: null, houses: [], trees: [], roads: [],
     own: Array(n).fill([k, null]), ...more };
   const make = { s: S.build, W: S.raise }, once = {}, of = k => (once[k] ||= make[k](made, route, { detail: more.detail ?? 1, lines: more.across }));
@@ -1161,6 +1161,23 @@ test('where our road joins its earlier pass there is only asphalt, and no side o
     const [z, of] = top(s, x, y);
     assert.ok(of === 'asphalt' && Math.abs(z - 100) < 0.15 && over(s, x, y).filter(([v]) => v > 99.75).every(([, v]) => v === 'asphalt'), `${of} at ${x}, ${y}: ${z}`);
   }
+});
+
+// The last metres of a lap lie against its first, not on them: drawn as a road under that one they were a hand too low, with the
+// land through them and a hole in the bank beside them.
+test('a lap runs on over its line as it does elsewhere: one road, its lines and its banks', () => {
+  const R = 80, N = 100, pts = Array.from({ length: N + 1 }, (_, i) => [R * Math.cos((2 * Math.PI * i) / N), 300 + R * Math.sin((2 * Math.PI * i) / N)]);
+  // Cut into a hillside on its right.
+  const { s, W, route } = world({ z: (x, y) => 100 + Math.max(0, Math.hypot(x, y - 300) - R - 3), runs: () => 100, pts, loop: true });
+  assert.ok(W.ring && !W.onRoad.some(Boolean), 'no metre of it lies on another');
+  const lie = d => [0, -2.5, 2.5, -4.5, 4.5, -6, 6, -9, 9, -12, 12].map(off => {
+    const a = d / R, [z, of] = top(s, (R + off) * Math.cos(a), 300 + (R + off) * Math.sin(a));
+    assert.ok(z > 99, `nothing ${off} m aside of ${d} m`);
+    if (Math.abs(off) < 3) assert.ok(of === 'asphalt' || of === 'plain', `${of} on the road at ${d} m, ${off} m aside`);
+    return z;
+  });
+  const there = lie(route.total / 2);
+  for (let d = -7.99; d <= 4; d += 0.25) for (const k of [0, 1, 2]) near(lie(d)[k], there[k], k ? 0.045 : 0.02, `${d} m from the line, spot ${k}:`);
 });
 
 test('a road hewn into a cliff has a roof over it, clear of who rides there, and no rail under it, on whichever side the cliff is', () => {
