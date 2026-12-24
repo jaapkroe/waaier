@@ -663,6 +663,12 @@ test('no house stands in a street: its side is set back, and with a street right
   near(top(bent, -40, 305)[0], 50, 0.3, 'the street it goes round');
 });
 
+// The other carriageway of our road, half a metre from it: the ground beside ours was taken to have all of it, and its far half lay up the slope (Jebel Hafeet).
+test('a carriageway right beside ours lies level from side to side on a slope', () => {
+  const { s } = world({ z: (x, y) => 200 + 0.03 * y - 0.5 * x, runs: (x, y) => 200 + 0.03 * y, land: 1, roads: [['secondary', null, [[-6.2, 40], [-6.2, 560]]]] });
+  for (let y = 80; y <= 520; y += 4) for (const x of [-8.6, -6.2, -4]) near(top(s, x, y)[0], 200 + 0.03 * y, 0.35, `it at ${x}, ${y}`);
+});
+
 // A church and a row of homes are drawn as a rectangle, whatever their outline: that has to be clear of our road. So does a hall down the slope, whose
 // roof lies lower than we ride.
 test('no house stands on our road by its rectangle, nor from down the slope', () => {

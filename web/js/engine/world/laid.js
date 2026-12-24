@@ -261,7 +261,8 @@ function setHeights(P, ends, round, own) {
     const share = (p.share = o.share * (1 - smooth(0, RAMP / 2, free.get(i) || 0)));
     p.pin = share > 0.5 && (o.off < Math.max(p.foot ? o.verge : 1.5, p.hw + 0.5) || (p.foot && p.next.length < 2)) ? Infinity : 40 * share * share * smooth(0.7, 0.95, along);
     p.to = o.z;
-    p.ours = p.pin === Infinity && !o.top && (!p.foot || o.off < 1.5); // ours lies over it there, or by it; but not on a bridge
+    // The ground beside ours, up to FROM m, has all of it there; but not of one that runs along ours, nor on a bridge.
+    p.ours = p.pin === Infinity && !o.top && (p.foot ? o.off < 1.5 : o.off + along * p.hw < FROM);
     if (p.pin === Infinity) p.z = p.to;
   });
   // Each as near to the land's height, to how that rises along it, to who lies beside it and to ours, as those pull at it.

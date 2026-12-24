@@ -16,7 +16,7 @@ const STRIP = 0.7; // m of grass between a pavement and a footway, at least
 
 // The map's other roads, where they are not ours.
 export function planSides(W) {
-  const { world, overs, DET, S, near, cls, road, nearRoad, inTown, kerbed, footway, wet, deck, byDeck, tips, G, waterAt, lineBy, lost, far2, past } = W;
+  const { world, overs, DET, S, near, land, cls, road, nearRoad, inTown, kerbed, footway, wet, deck, byDeck, tips, G, waterAt, lineBy, lost, far2, past } = W;
   // Its roads and paths as points, 2 m apart near ours and 6 m elsewhere,
   // the map's own among them (corner): which way, and where they run. Where
   // one runs along ours (its middle on ours, the same way: the same road) it
@@ -199,7 +199,9 @@ export function planSides(W) {
       let j = i;
       while (j + 1 < n && P[j + 1].under && !P[j + 1].off) j++;
       const mid = P[(i + j) >> 1], hit = nearRoad(mid.x, mid.y, 15);
-      if (j + 1 < n && !P[j + 1].off && hit.n >= 0 && !aloft(hit.n)) for (let t = i; t <= j; t++) P[t].off = P[t].cross = true;
+      // Nor has it room under the end of a deck where the land lies as high as that.
+      const room = hit.n < 0 || !atTip(hit.n, 8) || land.at(mid.x, mid.y) < road[hit.n].z - 1;
+      if (j + 1 < n && !P[j + 1].off && hit.n >= 0 && !(aloft(hit.n) && room)) for (let t = i; t <= j; t++) P[t].off = P[t].cross = true;
       i = j;
     }
     for (let i = 0; i < n;) {
