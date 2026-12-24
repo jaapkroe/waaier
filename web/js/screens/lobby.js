@@ -4,7 +4,7 @@ import { call } from '../call.js';
 import { ics, linkOf, nextRide, validClub } from '../engine/club.js';
 import { MOST, PACE } from '../engine/company.js';
 import { hexOf, hues } from '../engine/kit.js';
-import { raceLength, finishes, roadKey } from '../engine/race.js';
+import { raceLength, finishes, lapsOf, roadKey } from '../engine/race.js';
 import { grouped, landOf, partOf } from '../engine/lands.js';
 import { build, pack, parseGpx, unpack, withMapHeights } from '../engine/route.js';
 import { SCHEDULES, next } from '../engine/schedule.js';
@@ -88,7 +88,7 @@ function planBoard(app, ctx) {
           : T(`Een wedstrijd van ${kmOf(line)} km: wie is het eerst binnen?`, `A race of ${kmOf(line)} km: who is in first?`))),
       stepper(T('Finish', 'Finish'), finishText(plan.finish, road), x => {
         const all = finishes(road);
-        const f = all[Math.min(all.length - 1, Math.max(0, all.findIndex(o => same(o, plan.finish)) + x))];
+        const f = all[Math.min(all.length - 1, Math.max(0, all.findIndex(o => same(o, plan.finish, road)) + x))];
         set({ ...plan, finish: f || undefined, ...(f && !line ? { even: false } : {}) });
       }, { small: true })),
     !can && !train && line > 0 && h('p', { class: 'hint' }, T(`Een wedstrijd: de finish is na ${finishText(plan.finish, road)}`,
@@ -165,12 +165,13 @@ function waySheet(ctx, train, line) {
 
 // An end of a ride in a few words.
 const kmOf = m => fmt.km(m, m % 1000 ? 1 : 0);
-const same = (a, b) => (a?.laps || 0) === (b?.laps || 0) && (a?.km || 0) === (b?.km || 0);
+const same = (a, b, road) => lapsOf(a, road) === lapsOf(b, road) && (a?.km || 0) === (b?.km || 0);
 function finishText(f, road) {
   if (!raceLength(f, road)) return T('geen', 'none');
   if (f.km) return `${f.km} km`;
-  if (road.loop) return f.laps === 1 ? T('1 ronde', '1 lap') : T(`${f.laps} ronden`, `${f.laps} laps`);
-  return f.laps === 1 ? T('het eind', 'the end') : f.laps === 2 ? T('heen en terug', 'there and back') : `${f.laps}×`;
+  const n = lapsOf(f, road);
+  if (road.loop) return n === 1 ? T('1 ronde', '1 lap') : T(`${n} ronden`, `${n} laps`);
+  return n === 1 ? T('het eind', 'the end') : T('heen en terug', 'there and back');
 }
 
 // What a ride takes of a workout: one of ours keeps its id, for a plan to see it was ridden.

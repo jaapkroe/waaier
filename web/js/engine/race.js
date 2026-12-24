@@ -92,12 +92,20 @@ export const leads = (id, w) => !w.get(id) && [...w.values()].includes(id);
 // the line (start: route.js's startOf), the first i in the front one.
 export const grid = (start, i) => start - 5 - 2.5 * Math.floor(i / 2);
 
-// How long a race is, in metres from the line: laps of the route ({laps}; a
-// road that is no loop has its end as the first, back at the line as the
-// second) or kilometres ({km}). 0: it does not end.
+// The laps of a loop to choose from: as many as come to 100 km at most, and
+// always one. A road that is no loop has its end as the first, back at the
+// line as the second.
+const LAPS = [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20, 25, 30];
+const lapsOn = route => LAPS.filter(n => n === 1 || (route.loop ? n * route.total <= 100e3 : n === 2));
+// The laps a race has on a route: those asked for ({laps}), or the most it has
+// to choose from, where they were asked for on a shorter one. 0: none.
+export const lapsOf = (finish, route) => (route?.lat && finish?.laps > 0 ? Math.min(Math.round(finish.laps), lapsOn(route).pop()) : 0);
+
+// How long a race is, in metres from the line: laps of the route or
+// kilometres ({km}). 0: it does not end.
 export function raceLength(finish, route) {
   if (finish?.km > 0) return Math.min(500, finish.km) * 1000;
-  const n = route?.lat && finish?.laps > 0 ? Math.min(50, Math.round(finish.laps)) : 0;
+  const n = lapsOf(finish, route);
   return n && n * route.total - (route.loop ? 0 : startOf(route) * (n % 2 ? 1 : 2));
 }
 // Where it ends, in metres as ridden (route.js's place).
@@ -115,8 +123,8 @@ export function rounds(route, d) {
 // and back, or kilometres before it), kilometres on the open road.
 export function finishes(route) {
   if (!route?.lat) return [null, ...[5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100].map(km => ({ km }))];
-  if (route.loop) return [null, ...[1, 2, 3, 4, 5, 6, 8, 10].map(laps => ({ laps }))];
-  return [null, ...[5, 10, 20, 40].filter(km => km * 1000 < route.total - startOf(route) - 500).map(km => ({ km })), { laps: 1 }, { laps: 2 }];
+  const laps = lapsOn(route).map(n => ({ laps: n }));
+  return [null, ...(route.loop ? [] : [5, 10, 20, 40]).filter(km => km * 1000 < route.total - startOf(route) - 500).map(km => ({ km })), ...laps];
 }
 
 // The stretches of a route that are timed, in metres along it as it is

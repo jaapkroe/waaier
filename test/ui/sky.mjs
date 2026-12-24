@@ -2,8 +2,9 @@
 // weather) for the whole group, and the picture: 2D, 3D or street view,
 // with a Mapillary token of one's own where the server has none.
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { lapsOf } from '../../web/js/engine/race.js';
 import { MATERIALS, SHEETS, materialPicture, sheetPicture } from '../../web/js/engine/scenery.js';
 import { skyPicture } from '../../web/js/engine/sky.js';
 import { KIT } from '../../web/js/view/rider3d.js';
@@ -12,6 +13,7 @@ import { FRONTS } from '../../web/js/engine/things.js';
 import { layersOf, model } from '../../web/js/view/trees3d.js';
 import { demo, launch, pastRides, peek, rider, serve, settings, skip, sleep, world } from './lib.mjs';
 
+const ROADS = JSON.parse(readFileSync(new URL('../../web/routes.json', import.meta.url), 'utf8'));
 const stop = await serve();
 const b = await launch();
 const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
@@ -322,7 +324,7 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
   // club's plan that still name it get the one in its place, and say so once;
   // its times stay in the record book, under the name it had.
   const old = { mode: 'ride', route: 'oud', even: false, together: false };
-  const f = await rider(b, 'Trouw', { ftp: 250 }, { set: { view: '2d', plan: old, solo: { plan: { ...old, bots: 0 }, road: null, v: 2 } } });
+  const f = await rider(b, 'Trouw', { ftp: 250 }, { set: { view: '2d', plan: old, solo: { plan: { ...old, bots: 0, finish: { laps: 30 } }, road: null, v: 2 } } });
   all.push(f);
   await pastRides(f.page);
   await f.page.evaluate(() => localStorage.setItem('waaier.records', JSON.stringify({ oud: { secs: 1500, at: Date.now() } })));
@@ -333,7 +335,13 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
   await f.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await f.page.getByRole('dialog', { name: 'Alleen rijden' }).getByRole('button', { name: /^Posbank.*km/ }).waitFor();
   await said.waitFor();
-  assert.deepEqual((await keeps('solo')).plan, { ...old, route: 'posbank', bots: 0 }, 'kept with the new one');
+  assert.deepEqual((await keeps('solo')).plan, { ...old, route: 'posbank', bots: 0, finish: { laps: 30 } }, 'kept with the new one');
+  // Thirty laps, of a short one, are on this one as many as come to 100 km at most.
+  const most = lapsOf({ laps: 30 }, { ...ROADS.find(r => r.id === 'posbank'), lat: [0] }), finish = f.page.getByRole('group', { name: 'Finish' });
+  assert.ok(most > 1 && most < 30);
+  assert.match(await finish.innerText(), new RegExp(`^${most} ronden`));
+  await finish.getByRole('button', { name: 'Finish: minder' }).click();
+  await until('fewer', async () => (await keeps('solo')).plan.finish.laps < most);
   await hush();
   await f.page.keyboard.press('Escape');
   await f.page.getByRole('button', { name: /Alleen rijden/ }).click();

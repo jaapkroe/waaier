@@ -88,7 +88,14 @@ test('a finish after laps or kilometres', () => {
   assert.equal(X.finishLine({ km: 20 }, null), 20000);
   assert.equal(X.finishLine({ laps: 2 }, null), 0, 'the open road has no laps');
   assert.equal(X.finishLine(undefined, loop), 0);
-  assert.deepEqual(X.finishes(loop).slice(0, 3), [null, { laps: 1 }, { laps: 2 }]);
+  assert.deepEqual(X.finishes(loop), [null, ...[1, 2, 3, 4, 5, 6, 8].map(laps => ({ laps }))], 'ten of its laps are over 100 km');
+  // A short lap has more of them; of a long one there is always one.
+  const lap = (total, loop = true) => ({ lat: [52, 52], lon: [5, 5.1], step: total, n: 2, loop, total }), most = r => X.finishes(r).at(-1).laps;
+  assert.deepEqual([1200, 2650, 3600, 4999, 9000, 40000, 60000, 120000].map(m => most(lap(m))), [30, 30, 25, 20, 10, 2, 1, 1]);
+  assert.equal(most(lap(60000, false)), 2, 'a road: there and back');
+  // The laps of a short one, on a longer route chosen after it.
+  assert.deepEqual([lap(1200), lap(40000), lap(40000, false), road, null].map(r => X.lapsOf({ laps: 30 }, r)), [30, 2, 2, 2, 0]);
+  assert.equal(X.finishLine({ laps: 30 }, loop), 8 * loop.total);
   assert.deepEqual(X.finishes(road), [null, { km: 5 }, { km: 10 }, { laps: 1 }, { laps: 2 }]);
   assert.deepEqual(X.finishes(null)[1], { km: 5 });
 });
