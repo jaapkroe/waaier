@@ -90,16 +90,17 @@ function ten({ air, width, secs, seed = 1, watts = 217, each }) {
 }
 
 test('ten in a side wind: their shelter does not flicker, and who does not fit is dropped at the same watts', () => {
-  for (const side of [6, 8]) for (const width of [3.2, 5, 6]) {
+  for (const [side, seed] of [[6, 1], [8, 2]]) for (const width of [3.2, 5, 6]) {
     let jumps = 0, most = 0, was = null, room = 0, k = 0;
-    const all = ten({ air: { head: 0, side }, width, secs: 420, each: (t, all) => {
+    const all = ten({ air: { head: 0, side }, width, secs: 420, seed, each: (t, all) => {
       if (t < 120) return; // from the start they first find their places
       all.forEach((r, i) => { const by = Math.abs(r.S - (was?.[i] ?? r.S)); jumps += by > 0.05; most = Math.max(most, by); });
       was = all.map(r => r.S);
       if (t > 240) { k++; room += all.filter(r => r.S > 0.2).length; }
     } });
+    // A change of 0.05 in a tenth of a second is already one who rides across somebody's lee as fast as a rider can.
     assert.ok(jumps / 5 / 10 < 1, `${side} m/s on ${width} m: ${(jumps / 50).toFixed(2)} jumps of the shelter a rider a minute`);
-    assert.ok(most < 0.45, `the largest in a tenth of a second ${most.toFixed(2)}`);
+    assert.ok(most < 0.2, `the largest in a tenth of a second ${most.toFixed(2)}`);
     // Those who hang together at the front are no more than fit there.
     const ds = all.map(r => r.d).sort((a, b) => b - a), first = ds.findIndex((d, i) => i > 0 && ds[i - 1] - d > BIKE_LEN);
     assert.ok(first === -1 ? fit(width) >= 10 : first <= fit(width), `${first} in the first echelon on ${width} m`);

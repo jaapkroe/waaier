@@ -24,6 +24,7 @@ const TURN = [0.1, 0.35]; // the side wind over the headwind: from where to wher
 const KEEP = 0.1;         // of shelter a metre: what moving across must bring
 const CLEAR = 0.8;        // m: who holds a place keeps it until another leads by this much
 const SPARE = 0.15;       // m further back than right beside the wheel ahead: there the lee is steady
+const PAST = BIKE_LEN + 0.25; // m: clear of a wheel, and free to go across behind or before it
 const CLOSE = 0.5;        // m behind the one ahead, at the least, in a wind from right beside it
 const SLOW = 1;           // m/s: in air that comes slower than this the lee fades
 
@@ -77,7 +78,7 @@ export class Lee {
     const before = list.slice(0, i).filter(p => p.d - s.d < BIKE_LEN + ZONE + 2 * half), beside = before.map(p => [p.to, aside(p, s)]).filter(([, m]) => m > 0);
     let from = -half, till = half;
     for (const p of fresh ? [] : list) {
-      if (p === s || p.y === null || Math.abs(p.d - s.d) > BIKE_LEN) continue;
+      if (p === s || p.y === null || Math.abs(p.d - s.d) > PAST) continue;
       if (p.y < s.y) from = Math.max(from, Math.min(s.y, p.y + MIN));
       else till = Math.min(till, Math.max(s.y, p.y - MIN));
     }
