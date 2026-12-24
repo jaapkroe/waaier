@@ -663,6 +663,20 @@ test('no house stands in a street: its side is set back, and with a street right
   near(top(bent, -40, 305)[0], 50, 0.3, 'the street it goes round');
 });
 
+// A church and a row of homes are drawn as a rectangle, whatever their outline: that has to be clear of our road. So does a hall down the slope, whose
+// roof lies lower than we ride.
+test('no house stands on our road by its rectangle, nor from down the slope', () => {
+  const poly = [[7, 280], [34, 280], [34, 320], [20, 320], [20, 290], [7, 290]];
+  for (const [what, z, its] of [
+    ['a church', () => 200, [14, 300, 40, 40, 0, 12, '', 'church', { poly }]],
+    ['a row of homes', () => 200, [16, 300, 40, 12, 0, 7, '', 'house', { poly }]],
+    ['a hall', x => 200 - 0.3 * Math.max(0, x - 4), [30, 300, 72, 40, 0, 4.5, 'flat', '', {}]],
+  ]) {
+    const { s } = world({ z, land: 1, houses: [its] });
+    for (let y = 278; y <= 322; y += 2) for (const x of [-2, 0, 2]) near(top(s, x, y)[0], 200, 0.4, `${what}: our road at ${x}, ${y}`);
+  }
+});
+
 test('another road lies on the land with a thickness, level from side to side, and nothing over it', () => {
   // A street that leaves ours to the right, on a slope of 12 % down to the north, and a path beside ours.
   const has = { z: (x, y) => 200 - 0.12 * y + Math.sin(x / 9) * 0.8, roads: [['residential', null, [[0, 300], [60, 300], [120, 300]]], ['cycleway', null, [[-9, 40], [-9, 560]]]] };

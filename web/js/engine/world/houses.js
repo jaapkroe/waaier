@@ -158,12 +158,12 @@ export function drawHouses(W) {
   // metres apart. How far a footprint stands into the road and pad m beside
   // it, and the bit of road it stands in most; off(x, y): how far a point is
   // from it (0 in it), r: its reach from (x, y). Not where the road passes
-  // high over it (on a bridge), nor where it passes 4 m or more over the
-  // road (a bridge's beam across it): top, bottom.
+  // over it on a bridge, nor where it passes 4 m or more over the road (a
+  // bridge's beam across it): top, bottom.
   const into = (x, y, r, off, top = Infinity, bottom = -Infinity, pad = 1.5) => {
     let most = 0, at2 = null;
-    around(x, y, r + 12, p => {
-      if (p.z > top + 2 || p.z + 4 <= bottom) return;
+    around(x, y, r + 12, (p, n) => {
+      if ((deck[n] && p.z > top + 2) || p.z + 4 <= bottom) return;
       const by = p.q.w / 2 + pad - off(p.x, p.y);
       if (by > most) { most = by; at2 = p; }
     });
@@ -310,8 +310,10 @@ export function drawHouses(W) {
       more = { ...its[8], ...mark?.dress.more };
     if (more.use === 'church' && !CHURCHES.has(kind) && office(mx, my)) more.use = '';
     const ca = Math.cos(ang), sa = Math.sin(ang);
-    // One drawn by its own outline (house.js) is set back only where that stands in a road, and is then cut off there with it.
-    const ring = more.poly && (roof ? !PITCHED.has(roof) : long * across >= 300) ? more.poly : null;
+    // One drawn by its own outline, as house.js does it where it is no church, no row of homes and has no pitched roof, is set back only
+    // where that stands in a road, and is then cut off there with it.
+    const outlined = (roof ? !PITCHED.has(roof) : long * across >= 300) && !isChurch(kind, more, long * across)
+      && homes(mark?.R || S, { len: long, wid: across, kind, more }) < 2, ring = outlined && more.poly || null;
     const gives = (far2(mx, my) < 80 || drivenThrough(mx, my, long, across, ca, sa, ring)) && !(ring && offStreets(ring));
     const [hx0, hy0, len, wid] = gives ? setBack(mx, my, long, across, ca, sa) : [mx, my, long, across];
     if (more.poly && (len < long || wid < across)) {
