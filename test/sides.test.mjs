@@ -478,6 +478,13 @@ test('a water too small or too steep for the land to have it level is left out',
   assert.notEqual(pond(x => 100 + 0.12 * Math.max(0, x - 20), 120, 350), nameOf(WATER_MAT));
 });
 
+// Where the shore of a pond comes by the road's side that went down to the water at once, a step across the grass.
+test('at the ends of a shore the side of the road comes up to the land, not in a step', () => {
+  const wet = (x, y) => x > 8 && x < 100 && y > 200 && y < 400, { s } = world({ z: (x, y) => (wet(x, y) ? 98.6 : 100), land: (x, y) => (wet(x, y) ? 8 : 1) });
+  near(top(s, 12, 300)[0], 98.6, 0.1, 'the pond');
+  for (const x of [6, 7.5, 9]) for (let y = 150; y < 450; y += 2.5) near(top(s, x, y + 2.5)[0], top(s, x, y)[0], 0.45, `${x} m from the middle, at ${y} m`);
+});
+
 // The height map is too coarse for the bank of a river: laid as low as it is, the water had a cliff of one cell round it, in steps.
 test('the bank of a water goes down to it with the land over some cells, not at once', () => {
   const { s } = world({ z: x => (x < 60 ? 108 : Math.max(100, 108 - (x - 60) / 10)), runs: () => 108, land: x => (x > 60 ? 8 : 1) });

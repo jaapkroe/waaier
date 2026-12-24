@@ -155,7 +155,8 @@ export function shapeSides(W) {
         const quay = quayAt(...across(p, s * (hw + m)));
         if (quay && quay[0] < (m < PAVEMENT + 0.6 ? 0.8 : WIDE + (Math.abs(quay[1] - o.z) < LEVEL ? MORE : 0))) { o.to = m; o.quay = true; break; }
       }
-      if (!o.deck && !o.quay) for (let m = 1; m <= o.to; m += 1) {
+      // Also just beyond its end: it does not stand over the water as a step there.
+      if (!o.deck && !o.quay) for (let m = 1; m <= o.to + (o.to === OUT ? 2 : 0); m += 1) {
         const [x, y] = across(p, s * (hw + m));
         const level = waterAt(x, y);
         if (level !== null) { o.shore = Math.max(1.6, m); o.level = level - z; break; }
@@ -193,7 +194,10 @@ export function shapeSides(W) {
         to += by * far[n + k]; all += by;
         if (q.shore) { level += by * q.level; wets += by; }
       }
-      if (wets > all / 3) Object.assign(o, { water: true, to: Math.min(o.to, to / all), up: level / wets });
+      if (wets <= all / 3) return;
+      // At the ends of a shore its side comes up to the land's.
+      const end = Math.min(o.to, to / all), up = level / wets;
+      Object.assign(o, { water: true, to: end, up: up + Math.max(0, o.at(end) - up) * smooth(2 / 3, 1 / 3, wets / all) });
     });
   }
   // Where a house stands by the road, its door at the street: no wall before it.
