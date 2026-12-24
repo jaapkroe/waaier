@@ -521,8 +521,9 @@ Where a road is not plain asphalt, `web/roads/<id>.json` says so: `surface`,
 How wide it is stands there too, `width`, `[from, to, m]`, for who fits in whose
 [lee](physics.md#wind).
 A path or track of which the map knows no surface counts as `dirt`, but not a
-cycle path nor a short link; a path of earth is a narrow trail (`surfaces` and
-`roadOf` in `web/js/engine/world/classes.js`).
+cycle path nor a short link; where photos know better, `stretches.js` says it. A
+path of earth, a cycle path too, is a narrow trail (`surfaces` and `roadOf` in
+`web/js/engine/world/classes.js`).
 
 Which of the map's roads the route rides is worked out by `follow.js`: the
 likeliest way over roads that join, near the route and as long as it. So it

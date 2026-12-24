@@ -2,7 +2,7 @@
 // and measured by a few laws of the real one (LAWS). What breaks one is named
 // with where it is along our road, how far off, how large, and how much of it a
 // rider sees: its size over how far off it is; the most first.
-//   node test/odd.mjs [--routes nijmegen,hawkhill] [--jobs 4] [--top 40] [--law foot,loose] [--why]
+//   node test/odd.mjs [--routes groesbeek,marin] [--jobs 4] [--top 40] [--law foot,loose] [--why]
 // --why builds each world a second time to say which line of the builder made it.
 // Not in `make test`: it takes some half a minute a route. test/scenery.test.mjs
 // holds each route to what it has now.

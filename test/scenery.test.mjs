@@ -8,7 +8,7 @@ import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, RED_PATH, REGIONS, region } from '../web/js/engine/looks.js';
 import { NEAR, heavy, odd } from './odd.mjs';
-import { ALPE, CAUBERG, GLOCKNER, HILLS, KWAREMONT, NIJMEGEN, POSBANK, ROADS, SCHAUINSLAND, leg, metreAt, upAndDown } from './roads.mjs';
+import { ALPE, CAUBERG, GLOCKNER, GOLDEN, HILLS, KWAREMONT, NIJMEGEN, POSBANK, ROADS, SCHAUINSLAND, leg, metreAt, upAndDown } from './roads.mjs';
 import { bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/rider3d.js';
@@ -402,9 +402,11 @@ function noHoles(s, { route }, id) {
 const MOST = {
   amsterdam: 102.1, groesbeek: 30.5, heuvelland: 29.9, paris: 22.9, fleche: 22.9, liege: 21.1, london: 20.6, oosterschelde: 17.7, bollenstreek: 15.1, drenthe: 14.7, huez: 12.0,
   amstel: 8.1, calobra: 5.7, depanne: 5.3, stelvio: 4.8, ronde: 4.6, bealach: 3.4, veluwezoom: 3.3,
-  patios: 1.7, hawkhill: 1.4, roubaix: 1.2,
+  roubaix: 1.2,
   copenhagen: 29, vevey: 18.6, kotor: 11, freiburg: 4.2, trollstigen: 4.2, edelweiss: 3.6, tatra: 1.5,
   sunmoon: 29.1, hafeet: 19.3, mauritius: 13.2, kigali2025: 12.3, asmara: 7.3, capetown: 4.6, fuji: 2.8, yangshuo: 2, singapore: 1.7,
+  rio: 42.1, borabora: 27.8, bogota: 25.9, mexico: 23.4, marin: 21.8, antigua: 13.6, rotorua: 10.7, mclaren: 8.2, saipan: 7.8, farellones: 5.7, bariloche: 2.7,
+  curacao: 2, maras: 1.3,
 };
 function noMoreOdd(W, id) {
   const found = odd(W, undefined, NEAR), much = heavy(found), most = MOST[id] || 0;
@@ -765,12 +767,12 @@ test('a bridge is a deck on piers over the land, not a dike; an arch over the Wa
   }
 });
 
-test('a bridge has its railings and a deck as wide as both roads in a hilly style too: the Golden Gate', need('hawkhill'), () => {
-  // Hawk Hill is of a dry hilly style, with the mountain's walls and rails
+test('a bridge has its railings and a deck as wide as both roads in a hilly style too: the Golden Gate', need('marin'), () => {
+  // The Marin Headlands are of a dry hilly style, with the mountain's walls and rails
   // off a bridge. On the Golden Gate the bikes' path and the cars' roadway
   // beside it share one deck, from railing to railing, each on its kerb, with no gap down to
   // the sea some 64 m below.
-  const hh = load('hawkhill'), s = S.build(hh.world, hh.route, { detail: 0 }), place = S.placer(hh.route, s.lat0, s.lon0);
+  const hh = leg(load('marin'), ...GOLDEN), s = S.build(hh.world, hh.route, { detail: 0 }), place = S.placer(hh.route, s.lat0, s.lon0);
   const P = v => [s.pos[v * 3], s.pos[v * 3 + 1], s.pos[v * 3 + 2]];
   // Each of the boxes that stand on it (fittings.js): where, and how high, m.
   const { box } = s.fits, view = new DataView(box.buffer, box.byteOffset), boxes = Array.from({ length: box.length / 32 }, (_, i) =>
@@ -801,7 +803,7 @@ test('a bridge has its railings and a deck as wide as both roads in a hilly styl
   }
 });
 
-test('the towers of the Golden Gate stand as the map has their parts, 225 m up in orange, the path past their legs and under their beams', need('hawkhill'), () => {
+test('the towers of the Golden Gate stand as the map has their parts, 225 m up in orange, the path past their legs and under their beams', need('marin'), () => {
   // The map has each tower as some 22 parts, from the water to 225 m, in
   // International Orange; the path on the bridge runs round a leg of each,
   // within a metre of it. Drawn, each tower reaches its height in its
@@ -809,7 +811,7 @@ test('the towers of the Golden Gate stand as the map has their parts, 225 m up i
   // path. The map's deck at the towers (slabs 2 m thick at 73 m, 11 m over
   // our path) is left out, as the road is the deck: nothing of the towers
   // lies over the path less than 15 m up. Their beams stand above that.
-  const hh = load('hawkhill'), s = S.build(hh.world, hh.route), place = S.placer(hh.route, s.lat0, s.lon0);
+  const hh = leg(load('marin'), ...GOLDEN), s = S.build(hh.world, hh.route), place = S.placer(hh.route, s.lat0, s.lon0);
   const towers = hh.world.parts.filter(p => p[1] > 224).map(([r]) => [r.reduce((t, q) => t + q[0], 0) / r.length, r.reduce((t, q) => t + q[1], 0) / r.length]);
   assert.equal(towers.length, 4, 'two legs to each tower');
   const P = v => [s.pos[v * 3], s.pos[v * 3 + 1], s.pos[v * 3 + 2]];
@@ -855,12 +857,12 @@ test('the towers of the Golden Gate stand as the map has their parts, 225 m up i
   assert.equal(s.stats.parts.deck, 6, 'the deck at each tower: a slab between the legs and one round each leg');
 });
 
-test('the Golden Gate hangs from its cables over its towers, with no pier in the sea under it', need('hawkhill'), () => {
+test('the Golden Gate hangs from its cables over its towers, with no pier in the sea under it', need('marin'), () => {
   // Our deck runs through the map's two towers: a cable each side over
   // their tops, some 225 m up, sagging to a few metres over the deck in the
   // middle of the span between them, and nothing of the road's below the
   // deck there: the piers of a deck stand only beyond the cables' ends.
-  const hh = load('hawkhill'), s = S.build(hh.world, hh.route), place = S.placer(hh.route, s.lat0, s.lon0);
+  const hh = leg(load('marin'), ...GOLDEN), s = S.build(hh.world, hh.route), place = S.placer(hh.route, s.lat0, s.lon0);
   assert.equal(s.stats.bridges.hung, 1, JSON.stringify(s.stats.bridges));
   const legs = hh.world.parts.filter(p => p[1] > 224).map(([r]) => [r.reduce((t, q) => t + q[0], 0) / r.length, r.reduce((t, q) => t + q[1], 0) / r.length]);
   const along = ([x, y]) => {
@@ -919,13 +921,13 @@ test('a railway bridge over our road stands 4 m clear of it, and no tree on a ra
   }
 });
 
-test('no tree reaches through a bridge\'s deck: the Waalbrug, the Golden Gate', need('groesbeek', 'hawkhill'), () => {
+test('no tree reaches through a bridge\'s deck: the Waalbrug, the Golden Gate', need('groesbeek', 'marin'), () => {
   // Of the trees that stand 3 m or more below our road where it runs on a
   // deck and reach higher than it, the crowns (KIND's wide)
   // keep 14 m off our road: beyond those decks, with the cars' roadway
   // beside ours. They stood through the Waalbrug's deck.
-  for (const [id, ...ends] of [['groesbeek', [51.85257, 5.87078], [51.84744, 5.8735]], ['hawkhill', [37.80673, -122.4756], [37.82693, -122.47954]]]) {
-    const w = id === 'groesbeek' ? leg(load(id), ...NIJMEGEN) : load(id), s = S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0), ps = [], [a, b] = ends.map(p => metreAt(w.route, p));
+  for (const [id, ...ends] of [['groesbeek', [51.85257, 5.87078], [51.84744, 5.8735]], ['marin', ...GOLDEN]]) {
+    const w = leg(load(id), ...(id === 'groesbeek' ? NIJMEGEN : GOLDEN)), s = S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0), ps = [], [a, b] = ends.map(p => metreAt(w.route, p));
     for (let d = a; d <= b; d += 2) ps.push(place(d));
     for (const kind of S.TREES) for (let i = 0; i < s.trees[kind].length; i += 8) {
       const [x, y, z, size] = s.trees[kind].subarray(i, i + 4);
@@ -1005,10 +1007,9 @@ test('where the country drives on the left, the riders keep left and their signs
 // (as many triangles as the edge lines, two strips each); in South Africa
 // the edge lines yellow, the dashes down the middle white; in New Zealand
 // and Australia white dashes, as in France. A path has white dashes in
-// every country: on Hawk Hill, whose route is 2.9 km of cycle path and
-// lanes without lines, the US's double yellow is only on the 50 m of
-// secondary road it begins with (some 100 triangles), not on the path.
-test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', need('huez', 'hawkhill', 'novemesto'), () => {
+// every country: over the Golden Gate, on its cycle path, there is none of the
+// US's double yellow.
+test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', need('huez', 'marin', 'novemesto'), () => {
   const colours = (s, kind) => {
     const out = new Map();
     for (const [, n] of triangles(s, kind)) { const c = [0, 1, 2].map(k => s.col[s.idx[n] * 4 + k]).join(); out.set(c, (out.get(c) || 0) + 1); }
@@ -1033,8 +1034,8 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
     const s = alone(alpe.world, land);
     assert.ok(!yellow(s) && Math.abs(white(s) - fr) < fr / 10, `${land}: white dashes as in France (${white(s)}, ${fr}), no yellow (${yellow(s)})`);
   }
-  const hh = load('hawkhill'), h = alone(hh.world, null, hh.route);
-  assert.ok(yellow(h) < 150 && white(h) > 60, `Hawk Hill: hardly any yellow (${yellow(h)}), the path's white dashes (${white(h)})`);
+  const hh = leg(load('marin'), ...GOLDEN), h = alone(hh.world, null, hh.route);
+  assert.ok(yellow(h) < 150 && white(h) > 60, `the Golden Gate: hardly any yellow (${yellow(h)}), the path's white dashes (${white(h)})`);
   const nove = load('novemesto'), k = colours(S.build(nove.world, nove.route), 'road');
   assert.ok(stone(k) < 250, `hardly a wall by the forest tracks of Nové Město: ${stone(k)}`);
 });
@@ -1284,6 +1285,10 @@ test('the surface of the road: stretches of a kind, from the map at each point',
   const on = [...run('path', 'unpaved', 2), ...run('path', null, 20)];
   assert.deepEqual(S.surfaces({ own: on }, { n: on.length, step: 10, total: 210 }), [[0, 210, 'unpaved']], 'on from earth: one trail');
   assert.deepEqual(S.widths({ own: wild }, trail, region('nl')).slice(3, 5), [[200, 400, 1.4], [400, 600, 3.2]], 'a trail is narrow');
+  // What stretches.js says goes over the map: of the cycle paths of Netcha the map knows no surface, but they are trails of earth.
+  const path = run('cycleway', null, 20), netcha = { n: 20, step: 10, total: 190, lat: path.map((_, i) => -22.21 + i * 9e-5), lon: path.map(() => 166.8655) };
+  assert.deepEqual(S.surfaces({ own: path }, netcha), [[0, 190, 'dirt']]);
+  assert.deepEqual(S.widths({ own: path }, netcha, region('nl')), [[0, 190, 1.4]], 'as narrow as a path of earth');
   // As routes.json has them: node routes/routes.mjs when a world changes.
   for (const id of IDS) {
     const x = load(id), s = ROUTES.find(r => r.id === id).surface || [];

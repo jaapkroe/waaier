@@ -1,0 +1,25 @@
+{
+  "name": "Hell of the Marianas",
+  "land": "MP",
+  "kind": "hills",
+  "hint": [
+    "Langs de witte kliffen in het noorden van Saipan",
+    "Past the white cliffs of the north of Saipan"
+  ],
+  "note": "Saipan: the north of the Hell of the Marianas as a loop from Garapan: along the lagoon to As Matuis, over the hills to Kalabera and Bird Island, past Banzai Cliff and back.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 200,
+  "way": {
+    "bbox": [145.704, 15.196, 145.83, 15.296],
+    "zoom": 14,
+    "costs": { "primary": 1, "secondary": 1, "tertiary": 1, "trunk": 1, "cycleway": 1.3, "unclassified": 1.3, "residential": 1.8, "service": 3 },
+    "via": [
+      [15.21362, 145.71977], [15.2126, 145.72438], [15.22512, 145.73928], [15.23912, 145.75575], [15.25424, 145.78129],
+      [15.25402, 145.79081], [15.23545, 145.7923], [15.24887, 145.80552], [15.26415, 145.81456], [15.27597, 145.81361],
+      [15.28102, 145.80495], [15.25426, 145.78121], [15.23912, 145.75575], [15.22512, 145.73928], [15.2126, 145.72438],
+      [15.21106, 145.71984], [15.21176, 145.71852], [15.21362, 145.71977]
+    ]
+  },
+  "world": { "margin": 1000, "zoom": 13, "far": true, "style": "rio", "fog": 7000 }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "Curaçao, Bandabou",
+  "land": "CW",
+  "kind": "hills",
+  "hint": [
+    "Rond het westen van het eiland, met de passaat",
+    "Round the west of the island, in the trade wind"
+  ],
+  "note": "Curaçao: the ring of main roads round Bandabou, the island's west: Barber, the Christoffelberg, Westpunt, the bays of Knip and Lagun, and Sint Willibrordus.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 200,
+  "way": {
+    "bbox": [-69.166, 12.237, -69.049, 12.387],
+    "zoom": 14,
+    "costs": { "primary": 1, "secondary": 1, "tertiary": 1, "trunk": 1, "cycleway": 1.3, "unclassified": 1.3, "residential": 1.8, "service": 3 },
+    "via": [
+      [12.27336, -69.06621], [12.29044, -69.07387], [12.31603, -69.08406], [12.33287, -69.09118], [12.34931, -69.10607],
+      [12.36598, -69.11951], [12.37209, -69.14016], [12.35367, -69.15057], [12.32771, -69.14879], [12.3194, -69.14912],
+      [12.30068, -69.12928], [12.27772, -69.11248], [12.25968, -69.086], [12.25173, -69.07117], [12.27161, -69.06374],
+      [12.27336, -69.06621]
+    ]
+  },
+  "world": { "margin": 1000, "zoom": 13, "far": true, "style": "rio", "fog": 7000 }
+}

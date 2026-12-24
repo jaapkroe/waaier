@@ -1,0 +1,25 @@
+{
+  "name": "Maras en Moray",
+  "land": "PE",
+  "kind": "gravel",
+  "hint": [
+    "Gravel over de hoogvlakte boven de Heilige Vallei",
+    "Gravel over the high plain above the Sacred Valley"
+  ],
+  "note": "Peru: from the Cusco road through Maras, over the fields of the plateau at 3,500 m, down past the Inca terraces of Moray and back to Maras.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 250,
+  "way": {
+    "bbox": [-72.207, -13.371, -72.113, -13.298],
+    "zoom": 12,
+    "costs": { "track": 1.4, "unclassified": 1, "tertiary": 1, "secondary": 1, "primary": 1, "residential": 1.2, "service": 1.2 },
+    "median": 200,
+    "via": [
+      [-13.33047, -72.12823], [-13.33365, -72.15172], [-13.33217, -72.15618], [-13.33782, -72.16178], [-13.35576, -72.18609],
+      [-13.33023, -72.18997], [-13.31721, -72.192], [-13.31309, -72.19146], [-13.31979, -72.16865], [-13.32924, -72.16449],
+      [-13.33365, -72.15172], [-13.33047, -72.12823]
+    ]
+  },
+  "world": { "margin": 1200, "zoom": 12, "far": true, "style": "andes", "fog": 9000 }
+}

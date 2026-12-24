@@ -1,4 +1,5 @@
 // How a road of the map's class and surface looks and rides.
+import { hintsOf, stretchesOn } from '../stretches.js';
 import { LOOSE, SEA, SLABS, WATER } from './land.js';
 import { placer } from './line.js';
 
@@ -32,7 +33,7 @@ export function classOf([k, surf], S) {
   return { w: hill ? 6.4 : 3.4, colour: hill ? S.road : S.path, mat: A, mid: true, edge: hill };
 }
 
-// A path that is no cycle path, and how wide it is where it is of earth, m.
+// A path that is no cycle path; how wide it is where it is of earth, m, and a cycle path of earth too: a trail for mountain bikes.
 export const isTrail = k => k === 'path' || k === 'bridleway';
 const TRAIL = 1.4;
 
@@ -45,7 +46,7 @@ export function roadOf([k, surf], S, kind) {
   const q = classOf([k, surf === 'paved' ? surf : null], S);
   if (kind === 'paving_stones') return { ...q, ...paved(S, q.colour === S.path && !S.hill ? S.path : S.cobble), mid: false, edge: false };
   if (kind === 'gravel') return { ...q, colour: S.gravel, mat: 'gravel', mid: false, edge: false };
-  return LOOSE[kind] ? { ...q, ...(isTrail(k) && { w: TRAIL }), colour: LOOSE[kind], mat: 'dirt', mid: false, edge: false } : q;
+  return LOOSE[kind] ? { ...q, ...((isTrail(k) || (k === 'cycleway' && kind === 'dirt')) && { w: TRAIL }), colour: LOOSE[kind], mat: 'dirt', mid: false, edge: false } : q;
 }
 
 // The class of the route's own road at each of its points, without the
@@ -128,7 +129,7 @@ export function waters(world, route) {
 // cycle path, is of earth, the same as what it joins; one of LINK m at most
 // is as the road it joins, of asphalt or gravel too. A gap of two points
 // (20 m) or less between two of a kind is closed; a stretch of fewer than
-// three (30 m) is left out.
+// three (30 m) is left out. What stretches.js says of it goes over the map.
 export const SURFACES = ['paving_stones', 'gravel', 'dirt', 'unpaved', 'metal'];
 const LINK = 120;
 export function surfaces(world, route) {
@@ -141,6 +142,8 @@ export function surfaces(world, route) {
     const long = (j - i) * route.step > LINK, of = j > i && [kind[i - 1], kind[j]].find(k => LOOSE[k] || (k === 'gravel' && !long));
     if (of || long) kind.fill(of || 'dirt', i, j);
   }
+  const has = route.lat ? hintsOf(stretchesOn(route)) : () => ({});
+  for (let i = 0; i < kind.length; i++) kind[i] = has(i * route.step).surface ?? kind[i];
   const gap = Math.round(20 / route.step), least = Math.round(30 / route.step);
   for (let i = 1; i < kind.length; i++) {
     if (kind[i] || !kind[i - 1]) continue;

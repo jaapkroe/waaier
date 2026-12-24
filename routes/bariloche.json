@@ -1,0 +1,24 @@
+{
+  "name": "Circuito Chico",
+  "land": "AR",
+  "kind": "hills",
+  "hint": [
+    "Rond Llao Llao, tussen de meren van Patagonië",
+    "Round Llao Llao, between the lakes of Patagonia"
+  ],
+  "note": "Patagonia: the Circuito Chico west of Bariloche: along Lake Nahuel Huapi to Llao Llao, past Bahía López and over the Punto Panorámico back.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 200,
+  "way": {
+    "bbox": [-71.579, -41.1, -71.467, -41.031],
+    "zoom": 12,
+    "costs": { "primary": 1, "secondary": 1, "tertiary": 1, "trunk": 1, "cycleway": 1.3, "unclassified": 1.3, "residential": 1.8, "service": 3 },
+    "via": [
+      [-41.06609, -71.48568], [-41.05686, -71.48954], [-41.04588, -71.50621], [-41.05384, -71.52765], [-41.05487, -71.53079],
+      [-41.04844, -71.56341], [-41.07202, -71.56394], [-41.08456, -71.54528], [-41.07105, -71.54364], [-41.07597, -71.51022],
+      [-41.0733, -71.49478], [-41.06881, -71.48228], [-41.06609, -71.48568]
+    ]
+  },
+  "world": { "margin": 1200, "zoom": 12, "far": true, "style": "tyrol", "fog": 9000 }
+}

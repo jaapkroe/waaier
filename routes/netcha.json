@@ -1,0 +1,25 @@
+{
+  "name": "Boucles de Netcha",
+  "land": "NC",
+  "kind": "gravel",
+  "hint": [
+    "Rode paden tussen de meren van Nieuw-Caledonië",
+    "Red trails between the lakes of New Caledonia"
+  ],
+  "note": "New Caledonia: over the marked mountain bike trails of Netcha in the Grand Sud, over the red plain and past its lakes and the Rivière des Lacs.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 250,
+  "way": {
+    "bbox": [166.826, -22.243, 166.889, -22.164],
+    "zoom": 14,
+    "costs": { "track": 1, "unclassified": 1, "tertiary": 1, "secondary": 1, "primary": 1, "residential": 1.2, "service": 1.2, "cycleway": 1, "path": 1.5 },
+    "via": [
+      [-22.22399, 166.85034], [-22.21869, 166.85485], [-22.20969, 166.8655], [-22.21261, 166.87393], [-22.19738, 166.86519],
+      [-22.19554, 166.8617], [-22.17949, 166.84775], [-22.18147, 166.84091], [-22.19565, 166.84576], [-22.199, 166.84881],
+      [-22.21255, 166.84309], [-22.22338, 166.84141], [-22.22467, 166.84576], [-22.22542, 166.84921], [-22.22783, 166.85271],
+      [-22.22717, 166.85395], [-22.22399, 166.85034]
+    ]
+  },
+  "world": { "margin": 1000, "zoom": 13, "far": true, "style": "rio", "fog": 7000 }
+}

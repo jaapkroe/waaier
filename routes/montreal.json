@@ -1,0 +1,25 @@
+{
+  "name": "Mont Royal",
+  "land": "CA",
+  "kind": "hills",
+  "hint": [
+    "De ronde van de GP van Montréal, drie klimmen",
+    "The lap of the Montréal Grand Prix, three climbs"
+  ],
+  "note": "Montreal: the lap of its Grand Prix: from the Avenue du Parc up the Camillien-Houde, down Remembrance, up the Polytechnique through the university, down Vincent-d'Indy, up Pagnuelo and back to the Avenue du Parc.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 150,
+  "way": {
+    "bbox": [-73.634, 45.48, -73.564, 45.532],
+    "zoom": 15,
+    "costs": { "primary": 1, "secondary": 1, "tertiary": 1, "trunk": 1, "cycleway": 1.3, "unclassified": 1.3, "residential": 1.8, "service": 1.5 },
+    "via": [
+      [45.51476, -73.58472], [45.51625, -73.58831], [45.51509, -73.59081], [45.50324, -73.5942], [45.4951, -73.60513],
+      [45.49546, -73.61507], [45.49669, -73.61763], [45.49903, -73.61636], [45.50251, -73.61267], [45.50326, -73.61887],
+      [45.51019, -73.61222], [45.51172, -73.61553], [45.51458, -73.60932], [45.51176, -73.60375], [45.51509, -73.59081],
+      [45.51679, -73.58932], [45.51225, -73.57934], [45.51476, -73.58472]
+    ]
+  },
+  "world": { "margin": 900, "zoom": 15, "far": false, "style": "america", "fog": 4000 }
+}

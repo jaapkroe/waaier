@@ -81,8 +81,8 @@ const DRIVEN = Object.fromEntries(Object.entries(VEHICLES).map(([k, v]) => [k, v
 // knows are full near the top; any other route's have a few.
 export const FAME = {
   huez: 1, bedoin: 0.9, ronde: 1, fleche: 1, roubaix: 0.9, liege: 0.7, paris: 0.7, nocturne: 0.5,
-  angliru: 0.95, amstel: 0.9, stelvio: 0.75, kigali2025: 0.9, edelweiss: 0.6, tatra: 0.7,
-  groesbeek: 0.5, willunga: 0.6, montroyal: 0.45, strade: 0.5, freiburg: 0.4, calobra: 0.3, patios: 0.4,
+  angliru: 0.95, amstel: 0.9, stelvio: 0.75, kigali2025: 0.9, edelweiss: 0.6, tatra: 0.7, farellones: 0.3,
+  groesbeek: 0.5, mclaren: 0.6, montreal: 0.45, strade: 0.5, freiburg: 0.4, calobra: 0.3, bogota: 0.4, rio: 0.5,
   fuji: 0.6, hafeet: 0.6, singapore: 0.5, asmara: 0.5,
 };
 const FEW = 0.1; // the fame of any other route

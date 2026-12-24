@@ -1,0 +1,28 @@
+{
+  "name": "Paseo de la Reforma",
+  "land": "MX",
+  "kind": "city",
+  "hint": [
+    "De zondagse fietsronde: de Ángel, de Zócalo en de Basiliek",
+    "The Sunday ride: the Ángel, the Zócalo and the Basilica"
+  ],
+  "note": "Mexico City: the north of the ring that closes for cyclists on Sundays: Reforma from Chapultepec past the Ángel, Bellas Artes and the Zócalo, the Calzada de Guadalupe to the Basilica, and back.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 300,
+  "way": {
+    "bbox": [-99.21, 19.408, -99.103, 19.499],
+    "zoom": 11,
+    "costs": { "primary": 1, "secondary": 1, "tertiary": 1, "trunk": 1, "cycleway": 2, "unclassified": 1.3, "residential": 1.8, "service": 3, "living_street": 1.5 },
+    "median": 2500,
+    "via": [
+      [19.42557, -99.19126], [19.42502, -99.18769], [19.42391, -99.18046], [19.42327, -99.17586], [19.42676, -99.16806],
+      [19.43336, -99.15442], [19.4354, -99.14954], [19.43424, -99.14085], [19.43397, -99.13402], [19.43515, -99.13392],
+      [19.43609, -99.14058], [19.43989, -99.14331], [19.44878, -99.13442], [19.45415, -99.12976], [19.46797, -99.12386],
+      [19.48399, -99.11845], [19.48421, -99.11904], [19.46783, -99.12391], [19.45314, -99.13099], [19.44878, -99.13442],
+      [19.43989, -99.14331], [19.43336, -99.15442], [19.42676, -99.16806], [19.4234, -99.17594], [19.42409, -99.18043],
+      [19.42518, -99.18766], [19.42594, -99.1953], [19.42557, -99.19126]
+    ]
+  },
+  "world": { "margin": 500, "zoom": 11, "far": false, "style": "andes", "fog": 3500 }
+}

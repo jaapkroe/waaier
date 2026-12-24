@@ -38,6 +38,8 @@ export const SCHAUINSLAND = [[47.94025, 7.86804], [47.90699, 7.89094]];
 export const GLOCKNER = [[47.17190, 12.81594], [47.12358, 12.83078]];
 // The Lavaux's road by the lake, with the railway along it, on the loop there.
 export const LAKE = [[46.48388, 6.75632], [46.47335, 6.7952]];
+// Over the Golden Gate Bridge, on the way to Hawk Hill.
+export const GOLDEN = [[37.80799, -122.47663], [37.82916, -122.4798]];
 // The Posbank up and down again: a lap that goes out and back, turning round at its end and halfway, as none of ours does.
 export function upAndDown() {
   const { route: r } = leg({ route: unpack(ROADS.find(p => p.id === 'veluwezoom')) }, ...POSBANK), down = r.lat.map((lat, i) => ({ lat, lon: r.lon[i], ele: r.ele[i] }));

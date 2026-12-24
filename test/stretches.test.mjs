@@ -4,6 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { unpack } from '../web/js/engine/route.js';
 import { STRETCHES, hintsOf, stretchesOn } from '../web/js/engine/stretches.js';
+import { SURFACES } from '../web/js/engine/world/classes.js';
 import { CLASS } from '../web/js/engine/world/land.js';
 import { ROADS } from './roads.mjs';
 
@@ -60,7 +61,7 @@ test('each stretch has a place that a route of ours rides, and what the build re
     banks: v => v.length === 2 && v.every(h => h >= 0 && h < 8), cut: v => v.wall >= 0 && v.rock >= 0 && v.wall + v.rock <= 1,
     roof: v => ['gallery', 'rock'].includes(v.of) && [-1, 1].includes(v.side),
     rail: v => !Object.keys(v).length || ['beam', 'double', 'tubes', 'bars', 'logs', 'wall', 'stones'].includes(v.of) && (['wall', 'stones'].includes(v.of) || colour(v.c)),
-    posts: v => colour(v.c) && (!v.band || colour(v.band)) && v.high > 0.5 && v.every > 2 };
+    surface: v => v === '' || SURFACES.includes(v), posts: v => colour(v.c) && (!v.band || colour(v.band)) && v.high > 0.5 && v.every > 2 };
   const routes = ROADS.map(unpack), names = new Map(Object.entries(STRETCHES).flatMap(([id, list]) => list.map((s, i) => [s, `${id} ${i}`])));
   for (const [s, name] of names) {
     const { at, r, from, to, via, has, ...more } = s;

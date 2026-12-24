@@ -1,0 +1,26 @@
+{
+  "name": "Alto de Patios",
+  "land": "CO",
+  "kind": "climb",
+  "hint": [
+    "Over de Séptima naar de meest gereden klim van Bogotá",
+    "Along the Séptima to the climb all Bogotá rides"
+  ],
+  "note": "Bogotá: from the Plaza de Bolívar along the Carrera Séptima, the first street of the Ciclovía, and up the road to La Calera to the toll house on the Alto de Patios.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 400,
+  "way": {
+    "bbox": [-74.09, 4.583, -73.991, 4.691],
+    "zoom": 12,
+    "costs": { "primary": 1, "secondary": 1, "tertiary": 1, "trunk": 1, "cycleway": 1.3, "unclassified": 1.3, "residential": 1.8, "service": 3 },
+    "median": 400,
+    "top": true,
+    "via": [
+      [4.59835, -74.07542], [4.60468, -74.07405], [4.61233, -74.07051], [4.61445, -74.06933], [4.62599, -74.06579],
+      [4.6432, -74.06193], [4.65407, -74.05563], [4.66802, -74.04427], [4.6682, -74.03946], [4.67554, -74.02998],
+      [4.67246, -74.01735], [4.66617, -74.01389], [4.66011, -74.00641]
+    ]
+  },
+  "world": { "margin": 800, "zoom": 12, "far": true, "style": "andes", "fog": 5000 }
+}

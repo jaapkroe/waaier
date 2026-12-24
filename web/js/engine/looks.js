@@ -669,6 +669,85 @@ export const OWN = {
       pine: 0.1 },
       map: { broad: 0.6, palm: 0.4 } },
     herds: { open: { deer: 0.15, goat: 0.1 }, forest: { monkey: 0.08 }, scrub: { deer: 0.1 }, water: { duck: 0.2 } } },
+  // Mexico City, by its photos: render in ochre, cream and red over three floors
+  // under flat roofs, shops below, ash trees and palms along the avenues.
+  'andes MX': { hill: false, garden: [['rails', 1.6], ['wall', 1.8], null], floors: [3, 3, 4, 2], shapes: ['flat'],
+    front: ['plaster', 'plaster', 'plaster', 'brick', 'plaster', 'plaster'], roofing: 'iron',
+    walls: ['#d9a04f', '#e3d3b4', '#c9c0b0', '#b5634a', '#d8cfc0', '#cfa98a'], shops: 0.6, road: '#7e7d7a', window: [1.3, 1.4], balconies: 0.25, railing: 'rails',
+    trees: { forest: { broad: 0.8, gum: 0.2 }, rest: { broad: 0.8, palm: 0.2 }, map: { broad: 0.85, palm: 0.15 } },
+    herds: { open: { horse: 0.04 }, water: { duck: 0.3 } } },
+  // Antigua and its villages, by their photos: one floor, wall to wall, white,
+  // ochre and red over a darker foot, barred windows, wide eaves of old tiles;
+  // coffee under shade trees between.
+  'andes GT': { garden: [['wall', 1.9], ['wall', 1.7], null], floors: [1, 1, 1, 2], shapes: ['gabled', 'gabled', 'flat'], pitch: 20, eaves: 0.7, row: [8, 13],
+    front: 'plaster', walls: ['#efeae0', '#e0b04a', '#efeae0', '#b5553f', '#e3c79a', '#d98a5a'], roofs: ['#925c44', '#84523f', '#8f6a52'], roofing: 'roof_tiles',
+    plinth: ['#8a3a2f', '#7a6a5a', '#b58a3a'], foot: 0.9, panes: ['bars'], window: [1.1, 1.5], doors: ['#5a3d2a', '#6b4a32'], shops: 0.3, wall: '#e6dfd0',
+    cobble: '#6f6b64',
+    ground: { ...TROPIC, orchard: ['#3f5429', '#4c6030', 1] }, trees: { orchard: { fruit: 0.7, broad: 0.3 }, forest: { broad: 0.6, pine: 0.3, bush: 0.1 },
+      scrub: { bush: 0.9, broad: 0.1 }, rest: { broad: 0.8, pine: 0.2 }, map: { broad: 0.8, palm: 0.2 } } },
+  // The plateau of Maras, by two photos and what is known of it: houses and walls
+  // of red adobe under tiles, red-brown fields, gum trees in rows, no woods.
+  'andes PE': { garden: [['wall', 1.6], ['wall', 1.4], null], cut: { wall: 0.05, rock: 0.3 }, soil: '#9a6a4a', stone: '#a5765a', verge: '#8f7a4e', gravel: '#b9a089',
+    floors: [1, 2, 1, 2], shapes: ['gabled', 'gabled', 'flat'], front: ['plaster', 'brick', 'plaster', 'plaster'],
+    walls: ['#a87355', '#b07f60', '#9a6749', '#d9cdb8'],
+    roofs: ['#8f5a42', '#9a6349', '#7d7f81'], roofing: ['roof_tiles', 'roof_tiles', 'iron'], shops: 0.15, wall: '#a5765a', dry: true,
+    ground: { grass: ['#8d8052', '#a3925f', 1], meadow: ['#8d8052', '#a3925f', 1], scrub: ['#7f744c', '#96855a', 1], heath: ['#8d8052', '#a3925f', 1],
+      farm: ['#a07a50', '#b09a5e', 1], forest: ['#56613a', '#6b6d45', 1], rock: ['#8f7360', '#a58a74', 1], sand: ['#a98467', '#bb9a7c', 1] },
+    trees: { orchard: { fruit: 1 }, forest: { gum: 0.9, bush: 0.1 }, scrub: { bush: 1 }, heath: { bush: 1 }, open: { gum: 0.5, bush: 0.5 }, rest: { gum: 0.8, broad: 0.2 },
+      map: { gum: 0.8, broad: 0.2 } },
+    herds: { open: { sheep: 0.3, cow: 0.1, donkey: 0.08 }, farm: { sheep: 0.1, donkey: 0.06 }, scrub: { sheep: 0.15 }, water: { duck: 0.3 } } },
+  // Bandabou, by its photos: a wall of thorn trees and scrub along the road, straw
+  // on the verges, low houses in bright colours behind walls and rails.
+  'rio CW': { garden: [['wall', 1.2], ['rails', 1.3], null], floors: [1], shapes: ['hipped', 'flat', 'gabled'], shops: 0.1, road: '#8d8c87', verge: '#8a8350', gravel: '#c9b48e',
+    walls: ['#e0b04a', '#5fa09a', '#e6dfcc', '#d98a5a', '#7fa3b5', '#c9705a'], cut: { wall: 0, rock: 0.5 }, stone: '#a59a80', soil: '#9a7f5c', dry: true,
+    ground: { grass: ['#8a8350', '#9c9260', 1], meadow: ['#8a8350', '#9c9260', 1], scrub: ['#5d6b38', '#747847', 1], heath: ['#5d6b38', '#747847', 1],
+      forest: ['#4b5c30', '#5f6b3c', 1], sand: ['#cfc0a0', '#ded2b6', 1], rock: ['#9a8f78', '#aea38b', 1] },
+    trees: { orchard: { fruit: 1 }, forest: { bush: 0.55, holm: 0.45 }, scrub: { bush: 0.75, holm: 0.25 }, heath: { bush: 1 }, open: { bush: 0.7, holm: 0.3 },
+      rest: { broad: 0.6, palm: 0.4 }, map: { palm: 0.5, broad: 0.5 } },
+    herds: { open: { goat: 0.35, donkey: 0.08 }, scrub: { goat: 0.15 }, farm: { goat: 0.12 }, water: { duck: 0.1 } } },
+  // Bora Bora, as it is known, no photo: low houses with iron roofs in gardens of
+  // palms and fruit trees, white coral sand, a dark green mountain.
+  'rio PF': { garden: [['hedge', 1.2], null, null], floors: [1], shapes: ['hipped', 'gabled'], roofing: 'iron', roofs: ['#7d8f7a', '#8a5a48', '#7d7f81', '#5f7f8a'], shops: 0.1,
+    walls: ['#efe9dc', '#dfe6dc', '#e6d3b0', '#cfdde0'], cut: { wall: 0.05, rock: 0.3 }, stone: '#6d6a62', soil: '#8a5c42',
+    ground: { ...TROPIC, sand: ['#dccfb0', '#e8dec5', 1] },
+    trees: { orchard: { palm: 1 }, forest: { broad: 0.65, palm: 0.25, bush: 0.1 }, scrub: { bush: 0.7, palm: 0.3 }, open: { palm: 0.8, broad: 0.2 },
+      rest: { palm: 0.6, broad: 0.4 }, map: { palm: 0.7, broad: 0.3 } }, herds: { open: { horse: 0.05 }, water: { duck: 0.05 } } },
+  // The red south of New Caledonia, as it is known, no photo: earth red of nickel
+  // and iron, low dark scrub, bare hills, few houses.
+  'rio NC': { garden: [null, null], floors: [1], roofing: 'iron', cut: { wall: 0, rock: 0.5 },
+    stone: '#8f5038', soil: '#99502f', gravel: '#a85c38', verge: '#8a5a3a', dry: true, bare: 'sand',
+    ground: { grass: ['#7a6a3e', '#94613a', 1], meadow: ['#7a6a3e', '#94613a', 1], scrub: ['#5f6236', '#87603a', 1], heath: ['#5f6236', '#87603a', 1],
+      forest: ['#47542c', '#5c5f36', 1], sand: ['#99502f', '#ad6841', 1], rock: ['#8a4b32', '#a26345', 1], wet: ['#6d6638', '#87603a', 1], farm: ['#7a6a3e', '#94613a', 1] },
+    trees: { forest: { broad: 0.35, bush: 0.45, pine: 0.2 }, scrub: { bush: 1 }, heath: { bush: 1 }, open: { bush: 1 }, rest: { bush: 0.7, pine: 0.3 },
+      map: { broad: 0.6, pine: 0.4 } }, herds: { open: { deer: 0.1 }, water: { duck: 0.25 } } },
+  // Saipan, as it is known, no photo: green over pale limestone, concrete houses
+  // under flat roofs, flame trees and palms.
+  'rio MP': { floors: [1, 1, 2], shapes: ['flat', 'flat', 'hipped'], roofing: 'iron', garden: [['hedge', 1], null, null], cut: { wall: 0.05, rock: 0.6 },
+    stone: '#cbc4b2', soil: '#94603f', walls: ['#e6e1d4', '#d9d5cb', '#e3cfa8', '#c9d3cf'], shops: 0.15,
+    ground: { ...TROPIC, sand: ['#dccfb0', '#e8dec5', 1], rock: ['#b8b09d', '#cbc4b2', 1] },
+    trees: { orchard: { palm: 1 }, forest: { broad: 0.75, bush: 0.15, palm: 0.1 }, scrub: { bush: 0.8, broad: 0.2 }, open: { palm: 0.5, broad: 0.5 },
+      rest: { palm: 0.4, broad: 0.6 }, map: { palm: 0.5, broad: 0.5 } }, herds: { open: { cow: 0.12, deer: 0.06 }, water: { duck: 0.05 } } },
+  // Round Llao Llao, by its photos: dark woods of coihue, cypress and planted pines up to the
+  // road (scrub on the map), verges of red-brown earth, broom, grey rock above; cabins of wood and stone.
+  'tyrol AR': { garden: [['rails', 1.1], ['hedge', 1.2], null], road: '#807f7c', verge: '#8a6a4a', soil: '#8f6547', gravel: '#b59a7c', floors: [1, 2, 1],
+    upper: ['#7a5638', '#6b4a30', '#8a5a3a'], roofs: ['#4f6153', '#6b3f34', '#5a5d60'], roofing: 'iron', flowers: 0, balconies: 0.2,
+    ground: { ...PASTURE, forest: ['#3c4a2a', '#55512f', 1], scrub: ['#6a6a3c', '#857a4a', 1], heath: ['#857a4a', '#968a5a', 1], grass: ['#7a7a48', '#8f8858', 1] },
+    trees: { ...ALPINE, forest: { beech: 0.5, pine: 0.3, cypress: 0.2 }, scrub: { beech: 0.45, cypress: 0.25, bush: 0.3 }, open: { beech: 0.4, bush: 0.6 },
+      rest: { pine: 0.5, beech: 0.5 }, map: { pine: 0.5, beech: 0.5 }, high: [[1400, { bush: 1 }, 0.4], [1650, null]] },
+    raptor: 'vulture', herds: { ...HERDS, open: { cow: 0.12, horse: 0.12, sheep: 0.1 }, forest: { deer: 0.06 } } },
+  // Up to Farellones, by its photos: thorn trees and cactus on tan slopes, cuts of
+  // brown rock along the road, poplars by the river.
+  'california CL': { cut: { wall: 0.05, rock: 0.75 }, stone: '#94806a', soil: '#8f7355', road: '#8b8a86', verge: '#8a7a58', walls: ['#efe8da', '#b5694a', '#d9c9ab', '#8a6448'],
+    ground: { ...DRY, scrub: ['#76704a', '#8d8058', 1], rock: ['#8f8070', '#a59685', 1], forest: ['#59603a', '#6f6f49', 1] },
+    trees: { forest: { holm: 0.5, bush: 0.4, poplar: 0.1 }, scrub: { bush: 0.75, holm: 0.25 }, heath: { bush: 1 }, open: { bush: 0.8, holm: 0.2 },
+      rest: { poplar: 0.4, holm: 0.3, broad: 0.3 }, map: { broad: 0.6, poplar: 0.4 } },
+    herds: { open: { goat: 0.15, horse: 0.1, cow: 0.06 }, scrub: { goat: 0.12 }, rock: { goat: 0.05 } } },
+  // The forest of Rotorua, by its photos: planted pines, tall and dark, tree ferns and
+  // bush under them, green verges; houses of one floor as in Otago.
+  'subtropic NZ': { ...REGIONS.otago, dry: false, cut: { wall: 0, rock: 0.1 }, soil: '#7a5f45', stone: '#8a8172', verge: '#66753a', gravel: '#a08565', road: '#77767a',
+    ground: { ...PASTURE, forest: ['#37452a', '#4b5230', 1], scrub: ['#55653a', '#6b7443', 1] }, leaf: { ...TROPIC_LEAF, pine: ['#37482a', '#40512f', '#304026'] },
+    trees: { forest: { pine: 0.6, broad: 0.15, palm: 0.1, bush: 0.15 }, scrub: { bush: 0.8, palm: 0.2 }, open: { broad: 0.6, pine: 0.4 }, rest: { broad: 0.6, pine: 0.4 },
+      map: { broad: 0.6, pine: 0.4 } }, rows: null, herds: { ...HERDS, open: { sheep: 0.4, cow: 0.2 } } },
 };
 for (const k in OWN) OWN[k] = { ...REGIONS[k.split(' ')[0]], ...OWN[k] };
 
@@ -759,6 +838,22 @@ export const LANDS = {
   SG: { edge: YELLOW, kerb: ['#2a2a2a', '#f0f0ea'], masts: false, left: true },
   // As we know it, no photo.
   CN: { mid: { c: YELLOW, dash: [4, 10] }, kerb: ['#c9c6be'], masts: false, post: '#3f7f5a' },
+  // White dashes between the lanes, kerbs, yellow at the corners (Reforma #5 #8 #15).
+  MX: { mid: { c: WHITE, dash: [5, 8] }, kerb: ['#c9c6be'], wires: CONCRETE, post: '#b03a30' },
+  // White dashes far apart, white along the edges, poles with wires (Bandabou #2 #11 #31).
+  CW: { mid: { c: WHITE, dash: [3, 9] }, wires: WOOD, masts: false, post: '#b03a30' },
+  // One yellow line, white along the edges, poles with bundles of wires (Antigua #1 #6 #10).
+  GT: { mid: { c: YELLOW }, wires: CONCRETE, masts: false },
+  // A yellow double line, poles of wood (Circuito Chico #16 #19 #22).
+  AR: { mid: { c: YELLOW, double: true }, wires: WOOD, masts: false },
+  // As we know it: Maras has none, and one photo.
+  PE: { mid: { c: YELLOW }, wires: CONCRETE, masts: false },
+  // A yellow double line, a steel rail in the bends (Farellones #6 #10 #19 #24).
+  CL: { mid: { c: YELLOW, double: true }, wires: CONCRETE, masts: false },
+  // As we know them, no photo.
+  PF: { wires: CONCRETE, masts: false, post: '#d9a92e' },
+  NC: { masts: false, post: '#d9a92e' },
+  MP: { mid: { c: YELLOW, double: true }, wires: CONCRETE, masts: false, post: '#35528a' },
   // White dashes down the middle, black and white posts, red letter boxes.
   GB: { mid: { c: WHITE, dash: [4, 6] }, posts: ['#f2f2ee', '#1e1e1e', 1], masts: false, post: '#b3202a', left: true },
   // White dashes down the middle (Willunga #1 #2 #3 #5 #8 #9; a double line
@@ -784,7 +879,9 @@ export const MOUNTAIN = 1200;
 const STYLES = { NL: 'nl', BE: 'flemish', LU: 'meuse', FR: ['vosges', 'alps'], CH: ['vosges', 'tyrol'], DE: ['mosel', 'tyrol'], AT: 'tyrol',
   SI: 'tyrol', IT: ['med', 'tyrol'], ES: 'med', CO: 'andes', BR: 'rio', ZA: 'cape', RW: 'rwanda', JP: 'japan', AU: 'dry', NZ: 'otago',
   US: 'california', CA: 'america', KE: 'savanna', ER: 'savanna', AE: 'desert', TW: 'subtropic', SG: 'subtropic', CN: 'subtropic', MU: 'rio',
-  DK: 'flemish', NO: 'highland', LT: 'coast', CZ: 'tyrol', PL: ['nl', 'tyrol'], ME: 'mallorca' };
+  DK: 'flemish', NO: 'highland', LT: 'coast', CZ: 'tyrol', PL: ['nl', 'tyrol'], ME: 'mallorca',
+
+  MX: 'andes', GT: 'andes', PE: 'andes', CW: 'rio', PF: 'rio', NC: 'rio', MP: 'rio', AR: 'tyrol', CL: 'california' };
 export function styleOf(land, top) {
   const s = [STYLES[land] ?? 'nl'].flat();
   return s[top >= MOUNTAIN && s.length > 1 ? 1 : 0];

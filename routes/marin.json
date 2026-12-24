@@ -1,0 +1,29 @@
+{
+  "name": "Hawk Hill",
+  "land": "US",
+  "kind": "hills",
+  "hint": [
+    "Over de Golden Gate en rond de Marin Headlands",
+    "Over the Golden Gate and round the Marin Headlands"
+  ],
+  "note": "San Francisco: from the Marina along the bay and over the Golden Gate Bridge (its west side, a bridge on the map only in part), up Conzelman Road to Hawk Hill, down to the ocean, back by Bunker Road and McCullough Road, and over the bridge.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 200,
+  "way": {
+    "bbox": [-122.538, 37.789, -122.417, 37.852],
+    "zoom": 15,
+    "costs": { "cycleway": 1.0, "residential": 1.3, "unclassified": 1.0, "tertiary": 1.2, "secondary": 1.3, "service": 1.8, "footway": 4 },
+    "tunnels": 100,
+    "over": [[[37.8073, -122.4763], [37.829, -122.4797], 14]],
+    "via": [
+      [37.80517, -122.43375], [37.80514, -122.44835], [37.80561, -122.45361], [37.80352, -122.46795], [37.80587, -122.47011],
+      [37.80797, -122.47662], [37.82965, -122.4835], [37.83363, -122.49419], [37.82699, -122.49927], [37.82747, -122.51688],
+      [37.83138, -122.52341], [37.8365, -122.50244], [37.83355, -122.49393], [37.82965, -122.4835], [37.80797, -122.47662],
+      [37.80587, -122.47011], [37.80352, -122.46795], [37.80561, -122.45361], [37.80514, -122.44835], [37.80512, -122.44765],
+      [37.80559, -122.444], [37.80611, -122.43988], [37.80642, -122.43748], [37.8051, -122.43393], [37.80507, -122.43204],
+      [37.80531, -122.43222], [37.80517, -122.43375]
+    ]
+  },
+  "world": { "margin": 1000, "zoom": 14, "far": true, "style": "california", "fog": 9000 }
+}

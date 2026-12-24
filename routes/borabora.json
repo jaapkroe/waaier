@@ -1,0 +1,25 @@
+{
+  "name": "Bora Bora",
+  "land": "PF",
+  "kind": "flat",
+  "hint": [
+    "De ringweg langs de lagune, onder de Otemanu",
+    "The ring road along the lagoon, below Otemanu"
+  ],
+  "note": "French Polynesia: the Route de Ceinture round Bora Bora, from Vaitape with the lagoon on the left hand.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 600,
+  "way": {
+    "bbox": [-151.775, -16.556, -151.706, -16.455],
+    "zoom": 13,
+    "costs": { "primary": 1, "secondary": 1, "tertiary": 1, "trunk": 1, "cycleway": 1.3, "unclassified": 1.3, "residential": 1.8, "service": 3 },
+    "median": 1000,
+    "via": [
+      [-16.50663, -151.75146], [-16.49036, -151.75371], [-16.47618, -151.76034], [-16.46993, -151.74581], [-16.48063, -151.7324],
+      [-16.48794, -151.72126], [-16.50581, -151.72213], [-16.52683, -151.72517], [-16.54104, -151.73688], [-16.52376, -151.73499],
+      [-16.50663, -151.75146]
+    ]
+  },
+  "world": { "margin": 1500, "zoom": 13, "far": true, "style": "rio", "fog": 9000 }
+}
