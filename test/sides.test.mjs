@@ -1033,6 +1033,12 @@ test("a railway's bank that comes to its bridge over ours is closed there by a w
   }
 });
 
+// The map can end a bridge right beside our road, where the bank stands back from that: its deck hung in the air by a metre (Schin op Geul).
+test('a railway bridge over ours reaches the banks on both sides of it', () => {
+  const [a, b] = [[-3.5, 300], [3.5, 300]], { s } = world({ z: () => 100, land: 4, style: 'nl', country: 'NL', rails: [['standard_gauge', [[-150, 300], a]], ['standard_gauge', [a, b], 1], ['standard_gauge', [b, [150, 300]]]] });
+  for (let x = -9; x <= 9; x += 0.25) assert.ok(top(s, x, 300)[0] > 104.5, `${top(s, x, 300)} on the track ${x} m from the middle of our road`);
+});
+
 test('a railway bridge has a girder and a railing at each side near our road, none between two tracks', () => {
   const { s } = world({ z: () => 100, land: 4, rails: [300, 304].map(y => ['standard_gauge', [[-250, y], [250, y]], 1]) }), all = corners(s, 'road').filter(([, y]) => y > 297 && y < 307);
   const at = (y, x0, x1) => all.filter(p => Math.abs(p[1] - y) < 0.35 && p[0] > x0 && p[0] < x1), high = y => Math.max(...at(y, 20, 60).map(p => p[2]));

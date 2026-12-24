@@ -141,6 +141,13 @@ export function drawRails(W) {
       const kept = i => run[i][4] || [i - 1, i, i + 1].some(j => up[j]?.[2] > run[j]?.[2]);
       runs = [up.filter(([x, y], i) => kept(i) && near.inside(x, y))];
       if (runs[0].length < 2 || !mine(runs[0][0][0], runs[0][0][1])) continue;
+      // On at both ends to where its bank begins, clear of ours.
+      for (const [i, j] of [[0, 1], [runs[0].length - 1, runs[0].length - 2]]) {
+        const [x, y, ...more] = runs[0][i], [u, v] = runs[0][j], l = Math.hypot(x - u, y - v) || 1, on = t => [x + ((x - u) * t) / l, y + ((y - v) * t) / l];
+        let t = 0;
+        while (t < 4 && !clear(...on(t))) t += 0.25;
+        runs[0][i] = [...on(t), ...more];
+      }
       // With the roads: over ours it is a road over a road. Its railings.
       const pen = penAt(...runs[0][0].slice(0, 2), 'road');
       const steel = hex(known(...runs[0][0])?.girder || '#6b6058'), post = steel.map(v => v * 0.85);
