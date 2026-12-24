@@ -108,6 +108,24 @@ test('ten in a side wind: their shelter does not flicker, and who does not fit i
   }
 });
 
+// Which place is free depends on who took one when. So each phone says where
+// its own rider is, and one that came in later has them all in the same place.
+test('every phone has a rider at the place that rider\'s own phone picked', () => {
+  const air = { head: 1, side: 7 }, road = () => ({ air, width: 5 }), now = t => Array.from({ length: 6 }, (_, id) => ({ id, d: 100 + 9 * t - 1.3 * id + 0.5 * Math.sin(t / 5 + 2 * id), v: 9 }));
+  const own = Array.from({ length: 6 }, () => new Lee()), late = new Lee();
+  for (let t = 0; t < 60; t += 0.1) {
+    const at = now(t), said = own.map((l, id) => (t ? l.of(id).y : undefined));
+    own.forEach((l, id) => l.step(0.1, at.map(r => (r.id === id ? r : { ...r, y: said[r.id] })), road));
+    if (t > 30) late.step(0.1, at.map(r => ({ ...r, y: said[r.id] })), road);
+  }
+  for (let id = 0; id < 6; id++) {
+    near(late.of(id).y, own[id].of(id).y, 0.1, `rider ${id}`);
+    near(late.of(id).S, own[id].of(id).S, 0.05, `its shelter`);
+  }
+  late.step(0.1, [{ id: 0, d: 700, v: 9, y: 40 }], road);
+  assert.equal(late.of(0).y, 2.1, 'on the road, whatever is said');
+});
+
 test('drawn, an echelon lies across the road and nobody rides through another', () => {
   for (const keep of [1, -1]) {
     const bunch = new Bunch({ keep }), side = 7, width = 5, W = width / 2 - 0.4;

@@ -1,6 +1,6 @@
 // The wind over a ride, and who rides in whose lee in it (docs/physics.md,
 // "Wind"). Nobody steers: one's place across the road follows from who rides
-// where along it, the same on every phone.
+// where along it, as one's own phone has it, which tells the others.
 import { MIN, VY, inOrder } from './bunch.js';
 import { BIKE_LEN, HOLD, LEAD, LINE, LINE_N, ZONE, shelter } from './physics.js';
 import { FELT } from './race.js';
@@ -51,7 +51,8 @@ export class Lee {
     this.order = []; // the ids from the front to the back
   }
 
-  // riders: [{id, d, v}], dt s on. road(d): {air, width} there.
+  // riders: [{id, d, v, y: where its own phone says it goes across}], dt s on.
+  // road(d): {air, width} there.
   step(dt, riders, road) {
     const { all } = this, on = new Set(riders.map(r => r.id));
     for (const id of all.keys()) if (!on.has(id)) all.delete(id);
@@ -59,12 +60,13 @@ export class Lee {
       if (!all.has(r.id)) all.set(r.id, { id: r.id, y: null, to: null, S: 0, wheel: null, n: 1, tail: 0 });
       const { air, width } = road(r.d), u = r.v + air.head, tan = Math.abs(air.side) / Math.max(SLOW, u), cos = 1 / Math.hypot(1, tan);
       const half = Math.max(0, width / 2 - EDGE), lee = air.side < 0 ? -1 : 1, turn = clamp((tan - TURN[0]) / (TURN[1] - TURN[0]), 0, 1);
-      return Object.assign(all.get(r.id), { d: r.d, rides: r.v > 0.3, fade: clamp(u / SLOW, 0, 1), tan, cos, sin: tan * cos, half, lee, turn, room: fit(width) });
+      return Object.assign(all.get(r.id), { d: r.d, said: r.y, rides: r.v > 0.3, fade: clamp(u / SLOW, 0, 1), tan, cos, sin: tan * cos, half, lee, turn, room: fit(width) });
     });
     this.order = list.map(s => s.id);
-    // Each picks its place, those in front first, and moves there no faster than a rider does.
+    // Each picks its place, those in front first, and moves there no faster than a
+    // rider does. A rider on another phone has the place that phone picked.
     list.forEach((s, i) => {
-      s.to = this.#pick(s, i, list);
+      s.to = Number.isFinite(s.said) ? clamp(s.said, -s.half, s.half) : this.#pick(s, i, list);
       s.y = s.y === null ? s.to : s.y + clamp(s.to - s.y, -VY * dt, VY * dt);
     });
     this.#shelter(list);
@@ -113,13 +115,14 @@ export class Lee {
   }
 
   // As physics.js's saving, for the rider: S, the wheel, and cf, what is left of
-  // its air drag. And how many ride side by side there (room).
+  // its air drag. And how many ride side by side there (room), and where it goes
+  // across, m right of the middle of the road (y).
   of(id) {
     const s = this.all.get(id);
-    return s ? { S: s.S, wheel: s.wheel, cf: 1 - Math.max(s.S, LEAD[s.tail]), room: s.room } : { S: 0, wheel: null, cf: 1, room: Infinity };
+    return s ? { S: s.S, wheel: s.wheel, cf: 1 - Math.max(s.S, LEAD[s.tail]), room: s.room, y: s.to } : { S: 0, wheel: null, cf: 1, room: Infinity, y: 0 };
   }
 
-  // Where it goes across, m right of the middle of the road; null without a side wind.
+  // Where the picture has it go across, as y; null without a side wind.
   place(id) { const s = this.all.get(id); return s?.turn > 0 ? s.to : null; }
 
   // Who have their places before it, the nearest first.

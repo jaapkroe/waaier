@@ -25,12 +25,14 @@ export class Heard {
     for (const [id, , p] of list) { road.set(id, p[0]); far.set(id, p[0]); }
     for (const [id, age, p] of list) {
       if (id === mine) continue;
-      const [said, v, speed, power, cadence, hr, flags, aim = 0] = p; // aim: their own target, W; flags: 2 passing, 4 the heart rate holds that target back
+      // aim: their own target, W; flags: 2 passing, 4 the heart rate holds that
+      // target back; y: where they go across the road in a wind (wind.js).
+      const [said, v, speed, power, cadence, hr, flags, aim = 0, y] = p;
       const at = base - age, s = spots.get(id) || { id, show: said + (speed * (now - at)) / 1000 };
       // Where the last one put it at that time: a little of the difference counts.
       const guess = s.at === undefined ? said : s.d + ((s.speed + speed) / 2) * ((at - s.at) / 1000);
       const d = Math.abs(said - guess) > FAR ? said : guess + TRUST * (said - guess);
-      spots.set(id, Object.assign(s, { d, said, v, speed, power, cadence, hr, aim, pass: !!(flags & 2), held: !!(flags & 4), at }));
+      spots.set(id, Object.assign(s, { d, said, v, speed, power, cadence, hr, aim, y, pass: !!(flags & 2), held: !!(flags & 4), at }));
     }
   }
 

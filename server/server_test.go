@@ -1377,6 +1377,15 @@ func TestWatchers(t *testing.T) {
 	if v := a.until("pack", func(v *view) bool { return v.T == "pack" }); len(v.R) != 1 || v.R[0][0] != b.me || len(v.R[0][2].([]any)) != 8 {
 		t.Errorf("pack %v", v.R)
 	}
+	// In a wind one says where across the road one rides too.
+	b.say(`{"t":"pos","p":[21,9,9,200,90,140,0,210,-1.55]}`)
+	a.until("the place across", func(v *view) bool {
+		p := []any{}
+		if v.T == "pack" {
+			p = v.R[0][2].([]any)
+		}
+		return len(p) == 9 && p[8] == -1.55
+	})
 	// Sanne off the road, to coach from the side: Bram rides.
 	c.say(`{"t":"leave"}`)
 	c.said()

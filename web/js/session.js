@@ -403,7 +403,7 @@ export class Session {
       this.told = t;
       const r = this.ride;
       net.send({ t: 'pos', p: [round(r.d, 2), round(r.v, 2), round(r.speed, 2), Math.round(s.power || 0), Math.round(s.cadence || 0),
-        Math.round(s.hr || 0), (r.passing ? 2 : 0) + (this.held ? 4 : 0), this.aim || 0], at: Math.round(net.now()) });
+        Math.round(s.hr || 0), (r.passing ? 2 : 0) + (this.held ? 4 : 0), this.aim || 0, ...(this.lee ? [round(this.lee.of(this.you).y, 2)] : [])], at: Math.round(net.now()) });
     }
   }
 

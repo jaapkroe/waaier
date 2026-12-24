@@ -154,7 +154,8 @@ that is 269 W alone, against some 180 in the lee. Who does not fit is dropped at
 the same watts, or starts a second echelon at the windward edge.
 
 **Nobody steers.** Your place across follows from who rides where along the
-road, those in front first, the same on every phone. You move there at 0.6 m/s
+road, those in front first. Your own phone picks it and tells the others, so
+that you ride in the same place on every phone. You move there at 0.6 m/s
 at the most, never through somebody beside you, and your shelter is that of
 where you are. Who holds a place keeps it until another leads by 0.8 m. The
 picture draws those places (`bunch.js`). How wide the road is comes with the

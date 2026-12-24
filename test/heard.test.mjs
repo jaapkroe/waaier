@@ -74,9 +74,12 @@ test('who stands still stays where it is, who is far off is put there, and who i
 });
 
 // The coach's screen has the target a rider's own screen asks, and whether the
-// heart rate holds it back; an older app says neither.
-test('the flags and the target of another', () => {
+// heart rate holds it back; an older app says neither. And in a wind where one
+// rides across the road, which is said in no other ride.
+test('the flags and the target of another, and its place across', () => {
   const h = new Heard();
   h.pack([['a', 0, [100, 8, 8, 150, 90, 152, 6, 171]], ['b', 0, [100, 8, 8, 150, 90, 152, 0, 180]], ['c', 0, [100, 8, 8, 150, 90, 152, 2]]], 0, 0, 'me');
   assert.deepEqual(['a', 'b', 'c'].map(id => { const s = h.spots.get(id); return [s.pass, s.held, s.aim]; }), [[true, true, 171], [false, false, 180], [true, false, 0]]);
+  h.pack([['a', 0, [100, 8, 8, 150, 90, 152, 0, 0, -1.5]]], 100, 100, 'me');
+  assert.deepEqual(h.others(100, 0.05).map(o => o.y), [-1.5, undefined, undefined]);
 });
