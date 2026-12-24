@@ -206,7 +206,8 @@ main road on level land stays level, and there our own route dips under it
 (`routes/under.mjs`). Rails do the same (`rails.js`), and where a railway
 crosses ours level its rails go over it, with our sides open there. Where the land goes up as no railway
 can, and on from there under the houses, it is in a tunnel and has a mouth at each end; of one lifted or closed only
-the bridges and the banks up to them stand. Any other bridge of the map's runs
+the bridges and the banks up to them stand. A railway's bridge has a girder at each side of its tracks, with
+ribs and a railing where it is near our road. Any other bridge of the map's runs
 straight from the land or the bridge it begins on to where it ends
 (`planSides`), on a deck with a rail and columns of its own; where the land
 comes up to it, as on a ramp or a dike, its road lies on the land.

@@ -969,6 +969,15 @@ test("a railway's bank that comes to its bridge over ours is closed there by a w
   }
 });
 
+test('a railway bridge has a girder and a railing at each side near our road, none between two tracks', () => {
+  const { s } = world({ z: () => 100, land: 4, rails: [300, 304].map(y => ['standard_gauge', [[-250, y], [250, y]], 1]) }), all = corners(s, 'road').filter(([, y]) => y > 297 && y < 307);
+  const at = (y, x0, x1) => all.filter(p => Math.abs(p[1] - y) < 0.35 && p[0] > x0 && p[0] < x1), high = y => Math.max(...at(y, 20, 60).map(p => p[2]));
+  for (const y of [297.8, 306.2]) {
+    assert.ok(high(y) > high(302) + 1, `a railing at ${y} m to ${high(y)} m, between the two no more than their decks: ${high(302)} m`);
+    assert.ok(at(y, 140, 240).length / 100 < at(y, 20, 60).length / 40 / 5, `${at(y, 140, 240).length} corners of it in 100 m far off, ${at(y, 20, 60).length} in 40 m near`);
+  }
+});
+
 test('a railway along a slope lies level too, the land cut and filled to it', () => {
   const { s } = world({ z: x => 100 - 0.4 * x, land: 4, style: 'nl', country: 'NL', rails: [['standard_gauge', [[60, 100], [60, 500]]]] });
   for (let y = 120; y <= 480; y += 15) for (const x of [57.8, 62.2]) near(top(s, x, y)[0], 76, 0.3, `the land ${x - 60} m aside at ${y}`);

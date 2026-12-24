@@ -102,7 +102,7 @@ export function crossRails(W) {
 
 // The railways, their bridges and their banks.
 export function drawRails(W) {
-  const { tracks, crossings, detail, mine, C, near, road, nearRoad, surface, G, blockAt, meshOf, grow, penAt, cut, far2, colour, onGround, offRoad, offWays, decks, known } = W;
+  const { tracks, crossings, detail, DET, mine, C, near, road, nearRoad, surface, G, blockAt, meshOf, grow, penAt, cut, far2, colour, onGround, offRoad, offWays, decks, known } = W;
   // Railways: a bed of ballast, two rails, and masts for the wires in the
   // Netherlands. Over a bridge on a deck on piers, at heights straight from
   // end to end; one over our road RAIL_CLEAR m clear of it, and the railway
@@ -145,18 +145,22 @@ export function drawRails(W) {
       const pen = penAt(...runs[0][0].slice(0, 2), 'road');
       const steel = hex(known(...runs[0][0])?.girder || '#6b6058'), post = steel.map(v => v * 0.85);
       pen.band(runs[0].map(([x, y, z]) => [x, y, z - DH * 0.7]), DW, DH * 0.7, steel.map(v => v * 0.8), undefined, 0, true);
-      // At each side a girder: a plate with a lip along its top and its foot, ribs on it, and a thin railing.
+      // At each side a girder, but where another track's deck lies there: a plate with a lip along its top and its foot; near our road
+      // ribs on it, and a thin railing.
+      const nigh = p => far2(p[0], p[1]) < DET.fine, single = offWays(0, decks);
       for (const e of [-1, 1]) {
         const at = (o, dz) => offset(runs[0], e * (DW / 2 + o), dz), posts = [];
+        if (at(0.8, 0).filter(p => single(p[0], p[1])).length < runs[0].length / 2) continue;
         pen.band(at(0, -DH - 0.1), 0.1, DH + 0.3, steel);
         for (const dz of [-DH - 0.16, 0.16]) pen.band(at(0, dz), 0.4, 0.07, steel);
+        if (!runs[0].some(nigh)) continue;
         for (const dz of [0.6, 1.05]) pen.ribbon(at(0, dz), 0.05, post);
         at(0, 0).forEach((p, i, all) => {
           const q = all[i + 1], n = q ? Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 2) : 1;
           for (let j = 0; j < n; j++) posts.push(q ? [p, q].reduce((a, b) => a.map((v, m) => v + ((b[m] - v) * j) / n)) : p);
         });
         const [A, B] = [runs[0][0], runs[0].at(-1)], turn = Math.atan2(B[1] - A[1], B[0] - A[0]);
-        for (const [x, y, z] of posts) { pen.box(x, y, z - DH - 0.1, 0.07, 0.3, DH + 0.3, turn, steel); pen.box(x, y, z + 0.2, 0.05, 0.05, 0.88, turn, post); }
+        for (const [x, y, z] of posts.filter(nigh)) { pen.box(x, y, z - DH - 0.1, 0.07, 0.3, DH + 0.3, turn, steel); pen.box(x, y, z + 0.2, 0.05, 0.05, 0.88, turn, post); }
       }
       piers(W, up, DW, DH);
       // Where it ends raised with no railway on (the map's ends there), its
