@@ -1077,6 +1077,10 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   // So does one that leads from such a path to another, along ours: it went up over the bank between them.
   const link = having([[150, 450, { banks: [0, 4] }]], { z: () => 100, style: 'nl', country: 'NL', roads: [[[0, 270], [12, 270]], [[12, 270], [12, 300]], [[12, 300], [12, 330]], [[12, 330], [0, 330]]].map(p => ['path', null, p]) });
   for (let y = 272; y < 330; y += 4) near(top(link, 12, y)[0], 100, 0.25, `the path along ours at ${y} m`);
+  // Nor is a mound of it left between two that come out close by each other.
+  const two = having([[150, 450, { banks: [0, 4] }]], { z: () => 100, style: 'nl', country: 'NL', roads: [270, 290].map(y => ['path', null, [[0, y], [60, y]]]) });
+  near(top(two, 11, 280)[0], 100, 0.8, 'the land between two paths');
+  assert.ok(top(two, 11, 380)[0] > 102.5, 'the bank further on');
   // Below the Furka guard stones stand over the drop, with room between them.
   const falls = x => (x > 5 ? 100 - 2 * (x - 5) : 100), tall = (s, x, from) => Array.from({ length: 200 }, (_, i) => top(s, x, from + i * 0.1)[0] > 100.4).filter(Boolean).length;
   const stones = tall(having([[300, LONG, STRETCHES.furka[0].has]], { z: falls, country: 'CH' }), 3.9, 400);

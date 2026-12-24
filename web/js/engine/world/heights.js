@@ -329,8 +329,9 @@ export function shapeLand(W) {
 
 // The land over a sunken road, which no map has (stretches.js's banks): from BRINK m from its edge up as steep as earth
 // lies, level to 30 m, and down to its own at 70 m; it comes and goes over some 40 m along, and another road goes through it,
-// also a path, where that comes to ours or leads from one that does to another: any other goes over it.
-const BRINK = 0.8;
+// also a path, where that comes to ours or leads from one that does to another: any other goes over it. No mound of it is left between two
+// that come out within MOUND m of each other.
+const BRINK = 0.8, MOUND = 30;
 function raiseBanks(W, ground) {
   const { world, road, near, nearRoad } = W, N = road.length, through = [];
   W.bankAt = null;
@@ -338,7 +339,6 @@ function raiseBanks(W, ground) {
   for (const [n, p] of road.entries()) {
     p.bank = [0, 1].map(e => { let t = 0; for (let k = -8; k <= 8; k++) t += road[Math.min(N - 1, Math.max(0, n + k))].has.banks?.[e] || 0; return t / 17; });
   }
-
   const high = (x, y) => { const p = road[nearRoad(x, y, 70).n]; return !!p && p.bank[0] + p.bank[1] > 0; };
   const meets = ([x, y]) => { const { n, d } = nearRoad(x, y, 10); return n >= 0 && d < road[n].q.w / 2 + 1; };
   const roads = (world.roads || []).filter(r => !r[3]), open = roads.filter(([k, , pts]) => !/footway|path|steps|track|bridleway/.test(k) || pts.some(meets));
@@ -357,6 +357,15 @@ function raiseBanks(W, ground) {
     const ours = hit.n >= 0 && hit.d < 4 && Math.abs(Math.cos(road[hit.n].dir - Math.atan2(b[0] - a[0], b[1] - a[1]))) > 0.85;
     if (!ours && (high(...a) || high(...b))) through.push([a, b]);
   }
+  // Where those come to ours, on each side; between two that do so close by there is none.
+  const come = [[], []];
+  for (const [a, b] of through) for (let t = 0, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; t <= l; t += 3) {
+    const x = a[0] + ((b[0] - a[0]) * t) / l, y = a[1] + ((b[1] - a[1]) * t) / l, { n, d } = nearRoad(x, y, 15), p = road[n];
+    if (p && d > p.q.w / 2 && d < p.q.w / 2 + 6) come[(x - p.x) * p.ca - (y - p.y) * p.sa > 0 ? 1 : 0].push(n);
+  }
+  come.forEach((list, e) => list.sort((a, b) => a - b).forEach((n, i) => {
+    if (i && (n - list[i - 1]) * ROAD_STEP <= MOUND) for (let k = list[i - 1]; k <= n; k++) road[k].bank[e] = 0;
+  }));
   W.bankAt = (x, y) => {
     const hit = nearRoad(x, y, 70), p = road[hit.n], h = p ? p.bank[(x - p.x) * p.ca - (y - p.y) * p.sa > 0 ? 1 : 0] : 0;
     if (!h) return 0;
