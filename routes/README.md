@@ -67,7 +67,7 @@ A new route needs:
 
 - its entry, `<id>.json`, and its road, `<id>.gpx`;
 - in `web/js/engine/stretches.js`, what photos show of its road that the map
-  does not say: lines, rails, red lanes, by place on earth;
+  does not say: lines, rails, red lanes, its surface, by place on earth;
   `node routes/stretch.mjs freiburg 1200 1800` gives the place of a stretch by its metres;
 - in `web/js/engine/looks.js`, its region in `REGIONS` and its country in
   `LANDS`, if they are not there yet: how its houses, trees and ground look,
@@ -110,7 +110,9 @@ On a road cut into a cliff the heights take in the slope above and the sea
 below: `median` keeps the road's, the median over so many metres, all along
 it or between two places (`[700, place, place]`). Where the map has a
 bridge only in part, `over` names its two ends, and how many m it rises
-between them where that is not the slight rise of the others.
+between them where that is not the slight rise of the others; there and back,
+where a route rides it twice. So too for a street between towers, which the
+heights have on top: straight, with a rise of 0.
 
 `bake.js` keeps all that the world's box holds: the route and its margin
 round it. Away from the route it keeps only the heights the app draws

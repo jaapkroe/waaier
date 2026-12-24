@@ -235,11 +235,20 @@ def main(rid):
     # from the point nearest one end to the one nearest the other, and how far
     # it rises in the middle, m, where that is not the slight rise of the others.
     rises = {}
+    # From point ka of the road to kb, and wherever else it rides there, one way
+    # or the other: over a bridge there and back.
+    def passes(ka, kb):
+        ka, kb = sorted((ka, kb))
+        by = lambda k: np.hypot((lat - lat[k]) * M, (lon - lon[k]) * kx) < 20
+        ends = [[i for i in range(1, len(d)) if on[i] and not on[i - 1]] for on in (by(ka), by(kb))]
+        long = d[kb] - d[ka]
+        more = [(min(i, j), max(i, j)) for i in ends[0] for j in ends[1]]
+        return [(ka, kb)] + [(i, j) for i, j in more if (i > kb or j < ka) and abs(d[j] - d[i] - long) < 40]
     for (a0, o0), (a1, o1), *up in cfg.get('over', []):
-        ka, kb = sorted((nearest(a0, o0), nearest(a1, o1)))
-        br[ka:kb + 1] = ['is_bridge'] * (kb + 1 - ka)
-        if up:
-            rises[ka] = up[0]
+        for ka, kb in passes(nearest(a0, o0), nearest(a1, o1)):
+            br[ka:kb + 1] = ['is_bridge'] * (kb + 1 - ka)
+            if up:
+                rises[ka] = up[0]
     i = 0
     while i < len(br):
         if not br[i]:
