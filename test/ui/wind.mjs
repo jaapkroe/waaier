@@ -10,8 +10,8 @@ const stop = await serve();
 const b = await launch();
 const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
 try {
-  // The dam at Neeltje Jans runs to the northeast: a wind from the northwest comes from the left.
-  const plan = { mode: 'ride', route: 'oosterschelde', even: false, together: false, bots: 9, pace: 2.8, wind: { bft: 6, from: 315 } };
+  // From 24.4 km on the road runs east for 2.8 km without a bend: a wind from the north comes from the left all the way.
+  const plan = { mode: 'ride', route: 'oosterschelde', even: false, together: false, bots: 9, pace: 2.8, wind: { bft: 6, from: 0 } };
   const records = { oosterschelde: { secs: 1234.5, at: 1 } }; // from a ride without wind
   const { page, errors } = await rider(b, 'Jaap', { ftp: 250, kg: 75 }, { width: 900, height: 600, set: { world3d: false, wideSaid: true, wide: true, gearsSaid: true, solo: { plan, road: null, v: 2 }, records } });
   await demo(page);
@@ -22,7 +22,7 @@ try {
   await until('riding', () => peek(page, 'app => app.session?.ride.v > 5'), 30000);
   assert.deepEqual(await peek(page, 'app => app.session.book'), {}, '... nor on the way');
   await legs(page, 210);
-  await peek(page, 'app => app.session.jump(3600)'); // past its last bend: two kilometres straight on
+  await peek(page, 'app => app.session.jump(24500)'); // where it is straight: the ten need some half a minute to come behind each other
   const at = () => peek(page, `app => { const s = app.session, r = s.ride, air = s.roadAt(r.d).air; return { air, width: s.roadAt(r.d).width, v: r.v, on: [...s.lee.all.values()].map(x => ({ id: x.id, S: x.S, to: x.to })),
     side: [s.you, ...s.others.map(o => o.id)].map(id => s.bunch.of(id, 0).side), wind: s.rec.meta.wind, records: s.records, keep: s.bunch.keep }; }`);
   await until('an echelon', async () => { const x = await at(); return x.on.filter(o => o.S > 0.25).length >= 4 && Math.max(...x.side) - Math.min(...x.side) > 1.2; }, 60000);
