@@ -303,8 +303,8 @@ function cutTo(s, { world, route }, id, off = 3) {
   const bends = S.hairpins(route).map(b => b.d), bridge = bridged({ world, route });
   let close = 0, all = 0;
   for (let d = 0; d < route.total; d += 5) {
-    const p = place(d);
-    for (const o of [-off, -off / 2, 0, off / 2, off]) {
+    const p = place(d), side = R.widthAt(route, d) < 2 ? 1 : off; // a trail is no wider
+    for (const o of [-side, -side / 2, 0, side / 2, side]) {
       const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = g.at(x, y);
       assert.ok(z <= p.z + 0.08, `${id}: the ground through the road (drawn 0.1 m up) at ${d} m: ${(z - p.z).toFixed(2)} m`);
       if (WET.has(world.cls.nearest(x, y)) || bridge(d) || bends.some(b => Math.abs(b - d) < 120)) continue;
@@ -496,7 +496,8 @@ for (const id of IDS) {
     // the camera with me, on that side of the middle of the road.
     const left = keepsLeft(ROUTES.find(r => r.id === id).land), keep = left ? -1 : 1;
     assert.equal(keepsLeft(w.world.land), left, `${id}: the world in ${w.world.land || 'no country'}`);
-    assert.ok(left ? s.lane < 0 : s.lane >= 0, `${id}: the path ${s.lane} m right of the middle`);
+    const trail = R.widthAt(w.route, 100) < 2; // one rides down the middle of it
+    assert.ok(left && !trail ? s.lane < 0 : keep * s.lane >= 0, `${id}: the path ${s.lane} m right of the middle`);
     const me = s.lane + keep * MINE;
     assert.ok(keep * me > 0, `${id}: I ride ${me.toFixed(2)} m right of the middle`);
     // However narrow it gets: each of us stays on the asphalt (where the

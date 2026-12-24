@@ -357,7 +357,8 @@ export const REGIONS = {
     roofing: ['roof_tiles', 'roof_tiles', 'iron', 'iron'],
     cobble: '#7d776c', gravel: '#c49a78', hill: true, floors: [2, 2, 1, 3], shapes: ['hipped', 'flat', 'flat', 'gabled'], pitch: 20, eaves: 0.5, frame: '#ece8de',
     doors: ['#6b4a32', '#3f6a5a', '#4f6f86', '#8a3a2f'], wall: '#c9c6be', church: { wall: '#ece6d8', roof: '#4f5560', spire: 0.65, copper: 0 },
-    ground: TROPIC, leaf: TROPIC_LEAF, trees: { orchard: { fruit: 1 }, forest: { broad: 0.5, beech: 0.3, palm: 0.2 }, rest: { broad: 0.8, palm: 0.2 }, map: { broad: 0.8,
+    ground: { ...TROPIC, sand: ['#d8cbae', '#e5dbc3', 1] }, leaf: TROPIC_LEAF,
+    trees: { orchard: { fruit: 1 }, forest: { broad: 0.5, beech: 0.3, palm: 0.2 }, rest: { broad: 0.8, palm: 0.2 }, map: { broad: 0.8,
       palm: 0.2 } },
     raptor: 'vulture',
     herds: TROPICAL },
@@ -692,13 +693,15 @@ export const OWN = {
   // under flat roofs, shops below, ash trees and palms along the avenues.
   'andes MX': { hill: false, garden: [['rails', 1.6], ['wall', 1.8], null], floors: [3, 3, 4, 2], shapes: ['flat'],
     front: ['plaster', 'plaster', 'plaster', 'brick', 'plaster', 'plaster'], roofing: 'iron',
-    walls: ['#d9a04f', '#e3d3b4', '#c9c0b0', '#b5634a', '#d8cfc0', '#cfa98a'], shops: 0.6, road: '#7e7d7a', window: [1.3, 1.4], balconies: 0.25, railing: 'rails',
+    walls: ['#d9a04f', '#e3d3b4', '#c9c0b0', '#b5634a', '#d8cfc0', '#cfa98a'], shops: 0.6,
+    shopWalls: ['#d9cdb2', '#c9a06a', '#b5694a', '#a9b0ac', '#d8cfc0'], road: '#7e7d7a', window: [1.3, 1.4], balconies: 0.25, railing: 'rails',
     trees: { forest: { broad: 0.8, gum: 0.2 }, rest: { broad: 0.8, palm: 0.2 }, map: { broad: 0.85, palm: 0.15 } },
     herds: { open: { horse: 0.04 }, water: { duck: 0.3 } } },
   // Antigua and its villages, by their photos: one floor, wall to wall, white,
   // ochre and red over a darker foot, barred windows, wide eaves of old tiles;
   // coffee under shade trees between.
-  'andes GT': { garden: [['wall', 1.9], ['wall', 1.7], null], floors: [1, 1, 1, 2], shapes: ['gabled', 'gabled', 'flat'], pitch: 20, eaves: 0.7, row: [8, 13],
+  'andes GT': { garden: [['wall', 1.9], ['wall', 1.7], null], floors: [1],
+    shopWalls: ['#efeae0', '#d9a94a', '#b5553f', '#c98a5a', '#dfd3bd'], shapes: ['gabled', 'gabled', 'flat'], pitch: 20, eaves: 0.7, row: [8, 13],
     front: 'plaster', walls: ['#efeae0', '#e0b04a', '#efeae0', '#b5553f', '#e3c79a', '#d98a5a'], roofs: ['#925c44', '#84523f', '#8f6a52'], roofing: 'roof_tiles',
     plinth: ['#8a3a2f', '#7a6a5a', '#b58a3a'], foot: 0.9, panes: ['bars'], window: [1.1, 1.5], doors: ['#5a3d2a', '#6b4a32'], shops: 0.3, wall: '#e6dfd0',
     cobble: '#6f6b64',

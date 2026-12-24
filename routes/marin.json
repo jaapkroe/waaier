@@ -9,7 +9,7 @@
   "note": "San Francisco: from the Marina along the bay and over the Golden Gate Bridge (its west side, a bridge on the map only in part), up Conzelman Road to Hawk Hill, down to the ocean, back by Bunker Road and McCullough Road, and over the bridge.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",
-  "smooth": 200,
+  "smooth": 230,
   "way": {
     "bbox": [-122.538, 37.789, -122.417, 37.852],
     "zoom": 15,
