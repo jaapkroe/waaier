@@ -1282,9 +1282,9 @@ test('a spur into a side street and straight back is cut out; a route out and ba
 test('our own roads', () => {
   const roads = ROADS.map(p => ({ id: p.id, ...R.unpack(p) }));
   const by = id => roads.find(r => r.id === id);
-  near(by('alpe').gain, 1105, 25);
-  near(by('alpe').total, 13800, 30);
-  assert.ok(!by('alpe').loop && by('cauberg').loop && by('zevenheuvelen').loop && by('posbank').loop);
+  near(by('bedoin').gain, 1706, 25);
+  near(by('bedoin').total, 27690, 30);
+  assert.ok(!by('bedoin').loop && by('cauberg').loop && by('zevenheuvelen').loop && by('posbank').loop);
   assert.ok(by('zeeland').gain < 45);
   near(by('nk2026').total, 10800, 60, 'the NK 2026 lap');
   assert.ok(by('nk2026').loop);

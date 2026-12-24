@@ -8,8 +8,8 @@
 // picture each time on the same machine. The report shows few of them: the
 // most changed, and some other changed ones at random.
 //
-//   node test/ui/views.mjs [--only alpe,nk2026] [--refs]   draw them; report.html shows what changed
-//   node test/ui/views.mjs --accept [--only alpe,nk2026]   the pictures last drawn become the approved ones
+//   node test/ui/views.mjs [--only huez,nk2026] [--refs]   draw them; report.html shows what changed
+//   node test/ui/views.mjs --accept [--only huez,nk2026]   the pictures last drawn become the approved ones
 //
 // All of it in ROUTES_DATA/views/ (routes/data/ unless set), outside git as
 // the worlds are: approved/, now/, diff/, refs/ and report.html. A view
@@ -46,7 +46,7 @@ const WIDE = 90;         // m the wide view of --refs goes back (world3d.js's wi
 // Spots looked at on purpose, the place of me on the route, and why (the camera
 // stands 7 m behind: at a photo's spot, it is 7 m further).
 const SPOTS = {
-  alpe: [[[45.06679, 6.04188], 'towards hairpin 20: its sign, the wall and the trees'], [[45.0715, 6.04745], 'above hairpin 16: the road climbs on, the valley beside it']],
+  huez: [[[45.06679, 6.04188], 'towards hairpin 20: its sign, the wall and the trees'], [[45.0715, 6.04745], 'above hairpin 16: the road climbs on, the valley beside it']],
   nk2026: [[[51.82856, 5.92523], 'Beek, Rijksstraatweg 185: the church'], [[51.82663, 5.92247], 'Beek, Nieuwe Holleweg 53: the junction']],
 };
 

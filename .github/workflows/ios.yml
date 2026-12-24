@@ -135,7 +135,7 @@ jobs:
           app=build/Waaier.xcarchive/Products/Applications/Waaier.app
           # App Store Connect refuses an app without its privacy manifest,
           # and the app is nothing without its page; the probe is not for riders.
-          for f in PrivacyInfo.xcprivacy takeover.js app/index.html app/app.json app/worlds/alpe.bin; do
+          for f in PrivacyInfo.xcprivacy takeover.js app/index.html app/app.json app/worlds/huez.bin; do
             [ -f "$app/$f" ] || { echo "::error::the app has no $f"; exit 1; }
           done
           [ ! -e "$app/probe.js" ] || { echo "::error::the app has the probe in it"; exit 1; }

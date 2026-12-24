@@ -12,7 +12,7 @@ import { lines } from '../web/js/engine/lines.js';
 import { REGIONS } from '../web/js/engine/looks.js';
 import * as R from '../web/js/engine/route.js';
 import * as S from '../web/js/engine/scenery.js';
-import { ROADS } from './roads.mjs';
+import { ALPE, KWAREMONT, ROADS, leg } from './roads.mjs';
 
 // A straight road north, 3 km, through meadows; a lake from 1 to 1.4 km on
 // the right, a village with houses from 2 km; a road beside ours 60 m to the left.
@@ -25,7 +25,7 @@ const flat = (over = {}) => {
   const side = [];
   for (let y = 0; y <= total; y += 50) side.push([-60, y]);
   return {
-    id: 'alpe', code: 'FR', seed: 7, region: REGIONS.nl, keep: 1, total, loop: false, step: STEP, road, houses, yards: [], views: [],
+    id: 'huez', code: 'FR', seed: 7, region: REGIONS.nl, keep: 1, total, loop: false, step: STEP, road, houses, yards: [], views: [],
     place: d => ({ x: 0, y: d, z: 0, dir: 0 }), half: () => 3.2, ours: () => true, again: () => false, town: n => n * STEP > 2000, bare: (n, e) => !!road[n] && !wet(e * 13, n * STEP),
     rise: () => 0, both: () => false, wheels: () => true, at: (x, y) => (wet(x, y) ? 'water' : y > 2000 ? 'town' : 'meadow'), z: () => 0, mine: () => true, inside: (x, y) => y >= 0 && y <= total && Math.abs(x) < 400,
     far: x => Math.abs(x), near: (x, y) => (y < 0 || y > total ? { d: 1e3, at: -1e9 } : { d: Math.abs(x), at: y }), width: () => 5.8, roads: [['tertiary', null, side, 0]], homes: houses.map(h => [h.x, h.y]),
@@ -34,7 +34,7 @@ const flat = (over = {}) => {
   };
 };
 // A route that climbs all the way, as crowds and the paint ask of it.
-const climb = { id: 'alpe', loop: false, total: 3000, step: 10, n: 301, lat: Array.from({ length: 301 }, (_, i) => 45 + i * 9e-5), lon: Array(301).fill(6), ele: Array.from({ length: 301 }, (_, i) => i * 0.8), flat: false };
+const climb = { id: 'huez', loop: false, total: 3000, step: 10, n: 301, lat: Array.from({ length: 301 }, (_, i) => 45 + i * 9e-5), lon: Array(301).fill(6), ele: Array.from({ length: 301 }, (_, i) => i * 0.8), flat: false };
 const LINES = [{ at: 3000, kind: 'line', end: true, race: true }, { at: 0, kind: 'line', end: false }], QUIET = LINES.map(({ race, ...l }) => l);
 
 test('a die gives the same numbers for the same seeds, spread over 0 to 1', () => {
@@ -76,7 +76,7 @@ test('no car stands on a bank, and nothing wild by a crowd', () => {
 });
 
 test('in a race the crowd is full near the top of a climb everyone knows, and thin on any other', () => {
-  const [famous, other] = ['alpe', 'gpx:x'].map(id => A.crowds(climb, id, { lines: LINES, race: true }));
+  const [famous, other] = ['huez', 'gpx:x'].map(id => A.crowds(climb, id, { lines: LINES, race: true }));
   assert.ok(famous(2900) > 0.6 && famous(1000) < 0.1, `${famous(2900)}, ${famous(1000)}`);
   assert.ok(other(2000) < 0.12 && other(2700) < 0.2 && other(2700) > other(2500), 'more of them towards the finish');
   // More of them the higher the detail; those of a lower one are all in a higher.
@@ -130,7 +130,7 @@ test('the finish of a race has an arch over the road and barriers beside it, and
   }
   assert.deepEqual(life.painted.filter(p => p.own >= 0).map(p => p.own), [...Array(life.painted.filter(p => p.own >= 0).length).keys()]);
   // On the Wall of Huy, where it is steep, its name again and again, as on the road itself.
-  const wall = A.actors({ ...climb, id: 'huy', ele: climb.ele.map((_, i) => 0.5 * i + Math.min(60, Math.max(0, i - 200))) }, flat({ id: 'huy', code: 'BE' }), LINES, []).painted;
+  const wall = A.actors({ ...climb, id: 'fleche', ele: climb.ele.map((_, i) => 0.5 * i + Math.min(60, Math.max(0, i - 200))) }, flat({ id: 'fleche', code: 'BE' }), LINES, []).painted;
   const on = wall.filter(p => p.d > 2020 && p.d < 2580);
   assert.ok(on.length > 20 && on.every(p => p.text === 'Huy' && p.own < 0) && wall.some(p => p.d < 1980 && p.text !== 'Huy'), `${on.length} times`);
   // None on a road nobody knows.
@@ -248,10 +248,15 @@ const toLine = ({ x, y }, [x0, y0], [x1, y1]) => {
   return Math.hypot(x0 + dx * t - x, y0 + dy * t - y);
 };
 const has = id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url));
-for (const id of ['furka', 'kwaremont']) {
+// The world of a route and its road, or a leg of them.
+function load(id, ends) {
+  const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url))), packed = ROADS.find(r => r.id === id);
+  const all = { world: S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route: R.unpack(packed) };
+  return { ...(ends ? leg(all, ...ends) : all), packed };
+}
+for (const [id, ends] of [['furka'], ['ronde', KWAREMONT]]) {
   test(`on ${id} all of them stand on free ground, and none by the tracks of a railway`, has(id) ? {} : { skip: `no world of ${id}: make worlds` }, () => {
-    const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url))), packed = ROADS.find(r => r.id === id), route = R.unpack(packed);
-    const world = S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), { life, cls } = S.raise(world, route, { detail: 2, lines: lines(route, 0, packed.land) });
+    const { world, route, packed } = load(id, ends), { life, cls } = S.raise(world, route, { detail: 2, lines: lines(route, 0, packed.land) });
     const place = S.placer(route, world.lat0, world.lon0), G = Array.from({ length: Math.floor(route.total / 5) }, (_, i) => place(i * 5));
     const name = (x, y) => cls.nearest(x, y); // the land as built: a puddle of the map's is grass there
     assert.ok(life.still.length > 100);
@@ -270,16 +275,16 @@ for (const id of ['furka', 'kwaremont']) {
 }
 
 // The legs of a hairpin lie near each other, but are not one road ridden there and back.
-test('up the Alpe cars come down towards the riders all the way, but where the crowd is thick', has('alpe') ? {} : { skip: 'no world of alpe: make worlds' }, () => {
-  const b = gunzipSync(readFileSync(new URL('../web/worlds/alpe.bin', import.meta.url))), packed = ROADS.find(r => r.id === 'alpe'), route = R.unpack(packed);
-  const { life } = S.build(S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route, { detail: 0, lines: lines(route, route.total, packed.land) });
+test('up the Alpe cars come down towards the riders all the way, but where the crowd is thick', has('huez') ? {} : { skip: 'no world of huez: make worlds' }, () => {
+  const { world, route, packed } = load('huez', ALPE);
+  const { life } = S.build(world, route, { detail: 0, lines: lines(route, route.total, packed.land) });
   const long = life.ways.filter(w => w.own).reduce((s, w) => s + (w.at.length / A.POINT) * w.gap, 0);
   assert.ok(long > route.total * 0.75 && long < route.total * 0.97, `on ${Math.round(long)} of ${Math.round(route.total)} m`);
 });
 
-test('of a world in pieces each has its own: nobody twice, nobody missing, and no two cars on one stretch', has('kwaremont') ? {} : { skip: 'no world of kwaremont: make worlds' }, () => {
-  const b = gunzipSync(readFileSync(new URL('../web/worlds/kwaremont.bin', import.meta.url))), packed = ROADS.find(r => r.id === 'kwaremont'), route = R.unpack(packed), m = route.total / 2;
-  const life = more => S.build(S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route, { detail: 2, lines: lines(route, 0, packed.land), ...more }).life;
+test('of a world in pieces each has its own: nobody twice, nobody missing, and no two cars on one stretch', has('ronde') ? {} : { skip: 'no world of ronde: make worlds' }, () => {
+  const { world, route, packed } = load('ronde', KWAREMONT), m = route.total / 2;
+  const life = more => S.build(world, route, { detail: 2, lines: lines(route, 0, packed.land), ...more }).life;
   const whole = life(), [one, two] = [[0, m], [m, route.total]].map(span => life({ span }));
   const key = a => `${a.kind} ${a.x.toFixed(2)} ${a.y.toFixed(2)}`;
   assert.deepEqual([...one.still, ...two.still].map(key).sort(), whole.still.map(key).sort());

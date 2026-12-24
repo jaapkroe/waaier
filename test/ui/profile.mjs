@@ -2,7 +2,7 @@
 // look for what costs more than it is worth (docs/world3d.md, "Checking it").
 // It says, it does not judge: test/budget.test.mjs holds the triangles.
 //
-//   node test/ui/profile.mjs [--only alpe,mook] [--detail 0,1,2] [--parts loads,rides,worlds,hour]
+//   node test/ui/profile.mjs [--only huez,mook] [--detail 0,1,2] [--parts loads,rides,worlds,hour]
 //                            [--root DIR] [--out numbers.json] [--beside numbers.json]
 //
 // loads: what a first visit costs until the home page is there, and what a
@@ -25,7 +25,7 @@ import { resolve } from 'node:path';
 import { URL, demo, launch, serve, skip, sleep, world } from './lib.mjs';
 
 const args = process.argv.slice(2), opt = (k, d) => (args.includes('--' + k) ? args[args.indexOf('--' + k) + 1] : d);
-const ROUTES = opt('only', 'alpe,nijmegen,mook,kwaremont,stelvio,zeeland').split(','), DETAILS = opt('detail', '0,1,2').split(',').map(Number);
+const ROUTES = opt('only', 'huez,nijmegen,mook,ronde,stelvio,zeeland').split(','), DETAILS = opt('detail', '0,1,2').split(',').map(Number);
 const PARTS = opt('parts', 'loads,rides,worlds').split(','), OUT = opt('out') && resolve(opt('out'));
 const was = opt('beside') ? JSON.parse(readFileSync(opt('beside'), 'utf8')) : {};
 const RIDE = 20;    // s of a ride measured

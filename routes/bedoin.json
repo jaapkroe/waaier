@@ -1,0 +1,26 @@
+{
+  "name": "Mont Ventoux",
+  "land": "FR",
+  "kind": "climb",
+  "hint": [
+    "De Reus van de Provence, vanuit Bédoin",
+    "The Giant of Provence, from Bédoin"
+  ],
+  "note": "From Saint-Pierre-de-Vassols past Crillon-le-Brave to Bédoin, then the whole of Mont Ventoux by Saint-Estève and Chalet Reynard, to the top.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 500,
+  "way": {
+    "bbox": [5.13, 44.094, 5.327, 44.18],
+    "zoom": 14,
+    "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 1.5, "residential": 1.5, "cycleway": 1.0, "service": 3, "living_street": 2},
+    "median": 300,
+    "top": true,
+    "via": [
+      [44.10047, 5.13936], [44.10462, 5.14436], [44.11235, 5.1436], [44.1225, 5.17931], [44.12401, 5.18082], [44.12487, 5.18253],
+      [44.12286, 5.18952], [44.11845, 5.20026], [44.11738, 5.23785], [44.11349, 5.23981], [44.12886, 5.28518], [44.1522, 5.31869],
+      [44.16963, 5.28606], [44.1743, 5.27965]
+    ]
+  },
+  "world": { "margin": 2500, "zoom": 13, "far": true, "style": "med", "fog": 14000, "signs": "km" }
+}

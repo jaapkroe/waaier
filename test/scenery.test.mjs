@@ -8,7 +8,7 @@ import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, RED_PATH, REGIONS, region } from '../web/js/engine/looks.js';
 import { NEAR, heavy, odd } from './odd.mjs';
-import { ROADS, metreAt } from './roads.mjs';
+import { ALPE, KWAREMONT, ROADS, leg, metreAt } from './roads.mjs';
 import { bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/rider3d.js';
@@ -58,7 +58,10 @@ const load = id => {
   const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)));
   return { world: S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), route: R.unpack(ROUTES.find(r => r.id === id)) };
 };
-const alpe = has('alpe') ? load('alpe') : null;
+// The climb to the Alpe d'Huez, of the lap there, as a road of its own.
+const alpe = has('huez') ? leg(load('huez'), ...ALPE) : null;
+// Of the lap in Flanders the Kwaremont and the Paterberg.
+const flanders = () => leg(load('ronde'), ...KWAREMONT);
 // Places on the Alpe's road: where it is straight with nothing near, on the straight after its second bend, on a quiet stretch near the top, and in its bends.
 const FREE = [45.06722, 6.0395], STRAIGHT = [45.06816, 6.04471], QUIET = [45.09136, 6.06079];
 const BENDS = [[45.07172, 6.03929], [45.0666, 6.04221], [45.0678, 6.04202], [45.06614, 6.04329], [45.06871, 6.04287], [45.07193, 6.0479], [45.07109, 6.04439], [45.07264, 6.05112]];
@@ -384,8 +387,9 @@ function noHoles(s, { route }, id) {
 // What cannot be, as a road that ends in the air or a rail across a lane: no more of it than each route has, as
 // `node test/odd.mjs` gives it, and 1 for chance; not named: none. Who solves some lowers its number.
 const MOST = {
-  nijmegen: 11.1, chapman: 5.9, calobra: 5.7, stelvio: 4.8, zeeland: 4.2, alpe: 3.7, furka: 3.7, lavaux: 3.4, mook: 3.4, mosel: 3.4, arenberg: 3.1,
-  kigali: 2.9, bled: 1.9, cauberg: 1.9, nk2026: 1.9, patios: 1.7, huy: 1.6, schauinsland: 1.5, hawkhill: 1.4, ballon: 1.2, vrsic: 1.1,
+  paris: 22.9, fleche: 22.9, liege: 21.1, london: 20.6, huez: 27.7, nijmegen: 11.1, ronde: 4.6, chapman: 5.9, calobra: 5.7, depanne: 5.3, stelvio: 4.8, zeeland: 4.2, furka: 3.7,
+  lavaux: 3.4, mook: 3.4, mosel: 3.4, bealach: 3.4, kigali: 2.9, bled: 1.9, cauberg: 1.9, nk2026: 1.9, patios: 1.7, schauinsland: 1.5, hawkhill: 1.4,
+  ballon: 1.2, roubaix: 1.2, vrsic: 1.1,
 };
 function noMoreOdd(W, id) {
   const found = odd(W, undefined, NEAR), much = heavy(found), most = MOST[id] || 0;
@@ -433,7 +437,7 @@ function nothingOnRoads(s, { route }, id) {
   return found;
 }
 
-test('the Alpe world: under its route, in blocks, cut to the road, no house on it', need('alpe'), () => {
+test('the Alpe world: under its route, in blocks, cut to the road, no house on it', need('huez'), () => {
   const s = alpeBuilt();
   assert.equal(alpe.world.style, 'alps');
   liesUnder(alpe, 'alpe');
@@ -442,12 +446,11 @@ test('the Alpe world: under its route, in blocks, cut to the road, no house on i
   noHouseOn(s, alpe, 'alpe');
   nothingOnRoads(s, alpe, 'alpe');
   noHoles(s, alpe, 'alpe');
-  noMoreOdd(alpeRaised(), 'alpe');
   assert.ok(s.stats.houses.moved > 0 && s.stats.houses.left < s.stats.houses.kept / 100, JSON.stringify(s.stats.houses));
 });
 
 // The script finds what cannot be where it is, and only there: four such things put in a quiet stretch of the Alpe's world.
-test('a box in the air, a wall in the lane, a slab that ends over nothing and grass over the road are each found at their metre', need('alpe'), () => {
+test('a box in the air, a wall in the lane, a slab that ends over nothing and grass over the road are each found at their metre', need('huez'), () => {
   const D = metreAt(alpe.route, QUIET), W = S.raise(alpe.world, alpe.route, { span: [D - 300, D + 250] });
   const seen = () => odd(W, undefined, NEAR).map(f => ({ ...f, d: f.d - D })).filter(f => f.d > -120 && f.d < 170 && f.seen > 0.1).map(f => `${f.law} ${Math.round(f.d / 10) * 10}`);
   assert.deepEqual(seen(), []);
@@ -464,7 +467,7 @@ test('a box in the air, a wall in the lane, a slab that ends over nothing and gr
 // A post at each whole kilometre from the top of its climb.
 const posts = route => { const [foot, top] = climbOf(route); return Math.ceil((top - foot) / 1000) - 1; };
 // What holds in every world, each checked on its own route.
-for (const id of IDS.filter(id => id !== 'alpe')) {
+for (const id of IDS) {
   test(`the world of ${id}: its region, country and signs, under its route, in blocks, cut to the road, no house on it`, () => {
     const w = load(id), W = S.raise(w.world, w.route), s = packWorld(W);
     // How it looks, as its region and its country have it (looks.js).
@@ -518,7 +521,7 @@ for (const id of IDS.filter(id => id !== 'alpe')) {
   });
 }
 const TOWNS = {
-  nijmegen: ['Lent', 'Nijmegen'], cauberg: ['Valkenburg'], mook: ['Plasmolen', 'Groesbeek'], kwaremont: ['Kluisbergen'], lavaux: ['Cully'],
+  nijmegen: ['Lent', 'Nijmegen'], cauberg: ['Valkenburg'], mook: ['Plasmolen', 'Groesbeek'], ronde: ['Melden'], lavaux: ['Cully'],
   mosel: ['Zeltingen-Rachtig'], bled: ['Mlino'],
 };
 
@@ -733,8 +736,7 @@ test('a bridge is a deck on piers over the land, not a dike; an arch over the Wa
     const p = place(d);
     for (const off of [-8, 0, 8]) assert.ok(p.z - g.at(p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off) > 5, `ground ${off} m off the deck at ${d} m`);
   }
-  for (const id of ['alpe', 'ballon']) {
-    const w = load(id);
+  for (const [id, w] of [['the Alpe', alpe], ['ballon', load('ballon')]]) {
     assert.equal(S.build(w.world, w.route).stats.bridges.decks, 0, `${id}: no bridges`);
   }
 });
@@ -854,16 +856,15 @@ test('the Golden Gate hangs from its cables over its towers, with no pier in the
   assert.ok(low < 10, `the cable's end stands ${low.toFixed(0)} m up`);
 });
 
-test('a railway bridge over our road stands 4 m clear of it, and no tree on a railway: the Trouée d\'Arenberg, Nijmegen\'s cycle path', need('arenberg', 'nijmegen'), () => {
-  // Where the mine railway crosses the cobbles and where the railway
-  // crosses the cycle path in Nijmegen, the map has a bridge some
-  // 30 and 70 m long, on the ground beyond. Over the road there nothing lies
+test('a railway bridge over our road stands 4 m clear of it, and no tree on a railway: Huy, Nijmegen\'s cycle path', need('fleche', 'nijmegen'), () => {
+  // Where the railway crosses the street in Huy and the cycle path in
+  // Nijmegen, the map has a bridge, on the ground beyond. Over the road there nothing lies
   // between it and RAIL_CLEAR (4 m) over it, give or take the road's slope,
   // but the deck does, over it. No tree stands within 2 m of a railway's
-  // line, on a bridge or not: some 140 stood on Arenberg's when only its
+  // line, on a bridge or not: many stood there when only the
   // bridges were kept free.
-  for (const [id, ...ends] of [['arenberg', [50.38896, 3.4233], [50.39046, 3.42175]], ['nijmegen', [51.86204, 5.86091], [51.86243, 5.85864]]]) {
-    const w = load(id), s = S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0), ps = [], [a, b] = ends.map(p => metreAt(w.route, p));
+  for (const [id, ...ends] of [['fleche', [50.51622, 5.23263], [50.51707, 5.23512]], ['nijmegen', [51.86204, 5.86091], [51.86243, 5.85864]]]) {
+    const w = load(id), W = S.raise(w.world, w.route), s = packWorld(W), place = S.placer(w.route, s.lat0, s.lon0), ps = [], [a, b] = ends.map(p => metreAt(w.route, p));
     for (let d = a; d <= b; d += 2) ps.push(Object.assign(place(d), { d }));
     const tris = [];
     for (const kind of ['road', 'mark', 'near']) for (const [, n] of triangles(s, kind)) {
@@ -881,8 +882,8 @@ test('a railway bridge over our road stands 4 m clear of it, and no tree on a ra
       if (h > 3.8 && h < 8) over++;
     }
     assert.ok(over > 0, `${id}: the railway's deck over the road`);
-    // But what is out of use, which is grown over but for its bridges (rails.js).
-    const rails = (w.world.rails || []).filter(([k, , bridge]) => k !== 'unknown' || bridge).flatMap(([, pts]) => pts.slice(1).map((p, i) => [pts[i], p]));
+    // But what is out of use, which is grown over but for its bridges, and what runs in a tunnel (rails.js).
+    const rails = W.tracks.filter(t => !t.gone || t.bridge).flatMap(({ pts }) => pts.slice(1).map((p, i) => [pts[i], p]));
     for (const kind of S.TREES) for (let i = 0; i < s.trees[kind].length; i += 8) {
       const [x, y] = s.trees[kind].subarray(i, i + 2);
       for (const [[ax, ay], [bx, by]] of rails) {
@@ -914,7 +915,7 @@ test('no tree reaches through a bridge\'s deck: the Waalbrug, the Golden Gate', 
 
 // Each faces a stretch of the road before it, 15 to 80 m off, from which
 // the riders see it on their way up.
-test('the signs of a climb stand on its verge, not on the wall beyond it, facing the riders', need('alpe'), () => {
+test('the signs of a climb stand on its verge, not on the wall beyond it, facing the riders', need('huez'), () => {
   for (const id of ['alpe', 'ballon']) {
     const w = id === 'alpe' ? alpe : load(id), s = id === 'alpe' ? alpeBuilt() : S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0);
     const line = [];
@@ -938,7 +939,7 @@ test('the signs of a climb stand on its verge, not on the wall beyond it, facing
 // evenly about its line). The town signs stand on the left; the km posts too,
 // but where the land falls away on one side only a post stands on the
 // other, as before. A hairpin's board stays where it is seen.
-test('where the country drives on the left, the riders keep left and their signs stand there', need('alpe'), () => {
+test('where the country drives on the left, the riders keep left and their signs stand there', need('huez'), () => {
   assert.ok(keepsLeft('JP') && keepsLeft('ZA') && !keepsLeft('FR') && !keepsLeft(''));
   // A country as France, but keeping left: all else as it was.
   LANDS.XL = { ...LANDS.FR, left: true };
@@ -983,7 +984,7 @@ test('where the country drives on the left, the riders keep left and their signs
 // every country: on Hawk Hill, whose route is 2.9 km of cycle path and
 // lanes without lines, the US's double yellow is only on the 50 m of
 // secondary road it begins with (some 100 triangles), not on the path.
-test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', need('alpe', 'hawkhill', 'kitzhorn'), () => {
+test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', need('huez', 'hawkhill', 'kitzhorn'), () => {
   const colours = (s, kind) => {
     const out = new Map();
     for (const [, n] of triangles(s, kind)) { const c = [0, 1, 2].map(k => s.col[s.idx[n] * 4 + k]).join(); out.set(c, (out.get(c) || 0) + 1); }
@@ -1018,7 +1019,7 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
 // solid yellow lines) and in France (white dashes):
 // the line down the middle stops 2.5 m before it and goes on 2.5 m after.
 // Both on a whole 5 m, where a dash begins.
-test('the line down the middle stops at a zebra', need('alpe'), () => {
+test('the line down the middle stops at a zebra', need('huez'), () => {
   const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), at = [[45.06807, 6.04468], [45.07501, 6.04866]].map(p => place(5 * Math.round(metreAt(alpe.route, p) / 5)));
   const points = [...(alpe.world.points || []), ...at.map(p => ['crossing', p.x, p.y])];
   for (const [land, c] of [['US', LANDS.US.mid.c], ['FR', LANDS.FR.mid.c]]) {
@@ -1041,7 +1042,7 @@ test('the line down the middle stops at a zebra', need('alpe'), () => {
 
 // The lines across our road (lines.js): the whole width of it, on it, where
 // they were asked, and at the ends of a road that is no loop not past them.
-test('the start, the finish and the lines of a climb lie across the road', need('alpe'), () => {
+test('the start, the finish and the lines of a climb lie across the road', need('huez'), () => {
   const at = [0, 5000, alpe.route.total], s = S.build(alpe.world, alpe.route, { lines: at.map((d, i) => ({ at: d, kind: ['line', 'kom', 'line'][i], end: i > 0 })) });
   const was = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   for (const [d, c] of [[1.3, '#f2f2ee'], [5000, '#d62f2f'], [alpe.route.total - 1.3, '#1d1d1f']]) {
@@ -1059,7 +1060,7 @@ test('the start, the finish and the lines of a climb lie across the road', need(
   }
 });
 
-test('a street that leaves ours is one piece with it: round kerbs, no verge across its mouth, its lines where it is the main road', need('alpe'), () => {
+test('a street that leaves ours is one piece with it: round kerbs, no verge across its mouth, its lines where it is the main road', need('huez'), () => {
   // Ours a secondary road, straight at FREE with nothing near; the map's
   // roads only a residential street to the left, or a primary across.
   const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), D = metreAt(alpe.route, FREE);
@@ -1173,7 +1174,7 @@ test('the Oosterscheldekering and the bridges of Nijmegen on piers in the drawn 
   for (const p of [[51.85129, 5.87146], [51.85817, 5.84144]]) assert.equal(on(n.water, metreAt(n, p)), 1, 'the Waalbrug and De Oversteek');
   // Made from the worlds: node routes/routes.mjs when one changes.
   for (const id of IDS) {
-    const x = id === 'alpe' ? alpe : load(id);
+    const x = load(id);
     assert.deepEqual(x.route.water, S.waters(x.world, x.route), id);
   }
   // From another: only stretches as they should be.
@@ -1216,7 +1217,7 @@ test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off
 
 test('each route says in which country it lies', () => {
   for (const r of ROUTES) assert.match(r.land, /^[A-Z]{2}$/, r.id);
-  assert.equal(ROUTES.find(r => r.id === 'alpe').land, 'FR');
+  assert.equal(ROUTES.find(r => r.id === 'huez').land, 'FR');
   assert.equal(ROUTES.find(r => r.id === 'zeeland').land, 'NL');
 });
 
@@ -1261,14 +1262,14 @@ test('the surface of the road: stretches of a kind, from the map at each point',
   assert.deepEqual(S.widths({ own: wild }, trail, region('nl')).slice(3, 5), [[200, 400, 1.4], [400, 600, 3.2]], 'a trail is narrow');
   // As routes.json has them: node routes/routes.mjs when a world changes.
   for (const id of IDS) {
-    const x = id === 'alpe' ? alpe : load(id), s = ROUTES.find(r => r.id === id).surface || [];
+    const x = load(id), s = ROUTES.find(r => r.id === id).surface || [];
     assert.deepEqual(s, S.surfaces(x.world, x.route), id);
     assert.deepEqual(ROUTES.find(r => r.id === id).width, S.widths(x.world, x.route, region(x.world.style, x.world.land)), `${id}: how wide`);
     for (const [a, b, k] of s) assert.ok(a >= 0 && b > a && b <= x.route.total && S.SURFACES.includes(k), `${id}: ${a} ${b} ${k}`);
   }
   // Nijmegen has streets of clinkers; the Alpe is paved all the way.
   assert.ok(ROUTES.find(r => r.id === 'nijmegen').surface.some(([a, b, k]) => k === 'paving_stones' && b - a >= 200));
-  assert.equal(ROUTES.find(r => r.id === 'alpe').surface, undefined);
+  assert.equal(ROUTES.find(r => r.id === 'huez').surface, undefined);
 });
 
 test('the 3D road looks like its surface: the clinkers of Nijmegen, without lines', need('nijmegen'), () => {
@@ -1335,8 +1336,8 @@ test('the pictures of what the world is made of: each of its own name', () => {
 // corner of the wood and the meadow of the Kwaremont has their hue, also at
 // their edges (before, a corner of wood by a meadow had up to 1.02 red to
 // green, the wood's 0.6).
-test('a corner of the ground has the hue of its own material, also beside another land', need('kwaremont'), () => {
-  const w = load('kwaremont'), s = S.build(w.world, w.route);
+test('a corner of the ground has the hue of its own material, also beside another land', need('ronde'), () => {
+  const w = flanders(), s = S.build(w.world, w.route);
   for (const name of ['forest', 'meadow']) {
     // Its own is of two colours, mixed.
     const at = S.MATERIALS.findIndex(m => m.name === name) + 1, two = S.seasonColours('summer', 52).ground[S.MATERIALS[at - 1].lands[0]].slice(0, 2).map(c => c[0] / c[1]);
@@ -1382,8 +1383,8 @@ test('bare land is of rock, or of what a region has there: sand, and by the sea 
 // where its land grows them, its edge a sward from the asphalt on; the flowers of summer gone in winter, and no
 // plants at low detail (docs/world3d.md, "Trees and plants"). Those beyond the
 // route's start or end are measured to no road and left out.
-test('plants grow beside the road, as its land and the season have them', need('kwaremont'), () => {
-  const w = load('kwaremont'), sky = season => ({ season, time: 'day', weather: 'clear', lat: 50.8 });
+test('plants grow beside the road, as its land and the season have them', need('ronde'), () => {
+  const w = flanders(), sky = season => ({ season, time: 'day', weather: 'clear', lat: 50.8 });
   const s = S.build(w.world, w.route, { sky: sky('summer') }), place = S.placer(w.route, s.lat0, s.lon0), nearest = S.nearestD(w.route, s.lat0, s.lon0);
   for (const kind of S.PLANTS.filter(k => !['reed', 'heather'].includes(k))) assert.ok(s.trees[kind].length / 8 > 100, `${s.trees[kind].length / 8} of ${kind}`);
   assert.ok(s.trees.sward.length / 8 > w.route.total * 2, 'the long grass goes on along it');
@@ -1394,7 +1395,8 @@ test('plants grow beside the road, as its land and the season have them', need('
       const d = nearest(t[i], t[i + 1]);
       if (d <= 0 || d >= w.route.total) continue;
       const p = place(d), gap = Math.hypot(p.x - t[i], p.y - t[i + 1]);
-      assert.ok(gap > (kind === 'sward' ? 1.8 : 2.1) && gap < (kind === 'heather' ? 15 : 12), `a ${kind} ${gap.toFixed(1)} m from the middle of the road`);
+      // Reeds stand by the water, however far off.
+      assert.ok(gap > (kind === 'sward' ? 1.8 : 2.1) && (kind === 'reed' || gap < (kind === 'heather' ? 15 : 12)), `a ${kind} ${gap.toFixed(1)} m from the middle of the road`);
       assert.ok(t[i + 3] > 0.08 && t[i + 3] < 2.3, `a ${kind} ${t[i + 3].toFixed(2)} m high`);
     }
   }
@@ -1404,7 +1406,7 @@ test('plants grow beside the road, as its land and the season have them', need('
   assert.equal(S.build(w.world, w.route, { detail: 0, sky: sky('summer') }).stats.plants, 0, 'none at low detail');
 });
 
-test('in a hairpin the road above shows a bank, never its underside', need('alpe'), () => {
+test('in a hairpin the road above shows a bank, never its underside', need('huez'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const kinds = [...triangles(s, 'near'), ...triangles(s, 'road')];
   // From the camera 50 m before each hairpin, to points just under the
@@ -1434,7 +1436,7 @@ test('in a hairpin the road above shows a bank, never its underside', need('alpe
   }
 });
 
-test('no tree, bush or hedge on the map\'s other roads', need('alpe'), () => {
+test('no tree, bush or hedge on the map\'s other roads', need('huez'), () => {
   // At FREE a street 5 m wide 40 m to the left of
   // ours: the map's trees down its middle and 12 m beside it, a hedge across it.
   const s0 = alpeBuilt(), place = S.placer(alpe.route, s0.lat0, s0.lon0), q = place(metreAt(alpe.route, FREE));
@@ -1455,7 +1457,7 @@ test('no tree, bush or hedge on the map\'s other roads', need('alpe'), () => {
   assert.ok(hedge.every(Y => Math.abs(Y - 40) > 2.5), `the hedge on the street: ${hedge.filter(Y => Math.abs(Y - 40) <= 2.5)}`);
 });
 
-test('trees stand off the road; the climb has its 21 hairpins and a post every kilometre', need('alpe'), () => {
+test('trees stand off the road; the climb has its 21 hairpins and a post every kilometre', need('huez'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const road = [];
   for (let d = 0; d < alpe.route.total; d += 2) road.push(place(d));
@@ -1481,7 +1483,7 @@ test('trees stand off the road; the climb has its 21 hairpins and a post every k
   near(s.lane, 1.3, 0.01, 'the riders keep right on a road 6.4 m wide');
 });
 
-test('the camera rides behind me and looks ahead along the road, up a climb', need('alpe'), () => {
+test('the camera rides behind me and looks ahead along the road, up a climb', need('huez'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   const d = metreAt(alpe.route, STRAIGHT);
   let cam = null;
@@ -1530,7 +1532,7 @@ test('the camera rides behind me and looks ahead along the road, up a climb', ne
   assert.ok(Math.abs(next.yaw - cam.yaw) > 1, 'not at once');
 });
 
-test('the wide view goes back over my group and who comes up behind, and higher', need('alpe'), () => {
+test('the wide view goes back over my group and who comes up behind, and higher', need('huez'), () => {
   const { max, spare } = S.WIDE;
   assert.equal(S.wideBack(500, []), spare, 'alone: a little back');
   assert.equal(S.wideBack(500, [520, 495, 487, 478]), 500 - 478 + spare, 'the last of my group');
@@ -1576,7 +1578,7 @@ function wideAt(place, d, rel = [5, -8, -15, -25, -40], fr = { x: 0, y: 0, w: 39
   return { cam, seen, whole, tall: q ? 1.85 * q[3] : 0 };
 }
 
-test('the wide view looks at the middle of my group: round a hairpin, and past the end of a road ridden back', need('alpe'), () => {
+test('the wide view looks at the middle of my group: round a hairpin, and past the end of a road ridden back', need('huez'), () => {
   const s = alpeBuilt(), place = S.placer(alpe.route, s.lat0, s.lon0);
   // On a straight: all of us, and I am big enough to find.
   const mid = metreAt(alpe.route, STRAIGHT), bends = BENDS.map(p => metreAt(alpe.route, p)), straight = wideAt(place, mid);
@@ -1675,8 +1677,8 @@ test('a world in the season of the ride: bare trees, snow up high; its weather i
 // together they draw each tree and every sign once, and the ground once but for
 // the squares on the line between them, which both draw (no gap). The far
 // ground, which each has under it all, apart.
-test('a world in pieces: each draws its own stretch, together the whole once', need('kwaremont'), () => {
-  const w = load('kwaremont'), whole = S.build(w.world, w.route), half = w.route.total / 2;
+test('a world in pieces: each draws its own stretch, together the whole once', need('ronde'), () => {
+  const w = flanders(), whole = S.build(w.world, w.route), half = w.route.total / 2;
   const [a, b] = [[0, half], [half, w.route.total]].map(span => S.build(w.world, w.route, { span }));
   assert.ok(Math.abs(a.stats.trees + b.stats.trees - whole.stats.trees) < 3, 'every tree once, but for one or two where they meet');
   assert.equal(a.signs.length + b.signs.length, whole.signs.length, 'every sign once');

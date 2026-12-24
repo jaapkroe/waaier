@@ -75,7 +75,8 @@ const DRIVEN = Object.fromEntries(Object.entries(VEHICLES).map(([k, v]) => [k, v
 // How many come to watch on the climbs of our routes, 0..1: those everyone
 // knows are full near the top; any other route's have a few.
 export const FAME = {
-  alpe: 1, ventoux: 0.9, kwaremont: 1, huy: 1, angliru: 0.95, cauberg: 0.9, stelvio: 0.75, arenberg: 0.9, kigali: 0.9, glockner: 0.6, furka: 0.5,
+  huez: 1, bedoin: 0.9, ronde: 1, fleche: 1, roubaix: 0.9, liege: 0.7, paris: 0.7, nocturne: 0.5,
+  angliru: 0.95, cauberg: 0.9, stelvio: 0.75, kigali: 0.9, glockner: 0.6, furka: 0.5,
   nk2026: 0.5, kitzhorn: 0.5, willunga: 0.6, japancup: 0.5, montroyal: 0.45, strade: 0.5, ballon: 0.4, vrsic: 0.4, schauinsland: 0.4, calobra: 0.3, patios: 0.4,
 };
 const FEW = 0.1; // the fame of any other route
@@ -95,8 +96,8 @@ const NAMES = {
   ES: ['PABLO', 'LUCÍA', 'IKER', 'CARMEN', 'PACO', 'NEREA'], CH: ['URS', 'NINA', 'BEAT', 'LENA'], AT: ['SEPP', 'LENA', 'HANNES', 'RESI'],
   DE: ['MAX', 'LENA', 'OTTO', 'MIA'], RW: ['KEZA', 'MANZI', 'GANZA'], JP: ['ユイ', 'ハル', 'ケン'], CA: ['MAËL', 'ZOE', 'LIAM'], SI: ['MIHA', 'ANJA', 'JAKA'],
 };
-// Of a route its own word, which stands on its road in truth; where it climbs more than `steep` that word alone, one after another.
-const OWN = { huy: { word: 'Huy', steep: 0.09 }, kitzhorn: { word: 'KITZBÜHEL' } };
+// Of a route its own word, which stands on the road of its last climb in truth; where that climbs more than `steep` that word alone, one after another.
+const OWN = { fleche: { word: 'Huy', steep: 0.09 }, kitzhorn: { word: 'KITZBÜHEL' } };
 const ANYWHERE = { cheers: ['GO GO GO', 'COME ON', 'GO!', 'DIG IN'], names: ['ALEX', 'SAM', 'KIM', 'ROBIN', 'CHARLIE'] };
 // The flags waved there (view/actors3d.js draws them): three colours, side
 // by side (across) or over one another.
@@ -621,13 +622,13 @@ export function finish(land, lines) {
 // road and across it; worn 0..1. own: the number of the rider of the group
 // whose name goes there instead, where there are so many (view/actors3d.js).
 export function painted(route, land, lines, crowd) {
-  const fame = FAME[land.id] ?? FEW, known = OWN[land.id], out = [];
+  const fame = FAME[land.id] ?? FEW, climbs = segments(route).filter(c => c.kind === 'kom'), out = [];
   if (fame < PAINTED) return out;
-  const cheers = [...(CHEERS[land.code] || ANYWHERE.cheers), ...(known ? Array(4).fill(known.word) : [])], names = NAMES[land.code] || ANYWHERE.names;
+  const names = NAMES[land.code] || ANYWHERE.names;
   const taken = lines.map(l => l.at);
   let own = 0;
-  for (const c of segments(route)) {
-    if (c.kind !== 'kom') continue;
+  for (const c of climbs) {
+    const known = c === climbs.at(-1) ? OWN[land.id] : null, cheers = [...(CHEERS[land.code] || ANYWHERE.cheers), ...(known ? Array(4).fill(known.word) : [])];
     const from = Math.max(c.from + Math.min(known ? 120 : 500, (c.to - c.from) * 0.3), c.to - 5000);
     for (let d = from, i = 0; d < c.to - 12; i++) {
       const r = dice(land.seed, 14, Math.round(c.from), i), k = crowd(d), n = Math.round(d / land.step), p = land.road[n], u = r(), worn = 0.05 + 0.6 * r(), a = r(), b = r();

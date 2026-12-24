@@ -1,0 +1,23 @@
+{
+  "name": "De Panne en De Moeren",
+  "land": "BE",
+  "kind": "flat",
+  "hint": [
+    "Vlak en open: waar de wind waaiers trekt",
+    "Flat and open: where crosswinds split a race"
+  ],
+  "note": "From the Zeelaan of De Panne by Veurne, Bulskamp, Beauvoorde and Houtem to De Moeren, land below the sea without shelter, and by Adinkerke back: a lap.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 300,
+  "way": {
+    "bbox": [2.578, 50.997, 2.674, 51.105],
+    "zoom": 15,
+    "costs": {"cycleway": 1.2, "residential": 1.4, "living_street": 1.5, "unclassified": 1, "tertiary": 1, "service": 2.5, "secondary": 1, "primary": 1.1},
+    "via": [
+      [51.0989, 2.59192], [51.08464, 2.62505], [51.07231, 2.66265], [51.03952, 2.653], [51.01442, 2.65331], [51.0103, 2.60807],
+      [51.0434, 2.60043], [51.0755, 2.60335], [51.0989, 2.59192]
+    ]
+  },
+  "world": { "margin": 900, "zoom": 15, "far": false, "style": "flemish", "fog": 4500 }
+}

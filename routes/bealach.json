@@ -1,0 +1,24 @@
+{
+  "name": "Bealach na Bà",
+  "land": "GB",
+  "kind": "climb",
+  "hint": [
+    "Schotland: van zee over de pas naar Applecross",
+    "Scotland: from the sea over the pass to Applecross"
+  ],
+  "note": "From Achintraid along Loch Kishorn to Tornapress, over the Bealach na Bà and down to Applecross on the Inner Sound.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 300,
+  "way": {
+    "bbox": [-5.823, 57.383, -5.585, 57.445],
+    "zoom": 14,
+    "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 1.0, "residential": 1.5},
+    "median": 200,
+    "via": [
+      [57.38867, -5.59588], [57.41936, -5.60894], [57.40265, -5.64815], [57.41461, -5.70431], [57.41884, -5.70828], [57.43024, -5.73405],
+      [57.43797, -5.78435], [57.43304, -5.81545]
+    ]
+  },
+  "world": { "margin": 2500, "zoom": 13, "far": true, "style": "highland", "fog": 14000 }
+}

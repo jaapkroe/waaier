@@ -1,0 +1,26 @@
+{
+  "name": "Paris–Roubaix",
+  "land": "FR",
+  "kind": "cobbles",
+  "hint": [
+    "De finale, met de Carrefour de l’Arbre",
+    "The finale, with the Carrefour de l’Arbre"
+  ],
+  "note": "The finale of Paris–Roubaix: from Templeuve by the last eight stretches of cobbles, the Moulin de Vertain, Cysoing, Bourghelles, Camphin-en-Pévèle, the Carrefour de l’Arbre, Gruson and Willems, to Roubaix and the velodrome.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 200,
+  "way": {
+    "bbox": [3.165, 50.527, 3.28, 50.685],
+    "zoom": 15,
+    "costs": {"cycleway": 1.0, "residential": 1.15, "living_street": 1.2, "unclassified": 1.2, "tertiary": 1.2, "service": 1.7, "secondary": 1.4, "primary": 1.8, "track": 1.5},
+    "via": [
+      [50.53286, 3.17368], [50.53671, 3.17718], [50.54178, 3.18807], [50.5572, 3.19324], [50.56759, 3.2155], [50.56979, 3.22309],
+      [50.5723, 3.24173], [50.57108, 3.25147], [50.57486, 3.2696], [50.57722, 3.27082], [50.58592, 3.27204], [50.58345, 3.25801],
+      [50.59298, 3.23242], [50.58989, 3.22988], [50.60226, 3.2123], [50.61123, 3.2012], [50.63075, 3.23716], [50.63682, 3.20576],
+      [50.64364, 3.19472], [50.65716, 3.18264], [50.66977, 3.18702], [50.67325, 3.19247], [50.67642, 3.19755], [50.67765, 3.19931],
+      [50.67829, 3.20031], [50.67872, 3.20099], [50.67897, 3.20139], [50.6782, 3.2038]
+    ]
+  },
+  "world": { "margin": 900, "zoom": 15, "far": false, "style": "flemish", "fog": 3500 }
+}

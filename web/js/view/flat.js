@@ -60,7 +60,7 @@ export const REGIONS = {
   paris: { walls: ['#e6dcc4', '#ddd2b8', '#ece4d2', '#d6c9ab'], roofs: ['#7f8a94', '#8d97a0', '#6d7780'] },
   london: { walls: ['#c3a67c', '#a9614b', '#e2ddd0', '#d6cfbf', '#b08d64'], roofs: SLATE },
   highland: { walls: ['#f2eee4', '#ece8dd', '#b0a798'], roofs: SLATE,
-    ground: { grass: '#a7ab6d', meadow: '#a9bd76', heath: '#a3926f', scrub: '#a3926f', wet: '#9d9a6a', rock: '#a9a49c' } },
+    ground: { grass: '#a6b36f', meadow: '#a9c077', heath: '#a2a36c', scrub: '#a2a36c', wet: '#9da46b', rock: '#a9a49c' } },
 };
 // A country's line: white, however worn, or its colour.
 const line = c => { const v = rgb(c); return Math.max(...v) - Math.min(...v) < 40 ? '#ffffff' : mix(c, '#ffb52e', 0.25); };

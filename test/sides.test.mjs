@@ -1090,9 +1090,9 @@ test('a stretch of a route has its own lines, rail, red lanes and banks, where i
   const falls = x => (x > 5 ? 100 - 2 * (x - 5) : 100), tall = (s, x, from) => Array.from({ length: 200 }, (_, i) => top(s, x, from + i * 0.1)[0] > 100.4).filter(Boolean).length;
   const stones = tall(having([[300, LONG, STRETCHES.furka[0].has]], { z: falls, country: 'CH' }), 3.9, 400);
   assert.ok(stones > 5 && stones < 40, `${stones} of 200 places have a stone`);
-  // The path beside the setts of Arenberg, which its map has unpaved, is of asphalt.
+  // A path beside our road that its map has unpaved is of asphalt, where a stretch says so.
   const path = list => top(having(list, { z: () => 100, style: 'nl', country: 'FR', roads: [['path', 'unpaved', [[7, 0], [7, 200], [7, 600]], 0]] }), 7, 311)[1];
-  assert.deepEqual([path([]), path([[80, LONG, STRETCHES.arenberg[0].has]])], ['dirt', 'asphalt']);
+  assert.deepEqual([path([]), path([[80, LONG, { path: '#7d7873' }]])], ['dirt', 'asphalt']);
 });
 
 // A path in the woods whose surface the map does not know: earth, 1.4 m wide, with no line, rail or kerb by it; a cycle path stays paved.

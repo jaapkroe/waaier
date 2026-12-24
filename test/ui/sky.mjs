@@ -37,7 +37,7 @@ try {
   const land = n => routes.getByRole('button', { name: new RegExp(`^${n} `) });
   assert.equal(await land('Nederland').getAttribute('aria-expanded'), 'true', 'the country of the chosen one open');
   assert.equal(await land('Frankrijk').getAttribute('aria-expanded'), 'false');
-  assert.match(await land('Frankrijk').textContent(), /4 routes: Ballon d’Alsace, Trouée d’Arenberg, Alpe d’Huez, Mont Ventoux$/, 'the shortest first');
+  assert.match(await land('Frankrijk').textContent(), /5 routes: Ballon d’Alsace, Paris, Mont Ventoux, Paris–Roubaix, Alpe d’Huez$/, 'the shortest first');
   assert.equal(await routes.locator('.land-head').count(), 9, 'the routes of nine countries');
   await land('Frankrijk').click();
   await routes.getByRole('button', { name: /^Mont Ventoux/ }).waitFor();
@@ -102,24 +102,24 @@ try {
   // A road that does not come is said so, with no start; chosen again after
   // another route, it is asked again.
   let down = true;
-  await page.route('**/roads/huy.json', r => (down ? r.abort() : r.continue()));
+  await page.route('**/roads/fleche.json', r => (down ? r.abort() : r.continue()));
   await solo.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
   await land('België').click();
-  await routes.getByRole('button', { name: /^Mur de Huy/ }).click();
+  await routes.getByRole('button', { name: /^Flèche Wallonne/ }).click();
   await solo.locator('p.wait', { hasText: 'Laden lukt nu niet' }).waitFor();
   assert.equal(await solo.getByRole('button', { name: /Trainer verbinden/ }).count(), 0, 'no start');
   down = false;
-  await solo.getByRole('button', { name: /^Mur de Huy/ }).click();
+  await solo.getByRole('button', { name: /^Flèche Wallonne/ }).click();
   await land('Nederland').click();
   await routes.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
   await solo.getByRole('button', { name: /^Zevenheuvelenweg.*km/ }).waitFor();
   await solo.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
   await land('België').click();
-  await routes.getByRole('button', { name: /^Mur de Huy/ }).click();
-  await solo.getByRole('button', { name: /^Mur de Huy.*km/ }).waitFor();
+  await routes.getByRole('button', { name: /^Flèche Wallonne/ }).click();
+  await solo.getByRole('button', { name: /^Flèche Wallonne.*km/ }).waitFor();
   assert.equal(await solo.locator('p.wait').count(), 0);
-  await page.unroute('**/roads/huy.json');
-  await solo.getByRole('button', { name: /^Mur de Huy/ }).click();
+  await page.unroute('**/roads/fleche.json');
+  await solo.getByRole('button', { name: /^Flèche Wallonne/ }).click();
   await land('Nederland').click();
   await routes.getByRole('button', { name: /^Zevenheuvelenweg/ }).click();
   await solo.getByRole('button', { name: /^Zevenheuvelenweg.*km/ }).waitFor();
@@ -318,12 +318,12 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
 
   // A host's kept plan, while its road comes: shown as kept, and a change
   // then goes to the group with the road, and is kept.
-  const k = await rider(b, 'Vast', { ftp: 250 }, { set: { view: '2d', plan: { mode: 'ride', route: 'alpe', even: false, together: false,
+  const k = await rider(b, 'Vast', { ftp: 250 }, { set: { view: '2d', plan: { mode: 'ride', route: 'bedoin', even: false, together: false,
     sky: { time: 'evening', weather: 'rain' } } } });
   all.push(k);
   let come;
   const slow = new Promise(r => { come = r; });
-  await k.page.route('**/roads/alpe.json', async r => { await slow; await r.continue(); });
+  await k.page.route('**/roads/bedoin.json', async r => { await slow; await r.continue(); });
   await k.page.getByRole('button', { name: /^Samen rijden/ }).first().click();
   await k.page.getByText('Route laden…').waitFor();
   await k.page.getByRole('button', { name: /Hoe we samen rijden/ }).click();
@@ -332,10 +332,10 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
   await ways.getByRole('radio', { name: /^Bij elkaar blijven/ }).click();
   await k.page.keyboard.press('Escape');
   come();
-  await until('plan and road with the group', () => peek(k.page, '(app, net) => net.room.plan.route === "alpe" && net.route?.name === "Alpe d’Huez"'));
+  await until('plan and road with the group', () => peek(k.page, '(app, net) => net.room.plan.route === "bedoin" && net.route?.name === "Mont Ventoux"'));
   const sent = await peek(k.page, '(app, net) => net.room.plan');
   assert.deepEqual([sent.even, sent.together, sent.sky], [false, true, { time: 'evening', weather: 'rain' }]);
-  assert.deepEqual(await k.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.plan'))), { ...sent, route: 'alpe' });
+  assert.deepEqual(await k.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.plan'))), { ...sent, route: 'bedoin' });
   await k.ctx.close();
   console.log('ok  a host’s kept plan while its road comes: shown, changed, and sent with the road');
 

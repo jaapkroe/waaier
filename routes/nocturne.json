@@ -1,0 +1,23 @@
+{
+  "name": "London Nocturne",
+  "land": "GB",
+  "kind": "short",
+  "hint": [
+    "Criterium tussen de banken van de City",
+    "A criterium between the banks of the City"
+  ],
+  "note": "The criterium in the City of London: Queen Victoria Street to Bank, Cheapside, New Change by St Paul’s and Cannon Street. The street of the start and the length are the race’s, the corners as we read them.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 150,
+  "way": {
+    "bbox": [-0.105, 51.506, -0.082, 51.521],
+    "zoom": 14,
+    "costs": {"residential": 1.15, "living_street": 1.3, "unclassified": 1.1, "tertiary": 1.0, "secondary": 1.0, "primary": 1.0, "trunk": 1.3, "pedestrian": 1.6, "service": 2.5, "cycleway": 1.3},
+    "via": [
+      [51.51243, -0.09373], [51.51293, -0.09141], [51.51311, -0.09058], [51.51344, -0.08993], [51.51365, -0.09115], [51.51417, -0.09446],
+      [51.51453, -0.09645], [51.51289, -0.09646], [51.51243, -0.09373]
+    ]
+  },
+  "world": { "margin": 700, "zoom": 14, "far": false, "style": "london", "fog": 4000 }
+}

@@ -8,12 +8,12 @@ import { demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs'
 
 const stop = await serve();
 const b = await launch();
-const alpe = world('alpe'), ALPE = unpack(ROADS.find(r => r.id === 'alpe'));
+const alpe = world('huez'), ALPE = unpack(ROADS.find(r => r.id === 'huez'));
 const HAIRPIN = metreAt(ALPE, [45.0678, 6.04202]);
 const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
 try {
   const r = await rider(b, 'Jaap', { ftp: 250 }, { set: { wideSaid: false, gearsSaid: false, ...(!alpe && { world3d: false }),
-    solo: { plan: { mode: 'ride', route: 'alpe', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
+    solo: { plan: { mode: 'ride', route: 'huez', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
   const { page } = r;
   await demo(page);
   // While the 3D world builds, a bar says how far it is; built, it goes.
@@ -32,7 +32,7 @@ try {
   await until('the gears tip', () => page.evaluate(() => /^Schakelen op het scherm \(virtuele versnellingen\) staat uit\..*Instellingen, onder Rijden/.test(document.getElementById('note').textContent)), 12000);
   assert.equal(await page.evaluate(() => localStorage.getItem('waaier.gearsSaid')), 'true');
   console.log('ok  the first ride: how to get the wide view, then that shifting on the screen is off and where it goes on');
-  if (!alpe) skip('alpe', 'a bar while the 3D world builds');
+  if (!alpe) skip('huez', 'a bar while the 3D world builds');
   else {
     await until('the 3D world', () => page.evaluate(() => !!document.querySelector('canvas.world3d') && !!document.querySelector('canvas.world').riders), 30000);
     await until('the bar gone', () => page.evaluate(() => !document.querySelector('.loading')), 10000);
@@ -171,7 +171,7 @@ try {
   assert.deepEqual(r.errors, []);
   await r.ctx.close();
 
-  if (!alpe) skip('alpe', 'on its side, in 3D, round two hairpins');
+  if (!alpe) skip('huez', 'on its side, in 3D, round two hairpins');
   else {
     // On its side (844 × 390), in 3D, round two hairpins of the Alpe with a
     // group of six, in a wheel (41% out of the wind, the line over the road
@@ -179,7 +179,7 @@ try {
     // picture, the race then in one line, nor under the profile or that line.
     // Out of the wheel the line goes, and the camera stays where it is.
     const q = await rider(b, 'Jaap', { ftp: 250 }, { width: 844, height: 390,
-      set: { wide: true, hud: { places: false }, solo: { plan: { mode: 'ride', route: 'alpe', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
+      set: { wide: true, hud: { places: false }, solo: { plan: { mode: 'ride', route: 'huez', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
     await demo(q.page);
     await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
     await q.page.getByRole('button', { name: 'Start', exact: true }).click();

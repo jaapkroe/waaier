@@ -1,0 +1,28 @@
+{
+  "name": "Paris",
+  "land": "FR",
+  "kind": "city",
+  "hint": [
+    "Champs-Élysées en Montmartre: de slotrit van de Tour",
+    "Champs-Élysées and Montmartre: the Tour’s last stage"
+  ],
+  "note": "The Tour’s last stage as a lap: from the foot of the Champs-Élysées by the Concorde and the quay to the Louvre, back along the Rue de Rivoli, up the avenue round the Arc de Triomphe, by the northern boulevards to the Rue Lepic, the Place du Tertre and the Sacré-Coeur, down the Rue Caulaincourt and by the Madeleine back. The way between the Place des Ternes and the Rue Lepic and back by the Boulevard Malesherbes is our own.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 250,
+  "way": {
+    "bbox": [2.288, 48.853, 2.353, 48.896],
+    "zoom": 14,
+    "costs": {"residential": 1.15, "living_street": 1.3, "unclassified": 1.1, "tertiary": 1.0, "secondary": 1.0, "primary": 1.0, "trunk": 1.3, "pedestrian": 1.6, "service": 2.5, "cycleway": 1.8},
+    "tunnels": 60,
+    "median": 200,
+    "over": [[[48.88125, 2.32518], [48.8774, 2.3221]]],
+    "via": [
+      [48.86613, 2.31907], [48.86447, 2.32007], [48.86105, 2.34059], [48.87435, 2.2964], [48.8792, 2.30336], [48.88159, 2.31884],
+      [48.88468, 2.3295], [48.884, 2.33234], [48.88641, 2.3406], [48.88595, 2.34372], [48.88753, 2.34454], [48.88898, 2.34358],
+      [48.8897, 2.34049], [48.88961, 2.33849], [48.88754, 2.33342], [48.88334, 2.32677], [48.87664, 2.31769], [48.87351, 2.32083],
+      [48.87062, 2.32289], [48.86613, 2.31907]
+    ]
+  },
+  "world": { "margin": 700, "zoom": 14, "far": false, "style": "paris", "fog": 4000 }
+}

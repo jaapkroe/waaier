@@ -1,5 +1,5 @@
 // Who is along the road of the 3D world (docs/world3d.md, "Life along the
-// road"), on the GPU of a browser, at the end of a race up the Alpe: a crowd
+// road"), on the GPU of a browser, at the end of a race up the Ventoux: a crowd
 // and the arch are drawn, fewer at a lower detail and while frames are slow,
 // within the triangles there is room for; they move while nobody rides, but
 // not at the low detail; a rider's own name is among the words on the road,
@@ -12,7 +12,7 @@ import { URL as APP, launch, serve, skip, world } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
-if (!world('alpe')) { skip('alpe', 'life along the road'); process.exit(0); }
+if (!world('bedoin')) { skip('bedoin', 'life along the road'); process.exit(0); }
 const stop = await serve();
 const b = await launch();
 try {
@@ -23,11 +23,11 @@ try {
     await page.evaluate(d => { localStorage.setItem('waaier.detail3d', String(d)); localStorage.setItem('waaier.textures3d', 'false'); }, detail);
     const got = await page.evaluate(async () => {
       const [{ World }, { World3D }, { unpack }, { lines }] = await Promise.all(['view/world.js', 'view/world3d.js', 'engine/route.js', 'engine/lines.js'].map(f => import(`/js/${f}`)));
-      const packed = await (await fetch('/roads/alpe.json')).json(), route = unpack(packed), box = document.body.appendChild(document.createElement('div'));
+      const packed = await (await fetch('/roads/bedoin.json')).json(), route = unpack(packed), box = document.body.appendChild(document.createElement('div'));
       box.style.cssText = 'position: fixed; inset: 0; z-index: 2147483647';
       const c = box.appendChild(document.createElement('canvas')), fill = 'position: absolute; left: 0; top: 0; width: 100%; height: 100%';
       c.style.cssText = fill;
-      const w = new World3D(new World(c), 'alpe', route, null, lines(route, route.total, packed.land)), d = route.total - 45, { gl } = w;
+      const w = new World3D(new World(c), 'bedoin', route, null, lines(route, route.total, packed.land)), d = route.total - 45, { gl } = w;
       w.c.style.cssText = fill;
       for (w.go(d); !w.ready && !w.failed; w.go(d)) await new Promise(r => setTimeout(r, 100));
       if (w.failed) return { failed: w.failed };

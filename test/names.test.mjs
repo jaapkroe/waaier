@@ -9,14 +9,16 @@ import { ROADS } from './roads.mjs';
 
 const road = id => unpack(ROADS.find(r => r.id === id));
 
-test('up the Alpe: bend 21 to 1 as their boards count them, Huez on the way', () => {
-  const r = road('alpe'), list = names(r);
+test('up the Alpe: bend 21 to 1 as their boards count them, none on the run-in or the way down, Huez on the way', () => {
+  const r = road('huez'), list = names(r);
   assert.deepEqual(list.filter(n => n.bend).map(n => n.bend), Array.from({ length: 21 }, (_, i) => 21 - i));
   const huez = list.find(n => n.name === 'Huez');
   assert.equal(nameAt(list, r, huez.at + 5), huez);
   assert.equal(nameAt(list, r, huez.at - 5), undefined, 'not before its sign');
   assert.equal(nameAt(list, r, huez.at + 200), undefined, 'and not for long');
-  assert.equal(nameAt(list, r, 2 * r.total - huez.at - 5), undefined, 'nor on the way back down');
+  const up = road('bedoin'), all = names(up), village = all.find(n => n.name === 'Bédoin');
+  assert.equal(nameAt(all, up, village.at + 5), village);
+  assert.equal(nameAt(all, up, 2 * up.total - village.at - 5), undefined, 'nor on the way back down');
   // Counted from the foot where the boards are.
   assert.equal(names(road('vrsic')).find(n => n.bend).bend, 1);
 });

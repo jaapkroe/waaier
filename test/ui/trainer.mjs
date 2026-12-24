@@ -195,14 +195,14 @@ try {
   await n.ctx.close();
   // The same paving stones on the Kwaremont are setts: kasseien, in Dutch.
   // A lap of it alone, to the line: against the clock.
-  const kw = await rider(b, 'Jaap', { ftp: 260 }, { set: { view: '2d', solo: { plan: { mode: 'ride', route: 'kwaremont', even: true, bots: 0, finish: { laps: 1 } },
+  const kw = await rider(b, 'Jaap', { ftp: 260 }, { set: { view: '2d', solo: { plan: { mode: 'ride', route: 'ronde', even: true, bots: 0, finish: { laps: 1 } },
     road: null, v: 2 } } });
   await demo(kw.page);
   await kw.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await kw.page.getByRole('button', { name: 'Start', exact: true }).click();
   await kw.page.locator('.course').waitFor();
   assert.equal(await kw.page.locator('.step span').first().textContent(), 'Tegen de klok · FTP %-niveau');
-  const setts = metreAt(unpack(ROADS.find(r => r.id === 'kwaremont')), [50.77753, 3.5252]);
+  const setts = metreAt(unpack(ROADS.find(r => r.id === 'ronde')), [50.77753, 3.5252]);
   await peek(kw.page, `app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: ${setts}, v: 0 }); }`);
   await kw.page.locator('.c-surface', { hasText: 'kasseien' }).waitFor({ timeout: 5000 });
   assert.deepEqual(kw.errors, []);
@@ -364,7 +364,7 @@ try {
   // Without the service worker, that may have it.
   let asked = 0, given;
   const up = new Promise(ok => { given = ok; });
-  const plan = { plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null, v: 2 };
+  const plan = { plan: { mode: 'ride', route: 'bedoin', even: true, together: false, bots: 1 }, road: null, v: 2 };
   const g = await rider(b, 'Jaap', { ftp: 260 }, { set: { solo: plan }, before: async ctx => {
     await ctx.addInitScript(() => { delete Navigator.prototype.serviceWorker; });
     await ctx.route('**/js/view/world3d.js', async r => { asked++; await up; await r.abort(); });
@@ -384,7 +384,7 @@ try {
   assert.equal(await g.page.evaluate(() => localStorage.getItem('waaier.view')), null, 'the picture chosen stays 3D');
   await g.ctx.close();
   console.log('ok  the code of the 3D world comes with a ride in it, and where it does not, the drawn road goes on');
-  if (!world('alpe')) skip('alpe', 'the 3D world on the Alpe, its detail and the meter');
+  if (!world('huez')) skip('huez', 'the 3D world on the Alpe, its detail and the meter');
   else {
     // The 3D world on the Alpe, on by default: built meanwhile, then drawn; the
     // meter, switched on in the settings on the way, says what it costs; 2D
@@ -396,7 +396,7 @@ try {
     // The pictures of what the world is made of that a page asks for (web/textures).
     const textured = page => { const asked = []; page.on('request', r => /\/textures\//.test(r.url()) && asked.push(r.url())); return asked; };
     const fTextures = textured(f.page);
-    await f.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null })));
+    await f.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'huez', even: true, together: false, bots: 1 }, road: null })));
     await f.page.reload();
     await f.page.getByRole('button', { name: /^Alleen rijden/ }).click();
     await f.page.getByRole('dialog', { name: 'Alleen rijden' }).getByRole('button', { name: 'Trainer verbinden' }).click();
@@ -480,7 +480,7 @@ try {
     // On a phone with a rider along, the meter says all it measures.
     const g = await rider(b, 'Jaap', { ftp: 260 });
     g.page.setDefaultTimeout(SLOW);
-    await g.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'alpe', even: true, together: false, bots: 1 }, road: null })));
+    await g.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'huez', even: true, together: false, bots: 1 }, road: null })));
     await g.page.reload();
     await g.page.getByRole('button', { name: /^Jaap/ }).click();
     await g.page.getByRole('radio', { name: 'Beeld', exact: true }).click();
@@ -538,7 +538,7 @@ try {
     console.log('ok  the world, its detail, its textures (off: none asked for; on in the ride: built anew with them) and the meter chosen before the ride; the meter says all it measures, the race box under it; the sharpness chosen in the settings, above the screen too');
   }
   // Alone, without company, to a finish: the race box under the meter too.
-  const k = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false, resources: true, solo: { plan: { mode: 'ride', route: 'alpe', bots: 0, finish: { laps: 1 } }, road: null } } });
+  const k = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false, resources: true, solo: { plan: { mode: 'ride', route: 'bedoin', bots: 0, finish: { laps: 1 } }, road: null } } });
   await demo(k.page);
   await k.page.getByRole('button', { name: /^Alleen rijden/ }).click();
   await k.page.getByRole('button', { name: 'Start', exact: true }).click();

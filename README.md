@@ -23,7 +23,7 @@ wheel: before the start you choose whether 80% of your FTP goes as fast as 80%
 of anyone's, whether the group holds you together, or whether it is each for
 themselves.
 
-**Ride real roads.** 35 of them, from the Kwaremont's cobbles and the Alpe
+**Ride real roads.** Dozens of them, from the Kwaremont's cobbles and the Alpe
 d’Huez to Tuscany's gravel and Mount Fuji, with the houses, trees and mountains
 that stand there. Choose by where you want to be or by what your legs want: a
 climb, cobbles, gravel, a city or a short lap to race round. Or load a GPX of

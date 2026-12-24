@@ -12,6 +12,11 @@ export const FIRST = 'zevenheuvelen';
 // record book, and the route that took their place (one there is now), for
 // who still has the old one in a plan. No id comes back for another road.
 export const WENT = {
+  alpe: { name: 'Alpe d’Huez', now: 'huez' },
+  arenberg: { name: 'Trouée d’Arenberg', now: 'roubaix' },
+  huy: { name: 'Mur de Huy', now: 'fleche' },
+  kwaremont: { name: 'Kwaremont en Paterberg', now: 'ronde' },
+  ventoux: { name: 'Mont Ventoux', now: 'bedoin' },
 };
 // The id of the route to ride for one named before.
 export const nowOf = id => WENT[id]?.now || id;

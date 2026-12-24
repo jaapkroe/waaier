@@ -1,0 +1,28 @@
+{
+  "name": "London",
+  "land": "GB",
+  "kind": "city",
+  "hint": [
+    "Tower Bridge, Big Ben en Hyde Park",
+    "Tower Bridge, Big Ben and Hyde Park"
+  ],
+  "note": "From Buckingham Palace along The Mall, the Strand, Fleet Street and St Paul’s to the Tower, over Tower Bridge, along the south bank and over Westminster Bridge, by Constitution Hill round Hyde Park, and by Piccadilly Circus and Regent Street back: a lap.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 200,
+  "way": {
+    "bbox": [-0.183, 51.493, -0.066, 51.521],
+    "zoom": 14,
+    "costs": {"residential": 1.15, "living_street": 1.3, "unclassified": 1.1, "tertiary": 1.0, "secondary": 1.0, "primary": 1.0, "trunk": 1.3, "pedestrian": 1.6, "service": 2.5, "cycleway": 1.8},
+    "tunnels": 60,
+    "over": [[[51.50804, -0.07412], [51.50284, -0.07742]], [[51.50079, -0.11913], [51.50095, -0.12418]], [[51.50486, -0.17346], [51.50682, -0.17195]]],
+    "via": [
+      [51.50121, -0.1409], [51.5065, -0.129], [51.5078, -0.12701], [51.51133, -0.11914], [51.51249, -0.11869], [51.51316, -0.11754],
+      [51.5142, -0.108], [51.51422, -0.0987], [51.51344, -0.08993], [51.51202, -0.08773], [51.51128, -0.08713], [51.50965, -0.07614],
+      [51.50302, -0.07703], [51.50321, -0.07909], [51.50495, -0.08393], [51.50485, -0.09492], [51.50591, -0.1008], [51.50104, -0.12676],
+      [51.5013, -0.12991], [51.50098, -0.13327], [51.50041, -0.13895], [51.50258, -0.14884], [51.50228, -0.1684], [51.50556, -0.1731],
+      [51.51226, -0.16324], [51.50674, -0.14287], [51.50973, -0.13477], [51.50754, -0.1329], [51.50525, -0.13744], [51.50121, -0.1409]
+    ]
+  },
+  "world": { "margin": 700, "zoom": 14, "far": false, "style": "london", "fog": 4000 }
+}

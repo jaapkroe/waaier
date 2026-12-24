@@ -42,7 +42,7 @@ book and for whoever's plan names it: it stays while its road does.
     node routes/routes.mjs ballon              # again: the water, the road's surface and width, what stands round it and its dips come from the world
 
 The worlds are not in git (`.gitignore`): a checkout has none until they are
-made. `make worlds` bakes them all with Node, `IDS="alpe ballon"` some. It
+made. `make worlds` bakes them all with Node, `IDS="huez ronde"` some. It
 reads Overture Maps from S3 and the heights as Terrarium tiles, and keeps
 what it read in `ROUTES_DATA` (`routes/data/` when not set): the map's
 parts in `parts/`, the tiles in `tiles/`. A world takes some 20 s, all

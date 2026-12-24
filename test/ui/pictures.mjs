@@ -151,10 +151,10 @@ try {
   console.log('ok  the sky has the more clouds the more they cover, none to all of it');
   const wrong = await page.evaluate(async () => {
     const [{ World }, { World3D }, { unpack }] = await Promise.all(['/js/view/world.js', '/js/view/world3d.js', '/js/engine/route.js'].map(x => import(x)));
-    const route = unpack(await (await fetch('/roads/alpe.json')).json()), out = [];
+    const route = unpack(await (await fetch('/roads/huez.json')).json()), out = [];
     for (const [detail, season] of [[0, 'summer'], [1, 'summer'], [1, 'winter']]) {
       localStorage.setItem('waaier.detail3d', detail);
-      const w = new World3D(new World(document.body.appendChild(document.createElement('canvas'))), 'alpe', route, { season, time: 'day', weather: 'clear', lat: 45 });
+      const w = new World3D(new World(document.body.appendChild(document.createElement('canvas'))), 'huez', route, { season, time: 'day', weather: 'clear', lat: 45 });
       w.begin();
       await w.linked.catch(e => out.push(`${season}, detail ${detail}: ${e.message}`));
       if (w.gl.getError()) out.push(`${season}, detail ${detail}: WebGL has a fault`);

@@ -181,7 +181,7 @@ test('what stands by the road: the nearer the louder, from its own side, also ov
   assert.equal(heard(undefined, loop, 1000, 1010)[0].kind, 'crowd', 'people at the finish');
   assert.equal(heard(Array.from({ length: 30 }, () => near[0]), loop, 500).length, 6, 'a few at once');
   assert.deepEqual(heard([{ d: 500, side: 5, kind: 'donkey', n: 2 }], loop, 500), [], 'who makes no sound takes no place');
-  const alpe = roads.alpe, up = [{ d: alpe.total - 50, side: 8, kind: 'cow', n: 5 }];
-  assert.equal(heard(up, alpe, alpe.total - 50)[0].kind, 'belled', 'high up cows wear bells');
+  const ventoux = roads.bedoin, up = [{ d: ventoux.total - 50, side: 8, kind: 'cow', n: 5 }];
+  assert.equal(heard(up, ventoux, ventoux.total - 50)[0].kind, 'belled', 'high up cows wear bells');
   for (const [every, calls = []] of Object.values(NEAR)) assert.ok(calls.every(c => CALLS[c]) && (every > 0) === calls.length > 0);
 });

@@ -35,7 +35,7 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/audit.mjs
 
 # The map's parts it read are kept in ROUTES_DATA/parts, for the next bake.
-worlds: ## the 3D worlds of our routes in web/worlds/, not in git: some 15 minutes (IDS="alpe ballon" for some)
+worlds: ## the 3D worlds of our routes in web/worlds/, not in git: some 15 minutes (IDS="huez ronde" for some)
 	for id in $(IDS); do ROUTES_DATA=$(ROUTES_DATA) node routes/bake.mjs $$id --cache $(ROUTES_DATA)/parts --cache-mb 20000 || exit 1; done
 
 # With a GPU and Python with diffusers (docs/generate.md): PYTHON=~/venv/bin/python for one of its own.

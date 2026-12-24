@@ -28,7 +28,7 @@ const at = r => peek(r.page, `app => { const s = app.session, x = document.query
   button: x.querySelector('button').checkVisibility(), count: document.querySelector('.count').textContent, wait: s.wait, begins: s.begins, ride: s.rideNo,
   on: [{ id: s.you, d: s.ride.d }, ...s.others].map(o => o.d).sort((a, b) => b - a) }; }`);
 try {
-  // The Alpe: a road that is no loop, its line 150 m along it.
+  // The Ventoux: a road that is no loop, its line 150 m along it.
   const set = { world3d: false };
   const a = await rider(b, 'Jaap', { ftp: 260, color: 0 }, { set });
   await demo(a.page);
@@ -37,8 +37,8 @@ try {
   const s = await rider(b, 'Sanne', { ftp: 230, color: 2 }, { set, path: code }), p = await slow('Piet', 3, { path: code }), all = [a, s, p];
   for (const r of [s, p]) { await r.page.getByRole('button', { name: /^Doe mee/ }).first().click().catch(() => {}); await demo(r.page); }
   await until('all three in', () => peek(a.page, 'async (app, net) => net.room.riders.length === 3'));
-  await peek(a.page, "async (app, net) => { net.give(await (await import('/js/roads.js')).fetchRoad('alpe')); net.send({ t: 'plan', plan: { ...net.room.plan, mode: 'ride', route: 'alpe', finish: undefined, even: false, together: false } }); }");
-  await until('the plan', () => peek(p.page, "(app, net) => net.room.plan.route === 'alpe' && !net.route?.loop && !!net.route"));
+  await peek(a.page, "async (app, net) => { net.give(await (await import('/js/roads.js')).fetchRoad('bedoin')); net.send({ t: 'plan', plan: { ...net.room.plan, mode: 'ride', route: 'bedoin', finish: undefined, even: false, together: false } }); }");
+  await until('the plan', () => peek(p.page, "(app, net) => net.room.plan.route === 'bedoin' && !net.route?.loop && !!net.route"));
   const begin = () => a.page.getByRole('button', { name: /^Start/ }).first().click();
   await begin();
 
