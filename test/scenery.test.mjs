@@ -612,6 +612,18 @@ test('a lap that comes by its start once more on its way is drawn where its road
   }
 });
 
+// A lap that begins on a corner had a sample there that ran north, whichever way the road goes: its verge lay across our road at the start of the Flèche
+// Wallonne, and who rode there turned aside.
+test('every road runs the way it goes, metre by metre, also where a lap begins', () => {
+  for (const p of ROADS) {
+    const r = R.unpack(p), place = S.placer(r, r.lat[0], r.lon[0]);
+    for (let d = 2; d < r.total - 2; d += 0.5) {
+      const [a, q, b] = [place(d - 1), place(d), place(d + 1)], m = Math.hypot(b.x - a.x, b.y - a.y);
+      if (m > 0.6) assert.ok(Math.cos(q.dir - Math.atan2(b.x - a.x, b.y - a.y)) > 0.87, `${p.id} at ${d} m`);
+    }
+  }
+});
+
 // On every road: who rides on, on whatever side of the middle, is drawn as far
 // on, also where the road turns back on itself: at its end, at the seam of a lap
 // that goes out and back, and halfway one (Posbank, 2.8 km).

@@ -126,7 +126,8 @@ export function line(route, lat0, lon0) {
   const CX = new Float64Array(N), CY = new Float64Array(N), CD = new Float64Array(N);
   for (let j = 0, q = 0, s0 = 0; j < N; j++) {
     const s = j * h;
-    while (q < parts.length - 1 && s > s0 + parts[q].len) s0 += parts[q++].len;
+    // Nor a piece of no length, as between two corners or where a lap begins: it runs no way.
+    while (q < parts.length - 1 && (s > s0 + parts[q].len || parts[q].len < 1e-9)) s0 += parts[q++].len;
     const p = parts[q], t = p.len > 1e-9 ? Math.min(1, Math.max(0, (s - s0) / p.len)) : 0;
     if (p.line) {
       const [a, b] = p.line;

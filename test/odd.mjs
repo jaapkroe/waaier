@@ -397,7 +397,9 @@ function* lines(W) {
   for (let d = 0; d < route.total; d++) {
     const n = Math.min(road.length - 1, Math.round(d / 2.5)), p = place(d);
     if (onRoad[n]) { if (own.length > 4) yield { k: 'ours', hw: own[0].hw, pts: own, ours: true, drives: true }; own = []; continue; }
-    own.push({ x: p.x, y: p.y, z: p.z, hw: road[n].q.w / 2, s: d });
+    // Where another road begins it widens or narrows over some metres.
+    const w = Math.min(...[-3, -2, -1, 0, 1, 2, 3].map(k => road[n + k]?.q.w ?? Infinity));
+    own.push({ x: p.x, y: p.y, z: p.z, hw: w / 2, s: d });
   }
   if (own.length > 4) yield { k: 'ours', hw: own[0].hw, pts: own, ours: true, drives: true };
   for (const r of sides) for (const { i, j } of r.runs) {
