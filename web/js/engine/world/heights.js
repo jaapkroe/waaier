@@ -462,7 +462,8 @@ export function heartOf({ world, cls }) {
       for (let q = Math.max(0, j - HEART); q <= Math.min(h - 1, j + HEART); q++) for (let p = Math.max(0, i - HEART); p <= Math.min(w - 1, i + HEART); p++) {
         l += land[q * w + p]; a += area[q * w + p]; r += room[q * w + p];
       }
-      known[j * w + i] = a > FULL * l && r > HIGH * l ? 1 : 0;
+      // Not on a bridge or a pier, with hardly any land round it.
+      known[j * w + i] = l > (2 * HEART + 1) ** 2 * SQUARE ** 2 * 0.25 && a > FULL * l && r > HIGH * l ? 1 : 0;
     }
     return known[j * w + i] === 1;
   };

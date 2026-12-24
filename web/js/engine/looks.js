@@ -123,7 +123,8 @@ const LOW = {
 };
 // Of the woods on the sand of the Veluwe, Drenthe and by Groesbeek a third is pine (veluwe #1233 #11101 #23436 #25286, veluwezoom #21526, groesbeek #9512).
 const PINEWOODS = { pine: 0.32, oak: 0.25, beech: 0.17, birch: 0.14, broad: 0.06, larch: 0.06 };
-const LANES = [0.3, { oak: 0.5, broad: 0.35, beech: 0.15 }, 9];
+// Along half of the roads through open land there (drenthe #4884 #14653, heuvelland #4378, amstel #700 #1000, oosterschelde #35000).
+const LANES = [0.5, { oak: 0.5, broad: 0.35, beech: 0.15 }, 9];
 // The Alps' belts: broad trees in the valley, then spruce, larch among it up
 // to the tree line, then dwarf pine as high as a man, then nothing.
 const ALPINE = {
