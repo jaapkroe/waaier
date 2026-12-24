@@ -272,9 +272,9 @@ export function shapeLand(W) {
     if (tip !== null && tip > p.z - 0.5) return { off: 0, share: 1, z: tip, dir: p.dir };
     if (!p || deck[n] === 2) return null;
     const under = deck[n] && d < Math.max(edgeOf(n, -1), edgeOf(n, 1)) + 1 ? { top: p.z - UNDER_DECK - 0.3 } : null;
-    // At a bridge's end it can cross ours, a hand under its asphalt there, or go under it.
+    // At a bridge's end it can cross ours, under its asphalt there so that this lies on top to its edge, or go under it.
     if (deck[n] && (d > p.q.w / 2 + 2 || !tips.some(t => Math.abs(t.n - n) < 4))) return under;
-    return { off: d - p.q.w / 2, verge: hill ? 1.5 : 8, share: 1 - blendTo(d - spare(n, x, y)), z: p.z - (deck[n] && d < p.q.w / 2 ? 0.2 : 0), dir: p.dir, ...under };
+    return { off: d - p.q.w / 2, verge: hill ? 1.5 : 8, share: 1 - blendTo(d - spare(n, x, y)), z: p.z - (deck[n] && d < p.q.w / 2 ? 0.4 : 0), dir: p.dir, ...under };
   });
   for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) {
     const k = j * near.w + i, x = near.x(i), y = near.y(j), dem = land[k];
@@ -338,6 +338,7 @@ function raiseBanks(W, ground) {
   for (const [n, p] of road.entries()) {
     p.bank = [0, 1].map(e => { let t = 0; for (let k = -8; k <= 8; k++) t += road[Math.min(N - 1, Math.max(0, n + k))].has.banks?.[e] || 0; return t / 17; });
   }
+
   const high = (x, y) => { const p = road[nearRoad(x, y, 70).n]; return !!p && p.bank[0] + p.bank[1] > 0; };
   const meets = ([x, y]) => { const { n, d } = nearRoad(x, y, 10); return n >= 0 && d < road[n].q.w / 2 + 1; };
   const roads = (world.roads || []).filter(r => !r[3]), open = roads.filter(([k, , pts]) => !/footway|path|steps|track|bridleway/.test(k) || pts.some(meets));
