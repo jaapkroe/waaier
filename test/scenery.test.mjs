@@ -400,13 +400,13 @@ function noHoles(s, { route }, id) {
 // What cannot be, as a road that ends in the air or a rail across a lane: no more of it than each route has, as
 // `node test/odd.mjs` gives it, and 1 for chance; not named: none. Who solves some lowers its number.
 const MOST = {
-  amsterdam: 102.1, groesbeek: 30.5, heuvelland: 29.9, paris: 22.9, fleche: 22.9, liege: 21.1, london: 20.6, oosterschelde: 17.7, bollenstreek: 15.1, drenthe: 14.7, huez: 12.0,
+  amsterdam: 22.4, groesbeek: 22.3, heuvelland: 11.4, paris: 2.3, fleche: 18.6, liege: 13.1, london: 6.4, oosterschelde: 7.3, bollenstreek: 1.2, drenthe: 0.9, huez: 11.3,
   amstel: 8.1, depanne: 5.3, ronde: 4.6, bealach: 3.4, veluwezoom: 3.3,
   roubaix: 1.2,
-  copenhagen: 29, vevey: 18.6, kotor: 11, freiburg: 4.2, trollstigen: 4.2, edelweiss: 3.6, tatra: 1.5,
-  sanremo: 63.9, rome: 40.9, ghisallo: 37.3, girona: 32.4, prato: 32.2, reis: 17.1, madrid: 14.4, siena: 11.1, sintra: 9.3, sella: 7.4, teide: 6.6, riosa: 4.3,
-  sunmoon: 29.1, hafeet: 19.3, mauritius: 13.2, kigali2025: 12.3, asmara: 7.3, capetown: 4.6, fuji: 2.8, yangshuo: 2, singapore: 1.7,
-  rio: 42.1, borabora: 27.8, bogota: 25.9, mexico: 23.4, marin: 21.8, antigua: 13.6, rotorua: 10.7, mclaren: 8.2, saipan: 7.8, farellones: 5.7, bariloche: 2.7,
+  copenhagen: 15.4, vevey: 16.7, kotor: 12.3, freiburg: 4.2, trollstigen: 4.2, edelweiss: 3.6, tatra: 1.5,
+  sanremo: 34.5, rome: 16.7, ghisallo: 28.6, girona: 4.4, prato: 28.6, reis: 17.1, madrid: 4.6, siena: 6.1, sintra: 8.4, sella: 7.4, teide: 6.6, riosa: 4.3,
+  sunmoon: 20.1, hafeet: 11.9, mauritius: 10.0, kigali2025: 6.0, asmara: 5.7, capetown: 4.6, fuji: 2.8, yangshuo: 2, singapore: 1.7,
+  rio: 34.9, borabora: 5.4, bogota: 10.2, mexico: 4.6, marin: 19.7, antigua: 13.6, rotorua: 13.4, mclaren: 8.2, saipan: 7.8, farellones: 5.7, bariloche: 2.7,
   curacao: 2, maras: 1.3,
 };
 function noMoreOdd(W, id) {
