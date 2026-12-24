@@ -320,9 +320,9 @@ export function drawHouses(W) {
       for (const [a, b, r] of [[ca, sa, len], [-sa, ca, wid], [-ca, -sa, len], [sa, -ca, wid]]) more.poly = halved(more.poly, ([x, y]) => r / 2 + (x - hx0) * a + (y - hy0) * b);
       if (more.poly.length < 3) more.poly = undefined;
     }
-    // A church's tower stands out beyond its west end.
+    // A church's tower stands out beyond its west end, and its choir beyond the other.
     const churchy = kind !== 'chapel' && isChurch(kind, more, len * wid);
-    const tower = churchy ? 1.6 * Math.max(4.5, Math.min(8, wid * 0.5)) : kind === 'chapel' ? 1 : 0;
+    const tower = churchy ? Math.max(1.6 * Math.max(4.5, Math.min(8, wid * 0.5)), 0.65 * wid) : kind === 'chapel' ? 1 : 0;
     // With its eaves (its region's) at normal and high.
     const eaves = detail > 0 ? 2 * S.eaves : 0, top = G.at(hx0, hy0) + ht, L = len + tower + eaves, W = wid + eaves;
     const own = ring && more.poly && offRing(more.poly), off = own ? (dx, dy) => (x, y) => own(x - dx, y - dy) : (dx, dy) => offBox(hx0 + dx, hy0 + dy, L, W, ca, sa);

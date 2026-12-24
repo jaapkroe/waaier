@@ -685,11 +685,12 @@ test('no house stands on our road by its rectangle, nor from down the slope', ()
   const poly = [[7, 280], [34, 280], [34, 320], [20, 320], [20, 290], [7, 290]];
   for (const [what, z, its] of [
     ['a church', () => 200, [14, 300, 40, 40, 0, 12, '', 'church', { poly }]],
+    ['the choir of a church', () => 200, [-35, 300, 44, 40, 0, 12, '', 'church', {}]],
     ['a row of homes', () => 200, [16, 300, 40, 12, 0, 7, '', 'house', { poly }]],
     ['a hall', x => 200 - 0.3 * Math.max(0, x - 4), [30, 300, 72, 40, 0, 4.5, 'flat', '', {}]],
   ]) {
     const { s } = world({ z, land: 1, houses: [its] });
-    for (let y = 278; y <= 322; y += 2) for (const x of [-2, 0, 2]) near(top(s, x, y)[0], 200, 0.4, `${what}: our road at ${x}, ${y}`);
+    for (let y = 278; y <= 322; y += 2) for (const x of [-2.6, 0, 2.6]) near(top(s, x, y)[0], 200, 0.4, `${what}: our road at ${x}, ${y}`);
   }
 });
 
