@@ -37,7 +37,7 @@ book and for whoever's plan names it: it stays while its road does.
     /tmp/v/bin/python routes/route.py ballon   # → routes/ballon.gpx, for a route over Overture's roads
     node routes/routes.mjs ballon              # → web/roads/ballon.json and its line in web/routes.json; without a name all of them
     make worlds IDS=ballon                     # → web/worlds/ballon.bin
-    node routes/routes.mjs ballon              # again: the water, the road's surface, what stands round it and its dips come from the world
+    node routes/routes.mjs ballon              # again: the water, the road's surface and width, what stands round it and its dips come from the world
 
 The worlds are not in git (`.gitignore`): a checkout has none until they are
 made. `make worlds` bakes them all with Node, `IDS="alpe ballon"` some. It
@@ -55,7 +55,7 @@ its road from above as a small drawing (`sketch` in
 `web/js/engine/tiles.js`). It is made, a line for each route by id: where two
 branches both changed it, take either and run `routes.mjs` for the routes of
 the other. Its road (the points every 10 m,
-water, surface and what stands round it) is `web/roads/<id>.json`, which the app fetches when the
+water, surface, width and what stands round it) is `web/roads/<id>.json`, which the app fetches when the
 route is chosen.
 
 `routes.mjs` checks each leg of `routes.txt` (its length,

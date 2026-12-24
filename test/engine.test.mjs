@@ -1019,6 +1019,16 @@ test('water on both sides as the road is ridden: round a loop, and back from the
   assert.equal(R.waterAt({ loop: true, total: 1000 }, 50), 0, 'no water known');
 });
 
+test('how wide the road is, as it is ridden and over the wire: 5 m where nothing says', () => {
+  const loop = { loop: true, total: 1000, width: [[0, 100, 3.2], [900, 1000, 7]] };
+  assert.deepEqual([50, 500, 950, -50, 2050].map(d => R.widthAt(loop, d)), [3.2, 5, 7, 7, 3.2]);
+  assert.equal(R.widthAt({ loop: false, total: 1000, width: [[100, 200, 3]] }, 1850), 3, 'back: 150 m from the start');
+  assert.equal(R.widthAt(null, 5), 5, 'the open road');
+  const road = R.build('w', [0, 0.01, 0.02].map(lat => ({ lat, lon: 5, ele: 3 }))), sent = R.pack({ ...road, width: [[0, 500, 6.4]] });
+  assert.deepEqual(R.unpack(sent).width, [[0, 500, 6.4]]);
+  for (const bad of ['x', [[5, 1, 3]], [[0, 5, 'x']], [[0, 5, 1e9]], [null]]) assert.deepEqual(R.unpack({ ...sent, width: bad }).width, []);
+});
+
 test('the surface of the road as it is ridden, and over the wire', () => {
   const loop = { loop: true, total: 1000, surface: [[0, 100, 'paving_stones'], [900, 1000, 'gravel']] };
   assert.equal(R.surfaceAt(loop, 50), 'paving_stones');

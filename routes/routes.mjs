@@ -9,6 +9,7 @@
 // one wrong character in a shape moves everything after it.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
+import { region } from '../web/js/engine/looks.js';
 import { build, meters, pack, parseGpx, unpack } from '../web/js/engine/route.js';
 import * as scenery from '../web/js/engine/scenery.js';
 import { sketch } from '../web/js/engine/tiles.js';
@@ -79,9 +80,9 @@ const made = ids.map(id => {
   console.log(`${id}: ${(r.total / 1000).toFixed(1)} km, ${r.gain} m up, steepest 100 m ${(top * 100).toFixed(1)}%, loop ${r.loop}`);
   // From the route's 3D world, on the route as the app unpacks it: water on
   // both sides and what stands round it (around.mjs), for the drawn road, and
-  // the surface of the road, for its feel.
+  // the surface of the road, for its feel, and its width, for echelons.
   const world = new URL(`worlds/${id}.bin`, WEB);
-  let water, surface, around;
+  let water, surface, width, around;
   if (existsSync(world)) {
     const b = gunzipSync(readFileSync(world));
     const w = scenery.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
@@ -93,14 +94,15 @@ const made = ids.map(id => {
     if (w.own?.length !== u.n) console.log(`${id}: the world has the road of another route (${w.own?.length} points, not ${u.n}): bake it again`);
     surface = scenery.surfaces(w, u);
     if (surface.length) console.log(`${id}: ${surface.map(([a, b, k]) => `${a}–${b} m ${k}`).join(', ')}`);
+    width = scenery.widths(w, u, region(w.style, w.land));
     around = make(w, u);
   } else {
     // The worlds are not in git (make worlds): without its world, what its
     // road has of it already.
-    if (existsSync(new URL(`${id}.json`, dir))) ({ water, surface, around } = JSON.parse(read(`${id}.json`, dir)));
-    console.log(`${id}: no world (make worlds), so its water, surface and surroundings as roads/${id}.json has them`);
+    if (existsSync(new URL(`${id}.json`, dir))) ({ water, surface, width, around } = JSON.parse(read(`${id}.json`, dir)));
+    console.log(`${id}: no world (make worlds), so its water, surface, width and surroundings as roads/${id}.json has them`);
   }
-  const road = { ...pack({ ...r, src: m.src, water }), surface: surface?.length ? surface : undefined, around };
+  const road = { ...pack({ ...r, src: m.src, water }), surface: surface?.length ? surface : undefined, width: width?.length ? width : undefined, around };
   writeFileSync(new URL(`${id}.json`, dir), JSON.stringify(road));
   const u = unpack(road);
   const k = Math.max(1, Math.round(100 / u.step));

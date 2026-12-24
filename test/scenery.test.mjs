@@ -1240,10 +1240,14 @@ test('the surface of the road: stretches of a kind, from the map at each point',
   ]);
   assert.deepEqual(S.surfaces({ own: own.slice(1) }, route), [], 'the road of another route');
   assert.deepEqual(S.surfaces({}, route), []);
+  // And how wide it is, by its class: what is shorter than 30 m is as wide as what is before it.
+  const wide = [...run('secondary', '', 4), ...run('service', '', 2), ...run('cycleway', '', 5), ...run(null, null, 4), ...run('residential', '', 4)];
+  assert.deepEqual(S.widths({ own: wide }, { n: wide.length, step: 10, total: 180 }, region('nl')), [[0, 60, 6.4], [60, 110, 3.2], [150, 180, 5]]);
   // As routes.json has them: node routes/routes.mjs when a world changes.
   for (const id of IDS) {
     const x = id === 'alpe' ? alpe : load(id), s = ROUTES.find(r => r.id === id).surface || [];
     assert.deepEqual(s, S.surfaces(x.world, x.route), id);
+    assert.deepEqual(ROUTES.find(r => r.id === id).width, S.widths(x.world, x.route, region(x.world.style, x.world.land)), `${id}: how wide`);
     for (const [a, b, k] of s) assert.ok(a >= 0 && b > a && b <= x.route.total && S.SURFACES.includes(k), `${id}: ${a} ${b} ${k}`);
   }
   // Nijmegen has streets of clinkers; the Alpe is paved all the way.

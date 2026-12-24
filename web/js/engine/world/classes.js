@@ -144,3 +144,19 @@ export function surfaces(world, route) {
   }
   return out;
 }
+
+// How wide the road is, for who rides in whose lee (wind.js): [[from, to, m]]
+// where the map knows its class, as wide as the 3D world lays it. A stretch
+// shorter than 30 m is as wide as the one before it.
+export function widths(world, route, S) {
+  const own = world.own || [], out = [];
+  if (own.length !== route.n) return [];
+  const w = steady(own).map(([k]) => (k ? classOf([k, null], S).w : 0));
+  for (let i = 0, j = 0; i < w.length; i = j) {
+    while (j < w.length && w[j] === w[i]) j++;
+    const last = out.at(-1);
+    if (last && (last[2] === w[i] || (j - i) * route.step < 30)) last[1] = j;
+    else out.push([i, j, w[i]]);
+  }
+  return out.filter(([, , m]) => m).map(([a, b, m]) => [Math.round(a * route.step), Math.min(Math.round(b * route.step), Math.floor(route.total)), m]);
+}

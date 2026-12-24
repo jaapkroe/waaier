@@ -454,6 +454,8 @@ Where a road is not plain asphalt, `web/roads/<id>.json` says so: `surface`,
 `[from, to, kind]`, with Overture's names (`paving_stones`, `gravel`, `dirt`,
 `unpaved`, `metal`). You feel it in the watts
 ([physics](physics.md#the-roads-surface)), see it in the profile, and hear it.
+How wide it is stands there too, `width`, `[from, to, m]`, for who fits in whose
+[lee](physics.md#wind).
 
 Which of the map's roads the route rides is worked out by `follow.js`: the
 likeliest way over roads that join, near the route and as long as it. So it
