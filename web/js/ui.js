@@ -18,7 +18,22 @@ export function h(tag, props = {}, ...kids) {
   return el;
 }
 function add(el, kids) { for (const k of kids.flat(Infinity)) if (k != null && k !== false) el.append(k); }
-export const fill = (el, ...kids) => { el.replaceChildren(); add(el, kids); return el; };
+// Puts these in an element, in place of what was there. Who goes by keyboard
+// stays where they were: on the button with the same words, the nearest to
+// its place of more than one, or else on one of the same kind in its place.
+export const fill = (el, ...kids) => {
+  const had = document.activeElement, keyed = had && had !== el && el.contains(had) && had.matches('button:focus-visible');
+  const buttons = () => [...el.querySelectorAll('button')], words = b => b.getAttribute('aria-label') || b.textContent;
+  const place = keyed && buttons().indexOf(had);
+  el.replaceChildren();
+  add(el, kids);
+  if (keyed) {
+    const all = buttons(), far = b => Math.abs(all.indexOf(b) - place), same = all.filter(b => words(b) === words(had));
+    const now = same.sort((a, b) => far(a) - far(b))[0] || all[place];
+    if (same.length || now?.className === had.className) now.focus();
+  }
+  return el;
+};
 
 const PATHS = {
   mic: 'M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11a6 6 0 0 0 12 0M12 17v4',

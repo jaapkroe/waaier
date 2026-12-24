@@ -41,8 +41,12 @@ try {
   const french = ROADS.filter(r => r.land === 'FR').sort((x, y) => x.total - y.total).map(r => r.name);
   assert.ok((await land('Frankrijk').textContent()).endsWith(`${french.length} routes: ${french.join(', ')}`), 'the shortest first');
   assert.equal(await routes.locator('.land-head').count(), countries, 'each country with a route');
-  await land('Frankrijk').click();
+  // By keyboard: the focus stays on the one opened.
+  await land('Frankrijk').focus();
+  await page.keyboard.press('Enter');
   await routes.getByRole('button', { name: /^Mont Ventoux/ }).waitFor();
+  const onto = () => page.evaluate(() => document.activeElement.textContent);
+  assert.match(await onto(), /^Frankrijk/, 'the focus stays on the country opened');
   const chosen = routes.locator('[aria-current=true]');
   assert.equal(await chosen.count(), 1);
   assert.match(await chosen.textContent(), /^Posbank.*Gekozen\./);
@@ -66,8 +70,9 @@ try {
     assert.equal(await row.first().getAttribute('aria-checked'), 'true', `no ${kind} in ${far}: all`);
     await routes.getByRole('radio', { name: 'Europa' }).click();
     assert.equal(await row.nth(1 + kinds('europe').indexOf(kind)).getAttribute('aria-checked'), 'true');
-    await row.first().click();
+    await row.first().press('Enter');
     assert.equal(await routes.locator('.land-head').count(), countries, 'all of them again');
+    assert.equal(await onto(), 'Alle', 'and on the kind picked');
   }
   // Each route's road from above, small beside it; a tap shows it on the
   // map as after a ride, zoomed the same way, its start and which way it
