@@ -16,7 +16,8 @@ try {
   const { page, errors } = await rider(b, 'Jaap', { ftp: 250, kg: 75 }, { width: 900, height: 600, set: { world3d: false, wideSaid: true, wide: true, gearsSaid: true, solo: { plan, road: null, v: 2 }, records } });
   await demo(page);
   await page.getByRole('button', { name: /Alleen rijden/ }).click();
-  assert.doesNotMatch(await page.textContent('main'), /Jouw beste/, 'no record to beat in a wind');
+  // The route's own line, where a ride without wind has the record.
+  assert.doesNotMatch(await page.getByText(/hoogtemeters/).first().textContent(), /Jouw beste/, 'no record to beat in a wind');
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('riding', () => peek(page, 'app => app.session?.ride.v > 5'), 30000);
   assert.deepEqual(await peek(page, 'app => app.session.book'), {}, '... nor on the way');
