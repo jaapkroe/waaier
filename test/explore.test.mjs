@@ -8,6 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import { Explorer, graphOf } from '../web/js/engine/explore.js';
 import { at, outlook, place, startOf, unpack } from '../web/js/engine/route.js';
 import { crop, decode, raise } from '../web/js/engine/scenery.js';
+import { placer } from '../web/js/engine/seen.js';
 import { Grid } from '../web/js/engine/world/grids.js';
 import { TREES } from '../web/js/engine/world/kinds.js';
 
@@ -186,6 +187,14 @@ test('where the world is not built in time one turns round, back over the road o
   for (const m of [0, 50, 200]) near(xy(y.route, E + m), [J - E + m, 1000]);
   assert.equal(Math.round(v.until), J);
   for (let i = 1; i < y.route.n; i++) assert.ok(Math.abs(y.route.ele[i] - y.route.ele[i - 1]) < 0.1);
+});
+
+// The line the 3D world draws the road along (world/line.js) leaves out the points of a straight road: not the one where one turns round.
+test('a straight road ridden to its end and back is drawn to its end and back', () => {
+  // From 150 m south to a dead end 700 m north, then back, and on as straight past where one began.
+  const x = new Explorer(graphOf(worldOf([['residential', 'paved', [[0, -3000], [0, 700]]]])), where(0, 0, 0)), w = x.window(150), there = placer(w.route, 52, 6);
+  for (let d = 0; d <= w.to; d += 50) near([there(d).x, there(d).y], xy(w.route, d), 6);
+  near([there(850).x, there(850).y], [0, 700], 6);
 });
 
 // A real world: its roads, from the start of its route on.

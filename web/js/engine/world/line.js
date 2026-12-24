@@ -72,6 +72,11 @@ export function line(route, lat0, lon0) {
         const e = l > 1e-9 ? Math.abs(((X[k] - X[i]) * dy - (Y[k] - Y[i]) * dx) / l) : Math.hypot(X[k] - X[i], Y[k] - Y[i]);
         if (e > worst) { worst = e; at = k; }
       }
+      // Straight, but it may run on past one of its ends and come back, where one turned round: that is a corner too.
+      if (worst <= LINE_TOL && l > 1e-9) for (let k = i + 1; k < j; k++) {
+        const on = ((X[k] - X[i]) * dx + (Y[k] - Y[i]) * dy) / l, past = Math.max(-on, on - l);
+        if (past > worst) { worst = past; at = k; }
+      }
       if (worst > LINE_TOL) { keep[at] = 1; stack.push([i, at], [at, j]); }
     }
   };
