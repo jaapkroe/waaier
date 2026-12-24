@@ -1152,3 +1152,10 @@ test('the posts of a stretch stand on both sides of it, but in no bank', () => {
   assert.ok(flat > 2 * 100 * 8, `${flat} triangles of posts and wire`);
   assert.ok(Math.abs(cliff - flat / 2) < flat * 0.05, `${cliff} with a cliff on one side`);
 });
+
+test('among the houses of a big city the ground is of stone, elsewhere of gardens', () => {
+  const houses = [15, 60].flatMap(x => Array.from({ length: 12 }, (_, i) => [x, 50 + i * 45, 10, 8, 0, 9, '', 'house']));
+  const under = style => top(world({ z: () => 20, land: CLASS.town, style, country: 'GB', houses }).s, 38, 305)[1];
+  assert.equal(under('london'), 'slabs');
+  assert.equal(under('nl'), 'grass');
+});

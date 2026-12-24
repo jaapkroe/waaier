@@ -57,6 +57,10 @@ export const REGIONS = {
   otago: { walls: PALE, roofs: ['#8f969c', '#6e7a72', '#7b3f34', '#5b6266'], ground: { ...GOLD, scrub: '#b0a171', rock: '#a29d93' }, leaf: GUM },
   california: { walls: PALE, roofs: ['#a8553a', '#9b4b36', '#8f969c', '#5b6266'], ground: GOLD, leaf: GUM },
   america: { walls: ['#9a4f3c', '#a85c45', '#8a4636', '#c8bfae', '#b8ad9c'], roofs: ['#4a4d55', '#3f4249', '#5a5c66', '#6b4f44'] },
+  paris: { walls: ['#e6dcc4', '#ddd2b8', '#ece4d2', '#d6c9ab'], roofs: ['#7f8a94', '#8d97a0', '#6d7780'] },
+  london: { walls: ['#c3a67c', '#a9614b', '#e2ddd0', '#d6cfbf', '#b08d64'], roofs: SLATE },
+  highland: { walls: ['#f2eee4', '#ece8dd', '#b0a798'], roofs: SLATE,
+    ground: { grass: '#a7ab6d', meadow: '#a9bd76', heath: '#a3926f', scrub: '#a3926f', wet: '#9d9a6a', rock: '#a9a49c' } },
 };
 // A country's line: white, however worn, or its colour.
 const line = c => { const v = rgb(c); return Math.max(...v) - Math.min(...v) < 40 ? '#ffffff' : mix(c, '#ffb52e', 0.25); };

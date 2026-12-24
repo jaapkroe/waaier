@@ -84,6 +84,8 @@ export const BASE = {
   // whether in town the ground before the others is paved up to the street (earth, where not).
   garden: [['hedge', 1], ['wall', 0.8], ['planks', 1], null], yards: true, brickFarms: false, solar: 0, wall: '#b9b3a7', fence: '#4d5a52',
     church: { wall: 'brick', roof: '#4f5560', spire: 0.65, copper: 0.3 },
+  // city: a big city, its ground between the houses of stone and not gardens.
+  city: false,
   // bare: what its bare land is of, where the map has nothing growing: rock, or sand.
   bare: 'rock',
   // ground: the colours of a class of land where they differ from
@@ -387,7 +389,8 @@ export const REGIONS = {
     church: null, ground: { ...PASTURE, rock: ['#554d47', '#655c52', 1] },
     trees: { orchard: { fruit: 1 }, forest: { cedar: 0.68, broad: 0.24, pine: 0.08 }, scrub: { bush: 0.8, broad: 0.2 }, rest: { broad: 0.8, pine: 0.2 }, map: { broad: 0.8,
       pine: 0.2 },
-      high: [[650, { broad: 0.45, beech: 0.3, pine: 0.15, birch: 0.1 }], [1350, { larch: 0.5, birch: 0.3, spruce: 0.2 }], [1950, { larch: 0.6, dwarf: 0.4 }, 0.5], [2300, null]] },
+      high: [[650, { broad: 0.45, beech: 0.3, pine: 0.15, birch: 0.1 }], [1350, { larch: 0.5, birch: 0.3, spruce: 0.2 }], [1950, { larch: 0.6, dwarf: 0.4 }, 0.5], [2300,
+    null]] },
     waders: { heron: 0.05 },
     herds: { ...HERDS, open: { cow: 0.2, deer: 0.18, horse: 0.05 }, heath: { deer: 0.15 }, forest: { deer: 0.1, monkey: 0.06 }, scrub: { deer: 0.15 } } },
   // South Australia: weatherboard and sandstone under iron, golden grass,
@@ -451,6 +454,47 @@ export const REGIONS = {
     trees: { ...LOW, forest: { broad: 0.6, oak: 0.22, birch: 0.1, fir: 0.08 }, scrub: { bush: 0.7, broad: 0.3 }, open: { broad: 1 }, rest: { broad: 0.85, fir: 0.15 },
       map: { broad: 0.85, fir: 0.15 } },
     herds: { ...HERDS, open: { cow: 0.2, horse: 0.12, deer: 0.12 }, park: { deer: 0.15 }, forest: { deer: 0.1 } } },
+  // Paris: the houses of Haussmann, six floors of cream stone wall to wall
+  // under a steep roof of zinc, balconies of black iron along them, shops below.
+  paris: { city: true, garden: [null, null, ['rails', 1.3]],
+    row: [9, 12], alike: true, trim: ['#d9d0bb', '#cfc5ae'], gutter: ['#7c8186'], parapet: 0.5, cornice: true, plinth: ['#b9ad95', '#a99e88'], foot: 0.8, footOf: 'stone',
+    window: [1.1, 1.85], bay: 2.4, panes: ['pair'], round: ['sandstone'], band: 0.16, shuts: 0.25, toplight: 0.9, porch: 0, balcony: '#26282b', balconies: 0.7, railing: 'rails',
+    dormers: 0.9, dormer: '#7d858c', chimneys: 0.95, chimney: '#b0755a', skylights: 0.4, shops: 0.6,
+    walls: ['#ddd2b8', '#e4dac3', '#d3c7ab', '#e8e0cd', '#cdbf9f'], road: '#6f6f6e', roofs: ['#7a8289', '#6e757c', '#868d92', '#5d6369'], cobble: '#7e7a75', floors: [6, 6, 5, 7],
+    shapes: ['mansard'], pitch: 45, frame: '#ece7da', doors: ['#23372d', '#1f2f4a', '#5a2a24', '#2a2a2a', '#6b4a32'], shutters: ['#d9d3c4', '#c9c4b6'],
+    front: ['stone', 'stone', 'stone', 'plaster', 'stone'],
+    roofing: null, church: { wall: '#ded4bd', roof: '#5f6e66', spire: 0.3, copper: 0.3 }, wall: '#cfc4a9', fence: '#26332b',
+    trees: { ...LOW, forest: { broad: 0.8, oak: 0.2 }, scrub: { bush: 0.7, broad: 0.3 }, open: { broad: 1 }, rest: { broad: 1 }, map: { broad: 1 } },
+    herds: { ...HERDS, park: { horse: 0.04 }, open: { horse: 0.04 } } },
+  // London: the City's blocks and the terraces of the West End, brick of
+  // yellow and red, cream stucco and Portland stone, sash windows, flat roofs behind a parapet.
+  london: { city: true, garden: [['rails', 1.2], ['rails', 1.2], ['hedge', 1.1], null],
+    row: [6, 9], alike: true, trim: ['#e6e2d6', '#d8d3c6'], gutter: null, parapet: 0.9, cornice: true, plinth: ['#d9d3c3', '#8f8a80'], foot: 0.9, footOf: 'stone',
+    window: [1.05, 1.8], panes: ['sash', 'sash', 'pane'], round: ['white', 'bricks', 'sandstone'], band: 0.14, deep: 0.16, toplight: 0.95, porch: 0.15, balcony: '#26282b',
+    balconies: 0.2, railing: 'rails', dormers: 0.3, dormer: '#53575c', chimneys: 0.9, skylights: 0.1, shops: 0.4,
+    walls: ['#a88d68', '#8a5644', '#d9d4c6', '#cfc8b7', '#9a7c5a', '#e4dfd2'], road: '#6d6d6c', roofs: ['#4a4d52', '#54575b', '#3f4246'], floors: [5, 5, 4, 6],
+    shapes: ['flat', 'flat', 'gabled'], pitch: 38, frame: '#f0eee8', doors: ['#1d1f22', '#1f2f4a', '#5a1f22', '#23372d'],
+    front: ['brick', 'brick', 'stone', 'stone', 'brick', 'plaster'],
+    roofing: 'slate', church: { wall: '#d6d0c0', roof: '#5b6167', spire: 0.7, copper: 0.1 }, wall: 'brick', fence: '#1f2326',
+    trees: { ...LOW, forest: { broad: 0.75, oak: 0.25 }, open: { broad: 0.8, oak: 0.2 }, rest: { broad: 1 }, map: { broad: 1 } },
+    herds: { ...HERDS, park: { horse: 0.04 }, open: { horse: 0.04 } } },
+  // The Highlands of Scotland: rough grass, heather and bog between grey
+  // sandstone and gneiss, hardly a tree; low white houses under slate.
+  highland: { garden: [['wall', 0.9], ['pickets', 0.9], null, null],
+    cut: { wall: 0.05, rock: 0.55 }, stone: '#8a8078', soil: '#5a4a3a',
+    row: [7, 9], trim: ['#e6e2d6', '#3f4a52'], plinth: ['#4a4d50', '#8f897c'], foot: 0.3, window: [0.95, 1.2], panes: ['sash', 'pair'], round: ['plain', 'plain', 'bluestone'],
+    band: 0.12, porch: 0.35, porchOf: 'roof', dormers: 0.5, dormer: '#4a4d52', chimney: '#d9d4c8', chimneys: 0.95, skylights: 0.3, shops: 0.05,
+    walls: ['#ece8dd', '#e4dfd2', '#f0ede4', '#a59c8e'], road: '#7c7a75', roofs: ['#474a4e', '#3f4245', '#54575a'], verge: '#6f6d42', hill: true, floors: [1, 2, 1],
+    shapes: ['gabled'], pitch: 42, eaves: 0.2, barge: 0.08, frame: '#f0eee8', doors: ['#24395a', '#6b2b26', '#2f4a3a', '#2a2a2a'],
+    front: ['plaster', 'plaster', 'plaster', 'stone'],
+    roofing: 'slate', church: { wall: '#a59c8e', roof: '#474a4e', spire: 0.3, copper: 0 }, wall: '#8f8a80',
+    ground: { grass: ['#6e6d3d', '#85794a', 1], meadow: ['#6f7a3d', '#7f8248', 0.8], heath: ['#64593c', '#7b6d46', 1], scrub: ['#64593c', '#7b6d46', 1],
+      wet: ['#6b6238', '#80714a', 1], rock: ['#837d76', '#989189', 1] },
+    trees: { forest: { pine: 0.45, birch: 0.35, spruce: 0.2 }, open: { birch: 0.8, broad: 0.2 }, scrub: { bush: 0.9, birch: 0.1 }, heath: { bush: 1 },
+      wet: { bush: 0.7, birch: 0.3 }, orchard: { fruit: 1 }, rest: { birch: 0.6, broad: 0.4 }, map: { birch: 0.6, broad: 0.4 }, high: [[250, { bush: 1 }, 0.1], [400, null]] },
+    raptor: 'eagle',
+    herds: { ...HERDS, open: { sheep: 0.4, highland: 0.14 }, farm: { sheep: 0.3 }, heath: { sheep: 0.22, deer: 0.12, highland: 0.08 }, wet: { sheep: 0.15, deer: 0.05 },
+      scrub: { sheep: 0.2, deer: 0.1 }, rock: { sheep: 0.1 }, sand: { gull: 0.4 }, water: { gull: 0.3 } } },
 };
 for (const k in REGIONS) REGIONS[k] = { ...BASE, ...REGIONS[k] };
 // Where a country builds otherwise than the rest of its region: 'style LAND'.
@@ -541,6 +585,8 @@ export const LANDS = {
   // An orange line, white tube railings (Azami #3 #8 #0 #6, #7 #5 #9),
   // orange and white posts (#9 #1), poles with wires (#6 #5).
   JP: { mid: { c: '#c88148' }, rail: '#e4e6e2', tubes: true, posts: ['#f2f2ee', '#e8892e', 1], wires: '#8f8a80', post: '#b03a30', left: true },
+  // White dashes down the middle, black and white posts, red letter boxes.
+  GB: { mid: { c: WHITE, dash: [4, 6] }, posts: ['#f2f2ee', '#1e1e1e', 1], masts: false, post: '#b3202a', left: true },
   // White dashes down the middle (Willunga #1 #2 #3 #5 #8 #9; a double line
   // only in a bend, #4), white posts with red reflectors (#4 #2 #3).
   AU: { posts: ['#f2f2ee', '#c43c32', 1], masts: false, post: '#b03a30', left: true },
@@ -588,7 +634,8 @@ const WORDS = {
     'PAPELARIA', 'SUCOS'],
   sl: ['KAVARNA', 'GOSTILNA', 'PICERIJA', 'BAR', 'PEKARNA', 'MESNICA', 'FRIZER', 'CVETLIČARNA', 'TRGOVINA', 'LEKARNA', 'SLADOLED', 'HOTEL', 'SOBE', 'KOLESA', 'SPOMINKI',
     'SLAŠČIČARNA'],
-  en: ['CAFÉ', 'RESTAURANT', 'TAKEAWAY', 'BAR', 'BAKERY', 'BUTCHER', 'BARBER', 'FLOWERS', 'GENERAL STORE', 'BOOKS', 'PHARMACY', 'ICE CREAM', 'WINE', 'CYCLES', 'HARDWARE', 'SURF'],
+  en: ['CAFÉ', 'RESTAURANT', 'TAKEAWAY', 'BAR', 'BAKERY', 'BUTCHER', 'BARBER', 'FLOWERS', 'GENERAL STORE', 'BOOKS', 'PHARMACY', 'ICE CREAM', 'WINE', 'CYCLES', 'HARDWARE',
+    'SURF'],
   rw: ['RESTAURANT', 'BAR', 'COFFEE SHOP', 'AMATA', 'ALIMENTATION', 'BOUTIQUE', 'SALON', 'PHARMACY', 'MOBILE MONEY', 'HARDWARE', 'IMBUTO', 'QUINCAILLERIE', 'BUTCHERY',
     'TAILOR', 'AIRTIME', 'BAKERY'],
   ja: ['そば', 'うどん', '喫茶', '食堂', '酒', '理容', 'パン', '薬', '花', '旅館', 'ラーメン', '商店', '茶', '自転車', '寿司', '米'],

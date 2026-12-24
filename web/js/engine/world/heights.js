@@ -424,7 +424,8 @@ function narrow({ world, road, cls }, data) {
 // house near: town only where two houses or more stand within 80 m, else
 // rock where it is steep and the land round it where it is not. The other way
 // round no bare rock lies level among houses, but up where nothing grows
-// (looks.js's high): there also what is built on is bare. settled(x, y):
+// (looks.js's high): there also what is built on is bare. In a big city the
+// ground among its houses is paved (looks.js's city). settled(x, y):
 // whether that is in a town: town or paved land round it; inTown[n]: our road.
 // walked(n, e): whether it has a pavement on side e, there or where the map
 // has a footway right beside it (footway: ways.js).
@@ -460,7 +461,7 @@ export function settleTowns(W) {
     const high = beltAt(S.trees, land.at(x, y))?.[1] === null, steep = Math.abs(land.at(x + 6, y) - land.at(x - 6, y)) + Math.abs(land.at(x, y + 6) - land.at(x, y - 6)) > 9;
     if (cls.data[k] === ROCK) { if (!high && !steep) data[k] = GRASS; continue; }
     if (high || (steep && !lives)) { data[k] = ROCK; continue; }
-    if (lives) continue;
+    if (lives) { if (S.city) data[k] = PAVED; continue; }
     let own = GRASS;
     look: for (let r = 2; r < 24; r += 2) for (let a = 0; a < 8; a++) {
       const o = cls.nearest(x + Math.cos(a * 0.785) * r * cls.cell, y + Math.sin(a * 0.785) * r * cls.cell);

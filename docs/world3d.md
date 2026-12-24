@@ -233,7 +233,8 @@ between reeds or grass, and one right beside our road is the ditch of that side.
 
 The map's kinds of land are taken for what they can be (`settleTowns`): what it has
 as paved is that only where it is nearly level, and a crop grows only where a field
-is wide, not in the verge between a road and a path or round a house.
+is wide, not in the verge between a road and a path or round a house. Among the
+houses of a big city (`city` in `looks.js`) the ground is of stone, not of gardens.
 
 The ground is finest beside the road and coarser the further it lies (`small.js`,
 `cells` in `LEVELS`), and far off the earth curves away, so that of a mountain
