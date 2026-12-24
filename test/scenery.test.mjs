@@ -263,7 +263,9 @@ function liesUnder(w, id) {
     const p = R.at(route, d);
     const x = (p.lon - world.lon0) * kx, y = (p.lat - world.lat0) * M;
     assert.ok(world.near.inside(x, y), `${id}: d ${d} is in the world`);
-    if (!bridge(d)) worst = Math.max(worst, Math.abs(world.near.at(x, y) - p.ele));
+    // As high as the map has it, there or 20 m from it: on a cliff the map and the road lie some metres apart (Sa Calobra, Villard-Reculas).
+    const off = (a, b) => Math.abs(world.near.at(x + a, y + b) - p.ele);
+    if (!bridge(d)) worst = Math.max(worst, Math.min(off(0, 0), ...Array.from({ length: 8 }, (_, k) => off(20 * Math.cos((k * Math.PI) / 4), 20 * Math.sin((k * Math.PI) / 4)))));
   }
   assert.ok(worst < 25, `${id}: the height map is off the road by ${worst.toFixed(1)} m somewhere`);
 }
@@ -736,7 +738,7 @@ test('a road that comes onto itself goes onto its first line over some metres, n
 
 test('where our road passes over itself it is on a deck, and nothing of it stands on the road below nor on the one above: Sa Calobra', need('reis'), () => {
   const { world, route } = load('reis'), s = S.build(world, route), place = S.placer(route, s.lat0, s.lon0);
-  assert.equal(s.stats.bridges.decks, 1);
+  assert.equal(s.stats.bridges.decks, 2, 'on the way down and on the way up');
   // Under it, over the whole lane, there is 4 m of air; and over it, where it climbs in a bend.
   let over = 0;
   for (const [from, to] of [[[39.83192, 2.81586], [39.83213, 2.81607]], [[39.83216, 2.81579], [39.83188, 2.81616]]].map(two => two.map(p => metreAt(route, p)))) for (let d = from; d <= to; d++) for (const off of [-2.5, 0, 2.5]) {
@@ -748,7 +750,8 @@ test('where our road passes over itself it is on a deck, and nothing of it stand
       const u = ((B[1] - C[1]) * (x - C[0]) + (C[0] - B[0]) * (y - C[1])) / e, v = ((C[1] - A[1]) * (x - C[0]) + (A[0] - C[0]) * (y - C[1])) / e;
       if (!(u >= 0 && v >= 0 && u + v <= 1)) continue;
       const z = u * A[2] + v * B[2] + (1 - u - v) * C[2] - p.z;
-      assert.ok(z < 0.15 || z > 4, `${z.toFixed(1)} m over the road at ${d} m, ${off} m right`);
+      // The road is ridden both ways, and drawn for each: in a bend the edge of the one lies up to 0.3 m over the other's.
+      assert.ok(z < 0.35 || z > 4, `${z.toFixed(2)} m over the road at ${d} m, ${off} m right`);
       if (z > 4) over++;
     }
   }
