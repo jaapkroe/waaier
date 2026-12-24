@@ -32,21 +32,28 @@ try {
   assert.deepEqual(x.wind, plan.wind);
   if (process.argv[2]) { mkdirSync(process.argv[2], { recursive: true }); await page.screenshot({ path: `${process.argv[2]}/wind.png` }); }
   console.log(`ok  ${x.on.filter(o => o.S > 0.25).length} of ten in a lee, over ${(Math.max(...x.side) - Math.min(...x.side)).toFixed(1)} m of a road of ${x.width} m`);
-  // The wide view has all of it in the picture, from the one edge of the road to the other.
+  // The wide view has all of it in the picture, from the one edge of the road to the other: I in its middle, wherever I rode.
+  await peek(page, 'app => { const s = app.session, d = s.others.map(o => o.d).sort((a, b) => a - b); s.ride.d = d[4]; }');
   const drawn = () => peek(page, `app => { const c = document.querySelector('canvas.world'), s = app.session, d = s.ride.d, at = new Map(c.riders.map(r => [r.id, r]));
     return s.others.filter(o => Math.abs(o.d - d) < 20).map(o => { const r = at.get(o.id); return !!r && r.x > 0 && r.x < c.clientWidth && r.y > 0 && r.y < c.clientHeight; }); }`);
   await until('all of the echelon in the picture', async () => { const all = await drawn(); return all.length >= 4 && all.every(Boolean); });
   // An arrow over the profile, in words for who cannot see it; and the line over the road says where I ride, with a ? for what that is.
   assert.match(await page.locator('.course').getAttribute('aria-label'), new RegExp(` windkracht 6, .*van ${x.air.side > 0 ? 'links' : 'rechts'}, `));
   assert.match(await page.locator('.c-wind .icon').evaluate(e => e.style.transform), /^rotate\(-?\d+deg\)$/);
-  await until('in the echelon', async () => /^In de waaier: \d+% uit de wind/.test(await page.locator('.shelter').textContent()), 60000);
-  await page.locator('.shelter').getByRole('button', { name: 'Uitleg: Waaier' }).click();
+  // Whether I am in a lee, or in the gutter, is up to who rides where (test/wind.test.mjs): here each is given.
+  const line = page.locator('.shelter'), given = (among, cf) => peek(page, `app => { const { lee, ride } = app.session; lee.among = () => '${among}';
+    Object.defineProperty(ride, 'cf', { get: () => ${cf}, set() {}, configurable: true }); }`);
+  await given('echelon', 0.7);
+  await until('in the echelon', async () => /^In de waaier: 30% uit de wind/.test(await line.textContent()));
+  await line.getByRole('button', { name: 'Uitleg: Waaier' }).click();
   await page.getByRole('dialog', { name: 'Waaier' }).getByText(/rijdt op de kant/).waitFor();
   await page.keyboard.press('Escape');
-  // No room left: in the gutter, close behind the last of a full road.
-  const [gutter] = await peek(page, `async app => { const s = app.session; s.lee.among = () => 'gutter'; const { cf } = s.ride; Object.defineProperty(s.ride, 'cf', { get: () => 1, set() {}, configurable: true });
-    await new Promise(r => setTimeout(r, 900)); const t = document.querySelector('.shelter').textContent; delete s.lee.among; delete s.ride.cf; s.ride.cf = cf; return [t]; }`);
-  assert.match(gutter, /^Op de kant: de waaier is vol/);
+  await given('gutter', 1);
+  await until('in the gutter', async () => /^Op de kant: de waaier is vol/.test(await line.textContent()));
+  await given('', 0.7);
+  await until('behind a wheel', async () => /^30% uit de wind/.test(await line.textContent()));
+  assert.equal(await line.getByRole('button', { name: 'Uitleg: Uit de wind' }).count(), 1, 'with the word for that');
+  await peek(page, 'app => { delete app.session.lee.among; delete app.session.ride.cf; app.session.ride.cf = 1; }');
   console.log('ok  the arrow of the wind, and the line over the road: in the echelon, in the gutter');
   // A lap by a rider's own legs: a time, and no record.
   await asReal(page);
