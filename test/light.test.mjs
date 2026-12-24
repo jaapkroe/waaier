@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { lightOf } from '../web/js/engine/sky.js';
 import { Light } from '../web/js/view/light.js';
 import { SCENE } from '../web/js/view/shaders/scene.js';
+import { aslant } from '../web/js/view/world.js';
 
 // Light, on a GPU that only keeps the block it is given.
 function light(sky) {
@@ -34,6 +35,22 @@ test('the block of the light has each number where the shaders read it', () => {
   same('uTime', [100]); // the clouds go round in an hour
   same('uHaze', l.haze); same('uTop', [...L.top, L.clouds.cover]); same('uLow', [...L.low, 1]);
   same('uSpan', [0, Math.atan2(L.sun[0], L.sun[1])]);
+});
+
+// The wind of the ride: the clouds go with it, faster the harder it blows; the leaves too (forest.js has the same).
+test('the clouds drift the way the ride’s wind goes', () => {
+  const sky = { season: 'summer', time: 'day', weather: 'clouds', lat: 52 }, drift = wind => { const { l, write } = light({ ...sky, wind }); return { l, at: write(10, true).slice(38, 40).map(Math.round) }; };
+  assert.deepEqual(drift({ bft: 3, from: 270 }).at.map(v => v + 0), [115, 0], 'from the west to the east');
+  assert.deepEqual(drift({ bft: 6, from: 0 }).at.map(v => v + 0), [0, -229], 'from the north, twice as hard');
+  const [x, y] = drift(null).at;
+  assert.ok(Math.abs(x - 102) < 2 && Math.abs(y - 51) < 2, 'without a wind a breeze from the west-southwest');
+  const { l } = drift({ bft: 6, from: 180 });
+  assert.ok(Math.abs(l.blow[1] - 2) < 1e-9);
+  assert.equal(l.set({ ...sky, wind: { bft: 6, from: 180 } }), false, 'the same wind is no other light');
+  // Rain falls with it too: seen across the wind aslant, more the harder it blows; seen along it straight down.
+  const [north, east] = [0, Math.PI / 2], fall = (bft, yaw) => aslant(light({ ...sky, wind: { bft, from: 270 } }).l.blow, yaw);
+  assert.ok(fall(3, north) > 0.2 && Math.abs(fall(6, north) - 2 * fall(3, north)) < 1e-9 && fall(6, north + Math.PI) < -0.4, 'to the right, and looking the other way to the left');
+  assert.ok(Math.abs(fall(6, east)) < 1e-9);
 });
 
 // A sky set again and again (each second of a ride, where the weather

@@ -2,13 +2,15 @@
 // have them (shaders/scene.js's SCENE): one block of numbers, written once a
 // frame, so that all of them may change while one rides. docs/world3d.md,
 // "The light".
-import { graded, lightOf, skyPicture } from '../engine/sky.js';
+import { blow, graded, lightOf, skyPicture } from '../engine/sky.js';
+import { SKY_WIDE } from './shaders/scene.js';
 
 // The binding every program has its block Scene on.
 const AT = 0;
+const DRIFT = 11.45; // m/s: how fast the clouds go by where the wind is 1 long (sky.js's blow)
 
 export class Light {
-  // sky: skyOf's or skyNow's. fog: m, how far one sees at most, whatever the weather. come: called when a sky's picture has.
+  // sky: skyOf's or skyNow's, with the ride's wind. fog: m, how far one sees at most, whatever the weather. come: called when a sky's picture has.
   constructor(gl, sky, come) {
     this.gl = gl;
     this.come = come;
@@ -23,10 +25,11 @@ export class Light {
 
   // From now on it is this sky. Its season is the build's, not this. True: another light than there was.
   set(sky) {
-    const { time, weather, lat, to, k = 0, rain, wet } = sky, key = [time, weather, lat, ...(k ? [to, k] : []), rain, wet].join();
+    const { time, weather, lat, to, k = 0, rain, wet, wind } = sky, key = [time, weather, lat, ...(k ? [to, k] : []), rain, wet, wind?.bft, wind?.from].join();
     if (key === this.key) return false;
     this.key = key;
     this.L = lightOf(sky);
+    this.blow = blow(wind);
     this.url = skyPicture(sky);
     return true;
   }
@@ -69,7 +72,7 @@ export class Light {
     const up = [L.top, L.low, L.haze].map(c => graded([1, span ? L.grade[3] : 0, 1], c));
     this.haze = up[2];
     this.data.set([...L.sunlight, L.shine, ...L.sun, time % 3600, ...L.skylight, L.clouds.grey, ...L.groundlight, L.wet, ...up[2], this.fog, ...L.air, L.rain,
-      ...L.grade, ...up[0], L.clouds.cover, ...up[1], clouds ? 1 : 0, span, Math.atan2(L.sun[0], L.sun[1]), 0, 0]);
+      ...L.grade, ...up[0], L.clouds.cover, ...up[1], clouds ? 1 : 0, span, Math.atan2(L.sun[0], L.sun[1]), ...this.blow.map(v => (v * DRIFT * time) % SKY_WIDE)]);
     gl.bindBufferBase(gl.UNIFORM_BUFFER, AT, this.buffer);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.data);
     if (!span) return;

@@ -40,7 +40,7 @@ import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
 import { SKY_FS, SKY_VS } from './shaders/sky.js';
 import { OPEN, SUNLIT, Shadows } from './shadows.js';
 import { PX, SURFACES, boardOf, surfaceOf, weathered } from './signs3d.js';
-import { names, rain } from './world.js';
+import { aslant, names, rain } from './world.js';
 
 // The pieces of a world, [{from, to, url}], a long one of one file in
 // stretches of it; of one the server still bakes, those not baked yet have no
@@ -62,7 +62,7 @@ const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
 export class World3D {
   // overlay: the drawn World, whose canvas the names go on. id: worldOf's.
-  // sky: the season, time and weather (engine/sky.js's skyOf); none: a
+  // sky: the season, time and weather (engine/sky.js's skyOf), and the ride's wind; none: a
   // summer's day. lines: those across the road (engine/lines.js). Nothing is
   // built until go(d) says where the rider is.
   constructor(overlay, id, route, sky = null, lines = []) {
@@ -553,7 +553,7 @@ export class World3D {
     c.riders = riders.map(({ r, q }) => ({ id: r.id, x: q[0], y: q[1], k: q[3] })); // who was drawn where, for the checks
     names(ctx, riders, w, (s.wider || 0) > 5);
     this.time += s.dt || 0;
-    rain(ctx, w, h, this.L, this.time);
+    rain(ctx, w, h, this.L, this.time, aslant(this.light.blow, this.cam.yaw));
   }
 }
 

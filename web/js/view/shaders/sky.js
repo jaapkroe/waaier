@@ -33,7 +33,7 @@ vec3 painted(vec3 d) {
   vec3 c = blue(d);
   c += uShine * uSun * (smoothstep(0.99962, 0.99984, s) + 0.35 * pow(s, 900.0)) * exp2(-2.0 * uTop.a);
   if (uLow.a < 0.5 || uTop.a <= 0.0 || up <= 0.0) return c;
-  highp vec2 q = d.xy / (up + 0.24) * 1200.0, at = uEye + q + WIND * uTime;
+  highp vec2 q = d.xy / (up + 0.24) * 1200.0, at = uEye + q + uSpan.zw;
   float far = smoothstep(0.0, 0.16 + 0.3 * uTop.a, up), all = thick(at, 1.0), k = min(all, 1.0);
   if (k <= 0.0) return c;
   // Towards the light: the sun, and what is higher in the picture.

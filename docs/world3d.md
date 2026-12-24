@@ -304,8 +304,9 @@ you is left out.
 
 Along the road grow the plants of its land: grass, cow parsley in spring,
 poppies by the corn, ferns, heather, reeds. Vines and corn stand on their fields
-in rows. Leaves and grass move in the wind, unless you asked your device for
-less motion.
+in rows. Leaves and grass lean and sway the way the ride's [wind](physics.md#wind)
+blows, more the harder it does, or in a breeze without one (`blow` in
+`web/js/engine/sky.js`), unless you asked your device for less motion.
 
 ### Life along the road
 
@@ -379,7 +380,8 @@ to every shader once a picture.
 
 ### The sky
 
-The app paints it: blue, deeper overhead, the sun, and clouds that drift. How
+The app paints it: blue, deeper overhead, the sun, and clouds that drift with
+the wind, as the rain falls aslant in it. How
 much of the sky the clouds cover is one number, so it can change slowly. The
 same clouds throw their shadows over the land and over you. If the server has a
 photo of such a sky made by [a model](generate.md), it shows that, except with

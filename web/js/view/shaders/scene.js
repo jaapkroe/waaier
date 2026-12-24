@@ -13,7 +13,7 @@ import { LUMA, SOFT } from '../../engine/sky.js';
 // far one sees on the level. uGrade: sky.js's grade. uTop, uLow: the sky's colours
 // at its top and low; uTop.a: how much of it the clouds cover, 0..1, uLow.a:
 // 1 once they are painted. uSpan: how high the sky's picture reaches (rad; 0: none),
-// and where the sun stands (rad from the north).
+// where the sun stands (rad from the north), and how far the clouds have drifted (m east and north).
 export const SCENE = `layout(std140) uniform Scene {
   highp vec3 uSun; highp float uShine;
   highp vec3 uToSun; highp float uTime;
@@ -85,14 +85,13 @@ vec3 hazed(vec3 c, float f, highp vec3 d) { return mix(c, min(hazeTo(d), 1.0), 1
 export const CURVE = `highp float fall(highp vec2 p) { return dot(p, p) / ${(2 * EARTH).toFixed(1)}; }`;
 
 // The clouds (paintings.js's WIDE.clouds, layer 1 of uWide), which lie flat
-// SKY_UP m over the land, repeat over SKY_WIDE m and drift with the wind
-// (a whole number of times SKY_WIDE in the hour uTime goes round in): thick,
+// SKY_UP m over the land, repeat over SKY_WIDE m and drift with the wind: thick,
 // how thick they are over a place, 0 at their edges to some 2, fine: how far
 // those fray.
 // shaded: how much of the sun they let through to a place at (m).
-const SKY_WIDE = 6144, SKY_UP = 1200;
+export const SKY_WIDE = 6144;
+const SKY_UP = 1200;
 export const CLOUDS = `uniform mediump sampler2DArray uWide;
-const highp vec2 WIND = vec2(${(6 * SKY_WIDE / 3600).toFixed(2)}, ${(3 * SKY_WIDE / 3600).toFixed(2)});
 float thick(highp vec2 at, float fine) {
   highp vec2 u = at / ${SKY_WIDE.toFixed(1)};
   vec4 c = textureLod(uWide, vec3(u, 1.0), fine > 0.0 ? 0.0 : 2.0);
@@ -102,7 +101,7 @@ float thick(highp vec2 at, float fine) {
 }
 float shaded(highp vec2 at) {
   if (uLow.a < 0.5 || uShine < 0.02) return 1.0;
-  return 1.0 - 0.7 * smoothstep(0.0, 0.7, thick(at + uToSun.xy / max(uToSun.z, 0.2) * ${SKY_UP.toFixed(1)} + WIND * uTime, 0.0));
+  return 1.0 - 0.7 * smoothstep(0.0, 0.7, thick(at + uToSun.xy / max(uToSun.z, 0.2) * ${SKY_UP.toFixed(1)} + uSpan.zw, 0.0));
 }`;
 
 // The sky's picture (uSkyMap) the way d looks, at mip level lod,

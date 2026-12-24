@@ -27,16 +27,16 @@ float over(float d, float at, float turn) { return smoothstep(${OVER.toFixed(2)}
 const PART = `float dither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
 float part(float a) { return a >= 1.0 ? 1.0 : a + (dither() - 0.5) * 0.24; }`, TWIGS = `${LAYER.twigs}.0`;
 
-// How far a leaf goes with the wind: a slow sway, and gusts that run over the
-// land. at: where it stands; k: how far, of its own.
+// How far a leaf goes with the wind: it leans the way that goes, swaying, and
+// gusts run over the land. at: where it stands; k: how far, of its own.
 const WIND = `
-uniform float uWind; // how hard it blows, 0: still
+uniform vec2 uWind; // the way the air goes, as long as it is hard (sky.js's blow); 0: still
 vec3 blown(highp vec2 at, highp vec3 q, float k) {
-  highp float t = uTime;
-  float gust = 0.35 + 0.65 * smoothstep(0.2, 0.9, 0.5 + 0.5 * sin(dot(at, vec2(0.043, 0.021)) - t * 0.75) * sin(dot(at, vec2(-0.013, 0.031)) - t * 0.31));
+  highp float t = uTime, hard = length(uWind), along = dot(at, uWind) / hard, across = dot(at, vec2(-uWind.y, uWind.x)) / hard;
+  float gust = 0.35 + 0.65 * smoothstep(0.2, 0.9, 0.5 + 0.5 * sin(0.048 * along - 0.75 * hard * t) * sin(0.034 * across - 0.31 * t));
   float a = sin(t * 1.3 + dot(at, vec2(0.31, 0.17))) * 0.6 + 0.5;
   vec2 flutter = vec2(sin(t * 4.7 + dot(q, vec3(3.1, 1.7, 2.3))), sin(t * 4.1 + dot(q, vec3(1.9, 2.9, 1.3)))) * 0.22;
-  return vec3((vec2(0.89, 0.45) * a + flutter) * gust, 0.0) * k * uWind;
+  return vec3((uWind * a + flutter * hard) * gust, 0.0) * k;
 }`;
 
 export const TREE_VS = `#version 300 es
@@ -81,7 +81,7 @@ void main() {
   vec3 q = aPos.xyz * vec3(vec2(uGrow > 0.5 ? 1.0 : girth(turn)), 1.0), n = aN.xyz;
   q = vec3(c * q.x - s * q.y, s * q.x + c * q.y, q.z) * size;
   n = vec3(c * n.x - s * n.y, s * n.x + c * n.y, n.z);
-  if (uWind > 0.0) q += blown(aAt.xy, q, aCard.w * (uGrow > 0.5 ? 0.34 * size : 0.05 * sqrt(size * 8.0)) * (1.0 - smoothstep(45.0, 75.0, d)));
+  if (uWind != vec2(0.0)) q += blown(aAt.xy, q, aCard.w * (uGrow > 0.5 ? 0.34 * size : 0.05 * sqrt(size * 8.0)) * (1.0 - smoothstep(45.0, 75.0, d)));
   vP = b + q;
   // What hangs between me and the camera, or before it, is not there.
   float t = clamp(dot(vP, uMe) / max(dot(uMe, uMe), 1.0), 0.0, 1.0);

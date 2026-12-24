@@ -116,6 +116,14 @@ export const anyWay = () => WAYS[Math.floor(Math.random() * WAYS.length)];
 const within = (x, lo, hi) => Number.isFinite(x) && x >= lo && x < hi;
 export const validWind = w => w === undefined || (!!w && within(w.bft, 1, 9) && within(w.from, 0, 360) && (w.any === undefined || typeof w.any === 'boolean'));
 
+// The wind as the worlds show it: [x, y], the way the air goes, east and north, 1 long at 3 Beaufort and longer by as
+// much as it is harder. Without one a breeze of that blows, or nothing in the world would move.
+const BREEZE = { bft: 3, from: 243.435 };
+export function blow(wind) {
+  const { bft, from } = wind || BREEZE, a = (from * Math.PI) / 180;
+  return [(-Math.sin(a) * bft) / 3, (-Math.cos(a) * bft) / 3];
+}
+
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255);
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);

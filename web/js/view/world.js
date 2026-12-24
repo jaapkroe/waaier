@@ -11,7 +11,7 @@ import { FIELD, GONE, bird as flight, drives, flocks, startles, train } from '..
 import { passes, pattern } from '../engine/lines.js';
 import { Pace } from '../engine/pace.js';
 import { place } from '../engine/route.js';
-import { lightOf, seasonal, shade, tone } from '../engine/sky.js';
+import { blow, lightOf, seasonal, shade, tone } from '../engine/sky.js';
 import { BACK, acrossAt, camera, half, lens, pathAt, room } from '../engine/world/camera.js';
 import { EX } from '../engine/world/levels.js';
 import { animal, bird, coach, house, mill, post, shape, sign, tower, tractor, tree } from './blocks.js';
@@ -207,7 +207,7 @@ export class World {
     // Who was drawn where, for the checks.
     c.riders = riders.map(({ rider, q }) => ({ id: rider.id, x: q[0], y: q[1], k: q[3] }));
     names(ctx, riders.map(({ rider, q }) => ({ r: rider, q })), w, more > 5);
-    if (!s.bare) rain(ctx, w, h, this.p.L, this.time);
+    if (!s.bare) rain(ctx, w, h, this.p.L, this.time, aslant(blow(this.sky?.wind), cam.yaw));
   }
 
   // A flat shape on the land, [x, y, z, ...], cut where it comes too near. colour:
@@ -610,19 +610,24 @@ function onSquare(p, i, j) {
 // For #poly, over and over: a shape's points from the camera, right, up and ahead, and on the screen.
 const [A, B, D, E, X, Y] = Array.from({ length: 6 }, () => new Float64Array(512));
 
-// Rain: streaks that fall, slanting a little, over all of it, the more and
-// the clearer the harder it rains (L.rain). t: s.
-export function rain(ctx, w, h, L, t) {
+// How far rain goes to the right in the picture for each it falls, in a wind
+// (sky.js's blow) for who looks `yaw` rad from the north.
+const SLANT = 0.4; // where the wind is 1 long: 2.8 m/s at a rider, and drops fall at some 7
+export const aslant = ([x, y], yaw) => SLANT * (x * Math.cos(yaw) - y * Math.sin(yaw));
+
+// Rain: streaks that fall over all of it, the more and the clearer the harder
+// it rains (L.rain). t: s; slant: to the right (aslant).
+export function rain(ctx, w, h, L, t, slant) {
   if (!L.rain) return;
   ctx.strokeStyle = `rgba(225,232,240,${0.3 + 0.2 * L.rain})`;
   ctx.lineWidth = 1.2;
   ctx.beginPath();
-  const n = Math.round(Math.min(160, (w * h) / 6000) * L.rain);
+  const n = Math.round(Math.min(160, (w * h) / 6000) * L.rain), wide = w + 60;
   for (let i = 0; i < n; i++) {
     const len = 14 + hash(i + 300) * 18, fall = 700 + hash(i + 400) * 500;
-    const x = hash(i + 100) * (w + 60) - 30, y = ((hash(i + 200) * (h + len) + t * fall) % (h + len)) - len;
+    const y = ((hash(i + 200) * (h + len) + t * fall) % (h + len)) - len, x = ((((hash(i + 100) * wide + slant * y) % wide) + wide) % wide) - 30;
     ctx.moveTo(x, y);
-    ctx.lineTo(x - len * 0.18, y + len);
+    ctx.lineTo(x + len * slant, y + len);
   }
   ctx.stroke();
 }

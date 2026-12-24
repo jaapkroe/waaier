@@ -237,7 +237,7 @@ export class Forest {
     // My middle, from the camera; not seen: a little ahead of it.
     const at = me ? [me[0], me[1], me[2] + 1.1].map((v, i) => v - f.eye[i]) : [Math.sin(f.cam.yaw) * 7, Math.cos(f.cam.yaw) * 7, -1.4];
     gl.uniform3f(tree.u.uMe, ...at);
-    gl.uniform1f(tree.u.uWind, this.still || f.plain ? 0 : 1);
+    gl.uniform2f(tree.u.uWind, ...(this.still || f.plain ? [0, 0] : f.world.light.blow));
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.uniform1f(tree.u.uGrow, 0);
     if (N) { gl.uniform2f(tree.u.uReach, 0, N); this.#some(f, near); }
@@ -259,7 +259,7 @@ export class Forest {
     if (k === 1) {
       gl.uniform2f(prog.u.uReach, 0, 1e6);
       gl.uniform1f(prog.u.uGrow, 0);
-      gl.uniform1f(prog.u.uWind, 0);
+      gl.uniform2f(prog.u.uWind, 0, 0);
       gl.uniform3f(prog.u.uMe, 0, 0, 0);
       this.#some(f, this.near[3]);
       return;

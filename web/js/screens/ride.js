@@ -188,10 +188,10 @@ export function rideScreen(app) {
   let look = null;
 
   // The season, the time of day and the weather the host chose, or as at
-  // first: in the drawn world and the 3D one. Where the weather changes on
+  // first, and the ride's wind: in the drawn world and the 3D one. Where the weather changes on
   // the way, it is that of the ride's clock (at: s), a second at a time;
   // when that jumps (a step skipped), the weather hurries after it.
-  const chosen = skyOf(s.plan?.sky, s.route?.lat?.[0] ?? 52), turns = s.plan?.changing && s.plan.changing + s.rideNo;
+  const chosen = { ...skyOf(s.plan?.sky, s.route?.lat?.[0] ?? 52), wind: s.wind }, turns = s.plan?.changing && s.plan.changing + s.rideNo;
   let at = s.elapsed;
   let sky = turns ? skyNow(chosen, turns, Math.floor(at)) : chosen;
   const weather = dt => {
