@@ -48,7 +48,8 @@ what it read in `ROUTES_DATA` (`routes/data/` when not set): the map's
 parts in `parts/`, the tiles in `tiles/`. A world takes some 20 s, all
 of them some 15 minutes; again, with what was read kept, less. A test of a
 world not made skips it and says so; `routes.mjs` without a world keeps
-what its `roads/<id>.json` has of it; `make image` stops without any.
+what its `roads/<id>.json` has of it; `make image` stops where a route has
+none, and names it.
 
 `web/routes.json` is light, what the route choice shows of each route: its
 name, hint, kind, country, whether it has a world, length, climbing,

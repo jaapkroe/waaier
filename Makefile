@@ -78,7 +78,8 @@ apk: ## the Android app, for Android's SDK and Gradle: android/app/build/outputs
 
 # --pull=newer: a Go fix published under the same tag reaches the next build.
 image: ## build localhost/waaier:current, with the worlds of make worlds
-	@ls web/worlds/*.bin >/dev/null 2>&1 || { echo 'web/worlds/ has no worlds: make worlds first'; exit 1; }
+	@none=; for f in web/roads/*.json; do id=$$(basename $$f .json); [ -e web/worlds/$$id.bin ] || [ -d web/worlds/$$id ] || none="$$none $$id"; done; \
+	[ -z "$$none" ] || { echo "routes without a 3D world; first: make worlds IDS=\"$${none# }\""; exit 1; }
 	podman build --pull=newer --build-arg GIT_SHA=$(SHA) -t localhost/waaier:$(SHA) -t localhost/waaier:current .
 
 # The unit, on every install and deploy: an older one may lack what the new

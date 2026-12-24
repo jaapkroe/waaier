@@ -18,6 +18,9 @@ Build it on the machine itself:
     make worlds     # the 3D worlds of our routes: some 15 minutes, once
     make image      # localhost/waaier:current
 
+After an update with new routes `make image` stops and names the routes that
+have no world yet, with the command that makes only those.
+
 There is also an image for x86-64 on GitHub's registry, once a `v` tag has been
 pushed and the owner has made the package public. It comes without the 3D
 worlds, as they are not in git: riders see our routes as the drawn road.
