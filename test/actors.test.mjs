@@ -251,9 +251,9 @@ const has = id => existsSync(new URL(`../web/worlds/${id}.bin`, import.meta.url)
 for (const id of ['furka', 'kwaremont']) {
   test(`on ${id} all of them stand on free ground, and none by the tracks of a railway`, has(id) ? {} : { skip: `no world of ${id}: make worlds` }, () => {
     const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url))), packed = ROADS.find(r => r.id === id), route = R.unpack(packed);
-    const world = S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), { life } = S.build(world, route, { detail: 2, lines: lines(route, 0, packed.land) });
+    const world = S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)), { life, cls } = S.raise(world, route, { detail: 2, lines: lines(route, 0, packed.land) });
     const place = S.placer(route, world.lat0, world.lon0), G = Array.from({ length: Math.floor(route.total / 5) }, (_, i) => place(i * 5));
-    const name = (x, y) => world.cls.nearest(x, y);
+    const name = (x, y) => cls.nearest(x, y); // the land as built: a puddle of the map's is grass there
     assert.ok(life.still.length > 100);
     for (const a of life.still) {
       const off = Math.min(...G.map(p => Math.hypot(p.x - a.x, p.y - a.y)));
