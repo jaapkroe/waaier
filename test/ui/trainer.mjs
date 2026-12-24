@@ -548,8 +548,8 @@ try {
   assert.equal(await k.page.evaluate(() => document.querySelector('.ride').classList.contains('alone')), true);
   assert.deepEqual(k.errors, []);
   console.log('ok  alone to a finish with the meter: the race box under it, on a phone with a notch too');
-  // The drawn road on the Oosterscheldekering: water beside the barrier,
-  // the land of Neeltje Jans between; on the way back from the end as well.
+  // The drawn road round the Oosterschelde: water beside the barrier, the land
+  // of Neeltje Jans between, water by the Zeelandbrug; on a second lap as well.
   const by = await k.page.evaluate(async () => {
     const [{ World }, { unpack }, { app }] = await Promise.all([import('/js/view/world.js'), import('/js/engine/route.js'), import('/js/main.js')]);
     const route = unpack(await (await fetch('/roads/oosterschelde.json')).json());
@@ -562,13 +562,13 @@ try {
       const blue = (x, y) => { const [r, , b] = c.getContext('2d').getImageData(x, Math.round(c.height * y), 1, 1).data; return b > r + 40; };
       return [5, c.width - 5].some(x => [0.54, 0.58, 0.62].some(y => blue(x, y))) ? 'water' : 'land'; // at one height it may be the handrail
     };
-    const out = [1100, 5000, 8000, 2 * route.total - 1100, 2 * route.total - 5000].map(side);
+    const out = [4200, 8840, 11800, 31000, route.total + 4200, route.total + 8840].map(side);
     c.remove();
     return out;
   });
-  assert.deepEqual(by, ['water', 'land', 'water', 'water', 'land']);
+  assert.deepEqual(by, ['water', 'land', 'water', 'water', 'water', 'land']);
   await k.ctx.close();
-  console.log('ok  the drawn road on the Oosterscheldekering: water each side on the barrier, land between, there and back');
+  console.log('ok  the drawn road round the Oosterschelde: water by the barrier, land between, water by the Zeelandbrug, and so on the next lap');
   // An iPhone without Bluetooth: Safari, Chrome there and the web app on
   // the home screen point to the app, with the way there step by step; the
   // app itself, should its Bluetooth be missing, says so. A server without
