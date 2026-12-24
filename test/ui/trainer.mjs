@@ -233,8 +233,11 @@ try {
   const wattsAgain = n => x.page.waitForFunction(k => { const w = window.wrote.slice(k).map(o => o[0]); return w.includes(0) && w.indexOf(5) > w.indexOf(0); }, n, { timeout: 8000 });
   const noted = text => x.page.waitForFunction(t => document.getElementById('note').textContent.startsWith(t), text, { timeout: 6000 });
   const again = x.page.getByRole('button', { name: 'Opnieuw verbinden', exact: true });
+  // Right at the start, where the ride tells its tips one after another: none of them takes the warning's place.
   await drop();
   await noted('Trainer weg. Trap door');
+  await sleep(1000);
+  assert.match(await x.page.evaluate(() => document.querySelector('#note.show')?.textContent || 'Trainer weg'), /^Trainer weg/);
   await again.waitFor({ timeout: 3000 });
   const was = await samples();
   await sleep(2500);

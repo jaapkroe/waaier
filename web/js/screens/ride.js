@@ -1058,10 +1058,14 @@ export function rideScreen(app) {
           && T('Schakelen op het scherm (virtuele versnellingen) staat uit. '
             + 'Een trainer met één tandwiel, zoals een Zwift Cog? Zet ze aan bij Instellingen, onder Rijden.',
             'Shifting on the screen (virtual gears) is off. A trainer with one cog, such as a Zwift Cog? Turn them on in Settings, under Riding.');
-        // After what the workout itself says at its start.
-        const first = Math.max(0, ...says.map(x => x[1]));
-        [fair, guessed, follows, best, wideTip, gearsTip].filter(Boolean)
-          .forEach((text, i) => setTimeout(() => { if (el.isConnected) note(text, { ms: 8000 }); }, first + i * 8000));
+        // One after another, after what the workout itself says at its start, and none over a warning (a trainer lost).
+        const tips = [fair, guessed, follows, best, wideTip, gearsTip].filter(Boolean), tell = () => {
+          if (!el.isConnected || !tips.length) return;
+          const warned = !!document.querySelector('#note.show.bad');
+          if (!warned) note(tips.shift(), { ms: 8000 });
+          setTimeout(tell, warned ? 1000 : 8000);
+        };
+        setTimeout(tell, Math.max(0, ...says.map(x => x[1])));
       }
     }
   }
