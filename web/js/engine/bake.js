@@ -40,7 +40,8 @@ import { TILE } from './scenery.js';
 const M = 111195.08; // m per degree of latitude, as route.js
 const RAD = Math.PI / 180;
 const CELL = 5; // m per cell of the ground grids
-export const MOST = 4000 * 4000; // cells at most: 20 × 20 km, or longer and as much narrower (the Alpe's world is 8 × 9 km); a route whose box fits is one world
+export const SIDE = 4000; // cells: 20 km (the Alpe's world is 8 × 9 km)
+const MOST = SIDE * SIDE; // cells at most: 20 × 20 km, or longer and as much narrower
 // What covers the ground (the renderer has the colours).
 const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] =
   Array.from({ length: 19 }, (_, i) => i);

@@ -63,10 +63,11 @@ follow from the route: the country from Overture's borders, the region from the
 country and the heights (`styleOf` in `looks.js`), and mountains round it when
 it climbs far.
 
-A route whose box is no larger than 20 by 20 km is baked whole (`MOST` in
-`bake.js`). A larger one is baked in pieces of some 5 km that fit together at
-their edges. The bake reads the map a part at a time, so it needs memory for the
-box and not for the country.
+A route that fits in a box of 20 km a side (`SIDE` in `bake.js`) is baked whole. A
+longer one is baked in pieces of some 5 km that fit together at their edges, so
+the first is there sooner. One of ours is always one file, and may be longer
+where its box is narrower. The bake reads the map a part at a time, so it needs
+memory for the box and not for the country.
 
 ### Worlds from the server
 

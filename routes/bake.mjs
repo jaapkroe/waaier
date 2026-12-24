@@ -13,7 +13,7 @@
 // --pieces bakes a route as the server does: from {"points": [[lat, lon,
 // ele?], ...]} (as POST /api/worlds takes it; "key" names the worlds), in a
 // file or on stdin (-), or from a GPX file as the app reads it. Whole, as
-// one piece, where its world fits in one (bake.js's MOST cells); else in
+// one piece, where its world is at most 20 km a side (bake.js's SIDE); else in
 // pieces of some 5 km of route (PIECE), one after the other, each in the
 // frame of the route's first point and with its own box round its stretch:
 // its world as <dir>/<i>-<hash>.bin, named by its bytes, and
@@ -44,7 +44,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bake, defaults, MOST, THEMES, worldBox } from '../web/js/engine/bake.js';
+import { bake, defaults, SIDE, THEMES, worldBox } from '../web/js/engine/bake.js';
 import { openParquet, groupsInBox } from '../web/js/engine/parquet.js';
 import { crossings, heightsAlong, straighten, BRIDGE, TUNNEL } from '../web/js/engine/profile.js';
 import { build, meters, parseGpx } from '../web/js/engine/route.js';
@@ -315,10 +315,11 @@ export function piecesOf(r, o) {
   return out;
 }
 
-// Whether the world of route r fits in one, of MOST cells, as bake.js counts them.
+// Whether route r is baked as one world: SIDE cells a side at most, as bake.js counts them. One of ours may be longer and narrower; one that
+// a ride waits for comes sooner in pieces, and an app from before engine/world/crop.js builds one file whole, however long.
 function fits(r, o) {
   const { W, H } = worldBox(r, o);
-  return W * H <= MOST;
+  return W <= SIDE && H <= SIDE;
 }
 
 // The route of --pieces: a JSON file (or stdin) as POST /api/worlds takes
