@@ -346,6 +346,7 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
     new MutationObserver(() => { const f = document.querySelector('.moment.show strong')?.textContent; if (f && window.words.at(-1) !== f) window.words.push(f); })
       .observe(document.querySelector('.moment'), { attributes: true, childList: true });
   })));
+  await until('the ride', async () => (await Promise.all(both.map(p => peek(p, app => app.session.wait === 0)))).every(Boolean), 80000);
   await peek(h.page, app => app.session.op('seek', 20 * 60));
   await until('it rains on both', async () => (await Promise.all(both.map(p => p.evaluate(() => document.querySelector('canvas.world').sky.wet > 0.5)))).every(Boolean), 120000);
   for (const p of both) assert.ok((await p.evaluate(() => window.words)).includes('Er komt een bui aan'), `the ride says so: ${await p.evaluate(() => window.words)}`);

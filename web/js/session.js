@@ -24,6 +24,10 @@ const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 // s at most that are ridden at once, when the page was held up: a tab out of
 // sight is called once a minute by some browsers; a computer that slept did not ride.
 const HELD = 90;
+// s before the ride that count down, once everyone's picture can be ridden:
+// in a group as the server has it (room.go's countdown), alone; and how long
+// a ride alone waits for its picture at most, as the server waits (waitMost).
+const COUNT = 5, ALONE = 3, WAIT = 60;
 // Virtual gears for a trainer with one cog: the road's pull, 12% a gear.
 export const GEARS = 5; // either way of the road as it is
 export const gearOf = g => 1.12 ** g;
@@ -73,11 +77,11 @@ export class Session {
     this.reps = this.workout ? W.intervals(this.workout) : [];
     this.rideNo = solo ? 0 : net.room.ride;
     if (solo) {
-      this.local = { riders: [{ id: 'me', on: true, times: {} }], host: 'me', coach: '', clock: { pos: 0, at: Date.now() + 3000, run: true, level: 1 } };
+      this.local = { riders: [{ id: 'me', on: true, times: {} }], host: 'me', coach: '', clock: { pos: 0, at: Date.now() + (WAIT + ALONE) * 1000, run: true, level: 1 } };
       this.renew();
     }
     this.you = solo ? 'me' : net.you;
-    this.begins = this.clock.at;
+    this.began = null; // when the ride began, on now()'s clock: null before
     this.hr = new W.HrGuard();
     this.ease = new W.ErgEase();
     this.match = new W.PowerMatch();
@@ -147,7 +151,7 @@ export class Session {
     const { riders, done, clock } = this.seenRoom, off = net.now() - Date.now(), mine = riders.find(r => r.id === this.you);
     this.local = { riders: [mine, ...riders.filter(r => r !== mine).map(r => ({ ...r, on: false }))], done, host: this.you, coach: '',
       clock: { ...clock, at: clock.at - off, adj: { [this.you]: (clock.adj?.[this.you] || 1) * (this.test ? 1 : mine.own || 1) } } };
-    this.begins -= off;
+    if (this.began !== null) this.began -= off;
     this.left = new Map(this.others.map(o => [o.id, o.d]));
     this.solo = true;
   }
@@ -160,7 +164,14 @@ export class Session {
   get hues() { return hues((this.room || this.seenRoom).riders); }
   get clock() { return (this.solo ? this.local : net.room).clock; }
   now() { return this.solo ? Date.now() : net.now(); }
+  // When the ride begins, as things stand: the clock says, until it has begun
+  // (docs/server.md, "The start").
+  get begins() { return this.began ?? (this.room || this.seenRoom).clock.at; }
   get wait() { return Math.max(0, (this.begins - this.now()) / 1000); }
+  // The last seconds of that count down, and before them it waits for who
+  // cannot ride yet (holds).
+  get counts() { return this.solo ? ALONE : COUNT; }
+  get holds() { return this.wait > this.counts + 0.3; } // our clock may be a little off
   get since() { return (this.now() - this.begins) / 1000; }
   get elapsed() { return W.elapsed(this.clock, this.now()); }
   // A group that rides along with another is led by that one's coach.
@@ -172,13 +183,31 @@ export class Session {
   // Virtual gears: where the trainer follows the road, one does, and they are on.
   get shifts() { return !this.erg && sensors.controls && gearsOn(); }
 
+  // ---------- the start ----------
+
+  // My picture can be ridden: said until the server has it.
+  there() {
+    if (this.solo) { this.go(); return; }
+    const mine = this.room?.riders.find(r => r.id === this.you), t = performance.now();
+    if (!mine || mine.watch || mine.there || t - (this.saidThere ?? -Infinity) < 1000) return;
+    this.saidThere = t;
+    net.send({ t: 'there', ride: this.rideNo });
+  }
+
+  // Whether I may say that nobody is waited for any longer: alone, or the host's or the coach's; and to do so.
+  get starts() { const r = this.room; return this.solo || (!r.follows && (r.host === this.you || r.coach === this.you)); }
+  go() {
+    if (this.solo) this.local.clock.at = Math.min(this.local.clock.at, Date.now() + ALONE * 1000);
+    else net.send({ t: 'start' });
+  }
+
   // ---------- the coach ----------
 
   op(op, x, id) {
     if (!this.solo) { net.send({ t: 'clock', op, x, id }); return; }
-    const c = this.clock;
-    if (op === 'run' || op === 'pause') Object.assign(c, { pos: this.elapsed, at: Date.now(), run: op === 'run' });
-    else if (op === 'seek') Object.assign(c, { pos: x, at: Date.now() });
+    const c = this.clock, at = Math.max(c.at, Date.now()); // before the ride: it begins no sooner by this
+    if (op === 'run' || op === 'pause') Object.assign(c, { pos: this.elapsed, at, run: op === 'run' });
+    else if (op === 'seek') Object.assign(c, { pos: x, at });
     else c[op] = x;
   }
 
@@ -375,6 +404,10 @@ export class Session {
     this.last = t;
     if (!this.room) return;
     this.seenRoom = this.room;
+    if (this.wait === 0 && this.began === null) {
+      this.began = this.clock.at;
+      if (!this.rec.samples.length) this.rec.meta.start = Date.now(); // the wait is no part of the ride recorded
+    }
     // The countdown to the start and to each step, on the audio clock.
     const [w, c, at] = [this.workout, this.clock, this.elapsed];
     this.countdown.look(t / 1000, coming({ wait: this.wait, race: this.finish > 0, workout: w, t: at, run: c.run, reps: this.reps }),

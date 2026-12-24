@@ -23,11 +23,12 @@ let stop = await serve(env);
 const b = await launch();
 const all = [];
 const until = async (what, fn, ms = 15000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn()) return; throw new Error('never: ' + what); };
-// A rider without a browser, as a club fills up.
+// A rider without a browser, as a club fills up: ready for each ride at once.
 const bare = (code, name, i) => new Promise((ok, no) => {
   const s = new WebSocket(`ws://localhost:${PORT}/ws`);
   s.onopen = () => s.send(JSON.stringify({ t: 'join', code, person: String(i).padStart(32, '0'), rider: { name, ftp: 200 + i * 10, est: i === 1, maxhr: 180 + i } }));
-  s.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'joined') ok(Object.assign(s, { me: m.you })); if (m.t === 'error') no(new Error(m.code)); };
+  s.onmessage = e => { const m = JSON.parse(e.data); if (m.t === 'joined') ok(Object.assign(s, { me: m.you })); if (m.t === 'error') no(new Error(m.code));
+    if (m.t === 'room' && m.room.phase === 'ride' && !m.room.riders.find(r => r.id === s.me)?.there) s.send(JSON.stringify({ t: 'there', ride: m.room.ride })); };
 });
 // The drawn road, as in group.mjs.
 const set = { world3d: false };

@@ -334,7 +334,7 @@ export function coachBoard(s, { open, road }) {
       say(JSON.stringify([word, j?.state, p.aim, held]), j, j && way(j), two(word, p.aim > 0 && T(`doel ${p.aim} W`, `target ${p.aim} W`), held));
       if (j) n[j.state === 'good' ? 'good' : j.way > 0 ? 'low' : 'high']++;
     }
-    const line = [s.wait > 0 && T(`Start over ${Math.ceil(s.wait)} s`, `Starts in ${Math.ceil(s.wait)} s`),
+    const line = [s.wait > 0 && !s.holds && T(`Start over ${Math.ceil(s.wait)} s`, `Starts in ${Math.ceil(s.wait)} s`),
       riders.length && T(`${riders.length} op de fiets`, `${riders.length} on the bike`), free, running && T(`${n.good} op doel`, `${n.good} on target`),
       n.low && T(`${n.low} te laag`, `${n.low} too low`), n.high && T(`${n.high} te hoog`, `${n.high} too high`),
       n.in && T(`${n.in} binnen`, `${n.in} in`), n.away && T(`${n.away} even weg`, `${n.away} away`)].filter(Boolean).join(' · ');

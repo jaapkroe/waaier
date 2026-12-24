@@ -406,14 +406,14 @@ func (r *room) logMatch(now time.Time) {
 		p.st = nil
 	}
 	r.match, r.seats, r.logged, r.lastAt = randomHex(8), nil, false, now
-	r.listAt, r.logOf = time.UnixMilli(r.clock.At), along{}
+	r.logOf = along{}
 }
 
 // listMatch writes the match record once the countdown is over, with a seat
 // for each who rides then; when the room has written rides enough of late,
 // the ride is not in the log.
 func (r *room) listMatch(now time.Time) {
-	if r.match == "" || r.logged || now.Before(r.listAt) {
+	if r.match == "" || r.logged || now.UnixMilli() < r.clock.At {
 		return
 	}
 	if !spend(&r.matchLeft, matchBurst, matchEvery, now) {
@@ -489,7 +489,7 @@ func (r *room) unsit(p *rider) {
 // still, though their phones keep saying where, is not moving (rideIdle).
 func (r *room) moves(p *rider) {
 	s, x := p.st, p.pos[0]
-	if s == nil || s.by != p || !(x >= 0 && x < 1e7) {
+	if s == nil || s.by != p || !(math.Abs(x) < 1e7) {
 		return
 	}
 	if !s.placed {

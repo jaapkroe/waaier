@@ -454,9 +454,10 @@ try {
   }
   await c.page.setViewportSize({ width: 1180, height: 820 });
   console.log('ok  the tiles whole on the tablet, as it lies and upright');
-  // Bram reloads his page: back on the road, and as fast as he went, not
-  // from a standstill; his trainer comes back after it (the demo, again).
-  const was = await peek(c.page, '(app) => app.session.ride.v');
+  // Bram reloads his page: back on the road, and as fast as he went when it
+  // was last kept (every ten seconds; the road is up and down here), not from
+  // a standstill; his trainer comes back after it (the demo, again).
+  const was = await peek(c.page, "(app) => Math.min(app.session.ride.v, JSON.parse(localStorage.getItem('waaier.live')).v)");
   // Looked at by the page itself, the moment he is back: without his trainer
   // he slows down, much on a slow machine.
   await c.page.addInitScript(() => addEventListener('DOMContentLoaded', async () => {

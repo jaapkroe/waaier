@@ -167,7 +167,7 @@ try {
   await hp.getByRole('button', { name: 'Vergelijk de veiligheidscode' }).waitFor({ timeout: 20000 });
   await hp.getByRole('button', { name: 'Finish: meer' }).click();
   await hp.getByRole('button', { name: /Start de rit/ }).click();
-  await hp.locator('.race strong').waitFor({ timeout: 15000 });
+  await hp.locator('.race strong').waitFor({ timeout: 60000 }); // once all four have the road
   await hp.locator('.callbtns').getByRole('button', { name: 'Vergelijk de veiligheidscode' }).waitFor({ timeout: 20000 });
   assert.equal(await hp.locator('.tools > *').count(), 4, 'the coach’s screen, the messages, settings, zen');
   assert.equal(await hp.locator('.meter').count(), 1, 'the meter');

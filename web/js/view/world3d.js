@@ -156,6 +156,15 @@ export class World3D {
     this.c.hidden = !this.ready;
   }
 
+  // Whether the road from a to b, m as ridden, is there to ride on; what the server still bakes is not waited for.
+  has(a, b) {
+    for (let d = a; this.ready && d <= b; d += 50) {
+      const { at, own } = this.held.at(d);
+      if ([at, own].some(k => !this.parts.has(k) && this.pieces[k].url)) return false;
+    }
+    return this.ready;
+  }
+
   #build(k) {
     const p = this.pieces[k], worker = new Worker(new URL('./scenery-worker.js', import.meta.url), { type: 'module' });
     const job = (this.job = { i: k, worker });

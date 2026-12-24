@@ -17,9 +17,11 @@ It runs in the browser, needs no account and costs nothing.
 
 **Ride together.** Start a group and share the link: there is room for 16
 riders, and four more to cheer or coach. The video call goes straight from
-device to device. Strong and not so strong legs can share a wheel: before the
-start you choose whether 80% of your FTP goes as fast as 80% of anyone's,
-whether the group holds you together, or whether it is each for themselves.
+device to device. Nobody is left behind at the line: the countdown waits until
+everyone has the road on their screen. Strong and not so strong legs can share a
+wheel: before the start you choose whether 80% of your FTP goes as fast as 80%
+of anyone's, whether the group holds you together, or whether it is each for
+themselves.
 
 **Ride real roads.** 35 of them, from the Kwaremont's cobbles and the Alpe
 d’Huez to Tuscany's gravel and Mount Fuji, with the houses, trees and mountains

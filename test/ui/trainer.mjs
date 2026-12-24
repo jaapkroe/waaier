@@ -71,7 +71,7 @@ async function underMeter(page) {
 }
 try {
   for (const kind of ['ftms', 'fec', 'power', 'deaf']) {
-    const r = await rider(b, 'Jaap', { ftp: 260 });
+    const r = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false } });
     await r.page.evaluate(fake, kind);
     const { page } = r;
     await page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
@@ -102,6 +102,8 @@ try {
       await page.getByRole('button', { name: 'Start', exact: true }).click();
       const power = { ftms: '215', fec: '250', power: '230' }[kind];
       await page.waitForFunction(p => document.querySelector('.power')?.textContent === p, power, { timeout: 15000 });
+      // The trainer is told what to do from the start on.
+      await until('the ride', () => peek(page, `app => app.session.wait === 0 && (${kind === 'power'} || window.wrote.length > 2)`));
       const wrote = await page.evaluate(() => window.wrote);
       if (kind === 'ftms') assert.deepEqual(wrote.slice(0, 3).map(w => w[0]), [0, 7, 5], 'takes control, starts, sets watts');
       else if (kind === 'fec') assert.ok(wrote[0][4] === 55 && wrote.length > 1 && wrote.slice(1).every(w => w[4] === 49), 'tells the weight once, then sets watts');
@@ -221,6 +223,7 @@ try {
   await x.page.getByRole('radio', { name: 'Training' }).click();
   await x.page.getByRole('button', { name: 'Start', exact: true }).click();
   await x.page.waitForFunction(() => document.querySelector('.power')?.textContent === '215', null, { timeout: 15000 });
+  await until('the ride', () => peek(x.page, 'app => app.session.wait === 0'));
   // Beside the step, the workout's name.
   assert.equal(await x.page.locator('.step .mode').textContent(), await x.page.evaluate(async () => (await import('/js/main.js')).app.session.workout.name));
   const samples = () => x.page.evaluate(async () => (await import('/js/main.js')).app.session.rec.samples.length);
@@ -326,7 +329,7 @@ try {
   await z.ctx.close();
   console.log('ok  who leads without a trainer coaches from the side, no player; with one connected during that ride, on the road and in the next ride\'s match record');
   // Power pedals on a bike without a smart trainer: enough to ride.
-  const m = await rider(b, 'Jaap', { ftp: 260 });
+  const m = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false } });
   await m.page.evaluate(fake, 'meter');
   await m.page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
   await m.page.locator('.field', { hasText: 'Vermogensmeter' }).getByRole('button', { name: 'Verbinden' }).click({ noWaitAfter: true, timeout: 4000 });

@@ -50,7 +50,7 @@ func counted(t *testing.T, h *hub, code string) {
 	t.Helper()
 	r := h.find(code)
 	r.mu.Lock()
-	r.listAt = time.Time{}
+	r.clock.At = time.Now().UnixMilli()
 	r.mu.Unlock()
 	soon(t, "the match in the log", func() bool {
 		r.mu.Lock()

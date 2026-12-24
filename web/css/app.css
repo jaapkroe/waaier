@@ -652,8 +652,9 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 /* While the 3D world is built: a bar, how far, and what is being done. Low
    in the picture, over the profile and the line on it: what is said and the
    flags come at the top, the count in the middle. */
-.loading { position: absolute; left: 50%; bottom: 58px; z-index: 2; transform: translateX(-50%); width: min(360px, calc(100% - 24px)); display: flex; flex-direction: column; gap: 5px; padding: 10px 14px 9px; border-radius: 10px; background: var(--glass); pointer-events: none; transition: opacity .6s .5s; }
-.has-course .loading { bottom: calc(var(--course) + 58px); }
+.before { position: absolute; left: 50%; bottom: 62px; z-index: 2; transform: translateX(-50%); width: min(360px, calc(100% - 24px)); display: grid; gap: 8px; pointer-events: none; }
+.has-course .before { bottom: calc(var(--course) + 62px); }
+.loading { display: flex; flex-direction: column; gap: 5px; padding: 10px 14px 9px; border-radius: 10px; background: var(--glass); pointer-events: none; transition: opacity .6s .5s; }
 .loading.done { opacity: 0; }
 .l-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 17px; line-height: 1.2; }
 .l-pct { font-variant-numeric: tabular-nums; }
@@ -662,7 +663,16 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .l-say { font-weight: 600; font-size: 15px; line-height: 1.25; min-height: 1.25em; }
 .loading small { font-size: 13px; }
 @container view (max-height: 400px) { .loading { padding: 6px 12px; gap: 3px; } .loading small { display: none; } }
-@container view (max-height: 260px) { .has-course .loading { bottom: 118px; } }
+@container view (max-height: 260px) { .has-course .before { bottom: 118px; } }
+/* Before the start, while it waits: for whom, how long at most, and not to wait. */
+.waits { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 14px; border-radius: 10px; background: var(--glass); pointer-events: auto; }
+.waits[hidden], .waits > [hidden] { display: none; }
+.waits > div { display: grid; gap: 1px; min-width: 0; }
+.waits b { font-size: 17px; line-height: 1.2; overflow-wrap: anywhere; }
+.waits small { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: inherit; }
+.waits .btn { flex: none; }
+.before:has(> .waits:not([hidden])) .loading small { display: none; }
+.cboard > .waits { background: var(--paper); }
 /* While the server still builds the route's world: slim, under the race and
    the buttons, or beside the race (ride.js); the bar of the 3D world shows
    instead while it shows. */
@@ -673,7 +683,7 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .count:empty { display: none; }
 /* First the count, then the bar of the world under it. */
-.view:has(> .count:not(:empty)) > .loading { visibility: hidden; }
+.view:has(> .count:not(:empty)) > .before { visibility: hidden; }
 .count { position: absolute; inset: 0; display: grid; place-items: center; font-size: 150px; font-weight: 800; color: #fff; background: rgba(20, 48, 61, .35); }
 
 /* The riders: small, side by side; more than fit go on a row below, so

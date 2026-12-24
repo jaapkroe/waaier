@@ -58,6 +58,8 @@ type trailer struct {
 	Club   string `json:"club,omitempty"`
 	Host   string `json:"host,omitempty"`
 	Riders int    `json:"riders"`
+	Ride   int    `json:"ride,omitempty"`  // which ride of that room it is in,
+	Loads  int    `json:"loads,omitempty"` // ... and how many of its riders cannot ride yet (gather)
 }
 
 // publish: what the rooms that follow take over, as of now; with each state.
@@ -93,7 +95,28 @@ func (r *room) trailer() trailer {
 			t.Riders++
 		}
 	}
+	if r.phase == "ride" && r.seen != nil {
+		t.Ride, t.Loads = r.seen.ride, r.loads()
+	}
 	return t
+}
+
+// tell, on each beat, also with nobody here: the room this one follows hears
+// what changed in its trailer.
+func (r *room) tell() {
+	l := r.lead.Load()
+	if l == nil {
+		return
+	}
+	if t := r.trailer(); t != r.told {
+		r.told = t
+		l.tmu.Lock()
+		if _, ok := l.trail[r]; ok {
+			l.trail[r] = t
+		}
+		l.tmu.Unlock()
+		l.poke.Store(true)
+	}
 }
 
 // link: r follows l; else why not: "chain" when l is r, or that would make
@@ -185,15 +208,6 @@ func (r *room) takeOver() (changed, route bool) {
 		r.unfollow()
 		return true, false
 	}
-	if t := r.trailer(); t != r.told {
-		r.told = t
-		l.tmu.Lock()
-		if _, ok := l.trail[r]; ok {
-			l.trail[r] = t
-		}
-		l.tmu.Unlock()
-		l.poke.Store(true)
-	}
 	x := l.led.Load()
 	if x == nil || x == r.seen {
 		return false, false
@@ -211,7 +225,7 @@ func (r *room) takeOver() (changed, route bool) {
 		r.ride++
 		r.sums, r.done = nil, nil
 		for _, o := range r.riders {
-			o.pos, o.Times = nil, nil
+			o.pos, o.Times, o.There = nil, nil, false
 		}
 	} else if x.phase != "ride" {
 		if r.phase == "ride" {

@@ -23,7 +23,8 @@ is. The code of a message is in `room.go` and `hub.go`, on the app's side in
 | `mate {new}` | ask for the key of a second screen; `new` makes another one, and ends the old |
 | `remote {op}` | from a second screen, the only thing it may send: `mic`, `cam`, `call` or `hangup` |
 | `me {rider}` | who I am: name, colour, looks (`woman`, `skin`, `hair`, `kit`: the numbers of `engine/kit.js`), FTP (`est` when it is a guess), maximum and threshold heart rate (`lthr`), `ready`, `meter`, `own` (my own level in a workout) and `watch`. Never a weight |
-| `plan`, `route`, `start`, `stop` | the host's or the coach's |
+| `plan`, `route`, `start`, `stop` | the host's or the coach's; `start` again: [wait for nobody any more](#the-start) |
+| `there {ride}` | my picture of this ride can be ridden |
 | `host {id}`, `coach {id}` | hand a role over; `coach` without an `id` takes it away |
 | `free {id}`, `kick {id}`, `unkick {id}` | free the place of a rider who is away; put a person out; let them back in |
 | `lock`, `unlock` | nobody new comes in; who was there may still come back |
@@ -62,6 +63,23 @@ ride with their times (`done`), the riders' own numbers after it (`sums`), who
 was put out (`out`), the club and its next ride, the rooms that ride along
 (`trail`, or `follows`), and in `ask` who wants whose place. When it changes
 often, changes go out together, four times a second.
+
+## The start
+
+A ride waits until everyone who is connected and rides can see its road, for a
+minute at most, and then counts down five seconds (`gather`, `waitMost` and
+`countdown` in `room.go`). `start` sets the clock's `at` to the latest moment
+that can be. Each phone says `there` once its road is built from the last rider
+to 500 m past the line, or at once where nothing is built: in 2D, over photos,
+where 3D does not work, or while the server still bakes the route. With the last
+one there `at` comes forward to five seconds from now. So the clock always says
+when the ride begins as things stand, and a phone follows it until it has.
+
+In `room` each rider has `there`, so all see who is waited for. Who drops out is
+not, who comes back is. The host or the coach can say `start` once more: then it
+waits no longer. Whoever comes in during the countdown changes nothing.
+
+Alone it goes the same, on the phone itself, with three seconds to count.
 
 ## The clock, and where the others are
 
@@ -163,7 +181,9 @@ ride. Off by default, and `OPEN_RIDES=off` takes the whole list away.
 A room can ride along with another (`follow`). It takes over the plan, the
 route, the start and the clock, so one coach leads both. The riders, the road
 and the call stay apart. Four at most ride along with one, a locked room takes
-no one new, and a chain of them does not work.
+no one new, and a chain of them does not work. A room that rides along says in
+its line of `trail` which `ride` it is in and how many cannot ride yet (`loads`),
+so the start waits for them too.
 
 ## The call
 
@@ -347,7 +367,7 @@ The records, each with `t`, the `match` it is of and `at` (UTC):
 | | |
 |---|---|
 | `start` | the server started, with its `version` |
-| `match` | a ride began: `version`, `room` (empty for a ride alone), `game` (`waaier`), `opts` (the plan in short: `mode`, `route`, `routeName`, `even`, `together`, `workout`, `follows`) and `players`, `{seat, name, ip, device}` each |
+| `match` | a ride began, as its countdown ended: `version`, `room` (empty for a ride alone), `game` (`waaier`), `opts` (the plan in short: `mode`, `route`, `routeName`, `even`, `together`, `workout`, `follows`) and `players`, `{seat, name, ip, device}` each |
 | `seat` | someone joined the ride later: `hand` 0 and `player` |
 | `end` | the ride is over: `total`, the metres of each seat, and `winner`, the seat first over the line in a race, else the one that rode furthest, -1 for a tie |
 | `close` | the room went, or the ride ended, before anyone moved: `reason` `leeg` |

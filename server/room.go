@@ -22,7 +22,8 @@ const (
 	clubSleep  = 56 * 24 * time.Hour    // ... and one named in the app, asleep eight weeks, goes (hub.sweep),
 	newClub    = 8 * 24 * time.Hour     // ... or a week and a day, when nobody rode in it yet
 	farM       = 1000                   // m: a ride counts for a club (rode) once two of its places rode this far
-	countdown  = 5 * time.Second        // between the start and the ride
+	countdown  = 5 * time.Second        // before the ride, once everyone can ride it (gather),
+	waitMost   = 60 * time.Second       // ... which it waits for this long at most
 	stateBurst = 8                      // states sent at once, then one each tick (changed)
 	rideIdle   = 10 * time.Minute       // a ride nobody has moved in for this long is over, for the game log
 	maxPlan    = 64 << 10
@@ -53,7 +54,8 @@ type message struct {
 	Op    string          `json:"op"`
 	X     float64         `json:"x"`
 	P     []float64       `json:"p"`
-	At    float64         `json:"at"` // pos: when that was, ms by the server's clock as the phone has it
+	Ride  int             `json:"ride"` // there: which ride
+	At    float64         `json:"at"`   // pos: when that was, ms by the server's clock as the phone has it
 	To    string          `json:"to"`
 	Desc  *desc           `json:"desc"`
 	Mic   bool            `json:"mic"`
@@ -248,6 +250,7 @@ type rider struct {
 	profile
 	On    bool               `json:"on"`
 	Call  *call              `json:"call,omitempty"`
+	There bool               `json:"there,omitempty"` // this ride's road is on their screen: they can ride (gather)
 	Times map[string]float64 `json:"times,omitempty"` // this ride's, in seconds: fin, k1, s, …
 
 	Ask string `json:"ask,omitempty"` // the name of who asks to ride on in this place, on another screen
@@ -283,7 +286,8 @@ func said(at float64, now time.Time) time.Time {
 }
 
 // clock is the workout as the coach leads it: Pos seconds at At (ms), going
-// on from there while Run. A phone works out the rest.
+// on from there while Run. Before the ride At is when it begins, as things
+// stand (gather). A phone works out the rest.
 type clock struct {
 	Pos   float64            `json:"pos"`
 	At    int64              `json:"at"`
@@ -350,12 +354,10 @@ type room struct {
 	saidN int    // ... counted
 
 	// The ride in the game log (gamelog.go): its id ("" when none is open),
-	// when it is written (the end of the countdown) and whether it is, its
-	// seats, when anyone last moved in it, and the ride of another room it
-	// rides along with. What the room may still write, and whether the
-	// server log heard it wrote too much.
+	// whether it is written, its seats, when anyone last moved in it, and the
+	// ride of another room it rides along with. What the room may still
+	// write, and whether the server log heard it wrote too much.
 	match     string
-	listAt    time.Time
 	logged    bool
 	seats     []*seat
 	lastAt    time.Time
@@ -441,6 +443,7 @@ func (r *room) beat(now time.Time) bool {
 	} else if r.empty.IsZero() {
 		r.empty = now
 	}
+	r.tell()
 	r.listMatch(now)
 	if r.match != "" && now.Sub(r.lastAt) > rideIdle {
 		r.logEnd(now)
@@ -464,7 +467,8 @@ func (r *room) beat(now time.Time) bool {
 	}
 	poked := r.poke.Swap(false)
 	follows, route := r.takeOver()
-	if r.roles(now) || changed || poked || follows || r.dirty && r.spend(now, true) {
+	gathered := r.gather(now)
+	if r.roles(now) || changed || poked || follows || gathered || r.dirty && r.spend(now, true) {
 		r.flush()
 	}
 	if route || r.routeOut {
@@ -486,6 +490,39 @@ func (r *room) beat(now time.Time) bool {
 			r.all(mustJSON(map[string]any{"t": "pack", "r": pack}))
 		}
 	}
+	return true
+}
+
+// waits: the ride has yet to come to its countdown.
+func (r *room) waits(now time.Time) bool {
+	return r.phase == "ride" && r.clock.At > now.Add(countdown).UnixMilli()
+}
+
+// loads: how many who are here to ride cannot yet: their phone still makes
+// this ride's road (there).
+func (r *room) loads() (n int) {
+	for _, p := range r.riders {
+		if p.On && !p.Watch && !p.There {
+			n++
+		}
+	}
+	return n
+}
+
+// gather, on each beat: a ride that waits goes into its countdown once
+// everyone who is here to ride can, and in the rooms that ride along too.
+// Who drops out is not waited for. A room that rides along hears it from the
+// one that leads.
+func (r *room) gather(now time.Time) bool {
+	if !r.waits(now) || r.lead.Load() != nil || r.loads() > 0 {
+		return false
+	}
+	for _, t := range r.trailList() {
+		if t.Riders > 0 && (t.Ride != r.ride || t.Loads > 0) {
+			return false
+		}
+	}
+	r.clock.At = now.Add(countdown).UnixMilli()
 	return true
 }
 
@@ -1051,18 +1088,30 @@ func (c *client) handle(m *message) {
 			d = o.pos[0]
 		}
 		a.send(map[string]any{"t": "seat", "code": r.code, "key": o.key, "d": d})
-	case "start":
-		if !boss || r.phase == "ride" {
+	case "there": // this ride's road is on their screen
+		if r.phase != "ride" || m.Ride != r.ride || p.There {
 			return
+		}
+		p.There = true
+	case "start":
+		if !boss {
+			return
+		}
+		if now := time.Now(); r.phase == "ride" { // again, while it waits: wait no longer
+			if !r.waits(now) {
+				return
+			}
+			r.clock.At = now.Add(countdown).UnixMilli()
+			break
 		}
 		r.phase = "ride"
 		r.ride++
 		r.far = 0
 		// Each one's own level stays, from ride to ride.
-		r.clock = clock{At: time.Now().Add(countdown).UnixMilli(), Run: true, Level: 1, Adj: r.clock.Adj, Own: r.clock.Own}
+		r.clock = clock{At: time.Now().Add(waitMost + countdown).UnixMilli(), Run: true, Level: 1, Adj: r.clock.Adj, Own: r.clock.Own}
 		r.sums, r.done = nil, nil
 		for _, o := range r.riders {
-			o.pos, o.Times, o.far = nil, nil, false
+			o.pos, o.Times, o.far, o.There = nil, nil, false, false
 		}
 		r.logMatch(time.Now())
 	case "stop":
@@ -1181,15 +1230,17 @@ func timeID(id string) bool {
 	return true
 }
 
-// turn is what the coach does to the workout.
+// turn is what the coach does to the workout; before the ride it begins no
+// sooner by that.
 func (r *room) turn(m *message) bool {
 	now := time.Now()
 	k := &r.clock
+	at := max(k.At, now.UnixMilli())
 	switch m.Op {
 	case "run", "pause":
-		k.Pos, k.At, k.Run = k.now(now), now.UnixMilli(), m.Op == "run"
+		k.Pos, k.At, k.Run = k.now(now), at, m.Op == "run"
 	case "seek":
-		k.Pos, k.At = clamp(m.X, 0, 86400), now.UnixMilli()
+		k.Pos, k.At = clamp(m.X, 0, 86400), at
 	case "level":
 		k.Level = clamp(m.X, 0.5, 1.5)
 	case "rpm":
@@ -1514,7 +1565,7 @@ func (c *client) join(m *message) {
 	}
 	m.Rider.Watch = r.kind(p, m.Rider.Watch)
 	m.Rider.Own = r.own(m.Rider.Own)
-	p.profile, p.client, p.On, p.Call = *m.Rider, c, true, nil
+	p.profile, p.client, p.On, p.Call, p.There = *m.Rider, c, true, nil, false
 	if x, ok := r.adjP[p.person]; ok { // their level, from an earlier ride here
 		if r.clock.Adj == nil {
 			r.clock.Adj = map[string]float64{}

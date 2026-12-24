@@ -18,7 +18,7 @@ import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PORT, demo, launch, pastRides, rider, serve, sleep, tileHost } from './lib.mjs';
+import { PORT, demo, launch, pastRides, peek, rider, serve, sleep, tileHost } from './lib.mjs';
 
 const KEY = 'endurain_' + 'k'.repeat(43);
 const MINE = 'https://endurain.example.org';
@@ -113,7 +113,7 @@ try {
   assert.deepEqual([solos, logged()], [[], []], 'a ride too short is not sent, nor written');
   await page.getByRole('button', { name: /^Alleen rijden/ }).click();
   await press('Start');
-  await sleep(33000); // a ride is kept from 30 seconds on
+  while (!(await peek(page, 'app => app.session?.rec.samples.length > 30'))) await sleep(500); // a ride is kept from 30 seconds on
   await press('Stop');
   await press(/Stop en bewaar/);
   await page.getByText('Gereden op de proeftrainer: deze rit gaat niet vanzelf. Met een tik gaat hij wel.').waitFor();

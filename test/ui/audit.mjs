@@ -156,7 +156,12 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Wie er meerijdt/); await tap('Computerrijders: meer'); await tap('Computerrijders: meer'); await see('solo-group');
   await page.getByRole('radio', { name: /^Een eigen tempo/ }).click(); await see('solo-group-pace');
   await page.getByRole('radio', { name: /^Zoals jij/ }).click(); await page.keyboard.press('Escape'); await see('solo-race');
-  await tap('Start', { exact: true }); await page.locator('.race strong').waitFor({ timeout: 10000 }); await see('solo-race-ride');
+  // Before the start, as on a phone that still makes its world; and then off.
+  await tap('Start', { exact: true });
+  await page.evaluate(async () => { const { app } = await import('/js/main.js'), s = app.session; s.there = () => {}; s.local.clock.at = Date.now() + 63000; });
+  await page.locator('.waits').waitFor(); await see('solo-race-waits');
+  await page.locator('.waits').getByRole('button', { name: 'Start nu' }).click();
+  await page.locator('.race strong').waitFor({ timeout: 20000 }); await see('solo-race-ride');
   await big(true); await see('solo-race-big'); await big(false);
   await screen(['radio', 'Doorzichtig'], ['switch', /^Renners/]); await see('solo-race-clear'); await screen(['radio', 'Donker'], ['switch', /^Renners/]); await see('solo-race-dark');
   await screen(['radio', 'Licht']);

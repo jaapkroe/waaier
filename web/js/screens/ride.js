@@ -68,6 +68,18 @@ function spark(cls) {
   };
 }
 
+// Whom a ride waits for before its start: who is here to ride and cannot yet,
+// and the rooms that ride along with one of those (docs/server.md, "The start").
+function waitText(s) {
+  const r = s.room;
+  if (s.solo) return T('Je start zodra de weg er is', 'You start once the road is there');
+  const who = [...r.riders.filter(x => x.on && !x.watch && !x.there).map(x => (x.id === s.you ? T('jou', 'you') : x.name)),
+    ...(r.trail || []).filter(t => t.riders && (t.ride !== r.ride || t.loads)).map(t => t.club || T(`de groep van ${t.host || '?'}`, `${t.host || '?'}’s group`))];
+  if (!who.length) return r.follows ? T(`Wachten op groep ${r.follows}`, `Waiting for group ${r.follows}`) : T('Iedereen is er', 'Everyone is here');
+  const last = who.length > 3 ? T(`nog ${who.length - 2}`, `${who.length - 2} more`) : who.at(-1), first = who.slice(0, who.length > 3 ? 2 : -1).join(', ');
+  return T('Wachten op ', 'Waiting for ') + (first ? first + T(' en ', ' and ') : '') + last;
+}
+
 const SET_OFF = 5; // s after the start in which who stands still may still be setting off
 
 export function rideScreen(app) {
@@ -77,6 +89,14 @@ export function rideScreen(app) {
   const frame = h('iframe', { class: 'street', title: 'Street View', tabindex: '-1' });
   const by = h('small', { class: 'by' });
   const count = h('div', { class: 'count', 'aria-live': 'assertive' });
+  // Before the start: whom the ride waits for, how long at most, and for who
+  // may a button not to wait; under the bar of my own 3D world while it is
+  // built, and on the coach's screen.
+  const [waitsFor, waitsLong] = [h('b', { 'aria-live': 'polite' }), h('small')];
+  const goNow = btn(T('Start nu', 'Start now'), () => s.go(), { cls: 'go' });
+  const waits = h('div', { class: 'waits', hidden: true }, h('div', {}, waitsFor, waitsLong), goNow);
+  const before = h('div', { class: 'before' }, waits);
+  let began = s.wait === 0;
   // One line over the road. Beside how much out of the wind, a ? for what
   // that is; the words change in place, so a tap on it is not lost.
   const hintText = new Text();
@@ -152,7 +172,7 @@ export function rideScreen(app) {
   const scene = h('div', { class: 'scene', role: 'button', tabindex: '0', 'aria-pressed': String(wide),
     'aria-label': T('Wijd beeld, ook wie achter je rijdt', 'Wide view, also who rides behind you'), onclick: flipWide,
     onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipWide(); } } }, streetEl, worldEl);
-  const viewEl = h('div', { class: 'view' }, by, hint, count, race, course?.el, callEl);
+  const viewEl = h('div', { class: 'view' }, by, hint, count, before, race, course?.el, callEl);
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') + (wide ? ' wide' : '') },
     scene, viewEl, h('div', { class: 'top' }, faces, tools), dash,
     planEl, h('div', { class: 'controls' }, coachEl, acts));
@@ -237,7 +257,7 @@ export function rideScreen(app) {
     // one bar. Not while the server still bakes that piece: its own bar says so.
     const builds = loads || (!!world3d && !world3d.waiting);
     if (loading && (!builds || (loading.of && loading.of !== world3d))) { loading.el.remove(); loading = null; }
-    if (builds && !world3d?.ready && !loading) count.before((loading = new Loading()).el);
+    if (builds && !world3d?.ready && !loading) before.prepend((loading = new Loading()).el);
     if (loading) loading.of = world3d;
     pickBake();
     const wants = hud().meter;
@@ -245,6 +265,9 @@ export function rideScreen(app) {
     if (!wants && meter) { meter.el.remove(); meter = null; }
     pickStreet();
   }
+  // Whether this picture can be ridden: the 3D world from the last at the
+  // start to well past the line; any other, or none here, at once.
+  const canRide = () => picture() !== '3d' || (!loads && (!world3d || world3d.failed || world3d.waiting || [world3d, was].some(w => w?.has(s.start - 30, s.start + 500))));
   // A route of one's own while the server still builds its world: a slim
   // bar of how far, as in the lobby, until it is done (worlds.js asks); its
   // place: measure.
@@ -512,6 +535,7 @@ export function rideScreen(app) {
     el.classList.toggle('boarded', !!board && boardOn);
     el.classList.toggle('watching', s.watching);
     if (boardOn) board.reset(); // the pictures go there
+    if (boardOn) board.el.prepend(waits); else before.append(waits);
     // Faces: the others first, me last. Who watches without a bike only
     // when in the call; not me then: I have no rider.
     const shown = room.riders.filter(r => !r.watch || (r.call && r.id !== s.you));
@@ -759,11 +783,12 @@ export function rideScreen(app) {
     }
     listen();
     const says = []; // what the ride says now, in one note: say()
+    if (s.wait > 0 && canRide()) s.there();
     const wait = s.wait; // once: the first words and the start's notes see the same countdown
     const v = sensors.now();
     const t = s.target();
     const r = s.ride;
-    const w = Math.round(r.power * 0.5 + (v.power || 0) * 0.5);
+    const w = Math.round(wait > 0 ? v.power || 0 : r.power * 0.5 + (v.power || 0) * 0.5);
     const ms = performance.now();
     const dt = tick ? Math.min(1, (ms - tick) / 1000) : 0;
     tick = ms;
@@ -964,9 +989,17 @@ export function rideScreen(app) {
     hint.classList.toggle('said', !!quiet || !!here);
     hint.classList.toggle('lead', !!lead);
 
-    if (wait > 0) count.textContent = Math.ceil(wait);
-    else if (count.textContent) {
-      count.textContent = '';
+    const holds = s.holds, text = (el, x) => { if (el.textContent !== x) el.textContent = x; };
+    text(count, wait > 0 && !holds ? String(Math.min(s.counts, Math.ceil(wait))) : '');
+    waits.hidden = !holds;
+    if (holds) {
+      const secs = Math.ceil(wait - s.counts);
+      text(waitsFor, waitText(s));
+      text(waitsLong, T(`Nog hooguit ${secs} s`, `${secs} s at most`));
+      goNow.hidden = !s.starts;
+    }
+    if (wait === 0 && !began) {
+      began = true;
       // Without a trainer: the button below connects one, when there is one
       // (acts); else a trainer is on its way, or the browser has no Bluetooth.
       const fix = !supported() ? T('Deze browser kan geen trainer verbinden; wat wel werkt, staat bij Trainer verbinden op het beginscherm.',

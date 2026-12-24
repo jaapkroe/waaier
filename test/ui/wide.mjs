@@ -26,8 +26,8 @@ try {
   });
   await page.getByRole('button', { name: /Alleen rijden/ }).click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
-  // The first ride with others: once, how to get it.
-  await until('the tip', () => page.evaluate(() => /^Tik op het beeld voor een wijd beeld/.test(document.getElementById('note').textContent)), 15000);
+  // The first ride with others, once it has begun (it waits for the 3D world, a minute at most): once, how to get it.
+  await until('the tip', () => page.evaluate(() => /^Tik op het beeld voor een wijd beeld/.test(document.getElementById('note').textContent)), 90000);
   // With a trainer that takes orders, once: shifting on the screen is off, and where it goes on.
   await until('the gears tip', () => page.evaluate(() => /^Schakelen op het scherm \(virtuele versnellingen\) staat uit\..*Instellingen, onder Rijden/.test(document.getElementById('note').textContent)), 12000);
   assert.equal(await page.evaluate(() => localStorage.getItem('waaier.gearsSaid')), 'true');

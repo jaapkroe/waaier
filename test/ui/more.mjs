@@ -245,7 +245,7 @@ try {
   await o.page.keyboard.press('Escape'); await o.page.keyboard.press('Escape');
   console.log('ok  street photos: nothing asked as the app opens; told what they send the first time they are chosen; 2D, 3D or street view; the help says who sees what');
 
-  const s = await rider(b, 'Solo', { ftp: 250 });
+  const s = await rider(b, 'Solo', { ftp: 250 }, { set: { world3d: false } });
   all.push(s);
   await demo(s.page);
   await s.page.getByRole('button', { name: /Alleen rijden/ }).click();
@@ -640,7 +640,7 @@ try {
   console.log('ok  the FTP test alone: told how and when not, no level; a skip taken back counts not, a skip does, and so does a stop in the warm-up, each said');
 
   // A workout of one's own: built, saved, ridden, and found back.
-  const w = await rider(b, 'Bouwer', { ftp: 200 });
+  const w = await rider(b, 'Bouwer', { ftp: 200 }, { set: { world3d: false } });
   all.push(w);
   w.page.on('dialog', d => d.accept());
   const press = (name, o = {}) => w.page.getByRole('button', { name, exact: true, ...o }).click();

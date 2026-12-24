@@ -31,7 +31,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        check: [group, coach, trainer, more, sound, worlds, app, results, audit, club, wide, sky, wind, pictures, outfit]
+        check: [group, start, coach, trainer, more, sound, worlds, app, results, audit, club, wide, sky, wind, pictures, outfit]
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v7
