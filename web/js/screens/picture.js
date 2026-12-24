@@ -1,10 +1,10 @@
 // The picture on the bike, and the sky in it. The picture is each rider's
 // own, kept on this device: 2D (the drawn road), 3D (the world of the
 // route), or street view (photos of the road, the 3D world where there are
-// none). The sky (season, time of day, weather) goes with the route: the
-// host's, for the whole group (the plan's `sky`, and `changing` where the
-// weather changes on the way).
-import { SEASONS, TIMES, WEATHERS, course, keep, skyOf } from '../engine/sky.js';
+// none). The sky (season, time of day, weather) and the wind go with the
+// route: the host's, for the whole group (the plan's `sky`, `changing` where
+// the weather changes on the way, and `wind`).
+import { FORCES, SEASONS, TIMES, WAYS, WEATHERS, anyWay, course, keep, skyOf } from '../engine/sky.js';
 import { me, saveMe, store } from '../store.js';
 import { T, btn, choice, h, note, sheet, toggle } from '../ui.js';
 import { SCALES, detail3d, scale3d, screenScale, textures3d } from '../view/choice3d.js';
@@ -41,10 +41,20 @@ const TIME = () => ({ morning: T('Ochtend', 'Morning'), day: T('Overdag', 'Day')
 const WEATHER = () => ({ clear: T('Helder', 'Clear'), clouds: T('Bewolkt', 'Cloudy'), fog: T('Mist', 'Fog'), rain: T('Regen', 'Rain'),
   changing: T('Wisselend', 'Changing') });
 
-// "Winter, overdag, helder".
+// The eight of WAYS.
+const FROM = () => [T('Noord', 'North'), T('Noordoost', 'Northeast'), T('Oost', 'East'), T('Zuidoost', 'Southeast'),
+  T('Zuid', 'South'), T('Zuidwest', 'Southwest'), T('West', 'West'), T('Noordwest', 'Northwest')];
+// "windkracht 5 uit het zuidwesten"; from any side, as it is another each ride: "windkracht 5".
+const windText = ({ bft, from, any }) => {
+  const way = !any && FROM()[WAYS.indexOf(from)]?.toLowerCase();
+  return T(`windkracht ${bft}`, `wind force ${bft}`) + (way ? T(` uit het ${way}en`, ` from the ${way}`) : '');
+};
+
+// "Winter, overdag, helder, windkracht 5".
 export function skyText(plan, lat) {
   const s = skyOf(plan.sky, lat);
-  return [SEASON()[s.season], TIME()[s.time].toLowerCase(), WEATHER()[plan.changing ? 'changing' : s.weather].toLowerCase()].join(', ');
+  return [SEASON()[s.season], TIME()[s.time].toLowerCase(), WEATHER()[plan.changing ? 'changing' : s.weather].toLowerCase(), plan.wind && windText(plan.wind)]
+    .filter(Boolean).join(', ');
 }
 
 // The sky in small: its colours from the top to the horizon, and the land.
@@ -59,13 +69,14 @@ export function swatch(sky, lat) {
 export function skyRow({ plan, lat, can, solo, set, redraw }) {
   return h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? () => skySheet({ plan, lat, solo, set, redraw }) : null },
     h('span', { class: 'grow' }, h('b', {}, skyText(plan, lat)),
-      h('small', {}, can ? T('Seizoen, tijd en weer', 'Season, time and weather') : T('Seizoen, tijd en weer, van de host', 'Season, time and weather, the host’s'))),
+      h('small', {}, can ? NAME() : NAME() + T(', van de host', ', the host’s'))),
     swatch(plan.sky, lat), can && h('em', {}, T('Kies', 'Pick')));
 }
 
-// The season, the time of day and the weather.
+// The season, the time of day, the weather and the wind.
+const NAME = () => T('Seizoen, tijd, weer en wind', 'Season, time, weather and wind');
 function skySheet({ plan, lat, solo, set, redraw }) {
-  sheet(T('Seizoen, tijd en weer', 'Season, time and weather'), draw => {
+  sheet(NAME(), draw => {
     const s = skyOf(plan.sky, lat);
     const put = (sky, more) => { plan = { ...plan, sky: keep({ ...s, ...sky }), ...more }; set(plan); draw(); redraw?.(); };
     const row = (label, k, all, names) => h('div', { class: 'field tall' }, h('b', {}, label),
@@ -80,13 +91,31 @@ function skySheet({ plan, lat, solo, set, redraw }) {
         plan.changing && h('p', { class: 'hint' }, T('Van helder naar bewolkt, een bui en weer droog: elke rit anders',
           'From clear to cloudy, a shower and dry again: different each ride')
           + (solo ? '.' : T(', voor iedereen in de groep gelijk.', ', the same for everyone in the group.')))),
-      h('p', { class: 'hint' }, T('Zomer, overdag en helder, tot je iets anders kiest: dat blijft dan, rit na rit. ',
-        'Summer, by day and clear, until you pick something else: that then stays, ride after ride. ')
+      windField(plan.wind, wind => put({}, { wind })),
+      h('p', { class: 'hint' }, T('Zomer, overdag, helder en geen wind, tot je iets anders kiest: dat blijft dan, rit na rit. ',
+        'Summer, by day, clear and no wind, until you pick something else: that then stays, ride after ride. ')
         + (solo ? '' : T('Iedereen in de groep rijdt erin. ', 'Everyone in the group rides in it. '))
         + T('In de 2D- en de 3D-wereld; straatbeeld toont de foto’s zoals ze zijn. Welke je ziet, kies je bij Instellingen, onder Beeld.',
           'In the 2D and the 3D world; street view shows the photos as they are. Which you see, you choose in Settings, under View.')),
     ];
   });
+}
+
+// The wind: how hard, and with one where from, as on a compass: another side
+// each ride in its middle, as at first.
+const ROSE = [315, 0, 45, 270, null, 90, 225, 180, 135];
+function windField(wind, put) {
+  const force = T('Windkracht', 'Wind force'), from = T('Waar de wind vandaan komt', 'Where the wind comes from'), names = FROM();
+  return [
+    h('div', { class: 'field tall' }, h('b', {}, force),
+      choice(force, [[0, T('Geen', 'None')], ...FORCES.map(x => [x, String(x)])], wind?.bft || 0,
+        bft => put(bft ? { ...(wind || { from: anyWay(), any: true }), bft } : undefined)),
+      wind && h('p', { class: 'hint' }, T('Tegenwind remt, rugwind duwt, en bij zijwind rijdt een groep vanaf windkracht 5 in waaiers. Een rit met wind geeft geen records.',
+        'A headwind slows you, a tailwind pushes, and in a side wind of force 5 or more a group rides in echelons. A ride with wind sets no records.'))),
+    wind && h('div', { class: 'field tall rose' }, h('b', {}, from),
+      choice(from, ROSE.map(x => [x, x === null ? T('Elke rit anders', 'Different each ride') : names[WAYS.indexOf(x)]]), wind.any ? null : wind.from,
+        x => put(x === null ? { bft: wind.bft, from: anyWay(), any: true } : { bft: wind.bft, from: x }))),
+  ];
 }
 
 const times = x => sharp(x) + '×';

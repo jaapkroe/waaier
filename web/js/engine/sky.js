@@ -1,7 +1,8 @@
 // The sky over a ride: the season, the time of day and the weather. The
 // host chooses them with the route (the plan's `sky`), or they are as at
 // first: summer, by day, and clear. The weather may also change on the way
-// (the plan's `changing`; skyNow). From them the light: the sky's colours,
+// (the plan's `changing`; skyNow), and a wind may blow (its `wind`; below).
+// From them the light: the sky's colours,
 // where the sun stands, how far one sees; the
 // worlds draw with it (view/world.js, view/world3d.js, engine/scenery.js).
 // No DOM.
@@ -58,8 +59,11 @@ const STAGE = { clear: [5, 9], clouds: [5, 9], overcast: [4, 5], rain: [6, 10] }
 const DRY = 7; // min: a wet road dries in so long
 export const COURSES = 2 ** 31; // seeds, from 1
 export const course = () => 1 + Math.floor(Math.random() * (COURSES - 1));
-// A plan for another ride: the weather takes another course.
-export const anew = plan => (plan.changing ? { ...plan, changing: course() } : plan);
+// A plan for another ride: the weather takes another course, and a wind from any side comes from another.
+export function anew(plan) {
+  const { changing, wind } = plan;
+  return changing || wind?.any ? { ...plan, ...(changing ? { changing: course() } : {}), ...(wind?.any ? { wind: { ...wind, from: anyWay() } } : {}) } : plan;
+}
 export const validCourse = x => x === undefined || (Number.isInteger(x) && x > 0 && x < COURSES);
 
 // 0..1, the same for the same seed and number.
@@ -100,6 +104,17 @@ export function skyNow(sky, seed, s) {
 }
 // How hard it rains under a sky, 0..1.
 export const rainOf = sky => sky.rain ?? (sky.weather === 'rain' ? 1 : 0);
+
+// ---------- the wind ----------
+
+// What a plan has of it (`wind`): {bft: its force in Beaufort, from: the degrees it blows from, 0 the north and 90 the
+// east, any: from another side each ride, drawn as it starts}. FORCES, WAYS: what one may choose. What it does to who
+// rides in it: wind.js.
+export const FORCES = [3, 5, 6];
+export const WAYS = [0, 45, 90, 135, 180, 225, 270, 315];
+export const anyWay = () => WAYS[Math.floor(Math.random() * WAYS.length)];
+const within = (x, lo, hi) => Number.isFinite(x) && x >= lo && x < hi;
+export const validWind = w => w === undefined || (!!w && within(w.bft, 1, 9) && within(w.from, 0, 360) && (w.any === undefined || typeof w.any === 'boolean'));
 
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255);

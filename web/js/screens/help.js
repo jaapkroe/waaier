@@ -153,8 +153,8 @@ function lookSheet() {
     h('p', {}, T('Het weer kies je bij de route, de rest bij Instellingen: de stip met je kleur, rechtsboven.',
       'You pick the weather with the route, and the rest in Settings: the dot in your colour, top right.')),
     tips([
-      [T('Weer.', 'Weather.'), T('Seizoen, tijd van de dag, en van helder tot regen. In een groep kiest de host.',
-        'Season, time of day, and anything from clear to rain. In a group the host picks.')],
+      [T('Weer.', 'Weather.'), T('Seizoen, tijd van de dag, van helder tot regen, en wind als je die wilt. In een groep kiest de host.',
+        'Season, time of day, anything from clear to rain, and wind if you want it. In a group the host picks.')],
       [T('Tenue.', 'Kit.'), T('Onder Renner: trui, broek, helm, sokken, fiets en haar. De anderen zien je zo rijden.',
         'Under Rider: jersey, shorts, helmet, socks, bike and hair. The others see you ride like that.')],
       [T('Wereld.', 'World.'), T('Onder Beeld: 3D, 2D of straatfoto’s. 2D is licht, voor een ouder apparaat.',

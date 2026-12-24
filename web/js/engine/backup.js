@@ -6,7 +6,7 @@ import { validClub } from './club.js';
 import { CHOICES, COLOURS } from './kit.js';
 import { stats } from './recorder.js';
 import { unpack } from './route.js';
-import { validCourse, valid as validSky } from './sky.js';
+import { validCourse, valid as validSky, validWind } from './sky.js';
 import { LEVELS, valid } from './workout.js';
 
 // What a backup takes of the settings. Never a key or a token of a link
@@ -57,7 +57,7 @@ const ME = {
 const plan = p => obj(p) && one('ride', 'workout')(p.mode) && typeof p.route === 'string' && p.route.length <= 64
   && [p.even, p.together].every(x => x === undefined || flag(x)) && (p.workout === undefined || valid(p.workout))
   && (p.finish === undefined || (obj(p.finish) && [p.finish.km, p.finish.laps].every(x => x === undefined || within(x, 0, 500))))
-  && [p.bots, p.pace].every(x => x === undefined || within(x, 0, 1000)) && validSky(p.sky) && validCourse(p.changing);
+  && [p.bots, p.pace].every(x => x === undefined || within(x, 0, 1000)) && validSky(p.sky) && validCourse(p.changing) && validWind(p.wind);
 const workout = w => obj(w) && typeof w.name === 'string' && w.name.length <= 100 && valid(w);
 const is = ok => x => (ok(x) ? x : undefined);
 // Of a list or a book, the entries of their kind; none: nothing.

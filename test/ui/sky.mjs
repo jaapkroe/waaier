@@ -108,8 +108,8 @@ try {
   // The sky: summer, by day, clear at first; another season, the evening,
   // fog; what is as at first is not kept.
   const season = await other(page);
-  await solo.getByRole('button', { name: /Seizoen, tijd en weer/ }).click();
-  const sky = page.getByRole('dialog', { name: 'Seizoen, tijd en weer' });
+  await solo.getByRole('button', { name: /Seizoen, tijd, weer en wind/ }).click();
+  const sky = page.getByRole('dialog', { name: 'Seizoen, tijd, weer en wind' });
   assert.equal(await sky.getByRole('radio', { name: 'Zomer' }).getAttribute('aria-checked'), 'true', 'summer');
   assert.equal(await sky.getByRole('radio', { name: 'Overdag' }).getAttribute('aria-checked'), 'true', 'by day');
   assert.equal(await sky.getByRole('radio', { name: 'Helder' }).getAttribute('aria-checked'), 'true', 'clear');
@@ -129,10 +129,23 @@ try {
   assert.ok(await changing() > 0);
   await sky.getByRole('radio', { name: 'Mist' }).click();
   assert.deepEqual([await kept(), await changing()], [{ season, weather: 'fog' }, undefined], 'fog, that stays');
+  // A wind: none at first; then its force, and from another side each ride until one is chosen.
+  const wind = () => page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan.wind);
+  assert.equal(await sky.getByRole('radio', { name: 'Geen' }).getAttribute('aria-checked'), 'true', 'no wind');
+  assert.equal(await sky.getByRole('radio', { name: 'Elke rit anders' }).count(), 0, 'nor a side it comes from');
+  await sky.getByRole('radio', { name: '5', exact: true }).click();
+  await sky.getByText(/Een rit met wind geeft geen records/).waitFor();
+  assert.equal(await sky.getByRole('radio', { name: 'Elke rit anders' }).getAttribute('aria-checked'), 'true', 'from any side');
+  const { from, ...any } = await wind();
+  assert.ok(from % 45 === 0 && from < 360);
+  assert.deepEqual(any, { bft: 5, any: true });
+  await sky.getByRole('radio', { name: 'Zuidwest' }).click();
+  await sky.getByRole('radio', { name: '6', exact: true }).click();
+  assert.deepEqual(await wind(), { bft: 6, from: 225 }, 'another force, the same side');
   // The picture is not in it: each rider's own, in the settings, 3D by default.
   assert.equal(await sky.getByRole('radio', { name: '3D' }).count(), 0);
   await page.keyboard.press('Escape');
-  assert.match(await solo.getByRole('button', { name: /Seizoen, tijd en weer/ }).textContent(), new RegExp(`^${NAMES[season]}, overdag, mist`));
+  assert.match(await solo.getByRole('button', { name: /Seizoen, tijd, weer en wind/ }).textContent(), new RegExp(`^${NAMES[season]}, overdag, mist, windkracht 6 uit het zuidwesten`));
   await page.keyboard.press('Escape');
   const mine = await settings(page, 'Beeld');
   assert.equal(await mine.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true');
@@ -315,29 +328,39 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
   all.push(g);
   await g.page.waitForSelector('.lobby');
   const hs = await other(h.page);
-  await h.page.getByRole('button', { name: /Seizoen, tijd en weer/ }).click();
-  const hsky = h.page.getByRole('dialog', { name: 'Seizoen, tijd en weer' });
+  await h.page.getByRole('button', { name: /Seizoen, tijd, weer en wind/ }).click();
+  const hsky = h.page.getByRole('dialog', { name: 'Seizoen, tijd, weer en wind' });
   await hsky.getByText('Iedereen in de groep rijdt erin.', { exact: false }).waitFor();
   await hsky.getByRole('radio', { name: NAMES[hs] }).click();
   await hsky.getByRole('radio', { name: 'Ochtend' }).click();
   await hsky.getByRole('radio', { name: 'Wisselend' }).click();
+  await hsky.getByRole('radio', { name: '5', exact: true }).click();
   await h.page.keyboard.press('Escape');
-  const want = new RegExp(`^${NAMES[hs]}, ochtend, wisselend`);
-  const row = g.page.locator('.pick', { hasText: 'Seizoen, tijd en weer, van de host' });
+  const want = new RegExp(`^${NAMES[hs]}, ochtend, wisselend, windkracht 5(?! uit)`);
+  const row = g.page.locator('.pick', { hasText: 'Seizoen, tijd, weer en wind, van de host' });
   await until('the guest sees it', async () => want.test(await row.textContent()));
-  assert.equal(await g.page.getByRole('button', { name: /Seizoen, tijd en weer/ }).count(), 0, 'not the guest’s to choose');
+  assert.equal(await g.page.getByRole('button', { name: /Seizoen, tijd, weer en wind/ }).count(), 0, 'not the guest’s to choose');
   // But the picture is, in the guest's own settings.
   await (await settings(g.page, 'Beeld')).getByRole('radio', { name: '3D' }).click();
   await g.page.keyboard.press('Escape');
   assert.equal(await g.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.view'))), '3d');
   await demo(h.page);
   await demo(g.page);
-  await peek(h.page, (app, net) => net.send({ t: 'plan', plan: { ...net.room.plan, changing: 1 } }));
-  await until('the guest has it', () => peek(g.page, (app, net) => net.room.plan.changing === 1));
+  // The start draws where the wind comes from this time, the same for both.
   await h.page.getByRole('button', { name: /Start de rit/ }).click();
+  const winds = () => Promise.all([h, g].map(r => peek(r.page, 'app => app.session?.wind')));
+  await until('a wind for both', async () => (await winds()).every(w => w?.bft === 5 && w.from % 45 === 0));
+  assert.deepEqual(...await winds());
+  // Of a course this check knows.
+  const stopped = () => peek(g.page, (app, net) => net.room.phase === 'lobby');
+  await peek(h.page, (app, net) => net.send({ t: 'stop' }));
+  await until('back in the lobby', stopped);
+  await peek(h.page, (app, net) => { net.send({ t: 'plan', plan: { ...net.room.plan, wind: undefined, changing: 1 } }); });
+  await until('the guest has it', () => peek(g.page, (app, net) => net.room.plan.changing === 1));
+  await peek(h.page, (app, net) => net.send({ t: 'start' }));
   await until('the guest rides in it', () => g.page.evaluate(s => { const k = document.querySelector('canvas.world')?.sky; return k?.season === s && k.time === 'morning' && k.weather === 'clear' && k.to === 'clouds'; }, hs), 30000);
   console.log('ok  in a group the host chooses the sky, for everyone; the guest sees it, and picks only the picture');
-  // The weather changes for both alike, by the ride's clock: of course 2 (the plan's seed and the ride's number) it
+  // The weather changes for both alike, by the ride's clock: of course 3 (the plan's seed and the ride's number) it
   // rains after some twenty minutes. The host moves the clock on, as to a workout's step: the weather hurries after it.
   const both = [h.page, g.page];
   for (const p of both) await p.waitForSelector('.moment', { state: 'attached' });

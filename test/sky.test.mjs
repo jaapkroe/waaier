@@ -99,6 +99,20 @@ test('weather that changes: the same course for a seed, easing from clear to a s
   assert.equal(K.anew(K.DEFAULTS), K.DEFAULTS);
 });
 
+// A wind of the plan: from another side each ride where that is chosen, else as it is.
+test('a wind from any side is drawn anew for each ride, one from a side of one’s own stays', () => {
+  const plan = { mode: 'ride', route: 'alpe', wind: { bft: 5, from: 45, any: true } }, drawn = new Set();
+  for (let i = 0; i < 200; i++) {
+    const { wind, ...rest } = K.anew(plan);
+    assert.ok(K.validWind(wind) && wind.bft === 5 && wind.any && K.WAYS.includes(wind.from));
+    assert.deepEqual(rest, { mode: 'ride', route: 'alpe' });
+    drawn.add(wind.from);
+  }
+  assert.equal(drawn.size, 8, 'all of them come');
+  const mine = { ...plan, wind: { bft: 3, from: 45 } };
+  assert.equal(K.anew(mine), mine);
+});
+
 test('the sun by day stands as high as at noon where the route lies: high all year in the tropics, low in a Dutch winter, high in summer in the south too', () => {
   // How high it stands (degrees) and whether to the north, on a clear day.
   const sun = (season, lat, time = 'day') => K.lightOf({ season, time, weather: 'clear', lat }).sun;

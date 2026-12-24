@@ -38,8 +38,11 @@ the weather, and yes, that includes a shower halfway up the Stelvio. See it in
 
 **Feel the wind.** Your speed comes from [real physics](docs/physics.md):
 your watts, the slope, the road and the air. Behind a wheel you catch over a
-third less wind, in a long line nearly half. Your trainer follows the slope, and
-gets heavier on gravel.
+third less wind, in a long line nearly half. And you can let it blow, up to six
+Beaufort: into it you suffer, before it you fly, and with the wind from the side
+the group fans out across the road in a real waaier. No room left in it? Then you
+ride in the gutter. Your trainer feels all of that, follows the slope, and gets
+heavier on gravel.
 
 **Train.** Pick a workout or a plan of a few weeks, build your own, or open a
 `.zwo`, `.erg` or `.mrc`. A coach can make it harder or easier for everyone or

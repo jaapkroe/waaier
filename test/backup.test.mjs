@@ -191,5 +191,9 @@ test('the picture comes along as 2D or 3D, also from a backup of before, never s
   assert.equal(read({ plan: { mode: 'ride', route: 'alpe', sky: { season: 'monsoon' } } }).plan, undefined);
   assert.equal(read({ plan: { mode: 'ride', route: 'alpe', sky: { weather: 'clouds' }, changing: 48213 } }).plan.changing, 48213, 'weather that changes');
   assert.equal(read({ plan: { mode: 'ride', route: 'alpe', changing: 'yes' } }).plan, undefined);
+  assert.deepEqual(read({ plan: { mode: 'ride', route: 'alpe', wind: { bft: 5, from: 225, any: true } } }).plan.wind, { bft: 5, from: 225, any: true }, 'a wind');
+  for (const wind of [{ bft: '5', from: 0 }, { bft: 5 }, { bft: 50, from: 0 }, { bft: 5, from: 360 }, { bft: 5, from: 0, any: 1 }, null, 5]) {
+    assert.equal(read({ plan: { mode: 'ride', route: 'alpe', wind } }).plan, undefined, JSON.stringify(wind));
+  }
   assert.equal(read({ solo: { plan: { mode: 'ride', route: 'alpe', sky: 'rain' }, road: null } }).solo, undefined);
 });

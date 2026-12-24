@@ -75,7 +75,7 @@ function planBoard(app, ctx) {
         : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'), road && !road.flat && profileLine(road, { small: true }),
       () => routeSheet(app, ctx.setRoad, plan.route)),
     plan.route === 'gpx' && road?.lat && app.config.worlds && ownWorld(road, can, ctx.redraw),
-    // The season, the time of day and the weather of the ride, with it.
+    // The season, the time of day, the weather and the wind of the ride, with it.
     skyRow({ plan, lat: road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw }),
     // A race: to a line, after laps or kilometres. It rides on real watts
     // and kilos, unless the FTP % level is chosen again.
@@ -678,7 +678,7 @@ export function lobby(app) {
       h('footer', { class: 'lobby-go' }, riding ? btn(T('Aansluiten bij de rit', 'Join the ride'), () => app.start(false, r.plan, road), { cls: 'go wide big' })
         : r.follows ? h('p', { class: 'wait' }, T(`Wachten tot groep ${r.follows} start`, `Waiting for group ${r.follows} to start`))
         : boss ? (pending ? h('p', { class: 'wait' }, T('Route laden…', 'Loading the route…'))
-          : btn(T('Start de rit', 'Start the ride'), () => net.send({ t: 'start' }), { cls: 'go wide big' }))
+          : btn(T('Start de rit', 'Start the ride'), () => { if (plan.wind?.any) set(anew(plan)); net.send({ t: 'start' }); }, { cls: 'go wide big' }))
           : h('p', { class: 'wait' }, T(`Wachten tot ${(coach || r.riders.find(x => x.id === r.host))?.name} start`,
             `Waiting for ${(coach || r.riders.find(x => x.id === r.host))?.name} to start`))));
     const v = el.querySelectorAll('[data-face]');
