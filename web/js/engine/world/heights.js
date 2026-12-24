@@ -31,7 +31,8 @@ export function layWater(W) {
     if (at >= 0 && at < cls.data.length) for (let i = 0; i < w; i++) if (column[i] >= 0 && column[i] < cls.w && wet(cls.data[at + column[i]])) isWet[j * w + i] = 1;
   }
   const r = Math.round(NEAR_WATER / cell), low = new Float32Array(N);
-  for (let first = 0; first < N; first++) if (isWet[first] && body[first] < 0) {
+  // The water that `first` is of.
+  const lay = first => {
     const its = [first];
     let i0 = w, i1 = 0, j0 = h, j1 = 0;
     body[first] = first;
@@ -48,13 +49,13 @@ export function layWater(W) {
     const share = (f, of = map) => of[Math.floor(f * (its.length - 1))];
     if (i0 && j0 && i1 < w - 1 && j1 < h - 1 && (its.length < LEAST || share(0.95) - share(0.05) > STEEP * long)) {
       for (const k of its) isWet[k] = 0;
-      continue;
+      return;
     }
     if (long < POND && long * long < 4 * cell * cell * its.length) {
       const z = share(0.2);
       for (const k of its) flat[k] = z;
       lakes.push(its);
-      continue;
+      return;
     }
     const falls = (1.5 * cell * (share(0.95) - share(0.05))) / long;
     // Along the rows, then up and down.
@@ -72,7 +73,7 @@ export function layWater(W) {
     // that comes out in it, nor its reach over a weir, whose banks are higher. Not one that goes on in another piece of the world: that
     // may have it at another height.
     const own = sorted(flat), one = share(0.5) - share(0.2) < 0.1, z = share(0.5, one ? map : own);
-    if ((!one && z - share(0.1, own) > 1) || (W.world.piece && (!i0 || !j0 || i1 === w - 1 || j1 === h - 1))) continue;
+    if ((!one && z - share(0.1, own) > 1) || (W.world.piece && (!i0 || !j0 || i1 === w - 1 || j1 === h - 1))) return;
     const beside = k => [k - 1, k + 1, k - w, k + w], wide = k => beside(k).every(q => body[q] === first);
     const lake = its.filter(k => flat[k] < z + 1.5 && Math.max(flat[k], near.data[k]) > z - (one ? 3 : 1.5));
     const high = its.filter(k => flat[k] >= z + 1.5 && (wide(k) || beside(k).some(q => body[q] === first && wide(q))));
@@ -86,7 +87,8 @@ export function layWater(W) {
       const of = new Set(lake);
       for (const k of its) if (!of.has(k)) { body[k] = -1; flat[k] = near.data[k]; }
     }
-  }
+  };
+  for (let first = 0; first < N; first++) if (isWet[first] && body[first] < 0) lay(first);
   const F = new Grid(near, flat);
   Object.assign(W, { wet, N, flat, isWet, body, lakes, F });
   dryClasses(W);
@@ -232,10 +234,9 @@ export function shapeLand(W) {
     return n >= 0 && z > road[n].z + 0.1;
   };
   const land = new Float32Array(N), ground = new Float32Array(N), sunk = banksOf(W);
-  for (let k = 0; k < N; k++) {
-    const x = near.x(k % near.w), y = near.y(Math.floor(k / near.w));
-    land[k] = isWet[k] ? flat[k] + first.at(x, y) : near.data[k] - (sunk.get(k) || 0) + shift(x, y);
-  }
+  const move = (k, x, y) => { land[k] = isWet[k] ? flat[k] + first.at(x, y) : near.data[k] + shift(x, y); };
+  for (let k = 0; k < N; k++) move(k, near.x(k % near.w), near.y(Math.floor(k / near.w)));
+  for (const [k, down] of sunk) if (!isWet[k]) land[k] -= down;
   // A lake stays level: moved as a whole, as its part nearest our road is; but not where the land round it moves by APART m more in one place
   // than in another (a route whose heights are not the map's).
   // Up a river or a large lake goes no further than UNDER_QUAY m under our road beside it: the height map can have the quay as low as the river,
@@ -265,6 +266,7 @@ export function shapeLand(W) {
   const railsOver = W.tracks.filter(({ pts, bridge }) => bridge && crossingOf(W, pts) >= 0).map(({ pts }) => pts);
   const bridges = [...over.map(([, pts]) => pts), ...railsOver].flatMap(pts => [pts[0], pts.at(-1)]);
   const { laid, lineBy, roadBy, lost, lift, cap: capped, uneven } = layRoads(W, land, bridges, (x, y) => {
+    if (dist[Math.floor((near.y1 - y) / near.cell) * near.w + Math.floor((x - near.x0) / near.cell)] > 1e8) return null;
     const { n, d } = nearRoad(x, y, R), p = road[n], tip = p ? tipAt(x, y) : null;
     // What comes onto a bridge with ours does so at its end, beside us.
     if (tip !== null && tip > p.z - 0.5) return { off: 0, share: 1, z: tip, dir: p.dir };

@@ -58,8 +58,9 @@ export function layRoads(W, land, ends, own) {
   // The land at each sample: as high as the nearest of them, less so from FLAT m beside it on.
   const sum = new Float32Array(N), all = new Float32Array(N), most = new Float32Array(N);
   const free = links.filter(([a, b]) => !(P[a].ours && P[b].ours) && !P[a].lost && !P[b].lost);
-  for (const [a, b, foot, hw, weight] of free) {
-    const A = P[a], B = P[b], R = hw + FLAT[foot] + BANK[foot];
+  for (const [a, b, foot, hw, weight] of free) lay(P[a], P[b], foot, hw, weight);
+  function lay(A, B, foot, hw, weight) {
+    const R = hw + FLAT[foot] + BANK[foot];
     const lo = [Math.min(A.x, B.x), Math.min(A.y, B.y)], hi = [Math.max(A.x, B.x), Math.max(A.y, B.y)], [i0, j0] = lo.map(v => Math.floor((v - hw - CLOSE[1]) / BIN));
     const joint = weight === RAILS || A.next.length > 2 || B.next.length > 2; // where roads meet, or of a railway, which has no edge of its own
     // With its middle and how far from that it reaches, as most of a square lies beside it.
@@ -203,7 +204,8 @@ function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land) {
   return { P, links, at };
 }
 
-// Who each of the points is tied to (all), as numbers: those of point i from first[i] to first[i + 1], who (to) and how far (far).
+// Who each of the points is tied to (all: those next to it first), as numbers: those of point i from first[i] to first[i + 1], who (to) and
+// how far (far).
 function tiesOf(P) {
   const first = new Int32Array(P.length + 1);
   P.forEach((p, i) => { first[i + 1] = first[i] + p.all.length; });
@@ -218,15 +220,14 @@ function setHeights(P, ends, round, own) {
   const out = P.filter(p => p.wet && p.next.length);
   for (let t = 0; t < 40; t++) for (const p of t & 1 ? out.toReversed() : out) p.z = p.next.reduce((sum, [q]) => sum + P[q].z, 0) / p.next.length;
   // The land's own height along them (base), evened out; where a line ends, as it is.
-  for (let t = 0; t < EVEN[0]; t++) {
-    const even = P.map(p => {
-      if (p.next.length < 2 || t >= EVEN[p.foot]) return p.z;
-      let sum = 0, all = 0;
-      for (const [q, l] of p.next) { sum += P[q].z / l; all += 1 / l; }
-      return (p.z + sum / all) / 2;
-    });
-    P.forEach((p, i) => { p.z = p.base = even[i]; });
-  }
+  const { first, to, far } = tiesOf(P), base = Float64Array.from(P, p => p.z);
+  const even = (i, was) => {
+    let sum = 0, all = 0;
+    for (let n = first[i], end = n + P[i].next.length; n < end; n++) { sum += was[to[n]] / far[n]; all += 1 / far[n]; }
+    base[i] = (was[i] + sum / all) / 2;
+  };
+  for (let t = 0; t < EVEN[0]; t++) { const was = base.slice(); for (let i = 0; i < P.length; i++) if (P[i].next.length > 1 && t < EVEN[P[i].foot]) even(i, was); }
+  P.forEach((p, i) => { p.z = p.base = base[i]; });
   // What leads up to a bridge over ours is no part of the hollow that ours lies in there, nor lies beside who goes under it: m to where it is.
   const free = new Map(), go = ends.map(i => [i, RAMP]);
   for (const [i, left] of go) if (left > (free.get(i) || 0)) { free.set(i, left); for (const [q, l] of P[i].next) go.push([q, left - l]); }
@@ -262,10 +263,10 @@ function setHeights(P, ends, round, own) {
     if (p.pin === Infinity) p.z = p.to;
   });
   // Each as near to the land's height, to how that rises along it, to who lies beside it and to ours, as those pull at it.
-  const { first, to, far } = tiesOf(P), Z = Float64Array.from(P, p => p.z), base = Float64Array.from(P, p => p.base);
-  for (let t = 0, by = 1; t < 40 && by > 0.01; t++) for (let u = (by = 0); u < P.length; u++) {
-    const i = t & 1 ? P.length - 1 - u : u, p = P[i], was = Z[i], ease = EASE[p.foot] ** 2 / STEP;
-    if (p.pin === Infinity) continue;
+  const Z = Float64Array.from(P, p => p.z);
+  const pulled = i => {
+    const p = P[i], was = Z[i], ease = EASE[p.foot] ** 2 / STEP;
+    if (p.pin === Infinity) return 0;
     let sum = p.base + p.pin * p.to, all = 1 + p.pin;
     for (let n = first[i]; n < first[i + 1]; n++) {
       const q = to[n], pull = ease / far[n];
@@ -274,8 +275,9 @@ function setHeights(P, ends, round, own) {
     }
     if (p.beside >= 0) { sum += 10 * p.close * Z[p.beside]; all += 10 * p.close; }
     Z[i] = Math.min(p.top, sum / all);
-    by = Math.max(by, Math.abs(Z[i] - was));
-  }
+    return Math.abs(Z[i] - was);
+  };
+  for (let t = 0, by = 1; t < 40 && by > 0.01; t++) for (let u = (by = 0); u < P.length; u++) by = Math.max(by, pulled(t & 1 ? P.length - 1 - u : u));
   // None goes up more steeply than STEEP: who is held to ours stays with it, and the others come up or down to it, cut in above and
   // on a bank below as much. bound: how high each can be at most (way 1) or at least (-1), by how high all are.
   const held = Uint8Array.from(P, p => p.pin > 5), steep = Float64Array.from(P, p => p.steep), bound = (z, way) => {

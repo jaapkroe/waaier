@@ -106,9 +106,8 @@ export function shapeSides(W) {
   }));
   // What a side is like, before its points: how far it goes (to), what lies there (leg: another stretch of our road; water),
   // how high the land rises or falls (up), and whether another road runs along in it (way: from, to).
-  for (let n = 0; n < N; n++) {
-    const p = road[n];
-    if (onRoad[n]) continue;
+  road.forEach((p, n) => {
+    if (onRoad[n]) return;
     const ca = Math.cos(p.dir), sa = Math.sin(p.dir);
     for (const e of [0, 1]) {
       const hw = p.reach[e], s = e ? 1 : -1, o = { n, s, to: OUT, leg: null, water: false, way: null, face: FOOT, open: !!mouth[e][n], h: 0, ditch: 0 };
@@ -181,7 +180,7 @@ export function shapeSides(W) {
       o.at = o.short && o.to < 3.2 ? m => Math.min(at(m), 1.1 * Math.max(0, m - 0.6)) : at;
       o.up = o.leg ? (o.leg.up > 1 ? -0.1 : o.leg.up < -1 ? o.leg.up - 0.05 : o.leg.up / 2) : o.at(o.to);
     }
-  }
+  });
   // A shore runs on beside the road, where the map's cells have it in steps: evened out, and never nearer than the land goes, so
   // that none of it is left out in the water.
   const round = [...Array(2 * SHORE + 1).keys()].map(k => k - SHORE);
@@ -362,17 +361,16 @@ export function shapeSides(W) {
 
   // The points of a side: E m out from the asphalt's edge, Z their height.
   const zero = () => ({ E: new Float32Array(COLUMNS), Z: new Float32Array(COLUMNS) });
-  for (let n = 0; n < N; n++) for (const e of [0, 1]) {
-    const o = beside[n][e];
-    if (!o) continue;
-    const p = road[n], { E, Z } = zero(), z = o.z, to = o.to;
+  for (let n = 0; n < N; n++) for (const e of [0, 1]) if (beside[n][e]) lay(beside[n][e], road[n], n, e);
+  function lay(o, p, n, e) {
+    const { E, Z } = zero(), z = o.z, to = o.to;
     // An old edge wanders: broken off here, a hand of tar further out there.
     o.out = o.hard || o.deck || o.leg ? 0 : (noise(p.d, o.s * 50 + 3, 5) - 0.5) * 0.24;
     o.E = E; o.Z = Z;
     const set = (j, m, up) => { E[j] = m; Z[j] = z + up; };
     set(EDGE, 0, 0);
-    if (o.deck) { for (let j = 1; j < COLUMNS; j++) set(j, 0.05, 0); continue; }
-    if (o.seam) { for (let j = 1; j < COLUMNS; j++) set(j, 0.005 * j, j < LAST ? -0.03 : -1); continue; }
+    if (o.deck) { for (let j = 1; j < COLUMNS; j++) set(j, 0.05, 0); return; }
+    if (o.seam) { for (let j = 1; j < COLUMNS; j++) set(j, 0.005 * j, j < LAST ? -0.03 : -1); return; }
     // Its last point, well under the ground beyond its end.
     const dive = () => set(LAST, to + 0.4, (o.leg || o.water ? o.up : Math.min(o.at(to), o.at(to + 0.4))) - 1);
     // From point j on over the land, from u above the edge there: what j is off the land it loses on the way to its end.
@@ -397,16 +395,16 @@ export function shapeSides(W) {
       if (by) {
         const from = o.way[1] + 0.5;
         set(TOP + 1, wide + 0.1, -0.05);
-        if (!o.along || !o.h || from > to - 1) { landOn(TOP + 1, -0.05); continue; }
+        if (!o.along || !o.h || from > to - 1) { landOn(TOP + 1, -0.05); return; }
         o.face = TOP + 2;
         set(TOP + 2, from, -0.05); set(TOP + 3, from + 0.1 + 0.1 * Math.abs(o.h), o.h - 0.05);
         landOn(TOP + 3, o.h - 0.05);
-        continue;
+        return;
       }
       set(TOP + 1, wide + 0.06, KERB + 0.01);
       set(TOP + 2, wide + 0.1 + 0.1 * Math.abs(o.h), KERB + 0.01 + o.h);
       landOn(TOP + 2, KERB + 0.01 + o.h);
-      continue;
+      return;
     }
     // In a junction's mouth the other road's edge lies on ours: no lip.
     const lip = o.open ? 0.01 : 0.035, sh = Math.min(0.42 + 0.2 * noise(p.d, o.s * 20, 9), to * 0.5);
@@ -420,7 +418,7 @@ export function shapeSides(W) {
       set(LAST - 2, w, o.at(w));
       set(LAST - 1, to, o.at(to));
       dive();
-      continue;
+      return;
     }
     // At its end by a street's mouth it turns away from ours, up to where it is nothing.
     const turn = o.street && [-1, 0, 1].some(k => beside[n + k]?.[e]?.h > 0) ? 1.8 * Math.max(0, 1 - o.most / 3) : 0;
