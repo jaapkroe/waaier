@@ -109,7 +109,8 @@ joins tracks), so a point need not lie exactly on its road. A climb that
 ends at its top (`top`) stops at the highest point. On a road cut into a
 cliff the heights take in the slope above and the sea below: `median` keeps
 the road's, the median over so many metres. Where the map has a bridge only
-in part, `over` names its two ends.
+in part, `over` names its two ends, and how many m it rises between them where
+that is not the slight rise of the others.
 
 `bake.js` keeps all that the world's box holds: the route and its margin
 round it. Away from the route it keeps only the heights the app draws

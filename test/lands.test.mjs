@@ -60,6 +60,10 @@ test('an entry with a field missing, wrong or unknown is refused, and it says wh
   assert.match(wrong({ smoth: 120 }), /^smoth is nothing we know$/);
   assert.match(wrong({ world: { ...whole.world, style: 'vogezen' } }), /^world\.style is "vogezen": a region/);
   assert.match(wrong({ way: { ...whole.way, via: whole.way.via.map(([lat, lon]) => [lon, lat]) } }), /^way\.via is .*north, east/, 'the wrong way round');
+  // A bridge the map has in part: its two ends, and how many m it rises.
+  const over = rise => wrong({ way: { ...whole.way, over: [[[46.5, 10.5], [46.6, 10.6], ...rise]] } });
+  assert.deepEqual([[], [0], [10]].map(over), ['', '', '']);
+  assert.match(over(['hoog']), /^way\.over is .*how many m it rises/);
   assert.throws(() => entry('nergens'), /^Error: no routes\/nergens\.json$/);
 });
 

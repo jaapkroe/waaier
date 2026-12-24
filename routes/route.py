@@ -3,7 +3,7 @@
 # <id>.json, README.md), the way a cyclist would: cycle paths first, big roads
 # last, no motorways, no tunnels.
 #
-#   python routes/route.py ballon nijmegen
+#   python routes/route.py ballon groesbeek
 #
 # Heights from Terrarium tiles, as the worlds have. A bridge's heights are
 # drawn straight from one end to the other, with a gentle rise over a long
@@ -219,10 +219,14 @@ def main(rid):
         pts, br, lat, lon, ele = pts[:k], br[:k], lat[:k], lon[:k], ele[:k]
     d = np.concatenate([[0], np.cumsum(np.hypot(*np.diff(np.array(pts), axis=0).T))])
     # Where the map has a bridge only in part (the Golden Gate's sidewalk):
-    # from the point nearest one end to the one nearest the other.
-    for (a0, o0), (a1, o1) in cfg.get('over', []):
+    # from the point nearest one end to the one nearest the other, and how far
+    # it rises in the middle, m, where that is not the slight rise of the others.
+    rise = {}
+    for (a0, o0), (a1, o1), *up in cfg.get('over', []):
         ka, kb = sorted(int(np.argmin((lat - a) ** 2 + ((lon - o) * kx / M) ** 2)) for a, o in ((a0, o0), (a1, o1)))
         br[ka:kb + 1] = [True] * (kb + 1 - ka)
+        if up:
+            rise[ka] = up[0]
     i = 0
     while i < len(br):
         if not br[i]:
@@ -235,7 +239,8 @@ def main(rid):
         span = d[b] - d[a]
         if span > 0:
             t = (d[a:b + 1] - d[a]) / span
-            ele[a:b + 1] = ele[a] + (ele[b] - ele[a]) * t + min(6, span * 0.008) * np.sin(np.pi * t)
+            up = next((rise[k] for k in range(i, j) if k in rise), min(6, span * 0.008))
+            ele[a:b + 1] = ele[a] + (ele[b] - ele[a]) * t + up * np.sin(np.pi * t)
         i = j
     out = os.path.join(HERE, rid + '.gpx')
     with open(out, 'w', encoding='utf-8') as f:

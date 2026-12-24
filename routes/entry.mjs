@@ -35,7 +35,7 @@ const WAY = {
   'tunnels?': [more, 'a number of m'],
   'median?': [more, 'a number of m'],
   'top?': [v => v === true, 'true'],
-  'over?': [v => Array.isArray(v) && v.every(b => b.length === 2), 'pairs of places [north, east]'],
+  'over?': [v => Array.isArray(v) && v.every(b => b.length === 2 || (b.length === 3 && b[2] >= 0)), 'pairs of places [north, east], with how many m it rises or without'],
 };
 const WORLD = {
   margin: [more, 'a number of m'],
