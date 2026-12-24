@@ -1288,13 +1288,6 @@ test('the posts of a stretch stand on both sides of it, but in no bank', () => {
   assert.ok(Math.abs(cliff - flat / 2) < flat * 0.05, `${cliff} with a cliff on one side`);
 });
 
-test('among the houses of a big city the ground is of stone, elsewhere of gardens', () => {
-  const houses = [15, 60].flatMap(x => Array.from({ length: 12 }, (_, i) => [x, 50 + i * 45, 10, 8, 0, 9, '', 'house']));
-  const under = style => top(world({ z: () => 20, land: CLASS.town, style, country: 'GB', houses }).s, 38, 305)[1];
-  assert.equal(under('london'), 'slabs');
-  assert.equal(under('nl'), 'grass');
-});
-
 // Two towers on our bridge over a river, as the map has Tower Bridge's: a block from the deck up over all its width. And a palace on the
 // bank, of which only the box round it holds the bridge's end.
 test('the road goes under an arch through a tower on its bridge, and only between towers astride it hangs a bridge', () => {
@@ -1329,6 +1322,22 @@ test('far out what the map has as sea is water only as low as the sea', () => {
   const of = z => W.colour(-3000, 300, z, 80, 1, 1e9)[3];
   assert.equal(of(0), WATER_MAT);
   assert.notEqual(of(40), WATER_MAT);
+});
+
+// Homes 6 m wide wall to wall along both sides of the road and of streets behind it, floors as many: [x, y, long, wide, turned, high, roof, kind].
+const street = (deep, floors, every, kind = 'apartments') => [-1, 1].flatMap(e => [0, 1, 2].flatMap(row => Array.from({ length: Math.floor(500 / every) }, (_, i) =>
+  [e * (8 + deep / 2 + row * (deep + 12)), 50 + i * every, deep, 6, 0, floors * 3, '', kind, { h: 1 }])));
+
+// In the heart of a town, houses of four floors wall to wall, the ground is paved and the homes have their gables on the street, though
+// the map calls them flats; a suburb of two floors with gardens between keeps those.
+test('the heart of an old town is paved, its narrow homes with a front of their own; a suburb has gardens', () => {
+  const at = (floors, every) => world({ z: () => 2, k: 'residential', land: 7, style: 'nl', country: 'NL', houses: street(12, floors, every) }).W, old = at(4, 6), new1 = at(2, 14);
+  assert.ok(old.inner(12, 300) && !new1.inner(12, 300));
+  assert.equal(old.cls.nearest(5.5, 300), 13, 'paved');
+  assert.equal(new1.cls.nearest(5.5, 300), 7, 'a garden');
+  const beams = W => fitted(W, 'bit').filter(f => f.l < 1.2 && Math.abs(f.w - 0.15) < 0.01 && Math.abs(f.h - 0.15) < 0.01 && f.z > 11).length;
+  assert.ok(beams(old) > 20, `${beams(old)} beams of a front`);
+  assert.equal(beams(new1), 0);
 });
 
 // Where a railway crosses our road level a barrier stands before it on each side, on the right of who comes there, and none for a tram.

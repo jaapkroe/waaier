@@ -37,6 +37,8 @@ export function joinParts(W) {
     for (const g of joins) buildings.splice(buildings.indexOf(g), 1);
     buildings.push([...joins.flat(), q]);
   }
+  // Of one colour, where the map has that of some of its parts.
+  for (const g of buildings) { const fc = g.find(q => q.map.fc)?.map.fc; if (fc) for (const q of g) q.map.fc ||= fc; }
   Object.assign(W, { buildings });
 }
 
@@ -147,7 +149,7 @@ export function planStreets(W) {
 
 // The houses and the parts of buildings, where they stand.
 export function drawHouses(W) {
-  const { world, detail, DET, mine, phase, S, snowAt, near, cls, BUCKET, around, wet, deck, G, penAt, fitAt, road, nearRoad, far2, buildings, toStreet, drivenThrough, built,
+  const { world, detail, DET, mine, phase, S, inner, snowAt, near, cls, BUCKET, around, wet, deck, G, penAt, fitAt, road, nearRoad, far2, buildings, toStreet, drivenThrough, built,
     inHouse, offWays, ctx } = W;
   phase('houses');
   // What one knows the road by (landmarks.js): the map's buildings that make room for it, and those it dresses, in a region of their own.
@@ -333,8 +335,8 @@ export function drawHouses(W) {
     houses.kept++;
     const x = hx0 + to[0], y = hy0 + to[1], key = cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET)), is = [x, y, ca, sa, len / 2, wid / 2];
     (built.get(key) || built.set(key, []).get(key)).push(is);
-    is.of = { x, y, len, wid, ang, ht, roof: own ? roof || 'flat' : roof, outlined: !!own, kind, more,
-      dx: to[0], dy: to[1], seed: x * 0.37 + y * 1.3, near: far2(x, y), kin: null, R: mark?.R || S };
+    is.of = { x, y, len, wid, ang, ht, roof: own ? roof || 'flat' : roof, outlined: !!own, kind, more, dx: to[0], dy: to[1], seed: x * 0.37 + y * 1.3,
+      near: far2(x, y), kin: null, R: mark?.R || (S.inner && inner(x, y) ? S.inner : S) };
     is.home = !BLIND.has(kind) && !FARM.has(kind) && !churchy && len * wid < 600;
     stand.push(is);
   }
@@ -371,8 +373,8 @@ export function drawHouses(W) {
     h.kin = first(one).of.seed;
     h.party = (one.party || []).map(Boolean);
     const pitched = h.roof ? h.roof !== 'flat' : !h.more.poly || h.len * h.wid < 300;
-    // One of a row, deeper than it is wide: its ridge along the street.
-    if (pitched && (h.party[0] || h.party[2]) && !(h.party[1] || h.party[3]) && h.wid < 12) {
+    // One of a row, deeper than it is wide: its ridge along the street, but where they stand with their gables to it.
+    if (!h.R.gables && pitched && (h.party[0] || h.party[2]) && !(h.party[1] || h.party[3]) && h.wid < 12) {
       const [a, b, c, d] = h.party;
       Object.assign(h, { len: h.wid, wid: h.len, ang: h.ang + Math.PI / 2, party: [b, c, d, a] });
     }

@@ -3,7 +3,7 @@
 // the shoulder, or a kerb and a pavement in town; what holds the land
 // (faces.js), and the land to where the rest of it goes on (small.js).
 import { faces } from './faces.js';
-import { GROUND, MAT, ROCK, SLABS, SNOWY, WATER, WATER_MAT } from './land.js';
+import { GROUND, MAT, PAVED, ROCK, SLABS, SNOWY, WATER, WATER_MAT } from './land.js';
 import { EX, ROAD_STEP } from './levels.js';
 import { blend, hex } from './maths.js';
 import { EDGE, FOOT, LAST, LIP, SHOULDER, TOP } from './sides.js';
@@ -20,8 +20,8 @@ const isTall = o => Math.abs(o?.h || 0) >= (o?.of === 'wall' ? 0.3 : 0.9);
 // plain(a, c, b): from sample a to c the same for far off (levels.js's KINDS).
 // kerbed(o): whether a side has a kerb.
 export function roadside(W) {
-  const { road, beside, small, colour, hill, verge, own, snowAt, meshOf, grow, detail, S, C } = W;
-  const KERBS = (C.kerb || ['#aba79c']).map(hex), PAVED = hex(SLABS), GRIT = blend(verge, hex('#7f7565'), 0.6);
+  const { road, beside, small, cls, colour, hill, verge, own, snowAt, meshOf, grow, detail, S, C } = W;
+  const KERBS = (C.kerb || ['#aba79c']).map(hex), SLAB = hex(SLABS), GRIT = blend(verge, hex('#7f7565'), 0.6);
   const kerbOf = p => KERBS[Math.floor(p.d / ROAD_STEP) % KERBS.length];
   const snowed = (c, z) => { const k = snowAt(z) * 0.85; return k ? blend(c, SNOWY, k) : c; };
   const kerbed = o => !!o && o.town && !o.open;
@@ -56,7 +56,9 @@ export function roadside(W) {
   const look = (o, p, j, inside, town) => {
     const x = o.X[j], y = o.Y[j], z = o.Z[j];
     if (j === EDGE) return town && !inside ? [kerbOf(p), 0, 0.62] : [hex(p.q.colour), MAT[p.q.mat], o.open ? 1 : 0.86];
-    if (town && j <= TOP) return (inside && j <= FOOT) || (detail && j < FOOT) ? [snowed(kerbOf(p), z), 0, 1] : [snowed(PAVED, z), MAT.slabs, 1];
+    if (town && j <= TOP) return (inside && j <= FOOT) || (detail && j < FOOT) ? [snowed(kerbOf(p), z), 0, 1] : [snowed(SLAB, z), MAT.slabs, 1];
+    // A path through a town's paving has no verge.
+    if ((j === LIP || j === SHOULDER) && cls.nearest(x, y) === PAVED) return [snowed(SLAB, z), MAT.slabs, 1];
     if (j === LIP) return [snowed(GRIT, z), MAT.dirt, 0.8];
     if (j === SHOULDER) return [snowed(verge, z), MAT.verge, 1];
     if (o.ditch > DRY && j === TOP + 1) return [GROUND[WATER][0], WATER_MAT, 0.8];

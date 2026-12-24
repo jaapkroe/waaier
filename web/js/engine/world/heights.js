@@ -435,12 +435,42 @@ function narrow({ world, road, cls }, data) {
   for (let k = 0; k < data.length; k++) if (data[k] === FARM && !kept[k]) data[k] = GRASS;
 }
 
+// (x, y) => whether it lies in the heart of a town, where the houses stand wall to wall: they fill FULL of the land of some HEART
+// squares each way round it, without its water, and to HIGH m high over all of it. A suburb of rows, or flats in a green, does not come to that.
+const SQUARE = 32, HEART = 2, FULL = 0.2, HIGH = 2.4;
+export function heartOf({ world, cls }) {
+  const n = SQUARE / cls.cell, w = Math.ceil(cls.w / n), h = Math.ceil(cls.h / n), [land, area, room] = [0, 1, 2].map(() => new Float64Array(w * h));
+  const of = (x, y) => [Math.floor((x - cls.x0) / SQUARE), Math.floor((cls.y1 - y) / SQUARE)];
+  for (let j = 0; j < cls.h; j++) for (let i = 0, to = Math.floor(j / n) * w; i < cls.w; i++) {
+    const k = cls.data[j * cls.w + i];
+    if (k !== WATER && k !== SEA) land[to + Math.floor(i / n)] += cls.cell ** 2;
+  }
+  for (const [x, y, len, wid, , ht] of world.houses || []) if (cls.inside(x, y)) {
+    const [i, j] = of(x, y);
+    area[j * w + i] += len * wid;
+    room[j * w + i] += len * wid * ht;
+  }
+  const known = new Int8Array(w * h).fill(-1);
+  return (x, y) => {
+    const [i, j] = of(x, y);
+    if (i < 0 || j < 0 || i >= w || j >= h) return false;
+    if (known[j * w + i] < 0) {
+      let l = 0, a = 0, r = 0;
+      for (let q = Math.max(0, j - HEART); q <= Math.min(h - 1, j + HEART); q++) for (let p = Math.max(0, i - HEART); p <= Math.min(w - 1, i + HEART); p++) {
+        l += land[q * w + p]; a += area[q * w + p]; r += room[q * w + p];
+      }
+      known[j * w + i] = a > FULL * l && r > HIGH * l ? 1 : 0;
+    }
+    return known[j * w + i] === 1;
+  };
+}
+
 // The map has land built up along a cliff road for a wall or a lay-by, with no
 // house near: town only where two houses or more stand within 80 m, else
 // rock where it is steep and the land round it where it is not. The other way
 // round no bare rock lies level among houses, but up where nothing grows
-// (looks.js's high): there also what is built on is bare. In a big city the
-// ground among its houses is paved (looks.js's city). settled(x, y):
+// (looks.js's high): there also what is built on is bare. In the heart of a
+// town the ground among its houses is paved (inner). settled(x, y):
 // whether that is in a town: town or paved land round it; inTown[n]: our road.
 // walked(n, e): whether it has a pavement on side e, there or where the map
 // has a footway right beside it (footway: ways.js).
@@ -452,7 +482,8 @@ const PAVES = 0.1; // m a m
 const FIELD = 3;
 const PATCH = 40; // m
 export function settleTowns(W) {
-  const { world, S, near, cls, dist, land, road } = W, B = 40, houses = new Map(), key = (x, y) => cellKey(Math.floor(x / B), Math.floor(y / B));
+  W.inner = heartOf(W);
+  const { world, S, inner, near, cls, dist, land, road } = W, B = 40, houses = new Map(), key = (x, y) => cellKey(Math.floor(x / B), Math.floor(y / B));
   for (const [x, y] of world.houses || []) { const k = key(x, y); (houses.get(k) || houses.set(k, []).get(k)).push([x, y]); }
   const lived = (x, y) => {
     let n = 0;
@@ -476,7 +507,7 @@ export function settleTowns(W) {
     const high = beltAt(S.trees, land.at(x, y))?.[1] === null, steep = Math.abs(land.at(x + 6, y) - land.at(x - 6, y)) + Math.abs(land.at(x, y + 6) - land.at(x, y - 6)) > 9;
     if (cls.data[k] === ROCK) { if (!high && !steep) data[k] = GRASS; continue; }
     if (high || (steep && !lives)) { data[k] = ROCK; continue; }
-    if (lives) { if (S.city) data[k] = PAVED; continue; }
+    if (lives) { if (inner(x, y)) data[k] = PAVED; continue; }
     let own = GRASS;
     look: for (let r = 2; r < 24; r += 2) for (let a = 0; a < 8; a++) {
       const o = cls.nearest(x + Math.cos(a * 0.785) * r * cls.cell, y + Math.sin(a * 0.785) * r * cls.cell);

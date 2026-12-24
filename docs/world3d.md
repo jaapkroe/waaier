@@ -277,8 +277,9 @@ between reeds or grass, and one right beside our road is the ditch of that side.
 
 The map's kinds of land are taken for what they can be (`settleTowns`): what it has
 as paved is that only where it is nearly level, and a crop grows only where a field
-is wide, not in the verge between a road and a path or round a house. Among the
-houses of a big city (`city` in `looks.js`) the ground is of stone, not of gardens.
+is wide, not in the verge between a road and a path or round a house. In the heart
+of a town, where the houses stand wall to wall (`heartOf`), the ground among them is
+of stone, not of gardens, up to the edge of a path.
 
 The ground is finest beside the road and coarser the further it lies (`small.js`,
 `cells` in `LEVELS`), and far off the earth curves away, so that of a mountain
@@ -292,7 +293,9 @@ floats.
 The map knows where a house is, now and then how high, and rarely what its roof
 is like. The region fills in the rest (`house.js`): walls and roof, the door on
 the street, windows on every floor, shops with an awning and a sign, flats with
-balconies, a church with its tower. Houses that touch are a row, with one eaves
+balconies, a church with its tower. The heart of a town can be built otherwise
+than what lies round it (`inner` in `looks.js`): in the Netherlands of narrow
+homes with tall windows, their gables or a cornice on the street. Houses that touch are a row, with one eaves
 line and no windows between them. On a slope the ground floor stays level and
 the cellar shows. No two are quite the same, except in a region that likes them
 so.

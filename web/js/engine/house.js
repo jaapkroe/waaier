@@ -46,6 +46,10 @@ export function form(R, { len, wid, ht, roof, kind, more = {}, seed, kin = seed 
   if (more.h || more.f || BLIND.has(kind) || BIG.has(kind) || FARM.has(kind) || CHURCHES.has(kind) || kind === 'apartments') return { roof, ht };
   return { roof, ht: (pick(R.floors, kin * 2.9) + (area >= 400 ? 1 : 0)) * STOREY + 0.7 };
 }
+// Whether it is a block of flats: what the map calls so, or has more than three floors of. But not a front of a few metres in a street, an
+// old house that was divided up, nor any up to OLD m where the houses have gables (looks.js): those are built as houses.
+const OLD = 19;
+const isBlock = (R, { len, wid, ht, kind, more = {} }) => (kind === 'apartments' || (more.f || 0) > 3) && !(Math.min(len, wid) < 9.5 && len * wid < 230) && !(R.gables && ht < OLD);
 // Whether it is one of a row of homes, where it is longer than its region's
 // homes are wide (looks.js's row): how many, else 1.
 export function homes(R, { len, wid, kind, more = {} }) {
@@ -87,7 +91,7 @@ export function house(ctx, h) {
   if (kind === 'houseboat' && wet) return boat(h, P, F, { look, R, kin, seed });
   const ca = Math.cos(ang), sa = Math.sin(ang), at = (u, v, z) => [x + u * ca - v * sa, y + u * sa + v * ca, z], at2 = (u, v) => at(u, v, 0).slice(0, 2);
   const blind = BLIND.has(kind), farm = FARM.has(kind), big = BIG.has(kind) || (len * wid > 600 && !PITCHED.has(roof)),
-    flats = kind === 'apartments' || (!big && !blind && (more.f || 0) > 3);
+    flats = !big && !blind && isBlock(R, h);
   const rise = h.rise || (() => z0), zf = h.floor ?? z0 + 0.3;
   // Its walls and roof: of the map's colour and material where it gives
   // them, else the place's; a farm of brick where the region's are, a big
@@ -113,7 +117,7 @@ export function house(ctx, h) {
   if (shop && look.shops && !more.fc && hash(seed * 29.3) < 0.75) [wall, walling] = [pick(look.shops, seed * 31.7), 'plaster'];
   // Its roof: pitched or flat, and how high: at its region's pitch; a
   // thatched one steep, a barn's big.
-  const shape = more.poly && !PITCHED.has(roof) ? 'poly' : wet ? 'flat' : roof === 'pyramidal' ? 'pyramid' : roof === 'mansard' || roof === 'half_hipped' || roof === 'hipped'
+  let shape = more.poly && !PITCHED.has(roof) ? 'poly' : wet ? 'flat' : roof === 'pyramidal' ? 'pyramid' : roof === 'mansard' || roof === 'half_hipped' || roof === 'hipped'
     ? roof
     : PITCHED.has(roof) ? 'gabled' : roof === 'skillion' ? 'skillion' : 'flat';
   const pitched = !['flat', 'poly', 'skillion'].includes(shape), tan = Math.tan((R.pitch * Math.PI) / 180);
@@ -139,6 +143,10 @@ export function house(ctx, h) {
     party = [];
   }
   const sides = ring.map((a, i) => new Side(a, ring[(i + 1) % ring.length], !!party[i]));
+  const facing = sides.map(s => (h.street ? s.n[0] * h.street[0] + s.n[1] * h.street[1] : 0)), front = facing.indexOf(Math.max(...facing));
+  // In a row with its ridge square to the street: the front its region has before the end of its roof, which behind a cornice is cut back.
+  const gable = R.gables && glazed && !big && !blind && shape === 'gabled' && front % 2 && facing[front] > 0.7 && (party[0] || party[2]) ? pick(R.gables, seed * 5.9) : null;
+  if (gable === 'cornice') shape = 'half_hipped';
   // The walls: from the ground up, at a whole house in the shade of its eaves. Where the region has them, the
   // upper floors of half its houses of up to three of wood over the render below; the gables too.
   const upper = look.upper && h.near < (ctx.detail ? 2.5 : 1) * ctx.glass && !wet && !blind && shape !== 'poly' && wh > 5 && wh <= TALL + 0.6 && hash(kin * 9.1) < R.uppers,
@@ -152,9 +160,10 @@ export function house(ctx, h) {
   }
   const trim = look.trim ? pick(look.trim, kin * 7.7) : roofC.map(c => c * 0.8), th = !pitched ? 0.12 : more.rm === 'thatch' ? 0.36 : roofing === 'iron' || roofing === null
     ? 0.08 : R.thick;
-  const O = { P, F, at, sides, L, half, zt, rh, e: eaves, g: [party[3] ? 0 : Math.min(eaves, R.barge), party[1] ? 0 : Math.min(eaves, R.barge)], th, roofC, roofOf, wall, of,
+  const O = { P, F, at, sides, L, half, zt, rh, e: eaves, g: [3, 1].map(i => (party[i] || (gable && front === i) ? 0 : Math.min(eaves, R.barge))), th, roofC, roofOf, wall, of,
     trim, ang, whole, seed, kin, look, R, h, party };
   const lies = ROOFS[shape](O, ring);
+  if (gable) before(O, sides[front], GABLES[gable], gable);
   if (kind === 'greenhouse') { ridges(P, at, len, wid, zt, roofC); return; }
   if (!F) return;
   // The foot under its walls, a hand out of them, darker, of stone or render; on a slope as high as the ground falls.
@@ -171,7 +180,6 @@ export function house(ctx, h) {
       P.face([[a[0], a[1], zp], [b[0], b[1], zp], s.at(s.w, 0, zp + o), s.at(0, 0, zp + o)], stone, [s.n[0], s.n[1], 1], 0);
     });
   }
-  const facing = sides.map(s => (h.street ? s.n[0] * h.street[0] + s.n[1] * h.street[1] : 0)), front = facing.indexOf(Math.max(...facing));
   const garage = kind === 'garage' || kind === 'garages' || kind === 'carport';
   const D = { ...O, ctx, zf, floors, storey: Math.min(3.5, (zt - zf) / floors), rise, below, belowOf, seed, street: h.street, gap: h.gap ?? 5, kind };
   // What a wall is of at height z, for the depth of its windows.
@@ -261,6 +269,28 @@ const ROOFS = {
   },
   flat: level, poly: level,
 };
+// A front that stands up before the end of a roof, by its half: from its edge to its middle how far from that (1: all of it) and how high
+// over the eaves (1: the ridge), nowhere lower than the roof behind it.
+export const GABLES = {
+  cornice: [[1, 0.6], [0, 0.6]], spout: [[1, 0.12], [0.16, 1.02], [0.16, 1.18], [0, 1.18]],
+  neck: [[1, 0.16], [0.72, 0.38], [0.5, 0.68], [0.5, 1.08], [0, 1.24]], bell: [[1, 0.16], [0.8, 0.32], [0.62, 0.58], [0.46, 0.92], [0.22, 1.1], [0, 1.14]],
+  step: [[1, 0.32], [0.75, 0.32], [0.75, 0.6], [0.5, 0.6], [0.5, 0.88], [0.25, 0.88], [0.25, 1.16], [0, 1.16]],
+};
+function before({ P, F, zt, rh, wall, of, trim, whole }, s, half, name) {
+  const up = [...half, ...half.slice(0, -1).map(([v, z]) => [-v, z]).reverse()].map(([v, z]) => [((1 - v) * s.w) / 2, zt + z * rh]), D = 0.3;
+  for (let i = 1; i < up.length; i++) {
+    const [[s0, z0], [s1, z1]] = [up[i - 1], up[i]];
+    P.flat([s.at(s0, 0, z0), s.at(s1, 0, z1), s.at(s1, -D, z1), s.at(s0, -D, z0)], trim);
+    if (s1 === s0) continue;
+    P.flat([s.at(s0, 0, zt), s.at(s1, 0, zt), s.at(s1, 0, z1), s.at(s0, 0, z0)], wall, of);
+    if (whole) P.flat([s.at(s1, -D, zt), s.at(s0, -D, zt), s.at(s0, -D, z0), s.at(s1, -D, z1)], wall, of);
+  }
+  if (!F) return;
+  const top = Math.max(...up.map(p => p[1]));
+  if (name === 'cornice') F.plank(s.at(0, 0.12, top - 0.25), s.at(s.w, 0.12, top - 0.25), 0.3, 0.5, trim, undefined, { of: 'cornice', small: false });
+  // The beam by which its goods, and now its furniture, go up.
+  if (whole) F.beam(s.at(s.w / 2, -0.1, top - 0.75), s.at(s.w / 2, 0.85, top - 0.75), 0.075, trim);
+}
 // A flat roof behind a low wall with a stone on it; over the street a cornice where the region has them.
 function level(o, ring) {
   const { P, F, zt, roofC, wall, of, sides, R, h, whole } = o, c = roofC.map(v => v * 0.6 + 66), up = h.wet ? 0 : R.parapet;

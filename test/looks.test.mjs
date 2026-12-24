@@ -7,7 +7,7 @@ import { ANIMALS } from '../web/js/engine/actors.js';
 import { KINDS } from '../web/js/engine/herds.js';
 import { CLASSES, KIND } from '../web/js/engine/scenery.js';
 import { OPENINGS, STUFFS, SURROUNDS } from '../web/js/engine/fittings.js';
-import { form } from '../web/js/engine/house.js';
+import { GABLES, form } from '../web/js/engine/house.js';
 import { FRONTS } from '../web/js/engine/things.js';
 
 const ROUTES = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
@@ -36,10 +36,10 @@ const REGION = {
   uppers: share, row: v => v === null || (v[0] > 3 && v[1] >= v[0] && v[1] < 15), alike: v => typeof v === 'boolean',
   barge: v => v >= 0 && v <= 1.2, thick: v => v > 0 && v < 0.5, trim: colours, under: v => v === null || colour(v), gutter: v => v === null || colours(v),
   yards: v => typeof v === 'boolean',
-  city: v => typeof v === 'boolean',
+  gables: v => v === null || list(v, g => GABLES[g]),
   garden: l => l.length > 1 && l.every(g => g === null || (['hedge', 'wall', 'pickets', 'planks', 'slats', 'rails'].includes(g[0]) && g[1] > 0.4 && g[1] < 2)),
   parapet: v => v >= 0 && v < 1.2, cornice: v => typeof v === 'boolean', plinth: colours, foot: v => v >= 0.2 && v <= 1.2,
-  footOf: v => v === null || FRONTS.some(f => f.name === v && !f.roof), bay: v => v > 2 && v < 5, window: ([w, h]) => w > 0.6 && w < 2 && h > 0.8 && h < 1.9,
+  footOf: v => v === null || FRONTS.some(f => f.name === v && !f.roof), bay: v => v > 1.6 && v < 5, window: ([w, h]) => w > 0.6 && w < 2 && h > 0.8 && h < 1.9,
   wide: v => v >= 0 && v < 3, panes: l => list(l, v => OPENINGS.includes(v)), round: l => list(l, v => SURROUNDS.some(s => s.name === v)), band: v => v >= 0 && v <= 0.5,
   deep: v => v > 0 && v < 0.4, shuts: share, balconies: share, railing: v => STUFFS.includes(v), flowers: share, porch: share, porchOf: v => ['lid', 'roof'].includes(v),
   toplight: share, boarded: share, oriels: share, dormers: share, dormer: v => v === null || colour(v), chimneys: share, chimney: v => v === 'brick' || colour(v),
@@ -60,6 +60,8 @@ const REGION = {
     && Object.keys(k === 'high' ? v[1] : v).every(x => KINDS[x])),
   raptor: v => ['buzzard', 'eagle', 'vulture'].includes(v), waders: t => Object.entries(t).every(([k, v]) => ANIMALS[k] && v > 0 && v < 0.5),
 };
+// What is otherwise in the heart of its towns is a whole region again.
+REGION.inner = v => v === null || (v.inner === null && Object.entries(REGION).every(([k, ok]) => ok(v[k], v)));
 const LAND = {
   mid: m => colour(m.c) && (m.dash === undefined || (m.dash[0] > 0 && m.dash[1] > m.dash[0])) && (m.double === undefined || m.double === true),
   edge: colour, edgeIn: v => v > 0 && v < 1, rail: v => v === 'wall' || colour(v), tubes: v => typeof v === 'boolean', posts: v => v === null || (colour(v[0]) && colour(v[1]) && v[2] > 0.5 && v[2] <= 2.5),

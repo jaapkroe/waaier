@@ -84,8 +84,10 @@ export const BASE = {
   // whether in town the ground before the others is paved up to the street (earth, where not).
   garden: [['hedge', 1], ['wall', 0.8], ['planks', 1], null], yards: true, brickFarms: false, solar: 0, wall: '#b9b3a7', fence: '#4d5a52',
     church: { wall: 'brick', roof: '#4f5560', spire: 0.65, copper: 0.3 },
-  // city: a big city, its ground between the houses of stone and not gardens.
-  city: false,
+  // gables: the fronts its houses in a row have on the street, their ridges square to it, each one of house.js's GABLES (null: as their roofs end).
+  gables: null,
+  // inner: what is otherwise in the heart of its towns, where the houses stand wall to wall (heights.js's heartOf); null: nothing.
+  inner: null,
   // bare: what its bare land is of, where the map has nothing growing: rock, sand, or what grew there and was cut.
   bare: 'rock',
   // ground: the colours of a class of land where they differ from
@@ -128,6 +130,13 @@ const ALPINE = {
   high: [[950, { spruce: 0.7, larch: 0.1, beech: 0.12, broad: 0.08 }], [1500, { spruce: 0.5, larch: 0.5 }], [1880, { dwarf: 0.75, larch: 0.25 }, 0.6], [2150, { dwarf: 1 }, 0.25],
     [2350, null]],
 };
+// The heart of an old Dutch town: homes of a few metres wide and three floors and more, tall windows with
+// small panes in white frames, dark brick, high doors, under a gable or a cornice (Amsterdam #6117 #612).
+const OLD_TOWN = { row: [5.2, 6.8], alike: false, floors: [3, 3, 2], shapes: ['gabled'], pitch: 50, gables: ['cornice', 'cornice', 'neck', 'bell', 'cornice', 'spout', 'step'],
+  garden: [null, null], bay: 1.75, window: [1, 1.75], wide: 0, panes: ['bars', 'sash', 'bars', 'cross'], round: ['white sill', 'bricks', 'white sill'], band: 0.16, deep: 0.1,
+  trim: ['#e4e0d4', '#dcd7ca'], frame: '#efece2', doors: ['#1f3328', '#23302c', '#2a2a2a', '#5a2a24', '#24395a'], plinth: ['#74777a', '#5c5f62'], foot: 0.8,
+  footOf: 'stone', walls: ['#6d4a3d', '#7c5443', '#5d4238', '#86604c', '#c9c2b0'], cornice: true, porch: 0, oriels: 0, toplight: 1,
+  dormers: 0.35, chimneys: 0.9, skylights: 0.2, solar: 0.08, shops: 0.3 };
 // Walls of brick, but the pale fifth rendered.
 const BRICKS = ['brick', 'brick', 'brick', 'brick', 'plaster'];
 // A hill land's: scrub and heath are pasture (no heather in bloom).
@@ -150,7 +159,7 @@ export const RED_PATH = '#80574f';
 export const REGIONS = {
   // Brick houses of two floors under tiles, behind hedges (Zevenheuvelen #4
   // #9, Mook #5, Cauberg #3); as the style was.
-  nl: { garden: [['hedge', 0.9], ['hedge', 1.3], ['wall', 0.6], ['hedge', 0.6], null],
+  nl: { inner: OLD_TOWN, garden: [['hedge', 0.9], ['hedge', 1.3], ['wall', 0.6], ['hedge', 0.6], null],
     ditches: 0.45,
     row: [5.2, 6.6], alike: true, trim: ['#dcd7ca', '#cfc9ba', '#46564a'], gutter: ['#d5d0c4', '#8a9196'], plinth: ['#5c554f', '#66574d'], footOf: 'brick',
     window: [1.2, 1.4], wide: 2.3, panes: ['cross', 'cross', 'pane', 'pair'], round: ['bricks', 'bricks', 'plain'], band: 0.2, toplight: 0.6, porch: 0.35, oriels: 0.35,
@@ -161,7 +170,7 @@ export const REGIONS = {
     wall: 'brick', front: BRICKS, bare: 'sand', trees: LOW, rows: LANES, pollards: true },
   // Zeeland: Dutch, by the sea; its scrub is dune grass and buckthorn, and
   // what the map has as bare is old sand grown over with it, but the beaches; pines on the dunes.
-  coast: { garden: [['hedge', 0.9], ['hedge', 1.2], ['wall', 0.6], ['planks', 0.9], null],
+  coast: { inner: OLD_TOWN, garden: [['hedge', 0.9], ['hedge', 1.2], ['wall', 0.6], ['planks', 0.9], null],
     ditches: 0.45,
     row: [5.2, 6.6], alike: true, trim: ['#dcd7ca', '#cfc9ba', '#46564a'], gutter: ['#d5d0c4', '#8a9196'], plinth: ['#5c554f', '#66574d'], footOf: 'brick',
     window: [1.2, 1.4], wide: 2.3, panes: ['cross', 'cross', 'pane', 'pair'], round: ['bricks', 'bricks', 'plain'], band: 0.2, toplight: 0.6, porch: 0.35, oriels: 0.35,
@@ -176,14 +185,15 @@ export const REGIONS = {
     waders: { goose: 0.14, heron: 0.05 },
     herds: { ...HERDS, open: { sheep: 0.4, cow: 0.2, horse: 0.06 }, heath: { highland: 0.22, sheep: 0.2, horse: 0.12 }, scrub: { sheep: 0.2, horse: 0.12 },
       sand: { gull: 0.4 }, water: { gull: 0.25, duck: 0.12, swan: 0.05 } } },
-  // South Limburg: marl and brick, fruit trees in the fields (Cauberg #3).
+  // South Limburg: brick as elsewhere, darker, a house in five of yellow marl or rendered white, fruit trees in the fields (Cauberg #3; heuvelland
+  // #1459 #10216 #18972 #21891).
   marl: { row: [6, 8], trim: ['#dcd7ca', '#4c5a50'], plinth: ['#4f5c53', '#6f6a63', '#8d8573'], foot: 0.6, window: [1.05, 1.5], panes: ['cross', 'pair', 'bars'],
     round: ['sandstone', 'sandstone', 'white sill'], band: 0.14, toplight: 0.6, dormers: 0.25, chimneys: 0.8, shops: 0.2,
-    walls: ['#e6d5a2', '#dccb93', '#efe3bd', '#d9c48a', '#ae8573'], road: '#85847f', roofs: ['#47494c', '#4f4f52', '#6b4f44'], path: RED_PATH,
+    walls: ['#7a5145', '#6e473c', '#8a6252', '#e0cf9c', '#855a4c', '#e4dfd2', '#74503f', '#92705e'], road: '#85847f', roofs: ['#47494c', '#4f4f52', '#6b4f44'], path: RED_PATH,
     cobble: '#75655c', paving: 'clinkers',
     waders: { heron: 0.03 },
     doors: ['#2f4a3a', '#24395a', '#6b2b26', '#7a5a3a'], brickFarms: true, solar: 0.3, wall: '#d9c99a',
-    front: ['stone', 'stone', 'stone', 'stone', 'brick'],
+    front: ['brick', 'brick', 'brick', 'stone', 'brick', 'plaster', 'brick', 'brick'],
     church: { wall: '#e3d3a0', roof: '#4f5560', spire: 0.65, copper: 0.3 }, trees: { ...LOW, open: { fruit: 0.3, broad: 0.4, oak: 0.3 } }, rows: LANES, pollards: true },
   // Flanders and the north of France: dark red brick, red pantiles and grey
   // slate, setts of grey-brown stone (Kwaremont #8, Arenberg).
@@ -459,7 +469,7 @@ export const REGIONS = {
     herds: { ...HERDS, open: { cow: 0.2, horse: 0.12, deer: 0.12 }, park: { deer: 0.15 }, forest: { deer: 0.1 } } },
   // Paris: the houses of Haussmann, six floors of cream stone wall to wall
   // under a steep roof of zinc, balconies of black iron along them, shops below.
-  paris: { city: true, garden: [null, null, ['rails', 1.3]],
+  paris: { garden: [null, null, ['rails', 1.3]],
     row: [9, 12], alike: true, trim: ['#d9d0bb', '#cfc5ae'], gutter: ['#7c8186'], parapet: 0.5, cornice: true, plinth: ['#b9ad95', '#a99e88'], foot: 0.8, footOf: 'stone',
     window: [1.1, 1.85], bay: 2.4, panes: ['pair'], round: ['sandstone'], band: 0.16, shuts: 0.25, toplight: 0.9, porch: 0, balcony: '#26282b', balconies: 0.7, railing: 'rails',
     dormers: 0.9, dormer: '#7d858c', chimneys: 0.95, chimney: '#b0755a', skylights: 0.4, shops: 0.6,
@@ -471,7 +481,7 @@ export const REGIONS = {
     herds: { ...HERDS, park: { horse: 0.04 }, open: { horse: 0.04 } } },
   // London: the City's blocks and the terraces of the West End, brick of
   // yellow and red, cream stucco and Portland stone, sash windows, flat roofs behind a parapet.
-  london: { city: true, garden: [['rails', 1.2], ['rails', 1.2], ['hedge', 1.1], null],
+  london: { garden: [['rails', 1.2], ['rails', 1.2], ['hedge', 1.1], null],
     row: [6, 9], alike: true, trim: ['#e6e2d6', '#d8d3c6'], gutter: null, parapet: 0.9, cornice: true, plinth: ['#d9d3c3', '#8f8a80'], foot: 0.9, footOf: 'stone',
     window: [1.05, 1.8], panes: ['sash', 'sash', 'pane'], round: ['white', 'bricks', 'sandstone'], band: 0.14, deep: 0.16, toplight: 0.95, porch: 0.15, balcony: '#26282b',
     balconies: 0.2, railing: 'rails', dormers: 0.3, dormer: '#53575c', chimneys: 0.9, skylights: 0.1, shops: 0.4,
@@ -805,6 +815,7 @@ export const OWN = {
       high: [[1300, { pine: 0.55, oak: 0.2, beech: 0.15, birch: 0.1 }], [1650, { pine: 0.45, beech: 0.35, birch: 0.2 }], [1950, { bush: 0.9, birch: 0.1 }, 0.4]] } },
 };
 for (const k in OWN) OWN[k] = { ...REGIONS[k.split(' ')[0]], ...OWN[k] };
+for (const R of [REGIONS, OWN].flatMap(t => Object.values(t))) if (R.inner) R.inner = { ...R, ...R.inner, inner: null };
 
 // The rules of a country's roads. mid: the line down the middle of its
 // roads, {c: its colour, dash: [m of line, in every m] or none (solid),
