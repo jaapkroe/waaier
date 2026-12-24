@@ -8,7 +8,8 @@ import { demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs'
 
 const stop = await serve();
 const b = await launch();
-const alpe = world('alpe');
+const alpe = world('alpe'), ALPE = unpack(ROADS.find(r => r.id === 'alpe'));
+const HAIRPIN = metreAt(ALPE, [45.0678, 6.04202]);
 const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
 try {
   const r = await rider(b, 'Jaap', { ftp: 250 }, { set: { wideSaid: false, gearsSaid: false, ...(!alpe && { world3d: false }),
@@ -130,7 +131,7 @@ try {
     assert.equal(far.behind, true, 'the one 40 m behind is in sight');
     // In a hairpin: who rides round it behind me too, and I.
     const at = d => peek(page, `app => { const s = app.session; Object.assign(s.ride, { d: ${d}, v: 0 }); s.others = [{ id: 'bot0', d: ${d + 5}, speed: 0, cadence: 80 }, { id: 'bot1', d: ${d - 8}, speed: 0, cadence: 80 }]; }`);
-    await at(metreAt(unpack(ROADS.find(r => r.id === 'alpe')), [45.0678, 6.04202]));
+    await at(HAIRPIN);
     await sleep(3500);
     const round = await page.evaluate(() => {
       const c = document.querySelector('canvas.world'), top = document.querySelector('.dash').getBoundingClientRect().top;
@@ -174,11 +175,11 @@ try {
   else {
     // On its side (844 × 390), in 3D, round two hairpins of the Alpe with a
     // group of six, in a wheel (41% out of the wind, the line over the road
-    // shows): I, the one ahead and those behind lie under nothing over the
+    // shows; where one is, which takes that line there, is off): I, the one ahead and those behind lie under nothing over the
     // picture, the race then in one line, nor under the profile or that line.
     // Out of the wheel the line goes, and the camera stays where it is.
     const q = await rider(b, 'Jaap', { ftp: 250 }, { width: 844, height: 390,
-      set: { wide: true, solo: { plan: { mode: 'ride', route: 'alpe', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
+      set: { wide: true, hud: { places: false }, solo: { plan: { mode: 'ride', route: 'alpe', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
     await demo(q.page);
     await q.page.getByRole('button', { name: /Alleen rijden/ }).click();
     await q.page.getByRole('button', { name: 'Start', exact: true }).click();
@@ -186,7 +187,7 @@ try {
       && !!document.querySelector('canvas.world').riders), 60000);
     const line = () => q.page.locator('.shelter').evaluate(e => e.textContent);
     const seen = () => q.page.evaluate(() => document.querySelector('canvas.world').riders.map(x => `${x.id} ${Math.round(x.x)},${Math.round(x.y)}`).join(' '));
-    for (const d of [2050, 2320]) {
+    for (const d of [HAIRPIN, metreAt(ALPE, [45.06614, 6.04329])]) {
       await peek(q.page, `app => { const s = app.session; clearInterval(s.timer); Object.assign(s.ride, { d: ${d}, v: 0, cf: 0.59, passing: false }); s.last = performance.now();
         s.others = [5, -8, -15, -25, -40].map((x, i) => ({ id: 'bot' + i, d: ${d} + x, speed: 0, cadence: 80, power: 200 })); }`);
       await sleep(4500);
