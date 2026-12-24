@@ -76,9 +76,9 @@ one there `at` comes forward to five seconds from now. So the clock always says
 when the ride begins as things stand, and a phone follows it until it has.
 
 In `room` each rider has `there`, so all see who is waited for. Who drops out is
-not, who comes back is. The host or the coach can say `start` once more, with
-the `ride` it is of: then it waits no longer. Whoever comes in during the
-countdown changes nothing.
+not, who comes back is; who stops before the start says `there` too. The host or
+the coach can say `start` once more, with the `ride` it is of: then it waits no
+longer. Whoever comes in during the countdown changes nothing.
 
 Alone it goes the same, on the phone itself, with three seconds to count.
 

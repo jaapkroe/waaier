@@ -69,11 +69,20 @@ try {
   await until('off, over the line', () => peek(a.page, 'app => app.session.ride.d > 150'));
   console.log('ok  the host can start sooner');
 
-  // The next ride: it waits again, until the slow one is there.
-  await peek(a.page, "(app, net) => net.send({ t: 'stop' })");
-  for (const r of all) await until(`${r.name} done`, () => peek(r.page, 'app => !app.session'));
-  await peek(a.page, "(app, net) => net.send({ t: 'start' })");
-  await until('it waits', async () => (await at(a))?.waits === 'Wachten op Piet');
+  // The next ride: it waits again; not for the slow one once he stops before it begins.
+  const again = async () => {
+    await peek(a.page, "(app, net) => net.send({ t: 'stop' })");
+    for (const r of all) await until(`${r.name} done`, () => peek(r.page, 'app => !app.session'));
+    await peek(a.page, "(app, net) => net.send({ t: 'start' })");
+    await until('it waits', async () => (await at(a))?.waits === 'Wachten op Piet');
+  };
+  await again();
+  await peek(p.page, 'app => { app.finish(); }');
+  await until('the count without Piet', async () => /^[1-5]$/.test((await at(a)).count), 5000);
+  console.log('ok  who stops before the start is not waited for');
+
+  // The one after: until the slow one is there.
+  await again();
   await sleep(1500);
   assert.ok((await at(a)).wait > 55, 'and goes on waiting');
   const given = Date.now();

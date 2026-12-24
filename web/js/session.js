@@ -567,6 +567,7 @@ export class Session {
   async end(drop = false) {
     clearInterval(this.timer);
     this.countdown.stop();
+    if (this.wait > 0 && !this.solo) this.there(); // off before the start: not waited for
     sensors.drive({ grade: 0, kg: me.kg, cf: 1 });
     if (drop) {
       const book = store.get('records') || {};
