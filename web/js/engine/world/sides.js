@@ -117,7 +117,6 @@ export function shapeSides(W) {
       const [ex, ey] = across(p, s * (hw + 0.6)), on = p.gap[e] < Infinity ? null : small.other(ex, ey, n), [dx, dy] = on ? [ex - on.x, ey - on.y] : [];
       if (on && Math.abs(on.z - p.z) < 1 && Math.abs(dx * on.ca - dy * on.sa) < on.q.w / 2 && Math.abs(dx * on.sa + dy * on.ca) < 2 * ROAD_STEP) continue;
       beside[n][e] = o;
-      o.open ||= !deck[n] && !small.offWay(...across(p, s * (hw + 0.2)), 0.05);
       o.hard = o.town || o.open || !!deck[n];
       // In a junction's mouth the other road lies on the land's small cells, which it follows: no further than there.
       if (o.open) o.to = MOUTH;

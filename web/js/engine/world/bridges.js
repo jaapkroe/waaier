@@ -1,7 +1,7 @@
 // Our bridges in the 3D world (scenery.js): their decks, piers, cables and arches.
 import { bridgeAt } from '../landmarks.js';
 import { colourOf, made } from '../things.js';
-import { sideOf } from './classes.js';
+import { lookOf } from './classes.js';
 import { WATER } from './land.js';
 import { EX, JOIN, M, OVER_SELF, ROAD_STEP } from './levels.js';
 import { hex, smooth, spot } from './maths.js';
@@ -122,7 +122,7 @@ export function findDecks(W) {
   for (const [e, s] of [[0, -1], [1, 1]]) {
     const at = Array.from({ length: N }, () => []), joined = new Map();
     for (const r of world.roads || []) if (r[3] === 1) {
-      const hw = sideOf(r, S).w / 2;
+      const hw = lookOf(r, S).w / 2;
       byOurs(r[2], (n, o, way, i, far) => { if (deck[n] && o * s >= hw && far > road[n].q.w / 2 + hw * 0.5) at[n].push([o * s - hw, o * s + hw, r, way > ALONG]); }, line);
     }
     at.forEach((list, n) => {
@@ -496,7 +496,7 @@ export function drawBridges(W) {
     const offs = [];
     for (const [k, surf, pts, bridge] of world.roads || []) {
       if (!bridge || /cycleway|footway|path|bridleway|steps|pedestrian/.test(k)) continue;
-      const hw = sideOf([k, surf], S).w / 2;
+      const hw = lookOf([k, surf], S).w / 2;
       for (const [x, y] of pts) {
         const hit = nearRoad(x, y, 40);
         if (hit.n < n0 || hit.n > n1) continue;

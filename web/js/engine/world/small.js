@@ -26,7 +26,7 @@ const ROUGH = { [ROCK]: 0.5, [SCRUB]: 0.34, [FOREST]: 0.3, [HEATH]: 0.36, [MEADO
 // ground is, drawn: and is drawn, under what lies on it, hid: 1 where that hides it; steep: of a cell, 1 where it is of small ones for another
 // road's sake.
 export function cutSmall(W) {
-  const { near, reach, route, road, deck, onRoad, DET, ways, selves, allKerbs, offWays, uneven } = W, w = near.w, N = w * near.h, e = near.cell / FINE;
+  const { near, reach, route, road, deck, onRoad, DET, ways, rides, selves, allKerbs, offWays, uneven } = W, w = near.w, N = w * near.h, e = near.cell / FINE;
   const X0 = near.x0 + near.cell / 2, Y0 = near.y1 - near.cell / 2;
   const by = new Uint8Array(N), slots = new Int32Array(N).fill(-1);
   // The cells it takes: those with a corner nearer the road than DET.small. Of each its points but those on its far edges, which the next have.
@@ -83,7 +83,7 @@ export function cutSmall(W) {
       way[v] = d;
     });
   };
-  for (const o of ways) if (!o.gone) for (let i = 1; i < o.pts.length; i++) segment(o.pts[i - 1], o.pts[i], o.r.hw);
+  for (const o of ways) if (!o.gone) for (let i = 1; i < o.pts.length; i++) if (rides(o.pts[i - 1], o.pts[i]) === undefined) segment(o.pts[i - 1], o.pts[i], o.r.hw);
   for (const [a, b, hw] of selves) segment(a, b, hw);
   for (const k of allKerbs) round(...k.box.map((v, i) => v + (i < 2 ? -2 : 2)), (v, x, y) => {
     if (way[v] > -0.2) way[v] = Math.min(way[v], offWays(0)(x, y) ? 1 : -0.2);

@@ -1,7 +1,7 @@
 // The bridges of the map's in the 3D world (scenery.js) that go over our
 // road: a road or a path here, a railway's in rails.js. The map says where a
-// bridge is, not how high (docs/world3d.md, "The other roads").
-import { sideOf } from './classes.js';
+// bridge is, not how high (docs/world3d.md, "How the other roads lie").
+import { lookOf } from './classes.js';
 import { DECK, OVER_CLEAR, OVER_GRADE, PATH_CLEAR, PATH_WIDE } from './levels.js';
 import { hex, spot } from './maths.js';
 
@@ -86,7 +86,7 @@ export function piers({ near, mine, G, penAt, offRoad, offWays, CONCRETE }, up, 
 // The map's roads on a bridge over ours: from where the land is its own again on one side to there on the other, clear of
 // ours, with the land raised to their ends. overs: of each such road (world.roads), its run.
 export function liftBridges(W) {
-  const { world, S, near, nearRoad, ground, land, dist, isWet, lift, capped } = W, overs = new Map(), roads = [...(world.roads || [])];
+  const { world, S, near, nearRoad, ground, land, dist, isWet, lift, capped, rides } = W, overs = new Map(), roads = [...(world.roads || [])];
   const off = ([x, y]) => Math.min(60, nearRoad(x, y, 60).d);
   // Which way a line begins, over its first 2 m: the map can have two points in one place.
   const heading = p => { const b = p.find(q => Math.hypot(q[0] - p[0][0], q[1] - p[0][1]) > 2) || p.at(-1); return Math.atan2(b[0] - p[0][0], b[1] - p[0][1]); };
@@ -95,7 +95,7 @@ export function liftBridges(W) {
     const at = spot(line.at(-1)), dir = heading([...line].reverse()) + Math.PI;
     let best = null, most = WALKED.test(k) ? -0.3 : 0.2;
     roads.forEach((r, i) => {
-      if (!r || r[3] === 1 || r[2].length < 2) return;
+      if (!r || r[3] === 1 || r[2].length < 2 || rides(r[2][0], r[2][1]) !== undefined) return;
       for (const back of [false, true]) {
         const p = back ? [...r[2]].reverse() : r[2];
         if (spot(p[0]) !== at) continue;
@@ -146,7 +146,7 @@ export function liftBridges(W) {
   };
   for (let r = 0; r < roads.length; r++) {
     if (!roads[r] || roads[r][3] !== 1 || roads[r][2].length < 2) continue;
-    const [k, surf, pts] = roads[r], n = crossingOf(W, pts), wide = sideOf([k, surf], S).w;
+    const [k, surf, pts] = roads[r], n = crossingOf(W, pts), wide = lookOf([k, surf], S).w;
     if (n < 0) continue;
     const line = [...pts], end = goOn(line, k), back = line.reverse(), begin = goOn(back, k), whole = back.reverse();
     const grade = WALKED.test(k) ? STEEP : OVER_GRADE;
@@ -198,7 +198,7 @@ export const deckAt = ({ run }) => {
 export function drawOvers(W) {
   const { overs, sides, mine, near, G, byDeck, offRoad, penAt, cut, CONCRETE } = W, STEEL = hex('#7f8a8c'), over = new Set([...overs.keys()].map(r => r[2]));
   const decks = [...overs.values()].map(({ run, wide }) => ({ run, wide, deep: DECK }));
-  for (const { bridge, pts, P, hw, runs } of sides) if (bridge === 1 && !over.has(pts)) for (const { i, j } of runs) {
+  for (const { bridge, pts, P, hw, runs, ours } of sides) if (bridge === 1 && !ours && !over.has(pts)) for (const { i, j } of runs) {
     const clear = t => P[t].z - G.at(P[t].x, P[t].y), off = offRoad(hw + 0.5), free = t => t >= i && t <= j && clear(t) > 0.1 && !byDeck(P[t].x, P[t].y) && off(P[t].x, P[t].y);
     for (let a = i; a <= j; a++) if (free(a)) {
       let b = a, most = clear(a);

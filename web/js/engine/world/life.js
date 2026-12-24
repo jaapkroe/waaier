@@ -1,6 +1,6 @@
 // Who lives and drives along the 3D world (scenery.js), by engine/actors.js.
 import { actors } from '../actors.js';
-import { sideOf } from './classes.js';
+import { lookOf } from './classes.js';
 import { NAMED } from './land.js';
 import { REACH, ROAD_STEP } from './levels.js';
 import { hairpins } from './line.js';
@@ -51,7 +51,7 @@ export function fillLife(W) {
     at: (x, y) => NAMED[cls.nearest(x, y)], z: (x, y) => G.at(x, y), inside: (x, y) => near.inside(x, y), mine, far: far2,
     near: (x, y) => { const f = far2(x, y), h = f < 200 ? nearRoad(x, y, f + 12) : { n: -1 }; return h.n < 0 ? { d: f, at: -1e9 } : { d: h.d, at: road[h.n].d }; },
     free: (x, y, r) => near.inside(x, y) && !wet(cls.nearest(x, y)) && !inHouse(x, y, r) && offRoad(r + 0.1)(x, y) && offWays(r + 0.1)(x, y) && offWays(r, off)(x, y),
-    street: (x, y) => toStreet(x, y, 45), width: ([k, surf]) => sideOf([k, surf], S).w,
+    street: (x, y) => toStreet(x, y, 45), width: ([k, surf]) => lookOf([k, surf], S).w,
     roads: world.roads, homes: world.houses || [], houses: [...built.values()].flat().map(([x, y, ca, sa, l, w]) => ({ x, y, ca, sa, l, w })),
     yards: (world.houses || []).filter(h => /^(farm|barn|farm_auxiliary|cowshed|stable)$/.test(h[7])).map(([x, y, l, w]) => ({ x, y, r: Math.max(l, w) / 2 })),
     streams: (world.streams || []).filter(([kind]) => kind === 'river' || kind === 'stream').flatMap(([, pts]) => murmur(pts)),

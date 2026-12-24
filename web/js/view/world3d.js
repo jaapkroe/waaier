@@ -16,7 +16,7 @@ import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at, place } from '../engine/route.js';
 import { BACK, EX, Ground, Held, KINDS, MATERIALS, PLANTS, ROAD_STEP, TREES, camera, half, hidden, lens, materialPicture,
-  acrossAt, leewayOf, liftOf, pathAt, riseAt, placer, room, sideOf, stretched } from '../engine/seen.js';
+  acrossAt, leewayOf, liftOf, pathAt, riseAt, placer, room, lookOf, stretched } from '../engine/seen.js';
 import { FITS } from '../engine/fittings.js';
 import { FRONT_AT } from '../engine/things.js';
 import { region, wordsOf } from '../engine/looks.js';
@@ -204,7 +204,7 @@ export class World3D {
   #aside({ route, from, own }) {
     const { win, parts, at } = this, { ground } = parts.get(at), { lat0, lon0, lane } = win, there = placer(route, lat0, lon0), n = Math.ceil(route.total / ROAD_STEP) + 2;
     // As far aside as one rides on a road as wide as that is drawn (engine/world/pack.js's lane): in the middle of a path.
-    const S = region(win.style, this.land), wide = own.map(o => sideOf(o, S).w / 2 - 1.5), last = own.length - 1;
+    const S = region(win.style, this.land), wide = own.map(o => lookOf(o, S).w / 2 - 1.5), last = own.length - 1;
     const leeway = leewayOf(there, Float32Array.from({ length: n }, (_, k) => wide[Math.min(last, Math.round((k * ROAD_STEP) / route.step))]));
     const ele = route.ele.map((z, i) => {
       if (from + i * route.step < win.until || own[i][2]) return z; // as it was up to there; and on a bridge

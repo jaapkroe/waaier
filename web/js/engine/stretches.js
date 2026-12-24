@@ -281,13 +281,43 @@ function along(L, x, y, was) {
 
 // The stretches a route rides: [from, to, what] in m along it, each as it is ridden there, in the order of STRETCHES.
 export function stretchesOn(route) {
-  const kx = M * Math.cos((route.lat[0] * Math.PI) / 180), px = v => (v - route.lon[0]) * kx, py = v => (v - route.lat[0]) * M;
-  // The route every metre, and the box it lies in.
-  const n = Math.floor(route.total) + 1, X = new Float64Array(n), Y = new Float64Array(n), box = [Infinity, Infinity, -Infinity, -Infinity];
-  for (let k = 0; k < n; k++) {
+  const kx = M * Math.cos((route.lat[0] * Math.PI) / 180);
+  return stretchesBy(Math.floor(route.total) + 1, k => {
     const f = k / route.step, i = Math.min(route.n - 2, Math.floor(f)), t = f - i, of = a => a[i] + (a[i + 1] - a[i]) * t;
-    X[k] = px(of(route.lon));
-    Y[k] = py(of(route.lat));
+    return [(of(route.lon) - route.lon[0]) * kx, (of(route.lat) - route.lat[0]) * M];
+  }, route.lat[0], route.lon[0]);
+}
+
+// And those of any line [[x, y]] in m east and north of a place, as who goes along it has them: by(line).
+export function stretchesFrom(lat, lon) {
+  const kx = M * Math.cos((lat * Math.PI) / 180), within = (v, a, b) => {
+    let least = Infinity, most = -Infinity;
+    for (const p of v) { least = Math.min(least, p[a]); most = Math.max(most, p[a]); }
+    return [least - b, most + b];
+  };
+  const boxes = Object.values(STRETCHES).flat().map(({ at, r = NEAR, from, via = [], to }) => {
+    const all = (at ? [at] : [from, ...via, to]).map(([a, o]) => [(o - lon) * kx, (a - lat) * M]);
+    return [within(all, 0, r), within(all, 1, r)];
+  });
+  return pts => {
+    const [x, y] = [within(pts, 0, 0), within(pts, 1, 0)], m = [0];
+    if (!boxes.some(([u, v]) => x[0] < u[1] && x[1] > u[0] && y[0] < v[1] && y[1] > v[0])) return [];
+    for (let i = 1; i < pts.length; i++) m.push(m[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    let i = 1;
+    return stretchesBy(Math.floor(m.at(-1)) + 1, k => {
+      while (i < pts.length - 1 && m[i] < k) i++;
+      const t = Math.min(1, (k - m[i - 1]) / (m[i] - m[i - 1] || 1));
+      return [0, 1].map(c => pts[i - 1][c] + (pts[i][c] - pts[i - 1][c]) * t);
+    }, lat, lon);
+  };
+}
+
+// Those of who goes along n places a metre apart, placeOf(k) each, in m east and north of lat, lon.
+function stretchesBy(n, placeOf, lat, lon) {
+  const kx = M * Math.cos((lat * Math.PI) / 180), px = v => (v - lon) * kx, py = v => (v - lat) * M;
+  const X = new Float64Array(n), Y = new Float64Array(n), box = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let k = 0; k < n; k++) {
+    [X[k], Y[k]] = placeOf(k);
     box[0] = Math.min(box[0], X[k]); box[1] = Math.min(box[1], Y[k]); box[2] = Math.max(box[2], X[k]); box[3] = Math.max(box[3], Y[k]);
   }
   const out = [], apart = (b, r) => b[0] - r > box[2] || b[2] + r < box[0] || b[1] - r > box[3] || b[3] + r < box[1];

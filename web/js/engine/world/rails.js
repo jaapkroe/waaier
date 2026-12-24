@@ -1,7 +1,7 @@
 // The railways of the 3D world (scenery.js).
 import { DRIVES } from '../actors.js';
 import { FRONTS, thing } from '../things.js';
-import { sideOf } from './classes.js';
+import { lookOf } from './classes.js';
 import { MAT } from './land.js';
 import { EX, LINES, RAIL_CLEAR, RAIL_DECK, RAIL_GRADE } from './levels.js';
 import { cellKey, hex, spot, toLine } from './maths.js';
@@ -277,7 +277,7 @@ export function drawRails(W) {
       const off = Math.hypot(x - c.x, y - c.y), cos = Math.abs(ux * c.uy - uy * c.ux);
       if (a * b < 0 && cos > 0.35 && off < 40 && off > road[c.n].q.w / 2 + 1) met.push({ x, y, cos, way: [ux, uy] });
     }
-    if (met.length) barring.push([met, sideOf([k, surf], W.S).w]);
+    if (met.length) barring.push([met, lookOf([k, surf], W.S).w]);
   }
   for (const [met, w] of barring) for (const c of met) for (const e of [1, -1]) {
     const [ux, uy] = (c.way || [road[c.n].sa, road[c.n].ca]).map(v => v * e);

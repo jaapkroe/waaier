@@ -1,7 +1,7 @@
 // How the map's other roads of the 3D world, and its railways, lie in the land near ours (heights.js): each on a line of its own, even along, and level
 // from side to side, the land cut and filled to it, as in life; as high as ours where they meet, and as each other.
 import { rankOf } from '../junction.js';
-import { sideOf } from './classes.js';
+import { lookOf } from './classes.js';
 import { Ground } from './grids.js';
 import { MOUTH, RAIL_DECK } from './levels.js';
 import { cellKey, smooth, spot } from './maths.js';
@@ -172,7 +172,7 @@ function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land, bank) 
   };
   const lines = (world.roads || []).filter(([, , , bridge]) => bridge !== 1).map(([k, surf, pts]) => {
     const foot = +WALKED.test(k);
-    return [pts, { foot, steep: STEEP[k === 'steps' ? 2 : foot], hw: sideOf([k, surf], S).w / 2, weight: foot ? 0.3 : rankOf(k) }];
+    return [pts, { foot, steep: STEEP[k === 'steps' ? 2 : foot], hw: lookOf([k, surf], S).w / 2, weight: foot ? 0.3 : rankOf(k) }];
   });
   // A railway too (rails.js).
   for (const { pts, bridge, gone } of tracks) if (!bridge && !gone) lines.push([pts, { foot: 0, steep: STEEP[0], hw: RAIL_DECK[0] / 2, weight: RAILS }]);

@@ -172,17 +172,35 @@ own in `web/js/engine/world/`, named after what it makes. They hand on one
 object, `W`: each takes from it what earlier stages left, and leaves what later
 ones need. All of it runs in a worker, so the ride goes on.
 
-### The road
+### The roads
+
+The map says how a road looks: as wide as its class, of its surface, with the
+lines its country paints (`lookOf` in `classes.js`), and what photos show that
+the map does not say, by place (`stretches.js`). All are made by the same code
+(`ways.js`), ours is one of them, and which one we ride changes nothing in it.
+Each is a band; where they meet, at a point of the map's, the corners are filled
+with a round kerb, as a road builder would do it (`junction.js`). Then all are cut
+out of each other, the higher class on top, so that no two lie in the same place
+and flicker (`paving.js`; the shapes are done by Clipper2 and earcut, in
+`web/vendor/`). The likeliest main road keeps its lines through a junction, since
+the map does not say who gives way: the two arms of a class above the others,
+else the one that goes straight on. No edge line lies on asphalt that two roads
+share. One that stops in the map narrows there and is grown over.
 
 A route's points wobble a little, so its line is thinned and its corners are
-rounded: straight is straight and a hairpin is a curve. In one tighter than the
-road is wide its two legs share their asphalt, one surface from the lower to the
-higher (`road.js`). The camera and the riders follow the same line. A stretch you ride twice is drawn once, at one
+rounded: straight is straight and a hairpin is a curve. The camera and the riders
+follow it. The map's roads we ride are looked up (`ridden.js`) and laid on that
+line, but not where we turn off one; where the map has none there is one of ours.
+Along the main road ours is a strip of its own, a cheaper mesh of the same road,
+with its sides (`road.js`). Where we turn off the main road, or cross it, the strip
+is left out and the junction lies there as it does for who rides on.
+
+In a hairpin tighter than the road is wide its two legs share their asphalt, one
+surface from the lower to the higher. A stretch you ride twice is drawn once, at one
 height, and where the road passes over itself, as at Sa Calobra's knot, it is a
 bridge of rubble that follows it round and up. A needless spur into a side street is cut out (`route.js`).
 
-The road is as wide as its class, with the lines its country paints. Where it
-rides a bridge of the map's, or runs high over water, it is a deck on piers with
+Where ours rides a bridge of the map's, or runs high over water, it is a deck on piers with
 a railing, or a low wall in the hills (`bridges.js`). The other roads of that
 bridge lie on the same deck, which is as wide as all of them, and straight where
 ours goes round the leg of a tower. At its ends the land comes up to it from side
@@ -214,20 +232,10 @@ water stands the country's guard rail or wall (`barriers.js`). Over a road hewn
 into a cliff, as Chapman's Peak Drive, hangs a gallery or the rock itself
 (`roofs.js`).
 
-### The other roads
-
-The map's roads near ours are one surface (`paving.js`, `junction.js`). Each is
-a band as wide as its class. Where they meet, the corners are filled with a
-round kerb, as a road builder would do it. Then all are cut out of each other,
-ours on top, so that no two lie in the same place and flicker. The likeliest
-main road keeps its lines through a junction, since the map does not say who
-gives way; no edge line lies on asphalt that two roads share. One that comes to
-lie so near ours that it is the same road runs into it, as two carriageways
-come together; one that stops in the map narrows there and is grown over. The
-shapes are done by Clipper2 and earcut, in `web/vendor/`.
+### How the other roads lie
 
 In life a road is level from side to side and even along, and the land is cut and
-filled to it. So are they (`laid.js`): each has a line of its own in height, which
+filled to it. So are the map's (`laid.js`): each has a line of its own in height, which
 follows the land but not its bumps, goes up or down from our road's edge where it
 leaves that, a path too, also onto the bank of a sunken road, and runs level with who lies beside it. The land is then
 as high as that line, and its own again a few metres on; our banks, faces and
@@ -547,9 +555,8 @@ Where a road is not plain asphalt, `web/roads/<id>.json` says so: `surface`,
 How wide it is stands there too, `width`, `[from, to, m]`, for who fits in whose
 [lee](physics.md#wind).
 A path or track of which the map knows no surface counts as `dirt`, but not a
-cycle path nor a short link; where photos know better, `stretches.js` says it. A
-path of earth, a cycle path too, is a narrow trail (`surfaces` and `roadOf` in
-`web/js/engine/world/classes.js`).
+cycle path nor a short link; where photos know better, `stretches.js` says it
+(`surfaces` in `web/js/engine/world/classes.js`).
 
 Which of the map's roads the route rides is worked out by `follow.js`: the
 likeliest way over roads that join, near the route and as long as it. So it

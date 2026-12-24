@@ -12,5 +12,5 @@ export { ORIGIN, MATERIALS, materialPicture, GROUND, WATER, WATERS, PAINT_MAT, W
   seasonColours } from './world/land.js';
 export { EX, LAID, EARTH, TILE, LEVELS, FAR_AT, KINDS, ROAD_STEP, startLevel } from './world/levels.js';
 export { placer } from './world/line.js';
-export { sideOf } from './world/classes.js';
+export { lookOf } from './world/classes.js';
 export { firstTime, nearestD, Held, stretched } from './world/pieces.js';

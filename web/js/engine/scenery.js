@@ -31,7 +31,8 @@ import { packWorld, usesOf } from './world/pack.js';
 import { drawOvers, liftBridges } from './world/over.js';
 import { crossRails, drawRails, layTracks } from './world/rails.js';
 import { drawRoofs } from './world/roofs.js';
-import { sampleRoad, planMarks, cutRoad, drawRoad, drawLines } from './world/road.js';
+import { layRidden } from './world/ridden.js';
+import { sampleRoad, foldRoad, planMarks, cutRoad, drawRoad, drawLines } from './world/road.js';
 import { drawQuays, planQuays } from './world/quays.js';
 import { putRails } from './world/barriers.js';
 import { planRails, shapeSides, tiltRoad } from './world/sides.js';
@@ -40,7 +41,7 @@ import { putSigns } from './world/signs.js';
 import { drawStreams, planStreams } from './world/streams.js';
 import { drawPoints, drawAlong, drawRoadside, furnish } from './world/things.js';
 import { plantTrees, growPlants } from './world/trees.js';
-import { planSides, joinWays, fileWays, drawWays } from './world/ways.js';
+import { planSides, joinWays, fileWays, openSides, drawWays } from './world/ways.js';
 
 export * from './seen.js';
 export { DETAIL } from './things.js';
@@ -104,6 +105,9 @@ export function raise(world, route, { detail = 1, step, sky, span, beside, held 
   sampleRoad(W);
   layWater(W);
   findDecks(W);
+  planMarks(W);
+  layRidden(W);
+  foldRoad(W);
   layTracks(W);
   shapeLand(W);
   liftBridges(W);
@@ -112,7 +116,6 @@ export function raise(world, route, { detail = 1, step, sky, span, beside, held 
   cutBlocks(W);
   sizeTiles(W);
   mixColours(W);
-  planMarks(W);
   planSides(W);
   joinWays(W);
   crossRails(W);
@@ -120,6 +123,7 @@ export function raise(world, route, { detail = 1, step, sky, span, beside, held 
   planStreams(W);
   planQuays(W);
   cutSmall(W);
+  openSides(W);
   shapeSides(W);
   planRails(W);
   cutRoad(W);

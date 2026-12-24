@@ -403,12 +403,16 @@ function* lines(W) {
   }
   if (own.length > 4) yield { k: 'ours', hw: own[0].hw, pts: own, ours: true, drives: true };
   for (const r of sides) for (const { i, j } of r.runs) {
-    const pts = [];
+    const as = pts => ({ k: r.k, hw: r.hw, pts, drives: !/footway|path|steps|bridleway|track|pedestrian|cycleway/.test(r.k), steps: /steps/.test(r.k) });
+    let pts = [];
     for (let t = i; t < j; t++) {
       const A = r.P[t], B = r.P[t + 1], n = Math.max(1, Math.round(B.s - A.s));
+      // Where we ride it, or it crosses ours, it is ours, above.
+      const hit = W.nearRoad(A.x, A.y, 8);
+      if ((A.ours && B.ours) || (r.bridge !== 1 && hit.n >= 0 && hit.d < road[hit.n].q.w / 2)) { if (pts.length > 4) yield as(pts); pts = []; continue; }
       for (let k = 0; k < n; k++) { const f = k / n, x = A.x + (B.x - A.x) * f, y = A.y + (B.y - A.y) * f; pts.push({ x, y, z: r.bridge === 1 ? r.zOf(x, y) : W.G.at(x, y), hw: r.hw, s: A.s + (B.s - A.s) * f }); }
     }
-    if (pts.length > 4) yield { k: r.k, hw: r.hw, pts, drives: !/footway|path|steps|bridleway|track|pedestrian|cycleway/.test(r.k), steps: /steps/.test(r.k) };
+    if (pts.length > 4) yield as(pts);
   }
 }
 

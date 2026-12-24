@@ -2,8 +2,8 @@
 // banks, walls and rails, and the lines on it.
 import { pattern } from '../lines.js';
 import { PATH } from '../looks.js';
-import { hintsOf, stretchesOn } from '../stretches.js';
-import { roadOf, steady, surfaces } from './classes.js';
+import { hintsOf, stretchesFrom, stretchesOn } from '../stretches.js';
+import { isThrough, looksOf } from './classes.js';
 import { MAT, PAINT_MAT } from './land.js';
 import { EX, LAID, OVER_SELF, ROAD_STEP } from './levels.js';
 import { placer } from './line.js';
@@ -14,9 +14,8 @@ import { LAST, OUT } from './sides.js';
 
 const FAR_CUT = 40, FAR_STRAY = 0.4; // m: how long a piece of the road is far off, at most, and how far it may stray from its line
 const TIGHT = 1.2, ACROSS = 30; // rad that it turns within 15 m either way, to be a hairpin; m along it from a place to the one across, at most
-const PAINTED = 0.004, LINE = 0.12; // m: how thick the lines lie on the road, and how wide those along its edges are
-// The line along edge s (-1 left, 1 right) of our road at p, or null.
-const edgeOn = (p, s) => (p.has.edge && p.has.edge.side !== -s ? p.has.edge : null);
+export const LINE = 0.12;
+const PAINTED = 0.004; // m: how wide a line is, and how thick it lies on the road
 
 // A line of paint as looks.js has it, in numbers: at: from where to where it lies, m right of the middle.
 const marksOf = l => ({ ...l, c: hex(l.c), at: l.double ? [[-0.17, -0.07], [0.07, 0.17]] : [[-0.06, 0.06]] });
@@ -34,13 +33,8 @@ export function sampleRoad(W) {
   const ds = [];
   for (let d = 0; d <= route.total + 1e-6; d += ROAD_STEP) ds.push(d);
   if (ds.at(-1) < route.total - 0.05) ds.push(route.total);
-  // Its look: the class of the map's road at the nearest point, the surface
-  // of its stretch (surfaces), from where that begins.
-  const kinds = steady(world.own || []), surface = surfaces(world, route), kindAt = d => surface.find(([a, b]) => d >= a && d < b)?.[2];
-  for (const d of ds) {
-    const i = Math.min(kinds.length - 1, Math.round(d / route.step)), [k, src] = kinds[i] || ['', i];
-    road.push({ d, ...place(Math.min(d, route.total - 1e-6)), k, q: roadOf([k, world.own?.[src]?.[1]], S, kindAt(d + (src - i) * route.step)) });
-  }
+  const stretches = stretchesOn(route), look = looksOf(world, route, S, stretches);
+  for (const d of ds) road.push({ d, ...place(Math.min(d, route.total - 1e-6)), ...look(d) });
   // The road's samples in buckets of 25 m, to find the nearest quickly.
   const BUCKET = 25;
   const buckets = new Map();
@@ -58,26 +52,28 @@ export function sampleRoad(W) {
     });
     if (first) Object.assign(p, { k: first.k, q: first.q });
   }
-  // What it has there (stretches.js), its country's lines and rail where that says nothing. Setts and gravel have no lines.
-  const stretches = stretchesOn(route), hints = hintsOf(stretches), has = new Map(), marks = (l, c) => l && { in: C.edgeIn, side: 0, ...marksOf({ c, ...l }) };
+  // What a road of class k has there, that looks as q says, by what stretches.js says of it (own): its lines, its country's where that says
+  // nothing, and its rail. No road but one that is driven through has another's, and none of setts, gravel or earth has any.
+  const has = new Map(), marks = (l, c) => l && { in: C.edgeIn, side: 0, ...marksOf({ c, ...l }) };
   const rail = C.rail === 'wall' ? { of: 'wall' } : { of: C.tubes ? 'tubes' : 'beam', c: C.rail };
-  const lesser = new Map(), ownOf = p => {
-    const own = hints(p.d);
-    if (p.k !== 'tertiary' || !C.lesser) return own;
-    return lesser.get(own) || lesser.set(own, { ...C.lesser, ...own }).get(own);
-  };
-  for (const p of road) {
-    const own = ownOf(p), { mid, edge, mat } = p.q, bare = mat !== 'asphalt', path = mid === 'path';
-    // On a path our asphalt is that of the paths there; the lanes and the lines along the edges are of the road beside it.
-    if (path && own.path && !bare) p.q = { ...p.q, colour: own.path };
+  const dress = (k, { mid, edge, mat }, own) => {
     if (!has.has(own)) has.set(own, new Map());
-    const at = has.get(own), key = `${mid} ${edge} ${bare}`;
+    const at = has.get(own), bare = mat !== 'asphalt', path = mid === 'path', through = isThrough(k), lesser = k === 'tertiary' && C.lesser;
+    const key = `${mid} ${edge} ${bare} ${through} ${!!lesser}`;
     if (!at.has(key)) {
-      at.set(key, { rail, ...own, red: !path && own.red, mid: marks(bare || own.mid === null ? null : path ? PATH : own.mid || (mid && C.mid), C.mid.c),
-        edge: marks(bare || path ? null : own.edge === undefined ? edge && {} : own.edge, C.edge) });
+      if (lesser) own = { ...lesser, ...own };
+      const line = bare || (own.mid === null && (path || through)) ? null : path ? PATH : (through && own.mid) || (mid && C.mid);
+      const by = bare ? null : through && own.edge !== undefined ? own.edge : edge && {};
+      at.set(key, { rail, ...own, red: through && own.red, mid: marks(line, C.mid.c), edge: marks(by, C.edge) });
     }
-    p.has = at.get(key);
-  }
+    return at.get(key);
+  };
+  for (const p of road) Object.assign(p, { own: p.has, has: dress(p.k, p.q, p.has) });
+  // And by the line of any road, as who goes along it has them: [[from, to, what stretches.js says]] in m along it, all of it.
+  const stretchesBy = stretchesFrom(world.lat0, world.lon0), NONE = {}, hintsAlong = pts => {
+    const on = stretchesBy(pts), hints = hintsOf(on), cuts = [...new Set([0, Infinity, ...on.flatMap(([a, b]) => [a, b])])].sort((a, b) => a - b);
+    return cuts.slice(1).map((to, i) => [cuts[i], to, on.length ? hints(cuts[i]) : NONE]);
+  };
   // The way it faces there, up its slope as drawn (EX), and which way is right of it: (ca, -sa).
   road.forEach((p, n) => {
     const a = road[Math.max(0, n - 1)], b = road[Math.min(road.length - 1, n + 1)], g = ((b.z - a.z) * EX) / Math.max(1, b.d - a.d);
@@ -105,10 +101,14 @@ export function sampleRoad(W) {
     const s = ring ? 0 : n === 0 ? -1 : n === road.length - 1 ? 1 : 0, p = road[n];
     return s && Math.max(0, s * ((x - p.x) * p.sa + (y - p.y) * p.ca));
   };
-  // Round a hairpin tighter than the road is wide its cross-sections would run through each other on the inside: there each goes no
-  // further than halfway to the stretch across from it, reach [left, right] m from the middle (elsewhere half its width), and to
-  // the height halfway to that one's (rise: m over its own), so that the asphalt is one surface. Where it is not that tight,
-  // gap: m from its edge to where that stretch's asphalt begins.
+  Object.assign(W, { road, place, BUCKET, around, nearRoad, ring, past, beyond, stretches, dress, hintsAlong });
+}
+
+// Round a hairpin tighter than the road is wide its cross-sections would run through each other on the inside: there each goes no
+// further than halfway to the stretch across from it, reach [left, right] m from the middle (elsewhere half its width), and to
+// the height halfway to that one's (rise: m over its own), so that the asphalt is one surface. Where it is not that tight,
+// gap: m from its edge to where that stretch's asphalt begins.
+export function foldRoad({ road, route, place, beyond }) {
   const halves = [], halfway = k => (halves[k] ||= { ...place(k / 2), half: road[Math.round(k / 2 / ROAD_STEP)].q.w / 2 }); // k half metres along it
   road.forEach((p, n) => {
     p.reach = [p.q.w / 2, p.q.w / 2];
@@ -130,18 +130,12 @@ export function sampleRoad(W) {
       return;
     }
   });
-  Object.assign(W, { road, place, BUCKET, around, nearRoad, ring, past, beyond, stretches });
 }
 
-// The lines on our road, and where it runs over itself.
+// The lines across our road, and where it runs over itself.
 export function planMarks(W) {
-  const { world, route, detail, beyond, lines, ours, S, C, near, road, around, nearRoad, deck, ring } = W;
+  const { world, route, detail, beyond, lines, ours, S, near, road, around, nearRoad, deck, ring } = W;
   const verge = hex(S.verge);
-  // The lines of the roads beside it as its country paints them: down the
-  // middle (two, side by side, where it has a double one; a path's as paths
-  // have it), along the edges. midOf(q): the line down the middle, or null.
-  const roadMid = marksOf(C.mid), pathMid = marksOf(PATH), edgeLine = hex(C.edge);
-  const midOf = q => (q.mid === 'path' ? pathMid : q.mid ? roadMid : null);
   // Where a zebra crosses it (drawn with the things, below), or one of
   // lines: the line down the middle stops 2.5 m either side. zebra[n]: one
   // at sample n.
@@ -155,7 +149,6 @@ export function planMarks(W) {
   const onIt = d => (route.loop ? d : Math.min(route.total - 1.3, Math.max(1.3, d)));
   const painted = lines.filter(l => ours(l.at)).map(l => ({ ...l, at: onIt(l.at), n: sampleAt(onIt(l.at)) }));
   for (const { at, n } of painted) { zebra[n] = zebra[n + 1] = 1; zebras.push(at, ...(at < 3 && route.loop ? [route.total] : [])); }
-  const atZebra = (a, b) => zebras.some(d => a < d + 2.5 && b > d - 2.5);
   // Where the road has been ridden before, more than 40 m back (out and
   // back, or a lap's end on its start): it is there already, drawn once.
   const before = (A, r, within) => {
@@ -172,27 +165,17 @@ export function planMarks(W) {
   // road; the lines, the verges and what stands along it are that road's.
   // Else where laps part, the edge lines of both cross over each other.
   const onRoad = road.map((A, n) => twice[n] || beyond(A) || before(A, 8, p => p.q.w / 2));
-  // Where its edge, left and right, lies on the asphalt of another pass of ours: there neither has a line, or the two would cross.
-  const shared = [-1, 1].map(s => road.map(A => {
-    const off = s * (A.q.w / 2 - LINE), x = A.x + A.ca * off, y = A.y - A.sa * off;
-    let hit = false;
-    around(x, y, 8, (p, k) => {
-      const back = Math.abs(p.d - A.d), dx = x - p.x, dy = y - p.y;
-      hit ||= !onRoad[k] && Math.min(back, ring ? route.total - back : back) > 40 && Math.abs(p.z - A.z) < OVER_SELF && Math.abs(dx * p.sa + dy * p.ca) < ROAD_STEP
-        && Math.abs(dx * p.ca - dy * p.sa) < p.q.w / 2;
-    });
-    return hit;
-  }));
-  Object.assign(W, { verge, edgeLine, midOf, zebra, painted, atZebra, twice, onRoad, shared });
+  Object.assign(W, { verge, zebra, zebras, painted, twice, onRoad });
 }
 
 // Where on it a place `off` m right of its middle lies, inside a hairpin as far in as its surface goes there (sampleRoad's reach).
 const onIt = (p, off) => (off * p.reach[off > 0 ? 1 : 0]) / (p.q.w / 2);
+// A red lane, and the broken line along it.
+export const RED = '#93705f', LANE = { c: hex('#c8c8c0'), dash: [1, 3] }, laneOf = q => Math.min(1.5, q.w * 0.27);
 // How the road's surface is drawn across: straight between these points, m right of its middle; the outer ones of a red lane.
-const RED = hex('#93705f'), LANE = { c: hex('#c8c8c0'), dash: [1, 3] }, laneOf = p => Math.min(1.5, p.q.w * 0.27);
 const crossOf = (p, detail) => {
   const w = p.q.w / 2;
-  const l = p.has.red ? w - laneOf(p) : detail && w > 1.2 ? w - 0.45 : 0;
+  const l = p.has.red ? w - laneOf(p.q) : detail && w > 1.2 ? w - 0.45 : 0;
   return (l ? [-w, -l, 0, l, w] : [-w, 0, w]).map(off => onIt(p, off));
 };
 const like = (p, q) => p.has === q.has && ['w', 'colour', 'mat', 'edge', 'mid'].every(k => p.q[k] === q.q[k]);
@@ -239,7 +222,7 @@ export function cutRoad(W) {
     && all(a, c, i => stray(road[a], road[c], road[i]) < STRAY && (onRoad[a] || even(i, a, c))));
   // The few of the road as it is far off (levels.js's KINDS): samples.
   const other = (o, q) => !o !== !q || (o && (o.deck !== q.deck || o.face !== q.face));
-  const farCuts = cuts((a, b, c) => c - a <= FAR_CUT / ROAD_STEP && like(road[a], road[c]) && onRoad[a] === onRoad[c]
+  const farCuts = cuts((a, b, c) => c - a <= FAR_CUT / ROAD_STEP && like(road[a], road[c]) && onRoad[a] === onRoad[c] && bare[a] === bare[c]
     && !beside[a].some((o, e) => other(o, beside[c][e])) && all(a, c, i => stray(road[a], road[c], road[i]) < FAR_STRAY));
   // The stops, with those between two samples in a sharp bend.
   const stops = [], stop = (n, p, o) => stops.push({ i: stops.length, n, p, o }), mix = (a, b, t) => a + (b - a) * t;
@@ -290,17 +273,17 @@ export function cutRoad(W) {
 // and the edge of its deck.
 export function drawRoad(W) {
   const {
-    phase, ours, road, stops, farCuts, side, across, topOf, surface, deck, wideAt, rimAt, openAt, carsAt, blockAt, meshOf, grow, atZebra, twice, onRoad, mouth, bare, beside,
-    shared: onOurs, rails, detail, C, S, railing,
+    phase, ours, road, stops, farCuts, side, across, topOf, surface, deck, wideAt, rimAt, openAt, carsAt, blockAt, meshOf, grow, twice, onRoad, mouth, bare, beside,
+    rails, detail, S, railing,
   } = W;
   phase('road');
-  const CONCRETE = hex('#bdbab2'), DECK = hex('#a9a7a0'), RAIL = hex('#9aa3a8');
+  const CONCRETE = hex('#bdbab2'), DECK = hex('#a9a7a0'), RAIL = hex('#9aa3a8'), lane = hex(RED);
   // The corners a block has already, by what they are, so that what lies side by side shares them: anew for each block.
   let shared = new Map(), last = null;
   for (let i = 0; i + 1 < stops.length; i++) {
     const [P, Q] = [stops[i], stops[i + 1]], A = P.p, B = Q.p, a = P.n, c = Math.min(road.length - 1, Q.p === road[Q.n] ? Q.n : Q.n + 1);
     if ((twice[a] && twice[c]) || !ours(A.d)) continue;
-    const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2), under = onRoad[a] && onRoad[c], m = meshOf(b, 'close'), mk = meshOf(b, 'mark');
+    const b = blockAt((A.x + B.x) / 2, (A.y + B.y) / 2), under = onRoad[a] && onRoad[c], m = meshOf(b, 'close');
     if (b !== last) { shared = new Map(); last = b; }
     const put = (mesh, [x, y, z], ...more) => { grow(b, x, y, z); return mesh.v(x, y, z, ...more); };
     // The asphalt, round from side to side, a little under a road ridden
@@ -311,11 +294,12 @@ export function drawRoad(W) {
       const key = k * 8192 + 512 + j * 16 + (p === B ? (p.d - from >= LAID - 1e-6 ? 1 : 0) : like(A, B) ? 0 : 2) + (red ? 4 : 0);
       if (!shared.has(key)) {
         const way = [p.up[0] + slope * p.ca, p.up[1] - slope * p.sa, 1], open = !o || o.deck || o.open ? 1 : 0.86;
-        shared.set(key, put(m, [...across(p, at), surface(p, off) - (under ? 0.05 : 0)], way, red ? RED : tar, mat, open, 0.5 + at / 16, (p.d - from) / LAID, 4));
+        shared.set(key, put(m, [...across(p, at), surface(p, off) - (under ? 0.05 : 0)], way, red ? lane : tar, mat, open, 0.5 + at / 16, (p.d - from) / LAID, 4));
       }
       return shared.get(key);
     });
-    const ta = top(P), tb = top(Q), lanes = B.has.red && A.has.red && !under ? [top(P, true), top(Q, true)] : null;
+    // Not where another road has the way: there ours is paved as the others are (ways.js).
+    const none = bare[a] || bare[c], [ta, tb] = none ? [[], []] : [top(P), top(Q)], lanes = !none && B.has.red && A.has.red && !under ? [top(P, true), top(Q, true)] : null;
     if (ta.length === tb.length) for (let j = 0; j + 1 < ta.length; j++) {
       const [a2, b2] = lanes && (j === 0 || j + 2 === ta.length) ? lanes : [ta, tb];
       m.quad(a2[j], a2[j + 1], b2[j + 1], b2[j]);
@@ -323,18 +307,7 @@ export function drawRoad(W) {
     else m.quad(ta[0], ta.at(-1), tb.at(-1), tb[0]);
     if (under) continue;
     side.strips(P, Q, b, shared);
-    // Where another road leaves ours, a junction's mouth: no edge line or
-    // rail on that side; where ours gives way, no lines; along a kerb no edge line.
-    const open = e => mouth[e][a] || mouth[e][c], lines = !bare[a] && !bare[c];
-    const line = (o0, o1, col) => mk.quad(...[[A, o0, 0], [A, o1, 1], [B, o1, 1], [B, o0, 0]]
-      .map(([p, off, right]) => put(mk, [...across(p, off), topOf(p, off) + PAINTED], p.up, col, PAINT_MAT, 1, right, 1)));
-    for (const e of [0, 1]) {
-      const s = e ? 1 : -1, w = B.q.w / 2, l = edgeOn(B, s), none = [P.o[e], Q.o[e]].some(o => o?.seam || side.kerbed(o));
-      if (l && !l.dash && lines && !none && !open(e) && !onOurs[e][a] && !onOurs[e][c]) line(s * (w - l.in - LINE), s * (w - l.in), l.c);
-    }
-    // A line down the middle that runs on (the dashes: below).
-    const { mid } = B.has;
-    if (mid && !mid.dash && lines && !atZebra(A.d + 0.01, B.d - 0.01)) for (const [o0, o1] of mid.at) line(o0, o1, mid.c);
+    const open = e => mouth[e][a] || mouth[e][c]; // where another road leaves ours
     // On a bridge, or over water, the deck's verge and a parapet of
     // concrete each side, at the deck's outer edge; where other roads of the
     // bridge lie beside ours, the deck between, a hand lower, and before the cars a steel rail.
@@ -380,9 +353,11 @@ export function drawRoad(W) {
       grow(b, x, y, z);
       return m.v(x, y, z, way || p.up, col, mat);
     }));
-    const wa = A.q.w / 2, wb = B.q.w / 2, dz = onRoad[a] && onRoad[c] ? -0.05 : 0, { rail } = A.has, wall = !rail.c, la = A.has.red && !dz ? laneOf(A) : 0;
-    flat(la - wa, wa - la, la - wb, wb - la, dz, dz, null, hex(B.q.colour), MAT[B.q.mat]);
-    if (la) for (const s of [-1, 1]) flat(s > 0 ? wa - la : -wa, s > 0 ? wa : la - wa, s > 0 ? wb - la : -wb, s > 0 ? wb : la - wb, 0, 0, null, RED, MAT.asphalt);
+    const wa = A.q.w / 2, wb = B.q.w / 2, dz = onRoad[a] && onRoad[c] ? -0.05 : 0, { rail } = A.has, wall = !rail.c, la = A.has.red && !dz ? laneOf(A.q) : 0;
+    if (!bare[a] && !bare[c]) flat(la - wa, wa - la, la - wb, wb - la, dz, dz, null, hex(B.q.colour), MAT[B.q.mat]);
+    if (la && !bare[a] && !bare[c]) for (const s of [-1, 1]) {
+      flat(s > 0 ? wa - la : -wa, s > 0 ? wa : la - wa, s > 0 ? wb - la : -wb, s > 0 ? wb : la - wb, 0, 0, null, lane, MAT.asphalt);
+    }
     if (dz) continue;
     side.plain(a, c, b);
     for (const e of [0, 1]) {
@@ -407,41 +382,36 @@ export function drawRoad(W) {
   Object.assign(W, { CONCRETE, bankOf });
 }
 
-// The dashes down the middle, and the lines across.
+// The lines across the road, and how those along it lie on it (ways.js).
 export function drawLines(W) {
-  const { ours, road, place, around, blockAt, meshOf, grow, painted, atZebra, onRoad, bare, onTop, cutsAt, side, beside, mouth, shared } = W;
-  // A piece of paint: [m along, m right of the middle, whether that is its right edge, of a line whose edges wear] of each corner.
-  const paint = (b, mk, up, col, lift, corners, worn = 0) => mk.quad(...corners.map(([d, off, right]) => {
-    const [x, y, z] = onTop(d, off);
-    grow(b, x, y, z + lift);
-    return mk.v(x, y, z + lift, up, col, PAINT_MAT, 1, worn ? right : 0.5, worn);
-  }));
-  // The dashes down the middle, along the edges, and of the red lanes: `on` m of every `every`, as the country, a path or the
-  // stretch has them; cut where the road's cross-sections are, so that they lie on it.
-  const none = () => false, kerbed = (n, e) => side.kerbed(beside[n][e]) || side.kerbed(beside[Math.min(road.length - 1, n + 1)][e]) || !!mouth[e][n] || shared[e][n];
-  const dashes = (n, line, spans, where = none) => {
-    const A = road[n], [on, every] = line?.dash || [0, 0];
-    if (!on || onRoad[n] || bare[n] || !ours(A.d) || n + 1 >= road.length || where()) return;
-    // Those that begin between this sample and the next.
-    for (let d0 = Math.ceil(A.d / every - 1e-6) * every; d0 < A.d + ROAD_STEP - 1e-6; d0 += every) {
-      const end = Math.min(d0 + on, road.at(-1).d);
-      if (end <= d0 || atZebra(d0, end)) continue;
-      const b = blockAt(A.x, A.y), mk = meshOf(b, 'mark'), at = cutsAt(d0, end);
-      for (const [o0, o1] of spans) for (let k = 0; k + 1 < at.length; k++) {
-        const [d, f] = [at[k], at[k + 1]];
-        paint(b, mk, A.up, line.c, PAINTED, [[d, o0, 0], [f, o0, 0], [f, o1, 1], [d, o1, 1]], 1);
-      }
-    }
+  const { road, place, around, blockAt, meshOf, grow, painted, onRoad, bare, onTop, cutsAt } = W;
+  // Where on ours (x, y) lies, z high: [m along it, m right of its middle], by the sample nearest of those that are drawn, or null.
+  const onOurs = (x, y, z) => {
+    let best = 6, by = null;
+    around(x, y, 6, (p, n) => {
+      const d = Math.hypot(p.x - x, p.y - y);
+      if (d < best && !onRoad[n] && Math.abs(p.z - z) < OVER_SELF / 2) { best = d; by = p; }
+    });
+    return by && [by.d + (x - by.x) * by.sa + (y - by.y) * by.ca, (x - by.x) * by.ca - (y - by.y) * by.sa, by];
   };
-  for (let n = 0; n < road.length; n++) {
-    const p = road[n], { mid, red } = p.has, w = p.q.w / 2;
-    dashes(n, mid, mid?.at);
-    for (const [e, s] of [[0, -1], [1, 1]]) {
-      const l = edgeOn(p, s), span = o => [[Math.min(s * o, s * (o - LINE)), Math.max(s * o, s * (o - LINE))]];
-      if (l?.dash) dashes(n, l, span(w - l.in), () => kerbed(n, e));
-      if (red) dashes(n, LANE, span(w - laneOf(p) + LINE / 2));
-    }
-  }
+  // A piece of a line, [[x, y] × 4] from its left edge round, about z high, on our strip: in as many as that has pieces there, so that it lies on
+  // it. False where our strip is not under it.
+  W.onStrip = (quad, col, z) => {
+    const ends = [[0, 1], [3, 2]].map(([l, r]) => onOurs((quad[l][0] + quad[r][0]) / 2, (quad[l][1] + quad[r][1]) / 2, z));
+    const wide = Math.hypot(quad[1][0] - quad[0][0], quad[1][1] - quad[0][1]) / 2;
+    if (!ends[0] || !ends[1]) return false;
+    const [[d0, o0, p], [d1, o1]] = ends[0][0] < ends[1][0] ? ends : ends.reverse(), i = Math.floor((d0 + d1) / 2 / ROAD_STEP);
+    if (!road[i + 1] || bare[i] || bare[i + 1] || Math.abs(d1 - d0) > 25 || Math.max(Math.abs(o0), Math.abs(o1)) > p.q.w / 2) return false;
+    const b = blockAt(p.x, p.y), mk = meshOf(b, 'mark'), to = Math.min(d1, road.at(-1).d), from = Math.max(0, d0);
+    if (to - from < 0.01) return true;
+    const rows = cutsAt(from, to).map(d => [-wide, wide].map((w, k) => {
+      const [x, y, h] = onTop(d, o0 + ((o1 - o0) * (d - d0)) / (d1 - d0) + w);
+      grow(b, x, y, h + PAINTED);
+      return mk.v(x, y, h + PAINTED, p.up, col, PAINT_MAT, 1, k, 1);
+    }));
+    for (let k = 1; k < rows.length; k++) mk.quad(rows[k - 1][0], rows[k - 1][1], rows[k][1], rows[k][0]);
+    return true;
+  };
   // How high the road lies at (x, y), as drawn: the highest there of all its passes (OVER_SELF) by z, each from its sample most square to it.
   const topAt = (x, y, z) => {
     const ahead = p => (p ? (x - p.x) * p.sa + (y - p.y) * p.ca : Infinity);

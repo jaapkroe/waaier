@@ -6,55 +6,49 @@ import { placer } from './line.js';
 // What the map calls paving stones, in a colour of the region S.
 export const paved = (S, colour) => ({ colour, mat: S.paving });
 
-// How wide a road of its class is, how it is marked (mid: the country's
-// line down the middle, 'path' a path's), and, where the map says it is of
-// setts or gravel, its colour then (roadOf, sideOf). S: the region
-// (looks.js); in a hill land grey roads, no red cycle paths.
-export function classOf([k, surf], S) {
-  const hill = S.hill;
-  const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass/.test(surf);
-  // Setts and clinkers (paved), and a road of gravel: their own colour, no lines.
-  if (k !== 'track' && (surf === 'paving_stones' || (loose && k !== 'path' && k !== 'footway'))) {
-    const q = classOf([k, null], S);
-    return surf === 'paving_stones' ? { ...q, ...paved(S, S.cobble), mid: false, edge: false } : { ...q, colour: S.gravel, mat: 'gravel', mid: false, edge: false };
-  }
-  const A = 'asphalt';
-  if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mat: A, mid: 'path', edge: false };
-  if (k === 'pedestrian') return { w: 4, colour: S.road, mat: surf === 'paved' ? A : 'slabs', mid: false, edge: false }; // a park's road, or a shopping street
-  if (k === 'track') {
-    const of = surf === 'paving_stones' ? paved(S, S.cobble) : loose ? { colour: S.gravel, mat: 'gravel' } : { colour: '#8b8e93', mat: A };
-    return { w: 3, ...of, mid: false, edge: false };
-  }
-  if (k === 'primary' || k === 'trunk') return { w: 7, colour: S.road, mat: A, mid: true, edge: true };
-  if (k === 'secondary') return { w: 6.4, colour: S.road, mat: A, mid: true, edge: true };
-  if (k === 'tertiary') return { w: 5.8, colour: S.road, mat: A, mid: true, edge: true };
-  if (k === 'residential' || k === 'living_street' || k === 'unclassified') return { w: 5, colour: S.road, mat: A, mid: false, edge: false };
-  if (k === 'service') return { w: 3.6, colour: S.road, mat: A, mid: false, edge: false };
-  return { w: hill ? 6.4 : 3.4, colour: hill ? S.road : S.path, mat: A, mid: true, edge: hill };
-}
-
-// A path that is no cycle path; how wide it is where it is of earth, m, and a cycle path of earth too: a trail for mountain bikes.
+// How wide a road of its class is, m; a path by what it is of.
+const WIDE = { motorway: 7, trunk: 7, primary: 7, secondary: 6.4, tertiary: 5.8, unclassified: 5, residential: 5, living_street: 5, pedestrian: 4, service: 3.6, unknown: 3.6,
+  cycleway: 3.2, track: 3, steps: 1.6, sidewalk: 1.6 };
+const PATH_WIDE = { asphalt: 2.4, gravel: 2.4, slabs: 1.6, dirt: 1.4 };
+// What one is of where the map does not say: a path of earth, a pavement of slabs, a road of asphalt.
+const UNKNOWN = { path: 'dirt', bridleway: 'dirt', track: 'dirt', footway: 'slabs', sidewalk: 'slabs', steps: 'slabs', pedestrian: 'slabs' };
+// A path that is no cycle path.
 export const isTrail = k => k === 'path' || k === 'bridleway';
-const TRAIL = 1.4;
 
-// The route's own road: its class from the map at each point, its surface
-// from the stretches roads/<id>.json has (surfaces), so that it looks as it
-// rides: setts and clinkers in the place's colour (red-brown in the Low
-// Countries, grey stone in the mountains), red ones on a cycle path; gravel
-// and dirt (LOOSE), a path of which is a TRAIL wide. Without lines.
-export function roadOf([k, surf], S, kind) {
-  const q = classOf([k, surf === 'paved' ? surf : null], S);
-  if (kind === 'paving_stones') return { ...q, ...paved(S, q.colour === S.path && !S.hill ? S.path : S.cobble), mid: false, edge: false };
-  if (kind === 'gravel') return { ...q, colour: S.gravel, mat: 'gravel', mid: false, edge: false };
-  return LOOSE[kind] ? { ...q, ...((isTrail(k) || (k === 'cycleway' && kind === 'dirt')) && { w: TRAIL }), colour: LOOSE[kind], mat: 'dirt', mid: false, edge: false } : q;
+// How a road of the map looks, ours and any other: [its class, its surface]
+// (Overture's), in the region S (looks.js); has: what stretches.js says of
+// it there. { w: m wide, colour, mat: its material (land.js), mid: whether it
+// has the country's line down the middle, or 'path' that of a path, edge:
+// and those along its edges }. Setts and clinkers are in the place's colour
+// (red-brown in the Low Countries, grey stone in the mountains), red ones on
+// a cycle path, which is red itself but in a hill land; without lines, as
+// gravel and earth (LOOSE) are.
+export function lookOf([k, surf], S, has = {}) {
+  const { hill } = S, on = has.surface ?? surf, cycles = k === 'cycleway', path = isTrail(k) || k === 'footway', lined = LINED.test(k);
+  const known = on === '' || on === 'paved' ? 'asphalt' : on === 'paving_stones' ? (PAVEMENTS.test(k) ? 'slabs' : 'setts') : on === 'gravel' ? on
+    : /dirt|unpaved|compacted|ground|grass|sand/.test(on) ? 'dirt' : null;
+  // The asphalt a stretch gives the paths there: photos know better than the map that it is no earth.
+  const laid = has.path && (cycles || isTrail(k)) && !/setts|slabs/.test(known);
+  const of = k === 'steps' || k === 'sidewalk' ? 'slabs' : laid ? 'asphalt' : known || UNKNOWN[k] || 'asphalt';
+  const w = path || (cycles && of === 'dirt' && on === 'dirt') ? PATH_WIDE[of] : WIDE[k] ?? (hill ? 6.4 : 3.4);
+  const red = !hill && (cycles || !WIDE[k]) && !path, bare = { w, mid: false, edge: false };
+  if (of === 'setts') return { ...bare, ...paved(S, red ? S.path : S.cobble) };
+  if (of === 'gravel') return { ...bare, colour: S.gravel, mat: of };
+  if (of === 'dirt') return { ...bare, colour: LOOSE[on] || LOOSE.dirt, mat: of };
+  if (of === 'slabs') return { ...bare, colour: SLABS, mat: of };
+  const colour = laid ? has.path : red ? S.path : k === 'track' ? '#8b8e93' : S.road;
+  return { w, colour, mat: of, mid: cycles ? 'path' : lined || !WIDE[k] && !path, edge: lined || (hill && !WIDE[k] && !path) };
 }
+// A road one drives through on, with the lines a stretch has (stretches.js).
+export const isThrough = k => LINED.test(k) || k === 'unclassified';
+const LINED = /motorway|trunk|primary|secondary|tertiary/, PAVEMENTS = /path|footway|bridleway|sidewalk|steps/;
 
 // The class of the route's own road at each of its points, without the
 // map's slips, and which point's surface goes with it: [class, point]. Up
 // to three points of no class (no road of the map within reach) take the
 // class and surface of those before them and after them, each half; one or
 // two of another class between two of one (a road the route crosses), that
-// class. For how it looks, as the map's road it rides (roadOf).
+// class. For how it looks, as the map's road it rides (lookOf).
 export function steady(own) {
   const k = own.map(o => o?.[0] || ''), out = k.map((v, i) => [v, i]);
   for (let i = 0; i < k.length;) {
@@ -70,19 +64,6 @@ export function steady(own) {
     i = j + 1;
   }
   return out;
-}
-
-// The roads and paths beside it: a road or cycle path as ours (roadOf), so
-// that one looks the same where the route leaves it; but a pavement is no
-// red cycle path, and a footpath or track is narrower.
-export function sideOf([k, surf], S) {
-  const hill = S.hill;
-  const loose = surf && /gravel|compacted|dirt|ground|unpaved|grass|sand/.test(surf);
-  if (k === 'footway' || k === 'pedestrian' || k === 'steps' || k === 'sidewalk') return { w: 1.6, colour: SLABS, mat: 'slabs' };
-  const soft = hill || loose || !surf;
-  if (isTrail(k)) return { w: hill ? 1 : TRAIL, colour: hill ? '#aaa684' : soft ? '#c8b48d' : SLABS, mat: soft ? 'dirt' : 'slabs' };
-  if (k === 'track') return { w: 2.6, colour: hill ? '#aaa684' : soft ? '#bba57f' : '#8b8e93', mat: soft ? 'dirt' : 'asphalt' };
-  return roadOf([k], S, SURFACES.includes(surf) ? surf : '');
 }
 
 // For the drawn road, which has no map: where the road runs with water on
@@ -162,14 +143,26 @@ export function surfaces(world, route) {
   return out;
 }
 
+// What the route's own road is at d m along it: { k, surf: its class and
+// surface, has: what stretches.js says of it (on: stretchesOn's), q: how it
+// looks }: the map's road it rides there, of the surface it rides as (surfaces).
+export function looksOf(world, route, S, on) {
+  const kinds = steady(world.own || []), surface = surfaces(world, route), hints = hintsOf(on);
+  return d => {
+    const i = Math.min(kinds.length - 1, Math.round(d / route.step)), [k, src] = kinds[i] || ['', i], has = hints(d), at = d + (src - i) * route.step;
+    const kind = surface.find(([a, b]) => at >= a && at < b)?.[2] ?? has.surface;
+    const surf = world.own?.[src]?.[1];
+    return { k, surf, has, q: lookOf([k, surf], S, { ...has, surface: kind }) };
+  };
+}
+
 // How wide the road is, for who rides in whose lee (wind.js): [[from, to, m]]
 // where the map knows its class, as wide as the 3D world lays it. A stretch
 // shorter than 30 m is as wide as the one before it.
 export function widths(world, route, S) {
   const own = world.own || [], out = [];
   if (own.length !== route.n) return [];
-  const on = surfaces(world, route), kindAt = d => on.find(([a, b]) => d >= a && d < b)?.[2];
-  const w = steady(own).map(([k, i]) => (k ? roadOf([k], S, kindAt(i * route.step)).w : 0));
+  const look = looksOf(world, route, S, route.lat ? stretchesOn(route) : []), w = own.map((_, i) => look(i * route.step)).map(({ k, q }) => (k ? q.w : 0));
   for (let i = 0, j = 0; i < w.length; i = j) {
     while (j < w.length && w[j] === w[i]) j++;
     const last = out.at(-1);

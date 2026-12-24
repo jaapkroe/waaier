@@ -5,7 +5,7 @@ import { inPolygon } from '../geom.js';
 import { BLIND, CHURCHES, FARM, PITCHED, STEEP, homes, house, isChurch, isOld, part } from '../house.js';
 import { DRAW, landmarks, pier, piersOf } from '../landmarks.js';
 import { made } from '../things.js';
-import { sideOf } from './classes.js';
+import { lookOf } from './classes.js';
 import { MAT, PAVED, SLABS, SNOWY, TOWN } from './land.js';
 import { EX, M } from './levels.js';
 import { blend, cellKey, hash, hex } from './maths.js';
@@ -58,7 +58,7 @@ export function planStreets(W) {
     }
   };
   for (const [k, surf, pts, bridge] of world.roads || []) {
-    const hw = sideOf([k, surf], S).w / 2;
+    const hw = lookOf([k, surf], S).w / 2;
     file(streets, pts, hw);
     if (!bridge && k in DRIVES) file(driven, pts, hw);
   }

@@ -1,0 +1,95 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mainOf } from '../web/js/engine/junction.js';
+import { STRETCHES } from '../web/js/engine/stretches.js';
+import { LAT, LON, M, corners, near, over, world } from './small-world.mjs';
+
+// The roads of the 3D world (web/js/engine/world/ways.js, ridden.js): which of
+// them we ride changes nothing in how they look.
+const J = [0, 300], ENDS = { S: [0, 0], N: [0, 600], E: [290, 300], W: [-290, 300] };
+// A route from one end to another by the junction, a point every 10 m; with the class of each arm.
+const ride = ([a, b], kinds) => {
+  const pts = [], own = [];
+  for (const [arm, back] of [[a, true], [b, false]]) {
+    const [x, y] = ENDS[arm], l = Math.hypot(x - J[0], y - J[1]) - 20, n = Math.round(l / 10), line = Array.from({ length: n + 1 }, (_, i) => [J[0] + ((x - J[0]) * i * 10) / (l + 20), J[1] + ((y - J[1]) * i * 10) / (l + 20)]);
+    for (const p of back ? line.reverse() : line.slice(1)) { pts.push(p); own.push([kinds[arm], null]); }
+  }
+  return { pts, own };
+};
+const built = (way, kinds, roads, more) => world({ z: () => 100, style: 'nl', country: 'NL', ...ride(way, kinds), roads, ...more });
+const line = (k, ...at) => [k, null, at.map(a => (a === 'J' ? J : ENDS[a]))];
+// The squares of 1 m, within R m of the junction, on which there is paint: by points along each piece of it.
+function painted(s, R = 20) {
+  const out = new Set(), c = corners(s, 'mark');
+  for (let i = 0; i < c.length; i += 3) {
+    const t = c.slice(i, i + 3), many = Math.ceil(Math.max(...t.map((p, k) => Math.hypot(p[0] - t[(k + 1) % 3][0], p[1] - t[(k + 1) % 3][1]))) / 0.25);
+    for (let u = 0; u <= many; u++) for (let v = 0; v <= many - u; v++) {
+      const [x, y] = [0, 1].map(k => (t[0][k] * u + t[1][k] * v + t[2][k] * (many - u - v)) / many - J[k]);
+      if (Math.abs(x) < R && Math.abs(y) < R) out.add(`${Math.floor(x + 0.02)} ${Math.floor(y + 0.02)}`);
+    }
+  }
+  return out;
+}
+const surface = s => { const out = new Map(); for (let x = -14.4; x < 15; x += 1.2) for (let y = -14.4; y < 15; y += 1.2) out.set(`${x.toFixed(1)} ${y.toFixed(1)}`, over(s, J[0] + x, J[1] + y)[0][1]); return out; };
+
+test('a junction looks the same whichever way one rides through it: its lines, its asphalt, its main road', () => {
+  for (const [what, kinds, roads, ways] of [
+    ['a side street', { S: 'secondary', N: 'secondary', E: 'residential' }, [line('secondary', 'S', 'J', 'N'), line('residential', 'J', 'E')], ['SN', 'SE', 'EN']],
+    ['two main roads', { S: 'secondary', N: 'secondary', E: 'secondary', W: 'secondary' }, [line('secondary', 'S', 'J', 'N'), line('secondary', 'J', 'E'), line('secondary', 'J', 'W')], ['SN', 'EW', 'WS']],
+    ['a cycle path over a street', { S: 'residential', N: 'residential', E: 'cycleway', W: 'cycleway' }, [line('residential', 'S', 'J', 'N'), line('cycleway', 'E', 'J', 'W')], ['NS', 'WE', 'NE']],
+    ['a street that ends on a cycle path', { S: 'cycleway', N: 'cycleway', E: 'residential' }, [line('cycleway', 'S', 'J', 'N'), line('residential', 'J', 'E')], ['SN', 'SE']],
+  ]) {
+    let first = null;
+    for (const way of ways) {
+      const { s, W } = built(way, kinds, roads), paint = painted(s), top = surface(s), main = W.knots.find(k => Math.hypot(k.at[0] - J[0], k.at[1] - J[1]) < 1);
+      assert.deepEqual(main.main.map(i => main.arms[i].way.r.k), [kinds.S, kinds.S], `${what}, ${way}: the road from south to north is the main road`);
+      first ||= { paint, top };
+      const other = [...paint, ...first.paint].filter(p => !paint.has(p) || !first.paint.has(p)), of = [...top].filter(([k, v]) => (v === 'asphalt') !== (first.top.get(k) === 'asphalt'));
+      assert.ok(other.length <= 6 && (kinds.S === 'residential' || paint.size > 20), `${what}, ${way}: ${other.length} of ${paint.size} squares have paint one way only: ${other.slice(0, 5)}`);
+      // Who turns may cut the corner a little wider than its kerb.
+      assert.ok(of.length * 1.44 < 18, `${what}, ${way}: asphalt one way only on ${(of.length * 1.44).toFixed(1)} m²`);
+      // And one rides on it, as high as we are.
+      for (const p of W.road) if (Math.hypot(p.x - J[0], p.y - J[1]) < 30) for (const o of [-1, 0, 1]) {
+        const [z, mat] = over(s, p.x + p.ca * o, p.y - p.sa * o)[0];
+        assert.equal(mat, 'asphalt', `${what}, ${way}: ${o} m off the middle at ${p.d} m`);
+        near(z, W.surface(p, o), 0.05, `${what}, ${way}, at ${p.d} m`);
+      }
+    }
+  }
+});
+
+test('a junction we turn at and later ride straight through is whole, and paved but once', () => {
+  // Up to it and to the right, round the block, and through it.
+  const way = [[0, 0], [0, 300], [200, 300], [200, 100], [0, 100], [0, 600]], roads = [line('secondary', 'S', 'J', 'N'), ['residential', null, [J, [200, 300], [200, 100], [0, 100]]]];
+  const pts = way.flatMap((p, i) => { const q = way[i + 1], n = q && Math.hypot(q[0] - p[0], q[1] - p[1]) / 10; return q ? Array.from({ length: n }, (_, k) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]) : [p]; });
+  const { s, W } = world({ z: () => 100, style: 'nl', country: 'NL', pts, own: pts.map(([x, y]) => [x < 1 && y !== 300 ? 'secondary' : 'residential', null]), roads });
+  assert.ok(W.passes.size && [...W.passes.values()].some(l => l.length > 1 && l.some(p => p.on) && l.some(p => !p.on)), 'ridden through both ways');
+  for (const p of W.road) if (Math.hypot(p.x, p.y - 300) < 40) for (const o of [-1, 0, 1]) {
+    const [z, mat] = over(s, p.x + p.ca * o, p.y - p.sa * o)[0];
+    assert.equal(mat, 'asphalt', `${o} m off the middle at ${p.d} m`);
+    near(z, W.surface(p, o), 0.1, `${o} m off the middle at ${p.d} m`);
+  }
+});
+
+test('what photos show of a road holds for all of it, also where we have left it: its red lanes', () => {
+  const kinds = { S: 'secondary', N: 'secondary', E: 'residential' }, roads = [line('secondary', 'S', 'J', 'N'), line('residential', 'J', 'E')];
+  STRETCHES.t = [{ from: [LAT + 50 / M, LON], to: [LAT + 550 / M, LON], has: { red: true, edge: null } }];
+  try {
+    // The broken line along each lane, 1.7 m from the middle.
+    const c = corners(built('SE', kinds, roads).s, 'mark'), on = (x, from, to) => c.some(p => Math.abs(p[0] - x) < 0.1 && p[1] > from && p[1] < to);
+    for (const x of [-1.7, 1.7]) for (const y of [100, 200, 330, 380]) assert.ok(on(x, y, y + 10), `${x} m aside, ${y} m along`);
+  } finally { delete STRETCHES.t; }
+});
+
+test('where we turn off, the main road runs on with its lines, and ours is no strip over it', () => {
+  const kinds = { S: 'secondary', N: 'secondary', E: 'residential' }, { W } = built('SE', kinds, [line('secondary', 'S', 'J', 'N'), line('residential', 'J', 'E')]);
+  const bare = W.road.filter((_, n) => W.bare[n]).map(p => Math.hypot(p.x - J[0], p.y - J[1]));
+  assert.ok(bare.length > 12 && Math.max(...bare) < 24, `${bare.length} samples, the last ${Math.max(...bare)} m off`);
+  // Straight on along it nothing is left open, nor where a street comes to the outside of a hairpin of it.
+  assert.ok(!built('SN', kinds, [line('secondary', 'S', 'J', 'N'), line('residential', 'J', 'E')]).W.bare.includes(1));
+  const arm = (deg, rank, from) => ({ u: [Math.sin((deg * Math.PI) / 180), Math.cos((deg * Math.PI) / 180)], rank, from });
+  assert.deepEqual(mainOf([arm(160, 4, -1), arm(200, 4, -1), arm(0, 3, -1)]), [0, 2], 'two carriageways side by side go on into one');
+  assert.deepEqual(mainOf([arm(150, 4, 1), arm(210, 4, 0), arm(90, 1, -1)]), [0, 1], 'at a hairpin the road itself');
+  assert.deepEqual(mainOf([arm(150, 3, 1), arm(210, 3, 0), arm(180, 3, -1)]), [0, 1], 'and where all are of one class');
+  assert.equal(mainOf([arm(150, 3, -1), arm(210, 3, -1), arm(180, 3, -1)]), null);
+});

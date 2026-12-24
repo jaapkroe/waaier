@@ -1,4 +1,4 @@
-// The map's roads as one surface (scenery.js; docs/world3d.md, "The other
+// The map's roads as one surface (scenery.js; docs/world3d.md, "The
 // roads"): each widened to its width, the kerbs where they meet
 // (junction.js), all of it one piece in layers, a road over a path where
 // they lie over each other; cut into the cells of the ground, so that each

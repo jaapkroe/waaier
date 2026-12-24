@@ -1,4 +1,4 @@
-// Where roads meet (scenery.js; docs/world3d.md, "The other
+// Where roads meet (scenery.js; docs/world3d.md, "The
 // roads"): between two roads that leave a point a kerb, round, so that
 // the corner between them is paved; and which two of them are the main road.
 
@@ -153,17 +153,20 @@ export function kerbs(given) {
   return { u, kerbs: out, throat };
 }
 
-// Which two arms are the main road: of those at least 120° apart, the
+// Which two arms are the main road: the two of a higher class than all
+// others there, also round a bend, but not side by side; else, of those at least 120° apart, the
 // pair of the highest class (rank, the lower of the two first); then one
 // road through (an arm that runs on from another: its `from`), before a
-// pair of a higher class on one side; else the straighter. [i, j], or
-// null where no two run on (a hairpin).
+// pair of a higher class on one side; else the straighter. Where no two are
+// that far apart, as at a hairpin, one road through. [i, j], or null.
 export function mainOf(arms) {
   let best = null, score = -Infinity;
+  const ranks = arms.map(a => a.rank).sort((a, b) => b - a);
   for (let i = 0; i < arms.length; i++) for (let j = i + 1; j < arms.length; j++) {
-    const c = arms[i].u[0] * arms[j].u[0] + arms[i].u[1] * arms[j].u[1], one = arms[i].from === j || arms[j].from === i;
-    if (c > -0.5) continue;
-    const v = Math.min(arms[i].rank, arms[j].rank) * 100 + (one ? 50 : 0) + (arms[i].rank + arms[j].rank) * 10 - c;
+    const [A, B] = [arms[i], arms[j]], c = A.u[0] * B.u[0] + A.u[1] * B.u[1], one = A.from === j || B.from === i;
+    const least = Math.min(A.rank, B.rank), over = least === ranks[1] && least > ranks[2];
+    if (c > (one ? 0.9 : over ? 0.5 : -0.5)) continue;
+    const v = (over ? 1e4 : 0) - (c > -0.5 && !over ? 1e4 : 0) + least * 100 + (one ? 50 : 0) + (A.rank + B.rank) * 10 - c;
     if (v > score) { score = v; best = [i, j]; }
   }
   return best;

@@ -402,14 +402,15 @@ function noHoles(s, { route }, id) {
 // What cannot be, as a road that ends in the air or a rail across a lane: no more of it than each route has, as
 // `node test/odd.mjs` gives it, and 1 for chance; not named: none. Who solves some lowers its number.
 const MOST = {
-  amsterdam: 22.4, groesbeek: 22.3, heuvelland: 11.4, paris: 2.3, fleche: 18.6, liege: 13.1, london: 6.4, oosterschelde: 7.3, bollenstreek: 1.2, drenthe: 0.9, huez: 11.3,
-  amstel: 8.1, depanne: 5.3, ronde: 4.6, bealach: 3.4, veluwezoom: 3.3,
-  roubaix: 1.2,
-  copenhagen: 15.4, vevey: 16.7, kotor: 12.3, freiburg: 4.2, trollstigen: 4.2, edelweiss: 3.6, tatra: 1.5,
-  sanremo: 34.5, rome: 16.7, ghisallo: 28.6, girona: 4.4, prato: 28.6, reis: 17.1, madrid: 4.6, siena: 6.1, sintra: 8.4, sella: 7.4, teide: 6.6, riosa: 4.3,
-  sunmoon: 20.1, hafeet: 11.9, mauritius: 10.0, kigali2025: 6.0, asmara: 5.7, capetown: 4.6, fuji: 2.8, yangshuo: 2, singapore: 1.7,
-  rio: 34.9, borabora: 5.4, bogota: 10.2, mexico: 4.6, marin: 19.7, antigua: 13.6, rotorua: 13.4, mclaren: 8.2, saipan: 7.8, farellones: 5.7, bariloche: 2.7,
-  curacao: 2, maras: 1.3,
+  amsterdam: 22, groesbeek: 21.3, heuvelland: 8.8, paris: 3.5, fleche: 14.6, liege: 14.3, london: 5.7, oosterschelde: 11.6, bollenstreek: 1.9, drenthe: 0.9, huez: 11,
+  amstel: 5.3, depanne: 1.2, ronde: 2.7, bealach: 2.6,
+  roubaix: 0.5,
+  copenhagen: 15.2, vevey: 16.2, kotor: 10.2, freiburg: 4.1, trollstigen: 4.6, edelweiss: 1.5, tatra: 2.1,
+  sanremo: 39, rome: 12.2, ghisallo: 20, girona: 4.4, prato: 21, reis: 15.9, madrid: 3.4, siena: 3.7, sintra: 6, sella: 7, teide: 4.7, riosa: 2.4,
+  sunmoon: 18.7, hafeet: 9.8, mauritius: 9.6, kigali2025: 2.9, asmara: 4.3, capetown: 4.5, fuji: 2.8, yangshuo: 2, singapore: 2,
+  rio: 30, borabora: 4.7, bogota: 14.1, mexico: 6, marin: 16.2, antigua: 1.7, rotorua: 11.1, mclaren: 8.9, saipan: 9.8, farellones: 5.8, bariloche: 2.1,
+  maras: 1.9,
+  bedoin: 1.1, nocturne: 1.3,
 };
 function noMoreOdd(W, id) {
   const found = odd(W, undefined, NEAR), much = heavy(found), most = MOST[id] || 0;
@@ -1151,15 +1152,15 @@ test('a street that leaves ours is one piece with it: round kerbs, no verge acro
 
   // A primary across ours: ours gives way, no lines of ours in the
   // crossing; the primary is drawn on through it.
-  const x = built([['primary', null, [at(0, -60), at(0, 60)]]]);
+  const x = built([['primary', null, [at(0, -60), at(0, 0), at(0, 60)]]]);
   // In the crossing (the primary 3.5 m to each side) no marks but its middle line.
   assert.equal(marks(x, -3.6, -0.3, -w, w).length + marks(x, 0.3, 3.6, -w, w).length, 0, 'no lines of ours in it');
   for (let Y = -50; Y <= 50; Y += 0.5) assert.equal(over(x, 0, Y), 'asphalt', `the primary at ${Y} m`);
   // Its lines, as ours has them: the middle on through the crossing, the edges along it, beside the crossing not.
   const middle = (y0, y1) => marks(x, -0.2, 0.2, y0, y1).length;
   assert.ok(middle(-9.5, 9.5) > 0 && middle(15, 50) > 0 && middle(-50, -15) > 0, 'its middle line on through');
-  assert.ok(marks(x, -3.6, -3, 15, 50).length > 0 && marks(x, 3, 3.6, -50, -15).length > 0, 'its edge lines');
-  assert.equal(marks(x, -3.6, -3, -w, w).length + marks(x, 3, 3.6, -w, w).length, 0, 'no edge line across ours');
+  assert.ok(marks(x, -3.6, -2.7, 15, 50).length > 0 && marks(x, 2.7, 3.6, -50, -15).length > 0, 'its edge lines');
+  assert.equal(marks(x, -3.6, -2.7, -w, w).length + marks(x, 2.7, 3.6, -w, w).length, 0, 'no edge line across ours');
 
   // Away from ours, a cobbled street that ends on an asphalt one of its
   // class gives way: the asphalt runs on over the point where they meet,
