@@ -39,7 +39,7 @@ export function sampleRoad(W) {
   const kinds = steady(world.own || []), surface = surfaces(world, route), kindAt = d => surface.find(([a, b]) => d >= a && d < b)?.[2];
   for (const d of ds) {
     const i = Math.min(kinds.length - 1, Math.round(d / route.step)), [k, src] = kinds[i] || ['', i];
-    road.push({ d, ...place(Math.min(d, route.total - 1e-6)), k, q: roadOf([k], S, kindAt(d + (src - i) * route.step)) });
+    road.push({ d, ...place(Math.min(d, route.total - 1e-6)), k, q: roadOf([k, world.own?.[src]?.[1]], S, kindAt(d + (src - i) * route.step)) });
   }
   // The road's samples in buckets of 25 m, to find the nearest quickly.
   const BUCKET = 25;

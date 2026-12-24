@@ -19,7 +19,7 @@ export function classOf([k, surf], S) {
   }
   const A = 'asphalt';
   if (k === 'cycleway' || k === 'footway' || k === 'path' || k === 'bridleway') return { w: 3.2, colour: hill ? S.road : S.path, mat: A, mid: 'path', edge: false };
-  if (k === 'pedestrian') return { w: 4, colour: S.road, mat: 'slabs', mid: false, edge: false };
+  if (k === 'pedestrian') return { w: 4, colour: S.road, mat: surf === 'paved' ? A : 'slabs', mid: false, edge: false }; // a park's road, or a shopping street
   if (k === 'track') {
     const of = surf === 'paving_stones' ? paved(S, S.cobble) : loose ? { colour: S.gravel, mat: 'gravel' } : { colour: '#8b8e93', mat: A };
     return { w: 3, ...of, mid: false, edge: false };
@@ -41,8 +41,8 @@ const TRAIL = 1.4;
 // rides: setts and clinkers in the place's colour (red-brown in the Low
 // Countries, grey stone in the mountains), red ones on a cycle path; gravel
 // and dirt (LOOSE), a path of which is a TRAIL wide. Without lines.
-export function roadOf([k], S, kind) {
-  const q = classOf([k, null], S);
+export function roadOf([k, surf], S, kind) {
+  const q = classOf([k, surf === 'paved' ? surf : null], S);
   if (kind === 'paving_stones') return { ...q, ...paved(S, q.colour === S.path && !S.hill ? S.path : S.cobble), mid: false, edge: false };
   if (kind === 'gravel') return { ...q, colour: S.gravel, mat: 'gravel', mid: false, edge: false };
   return LOOSE[kind] ? { ...q, ...(isTrail(k) && { w: TRAIL }), colour: LOOSE[kind], mat: 'dirt', mid: false, edge: false } : q;

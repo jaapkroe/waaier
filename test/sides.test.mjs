@@ -946,6 +946,11 @@ test('a cycle path of ours is of the asphalt a stretch gives the paths there, wi
   } finally { delete STRETCHES.t; }
 });
 
+test("a park's road the map calls paved is of asphalt, a shopping street of slabs: Amsterdam's Vondelpark", () => {
+  const [park, shops] = ['paved', null].map(surf => world({ z: () => 100, style: 'nl', country: 'NL', own: Array(61).fill(['pedestrian', surf]) }).W.road.find(p => p.d >= 400).q.mat);
+  assert.deepEqual([park, shops], ['asphalt', 'slabs']);
+});
+
 test("a railway's bank that comes to its bridge over ours is closed there by a wall", () => {
   const { s } = world({ z: () => 100, land: 4, style: 'nl', country: 'NL', rails: [['standard_gauge', [[-150, 300], [-20, 300]]], ['standard_gauge', [[-20, 300], [20, 300]], 1], ['standard_gauge', [[20, 300], [150, 300]]]] });
   for (const e of [-1, 1]) {
