@@ -14,7 +14,7 @@ import { WORKOUTS, length, load, remaining, watts } from '../engine/workout.js';
 import * as icu from '../intervals.js';
 import { leaveRoom } from '../main.js';
 import { net } from '../net.js';
-import { fetchRoad, roadOf } from '../roads.js';
+import { FIRST, WENT, fetchRoad, nowOf, roadOf } from '../roads.js';
 import { myFtp, profile } from '../session.js';
 import { me, store } from '../store.js';
 import { dial } from '../dial.js';
@@ -35,7 +35,10 @@ import { keyNow, make, stateNow } from '../worlds.js';
 const inLang = x => (Array.isArray(x) ? x[lang() === 'nl' ? 0 : 1] : x);
 const nameOf = w => inLang(w.name);
 const aboutOf = w => inLang(w.about) || '';
-const DEFAULT = { mode: 'ride', route: 'zevenheuvelen', even: true, together: false };
+const DEFAULT = { mode: 'ride', route: FIRST, even: true, together: false };
+// Of a route that went: that a plan of before now has another.
+const sayWent = id => note(T(`De route ${WENT[id].name} is er niet meer. Een andere staat nu voor je klaar.`,
+  `The route ${WENT[id].name} is no longer there. Another is now ready for you.`), { ms: 6000 });
 
 // The plan of a ride, as three questions. ctx: {plan, road, wait, set(plan), setRoad(packed), can, solo, redraw};
 // wait: one of ours as the light list has it, while its road comes.
@@ -272,11 +275,13 @@ export function soloSheet(app, workout) {
   const x = next(store.get('schedule'));
   if (workout) plan = { ...plan, mode: 'workout', workout };
   else if (plan.mode === 'workout' && x && !x.done && plan.workout?.id !== x.id) plan = { ...plan, workout: plain(ours(x.id)) };
+  const was = plan.route;
+  plan = { ...plan, route: nowOf(was) };
   let redraw;
+  const save = () => { store.set('solo', { plan, road: plan.route === 'gpx' ? road : null, v: 2 }); redraw(); };
   const ourRoad = roadWait(app, () => redraw());
   const d = sheet(T('Alleen rijden', 'Ride alone'), (draw, close) => {
     redraw = draw;
-    const save = () => { store.set('solo', { plan, road: plan.route === 'gpx' ? road : null, v: 2 }); draw(); };
     // road: an own GPX route, kept with the plan; one of ours comes from roads/.
     const w = plan.route === 'gpx' || plan.route === 'open' ? {} : ourRoad(plan.route);
     const route = unpack(plan.route === 'gpx' ? road : w.road);
@@ -290,6 +295,8 @@ export function soloSheet(app, workout) {
           'No bike at hand? Switch on the demo trainer there.'))],
     ];
   });
+  // Kept so, it is said once.
+  if (plan.route !== was) { save(); sayWent(was); }
   // A trainer connected (or the demo one switched on) from here: Start
   // shows at once, not only after closing and opening this again.
   let ready = sensors.ready;
@@ -569,7 +576,8 @@ export function lobby(app) {
   let pending = null;
   // The host's plan as kept on the device, until the group has one: shown,
   // changed and sent from there, read anew each time.
-  const kept = () => { const p = store.get('plan') || DEFAULT; return withWay(p, wayOf(p)); };
+  const kept = () => { const p = store.get('plan') || DEFAULT; return withWay({ ...p, route: nowOf(p.route) }, wayOf(p)); };
+  let old = ''; // the route that went the group's plan was rid of
   const choose = (id, then) => {
     pending = id;
     fetchRoad(id, true).then(p => {
@@ -579,6 +587,13 @@ export function lobby(app) {
       refresh();
     });
   };
+  // One of ours for the group: its plan and its road together.
+  const take = id => choose(id, road => {
+    if (!road) { note(T('Deze route laadt nu niet. Probeer het zo nog eens.', 'This route does not load now. Try again in a moment.'), { kind: 'bad' }); return; }
+    set({ ...(net.room.plan.mode ? net.room.plan : kept()), route: id });
+    net.give(road);
+  });
+  const set = p => { store.set('plan', { ...p, route: p.route === 'gpx' ? 'open' : p.route }); net.send({ t: 'plan', plan: p }); };
   const refresh = () => {
     const r = net.room;
     if (!r) return;
@@ -588,16 +603,23 @@ export function lobby(app) {
     if (boss && !r.plan.mode && !asked) {
       asked = true;
       const start = p => { const now = anew(kept()); net.send({ t: 'plan', plan: { ...now, route: p ? now.route : 'open' } }); if (p) net.give(p); };
-      const was = kept().route;
-      if (was === 'open' || was === 'gpx') start(null);
-      else choose(was, start);
+      const { route } = kept(), was = store.get('plan')?.route || route;
+      if (was !== route) { store.set('plan', kept()); sayWent(was); }
+      if (route === 'open' || route === 'gpx') start(null);
+      else choose(route, start);
+    }
+    // A club's plan, as the server kept it, may name a route that went: once
+    // the one in its place, for all; until that loads they have the old road.
+    if (boss && r.phase !== 'ride' && !r.follows && nowOf(r.plan.route) !== r.plan.route && old !== r.plan.route) {
+      old = r.plan.route;
+      sayWent(old);
+      take(nowOf(old));
     }
     const plan = r.plan.mode ? r.plan : boss ? kept() : DEFAULT;
     const road = net.road(plan);
     const coach = r.riders.find(x => x.id === r.coach);
     const mine = r.riders.find(x => x.id === net.you);
     const riding = r.phase === 'ride';
-    const set = p => { store.set('plan', { ...p, route: p.route === 'gpx' ? 'open' : p.route }); net.send({ t: 'plan', plan: p }); };
     fill(el,
       h('header', { class: 'bar' }, btn(T('Verlaten', 'Leave'), leaveRoom,
         { ic: 'back', cls: 'quiet tool', 'aria-label': T('Groep verlaten', 'Leave the group') }), h('h1', {}, T('Jullie groep', 'Your group')),
@@ -653,12 +675,7 @@ export function lobby(app) {
             wait: pending && { ...app.roads.find(x => x.id === pending), failed: false },
             setRoad: (id, p) => {
               if (!p || p.lat) { pending = null; set({ ...plan, route: id }); if (p) net.give(p); return; }
-              choose(id, road => {
-                if (!road) { note(T('Deze route laadt nu niet. Probeer het zo nog eens.', 'This route does not load now. Try again in a moment.'), { kind: 'bad' }); return; }
-                const now = net.room.plan.mode ? net.room.plan : kept();
-                set({ ...now, route: id });
-                net.give(road);
-              });
+              take(id);
               refresh();
             } })),
           // Who leads, by name; for the others, a tap says what the coach can do.

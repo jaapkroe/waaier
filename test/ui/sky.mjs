@@ -10,7 +10,7 @@ import { KIT } from '../../web/js/view/rider3d.js';
 import { SURFACES } from '../../web/js/view/signs3d.js';
 import { FRONTS } from '../../web/js/engine/things.js';
 import { layersOf, model } from '../../web/js/view/trees3d.js';
-import { demo, launch, peek, rider, serve, settings, skip, sleep, world } from './lib.mjs';
+import { demo, launch, pastRides, peek, rider, serve, settings, skip, sleep, world } from './lib.mjs';
 
 const stop = await serve();
 const b = await launch();
@@ -317,6 +317,44 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
   assert.deepEqual(await k.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.plan'))), { ...sent, route: 'alpe' });
   await k.ctx.close();
   console.log('ok  a host’s kept plan while its road comes: shown, changed, and sent with the road');
+
+  // A route that went (roads.js's WENT): a ride alone, a plan for a group and a
+  // club's plan that still name it get the one in its place, and say so once;
+  // its times stay in the record book, under the name it had.
+  const old = { mode: 'ride', route: 'oud', even: false, together: false };
+  const f = await rider(b, 'Trouw', { ftp: 250 }, { set: { view: '2d', plan: old, solo: { plan: { ...old, bots: 0 }, road: null, v: 2 } } });
+  all.push(f);
+  await pastRides(f.page);
+  await f.page.evaluate(() => localStorage.setItem('waaier.records', JSON.stringify({ oud: { secs: 1500, at: Date.now() } })));
+  await f.page.evaluate(async () => { (await import('/js/roads.js')).WENT.oud = { name: 'Oude berg', now: 'posbank' }; });
+  const said = f.page.locator('#note.show', { hasText: 'De route Oude berg is er niet meer. Een andere staat nu voor je klaar.' });
+  const keeps = name => f.page.evaluate(k => JSON.parse(localStorage.getItem('waaier.' + k)), name);
+  const hush = () => f.page.evaluate(() => document.getElementById('note').classList.remove('show'));
+  await f.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await f.page.getByRole('dialog', { name: 'Alleen rijden' }).getByRole('button', { name: /^Posbank.*km/ }).waitFor();
+  await said.waitFor();
+  assert.deepEqual((await keeps('solo')).plan, { ...old, route: 'posbank', bots: 0 }, 'kept with the new one');
+  await hush();
+  await f.page.keyboard.press('Escape');
+  await f.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await f.page.getByRole('dialog', { name: 'Alleen rijden' }).getByRole('button', { name: /^Posbank.*km/ }).waitFor();
+  assert.equal(await said.count(), 0, 'said once');
+  await f.page.keyboard.press('Escape');
+  await f.page.getByRole('button', { name: /Mijn ritten/ }).click();
+  await f.page.getByRole('radio', { name: 'Records' }).click();
+  assert.match(await f.page.locator('.stretch').innerText(), /^Oude berg\s+De route\s+25:00/, 'its times under the name it had');
+  await f.page.getByRole('button', { name: 'Terug' }).click();
+  const there = () => until('the new one, with its road', () => peek(f.page, '(app, net) => net.room.plan.route === "posbank" && net.route?.name === "Posbank"'));
+  await f.page.getByRole('button', { name: /^Samen rijden/ }).first().click();
+  await there();
+  await said.waitFor();
+  assert.equal((await keeps('plan')).route, 'posbank');
+  await hush();
+  await peek(f.page, '(app, net) => net.send({ t: "plan", plan: { ...net.room.plan, route: "oud" } })');
+  await said.waitFor();
+  await there();
+  await f.ctx.close();
+  console.log('ok  a route that went: the one in its place in a ride alone, a group and a club, said once; its times under its old name');
 
   // In a group the host's sky, for everyone; each one's own picture.
   const h = await rider(b, 'Host', { ftp: 250 }, { set: { view: '2d' } });

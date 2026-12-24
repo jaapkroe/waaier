@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { entry, faults, ids } from '../routes/entry.mjs';
 import { grouped, landOf, partOf } from '../web/js/engine/lands.js';
 import { unpack } from '../web/js/engine/route.js';
+import { FIRST, WENT, nowOf } from '../web/js/roads.js';
 
 test('the routes by part of the world and country: the most routes first; without a land the Netherlands', () => {
   const routes = [{ id: 'a' }, { id: 'alpe', land: 'FR', total: 13794 }, { id: 'x', land: 'JP' }, { id: 'ballon', land: 'FR', total: 8765 }, { id: 'b' }, { id: 'y', land: 'US' },
@@ -30,6 +31,19 @@ test('each route has its entry in routes/, and routes.json says the same', () =>
     assert.deepEqual([p.name, p.land, p.kind, p.hint, p.src, p.world], [name, land, kind, hint, src, !!world], `${p.id}: node routes/routes.mjs ${p.id}`);
     assert.ok(files.includes(`${p.id}.gpx`) || legs.includes(`\nleg ${p.id} `), `${p.id}: no road`);
   }
+});
+
+// Who takes a route out is told here what still names it: the plan of who never
+// chose one, and a plan or a time of before (roads.js's WENT).
+test('a route that went keeps its name, and one there is now takes its place', () => {
+  assert.ok(ids.includes(FIRST), `${FIRST} (roads.js's FIRST) is no route: whoever has not chosen one rides it`);
+  for (const [id, { name, now }] of Object.entries(WENT)) {
+    assert.ok(!ids.includes(id), `${id} is still a route`);
+    assert.ok(typeof name === 'string' && name, `${id}: the name it had`);
+    assert.ok(ids.includes(now), `${id}: ${now}, in its place, is no route`);
+    assert.equal(nowOf(id), now);
+  }
+  assert.deepEqual([FIRST, 'open', 'gpx', undefined].map(nowOf), [FIRST, 'open', 'gpx', undefined], 'any other as it is');
 });
 
 // Who makes a route hears at the first step which field is forgotten or

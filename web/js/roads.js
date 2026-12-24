@@ -5,6 +5,17 @@
 // without a network.
 import { unpack } from './engine/route.js';
 
+// The route of who has not chosen one yet.
+export const FIRST = 'zevenheuvelen';
+
+// Our routes that went, by id: the name they had, for the times in the
+// record book, and the route that took their place (one there is now), for
+// who still has the old one in a plan. No id comes back for another road.
+export const WENT = {
+};
+// The id of the route to ride for one named before.
+export const nowOf = id => WENT[id]?.now || id;
+
 const asked = new Map(); // id → the promise of its road, packed, or of null
 const got = new Map();
 

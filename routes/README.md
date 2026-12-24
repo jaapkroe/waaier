@@ -78,6 +78,15 @@ A new route needs:
 - a look at what cannot be in its world, `node test/odd.mjs --routes ballon`, and in
   `MOST` in `test/scenery.test.mjs` how much of that is left.
 
+A route that goes, or whose road becomes another (its old times then no
+longer compare): its entry, its GPX or legs, `web/roads/<id>.json` and its line
+in `web/routes.json` go, the new road gets an id of its own, and `WENT` in
+`web/js/roads.js` gets the old id, with the name it had and the route in its
+place (the one most like it, when none follows it). A ride alone, a group's
+plan or a club that still names the old one then gets that, and the record
+book keeps its times under the old name. `FIRST` there is the route of who
+never chose one.
+
 A world is made for the route as `roads/<id>.json` has it, point by point: when a
 route changes, bake its world again.
 

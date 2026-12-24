@@ -13,6 +13,7 @@ import { sensors } from '../ble/sensors.js';
 import * as endurain from '../endurain.js';
 import * as icu from '../intervals.js';
 import * as strava from '../strava.js';
+import { WENT } from '../roads.js';
 import { auto, endurainSheet, intervalsSheet, linkSheet, stravaSheet } from './links.js';
 import { T, ZONES, btn, choice, fill, fmt, h, lang, note, saveFile, sheet, toggle } from '../ui.js';
 import { ftpSteps, heights, loadLines, rideGraphs, zoneBars } from './graphs.js';
@@ -544,8 +545,9 @@ function trendBoard(all) {
 function recordBoards(app, all) {
   const best = powerRecords(all);
   const ours = id => app.roads.find(r => r.id === id);
-  const roadName = x => x.gpx ?? (x.road === 'open' ? T('Open weg', 'Open road') : ours(x.road)?.name || x.road);
-  const lap = x => (x.gpx != null ? T('De route', 'The route') : ours(x.road)?.loop === false ? T('Hele route', 'Whole route') : T('Ronde', 'Lap'));
+  const roadName = x => x.gpx ?? (x.road === 'open' ? T('Open weg', 'Open road') : ours(x.road)?.name || WENT[x.road]?.name || x.road);
+  // Of one's own route or one that went it is not known here whether it was a lap.
+  const lap = x => (x.gpx != null || WENT[x.road] ? T('De route', 'The route') : ours(x.road)?.loop === false ? T('Hele route', 'Whole route') : T('Ronde', 'Lap'));
   const roads = roadRecords(store.get('records'));
   return [h('div', { class: 'board' }, h('h2', {}, T('Vermogen', 'Power')),
     EFFORTS.some(d => best[d]) ? EFFORTS.filter(d => best[d]).map(d => {
