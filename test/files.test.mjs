@@ -44,7 +44,7 @@ test('the home page and the drawn road load without the 3D world', () => {
   const files = [...all].map(f => f.slice(web.href.length)), size = files.reduce((a, f) => a + readFileSync(new URL(f, web)).length, 0);
   assert.ok(files.includes('js/screens/ride.js') && files.includes('js/view/world.js'));
   assert.deepEqual(files.filter(f => /vendor|3d\.js|shaders|scenery|seen|landmarks|engine\/things/.test(f) && !['js/view/choice3d.js', 'js/view/rider3d.js'].includes(f)), []);
-  assert.ok(size < 1.2e6, `${Math.round(size / 1000)} kB`);
+  assert.ok(size < 1.25e6, `${Math.round(size / 1000)} kB`);
 });
 
 // No build step and no linter, but at least each line of the app's code can

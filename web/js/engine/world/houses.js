@@ -311,11 +311,12 @@ export function drawHouses(W) {
     const mark = dressAt(mx, my), { len: long = its[2], wid: across = its[3], ht = its[5], roof = its[6], kind = its[7] } = mark?.dress || {}, ang = its[4],
       more = { ...its[8], ...mark?.dress.more };
     if (more.use === 'church' && !CHURCHES.has(kind) && office(mx, my)) more.use = '';
-    const ca = Math.cos(ang), sa = Math.sin(ang);
+    // As its region builds, in the heart of a town as that does.
+    const ca = Math.cos(ang), sa = Math.sin(ang), R = mark?.R || (S.inner && inner(mx, my) ? S.inner : S);
     // One drawn by its own outline, as house.js does it where it is no church, no row of homes and has no pitched roof, is set back only
     // where that stands in a road, and is then cut off there with it.
     const outlined = (roof ? !PITCHED.has(roof) : long * across >= 300) && !isChurch(kind, more, long * across)
-      && homes(mark?.R || S, { len: long, wid: across, kind, more }) < 2, ring = outlined && more.poly || null;
+      && homes(R, { len: long, wid: across, kind, more }) < 2, ring = outlined && more.poly || null;
     const gives = (far2(mx, my) < 80 || drivenThrough(mx, my, long, across, ca, sa, ring)) && !(ring && offStreets(ring));
     const [hx0, hy0, len, wid] = gives ? setBack(mx, my, long, across, ca, sa) : [mx, my, long, across];
     if (more.poly && (len < long || wid < across)) {
@@ -336,7 +337,7 @@ export function drawHouses(W) {
     const x = hx0 + to[0], y = hy0 + to[1], key = cellKey(Math.floor(x / BUCKET), Math.floor(y / BUCKET)), is = [x, y, ca, sa, len / 2, wid / 2];
     (built.get(key) || built.set(key, []).get(key)).push(is);
     is.of = { x, y, len, wid, ang, ht, roof: own ? roof || 'flat' : roof, outlined: !!own, kind, more, dx: to[0], dy: to[1], seed: x * 0.37 + y * 1.3,
-      near: far2(x, y), kin: null, R: mark?.R || (S.inner && inner(x, y) ? S.inner : S) };
+      near: far2(x, y), kin: null, R };
     is.home = !BLIND.has(kind) && !FARM.has(kind) && !churchy && len * wid < 600;
     stand.push(is);
   }
