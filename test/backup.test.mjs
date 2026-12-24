@@ -78,7 +78,7 @@ test('a setting or a ride of another kind than the app makes stays out: nothing 
     "woman": true, "skin": 9, "hair": 8},
     "workouts": [null, 42, {"name": "Goed", "steps": [{"s": 60, "p": 0.5}]}], "solo": "x", "zoom": {"a": 1}, "lang": "fr", "sound": false, "volume": 140, "ambience": 20, "voice": "yes",
     "auto": {"strava": true}, "records": {"posbank": {"secs": 1500, "at": 1}}, "routes": [{"name": "kapot"}], "plan": {"mode": "ride", "route": "alpe"}}`);
-  const r = { ...ride(5), meta: { ...ride(5).meta, records: {}, race: { place: 'x' }, reps: [[1, 2]], kg: 'zwaar', rpe: 7 } };
+  const r = { ...ride(5), meta: { ...ride(5).meta, records: {}, race: { place: 'x' }, reps: [[1, 2]], kg: 'zwaar', wind: { bft: 'x', from: 0 }, rpe: 7 } };
   const back = B.read({ waaier: 'backup', v: 1, settings, rides: [r] });
   assert.deepEqual(back.settings, { me: { ftp: 210, woman: true, hair: 8 }, sound: false, ambience: 20, records: { posbank: { secs: 1500, at: 1 } }, plan: { mode: 'ride', route: 'alpe' },
     workouts: [{ name: 'Goed', steps: [{ s: 60, p: 0.5 }] }] }, 'of me only its own keys, each of its kind; of a list what is of its kind; the rest left out');

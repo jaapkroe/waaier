@@ -100,8 +100,10 @@ function timesBoard(m) {
       h('span', { class: 'grow' }, p.id === 'lap' ? (p.end ? T('De hele route', 'The whole route') : next())
         : p.id === 'fin' && m.race?.line ? T(`Finish · ${fmt.km(m.race.line)} km`, `Finish · ${fmt.km(m.race.line)} km`) : stretchName(p.id, m.race?.segs)),
       h('span', { class: 'nums' }, fmt.time(p.secs)),
-      m.demo ? null : p.pr ? h('em', {}, T('PR!', 'PR!')) : h('small', {}, p.was ? T(`record ${fmt.time(p.was)}`, `record ${fmt.time(p.was)}`) : T('eerste keer', 'first time'))))),
+      m.demo || m.wind ? null : p.pr ? h('em', {}, T('PR!', 'PR!'))
+        : h('small', {}, p.was ? T(`record ${fmt.time(p.was)}`, `record ${fmt.time(p.was)}`) : T('eerste keer', 'first time'))))),
     h('p', { class: 'hint' }, m.demo ? T('Van de proeftrainer: geen records van jou.', 'Ridden by the demo trainer: no records of yours.')
+      : m.wind ? T('Met wind gereden: zo’n rit geeft geen records.', 'Ridden in a wind: such a ride sets no records.')
       : T('Je records staan op dit apparaat. PR: sneller dan ooit hier.', 'Your records stay on this device. PR: faster than ever here.')));
 }
 

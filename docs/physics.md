@@ -110,10 +110,10 @@ TU Delft, found some shelter still beyond 3 m, outdoors. Zdravkovich et al.
 
 ## Wind
 
-A ride may have a wind: a force in Beaufort and where it blows from, chosen
-before the start (`wind` in the plan), the same everywhere and for everyone, all
-ride long. Without one everything is as above, to the digit. The code is
-`wind.js`; the forces are in `physics.js`.
+A ride may have a wind, `wind` in its plan: a force in Beaufort and where it
+blows from, the same everywhere and for everyone, all ride long. Without one
+everything is as above, to the digit. The code is `wind.js`; the forces are in
+`physics.js`.
 
 **Its force.** The air drags by its own speed past you, h m/s against you and s
 from the side:

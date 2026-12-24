@@ -110,6 +110,10 @@ summer, day or clear. When the weather changes on the way, `changing` is a
 number from which every phone works out the same showers (`skyNow` in
 `web/js/engine/sky.js`).
 
+**The wind**, `{bft, from}`: its force in Beaufort and the degrees it blows from,
+0 the north and 90 the east (`windOf` in `web/js/engine/wind.js`); left out
+without one.
+
 **Times.** Each phone times its own rider at the line and over the climbs, and
 says so with `time`. The server keeps them until the next start, so everyone
 sees one result, also after someone left.

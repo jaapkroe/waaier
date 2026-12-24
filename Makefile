@@ -26,6 +26,7 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/results.mjs
 	node test/ui/wide.mjs
 	node test/ui/sky.mjs
+	node test/ui/wind.mjs
 	node test/ui/app.mjs
 	node test/ui/pictures.mjs
 	node test/ui/life.mjs

@@ -6,10 +6,11 @@ import { Company, MOST, RIDERS, companyEffort, likeYou, pickRiders } from './eng
 import { OnTarget, sumOf } from './engine/group.js';
 import { COLOURS, hues, looksOf, outfit, seeded } from './engine/kit.js';
 import { Recorder, stats } from './engine/recorder.js';
-import { DRIVE, crrOf } from './engine/physics.js';
+import { DRIVE, blown, crrOf } from './engine/physics.js';
 import { Splits, Trail, field, finishLine, record, result, roadKey, segments } from './engine/race.js';
 import { Ride } from './engine/ride.js';
-import { place, spot, surfaceAt } from './engine/route.js';
+import { heading, place, spot, surfaceAt, widthAt } from './engine/route.js';
+import { Lee, airAt, windOf } from './engine/wind.js';
 import { next, ridden } from './engine/schedule.js';
 import { Countdown, coming, crossed, stepCue } from './engine/sounds.js';
 import * as W from './engine/workout.js';
@@ -88,6 +89,8 @@ export class Session {
     this.idle = 0;
     this.leadSecs = 0;
     this.others = [];
+    this.wind = windOf(plan.wind);
+    this.lee = this.wind && new Lee(); // who rides in whose lee in it
     this.bunch = new Bunch(); // where each of us rides across the road
     this.across = undefined;  // ... in what room: the picture's (ride.js)
     this.company = null;
@@ -116,7 +119,7 @@ export class Session {
     // intervals as counted on the bike.
     this.rec = again ? Recorder.from(live.rec) : new Recorder({ ftp: myFtp(), est: !me.ftp, kg: me.kg, name: this.title(), road: (!this.foreign && route?.name) || '',
       code: solo ? '' : net.code, maxhr: myMaxHr(), lthr: me.lthr || 0, ...(me.maxhr || me.lthr ? {} : { hrEst: true }), ...(this.map ? { map: this.map } : {}),
-      ...(this.reps.length ? { reps: this.reps } : {}) });
+      ...(this.reps.length ? { reps: this.reps } : {}), ...(this.wind ? { wind: this.wind } : {}) });
     this.ride = new Ride({ ftp: myFtp(), kg: me.kg, even: !!plan.even, together: !!plan.together, d: null });
     this.from = again ? live.d : solo ? 0 : net.from; // where the app was before it was reloaded, or the place taken over
     this.fromV = again ? live.v || 0 : 0; // ... and how fast it went there
@@ -274,8 +277,8 @@ export class Session {
   }
 
   // A time of mine: to the room, as the best of this ride; and to the record
-  // book, the screen told what it was before. What the demo trainer pedalled
-  // is no record of mine, nor held against one.
+  // book, the screen told what it was before. What the demo trainer pedalled,
+  // or was ridden in a wind, is no record of mine, nor held against one.
   #timed({ id, secs }) {
     secs = round(secs, 1);
     if (id !== 'lap' && !(this.times[id] <= secs)) {
@@ -284,7 +287,7 @@ export class Session {
       else net.send({ t: 'time', id, x: secs });
     }
     const end = id === 'lap' && !this.route.loop ? { end: true } : {};
-    if (this.rec.meta.demo) {
+    if (this.rec.meta.demo || this.wind) {
       this.records.push({ id, secs, was: 0, pr: false, ...end });
       this.news.push({ id, secs, was: 0, pr: false });
       return;
@@ -373,10 +376,11 @@ export class Session {
       const r = this.ride;
       // The others where they were when I was here, dt s ago.
       const others = this.company?.seen() || this.others.map(o => ({ ...o, d: o.d - (o.speed || 0) * dt }));
+      this.lee?.step(step, [{ id: this.you, d: r.d, v: r.v }, ...others], d => this.roadAt(d));
       // The company sees my watts as a group hears them: 0 once I stop.
-      this.company?.step(step, { effort, road: d => this.roadAt(d), together: r.together,
+      this.company?.step(step, { effort, road: d => this.roadAt(d), together: r.together, lee: this.lee,
         me: { id: 'me', d: r.d, v: r.v, power: s.power || 0, wind: r.wind, ftp: r.ftp } });
-      this.ride.step(step, { power: s.power || 0, ...this.roadAt(r.d), others });
+      this.ride.step(step, { power: s.power || 0, ...this.roadAt(r.d), others, lee: this.lee?.of(this.you) });
       dt -= step;
       // Each second as it was ridden: also those the page was held up.
       this.secs += step;
@@ -407,7 +411,10 @@ export class Session {
   // hidden, a second or two brings everyone to their place.
   #beside(dt) {
     const all = [...(this.watching ? [] : [{ id: this.you, d: this.ride.d, v: this.ride.v, me: true }]), ...this.others];
-    for (let left = Math.min(2, dt); left > 1e-6; left -= 0.1) this.bunch.step(Math.min(0.1, left), all, this.across);
+    for (let left = Math.min(2, dt); left > 1e-6; left -= 0.1) {
+      if (this.watching) this.lee?.step(Math.min(0.1, left), all, d => this.roadAt(d));
+      this.bunch.step(Math.min(0.1, left), all, this.across, this.lee);
+    }
   }
 
   // Where each was when, for the gaps.
@@ -425,8 +432,12 @@ export class Session {
   get grade() { return spot(this.route, this.ride.d || 0).grade; }
   // The road's surface where I am: '' for asphalt (route.js).
   get surface() { return surfaceAt(this.route, this.ride.d || 0); }
-  // The slope and the rolling resistance at d: mine, and each bot's own.
-  roadAt(d) { return { grade: spot(this.route, d).grade, crr: crrOf(surfaceAt(this.route, d)) }; }
+  // The slope and the rolling resistance at d: mine, and each bot's own; with a
+  // wind the air there too, and how wide the road is.
+  roadAt(d) {
+    return { grade: spot(this.route, d).grade, crr: crrOf(surfaceAt(this.route, d)),
+      ...(this.wind ? { air: airAt(this.wind, heading(this.route, d)), width: widthAt(this.route, d) } : {}) };
+  }
 
   // A second ridden, that ended `ago` s back.
   #second(s, ago) {
@@ -459,8 +470,8 @@ export class Session {
     if (!gearsOn()) this.gear = 0;
     if (this.erg) sensors.drive({ watts: meter === false ? aim : this.match.target(aim), kg: me.kg });
     else {
-      const surface = this.surface;
-      sensors.drive({ grade: clamp(this.grade * me.steep, -0.1, 0.2), crr: crrOf(surface), surface, kg: me.kg, cf: r.cf, gear: gearOf(this.gear) });
+      const surface = this.surface, cf = r.cf * (this.wind ? blown(r.v, r.air) : 1);
+      sensors.drive({ grade: clamp(this.grade * me.steep, -0.1, 0.2), crr: crrOf(surface), surface, kg: me.kg, cf, gear: gearOf(this.gear) });
     }
     if (this.others.length && this.others.every(o => o.d < r.d)) this.leadSecs++;
 

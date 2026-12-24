@@ -99,6 +99,7 @@ const META = {
     && list(x.riders, 200, r => obj(r) && typeof r.name === 'string' && (r.times === undefined || times(r.times)) && (r.d === undefined || num(r.d))),
   reps: x => list(x, 300, r => Array.isArray(r) && r.length === 2 && r.every(Number.isInteger)),
   records: x => list(x, 200, r => obj(r) && typeof r.id === 'string' && num(r.secs)),
+  wind: x => obj(x) && num(x.bft) && num(x.from),
   kg: num, maxhr: num, lthr: num, rpe: x => Number.isInteger(x) && x >= 1 && x <= 10,
 };
 

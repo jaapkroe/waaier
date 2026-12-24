@@ -722,7 +722,7 @@ export function rideScreen(app) {
     // A note lies under the race: again when it changes (ui.js, placeNote).
     if (key !== raceKey) { raceKey = key; standing.textContent = head; fill(raceList, lines.map(x => h('span', {}, x))); placeNote(); }
     if (!from?.me || from.fin) return '';
-    return s.ride.passing ? 'pass' : leads(from.id, wheels([...by.values()].filter(o => !o.fin).map(o => ({ id: o.id, d: o.d, v: o.speed })))) ? 'lead' : '';
+    return s.ride.passing ? 'pass' : leads(from.id, wheels([...by.values()].filter(o => !o.fin).map(o => ({ id: o.id, d: o.d, v: o.speed })), s.lee)) ? 'lead' : '';
   }
 
   // Watts as the screen writes them: in W/kg where the cycle computer shows
