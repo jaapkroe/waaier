@@ -25,19 +25,28 @@ export function runOf(pts, heightAt) {
   return run;
 }
 
-// Where one of the map's bridges goes over ours, which is no bridge there itself: our sample there, or -1. Not where ours rides it, or
-// one beside it on the same, nor where it ends beside ours.
-export function crossingOf({ road, around, nearRoad, deck }, pts) {
-  let at = -1, ours = false;
+// Where a line of the map's goes over the middle of ours, which is no bridge there itself, and not along it: our sample there, or -1.
+export function overAt({ road, nearRoad, deck }, pts) {
   for (let i = 0; i + 1 < pts.length; i++) {
-    const [[x0, y0], [x1, y1]] = [pts[i], pts[i + 1]], dir = Math.atan2(x1 - x0, y1 - y0), n = Math.ceil(Math.hypot(x1 - x0, y1 - y0)), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
-    around(mx, my, 8, p => { ours ||= Math.abs(Math.cos(dir - p.dir)) > 0.9 && Math.hypot(mx - p.x, my - p.y) < 8; });
-    for (let t = 0; t < n && at < 0; t++) {
+    const [[x0, y0], [x1, y1]] = [pts[i], pts[i + 1]], dir = Math.atan2(x1 - x0, y1 - y0), n = Math.ceil(Math.hypot(x1 - x0, y1 - y0));
+    for (let t = 0; t < n; t++) {
       const hit = nearRoad(x0 + ((x1 - x0) * t) / n, y0 + ((y1 - y0) * t) / n, 5);
-      if (hit.n >= 0 && hit.d < 1.3 && Math.abs(Math.sin(dir - road[hit.n].dir)) > 0.5 && !deck[hit.n]) at = hit.n;
+      if (hit.n >= 0 && hit.d < 1.3 && Math.abs(Math.sin(dir - road[hit.n].dir)) > 0.5 && !deck[hit.n]) return hit.n;
     }
   }
-  return at < 0 || ours || [pts[0], pts.at(-1)].some(([x, y]) => nearRoad(x, y, 60).d < road[at].q.w / 2 + 1) ? -1 : at;
+  return -1;
+}
+
+// Where one of the map's bridges goes over ours: our sample there, or -1. Not where ours rides it, or one beside it on the same, nor
+// where it ends beside ours.
+export function crossingOf(W, pts) {
+  const { road, around, nearRoad } = W, at = overAt(W, pts), ours = () => pts.some(([x1, y1], i) => {
+    const [x0, y0] = pts[Math.max(0, i - 1)], dir = Math.atan2(x1 - x0, y1 - y0), mx = (x0 + x1) / 2, my = (y0 + y1) / 2;
+    let is = false;
+    if (i) around(mx, my, 8, p => { is ||= Math.abs(Math.cos(dir - p.dir)) > 0.9 && Math.hypot(mx - p.x, my - p.y) < 8; });
+    return is;
+  });
+  return at < 0 || ours() || [pts[0], pts.at(-1)].some(([x, y]) => nearRoad(x, y, 60).d < road[at].q.w / 2 + 1) ? -1 : at;
 }
 
 // How far such a road stays clear of ours at a sample: of a path for bicycles or on foot less than of a street with its lorries.

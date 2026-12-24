@@ -1042,6 +1042,12 @@ test('a railway bridge over ours reaches the banks on both sides of it', () => {
   for (let x = -9; x <= 9; x += 0.25) assert.ok(top(s, x, 300)[0] > 104.5, `${top(s, x, 300)} on the track ${x} m from the middle of our road`);
 });
 
+// The tram on the Hogesluis in Amsterdam: its bridge begins at the corner of our road, and stood 5 m over it on a bank of stone.
+test('a bridge of the rails that only begins beside our road lies as the map has it', () => {
+  const { s } = world({ z: () => 100, land: 4, style: 'nl', country: 'NL', rails: [['tram', [[5, 300], [60, 300]], 1], ['tram', [[60, 300], [150, 300]]]] });
+  for (let x = 6; x < 58; x += 1) assert.ok(top(s, x, 300)[0] < 101, `${top(s, x, 300)} at ${x} m`);
+});
+
 test('a railway bridge has a girder and a railing at each side near our road, none between two tracks', () => {
   const { s } = world({ z: () => 100, land: 4, rails: [300, 304].map(y => ['standard_gauge', [[-250, y], [250, y]], 1]) }), all = corners(s, 'road').filter(([, y]) => y > 297 && y < 307);
   const at = (y, x0, x1) => all.filter(p => Math.abs(p[1] - y) < 0.35 && p[0] > x0 && p[0] < x1), high = y => Math.max(...at(y, 20, 60).map(p => p[2]));

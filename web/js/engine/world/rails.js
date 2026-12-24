@@ -3,7 +3,7 @@ import { FRONTS } from '../things.js';
 import { MAT } from './land.js';
 import { EX, LINES, RAIL_CLEAR, RAIL_DECK, RAIL_GRADE } from './levels.js';
 import { cellKey, hex, spot, toLine } from './maths.js';
-import { lifted, piers, runOf } from './over.js';
+import { lifted, overAt, piers, runOf } from './over.js';
 
 // m a railway climbs in a metre at most; one of another class (a funicular, a tram, the monorail of a vineyard) climbs as the land does.
 const CLIMBS = { standard_gauge: 0.04, light_rail: 0.07, narrow_gauge: 0.15 };
@@ -111,6 +111,9 @@ export function drawRails(W) {
   const BALLAST = hex('#8f877b'), RAILC = hex('#5a5550'), GROWN = hex('#6d7440'), [DW, DH] = RAIL_DECK;
   // The bridges first: where one ends raised for ours, the railway on rises to it.
   const rails = [...tracks].sort((a, b) => b.bridge - a.bridge), raised = new Map();
+  // The bridges that go over ours, and those that go on from them: one that only begins beside our road lies as the map has it.
+  const bridges = rails.filter(r => r.bridge).map(r => r.pts), over = bridges.filter(pts => overAt(W, pts) >= 0), ends = pts => [spot(pts[0]), spot(pts.at(-1))];
+  for (const pts of over) over.push(...bridges.filter(q => !over.includes(q) && ends(q).some(e => ends(pts).includes(e))));
   // Whether one of those runs on at the end p of this one.
   const onward = ([x, y], own) => tracks.some(({ pts }) => pts !== own && pts.some((b, i) => i && toLine(x, y, pts[i - 1], b) < 1.5));
   // Points o m to the left of a line's, dz up.
@@ -134,7 +137,7 @@ export function drawRails(W) {
       // between them a point each 2 m, to find where it crosses ours.
       const run = runOf(pts, (x, y) => G.at(x, y)), k = run.length - 1;
       if (!(run[k][3] >= 1)) continue;
-      const up = lifted(W, run, () => RAIL_CLEAR, DH, RAIL_GRADE);
+      const up = !over.includes(pts) ? run : lifted(W, run, () => RAIL_CLEAR, DH, RAIL_GRADE);
       if (up[0][2] > run[0][2]) raised.set(spot(pts[0]), up[0][2]);
       if (up[k][2] > run[k][2]) raised.set(spot(pts.at(-1)), up[k][2]);
       // The map's points, and those between where it rises for ours.
