@@ -709,7 +709,7 @@ export const OWN = {
     walls: ['#dcd8ce', '#c9c6be', '#b7bcbf', '#e6e1d4', '#a9b2b8'], window: [1.8, 1.7], balconies: 0, stalls: false, shops: 0.2, cornice: true, stone: '#b9b5a8', soil: '#8a6f50',
     trees: { forest: { oak: 0.6, broad: 0.25, palm: 0.15 }, rest: { oak: 0.55, palm: 0.25, broad: 0.2 }, map: { oak: 0.55, palm: 0.45 }, scrub: { bush: 1 } },
     herds: { open: { monkey: 0.02 }, water: { duck: 0.1 } } },
-  // Yangshuo, from what is known of it, no photo: grey limestone towers grown over
+  // Yangshuo: grey limestone towers grown over (yangshuo #4060 #13640 #16140)
   // with scrub, rice in the fields between them, bamboo by the river; bare
   // concrete and white houses of three and four floors.
   'subtropic CN': { bare: 'farm', stone: '#9a998d', cut: { wall: 0.2, rock: 0.5 }, walls: ['#d9d5cb', '#c3bfb6', '#e4e0d6', '#b5aea3', '#cbb9a0'],
@@ -780,10 +780,10 @@ export const OWN = {
   // The red south of New Caledonia: earth red of nickel and iron, low dark scrub close along the road with pines standing out of it, no tall
   // wood where the map has one, bare hills, few houses (netcha #11500 #14280 #15680 #17060).
   'rio NC': { garden: [null, null], floors: [1], roofing: 'iron', cut: { wall: 0, rock: 0.5 },
-    stone: '#8f5038', soil: '#99502f', gravel: '#a85c38', dirt: '#a5603c', verge: '#8a5a3a', road: '#7b7571', dry: true, thicket: true, bare: 'sand',
+    stone: '#8f5038', soil: '#99502f', gravel: '#a85c38', dirt: '#93634b', verge: '#8a5a3a', road: '#7b7571', dry: true, thicket: true, bare: 'sand',
     ground: { grass: ['#7a6a3e', '#94613a', 1], meadow: ['#7a6a3e', '#94613a', 1], scrub: ['#5f6236', '#87603a', 1], heath: ['#5f6236', '#87603a', 1],
       forest: ['#47542c', '#5c5f36', 1], sand: ['#99502f', '#ad6841', 1], rock: ['#8a4b32', '#a26345', 1], wet: ['#6d6638', '#87603a', 1], farm: ['#7a6a3e', '#94613a', 1] },
-    trees: { forest: { bush: 0.75, spruce: 0.12, pine: 0.13 }, scrub: { bush: 1 }, heath: { bush: 1 }, open: { bush: 1 }, rest: { bush: 0.7, pine: 0.3 },
+    trees: { forest: { bush: 0.9, spruce: 0.06, pine: 0.04 }, scrub: { bush: 1 }, heath: { bush: 1 }, open: { bush: 1 }, rest: { bush: 0.7, pine: 0.3 },
       map: { broad: 0.6, pine: 0.4 } }, leaf: { bush: ['#4b5334', '#565b3a', '#434b2e'] }, herds: { open: { deer: 0.1 }, water: { duck: 0.25 } } },
   // Saipan, as it is known, no photo: green over pale limestone, concrete houses
   // under flat roofs, flame trees and palms.
@@ -908,13 +908,13 @@ export const LANDS = {
   SI: { rail: 'wall' },
   // A double yellow line (Patios #6 #2 #4 #3), concrete poles with many
   // wires (#4 #8 #3).
-  CO: { mid: { c: YELLOW, double: true }, wires: CONCRETE, masts: false },
+  CO: { plates: ['#dcc46a', '#dcc46a'], mid: { c: YELLOW, double: true }, wires: CONCRETE, masts: false },
   // A double yellow line (Chinesa #6 #8), concrete poles with heavy bundles
   // of wires (#0 #8 #9 #6).
   BR: { mid: { c: YELLOW, double: true }, wires: CONCRETE, masts: false },
   // A yellow dashed line (#1), kerbs painted black and white (#9 #6 #2),
-  // poles with wires.
-  RW: { mid: { c: YELLOW, dash: [3, 12] }, kerb: ['#2a2a2a', '#f0f0ea'], wires: CONCRETE, masts: false },
+  // poles with wires; yellow plates behind (kigali2025 #43612).
+  RW: { plates: ['#e8e7e1', '#d9b840'], mid: { c: YELLOW, dash: [3, 12] }, kerb: ['#2a2a2a', '#f0f0ea'], wires: CONCRETE, masts: false },
   // A yellow line along the edges (Chapman #7 #4 #6 #2 #0), stone walls on
   // the sea side (#8 #0 #4).
   ZA: { edge: YELLOW, rail: 'wall', post: '#b03a30', left: true },
@@ -922,7 +922,7 @@ export const LANDS = {
   // orange and white posts (Azami).
   JP: { mid: { c: '#c88148' }, rail: '#dfe1dd', posts: ['#f2f2ee', '#e8892e', 1], wires: '#8f8a80', post: '#b03a30', left: true },
   // A yellow double line, white along the edges, poles of wood (Hell's Gate).
-  KE: { mid: { c: YELLOW, double: true }, wires: WOOD, masts: false, left: true },
+  KE: { plates: ['#e8e7e1', '#d9b840'], mid: { c: YELLOW, double: true }, wires: WOOD, masts: false, left: true },
   // White dashes, lamps over the middle of the street (Copenhagen 0.6, 5.2), red letter boxes.
   DK: { mid: { c: WHITE, dash: [5, 15] }, post: '#b03a30' },
   // Yellow down the middle where the road is wide enough; black posts for the snow (Trollstigen 7.9).
@@ -945,9 +945,9 @@ export const LANDS = {
   // concrete where the land falls away.
   AE: { mid: { c: WHITE, double: true }, edge: YELLOW, rail: 'wall', masts: false },
   // Yellow along the edges, kerbs painted black and white (Marina Bay).
-  SG: { edge: YELLOW, kerb: ['#2a2a2a', '#f0f0ea'], masts: false, left: true },
-  // As we know it, no photo.
-  CN: { mid: { c: YELLOW, dash: [4, 10] }, kerb: ['#c9c6be'], masts: false, post: '#3f7f5a' },
+  SG: { plates: ['#232326', '#232326'], edge: YELLOW, kerb: ['#2a2a2a', '#f0f0ea'], masts: false, left: true },
+  // Dashes of yellow, kerbs (yangshuo #12420 #16140); blue plates.
+  CN: { plates: ['#2d55a0', '#2d55a0'], mid: { c: YELLOW, dash: [4, 10] }, kerb: ['#c9c6be'], masts: false, post: '#3f7f5a' },
   // White dashes between the lanes, kerbs, yellow at the corners (Reforma #5 #8 #15).
   MX: { mid: { c: WHITE, dash: [5, 8] }, kerb: ['#c9c6be'], wires: CONCRETE, post: '#b03a30' },
   // White dashes far apart, white along the edges, poles with wires (Bandabou #2 #11 #31).
