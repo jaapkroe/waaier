@@ -288,19 +288,21 @@ const feels = name => /\bneo/i.test(name || '');
 // Legs that follow a target, or the slider on a free road.
 class Demo {
   constructor(sensors, { ftp, maxhr }) {
-    this.watts = Math.round(ftp * 0.7);
+    this.pushes = Math.round(ftp * 0.7);
     this.target = null;
     this.gear = 1;
-    this.power = 0;
     this.hr = 90;
-    this.timer = setInterval(() => {
-      const goal = this.target ?? this.watts * this.gear;
-      this.power += (goal - this.power) * 0.4;
-      this.hr += (maxhr * (0.5 + 0.4 * Math.min(1.2, this.power / ftp)) - this.hr) * 0.02;
-      const p = Math.max(0, this.power + (Math.random() - 0.5) * 12);
-      sensors.put('trainer', { power: goal ? p : 0, cadence: goal ? 84 + 8 * (this.power / ftp) + Math.random() * 3 : 0, hr: Math.round(this.hr) });
-    }, 1000);
+    this.turn = () => {
+      const goal = this.target ?? this.watts * this.gear, p = Math.max(0, goal + (Math.random() - 0.5) * 12);
+      this.hr += (maxhr * (0.5 + 0.4 * Math.min(1.2, goal / ftp)) - this.hr) * 0.02;
+      sensors.put('trainer', { power: goal ? p : 0, cadence: goal ? 84 + 8 * (goal / ftp) + Math.random() * 3 : 0, hr: Math.round(this.hr) });
+    };
+    this.timer = setInterval(this.turn, 1000);
   }
+
+  // What its legs push: at once, as it is slid.
+  get watts() { return this.pushes; }
+  set watts(w) { this.pushes = w; this.turn(); }
 
   stop() { clearInterval(this.timer); }
 }

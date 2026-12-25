@@ -791,7 +791,7 @@ export function rideScreen(app) {
     const v = sensors.now();
     const t = s.target();
     const r = s.ride;
-    const w = Math.round(wait > 0 ? v.power || 0 : r.power * 0.5 + (v.power || 0) * 0.5);
+    const w = Math.round(v.power || 0);
     const ms = performance.now();
     const dt = tick ? Math.min(1, (ms - tick) / 1000) : 0;
     tick = ms;

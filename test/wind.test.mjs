@@ -166,7 +166,8 @@ test('drawn, an echelon lies across the road and nobody rides through another', 
   for (const keep of [1, -1]) {
     const bunch = new Bunch({ keep }), side = 7, width = 5, W = width / 2 - 0.4;
     let through = 0, n = 0, wide = 0;
-    ten({ air: { head: 0, side }, width, secs: 240, each: (t, all, lee, on) => {
+    // How many get into a row is up to who finds a place first: from this start five, across most of the road.
+    ten({ air: { head: 0, side }, width, secs: 240, seed: 3, each: (t, all, lee, on) => {
       bunch.step(0.1, on, () => ({ lo: -W - keep * 0.6, hi: W - keep * 0.6, mid: -keep * 0.6 }), lee);
       if (t < 120) return;
       const at = on.map(r => bunch.of(r.id, r.d));

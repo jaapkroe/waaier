@@ -444,6 +444,16 @@ test('the company: a letter each, at random, none with mine', () => {
 // As many as may come along, like me, ride with me as I ride on at the
 // front: from the start ahead of me, after two minutes in a line behind,
 // at most beside me (2 m ahead), the last of nine within 20 m.
+// Who pushes harder to get back to a group feels it at once: nothing but the weight is slow.
+test('my watts count as the trainer says them, from the first moment', () => {
+  const r = new Ride({ ftp: 250, kg: 75, d: 0 }), road = { grade: 0, others: [] };
+  for (let t = 0; t < 120; t += 0.1) r.step(0.1, { power: 150, ...road });
+  const v = r.v;
+  r.step(0.1, { power: 450, ...road });
+  assert.equal(r.power, 450);
+  assert.ok(Math.abs((r.v - v) / 0.1 - 300 / v / (75 + BIKE_KG)) < 0.02, `${(r.v - v) / 0.1} m/s²`);
+});
+
 test('nine like me ride with me: in a line behind me, the last within 20 m', () => {
   for (const seed of [7, 8, 9]) {
     const back = [];

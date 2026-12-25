@@ -52,6 +52,7 @@ const EASE = 0.8;    // ... easing to no less than this much of what the wheel n
 const CALM = 1.4;    // ... and in a wind it comes up this much more calmly, and stops pedalling for it: too fast is out of the lee, and through those who sit there
 const WALK = 1.6;    // m/s: up a climb it goes no slower than this while its aim holds it, and behind me while its strength does: slower, nobody stays upright
 const RAMP = 0.4;   // of FTP a second: its legs push no sooner harder or softer than this
+const SOFT = 1.2;   // s: and evenly, in about so long
 // A race (docs/physics.md, "The company"). What legs have over their own
 // strength (W′): LEGS s of it, by the rider's PUNCH more or less; under KEEP
 // of that a rider answers no attack, until it has twice as much again. To
@@ -145,7 +146,7 @@ export class Company {
       const push = r.real(Math.max(least, this.#watts(b, r.watts(r.ftp * mine), others, here, lee)));
       b.watts = clamp(push, b.watts - RAMP * r.ftp * dt, b.watts + RAMP * r.ftp * dt);
       if (this.line) this.#tire(b, dt);
-      b.ride.step(dt, { power: b.watts, ...here, others, lee: lee?.of(b.id) });
+      b.ride.step(dt, { power: r.power + (b.watts - r.power) * Math.min(1, dt / SOFT), ...here, others, lee: lee?.of(b.id) });
     }
   }
 

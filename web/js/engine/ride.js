@@ -80,7 +80,7 @@ export class Ride {
     this.air = STILL;     // the wind where I am
     this.cf = 1;          // the share of the wind that is left
     this.S = 0;           // the share that a wheel ahead takes
-    this.power = 0;       // smoothed over a second or so
+    this.power = 0;       // as the trainer says it now: only the weight has to get going
     this.passing = false; // overlapping one ahead, and faster
     this.band = 0;        // the band's force, in newton
     this.t = 0;
@@ -104,7 +104,7 @@ export class Ride {
   // how wide the road is where I am. lee: what the others save me in a wind (wind.js, Lee.of).
   step(dt, { power, grade, crr = CRR, air = STILL, width = Infinity, others = [], lee = null }) {
     this.t += dt;
-    this.power += (power - this.power) * Math.min(1, dt / 1.2);
+    this.power = power;
     const kg = this.body;
     const seen = others.filter(o => o.v > 0.3);
     const { S, cf } = lee || saving(this, seen);
