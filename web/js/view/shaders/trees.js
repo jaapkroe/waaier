@@ -26,7 +26,7 @@ float over(float d, float at, float turn) { return smoothstep(${OVER.toFixed(2)}
 // What shows in part (a, 0 to 1), as so many of a pixel's samples: with a
 // little noise, so that there are no steps.
 const PART = `float dither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
-float part(float a) { return a >= 1.0 ? 1.0 : a + (dither() - 0.5) * 0.24; }`, TWIGS = `${LAYER.twigs}.0`;
+float part(float a) { return a >= 1.0 ? 1.0 : a + (dither() - 0.5) * 0.24; }`, TWIGS = `${LAYER.twigs}.0`, BLOOMS = `${LAYER.blooms}.0`;
 
 // How far a leaf goes with the wind: it leans the way that goes, swaying, and
 // gusts run over the land. at: where it stands; k: how far, of its own.
@@ -126,6 +126,8 @@ vec4 leafy() {
   highp vec2 at = vAt * vec2(textureSize(uLeaves, 0).xy), x = dFdx(at), y = dFdy(at);
   float a = t.a * (1.0 + 0.25 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
   a = clamp((a - 0.5) / max(fwidth(a), 0.0001) + 0.5, 0.0, 1.0);
+  // Of a tub's flowers the petals, red in the picture, are of its own colour, and the leaves as they are there.
+  if (vOf.x == ${BLOOMS}) return vec4(mix(t.rgb, vCol * t.r * 1.2, smoothstep(0.1, 0.3, t.r - t.g)), a);
   // Twigs are finer than a pixel: one sees through them, as far as they leave it open.
   if (vOf.x == ${TWIGS}) return vec4(tint(t.rgb, to), part(t.a * 0.999));
   // The season's colour on what has colour, a leaf's or a blade's, not on its grey twigs.

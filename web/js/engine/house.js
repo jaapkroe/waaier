@@ -4,7 +4,7 @@
 // flats, farms and sheds. What a region's look like is looks.js's. As
 // triangles (things.js's Pen) and, of what there is much of, fittings
 // (fittings.js). No DOM. docs/world3d.md, "Houses".
-import { FRONTS, area, colourOf, earcut, hash, hex, lookOf, made, parasol, pick } from './things.js';
+import { BLOOMS, FRONTS, area, colourOf, earcut, hash, hex, lookOf, made, parasol, pick } from './things.js';
 import { SIGNS } from './looks.js';
 import { blend } from './world/maths.js';
 
@@ -641,7 +641,6 @@ function cellar(D, side) {
   }
 }
 const joined = D => D.party[0] || D.party[1] || D.party[2] || D.party[3];
-const BLOOMS = ['#b5342c', '#c2467a', '#c9402f', '#d9b23c'].map(hex);
 
 // In a town the ground before a front without a garden is paved, where the street is no further than `most` m; whether it is.
 const yard = ({ h, ctx, R }, side, most) => h.near < ctx.fine && h.town && R.yards && !side.party && !!ctx.yard?.((s, o) => side.at(s, o, 0).slice(0, 2), side.w, most);

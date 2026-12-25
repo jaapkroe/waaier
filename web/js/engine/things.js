@@ -211,7 +211,9 @@ export function earcut(r) {
 
 const BRICK = ['#8f5a49', '#9a5b48', '#7f4b3d', '#a3654f'].map(hex);
 const SLATE = hex('#4a4f57');
-const WHITE = hex('#e6e6e1'), STEEL = hex('#8d959b'), DARK = hex('#3b3f44'), WOOD = hex('#7a5a3c'), STONE = hex('#b0aa9e');
+const WHITE = hex('#e6e6e1'), STEEL = hex('#8d959b'), DARK = hex('#3b3f44'), WOOD = hex('#7a5a3c'), STONE = hex('#b0aa9e'), SOIL = hex('#3e3127');
+// The flowers at a window and in a tub.
+export const BLOOMS = ['#b5342c', '#c2467a', '#c9402f', '#d9b23c'].map(hex);
 const NAMED = { white: '#ebe8e0', black: '#333333', grey: '#9a9a9a', gray: '#9a9a9a', red: '#9a4a3e', brown: '#7a5a3c', yellow: '#d9c385',
   beige: '#d9ccb0', green: '#5f7f5a', blue: '#5c6f8a', orange: '#c08048' };
 // Those words as the code of a web page, as Overture gives them where a mapper wrote the word: no house is as red as #ff0000.
@@ -382,9 +384,10 @@ export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
       box(0, -0.185, 0.86, 0.24, 0.015, 0.2, WHITE, { of: 'print' });
       return;
     }
-    case 'planter': // a tub of flowers
+    case 'planter': // a round tub of earth, and the flowers that grow in it and hang over its rim (view/trees3d.js)
       F.cyl(x, y, z - 0.1, z + 0.55, 0.42, 0.5, 10, STONE, STONE, { of: 'stone', small: false });
-      if (ctx.blooms !== false) F.box(x, y, z + 0.45, 0.72, 0.72, 0.5, dir, hex(hash(x + y) < 0.5 ? '#b5342c' : '#d9b23c'), undefined, { of: 'flowers', small: false });
+      F.cyl(x, y, z + 0.5, z + 0.57, 0.44, 0.44, 10, SOIL, SOIL, { small: false });
+      if (ctx.blooms !== false) ctx.plant('blooms', x, y, z + 0.55 / F.tall, 0.92 + 0.2 * hash(x), pick(BLOOMS, x + y), hash(y) * 2 * Math.PI);
       return;
     case 'bale': { // of straw, round, on its side
       const l = 0.62;

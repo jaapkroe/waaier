@@ -20,7 +20,7 @@ export function usesOf({ blocks, now }) {
 // All in a few arrays for the GPU.
 export function packWorld(W) {
   const {
-    world, route, detail, t0, phase, style, riding, near, road, between, ground, blocks, bridges, partsOf, houses, treeCount, plantCount, signs, life,
+    world, route, detail, t0, phase, style, riding, near, road, between, ground, blocks, bridges, partsOf, houses, signs, life,
   } = W;
   phase('pack');
   // Kind by kind, and within a kind block by block, squares of blocks within
@@ -40,6 +40,7 @@ export function packWorld(W) {
   decos.forEach((b, n) => decoBoxes.set(b.box, n * 6));
   const nt = Object.fromEntries([...TREES, ...PLANTS].map(k => [k, 0]));
   for (const b of groves) for (const k in b.trees) nt[k] += b.trees[k].n;
+  const many = kinds => kinds.reduce((n, k) => n + nt[k], 0);
   const all = new Packed([...list, ...decos].flatMap(b => Object.values(b.m)));
   const trees = Object.fromEntries([...TREES, ...PLANTS].map(k => [k, new Float32Array(nt[k] * 8)]));
   // Per kind: [block, first, count] after each other; count in indices, or in trees.
@@ -94,7 +95,7 @@ export function packWorld(W) {
     // And of the roads of who explores where each sample is, for the way one rides over them (explore.js's course): x, y, z, dir.
     roads: route.n ? null : Float32Array.from(road.flatMap((p, n) => (between[n] ? [NaN, NaN, NaN, NaN] : [p.x, p.y, p.z, p.dir]))),
     stats: {
-      vertices: all.v, triangles: all.i / 3, trees: treeCount, plants: plantCount, fittings: FITS.reduce((n, k) => n + fits[k].length / FIT, 0), blocks: list.length,
+      vertices: all.v, triangles: all.i / 3, trees: many(TREES), plants: many(PLANTS), fittings: FITS.reduce((n, k) => n + fits[k].length / FIT, 0), blocks: list.length,
         groves: groves.length, decos: decos.length, houses,
       parts: partsOf, bridges, detail,
       ms: Date.now() - t0,

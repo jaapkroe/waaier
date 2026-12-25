@@ -436,12 +436,19 @@ void main() {
     // Leaves of 3 cm, each turned its own way, in tufts; further off the tufts alone.
     vec2 one = floor(u * 34.0 + vec2(0.5 * mod(floor(u.y * 34.0), 2.0), 0.0) + 0.7 * (grain(g * 2.3) - 0.5));
     float near = clamp(1.6 - w / 0.02, 0.0, 1.0), own = rnd(one.x + 57.0 * one.y + vSeed * 9.0), tuft = grain(g * 0.8 + vSeed * 30.0),
-      b = mix(0.5, tuft, 0.6) + near * 0.6 * (own - 0.5) + (1.0 - near) * 0.25 * (grain(g * 1.7) - 0.5), f = rnd(floor(g.x * 1.3) + 13.0 * floor(g.y * 1.3) + vSeed * 77.0);
+      b = mix(0.5, tuft, 0.6) + near * 0.6 * (own - 0.5) + (1.0 - near) * 0.25 * (grain(g * 1.7) - 0.5);
     n = normalize(n + 0.9 * vec3(grain(g + 5.0) - 0.5, grain(g + 9.0) - 0.5, grain(g + 13.0) - 0.4)
       + near * 0.7 * vec3(fract(own * 7.0) - 0.5, fract(own * 13.0) - 0.5, 0.3 * own));
     vec3 leaf = k == ${STUFF.leaves} ? c : vec3(0.27, 0.36, 0.17);
     c = leaf * (0.45 + 0.85 * b);
-    if (k == ${STUFF.flowers} && f > 0.45) c = vSide * (0.75 + 0.4 * b);
+    if (k == ${STUFF.flowers}) {
+      // Its blooms in round heads of some 6 cm, in rows that shift, where the leaves lie high larger and closer.
+      vec2 h = g * 1.5 + vec2(0.0, vSeed * 7.0);
+      h.x += 0.5 * mod(floor(h.y), 2.0);
+      float o = floor(h.x) + 13.0 * floor(h.y) + vSeed * 77.0;
+      float head = length(fract(h) - 0.5 - 0.2 * vec2(rnd(o + 3.0) - 0.5, rnd(o + 5.0) - 0.5)) / (0.22 + 0.3 * tuft + 0.1 * rnd(o));
+      c = mix(vSide * (1.2 - 0.35 * head) * (0.72 + 0.4 * b), c, clamp((head - 1.0 + 0.5 * (own - 0.5) * near) * 6.0 + 0.5, 0.0, 1.0));
+    }
     // Its outline is as rough as what grows in it.
     float rough = k == ${STUFF.leaves} ? 0.07 : 0.11;
     vec3 e = (half_ - abs(p)) / rough;

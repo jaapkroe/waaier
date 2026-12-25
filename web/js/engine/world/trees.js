@@ -5,10 +5,9 @@ import { growStreams } from './streams.js';
 import {
   CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, PARK, PAVED, PITCH, ROCK, SAND, SCRUB, SEA, SHEETS, TOWN, VINEYARD, WATERS, WET, fieldAt, paint, summer,
 } from './land.js';
-import { EX, GROVE, ROAD_STEP, TILE } from './levels.js';
+import { EX, ROAD_STEP, TILE } from './levels.js';
 import { LAST, PAVEMENT, TOP } from './sides.js';
 import { blend, cellKey, hash, hash2, noise } from './maths.js';
-import { Many } from './mesh.js';
 
 // How many trees stand on a hectare of each land, near our road; further off
 // fewer and larger ones, as many as it takes to look like a wood. Bushes and
@@ -34,11 +33,10 @@ const ROW = 260;    // m: so long is a stretch of a road with a row of trees
 // The trees, the bushes and the vines.
 export function plantTrees(W) {
   const {
-    world, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse, onYard, noTree,
+    world, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, plantAt, far2, tw, th, tileFar, inHouse, onYard, noTree,
     decks, offWays, stood, beside, onStream, topAt, levelBy, inner, bankAt,
   } = W;
   phase('trees');
-  let treeCount = 0;
   // Where a stretch of our road lies open (stretches.js), so far to each side.
   const opens = road.some(p => p.has?.open !== undefined), diked = road.some(p => p.has?.dike), OPEN_FOR = 90;
   // How high what stands at (x, y) stands: on the ground, or on a quay's paving; and whether that is out of the water.
@@ -88,11 +86,7 @@ export function plantTrees(W) {
     if (dRoad < 160) stood.push([x, y, low ? size * 0.4 : 0.35]);
     const leaves = now.leaf[kind], z = stands(x, y) - (low ? 0.1 : 0.2);
     const c = blend(leaves[Math.floor(hash(seed * 3.1) * leaves.length)], [236, 240, 243], now.bare.has(kind) ? 0 : snowAt(z) * 0.3), v = 0.93 + 0.14 * hash(seed * 5.7);
-    const b = blockAt(x, y, GROVE, 2);
-    (b.trees[kind] ||= new Many()).add(x, y, z, size, c[0] * v, c[1] * v, c[2] * v, turn);
-    grow(b, x - size * 0.4, y - size * 0.4, z);
-    grow(b, x + size * 0.4, y + size * 0.4, z + size);
-    treeCount++;
+    plantAt(kind, x, y, z, size, c.map(u => u * v), turn, 0.4);
     return true;
   };
   // What grows on ground of class k at height z, as its region has it, and how much of the usual: [kinds, share].
@@ -233,16 +227,14 @@ export function plantTrees(W) {
     if (kind) plant(x, y, kind, KIND[kind].tall * (0.92 + 0.16 * hash2(i, j)) * (now.season === 'spring' ? 0.5 : 1), i * 13 + j, Math.floor(hash2(i,
       j) * 4) * Math.PI / 2 + 0.2 * hash2(j, i));
   });
-  Object.assign(W, { treeCount });
 }
 
 // The plants along our road.
 export function growPlants(W) {
   const {
-    detail, ours, mine, S, now, own, snowAt, cls, road, deck, G, blockAt, grow, colour, twice, onRoad, mouth, across, bankOf, beside, inHouse, onYard, offRoad, offWays, decks,
+    detail, ours, mine, S, now, own, snowAt, cls, road, deck, G, plantAt, colour, twice, onRoad, mouth, across, bankOf, beside, inHouse, onYard, offRoad, offWays, decks,
     inTown, quayAt,
   } = W, onQuay = (x, y) => { const q = quayAt?.(x, y); return !!q && q[0] > 0 && q[0] < q[3]; };
-  let plantCount = 0;
   if (detail > 0) {
     // What grows along our road, as its land has it: the sward, long grass from
     // the edge of the asphalt on, how high (of SWARD), but on what is mown in town; and of
@@ -286,11 +278,8 @@ export function growPlants(W) {
       if (Math.abs(G.at(x + 1, y) - G.at(x - 1, y)) + Math.abs(G.at(x, y + 1) - G.at(x, y - 1)) > 2.2 || snowAt(z) > 0.3) return;
       const green = [0, 0, 0];
       paint(green, GRASS, noise(x, y, 25), 1, own, now.fields);
-      const c = tint[kind] || blend(colour(x, y, z, 1, 1, 0).slice(0, 3), green, 0.55).map(u => u * SHADE), v = 0.88 + 0.24 * hash(seed + 3), b = blockAt(x, y, GROVE, 2);
-      (b.trees[kind] ||= new Many()).add(x, y, z - 0.03, size, c[0] * v, c[1] * v, c[2] * v * (0.94 + 0.1 * hash(seed + 7)), turn);
-      grow(b, x - size, y - size, z);
-      grow(b, x + size, y + size, z + size);
-      plantCount++;
+      const c = tint[kind] || blend(colour(x, y, z, 1, 1, 0).slice(0, 3), green, 0.55).map(u => u * SHADE), v = 0.88 + 0.24 * hash(seed + 3);
+      plantAt(kind, x, y, z - 0.03, size, [c[0] * v, c[1] * v, c[2] * v * (0.94 + 0.1 * hash(seed + 7))], turn);
     };
     const low = now.season === 'winter' ? 0.6 : now.season === 'spring' ? 0.8 : 1;
     for (let n = 0; n + 1 < road.length; n++) {
@@ -337,5 +326,4 @@ export function growPlants(W) {
     }
     growStreams(W, (kind, x, y, share, turn, seed) => put(kind, x, y, TALL[kind] * share, turn, seed));
   }
-  Object.assign(W, { plantCount });
 }

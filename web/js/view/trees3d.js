@@ -333,12 +333,26 @@ const SHAPES = {
 // Of each plant how many cards round its foot, and how wide; of the sward along a road none.
 const TUFTS = { sward: [0], grass: [3, 1.3], flowers: [3, 1.3], fern: [5, 1.1], reed: [2, 0.9], umbels: [3, 1.1], poppies: [3, 1.2], heather: [4, 1.7] };
 
+// A tub's flowers, a low mound 1.2 m across from its rim up: a ring of cards that hang over that, one
+// round it that lies on, some on top, and a few that stand, so that from the side too its outline is of leaves.
+function mound(g) {
+  const lay = (n, r, z, lie, size, tone) => { for (let i = 0; i < n; i++) {
+    const a = ((i + g.rnd() * 0.4) / n) * 2 * Math.PI, o = [Math.cos(a), Math.sin(a)], at = [o[0] * r, o[1] * r, z + g.span(-0.02, 0.02)];
+    g.card(at, unit([o[0] * 0.8, o[1] * 0.8, 1]), unit([o[0], o[1], lie]), [g.rnd() - 0.5, g.rnd() - 0.5, 1], size, size * 0.9, tone * g.span(0.92, 1.08), g.leaf, 0.15 + z);
+  } };
+  lay(8, 0.46, 0.03, 0.7, 0.2, 0.86);
+  lay(6, 0.27, 0.17, 1.7, 0.22, 0.98);
+  lay(2, 0.08, 0.26, 4, 0.22, 1.05);
+  for (let i = 0; i < 3; i++) { const a = (i + 0.3) * 1.05; g.stand([0, 0], [Math.cos(a), Math.sin(a)], 0.46, 0.4, 0.6); }
+}
+
 const seedOf = kind => kind.length * 977 + kind.charCodeAt(0) * 31 + kind.charCodeAt(1) * 7;
 // A model's corners, three a triangle: its place and what it is of; the way
 // it faces, and how light its spot of the crown is; where on its picture it
 // is, that picture's layer (a bark's is WOOD's) and how far it goes with the
 // wind. level: 0 near, 1 middle. bare: in winter, with twigs for leaves.
 export function model(kind, level = 0, detail = 1, bare = false) {
+  if (kind === 'blooms') { const g = new Grower(seedOf(kind), 0, LAYER[kind]); mound(g); return new Float32Array(g.out); }
   if (TUFTS[kind]) {
     const g = new Grower(seedOf(kind), 0, LAYER[kind]), [n, wide] = TUFTS[kind];
     for (let i = 0; i < n; i++) { const a = ((i + g.rnd() * 0.5) / n) * Math.PI; g.stand([0, 0], [Math.cos(a), Math.sin(a)], wide / 2, 1, 0.68); }

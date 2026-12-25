@@ -44,7 +44,7 @@ export function joinParts(W) {
 
 // Where the streets run, and where houses stand.
 export function planStreets(W) {
-  const { world, detail, season, DET, S, C, near, road, BUCKET, nearRoad, penAt, fitAt, far2, G, snowAt, behind, tracks, offWays } = W;
+  const { world, detail, season, DET, S, C, near, road, BUCKET, nearRoad, penAt, fitAt, plantAt, far2, G, snowAt, behind, tracks, offWays } = W;
   // The other roads, every 4 m in buckets of 25 m, to find the street a
   // house or a bench faces; and where cars or trains drive.
   const streets = new Map(), driven = new Map();
@@ -141,7 +141,8 @@ export function planStreets(W) {
   };
   const stands = []; // [a, b, hw] of the gardens' hedges, walls and fences and the steps before the doors: no car or person stands in one
   const stand = (...a) => { stands.push(a); };
-  const ctx = { yard, lawn, stand, pen: penAt, fit: fitAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, whole: DET.whole, furniture: DET.furniture, terrace: free,
+  const ctx = { yard, lawn, stand, pen: penAt, fit: fitAt, plant: plantAt, detail, region: S, land: C, glass: DET.glass, fine: DET.fine, whole: DET.whole,
+    furniture: DET.furniture, terrace: free,
     apart: (x, y) => Math.min(toStreet(x, y, 8)?.d ?? 8, behind(x, y)),
     blooms: season !== 'winter' };
   Object.assign(W, { toStreet, facing, drivenThrough, built, inHouse, onYard, stands, ctx });

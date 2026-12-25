@@ -68,6 +68,9 @@ WORDS = {
               "the top", CUT, 1),
     "maize": ("a dense row of tall green maize plants seen from the side, from the left edge of the frame to the right, "
               "with plumes at the top", CUT, 1),
+    # Red: the world gives each tub its own colour (view/shaders/trees.js).
+    "blooms": ("a dense low spray of bright red geraniums in full bloom among round green leaves, spreading out unevenly to "
+               "the edges of the frame", CUT, 1),
     "frond": ("one palm frond standing straight up from the bottom edge of the frame, its leaflets on both sides", CUT, 1),
 }
 

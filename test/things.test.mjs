@@ -7,6 +7,7 @@ import { FRONTS, FRONT_AT, Pen, area, colourOf, earcut, thing, along } from '../
 import { MATERIALS } from '../web/js/engine/scenery.js';
 import { OWN, REGIONS, country, region } from '../web/js/engine/looks.js';
 import { models } from '../web/js/view/fittings3d.js';
+import { CORNER, model } from '../web/js/view/trees3d.js';
 import { corners, world } from './small-world.mjs';
 
 // A mesh that keeps what is drawn in it: [x, y, z, its normal, its colour, its material, how open, its own first number] per vertex, triangles.
@@ -18,11 +19,13 @@ function meshes() {
   };
   // The fittings, by kind, all in one block.
   const fits = {}, fit = (x, y, foot = null) => { const f = new Fitter(kind => (fits[kind] ||= new Fits()), () => {}); f.foot = foot; return f; };
-  return { all, pen, fits, fit };
+  // What grows in one (blocks.js's plantAt).
+  const plants = [], plant = (kind, x, y, z, size, c) => plants.push({ kind, x, y, z, size, c });
+  return { all, pen, fits, fit, plants, plant };
 }
 const ctxAt = (detail, more = {}) => {
   const m = meshes();
-  return { m, ctx: { pen: m.pen, fit: m.fit, detail, region: region('nl'), land: country('NL'), glass: detail ? 220 : 0, fine: detail ? 120 : 0, whole: detail ? 70 : 0,
+  return { m, ctx: { pen: m.pen, fit: m.fit, plant: m.plant, detail, region: region('nl'), land: country('NL'), glass: detail ? 220 : 0, fine: detail ? 120 : 0, whole: detail ? 70 : 0,
     furniture: detail ? 150 : 0, terrace: () => true, ...more } };
 };
 // Fittings as they are kept, read back: {x, y, z, l, w, h, turn, tilt, what} each, of the kinds asked for.
@@ -481,6 +484,25 @@ test('street furniture and bales stand on the ground', () => {
     assert.ok(all.length && low > 99 && low < 101 && high < 102, `${kind}: ${all.length} pieces from ${low} to ${high}`);
     assert.ok(all.every(f => Math.hypot(f.x - 3, f.y - 4) < 3), `${kind} stands where it is put`);
   }
+});
+
+// A tub of flowers is a round tub of earth with a low mound of plants in it (view/trees3d.js), that hangs over its rim but
+// stands on no more than that, in one of a few colours; in winter the earth alone.
+test('a tub is round, and what blooms in it are plants, not a box', () => {
+  const tubs = Array.from({ length: 12 }, (_, i) => { const { m, ctx } = ctxAt(1); thing(ctx, 'planter', 3 + i, 4, 100, 0, 0, 10, 0.7); return m; });
+  for (const m of tubs) {
+    const all = readBack(m.fits), rim = Math.max(...all.map(f => f.z)), [p, ...more] = m.plants;
+    assert.ok(all.length && all.every(f => f.kind === 'round' && f.what !== 'flowers'), all.map(f => `${f.kind} of ${f.what}`).join());
+    assert.ok(p?.kind === 'blooms' && !more.length && Math.abs(p.z - rim) < 0.1, `${m.plants.length} in it, ${p?.z - rim} m over its rim`);
+    const at = model('blooms'), wide = [], high = [];
+    for (let i = 0; i < at.length; i += CORNER) { wide.push(p.size * Math.hypot(at[i], at[i + 1])); high.push(p.size * at[i + 2]); }
+    assert.ok(Math.max(...wide) > 0.55 && Math.max(...wide) < 0.9, `${Math.max(...wide)} m out`);
+    assert.ok(Math.max(...high) > 0.3 && Math.max(...high) < 0.6 && Math.min(...high) < -0.04 && Math.min(...high) > -0.35, `from ${Math.min(...high)} to ${Math.max(...high)} m`);
+  }
+  assert.ok(new Set(tubs.map(m => m.plants[0].c.join())).size > 2, 'in a few colours');
+  const { m, ctx } = ctxAt(1, { blooms: false });
+  thing(ctx, 'planter', 3, 4, 100, 0, 0, 10, 0.7);
+  assert.ok(readBack(m.fits).length && !m.plants.length, 'none in winter');
 });
 
 test('a wind turbine among houses is a small one, where the map does not say how high it is', () => {

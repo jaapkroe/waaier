@@ -1483,7 +1483,7 @@ test('plants grow beside the road, as its land and the season have them', need('
   // The nearest of all its road, also where it comes back beside itself.
   const nearest = S.nearestD(w.route, s.lat0, s.lon0, null, w.route.lat.map((_, i) => i));
   const byStream = (x, y) => W.streams.some(({ w: wide, at }) => at.some(p => Math.hypot(p.x - x, p.y - y) < wide / 2 + 3));
-  for (const kind of S.PLANTS.filter(k => !['reed', 'heather'].includes(k))) assert.ok(s.trees[kind].length / 8 > 100, `${s.trees[kind].length / 8} of ${kind}`);
+  for (const kind of S.PLANTS.filter(k => !['reed', 'heather', 'blooms'].includes(k))) assert.ok(s.trees[kind].length / 8 > 100, `${s.trees[kind].length / 8} of ${kind}`);
   assert.ok(s.trees.sward.length / 8 > w.route.total * 2, 'the long grass goes on along it');
   assert.equal(s.stats.plants, S.PLANTS.reduce((n, k) => n + s.trees[k].length / 8, 0));
   for (const kind of S.PLANTS) {
@@ -1498,7 +1498,7 @@ test('plants grow beside the road, as its land and the season have them', need('
     }
   }
   const winter = S.build(w.world, w.route, { sky: sky('winter') });
-  assert.equal(winter.trees.flowers.length, 0, 'no flowers in winter');
+  assert.ok(s.trees.blooms.length && !winter.trees.blooms.length && !winter.trees.flowers.length, 'no flowers in winter, nor in the tubs along a street');
   assert.ok(winter.trees.grass.length > 0, 'but grass');
   assert.equal(S.build(w.world, w.route, { detail: 0, sky: sky('summer') }).stats.plants, 0, 'none at low detail');
 });

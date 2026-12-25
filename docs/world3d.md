@@ -348,9 +348,10 @@ out of the picture.
 
 Along the road grow the plants of its land: grass, cow parsley in spring,
 poppies by the corn, ferns, heather, reeds. Vines and corn stand on their fields
-in rows. Leaves and grass lean and sway the way the ride's [wind](physics.md#wind)
-blows, more the harder it does, or in a breeze without one (`blow` in
-`web/js/engine/sky.js`), unless you asked your device for less motion.
+in rows, and flowers in the tubs along a town's street. Leaves and grass lean and
+sway the way the ride's [wind](physics.md#wind) blows, more the harder it does, or
+in a breeze without one (`blow` in `web/js/engine/sky.js`), unless you asked your
+device for less motion.
 
 ### Life along the road
 

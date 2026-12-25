@@ -1,8 +1,8 @@
 // The blocks of the 3D world (scenery.js) and the pens that draw into them.
 import { Fits, Fitter } from '../fittings.js';
 import { Pen } from '../things.js';
-import { BLOCK, DECO, EX, TILE } from './levels.js';
-import { Mesh } from './mesh.js';
+import { BLOCK, DECO, EX, GROVE, TILE } from './levels.js';
+import { Many, Mesh } from './mesh.js';
 
 // Where the triangles go.
 export function cutBlocks(W) {
@@ -45,6 +45,14 @@ export function cutBlocks(W) {
     fit.foot = foot;
     return fit;
   };
+  // One of a kind of tree or plant (TREES, PLANTS), its foot at (x, y, z), size m high and reaching `wide` of that out from
+  // its middle; c: its colour, turn: which way it is turned, rad.
+  const plantAt = (kind, x, y, z, size, c, turn, wide = 1) => {
+    const b = blockAt(x, y, GROVE, 2);
+    (b.trees[kind] ||= new Many()).add(x, y, z, size, ...c, turn);
+    grow(b, x - size * wide, y - size * wide, z);
+    grow(b, x + size * wide, y + size * wide, z + size);
+  };
   // A line of points in pieces that each lie in one block, so that a long one
   // is not drawn as a whole wherever its first point is.
   const cut = (pts, size = blockSize) => {
@@ -52,5 +60,5 @@ export function cutBlocks(W) {
     for (let i = 0, a = 0; i + 1 < pts.length; i++) if (i + 2 === pts.length || at(i + 1) !== at(i)) { out.push(pts.slice(a, i + 2)); a = i + 1; }
     return out;
   };
-  Object.assign(W, { cut, blocks, blockAt, meshOf, grow, penAt, fitAt });
+  Object.assign(W, { cut, blocks, blockAt, meshOf, grow, penAt, fitAt, plantAt });
 }

@@ -112,8 +112,8 @@ export const SEASON = {
 };
 for (const s of Object.values(SEASON)) for (const k in s.ground) s.ground[k] = [hex(s.ground[k][0]), hex(s.ground[k][1]), s.ground[k][2]];
 
-// The plants along the road, by the land they grow on (build).
-export const PLANTS = ['sward', 'grass', 'flowers', 'umbels', 'poppies', 'heather', 'fern', 'reed'];
+// The plants along the road, by the land they grow on (build), and the blooms of a tub (things.js).
+export const PLANTS = ['sward', 'grass', 'flowers', 'umbels', 'poppies', 'heather', 'fern', 'reed', 'blooms'];
 // The pictures of the trees and the plants (generate/plants.py makes them;
 // docs/world3d.md, "Trees and plants"): sprays of leaves, needles or bare
 // twigs, of which each kind of tree has one (view/trees3d.js), and the plants, cut
@@ -126,7 +126,7 @@ export const SHEETS = [
   { name: 'grass', plain: [122, 142, 75] }, { name: 'flowers', plain: [109, 119, 69] }, { name: 'fern', plain: [110, 135, 72] },
   { name: 'reed', plain: [112, 123, 82] }, { name: 'twigs', plain: [116, 101, 85] }, { name: 'frond', plain: [104, 136, 70] },
   { name: 'sward', plain: [120, 134, 70] }, { name: 'heather', plain: [124, 98, 100] }, { name: 'umbels', plain: [138, 148, 104] }, { name: 'poppies', plain: [138, 106, 58] },
-  { name: 'wheat', plain: [178, 148, 88] }, { name: 'maize', plain: [92, 126, 58] },
+  { name: 'wheat', plain: [178, 148, 88] }, { name: 'maize', plain: [92, 126, 58] }, { name: 'blooms', plain: [138, 92, 58] },
 ];
 export const sheetPicture = s => `plants/${s.name}.webp`;
 

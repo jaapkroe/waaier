@@ -278,6 +278,23 @@ export const LEAVES = {
     }
     return s.canvas;
   } },
+  // A tub's flowers: round leaves, and blooms of five petals over them. The petals are red here, and in the world of
+  // the tub's own colour (shaders/trees.js, BLOOMS).
+  blooms: { draw: n => {
+    const GREEN = [84, 122, 58], s = new Sheet(n, GREEN, 181), { g } = s, all = [];
+    const spot = (i, m, r) => { const a = i * 2.39996, q = r * Math.sqrt((i + 0.5) / m) * s.span(0.86, 1.1); return [0.5 + Math.cos(a) * q, 0.5 + Math.sin(a) * q]; };
+    for (let i = 0; i < 110; i++) {
+      const [x, y] = spot(i, 110, 0.4);
+      all.push({ x, y, way: s.span(-3.1, 3.1), long: s.span(0.08, 0.12), wide: 0.85, shape: 'heart', z: s.rnd() });
+    }
+    s.dress(all);
+    for (let i = 0; i < 27; i++) {
+      const [x, y] = spot(i, 27, 0.42), r = s.span(0.045, 0.062), turn = s.rnd() * 7, k = s.span(0.78, 1.08);
+      for (let j = 0; j < 5; j++) s.leaf(x, y, turn + (j / 5) * Math.PI * 2, r, r * 1.05, 'drop', k * s.span(0.9, 1.08), [212, 44, 48]);
+      g.fillStyle = css([232, 196, 70]); g.beginPath(); g.arc(x, y, r * 0.2, 0, 7); g.fill();
+    }
+    return s.canvas;
+  } },
   // Wheat, its ears over the straw; barley with it.
   wheat: { draw: (n, c) => {
     const s = new Sheet(n, c, 173);
