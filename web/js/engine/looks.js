@@ -149,7 +149,7 @@ const OLD_TOWN = { row: [5.2, 6.8], alike: false, floors: [3, 3, 2], shapes: ['g
 // The heart of a town of Flanders, the north of France or on the Meuse: houses of two and three floors wall to wall on the pavement, shops among
 // them, and what is large there is as old (ronde #1659, depanne #6562, fleche #21426).
 const OLD_STREETS = { old: 17, floors: [2, 3, 3], garden: [null, null], shops: 0.3 };
-// Of a town of Italy, Spain or Portugal, and of the lakes: a floor more.
+// Of a town of Italy, Spain or Portugal, and of the lakes: a floor more (ghisallo #24837, siena #41290).
 const OLD_HILL = { old: 20, floors: [3, 4, 3], garden: [null, null], shops: 0.3 };
 // Walls of brick, but the pale fifth rendered.
 const BRICKS = ['brick', 'brick', 'brick', 'brick', 'plaster'];
@@ -613,7 +613,7 @@ export const OWN = {
       front: 'plaster' },
   // Günterstal and the Black Forest: white villas under steep dark or red roofs with clipped gables; firs and spruces with
   // beech among them, all spruce at the top.
-  'tyrol DE': { inner: OLD_STREETS, walls: ['#e6e1d4', '#e0d9c8', '#e9e4d8', '#d8c79f'], uppers: 0.18, pitch: 48, eaves: 0.65, roofs: ['#4c4643', '#7a4437', '#505153', '#6a4a3c'],
+  'tyrol DE': { walls: ['#e6e1d4', '#e0d9c8', '#e9e4d8', '#d8c79f'], uppers: 0.18, pitch: 48, eaves: 0.65, roofs: ['#4c4643', '#7a4437', '#505153', '#6a4a3c'],
     roofing: 'roof_tiles',
     shapes: ['half_hipped', 'gabled', 'half_hipped', 'hipped'], round: ['sandstone', 'plain', 'white'], shutters: ['#3f6a4a', '#5f6f7a', '#7a4a34'], shuts: 0.7,
       balconies: 0.25, flowers: 0.35,

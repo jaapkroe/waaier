@@ -271,6 +271,25 @@ test('a block in an old street has rows of tall windows and its region\'s roof a
   assert.ok(!isOld(region('paris'), { ht: 12, kind: 'warehouse' }));
 });
 
+// A large building that the map says nothing of, by its outline: of three floors and no deeper than daylight comes it is flats or a hotel, in a hill land
+// under its region's roof, in the Low Countries under a flat one; a low or a deep one is a hall.
+test('a large building of rooms has windows and balconies, and in a hill land a roof; a shed and a deep hall do not', () => {
+  const at = (style, wid, ht, more) => {
+    const { m, ctx } = ctxAt(1, { region: region(style, 'IT'), glass: 220, fine: 120, whole: 70 }), poly = [[-25, -wid / 2], [25, -wid / 2], [25, wid / 2], [-25, wid / 2]];
+    house(ctx, { x: 0, y: 0, len: 50, wid, ang: 0, ht, roof: 'flat', guess: true, outlined: true, kind: '', more: { poly, h: ht, ...more }, z0: 0, wall: [200, 180, 160],
+      roofC: [90, 90, 90], front: 'plaster', roofing: null, seed: 0.3, near: 20, street: [0, -1], gap: 8, town: true });
+    const all = readBack(m.fits, WINDOWS);
+    return { doors: all.filter(w => w.what === 'glazed').length, bands: all.filter(w => w.what === 'ribbon').length, over: top(m.all.near) - ht };
+  };
+  const hotel = at('tyrol', 16, 12), flats = at('nl', 16, 12);
+  for (const it of [hotel, flats]) assert.ok(it.doors > 10 && !it.bands, JSON.stringify(it));
+  assert.ok(hotel.over > 2 && flats.over < 1.5, `${hotel.over} m of roof, ${flats.over} m`);
+  assert.ok(at('tyrol', 34, 12, { use: 'hotel' }).doors > 10, 'a deep one that is a hotel');
+  const floors = style => form(region(style, 'ES'), { len: 25, wid: 15, ht: 12, roof: '', kind: 'apartments', seed: 0.3 }).ht;
+  assert.ok(floors('paris') > 14 && floors('nl') === 12, 'the flats of a great city are as high as its houses');
+  for (const it of [at('tyrol', 34, 12), at('tyrol', 16, 6)]) assert.ok(it.bands > 5 && it.doors < 3 && it.over < 1.5, JSON.stringify(it));
+});
+
 // An outline comes in by as much on every side, round a corner that goes in too; not where it is too narrow. Its small steps are left out first.
 test('an outline comes in by as much on every side, or not at all', () => {
   const L = [[0, 0], [20, 0], [20, 8], [8, 8], [8, 20], [0, 20]];

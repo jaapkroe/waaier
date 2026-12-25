@@ -37,18 +37,22 @@ const FLAT = new Set(['garage', 'garages', 'carport', 'roof']);
 // shapes, flat on 300 m² or more, and on a row of garages, a carport, a roof
 // on posts or, but in the hills, a garage; without a height or floors from the map,
 // the region's floors (one more on 400 m² or more), each STOREY high, unless
-// it is a shed, a farm, a hall, a block of flats or a church, which keep the
+// it is a shed, a farm, a hall, a church or, but in old streets (looks.js's old), a block of flats, which keep the
 // bake's. h: as house's; kin: the seed of the row it stands in, whose houses
 // are of one height and shape. Returns {roof, ht}.
 export function form(R, { len, wid, ht, roof, kind, more = {}, seed, kin = seed }) {
   const area = len * wid;
   if (!roof) roof = area < 300 && (!FLAT.has(kind) || (kind === 'garage' && R.hill)) ? pick(R.shapes, kin * 1.7) : 'flat';
-  if (more.h || more.f || BLIND.has(kind) || BIG.has(kind) || FARM.has(kind) || CHURCHES.has(kind) || kind === 'apartments') return { roof, ht };
+  if (more.h || more.f || BLIND.has(kind) || BIG.has(kind) || FARM.has(kind) || CHURCHES.has(kind) || (kind === 'apartments' && !R.old)) return { roof, ht };
   return { roof, ht: (pick(R.floors, kin * 2.9) + (area >= 400 ? 1 : 0)) * STOREY + 0.7 };
 }
 // Whether it is a block of flats: what the map calls so, or has more than three floors of. But not a front of a few metres in a street, an
 // old house that was divided up.
 const isBlock = ({ len, wid, kind, more = {} }) => (kind === 'apartments' || (more.f || 0) > 3) && !(Math.min(len, wid) < 9.5 && len * wid < 230);
+// Whether a large building is of rooms with windows, as flats: what the map says one lives or sleeps in, and in a town what it says nothing
+// of, of three floors and more, no deeper than daylight comes from both its sides; else it is a hall.
+const isRooms = ({ len, wid, ht, kind, more = {}, town }) => kind === 'hotel' || more.use === 'hotel' || more.s === 'residential'
+  || (town && ht > 8 && Math.min(len, wid) <= 22);
 // Whether it is a house of an old street, however large and whatever the map says is in it now: up to as high as those are in its region
 // (looks.js's old), but what was never one, or is of today by what it is made of; the map gives a front of glass often only its blue.
 const NEW = new Set(['industrial', 'warehouse', 'supermarket', 'sports_hall', 'sports_centre', 'transportation', 'train_station']),
@@ -98,7 +102,8 @@ export function house(ctx, h) {
   if (kind === 'houseboat' && wet) return boat(h, P, F, { look, R, kin, seed });
   const ca = Math.cos(ang), sa = Math.sin(ang), at = (u, v, z) => [x + u * ca - v * sa, y + u * sa + v * ca, z], at2 = (u, v) => at(u, v, 0).slice(0, 2);
   const blind = BLIND.has(kind), farm = FARM.has(kind), old = isOld(R, { ...h, ht }),
-    big = !old && (BIG.has(kind) || (len * wid > 600 && !PITCHED.has(roof))), flats = !old && !big && !blind && isBlock(h);
+    large = len * wid > 600 && !PITCHED.has(roof), rooms = isRooms({ ...h, ht }), big = !old && (BIG.has(kind) || (large && !rooms)),
+    flats = !old && !big && !blind && !farm && (isBlock(h) || large);
   const rise = h.rise || (() => z0), zf = h.floor ?? z0 + 0.3;
   // Its walls and roof: of the map's colour and material where it gives
   // them, else the place's; a farm of brick where the region's are, a big
@@ -127,8 +132,8 @@ export function house(ctx, h) {
   let shape = more.poly && !PITCHED.has(roof) ? 'poly' : wet ? 'flat' : roof === 'pyramidal' ? 'pyramid' : roof === 'mansard' || roof === 'half_hipped' || roof === 'hipped'
     ? roof
     : PITCHED.has(roof) ? 'gabled' : roof === 'skillion' ? 'skillion' : 'flat';
-  // An old one drawn by its outline, of whose roof the map says nothing: as its region has them, all round.
-  const crown = shape === 'poly' && old && h.guess ? pick(R.shapes, kin * 1.7) : 'flat';
+  // An old one drawn by its outline, or in a hill land flats, of whose roof the map says nothing: as its region has them, all round.
+  const crown = shape === 'poly' && (old || (flats && R.hill)) && h.guess ? pick(R.shapes, kin * 1.7) : 'flat';
   if (crown !== 'flat') shape = 'round';
   const pitched = !['flat', 'poly', 'skillion', 'round'].includes(shape), tan = Math.tan((R.pitch * Math.PI) / 180);
   let rh = pitched ? Math.min(more.rh || 9, wid * (more.rm === 'thatch' ? 0.62 : farm ? Math.min(0.5, tan / 2 + 0.08) : tan / 2), farm ? 9 : 6.5) : 0;

@@ -312,7 +312,9 @@ homes with tall windows, their gables or a cornice on the street. What is large 
 an old street is old too (`isOld`, by the region's `old`), whatever the map says is in
 it now: rows of tall windows, shops along the pavement, its region's roof all round,
 as the blocks of Paris, London and Copenhagen; only what is higher, or of glass, is
-an office with bands of windows. Houses that touch are a row, with one eaves
+an office with bands of windows. Elsewhere a large building is flats where the map
+says that one lives or sleeps there, or says nothing and it is no deeper than daylight
+comes (`isRooms`), in a hill land under its region's roof. Houses that touch are a row, with one eaves
 line and no windows between them. On a slope the ground floor stays level and
 the cellar shows. No two are quite the same, except in a region that likes them
 so.
