@@ -485,6 +485,17 @@ function surfaceAt(rules, f) {
   }
   return null;
 }
+// And its stretches from a to b by that: [from, to, surface], cut where it changes; one shorter than `least` goes with the one before it.
+export function surfacesOf(rules, a, b, least = 0) {
+  const cuts = (rules ?? []).flatMap(r => (r.between?.length ? r.between : [])).filter(t => t > a + least && t < b - least).sort((s, t) => s - t), at = [a, ...cuts, b], out = [];
+  for (let i = 0; i + 1 < at.length; i++) {
+    if (at[i + 1] - at[i] < 1e-6) continue;
+    const surface = surfaceAt(rules, (at[i] + at[i + 1]) / 2), last = out.at(-1);
+    if (last && (last[2] === surface || at[i + 1] - at[i] < least)) last[1] = at[i + 1];
+    else out.push([at[i], at[i + 1], surface]);
+  }
+  return out;
+}
 
 // Of a road or railway with Overture's flags: its stretches, [a, b, bridge]
 // from 0 to 1 along it, cut where a bridge begins or ends; a bridge's marked
@@ -512,16 +523,17 @@ async function ways(rows, line, xs, ys) {
     if ((s.subtype !== 'road' && s.subtype !== 'rail') || s.g.type !== 'LineString') continue;
     const g = s.g.lines[0], L = length(g);
     // Its stretches as lines, those of a metre or more.
-    const parts = cuts => cuts.map(([a, b, bridge]) => [a * L === b * L ? [] : substring(g, a * L, b * L), bridge]).filter(([p]) => p.length >= 4 && length(p) >= 1);
+    const parts = cuts => cuts.map(([a, b, ...of]) => [a * L === b * L ? [] : substring(g, a * L, b * L), ...of]).filter(([p]) => p.length >= 4 && length(p) >= 1);
     if (s.subtype === 'rail') {
       if (s.class === 'subway') continue;
       for (const [part, bridge] of parts(stretches(s.rail_flags?.length ? s.rail_flags : s.road_flags))) rails.push([s.class || '', pts(part), ...(bridge ? [1] : [])]);
       continue;
     }
-    const surf = s.road_surface?.length ? s.road_surface[0].value ?? null : null;
     if (line.within(s.g, NEAR)) near.push({ line: g, foot: /footway|steps|pedestrian/.test(s.class), k: s.class, rules: s.road_surface, L });
     const walk = s.subclass === 'sidewalk';
-    for (const [part, bridge] of parts(stretches(s.road_flags))) roads.push([s.class, surf, pts(part), ...(bridge ? [1] : walk ? [0] : []), ...(walk ? ['sidewalk'] : [])]);
+    // Of one surface each: one of a few metres is not worth a road of its own.
+    const of = stretches(s.road_flags).flatMap(([a, b, bridge]) => surfacesOf(s.road_surface, a, b, 5 / L).map(([c, d, surf]) => [c, d, bridge, surf]));
+    for (const [part, bridge, surf] of parts(of)) roads.push([s.class, surf, pts(part), ...(bridge ? [1] : walk ? [0] : []), ...(walk ? ['sidewalk'] : [])]);
   }
   const own = follow(near, xs, ys).map(p => (p ? [near[p[0]].k, surfaceAt(near[p[0]].rules, p[1] / near[p[0]].L)] : [null, null]));
   return { roads, rails, own };

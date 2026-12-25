@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { png } from '../web/js/engine/png.js';
 import { fill } from '../web/js/engine/geom.js';
-import { bake, defaults, house, SIDE, stretches, withParts, worldBox } from '../web/js/engine/bake.js';
+import { bake, defaults, house, SIDE, stretches, surfacesOf, withParts, worldBox } from '../web/js/engine/bake.js';
 import { piecesOf } from '../routes/bake.mjs';
 import * as S from '../web/js/engine/scenery.js';
 import { rgb, terrarium } from './png.mjs';
@@ -47,6 +47,17 @@ test('a road or railway is a bridge only where Overture says, and all in a tunne
   assert.deepEqual(stretches([B(0.2, 0.3), T(0.7, 0.8)]), [[0, 0.2, false], [0.2, 0.3, true], [0.3, 1, false]], 'an underpass along it stays');
   assert.deepEqual(stretches([B(0.2, 0.3), T(0.3, 1)]), [[0, 0.2, false], [0.2, 0.3, true]], 'a tunnel from a bridge on');
   assert.deepEqual(stretches([B(0.1, 0.3), B(0.25, 0.5)]), [[0, 0.1, false], [0.1, 0.5, true], [0.5, 1, false]], 'overlapping, one bridge');
+});
+
+// What a road is of is told by stretch: Siena's white roads begin as asphalt, and were drawn as that to their end.
+test('a road is cut where its surface changes, and a bit of a few metres goes with the one before it', () => {
+  const G = { value: 'gravel', between: [0.2, 0.6] }, P = { value: 'paved', between: [0, 0.2] };
+  assert.deepEqual(surfacesOf(null, 0, 1), [[0, 1, null]]);
+  assert.deepEqual(surfacesOf([{ value: 'gravel' }], 0.1, 0.9), [[0.1, 0.9, 'gravel']], 'one for all of it');
+  assert.deepEqual(surfacesOf([P, G], 0, 1), [[0, 0.2, 'paved'], [0.2, 0.6, 'gravel'], [0.6, 1, null]]);
+  assert.deepEqual(surfacesOf([P, G], 0.3, 0.5), [[0.3, 0.5, 'gravel']], 'a bridge in the gravel');
+  assert.deepEqual(surfacesOf([P, { value: 'paved', between: [0.2, 1] }], 0, 1), [[0, 1, 'paved']], 'told in two, one road');
+  assert.deepEqual(surfacesOf([P, { value: 'dirt', between: [0.2, 0.21] }, { value: 'gravel', between: [0.21, 1] }], 0, 1, 0.05), [[0, 0.21, 'paved'], [0.21, 1, 'gravel']]);
 });
 
 // The whole bake on a map with nothing on it and ground 12.5 m high: a
