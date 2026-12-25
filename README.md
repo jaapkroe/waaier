@@ -18,37 +18,41 @@ It runs in the browser, needs no account and costs nothing.
 **Ride together.** Start a group and share the link: there is room for 16
 riders, and four more to cheer or coach. The video call goes straight from
 device to device. Nobody is left behind at the line: the countdown waits until
-everyone has the road on their screen. Strong and not so strong legs can share a
-wheel: before the start you choose whether 80% of your FTP goes as fast as 80%
-of anyone's, whether the group holds you together, or whether it is each for
-themselves.
+everyone has the road on their screen, for a minute at most. Strong and not so
+strong legs can share a wheel: before the start you choose whether 80% of your
+FTP goes as fast as 80% of anyone's, whether the group holds you together, or
+whether it is each for themselves.
 
-**Ride real roads.** Dozens of them, from the Kwaremont's cobbles and the Alpe
-d’Huez to Tuscany's gravel and Mount Fuji, with the houses, trees and mountains
-that stand there. Choose by where you want to be or by what your legs want: a
-climb, cobbles, gravel, a city or a short lap to race round. Or load a GPX of
-your own. You pick the season, the hour and the weather, and yes, that includes
-a shower halfway up the Stelvio. See it in 3D, drawn flat in 2D for an older
-phone, or as street photos.
-
-**Explore.** Alone, you need no route: start where one of ours does and choose your
-own turns, left, right or straight on, at every junction for kilometres around. The
-way you take is lit on the road, and where the road ends you turn round.
+**Ride real roads.** Nearly seventy routes in some forty countries, from a lap of
+a kilometre between the banks of London to the four passes of the Sellaronda,
+with the houses, trees and mountains that stand there. Choose by where you want to
+be or by what your legs want: a climb, cobbles, gravel, a city or a short lap to
+race round. Or load a GPX of your own. You pick the season, the hour and the
+weather, and yes, that includes a shower halfway up the Stelvio. See it in 3D,
+drawn flat in 2D for an older phone, or as street photos.
 
 | | |
 |:---:|:---:|
-| <img src="docs/screenshots/strade.webp" width="410" alt="A white gravel road in Tuscany in the evening"><br>Tuscany's white roads | <img src="docs/screenshots/vevey.webp" width="410" alt="Riders on the Corniche of the Lavaux, high above Lake Geneva, in autumn"><br>The Lavaux in autumn |
-| <img src="docs/screenshots/golden.webp" width="410" alt="On the Golden Gate Bridge"><br>The Golden Gate, on the way to Hawk Hill | <img src="docs/screenshots/zeeland.webp" width="410" alt="Along the towers of the storm surge barrier in the Oosterschelde"><br>The storm surge barrier in Zeeland |
-| <img src="docs/screenshots/kwaremont.webp" width="410" alt="The setts of the Oude Kwaremont in spring"><br>The setts of the Kwaremont. That is your name on the road | <img src="docs/screenshots/stelvio.webp" width="410" alt="The climb to the Stelvio in the rain"><br>The Stelvio. You asked for rain |
-| <img src="docs/screenshots/trollstigen.webp" width="410" alt="Riders on Trollstigen, with its hairpins below them"><br>Up the eleven hairpins of Trollstigen | <img src="docs/screenshots/flat.webp" width="410" alt="The road to the Cauberg drawn flat, with cows"><br>The same world in 2D, cows included |
+| <img src="docs/screenshots/como.webp" width="410" alt="The road along Lake Como, between the rock and the water"><br>Along Lake Como, to the Madonna del Ghisallo | <img src="docs/screenshots/hafeet.webp" width="410" alt="Up the bare rock of Jebel Hafeet in the evening sun"><br>Jebel Hafeet, when the worst of the heat is over |
+| <img src="docs/screenshots/kwaremont.webp" width="410" alt="The setts of the Oude Kwaremont in spring"><br>The setts of the Kwaremont | <img src="docs/screenshots/golden.webp" width="410" alt="On the Golden Gate Bridge"><br>The Golden Gate, on the way to Hawk Hill |
+| <img src="docs/screenshots/strade.webp" width="410" alt="A white gravel road in Tuscany in the evening"><br>Tuscany's white roads | <img src="docs/screenshots/chapman.webp" width="410" alt="Under the gallery of Chapman’s Peak Drive, high above the sea"><br>Chapman's Peak, near Cape Town |
+| <img src="docs/screenshots/stelvio.webp" width="410" alt="The climb to the Stelvio in the rain"><br>The Stelvio. You asked for rain | <img src="docs/screenshots/flat.webp" width="410" alt="A hill in South Limburg drawn flat, with cows"><br>The same world in 2D, cows included |
 
-**Feel the wind.** Your speed comes from [real physics](docs/physics.md):
-your watts, the slope, the road and the air. Behind a wheel you catch over a
-third less wind, in a long line nearly half. And you can let it blow, up to six
-Beaufort: into it you suffer, before it you fly, and with the wind from the side
-the group fans out across the road in a real waaier. No room left in it? Then you
-ride in the gutter. Your trainer feels all of that, follows the slope, and gets
-heavier on gravel.
+**Explore.** Alone, you need no route: start where one of ours does and choose
+your own turns, left, right or straight on, for kilometres around. The way you
+take is lit on the road, and where the road ends you turn round.
+
+<img src="docs/screenshots/explore.webp" width="840" alt="At a junction in Amsterdam, with the way to the left lit on the road">
+
+**Feel the wind.** Your speed comes from [real physics](docs/physics.md): your
+watts, the slope, the road and the air. Behind a wheel you catch over a third less
+wind, in a long line nearly half. And you can let it blow, up to six Beaufort:
+into it you suffer, before it you fly, and with the wind from the side the group
+fans out across the road in a real waaier. No room left in it? Then you ride in
+the gutter. Your trainer feels all of that, follows the slope, and gets heavier on
+gravel.
+
+<img src="docs/screenshots/waaier.webp" width="840" alt="Seven riders in an echelon across the storm surge barrier in Zeeland, the wind from the right, and an eighth who found no place in it">
 
 **Train.** Pick a workout or a plan of a few weeks, build your own, or open a
 `.zwo`, `.erg` or `.mrc`. A coach can make it harder or easier for everyone or
@@ -61,7 +65,7 @@ letters. No idea what your FTP is? There is a test for that, and it hurts.
 computer riders who jump along when you attack. There is a crowd on the climbs
 and confetti at the finish, and Waaier remembers your best time up every climb.
 
-<img src="docs/screenshots/finish.webp" width="840" alt="The last metres to the finish at the top of the Alpe d’Huez, between the crowd">
+<img src="docs/screenshots/finish.webp" width="840" alt="The last metres to the finish at the top of the Mont Ventoux, between the crowd">
 
 **Look the part.** Choose your jersey, helmet, socks and bike. Everyone in the
 group sees you ride in it.
