@@ -150,19 +150,21 @@ export function plantTrees(W) {
     }
     plant(x, y, 'bush', sizeOf('bush', hash2(i, j * 5)) * (k === FOREST ? 0.7 + 1.1 * hash2(i + 3, j) ** 2 : 0.85), i * 17 + j * 3);
   });
-  // Trees in a row along our road through open land, on one side or on both.
-  if (S.rows) {
-    const [share, kinds, gap] = S.rows, near0 = Math.round(world.lat0 * 1e4) % 997;
+  // Trees in a row along our road through open land, on one side or on both; where a stretch says so (stretches.js), on both and in a town too.
+  if (S.rows || road.some(p => p.has?.rows)) {
+    const near0 = Math.round(world.lat0 * 1e4) % 997;
     for (let n = 1; n + 1 < road.length; n++) {
-      const p = road[n], at = Math.floor((p.d + begins) / ROW), kind = pickOf(kinds, hash2(at, near0 + 5));
+      const p = road[n], own = p.has?.rows, [share, kinds, gap] = own ? [1, ...own] : S.rows || [];
+      if (!kinds) continue;
+      const at = Math.floor((p.d + begins) / ROW), kind = pickOf(kinds, hash2(at, near0 + 5));
       if (hash2(at, near0) > share || Math.floor((p.d + begins) / gap) === Math.floor((road[n - 1].d + begins) / gap) || !ours(p.d) || twice[n] || deck[n]) continue;
       for (const e of [-1, 1]) {
-        if (hash2(at, near0 + 9) > 0.55 && (e > 0) !== hash2(at, near0 + 11) > 0.5) continue;
+        if (!own && hash2(at, near0 + 9) > 0.55 && (e > 0) !== hash2(at, near0 + 11) > 0.5) continue;
         if (mouth[e > 0 ? 1 : 0][n]) continue;
-        const by = beside[n][e > 0 ? 1 : 0], o = e * (p.q.w / 2 + (by?.ditch > 0 ? by.E[LAST - 2] + 0.7 : 1.9 + 0.8 * hash2(at, near0 + 13)));
+        const by = beside[n][e > 0 ? 1 : 0], o = e * (p.q.w / 2 + (by?.ditch > 0 ? by.E[LAST - 2] + 0.7 : 1.9 + 0.8 * hash2(at, near0 + 13) + (by?.town ? PAVEMENT - 1.2 : 0)));
         const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
         const land = cls.nearest(p.x + Math.cos(p.dir) * e * 14, p.y - Math.sin(p.dir) * e * 14);
-        if (!OPEN.includes(land) && land !== HEATH) continue;
+        if (own ? WATERS.includes(land) : !OPEN.includes(land) && land !== HEATH) continue;
         plant(x, y, kind, sizeOf(kind, 0.35 + 0.4 * hash2(n, e + 3)), n * 7 + e);
       }
     }

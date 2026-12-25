@@ -6,8 +6,6 @@ import { BARE, leavesOf } from './kinds.js';
 import { blend, hex, noise } from './maths.js';
 
 export const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] = [...Array(19).keys()];
-// The colours of a road of dirt, and of one unpaved.
-export const LOOSE = { dirt: '#a8916d', unpaved: '#b29c7a' };
 // That of a pavement, a footway and a yard, of slabs.
 export const SLABS = '#8d867d';
 export const SNOWY = [236, 240, 243]; // what lies on roofs and pavements up high
@@ -41,7 +39,7 @@ export const MATERIALS = [
   { name: 'setts', size: 2, shine: 0.7, dark: 0.32, plain: BASE.cobble },
   { name: 'clinkers', size: 2, shine: 0.7, dark: 0.32, plain: '#75655c' },
   { name: 'gravel', size: 1.6, dark: 0.32, plain: BASE.gravel },
-  { name: 'dirt', size: 1.6, dark: 0.32, plain: LOOSE.dirt },
+  { name: 'dirt', size: 1.6, dark: 0.32, plain: BASE.dirt },
   { name: 'verge', size: 1.6, dark: 0.15, plain: BASE.verge },
 ];
 export const materialPicture = m => `textures/${m.name}.webp`;

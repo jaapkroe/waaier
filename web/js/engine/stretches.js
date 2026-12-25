@@ -27,6 +27,7 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //   banks how high the land stands over a sunken road, left and right, m: earth, or what it was cut into (cut)
 //   dike  how high a dike along it stands over it, left and right, m: with a slope of grass on each side
 //   cut   of what the slopes it was cut into are, where its region (looks.js) has another
+//   rows  trees in a row on both sides, also in a town: [their kinds and shares, m apart]
 //   open  no trees beside it, though the map has a wood there: -1 left, 1 right, 0 on both sides
 //   bare  what the bare land round the route is of, where its region (looks.js) has another; of all the land of who rides there
 export const STRETCHES = {
@@ -78,11 +79,18 @@ export const STRETCHES = {
   boxmeer: [
     { from: [51.64877, 5.94505], to: [51.64737, 5.94065], has: { red: true, edge: null }, via: [[51.64842, 5.94392], [51.64834, 5.94366]] },
   ],
-  reis: [{ at: [39.838, 2.806], r: 1700, has: { mid: null, rail: { of: 'logs', c: LOGS } } }],
+  reis: [
+    { at: [39.838, 2.806], r: 1700, has: { mid: null } },
+    { at: [39.8345, 2.8047], r: 200, has: { rail: { of: 'logs', c: LOGS } } },
+  ],
   capetown: [
     { from: [-34.08679, 18.35567], to: [-34.08793, 18.35592], has: { roof: { of: 'gallery', side: -1 }, rail: {} }, via: [[-34.08727, 18.35616]] },
     { from: [-34.08793, 18.35592], to: [-34.08915, 18.35384], has: { roof: { of: 'rock', side: -1 }, rail: {} }, via: [
       [-34.0883, 18.35581], [-34.08855, 18.35551]] },
+  ],
+  depanne: [
+    { at: [51.0316, 2.6083], r: 400, has: { rows: [{ poplar: 1 }, 9] } },
+    { at: [51.0534, 2.5938], r: 400, has: { rows: [{ poplar: 1 }, 9] } },
   ],
   drenthe: [{ at: [52.79, 6.56], r: 6000, has: { path: '#9e9a97' } }],
   edelweiss: [
@@ -110,7 +118,6 @@ export const STRETCHES = {
     { from: [35.38023, 138.85863], to: [35.37162, 138.86018], has: { mid: every(5, 10, { c: WHITE }) }, via: [
       [35.37853, 138.85836], [35.37647, 138.85846], [35.37525, 138.8588], [35.37369, 138.86008]] },
   ],
-  ghisallo: [{ at: [45.92, 9.28], r: 8500, has: { rail: { of: 'beam', c: STEEL } } }],
   groesbeek: [
     { from: [51.83357, 5.90495], to: [51.83423, 5.90853], has: { banks: [5, 5] }, via: [[51.83436, 5.90432], [51.83401, 5.90701]] },
     { from: [51.83411, 5.90445], to: [51.83428, 5.90485], has: { banks: [5, 0] }, via: [[51.83436, 5.90432]] },
@@ -204,14 +211,19 @@ export const STRETCHES = {
       [51.68914, 3.78596], [51.68782, 3.78554], [51.6871, 3.78471], [51.68476, 3.77851], [51.68059, 3.76925]] },
   ],
   prato: [
-    { at: [46.541, 10.482], r: 2800, has: { mid: null } },
-    { at: [46.613, 10.565], r: 7900, has: { rail: { of: 'beam', c: STEEL } } },
+    { at: [46.541, 10.482], r: 2800, has: { mid: null, rail: { of: 'wall' } } },
   ],
   rio: [{ at: [-22.9684, -43.2469], r: 1002, has: { mid: { c: YELLOW }, edge: null } }],
   rotorua: [{ at: [-38.195, 176.29], r: 6000, has: { surface: 'dirt' } }],
-  sella: [{ at: [46.525, 11.83], r: 8500, has: { rail: { of: 'beam', c: STEEL } } }],
+  sanremo: [
+    { at: [43.8172, 7.8286], r: 250, has: { rows: [{ palm: 1 }, 7] } },
+    { at: [43.8215, 7.7868], r: 900, has: { rows: [{ palm: 0.7, broad: 0.3 }, 11] } },
+  ],
   siena: [{ at: [43.275, 11.539], r: 4300, has: { bare: 'grass', cut: { wall: 0, rock: 0 }, rail: {}, kerb: false } }],
-  teide: [{ at: [28.2, -16.655], r: 4600, has: { rail: { of: 'logs', c: LOGS } } }],
+  teide: [
+    { at: [28.2, -16.655], r: 4600, has: { rail: { of: 'logs', c: LOGS } } },
+    { at: [28.0587, -16.7232], r: 700, has: { rows: [{ palm: 1 }, 9] } },
+  ],
   trollstigen: [
     { at: [62.481, 7.675], r: 5000, has: { mid: null, edge: every(3, 9) } },
     { at: [62.4585, 7.6705], r: 480, has: { rail: { of: 'wall' } } },

@@ -28,7 +28,7 @@ const share = v => v >= 0 && v <= 1, list = (l, ok) => Array.isArray(l) && l.len
 const mix = m => m && Object.keys(m).length > 0 && Object.entries(m).every(([k, v]) => KIND[k] && v >= 0) && Math.abs(Object.values(m).reduce((a, b) => a + b) - 1) < 1e-9;
 // What each field of a region may hold; a field not here is one no code reads.
 const REGION = {
-  walls: colours, roofs: colours, road: colour, path: colour, verge: colour, cobble: colour, gravel: colour, paving: v => ['setts', 'clinkers'].includes(v), hill: v => typeof v === 'boolean',
+  walls: colours, roofs: colours, road: colour, path: colour, verge: colour, cobble: colour, gravel: colour, dirt: colour, paving: v => ['setts', 'clinkers'].includes(v), hill: v => typeof v === 'boolean',
   floors: l => Array.isArray(l) && l.length > 0 && l.every(f => Number.isInteger(f) && f >= 1 && f <= 8),
   shapes: l => list(l, s => ['gabled', 'hipped', 'half_hipped', 'mansard', 'flat', 'skillion', 'pyramidal'].includes(s)),
   pitch: v => v >= 10 && v <= 50, eaves: v => v >= 0.2 && v <= 1.2, upper: v => v === null || colours(v),

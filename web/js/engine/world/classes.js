@@ -1,6 +1,6 @@
 // How a road of the map's class and surface looks and rides.
 import { hintsOf, stretchesOn } from '../stretches.js';
-import { LOOSE, SEA, SLABS, WATER } from './land.js';
+import { SEA, SLABS, WATER } from './land.js';
 import { placer } from './line.js';
 
 // What the map calls paving stones, in a colour of the region S.
@@ -22,7 +22,7 @@ export const isTrail = k => k === 'path' || k === 'bridleway';
 // and those along its edges }. Setts and clinkers are in the place's colour
 // (red-brown in the Low Countries, grey stone in the mountains), red ones on
 // a cycle path, which is red itself but in a hill land; without lines, as
-// gravel and earth (LOOSE) are.
+// gravel and earth are.
 export function lookOf([k, surf], S, has = {}) {
   const { hill } = S, on = has.surface ?? surf, cycles = k === 'cycleway', path = isTrail(k) || k === 'footway', lined = LINED.test(k);
   const known = on === '' || on === 'paved' ? 'asphalt' : on === 'paving_stones' ? (PAVEMENTS.test(k) ? 'slabs' : 'setts') : on === 'gravel' ? on
@@ -34,7 +34,7 @@ export function lookOf([k, surf], S, has = {}) {
   const red = !hill && (cycles || !WIDE[k]) && !path, bare = { w, mid: false, edge: false };
   if (of === 'setts') return { ...bare, ...paved(S, red ? S.path : S.cobble) };
   if (of === 'gravel') return { ...bare, colour: S.gravel, mat: of };
-  if (of === 'dirt') return { ...bare, colour: LOOSE[on] || LOOSE.dirt, mat: of };
+  if (of === 'dirt') return { ...bare, colour: S.dirt, mat: of };
   if (of === 'slabs') return { ...bare, colour: SLABS, mat: of };
   const colour = laid ? has.path : red ? S.path : k === 'track' ? '#8b8e93' : S.road;
   return { w, colour, mat: of, mid: cycles ? 'path' : lined || !WIDE[k] && !path, edge: lined || (hill && !WIDE[k] && !path) };
@@ -120,7 +120,7 @@ export function surfaces(world, route) {
   const bare = o => !!o && (!o[1] || o[1] === 'unknown') && (isTrail(o[0]) || o[0] === 'track');
   for (let i = 0, j; i < kind.length; i = j + 1) {
     for (j = i; bare(own[j]);) j++;
-    const long = (j - i) * route.step > LINK, of = j > i && [kind[i - 1], kind[j]].find(k => LOOSE[k] || (k === 'gravel' && !long));
+    const long = (j - i) * route.step > LINK, of = j > i && [kind[i - 1], kind[j]].find(k => k === 'dirt' || k === 'unpaved' || (k === 'gravel' && !long));
     if (of || long) kind.fill(of || 'dirt', i, j);
   }
   const has = route.lat ? hintsOf(stretchesOn(route)) : () => ({});

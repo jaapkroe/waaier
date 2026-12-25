@@ -1380,3 +1380,15 @@ test('a level crossing has its barriers, a tram none', () => {
   const all = fitted(W, 'box').filter(f => Math.abs(f.w - 0.45) < 0.01 || Math.abs(f.l - 0.45) < 0.01).filter(f => Math.abs(f.y - 300) < 9);
   assert.deepEqual(all.map(f => [Math.round(f.x), Math.sign(f.y - 300)]).sort((a, b) => a[0] - b[0]), [[-16, 1], [-8, -1], [-2, 1], [2, -1]]);
 });
+
+test('a stretch has its trees in a row on both sides, in a town behind the pavement', () => {
+  const palms = more => {
+    STRETCHES.t = [{ at: [LAT + 300 / M, LON], r: 200, has: { rows: [{ palm: 1 }, 10] } }];
+    try { return [...world({ z: () => 5, style: 'med', country: 'IT', ...more }).W.blocks.values()].flatMap(b => { const t = b.trees.palm; return t ? Array.from({ length: t.n }, (_, i) => [...t.a.subarray(i * 8, i * 8 + 2)]) : []; }); } finally { delete STRETCHES.t; }
+  };
+  for (const more of [{ land: 0 }, { land: 7, houses: street(12, 2, 14) }]) {
+    const at = palms(more);
+    for (const e of [-1, 1]) { const side = at.filter(([x, y]) => x * e > 0 && Math.abs(x) < 9 && y > 100 && y < 500); assert.ok(side.length > 25, `${side.length} on side ${e}`); }
+    if (more.houses) assert.ok(at.every(([x]) => Math.abs(x) > 3.2 + 1.6), 'none on the pavement');
+  }
+});
