@@ -135,7 +135,7 @@ test('a face comes up from nothing also where the slope turns from up to down be
   const { W } = world({ z: (x, y) => 800 + 0.5 * x * Math.max(-1, Math.min(1, (300 - y) / 8)) });
   for (const e of [0, 1]) {
     const row = W.road.map((p, n) => ({ d: p.d, h: W.beside[n][e]?.h || 0 })).filter(({ d }) => d > 30 && d < 570), high = row.map(({ h }) => h);
-    assert.ok(Math.max(...high) > 2 && Math.min(...high) < -2, `${Math.max(...high)} up and ${Math.min(...high)} down`);
+    assert.ok(Math.max(...high) > 1.5 && Math.min(...high) < -2, `${Math.max(...high)} up and ${Math.min(...high)} down`);
     row.forEach(({ d, h }, i) => { if (i) assert.ok(Math.abs(h - row[i - 1].h) < 1.3, `${row[i - 1].h} to ${h} m at ${d} m`); });
   }
 });

@@ -211,7 +211,7 @@ export const STRETCHES = {
       [51.68914, 3.78596], [51.68782, 3.78554], [51.6871, 3.78471], [51.68476, 3.77851], [51.68059, 3.76925]] },
   ],
   prato: [
-    { at: [46.541, 10.482], r: 2800, has: { mid: null, rail: { of: 'wall' } } },
+    { at: [46.541, 10.482], r: 2800, has: { mid: null, rail: { of: 'wall' }, cut: { wall: 0.85, rock: 0.1 } } },
   ],
   rio: [{ at: [-22.9684, -43.2469], r: 1002, has: { mid: { c: YELLOW }, edge: null } }],
   rotorua: [{ at: [-38.195, 176.29], r: 6000, has: { surface: 'dirt' } }],

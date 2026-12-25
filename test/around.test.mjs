@@ -113,7 +113,7 @@ test('each route has its own lines, red lanes and rails', () => {
     const on = what(id, spot);
     assert.deepEqual(LINES.filter(k => on.has(k)), all, `${id} at ${spot}`);
   }
-  for (const [id, spot, rail] of [['prato', [46.53347, 10.4769], 'wall'], ['reis', [39.83095, 2.80638], 'logs'], ['riosa', [43.2432, -5.92016], 'rail']]) {
+  for (const [id, spot, rail] of [['prato', [46.53347, 10.4769], 'wall'], ['reis', [39.83548, 2.80374], 'logs'], ['reis', [39.83095, 2.80638], 'rail'], ['riosa', [43.2432, -5.92016], 'rail']]) {
     assert.ok(what(id, spot).has(rail), `${id} at ${spot}`);
   }
 });
