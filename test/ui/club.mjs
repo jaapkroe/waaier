@@ -529,4 +529,4 @@ try {
 }
 await b.close();
 stop();
-rmSync(dir, { recursive: true, force: true });
+rmSync(dir, { recursive: true, force: true, maxRetries: 9 }); // the server can still write its last
