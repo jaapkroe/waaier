@@ -262,7 +262,10 @@ export function drawFarGround(W) {
   // rider alone (view/world3d.js), and a neighbour may not be built yet.
   if (far) {
     const inNear = inside(near, 100), inWhole = inside(world.whole || near, far.rim ?? 100), off = (x, y) => (!world.whole || inWhole(x, y) ? covered(x, y, edge - 100) : Infinity);
-    const under = !piece ? inNear : (x, y) => { const m = off(x, y); return m < edge - 100 - far.cell ? 2 : m < Infinity ? 1 : 0; };
+    // Whether a near one lies r m all round (x, y): it ends at its margin, and where the land is of a piece not there. Past the edge of a
+    // world whose far ground is its own nothing is.
+    const lies = (x, y) => off(x, y) < Infinity || (far.rim === 0 && !inWhole(x, y)), amid = (x, y, r) => [-1, 0, 1].every(b => [-1, 0, 1].every(a => lies(x + a * r, y + b * r)));
+    const under = !piece ? inNear : (x, y) => (!(off(x, y) < Infinity) || !amid(x, y, 100) ? 0 : off(x, y) < edge - 100 - far.cell && amid(x, y, far.cell) ? 2 : 1);
     const own = !piece ? inNear : (x, y) => mine(x, y) && off(x, y) < Infinity;
     belt(far, FAR_BLOCK, (i, j, e) => corners(far, i, j, e, (x, y) => !own(x, y)), under, 25, DET.rough ? 0 : Infinity, far.w / 2 - 3);
   }

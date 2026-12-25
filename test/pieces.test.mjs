@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as S from '../web/js/engine/scenery.js';
+import { farOf } from '../web/js/engine/world/crop.js';
 import * as R from '../web/js/engine/route.js';
 
 // The world of a long route in pieces (docs/world3d.md, "A world in pieces"),
@@ -124,6 +125,17 @@ test('stretches cut from one world are together that world', () => {
     if (W && Math.abs(u - 200) < 700) { under++; assert.ok(z < W.G.at(u, w) - 10, `${u}, ${w}: the far ground ${z} m, the near ${W.G.at(u, w)}`); } else beyond++;
   }
   assert.ok(under > 100, `${under} corners under near ground, ${beyond} elsewhere`);
+  // On a hillside too: where the near ground ends at the land of a piece that is not there, the far ground beside it is not lowered to the
+  // lowest of the hill round it: the mountain would end there, as a horn in the air.
+  const steep = new S.Grid(g, Float32Array.from({ length: g.w * g.h }, (_, k) => (k % g.w) * 8)), slope = { ...world, near: steep, far: Object.assign(farOf({ near: steep }), { rim: 100 }), houses: [], trees: [] };
+  const one = S.raise(S.crop(slope, route, [held.pieces[0].from, held.pieces[0].to]), route, { detail: 0, ...held.share(0), held: [held.share(0).held[0]] });
+  let ends = 0;
+  for (const { m: { far } } of one.blocks.values()) for (let v = 0; far && v < far.nv; v++) {
+    const [u, w, z] = far.p.subarray(v * 3, v * 3 + 3), k = one.mine(u, w);
+    if (Math.abs(u - 200) > 900 || [-1, 1].every(e => one.mine(u, w + e * 90) === k)) continue;
+    ends++; assert.ok(z > steep.at(u, w) - 26, `${u}, ${w}: the far ground ${z} m, the land ${steep.at(u, w)}`);
+  }
+  assert.ok(ends > 3, `${ends} corners by the end of the near ground`);
   const stand = W => [...W.blocks.values()].flatMap(b => Object.values(b.trees).flatMap(t => Array.from({ length: t.n }, (_, i) => [...t.a.subarray(i * 8, i * 8 + 2)]))).filter(close)
     .map(p => p.map(v => v.toFixed(1)).join()).sort();
   assert.ok(stand(whole).length > 100);
