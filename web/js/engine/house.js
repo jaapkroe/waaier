@@ -793,7 +793,7 @@ function shopFront(D, side, use, i) {
           frame: shut ? DARK : pick(look.doors, seed), band: 0, deep: 0.18, seed: inside(seed + k) });
     }
     if (hash(seed * 45.7) < 0.7) sign(D, side, w / 2, w * 0.86, zf + 2.62, pick(look.shops || SHOPS, seed * 1.7), eats);
-    if (hash(seed * 46.1) < 0.5 && roomy(D, side, 1.5)) {
+    if (hash(seed * 46.1) < 0.5 && roomy(D, side, 1.5) && [0.2, w - 0.2].every(s => clear(D, side, 1.7, s))) {
       const top = zf + 3.3, col = pick([hex('#8b8d8c'), hex('#8c5a45'), hex('#6f7a80')], seed);
       F.plank(side.at(w / 2, 0, top + 0.12), side.at(w / 2, 1.7, top - 0.24), w + 0.2, 0.05, col, col, { of: 'iron', small: false });
       for (const s of [0.2, w - 0.2]) { const [x, y] = side.at(s, 1.55, 0); F.cyl(x, y, D.rise(x, y) - 0.1, top - 0.22, 0.05, 0.05, 6, hex('#9a8f80')); }

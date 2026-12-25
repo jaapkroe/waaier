@@ -113,6 +113,18 @@ test('no window lies in the ground, nor against another house', () => {
   assert.ok(on(level).some(o => o.x > 4.9) && !on(against).some(o => o.x > 4.9), 'none on the side of its neighbour');
 });
 
+test('the roof of a shop over the path stands on no post in a street round the corner', () => {
+  const posts = apart => { let n = 0;
+    for (let seed = 1; seed < 40; seed++) {
+      const { m, ctx } = ctxAt(1, { region: region('rwanda', 'RW'), apart });
+      house(ctx, { ...HOUSE, seed, kin: seed, town: true, more: { use: 'shop' } });
+      n += readBack(m.fits, ['rod']).filter(o => o.h > 2 && o.l < 0.2 && o.z < 0.5).length;
+    }
+    return n; };
+  assert.ok(posts(() => 9) > 10, `${posts(() => 9)} posts where there is room`);
+  assert.equal(posts(x => (x > 1 ? 0 : 9)), 0);
+});
+
 test('a house whose ground falls away under it has windows all the way down, on every floor there is room for', () => {
   const { m, ctx } = ctxAt(1);
   house(ctx, { ...HOUSE, floor: 9.3, rise: () => 0 });
