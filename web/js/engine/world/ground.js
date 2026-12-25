@@ -1,7 +1,7 @@
 // The ground of the 3D world (scenery.js): its colours, its tiles near the
 // road, the far ground and the far view.
 import { CLASS, FARM, FOREST, GRASS, HEATH, LAND_MAT, MEADOW, paint, ROCK, SCRUB, SEA, SNOW, WATER_MAT } from './land.js';
-import { EX, FAR_BLOCK, ROAD_STEP, TILE, VIEW_BLOCK } from './levels.js';
+import { EX, FAR_BLOCK, TILE, VIEW_BLOCK } from './levels.js';
 import { noise, smooth } from './maths.js';
 import { FINE } from './small.js';
 
@@ -60,11 +60,8 @@ export function mixColours(W) {
   // steep for grass, and snow up high.
   // Beyond the classes the ground at 0 m is the sea (the bake lifts its
   // floor to it), the rest wood, or meadow up high.
-  // cut: how far it stands above a mountain road with edge lines beside it,
-  // m: such a road was blasted or walled into the slope, and a bank of a
-  // few metres over it is rock.
   const acc = [0, 0, 0], ks = new Int8Array(9);
-  const colour = (x, y, z, foot, nz, dRoad, cut = 0) => {
+  const colour = (x, y, z, foot, nz, dRoad) => {
     acc[0] = acc[1] = acc[2] = 0;
     const wx = (noise(x, y, 14) - 0.5) * 6, wy = (noise(y + 50, x, 14) - 0.5) * 6;
     let wild = 0, water = 0, outside = 0, n = 0;
@@ -93,7 +90,7 @@ export function mixColours(W) {
     for (const k of ks) if (LAND_MAT[k] === mat) n++;
     for (const k of ks) if (LAND_MAT[k] === mat) paint(acc, k, k === FARM ? n70 : n25, 1 / n, own, now.fields);
     const steep = 1 - nz;
-    let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : !sea ? smooth(1.5, 4, cut) * smooth(0.06, 0.2, steep) : 0;
+    let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : 0;
     // Nothing grows on a face: beside a road in the hills too it is rock.
     if (hill && !sea && dRoad <= 45) rock = Math.max(rock, smooth(0.32, 0.5, steep));
     if (outside) rock = Math.max(rock, Math.min(1, smooth(2250, 2500, z) + smooth(0.35, 0.6, steep)) * (outside / 9));
@@ -112,7 +109,7 @@ export function mixColours(W) {
 
 // The near ground, tile by tile.
 export function drawGround(W) {
-  const { DET, piece, mine, phase, hill, near, road, dist, from, zn, ground, small, blockAt, meshOf, grow, reach, edge, tw, th, tileStep, colour } = W;
+  const { DET, piece, mine, phase, near, dist, ground, small, blockAt, meshOf, grow, reach, edge, tw, th, tileStep, colour } = W;
   phase('ground');
   const gi = (i, j) => ground[Math.min(near.h - 1, Math.max(0, j)) * near.w + Math.min(near.w - 1, Math.max(0, i))];
   for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
@@ -144,8 +141,7 @@ export function drawGround(W) {
         const x = near.x(i), y = near.y(j), low = small.id(i * FINE, j * FINE), z = low < 0 ? high(i, j) : Math.min(high(i, j), small.drawn[low]);
         let nx = -((gi(i + s, j) - gi(i - s, j)) * EX) / (2 * e), ny = ((gi(i, j + s) - gi(i, j - s)) * EX) / (2 * e), nz = 1;
         const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
-        const k = j * near.w + i, by = hill && dist[k] < 45 && road[Math.min(road.length - 1, Math.round(from[k] / ROAD_STEP))].q.edge;
-        const c = colour(x, y, z, Math.max(2.5, e / 2), nz, dist[k], by ? z - zn[k] : 0);
+        const c = colour(x, y, z, Math.max(2.5, e / 2), nz, dist[j * near.w + i]);
         row.push(m.v(x, y, z, [nx, ny, nz], c, c[3]));
         grow(b, x, y, z);
       }
@@ -163,8 +159,7 @@ export function drawGround(W) {
         return ((q < 0 ? z : small.drawn[q]) - (p < 0 ? z : small.drawn[p])) / ((p < 0 || q < 0 ? 1 : 2) * f);
       };
       const n = [-slope([I - 1, J], [I + 1, J]) * EX, slope([I, J - 1], [I, J + 1]) * EX, 1], l = Math.hypot(...n);
-      const k = (J >> 2) * near.w + (I >> 2), by = hill && d < 45 && dist[k] < 1e8 && road[Math.min(road.length - 1, Math.round(from[k] / ROAD_STEP))].q.edge;
-      const c = colour(x, y, z, 1.6, 1 / l, d, by ? z - zn[k] : 0);
+      const c = colour(x, y, z, 1.6, 1 / l, d);
       v = mesh.v(x, y, z, n, c, c[3]);
       grow(b, x, y, z);
       there.set(key, v);

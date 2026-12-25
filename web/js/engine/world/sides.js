@@ -29,6 +29,8 @@ const FALL = 3;    // m the land falls beside a road before it has a rail or a w
 const FACE_LEAST = 20; // m along the road
 const ENDS = 0.5;  // m up a m along the road that a face or a wall has at its ends
 const WALL_MOST = 3; // m: how high a wall over our road is where the map has none
+const LIES = 0.85; // m a m out: how steep a slope lies over the face that holds its foot
+const FACE_LOW = [0.7, 2.2], FACE_MOST = 9; // m: how high that is, from and to, where no more is needed; and at most
 const TWIST = 0.25, ROUND = 0.8; // m a m up: how much more one leans back than the sample before it; and m, how much nearer its foot is
 const EVEN = 6;    // samples: how far round about the top of a wall is evened out
 const WALLS = new Set(['wall', 'retaining_wall']), HOLDS = new Set([...WALLS, 'guard_rail', 'jersey_barrier']); // of the map's lines
@@ -228,8 +230,10 @@ export function shapeSides(W) {
     });
   });
   const roomOf = o => Math.min(o.to, o.room);
-  // How high the face or the bank beside it is: where a hill road was cut into the slope, a face that takes most of the
-  // rise (up); where it falls away, a wall or a bank down. Even along the road, so it comes and goes slowly.
+  // How high the face or the bank beside it is: where a hill road was cut into the slope, a low face that holds the slope's foot, and as
+  // much higher as that rises more than a slope lies (up); where it falls away, a wall or a bank down. Even along the road, so it comes
+  // and goes slowly.
+  const low = (n, o) => FACE_LOW[0] + (FACE_LOW[1] - FACE_LOW[0]) * noise(road[n].d + begins, o.s * 71 + 9, 110);
   along(list => {
     const raw = list.map((o, n) => {
       if (!o || o.deck || o.open || o.path || (roomOf(o) < LEAST && !o.water && !(o.leg?.up < -1)) || (o.town && fronts[o.s > 0 ? 1 : 0][n])) return 0;
@@ -237,7 +241,8 @@ export function shapeSides(W) {
       // Not on the inside of a hairpin; nor where another road goes up through it, only beyond one that runs along with ours.
       if (road[n].bend * o.s > 0.045 || o.cut) return 0;
       if (road[n].has.dike?.[o.s > 0 ? 1 : 0]) return 0; // a slope from its foot on
-      if (o.up > 1.1 && (hill || banked(n, o))) return Math.min(o.town ? 2.2 : 5.2, o.up * 0.72);
+      if (o.up > 1.1 && banked(n, o)) return Math.min(5.2, o.up * 0.72);
+      if (o.up > 1.1 && hill) return Math.min(o.town ? 2.2 : FACE_MOST, o.up * 0.72, Math.max(low(n, o), o.up - LIES * (roomOf(o) - 1)));
       if (o.up < -1 && o.water) return o.up - 0.2; // down into it
       if (o.up < -1) return Math.max(o.town ? -2.2 : -7, o.up * 0.9);
       return 0;

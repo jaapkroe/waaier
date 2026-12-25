@@ -20,7 +20,7 @@ const isTall = o => Math.abs(o?.h || 0) >= (o?.of === 'wall' ? 0.3 : 0.9);
 // plain(a, c, b): from sample a to c the same for far off (levels.js's KINDS).
 // kerbed(o): whether a side has a kerb.
 export function roadside(W) {
-  const { road, beside, small, cls, colour, hill, verge, own, snowAt, meshOf, grow, detail, S, C } = W;
+  const { road, beside, small, cls, colour, verge, own, snowAt, meshOf, grow, detail, S, C } = W;
   const KERBS = (C.kerb || ['#aba79c']).map(hex), SLAB = hex(SLABS), GRIT = blend(verge, hex('#7f7565'), 0.6);
   const kerbOf = p => KERBS[Math.floor(p.d / ROAD_STEP) % KERBS.length];
   const snowed = (c, z) => { const k = snowAt(z) * 0.85; return k ? blend(c, SNOWY, k) : c; };
@@ -63,7 +63,7 @@ export function roadside(W) {
     if (j === SHOULDER) return [snowed(verge, z), MAT.verge, 1];
     if (o.ditch > DRY && j === TOP + 1) return [GROUND[WATER][0], WATER_MAT, 0.8];
     const [a, b] = [Math.max(1, j - 1), Math.min(LAST - 1, j + 1)], g = ((o.Z[b] - o.Z[a]) * EX) / Math.max(0.2, o.E[b] - o.E[a]);
-    const c = colour(x, y, z, 1.6, 1 / Math.hypot(1, g), 0, hill && o.h > 0 ? z - p.z : 0);
+    const c = colour(x, y, z, 1.6, 1 / Math.hypot(1, g), 0);
     return [c, c[3], (j === o.face && o.h > 0) || (o.ditch > 0 && (j === TOP || j === TOP + 2)) ? 0.7 : 1];
   };
   // Corner i of a stop's side e, of the strip from point j to the next; town: with its kerb, whose edges are sharp, so each strip has its own.

@@ -217,8 +217,10 @@ road is that pavement, and not laid a second time. In the Low Countries now and 
 ditch, elsewhere where the map has one. The road itself is round, so water runs off, and tilts into a bend; what
 stands or rides on it follows that (`riseOf`).
 
-In the hills the road was cut into the slope. Where the land rises beside it
-there is a face of rock, a bank of earth, as steep as earth lies and grown over
+In the hills the road was cut into the slope. Where the land rises beside it a
+low face holds the foot of the slope, which goes on up behind it with what grows
+there; it is higher only where the land rises more than a slope lies, as at a
+cliff. It is a face of rock, a bank of earth, as steep as earth lies and grown over
 as the land it is of but for some bare patches, or a wall of stone
 (`faces.js`): as the region has them, a wall where the map has one, and what is
 high without one is rock. Where it drops there is one below you. A face comes

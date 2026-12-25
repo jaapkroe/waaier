@@ -54,13 +54,14 @@ test('where the land rises beside a hill road there is a face, where it falls a 
   assert.ok(high.length > 400 && Math.max(...high) < 0.75, `a rail of ${high.length} corners, ${Math.max(...high)} m high`);
 });
 
-test('a high face over the road is the slope itself, no wall, but where the stretch or the map has one', () => {
+test('a low face holds the foot of a slope over the road, and only where that is a cliff it is high: of rock, no wall, but where the map has one', () => {
   const highest = (slope, more) => {
     const { W } = world({ z: (x, y) => 800 - slope * x + y * 0.05, style: 'alps', ...more }), h = { wall: 0, rock: 0 };
     for (const [n, p] of W.road.entries()) { const o = W.beside[n][0]; if (o?.h > 0 && p.d > 100 && p.d < 500) h[o.of] = Math.max(h[o.of] || 0, o.h); }
     return h;
   };
-  const bare = highest(0.62), walled = highest(0.62, { lines: [['retaining_wall', [[-5, 90], [-5, 510]]]] });
+  const slope = highest(0.62), bare = highest(1.4), walled = highest(1.4, { lines: [['retaining_wall', [[-5, 90], [-5, 510]]]] });
+  assert.ok(Math.max(...Object.values(slope)) < 3 && Math.max(...Object.values(slope)) > 1, JSON.stringify(slope));
   assert.ok(bare.rock > 4 && bare.wall < 3.6, JSON.stringify(bare));
   assert.ok(walled.wall > 4, JSON.stringify(walled));
 });
@@ -140,7 +141,7 @@ test('a face comes up from nothing also where the slope turns from up to down be
 });
 
 test('where a wall gives way to rock or a bank it comes down along the foot of that, not in one line at full height', () => {
-  const { s, W } = world({ z: x => 800 + 0.7 * Math.max(0, x), lines: [['retaining_wall', [[5, 150], [5, 300]]]] }), row = W.road.map((p, n) => ({ p, o: W.beside[n][1] }));
+  const { s, W } = world({ z: x => 800 + 1.2 * Math.max(0, x), lines: [['retaining_wall', [[5, 150], [5, 300]]]] }), row = W.road.map((p, n) => ({ p, o: W.beside[n][1] }));
   const i = row.findIndex(({ p, o }, n) => p.d > 280 && row[n - 1].o.of === 'wall' && o.of !== 'wall'), { p, o } = row[i];
   assert.ok(o.h > 2.5 && o.toe[0] === 'wall' && o.toe[1] < row[i - 1].o.h, `${o.toe} of a face of ${o.h} m`);
   // From there on stones of the wall lie low in the face, and of the other kind over them.
