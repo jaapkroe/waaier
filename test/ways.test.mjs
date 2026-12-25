@@ -73,6 +73,21 @@ test('a junction we turn at and later ride straight through is whole, and paved 
   }
 });
 
+test('no hole nor slit shows where our strip goes over into the paving, in a bend', () => {
+  // A road that bends all the way, and a street off it that we take: where the strip stops it lies aslant to its line.
+  const turn = 300, bend = y => 14 * Math.sin(y / 16), main = Array.from({ length: 61 }, (_, i) => [bend(i * 10), i * 10]), J = main[turn / 10];
+  const pts = [...main.slice(0, turn / 10 + 1), ...Array.from({ length: 25 }, (_, i) => [J[0] + (i + 1) * 9.4, J[1] - (i + 1) * 3.4])];
+  const { s, W } = world({ z: () => 100, style: 'nl', country: 'NL', pts, own: pts.map((_, i) => [i * 10 < turn ? 'secondary' : 'residential', null]),
+    roads: [['secondary', null, main], ['residential', null, [J, pts.at(-1)]]] });
+  assert.ok(W.bare.includes(1));
+  let open = 0;
+  for (let n = 1; n + 1 < W.road.length; n++) if (W.bare[n - 1] !== W.bare[n] || W.bare[n] !== W.bare[n + 1]) for (let t = 0; t < 1; t += 0.05) {
+    const [p, q] = [W.road[n], W.road[n + 1]], hw = Math.min(p.q.w, q.q.w) / 2 - 0.1;
+    for (let o = -hw; o < hw; o += 0.31) if (over(s, p.x + (q.x - p.x) * t + p.ca * o, p.y + (q.y - p.y) * t - p.sa * o)[0]?.[1] !== 'asphalt') open++;
+  }
+  assert.equal(open, 0, `${open} places with no asphalt`);
+});
+
 test('steps that the map has up to the middle of a road have no treads on it', () => {
   // On ours, and on a street beside it.
   const { s } = world({ z: x => 100 + 0.35 * Math.max(0, x - 3), style: 'nl', country: 'NL', roads: [['steps', null, [[0, 300], [20, 300]]], ['residential', 'paved', [[20, 100], [20, 500]]]] });

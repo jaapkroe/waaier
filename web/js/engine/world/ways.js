@@ -356,8 +356,12 @@ export function joinWays(W) {
     w.box = boxOf(w.pts, w.r.hw);
   }
   // Our strip, where it lies: the others go on to HEM m in under its edge. low: ours where it is bare, under all others, for where they
-  // leave something of it open.
-  const strip = [], low = [];
+  // leave something of it open. Where the one goes over into the other, at sample i, j the next, the paving lies in under our strip, HEM m
+  // and as much as that ends aslant to its line in a bend.
+  const strip = [], low = [], under = (i, j) => {
+    const [p, q] = [road[i], road[j]], [x, y] = [q.x - p.x, q.y - p.y];
+    return HEM + (Math.abs((x * p.ca - y * p.sa) / (x * p.sa + y * p.ca || 1)) * p.q.w) / 2;
+  };
   for (let a = 0, b; a < road.length; a = b + 1) {
     b = a;
     const same = n => road[n].q.w === road[a].q.w && decked(n) === decked(a) && bare[n] === bare[a];
@@ -368,11 +372,15 @@ export function joinWays(W) {
     if (pts.length < 2) continue;
     // Round at its ends: where ours changes in a bend, no wedge between the two; but not where it stops, and the map's goes on.
     if (!on) {
-      // And a hem in under what goes on there, as a deck.
-      const past = (p, o) => { const l = far(p, o) || 1; return [p[0] + ((p[0] - o[0]) * HEM) / l, p[1] + ((p[1] - o[1]) * HEM) / l]; };
-      low.push({ q, shape: band([past(pts[0], pts[1]), ...pts.slice(1, -1), past(pts.at(-1), pts.at(-2))], q.w / 2, [false, false]) });
+      const [s, t] = [Math.max(0, a - 1), Math.min(road.length - 1, b + 1)], past = (i, j) => {
+        const [p, o] = [road[i], road[j]], m = under(i, j) / (Math.hypot(p.x - o.x, p.y - o.y) || 1);
+        return [p.x + (p.x - o.x) * m, p.y + (p.y - o.y) * m];
+      };
+      low.push({ q, shape: band([past(s, s + 1), ...pts.slice(1, -1), past(t, t - 1)], q.w / 2, [false, false]) });
+      continue;
     }
-    else strip.push({ shape: band([0, 1].reduce((l, e) => (ends[e] ? l : cutShort(l, e, HEM)), pts), q.w / 2 - HEM, ends), box: boxOf(pts, q.w / 2) });
+    const line = [0, 1].reduce((l, e) => (ends[e] ? l : cutShort(l, e, e ? under(b, b - 1) : under(a, a + 1))), pts);
+    strip.push({ shape: band(line, q.w / 2 - HEM, ends), box: boxOf(pts, q.w / 2) });
   }
   // Where ours meets ours, on its other passes: those roads within CROSS m of there, [from, to, half as wide, our sample there].
   const selves = [];

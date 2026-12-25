@@ -60,6 +60,20 @@ test('layers: a road over a path, the path only where the road is not, also unde
   near(sum(paved([[[...ring, ...hole]]], 160, 80), p => p.area), 1600 - 400, 1e-6, 'less its hole');
 });
 
+test('no slit shows between two roads that all but touch over a third, however they lie to the cells', () => {
+  // Aslant, 12 mm between them: there the third lies everywhere.
+  const u = [Math.cos(0.3), Math.sin(0.3)], at = (m, o) => [20 + u[0] * m - u[1] * o, -20 + u[1] * m + u[0] * o];
+  const road = o => [band([at(-30, o), at(30, o)], 3, [false, false])], list = paved([road(0), road(6.012), [band([[-10, -20], [50, -20]], 15, [false, false])]], 40, 2.5);
+  const on = p => list.some(({ pts, tris }) => {
+    const P = [...pts, p], q = pts.length;
+    for (let k = 0; k < tris.length; k += 3) if ([0, 1, 2].every(i => tri(P, tris[k + i], tris[k + ((i + 1) % 3)], q) >= 0)) return true;
+    return false;
+  });
+  let open = 0;
+  for (let m = -15; m < 15; m += 0.037) for (const o of [2.997, 3.006, 3.015]) if (!on(at(m, o))) open++;
+  assert.equal(open, 0, `${open} places in a slit`);
+});
+
 test('of lines, the pieces outside shapes; whether a point is in one', () => {
   const road = band([[0, 0], [0, 100]], 3, [false, false]);
   const pieces = outside([[[-20, 50], [20, 50]]], [road]);

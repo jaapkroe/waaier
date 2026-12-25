@@ -7,7 +7,7 @@ import { Clipper64, ClipType, EndType, FillRule, InternalClipper, JoinType, Poin
   pointInPolygon, rectClip, simplifyPaths, union } from '../../vendor/clipper2.js';
 import earcut from '../../vendor/earcut.js';
 
-const U = 100;      // Clipper reckons in whole numbers: these to a metre
+const U = 1000;     // Clipper reckons in whole numbers: these to a metre, so that no slit between two pieces shows
 const WORN = 0.7;   // m between the bites in the edge of a road that grows over
 const SIMPLE = 0.05; // m: a point of the surface's edge this near the straight past it is left out
 
