@@ -18,7 +18,7 @@ const DRY = 1; // m: how far it stays over the water it comes by down there
 // How much lower route r (as the app unpacks it) lies there than its heights have it, in its world (decoded): m, of each of its points; or
 // null, where it goes under none.
 export function goUnder(world, r) {
-  const W = { world, route: r, near: world.near, cls: world.cls, S: region(world.style, world.land), C: country(world.land), phase() {},
+  const W = { world, route: r, rides: [{ route: r, own: world.own }], near: world.near, cls: world.cls, S: region(world.style, world.land), C: country(world.land), phase() {},
     kx: M * Math.cos((world.lat0 * Math.PI) / 180) };
   sampleRoad(W);
   layWater(W);
