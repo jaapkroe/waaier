@@ -88,13 +88,14 @@ test('the sea lies at 0 m, whatever the tiles have there', () => {
   assert.deepEqual(at(true), [0, 0, -3, 7]);
 });
 
-// Samples 200 m apart: of a needle of 1300 m nothing is left over what lies
-// round it, a pit is filled, and a mountain stays.
+// Samples 200 m apart: of a needle of 1300 m, two samples thick, nothing is
+// left over the land round it, a pit is filled, and a steep ridge stays.
 test('a needle in the height map is no mountain', () => {
-  const w = 7, h = Array.from({ length: 49 }, () => 2000), at = (i, j) => j * w + i;
-  h[at(2, 2)] = 3300; h[at(3, 2)] = 2050; h[at(5, 5)] = 900; h[at(3, 5)] = 2190;
+  const w = 9, h = Array.from({ length: 81 }, () => 2000), at = (i, j) => j * w + i;
+  h[at(2, 2)] = 3300; h[at(3, 2)] = 2900; h[at(6, 2)] = 900;
+  for (let i = 1; i < 8; i++) h[at(i, 6)] = 2190;
   blunt(h, w, 200);
-  assert.deepEqual([h[at(2, 2)], h[at(5, 5)], h[at(3, 5)], h[at(0, 0)]], [2050, 2000, 2190, 2000]);
+  assert.deepEqual([h[at(2, 2)], h[at(3, 2)], h[at(6, 2)], h[at(4, 6)]], [2000, 2000, 2000, 2190]);
 });
 
 // The tiles have Amsterdam's canals as high as its streets: they are lowered to

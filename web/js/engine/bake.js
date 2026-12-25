@@ -680,12 +680,18 @@ export function level(heights, sea, below) {
   for (let k = 0; k < heights.length; k++) if (sea(k) || (!below && heights[k] < 0)) heights[k] = 0;
 }
 
-// The needles of the tiles, and their pits: a sample that stands more than `cell` m over all eight round it, cell m off, or as deep under
-// them, is made as high as the highest of those, or as low as the lowest, in place. One of 1300 m stood on the horizon in Ethiopia.
+// The needles of the tiles, of a sample or two, and their pits: one that stands more than `cell` m over all but two of the eight round it,
+// cell m off, or as deep under them, is made as high as the third of those, in place, till there is none. No mountain of our routes is so
+// steep, its ridge has neighbours; at Netcha one of 1300 m stood on the horizon as a spire.
 export function blunt(heights, w, cell) {
-  for (let k = w + 1; k < heights.length - w - 1; k++) if (k % w && k % w < w - 1) {
-    const round = [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1].map(q => heights[k + q]), top = Math.max(...round), low = Math.min(...round);
-    if (heights[k] > top + cell) heights[k] = top; else if (heights[k] < low - cell) heights[k] = low;
+  for (let more = 4; more--;) {
+    let none = true;
+    for (let k = w + 1; k < heights.length - w - 1; k++) if (k % w && k % w < w - 1) {
+      const round = [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1].map(q => heights[k + q]).sort((a, b) => a - b), z = heights[k];
+      if (z > round[5] + cell) heights[k] = round[5]; else if (z < round[2] - cell) heights[k] = round[2];
+      none &&= heights[k] === z;
+    }
+    if (none) return;
   }
 }
 
