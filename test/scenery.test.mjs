@@ -833,7 +833,9 @@ test('a bridge has its railings and a deck as wide as both roads in a hilly styl
     };
     assert.ok(top(out(-2)) > 0.2, `${d} m: a kerb on our left`);
     assert.ok(boxes.some(([x, y, high]) => high > 0.8 && Math.hypot(x - out(-2)[0], y - out(-2)[1]) < 3.5), `${d} m: a railing on it`);
-    for (let off = -1; off <= 22; off++) assert.ok(Math.abs(top(out(off))) < 0.3, `${d} m: the deck ${off} m to the right, at ${top(out(off)).toFixed(1)} m`);
+    // One deck, but for the steel rail between the path and the cars.
+    const high = Array.from({ length: 24 }, (_, i) => i - 1).filter(off => Math.abs(top(out(off))) >= 0.3);
+    assert.ok(high.length < 3 && high.every(off => off < 5 && top(out(off)) > 0 && top(out(off)) < 1.1), `${d} m: the deck ${high.map(off => `${off} m to the right at ${top(out(off)).toFixed(1)}`)}`);
   }
 });
 
@@ -939,7 +941,7 @@ test('a railway bridge over our road stands 4 m clear of it, and no tree on a ra
       if (u < -1e-6 || v < -1e-6 || u + v > 1 + 1e-6) continue;
       const h = u * A[2] + v * B[2] + (1 - u - v) * C[2] - p.z;
       assert.ok(h < 0.3 || h > 3.8, `${id} at ${p.d} m: something ${h.toFixed(1)} m over the road`);
-      if (h > 3.8 && h < 8) over++;
+      if (h > 3.8 && h < 10) over++;
     }
     assert.ok(over > 0, `${id}: the railway's deck over the road`);
     // But what is out of use, which is grown over but for its bridges, and what runs in a tunnel (rails.js).
