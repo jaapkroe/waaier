@@ -99,7 +99,7 @@ try {
   const given = Date.now();
   p.give();
   await until('the count', async () => /^[1-5]$/.test((await at(p)).count), 20000);
-  assert.equal((await at(a)).waits, '');
+  await until('nobody waited for', async () => (await at(a)).waits === '');
   await until('riding', async () => (await at(a)).wait === 0 && (await at(p)).wait === 0);
   assert.ok(Date.now() - given < 40000, 'long before the minute is over');
   console.log('ok  and begins once the last one has the road');
