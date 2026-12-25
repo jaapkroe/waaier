@@ -99,13 +99,14 @@ export const BASE = {
   // ground: the colours of a class of land where they differ from
   // scenery.js's ([two colours mixed by noise, how much]); leaf: of a kind
   // of tree, kept all year. trees: what grows on a class of land, kinds and
-  // their shares (`rest`: on any other; `map`: a tree the map has; `high`: from
+  // their shares (`rest`: on any other; `map`: a tree the map has, `shore`: one of those by the sea; `high`: from
   // that height up, on all of it, [m, kinds, how many of the usual], the next
   // belt over the last; no kinds: over the tree line); rows: trees in a row
   // along a road through open land, so much of it, of these kinds, so far
   // apart (m); pollards: willows along the ditches; dry: summers too dry for
-  // ferns along the road. Which: the photos and films of the routes.
-  ground: {}, leaf: {}, rows: null, pollards: false, dry: false,
+  // ferns along the road; thicket: its scrub and heath stand as close as a wood along the road, higher than a rider. Which: the photos and films of the
+  // routes.
+  ground: {}, leaf: {}, rows: null, pollards: false, dry: false, thicket: false,
   // herds: who lives on a class of land, kinds (herds.js's KINDS) and how
   // often a field of it has some (`open`: grass and meadow; `water`: the sea
   // too; `high`: above that height, over the land's own).
@@ -343,8 +344,8 @@ export const REGIONS = {
     raptor: 'vulture',
     herds: { ...ALMS, open: { brown: 0.42, horse: 0.14, sheep: 0.08 }, scrub: { horse: 0.12, goat: 0.14, brown: 0.08 } } },
   // The Cape: fynbos, low grey-green shrubs (Chapman #1 #4 #9 #7), stone
-  // pines (#2), sandstone (#3 #8 #0); white houses under grey roofs (Hout
-  // Bay; not seen near).
+  // pines (#2), sandstone (#3 #8 #0); its woods of tall gum trees, oaks and pines (capetown #39230 #42967);
+  // white houses under grey roofs (Hout Bay; not seen near).
   cape: { garden: [['wall', 1.3], ['pickets', 1], ['rails', 1.4], ['hedge', 1.1]],
     cut: { wall: 0.05, rock: 0.85 }, stone: '#b0a084', soil: '#a88058',
     trim: ['#dcd8cd', '#4a4d50'], plinth: ['#a39c8e'], foot: 0.3, window: [1.1, 1.35], panes: ['sash', 'pair', 'bars'], round: ['white', 'plain'], band: 0.1, porch: 0.55,
@@ -353,15 +354,17 @@ export const REGIONS = {
     hill: true, shapes: ['hipped', 'gabled', 'flat'], pitch: 25, eaves: 0.5, church: { wall: '#ece6d8', roof: '#4f5560', spire: 0.65, copper: 0 },
     ground: { scrub: ['#6e7049', '#99905d', 1], heath: ['#6e7049', '#99905d', 1], rock: ['#a98d67', '#bda478', 1] },
     leaf: { pine: ['#37462c', '#3f4f31'], bush: ['#585f38', '#616740', '#515834'] },
-    trees: { forest: { bush: 0.75, pine: 0.25 }, scrub: { bush: 1 }, heath: { bush: 1 }, open: { bush: 0.8, pine: 0.2 }, rest: { pine: 0.3, broad: 0.4, bush: 0.3 },
+    trees: { forest: { bush: 0.35, gum: 0.25, broad: 0.22, pine: 0.18 }, scrub: { bush: 1 }, heath: { bush: 1 }, open: { bush: 0.8, pine: 0.2 }, rest: { pine: 0.3, broad: 0.4,
+      bush: 0.3 },
       map: { pine: 0.4, broad: 0.6 } },
     raptor: 'eagle',
     herds: { ...HERDS, open: { cow: 0.25, horse: 0.14 }, scrub: { monkey: 0.2 }, heath: { monkey: 0.2 }, rock: { monkey: 0.18 }, forest: { monkey: 0.08 },
       sand: { gull: 0.4 }, water: { gull: 0.3 } } },
   // Bogotá's hills: orange-red brick terraces and walls (Patios #6), low shops
-  // under flat and iron roofs (#8 #0 #4); pines and gum trees in the woods.
+  // under flat and iron roofs (#8 #0 #4); pines and gum trees in the woods. Beside its hill road grown over banks,
+  // hardly a wall (bogota #11192 #12684 #14549).
   andes: { garden: [['rails', 1.6], ['wall', 1.4], null],
-    cut: { wall: 0.25, rock: 0.1 }, soil: '#a1704c',
+    cut: { wall: 0.05, rock: 0.1 }, soil: '#a1704c',
     row: [5.5, 8], trim: ['#8a6a50', '#cfc6b4'], gutter: null, parapet: 0.55, plinth: ['#6a6560', '#7a5f50'], foot: 0.45, window: [1.2, 1.2], panes: ['bars', 'pair'],
     deep: 0.1, porch: 0.15,
     dormers: 0, chimneys: 0.08, skylights: 0.05, shops: 0.5, stalls: true, shopWalls: ['#4f8a84', '#a05a6c', '#c49a4a', '#b5694a', '#d9cdb2', '#5f8296', '#8f4a3a', '#7a8f5a'],
@@ -375,7 +378,7 @@ export const REGIONS = {
     herds: TROPICAL },
   // Rio: render in pale colours over two floors, flat and low tiled roofs
   // (Chinesa #9 #8), high walls along the street (#5 #3 #2 #0), giant
-  // broadleaf trees over the road (#4 #3 #2 #7).
+  // broadleaf trees over the road (#4 #3 #2 #7), coconut palms along the beach (rio #1379 #4137).
   rio: { garden: [['wall', 1.7], ['rails', 1.8], ['wall', 1.3]],
     cut: { wall: 0.45, rock: 0.25 }, soil: '#94603f',
     row: [6, 9], trim: ['#d8d2c4', '#8a6a50'], gutter: null, parapet: 0.5, plinth: ['#7a756c', '#8f8a80'], foot: 0.5, window: [1.15, 1.25],
@@ -388,24 +391,25 @@ export const REGIONS = {
     doors: ['#6b4a32', '#3f6a5a', '#4f6f86', '#8a3a2f'], wall: '#c9c6be', church: { wall: '#ece6d8', roof: '#4f5560', spire: 0.65, copper: 0 },
     ground: { ...TROPIC, sand: ['#d8cbae', '#e5dbc3', 1] }, leaf: TROPIC_LEAF,
     trees: { orchard: { fruit: 1 }, forest: { broad: 0.5, beech: 0.3, palm: 0.2 }, rest: { broad: 0.8, palm: 0.2 }, map: { broad: 0.8,
-      palm: 0.2 } },
+      palm: 0.2 }, shore: { palm: 0.9, broad: 0.1 } },
     raptor: 'vulture',
     herds: TROPICAL },
   // Kigali: rows of low shops and houses of one floor under hipped iron
   // roofs far out (#7 #2 #4), a few blocks of four or five (#0 #8); red earth
-  // (#7 #4); casuarina and gum trees (#9 #6 #3).
+  // (#7 #4); casuarina and gum trees (#9 #6 #3), in rows along near every road; grey asphalt (kigali2025 #12991 #26909 #31549 #43612).
   rwanda: { garden: [['hedge', 1.3], ['wall', 1.4], ['hedge', 1], null], yards: false,
     cut: { wall: 0.3, rock: 0 }, soil: '#a5623f',
     row: [5, 7.5], trim: ['#6b5a4a', '#8f8a80'], under: '#6b5a4a', gutter: null, thick: 0.1, barge: 0.5, parapet: 0.35, plinth: ['#55534f', '#4b4a4a', '#6a4a3a'],
     foot: 0.75, footOf: 'stone',
     window: [1.15, 1.1], panes: ['bars', 'pair'], deep: 0.09, porch: 0.35, porchOf: 'roof', dormers: 0, chimneys: 0, skylights: 0, shops: 0.55, stalls: true,
     shopWalls: ['#2f6290', '#9a3a30', '#2f7d4f', '#c99a34', '#3f8f88', '#b98a6a', '#d9b98a', '#8f4a3a'],
-    walls: ['#efe6cf', '#e8d3a8', '#d9b98a', '#9c5a48', '#c9c6be'], road: '#96917f', roofs: ['#7d7f81', '#6f7173', '#735446', '#80453e'], verge: '#927b5b',
+    walls: ['#efe6cf', '#e8d3a8', '#d9b98a', '#9c5a48', '#c9c6be'], road: '#827d78', roofs: ['#7d7f81', '#6f7173', '#735446', '#80453e'], verge: '#927b5b',
     front: ['plaster', 'plaster', 'plaster', 'brick', 'plaster'], roofing: ['iron', 'iron', 'iron', 'roof_tiles'],
     cobble: '#7d776c', gravel: '#c49a78', hill: true, floors: [1, 1, 1, 1, 2], shapes: ['hipped', 'hipped', 'hipped', 'flat', 'skillion'], pitch: 17, eaves: 0.7,
     frame: '#ece8de', doors: ['#6b4a32', '#3f6a5a', '#4f6f86', '#8a3a2f'], wall: '#5e5a56',
     ground: { ...TROPIC, town: ['#8f8655', '#b09a78', 1], sand: ['#a9694a', '#b29374', 1] }, leaf: TROPIC_LEAF,
     trees: { orchard: { fruit: 1 }, forest: { gum: 0.7, broad: 0.3 }, rest: { broad: 0.5, gum: 0.35, palm: 0.15 }, map: { broad: 0.6, gum: 0.4 } },
+    rows: [0.85, { gum: 0.65, broad: 0.35 }, 9],
     raptor: 'eagle', waders: { stork: 0.04 },
     herds: { ...TROPICAL, open: { longhorn: 0.34, goat: 0.2 }, farm: { goat: 0.15, longhorn: 0.1 }, scrub: { goat: 0.2, longhorn: 0.1 }, town: { goat: 0.12 } } },
   // Japan: siding and dark wood over two floors under low hipped roofs of
@@ -530,35 +534,35 @@ export const REGIONS = {
       scrub: { sheep: 0.2, deer: 0.1 }, rock: { sheep: 0.1 }, sand: { gull: 0.4 }, water: { gull: 0.3 } } },
   // Hell's Gate in the Rift Valley, by its photos: dry olive and straw grass
   // on grey-brown earth, bushes and low trees with dull leaves along the road,
-  // walls of orange basalt beyond them; dusty grey gravel. No houses seen near.
+  // walls of orange basalt beyond them; dusty grey gravel, tracks of the same, a little pink (hellsgate #6280 #11662 #13457 #17045 #20634). No houses seen near.
   savanna: { garden: [['hedge', 1.3], null, null], yards: false,
-    cut: { wall: 0, rock: 0.35 }, stone: '#a79a86', soil: '#9c8367', dry: true, hill: true,
-    road: '#8d8b84', gravel: '#b7ab9a', verge: '#8f8262',
+    cut: { wall: 0, rock: 0.35 }, stone: '#a79a86', soil: '#9c8367', dry: true, thicket: true, hill: true,
+    road: '#8d8b84', gravel: '#b7ab9a', dirt: '#b1a498', verge: '#8d8269',
     row: [5, 7.5], trim: ['#6b5a4a', '#8f8a80'], under: '#6b5a4a', gutter: null, thick: 0.1, barge: 0.5, parapet: 0.35, plinth: ['#7a6a5a'], foot: 0.4,
     window: [1.1, 1.1], panes: ['bars', 'pair'], deep: 0.09, porch: 0.4, porchOf: 'roof', dormers: 0, chimneys: 0, skylights: 0, shops: 0.3, stalls: true,
     walls: ['#efe6cf', '#e0d2b4', '#c9b08a', '#d9cdb8'], roofs: ['#7d7f81', '#6f7173', '#6f8573', '#80463e'], roofing: 'iron',
     floors: [1], shapes: ['gabled', 'hipped', 'skillion'], pitch: 18, eaves: 0.6, frame: '#ece8de', doors: ['#6b4a32', '#3f6a5a', '#4f6f86'], wall: '#8a7f72',
     church: { wall: '#ece6d8', roof: '#7d7f81', roofOf: 'iron', spire: 0, copper: 0 },
-    ground: { grass: ['#8b8156', '#a3956c', 1], meadow: ['#8b8156', '#a3956c', 1], scrub: ['#6d6c48', '#87805a', 1], forest: ['#565b38', '#6b6a48', 1],
-      heath: ['#87805a', '#9c8f69', 1], sand: ['#a58d70', '#b9a688', 1], rock: ['#9a6b4c', '#b58a62', 1] },
-    leaf: { broad: ['#5f673f', '#6b7147', '#545d3a'], bush: ['#5d6440', '#6a6f49', '#737550'], olive: ['#6d7450', '#767c58', '#646b49'] },
+    ground: { grass: ['#8a8160', '#a09576', 1], meadow: ['#8a8160', '#a09576', 1], scrub: ['#6d6b50', '#878064', 1], forest: ['#575a3e', '#6b694c', 1],
+      heath: ['#878064', '#9b8f72', 1], sand: ['#a58d70', '#b9a688', 1], rock: ['#9a6b4c', '#b58a62', 1] },
+    leaf: { broad: ['#596044', '#656a4c', '#4f573f'], bush: ['#575d44', '#64684c', '#6c6e54'], olive: ['#666c52', '#70755a', '#5d634b'] },
     trees: { orchard: { fruit: 1 }, forest: { olive: 0.45, holm: 0.2, bush: 0.35 }, scrub: { bush: 0.7, olive: 0.3 }, heath: { bush: 0.8, olive: 0.2 },
       open: { olive: 0.35, bush: 0.65 }, rest: { olive: 0.4, broad: 0.3, bush: 0.3 }, map: { broad: 0.5, olive: 0.5 } },
     raptor: 'vulture', waders: { stork: 0.04 },
     herds: { open: { zebra: 0.3, deer: 0.24 }, farm: { goat: 0.15, cow: 0.1 }, scrub: { zebra: 0.22, deer: 0.24 }, heath: { zebra: 0.22, deer: 0.24 },
       forest: { deer: 0.1, monkey: 0.06 }, rock: { goat: 0.05 }, water: { duck: 0.35 } } },
   // Jebel Hafeet, by its photos: gravel plains and bare limestone, sand to
-  // brown; clipped trees and palms where they are watered; a wall of pale
-  // concrete on both sides of the climb. Al Ain: low blocks with flat roofs behind walls.
+  // brown, pale and a little pink up the mountain, brown asphalt (hafeet #5329 #8374 #9897 #14465); clipped trees and palms where they are watered; a
+  // barrier of pale concrete on both sides of the climb (stretches.js). Al Ain: low blocks with flat roofs behind walls.
   desert: { garden: [['wall', 1.9], ['wall', 1.6]], yards: false,
     cut: { wall: 0, rock: 1 }, stone: '#d3cdbf', soil: '#b89d78', dry: true, hill: true, bare: 'rock',
-    road: '#77736d', gravel: '#c7b18c', verge: '#b9a27d',
+    road: '#6d635c', gravel: '#c7b18c', verge: '#b3a083',
     row: null, trim: ['#e2dac8', '#cfc4ad'], gutter: null, parapet: 0.9, plinth: ['#b5a68c', '#c9bda6'], foot: 0.4, window: [1, 1.5], panes: ['pane', 'pair'], deep: 0.2,
     porch: 0.2, dormers: 0, chimneys: 0, skylights: 0, shops: 0.15,
     walls: ['#e6d9bf', '#dccbab', '#efe8d8', '#cfb996'], roofs: ['#b9ab93', '#a89a83'], floors: [2, 1, 2, 3], shapes: ['flat'], frame: '#8a7a64',
     doors: ['#6b4a32', '#8a8f92', '#3f5a6a'], wall: '#d8c9ab', church: null,
     ground: { grass: ['#8c8a56', '#b39d73', 1], meadow: ['#b09a70', '#c0a982', 1], scrub: ['#b19a72', '#c3ad86', 1], heath: ['#b19a72', '#c3ad86', 1],
-      forest: ['#8a8456', '#a5946a', 1], farm: ['#7f8450', '#a8986a', 1], sand: ['#bba27a', '#cdb68e', 1], rock: ['#a98f6c', '#c2aa85', 1], town: ['#b7a27c', '#c7b38d', 1],
+      forest: ['#8a8456', '#a5946a', 1], farm: ['#7f8450', '#a8986a', 1], sand: ['#b8a283', '#cbb799', 1], rock: ['#ae9a84', '#cbbca7', 1], town: ['#b7a27c', '#c7b38d', 1],
       wet: ['#8a8a58', '#a89a70', 1] },
     leaf: { broad: ['#52633a', '#5d6d42', '#485935'], bush: ['#6b7048', '#777a53', '#5f6641'], palm: ['#66743f', '#707d48', '#5c6a3a'] },
     trees: { orchard: { palm: 1 }, forest: { palm: 0.5, broad: 0.3, bush: 0.2 }, scrub: { bush: 1 }, heath: { bush: 1 }, open: { bush: 1 },
@@ -666,7 +670,8 @@ export const OWN = {
     flowers: 0.2, shutters: null, trees: { ...ALPINE, forest: { spruce: 0.85, pine: 0.08, birch: 0.07 }, high: [[2350, null]] } },
   // Podhale: steep high roofs of brown-red sheet or tiles, gables and upper floors of honey-brown wood over a foot of stone;
   // spruce, and broad trees by the streams (Tatra 4.3, 7.1, 21.3, 26.9).
-  'tyrol PL': { walls: ['#e2d9c4', '#b98a52', '#d9c9a8', '#a87445'], front: ['plaster', 'wood', 'plaster', 'wood'], upper: ['#9a6a3e', '#8a5a36', '#a87a4c'],
+  'tyrol PL': { cut: { wall: 0.1, rock: 0.2 },
+    walls: ['#e2d9c4', '#b98a52', '#d9c9a8', '#a87445'], front: ['plaster', 'wood', 'plaster', 'wood'], upper: ['#9a6a3e', '#8a5a36', '#a87a4c'],
       uppers: 0.75, pitch: 50, eaves: 0.7,
     roofs: ['#6b3f38', '#5c4238', '#4c4a4c', '#7a4a3f'], roofing: 'iron', shapes: ['gabled', 'half_hipped', 'gabled'], shutters: null, balconies: 0.6, dormers: 0.5,
       dormer: '#8a5a36',
@@ -684,7 +689,8 @@ export const OWN = {
   // Asmara and its escarpment, from what is known of it, no photo: terraces of dry
   // brown earth, gum trees and juniper; the city's plain blocks of two to four floors
   // under flat roofs, cream, ochre and faded pastels.
-  'savanna ER': { cut: { wall: 0.45, rock: 0.45 }, stone: '#9c8f7a', soil: '#8f7355', row: [9, 14], floors: [2, 2, 1, 3], shapes: ['flat', 'flat', 'flat', 'gabled'],
+  'savanna ER': { thicket: false,
+    cut: { wall: 0.45, rock: 0.45 }, stone: '#9c8f7a', soil: '#8f7355', row: [9, 14], floors: [2, 2, 1, 3], shapes: ['flat', 'flat', 'flat', 'gabled'],
       parapet: 0.7,
     walls: ['#e3cfa3', '#d9b884', '#efe4cc', '#cf9f7a', '#c7c9b4', '#d8a68c'], roofs: ['#a59a88', '#8a5a48'], shutters: ['#5f7f5a', '#6d8a99', '#7a5a3c'], shuts: 0.6,
       balconies: 0.35,
@@ -717,25 +723,28 @@ export const OWN = {
     ground: { ...TROPIC, farm: ['#76893f', '#8d9a4b', 1], sand: ['#c6b58f', '#d6c8a6', 1] },
     trees: { orchard: { fruit: 1 }, forest: { broad: 0.62, bush: 0.2, palm: 0.1, pine: 0.08 }, open: { broad: 0.5, palm: 0.3, pine: 0.2 }, rest: { broad: 0.6, palm: 0.3,
       pine: 0.1 },
-      map: { broad: 0.6, palm: 0.4 } },
+      map: { broad: 0.6, palm: 0.4 }, shore: { palm: 0.7, pine: 0.3 } },
     herds: { open: { deer: 0.15, goat: 0.1 }, forest: { monkey: 0.08 }, scrub: { deer: 0.1 }, water: { duck: 0.2 } } },
-  // Mexico City, by its photos: render in ochre, cream and red over three floors
-  // under flat roofs, shops below, ash trees and palms along the avenues.
-  'andes MX': { hill: false, garden: [['rails', 1.6], ['wall', 1.8], null], floors: [3, 3, 4, 2], shapes: ['flat'],
+  // Bogotá's own streets: blocks of four to eight floors wall to wall, shops below (bogota #3731).
+  'andes CO': { inner: { old: 34, floors: [5, 7, 4, 8, 3], shapes: ['flat'], garden: [null, null], shops: 0.6 } },
+  // Mexico City, by its photos: render in ochre, cream and red over two and three floors
+  // under flat roofs, shops below all along the street, ash trees and palms along the avenues (mexico #14554 #17353).
+  'andes MX': { old: 16, hill: false, garden: [['rails', 1.6], ['wall', 1.8], null], floors: [2, 3, 3, 2, 4], shapes: ['flat'],
     front: ['plaster', 'plaster', 'plaster', 'brick', 'plaster', 'plaster'], roofing: 'iron',
     walls: ['#d9a04f', '#e3d3b4', '#c9c0b0', '#b5634a', '#d8cfc0', '#cfa98a'], shops: 0.6,
-    shopWalls: ['#d9cdb2', '#c9a06a', '#b5694a', '#a9b0ac', '#d8cfc0'], road: '#7e7d7a', window: [1.3, 1.4], balconies: 0.25, railing: 'rails',
+    shopWalls: ['#d9cdb2', '#c9a06a', '#b5694a', '#a9b0ac', '#d8cfc0'], road: '#7e7d7a', window: [1.9, 1.6], bay: 2.9, balconies: 0.25, railing: 'rails',
     trees: { forest: { broad: 0.8, gum: 0.2 }, rest: { broad: 0.8, palm: 0.2 }, map: { broad: 0.85, palm: 0.15 } },
     herds: { open: { horse: 0.04 }, water: { duck: 0.3 } } },
   // Antigua and its villages, by their photos: one floor, wall to wall, white,
   // ochre and red over a darker foot, barred windows, wide eaves of old tiles;
-  // coffee under shade trees between.
+  // coffee under shade trees between; no grass among the houses (antigua #5982 #8774 #18345).
   'andes GT': { garden: [['wall', 1.9], ['wall', 1.7], null], floors: [1],
     shopWalls: ['#efeae0', '#d9a94a', '#b5553f', '#c98a5a', '#dfd3bd'], shapes: ['gabled', 'gabled', 'flat'], pitch: 20, eaves: 0.7, row: [8, 13],
     front: 'plaster', walls: ['#efeae0', '#e0b04a', '#efeae0', '#b5553f', '#e3c79a', '#d98a5a'], roofs: ['#925c44', '#84523f', '#8f6a52'], roofing: 'roof_tiles',
     plinth: ['#8a3a2f', '#7a6a5a', '#b58a3a'], foot: 0.9, panes: ['bars'], window: [1.1, 1.5], doors: ['#5a3d2a', '#6b4a32'], shops: 0.3, wall: '#e6dfd0',
     cobble: '#6f6b64',
-    ground: { ...TROPIC, orchard: ['#3f5429', '#4c6030', 1] }, trees: { orchard: { fruit: 0.7, broad: 0.3 }, forest: { broad: 0.6, pine: 0.3, bush: 0.1 },
+    ground: { ...TROPIC, orchard: ['#3f5429', '#4c6030', 1], town: ['#8d8474', '#a2977f', 1] },
+    trees: { orchard: { fruit: 0.7, broad: 0.3 }, forest: { broad: 0.6, pine: 0.3, bush: 0.1 },
       scrub: { bush: 0.9, broad: 0.1 }, rest: { broad: 0.8, pine: 0.2 }, map: { broad: 0.8, palm: 0.2 } } },
   // The plateau of Maras, by two photos and what is known of it: houses and walls
   // of red adobe under tiles, red-brown fields, gum trees in rows, no woods.
@@ -748,10 +757,10 @@ export const OWN = {
     trees: { orchard: { fruit: 1 }, forest: { gum: 0.9, bush: 0.1 }, scrub: { bush: 1 }, heath: { bush: 1 }, open: { gum: 0.5, bush: 0.5 }, rest: { gum: 0.8, broad: 0.2 },
       map: { gum: 0.8, broad: 0.2 } },
     herds: { open: { sheep: 0.3, cow: 0.1, donkey: 0.08 }, farm: { sheep: 0.1, donkey: 0.06 }, scrub: { sheep: 0.15 }, water: { duck: 0.3 } } },
-  // Bandabou, by its photos: a wall of thorn trees and scrub along the road, straw
+  // Bandabou, by its photos: a wall of thorn trees and scrub along the road (curacao #7965 #11152 #20710 #36641), straw
   // on the verges, low houses in bright colours behind walls and rails.
   'rio CW': { garden: [['wall', 1.2], ['rails', 1.3], null], floors: [1], shapes: ['hipped', 'flat', 'gabled'], shops: 0.1, road: '#8d8c87', verge: '#8a8350', gravel: '#c9b48e',
-    walls: ['#e0b04a', '#5fa09a', '#e6dfcc', '#d98a5a', '#7fa3b5', '#c9705a'], cut: { wall: 0, rock: 0.5 }, stone: '#a59a80', soil: '#9a7f5c', dry: true,
+    walls: ['#e0b04a', '#5fa09a', '#e6dfcc', '#d98a5a', '#7fa3b5', '#c9705a'], cut: { wall: 0, rock: 0.5 }, stone: '#a59a80', soil: '#9a7f5c', dry: true, thicket: true,
     ground: { grass: ['#8a8350', '#9c9260', 1], meadow: ['#8a8350', '#9c9260', 1], scrub: ['#5d6b38', '#747847', 1], heath: ['#5d6b38', '#747847', 1],
       forest: ['#4b5c30', '#5f6b3c', 1], sand: ['#cfc0a0', '#ded2b6', 1], rock: ['#9a8f78', '#aea38b', 1] },
     trees: { orchard: { fruit: 1 }, forest: { bush: 0.55, holm: 0.45 }, scrub: { bush: 0.75, holm: 0.25 }, heath: { bush: 1 }, open: { bush: 0.7, holm: 0.3 },
@@ -780,17 +789,20 @@ export const OWN = {
     trees: { orchard: { palm: 1 }, forest: { broad: 0.75, bush: 0.15, palm: 0.1 }, scrub: { bush: 0.8, broad: 0.2 }, open: { palm: 0.5, broad: 0.5 },
       rest: { palm: 0.4, broad: 0.6 }, map: { palm: 0.5, broad: 0.5 } }, herds: { open: { cow: 0.12, deer: 0.06 }, water: { duck: 0.05 } } },
   // Round Llao Llao, by its photos: dark woods of coihue, cypress and planted pines up to the
-  // road (scrub on the map), verges of red-brown earth, broom, grey rock above; cabins of wood and stone.
-  'tyrol AR': { garden: [['rails', 1.1], ['hedge', 1.2], null], road: '#807f7c', verge: '#8a6a4a', soil: '#8f6547', gravel: '#b59a7c', floors: [1, 2, 1],
+  // road (scrub on the map), among the houses too, verges of red-brown earth, broom, grey rock above; cabins of wood and stone;
+  // banks grown over, no walls (bariloche #5087 #15262 #17297 #21367 #23402).
+  'tyrol AR': { cut: { wall: 0.05, rock: 0.08 }, garden: [['rails', 1.1], ['hedge', 1.2], null], road: '#807f7c', verge: '#8a6a4a', soil: '#8f6547', gravel: '#b59a7c', floors: [1, 2, 1],
     upper: ['#7a5638', '#6b4a30', '#8a5a3a'], roofs: ['#4f6153', '#6b3f34', '#5a5d60'], roofing: 'iron', flowers: 0, balconies: 0.2,
     ground: { ...PASTURE, forest: ['#3c4a2a', '#55512f', 1], scrub: ['#6a6a3c', '#857a4a', 1], heath: ['#857a4a', '#968a5a', 1], grass: ['#7a7a48', '#8f8858', 1] },
-    trees: { ...ALPINE, forest: { beech: 0.5, pine: 0.3, cypress: 0.2 }, scrub: { beech: 0.45, cypress: 0.25, bush: 0.3 }, open: { beech: 0.4, bush: 0.6 },
-      rest: { pine: 0.5, beech: 0.5 }, map: { pine: 0.5, beech: 0.5 }, high: [[1400, { bush: 1 }, 0.4], [1650, null]] },
+    trees: { ...ALPINE, forest: { pine: 0.4, beech: 0.25, spruce: 0.2, cypress: 0.15 }, scrub: { beech: 0.3, cypress: 0.2, pine: 0.25, bush: 0.25 },
+      open: { pine: 0.4, beech: 0.2, bush: 0.4 }, rest: { pine: 0.5, spruce: 0.25, beech: 0.25 }, map: { pine: 0.6, beech: 0.4 }, high: [[1400, { bush: 1 }, 0.4], [1650, null]] },
     raptor: 'vulture', herds: { ...HERDS, open: { cow: 0.12, horse: 0.12, sheep: 0.1 }, forest: { deer: 0.06 } } },
   // Up to Farellones, by its photos: thorn trees and cactus on tan slopes, cuts of
-  // brown rock along the road, poplars by the river.
+  // brown rock along the road, poplars by the river and in rows along the road; the slopes brown and grey, not yellow (farellones #7261 #21782 #24687 #30495).
   'california CL': { cut: { wall: 0.05, rock: 0.75 }, stone: '#94806a', soil: '#8f7355', road: '#8b8a86', verge: '#8a7a58', walls: ['#efe8da', '#b5694a', '#d9c9ab', '#8a6448'],
-    ground: { ...DRY, scrub: ['#76704a', '#8d8058', 1], rock: ['#8f8070', '#a59685', 1], forest: ['#59603a', '#6f6f49', 1] },
+    ground: { ...DRY, grass: ['#857a60', '#998b70', 1], meadow: ['#857a60', '#998b70', 1], scrub: ['#7a6e58', '#8f8069', 1], heath: ['#7a6e58', '#8f8069', 1],
+      rock: ['#8f7f72', '#a59588', 1], forest: ['#62603f', '#757050', 1] },
+    rows: [0.3, { poplar: 0.7, broad: 0.3 }, 9],
     trees: { forest: { holm: 0.5, bush: 0.4, poplar: 0.1 }, scrub: { bush: 0.75, holm: 0.25 }, heath: { bush: 1 }, open: { bush: 0.8, holm: 0.2 },
       rest: { poplar: 0.4, holm: 0.3, broad: 0.3 }, map: { broad: 0.6, poplar: 0.4 } },
     herds: { open: { goat: 0.15, horse: 0.1, cow: 0.06 }, scrub: { goat: 0.12 }, rock: { goat: 0.05 } } },
@@ -941,8 +953,8 @@ export const LANDS = {
   AR: { mid: { c: YELLOW, double: true }, wires: WOOD, masts: false },
   // As we know it: Maras has none, and one photo.
   PE: { mid: { c: YELLOW }, wires: CONCRETE, masts: false },
-  // A yellow double line, a steel rail in the bends (Farellones #6 #10 #19 #24).
-  CL: { mid: { c: YELLOW, double: true }, wires: CONCRETE, masts: false },
+  // One yellow line, a steel rail in the bends (farellones #4356 #7261 #21782 #24687 #30495 #33400).
+  CL: { mid: { c: YELLOW }, wires: CONCRETE, masts: false },
   // As we know them, no photo.
   PF: { wires: CONCRETE, masts: false, post: '#d9a92e' },
   NC: { masts: false, post: '#d9a92e' },

@@ -17,7 +17,7 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //   edge  the lines along the edges, {c, dash, in: m in from the asphalt's edge, side: -1 only left, 1 only right}, or null;
 //         both in the country's colour where they have no c
 //   rail  what stands where the land falls away, {of: 'beam', 'double' (two of them), 'tubes', 'bars' (three round ones), 'logs' or
-//         'wall' or 'stones' (guard stones in a row), c: its colour, side: -1, 1 or 0, both: there also where it does not fall}, or {}: nothing
+//         'wall', 'stones' (guard stones in a row) or 'barrier' (of concrete), c: its colour, side: -1, 1 or 0, both: there also where it does not fall}, or {}: nothing
 //   posts a post each side, {c: its colour, band: that of the bands round it, high, every, m, wire: whether wires run along them}
 //   roof  what hangs over it, {of: 'gallery' (concrete on columns) or 'rock' (half a tunnel), side: -1 or 1, where the cliff is}
 //   kerb  false: no kerb and pavement, though houses stand there
@@ -29,6 +29,7 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //   cut   of what the slopes it was cut into are, where its region (looks.js) has another
 //   rows  trees in a row on both sides, also in a town: [their kinds and shares, m apart]
 //   open  no trees beside it, though the map has a wood there: -1 left, 1 right, 0 on both sides
+//   lamps whether there are lamps along it out of a town too
 //   bare  what the bare land round the route is of, where its region (looks.js) has another; of all the land of who rides there
 export const STRETCHES = {
   alpe: [{ at: [45.078, 6.053], r: 2200, has: { edge: every(3, 6.5) } }],
@@ -65,7 +66,7 @@ export const STRETCHES = {
     { at: [43.2269, -5.9412], r: 408, has: { open: 0 } },
   ],
   antigua: [{ at: [14.5565, -90.7325], r: 520, has: { surface: 'paving_stones' } }],
-  bariloche: [{ at: [-41.07, -71.525], r: 6000, has: { edge: null } }],
+  bariloche: [{ at: [-41.07, -71.525], r: 6000, has: { edge: null, kerb: false, rows: [{ pine: 0.5, spruce: 0.3, cypress: 0.2 }, 8] } }],
   bealach: [
     { at: [57.425, -5.715], r: 6250, has: { ...NONE, rail: { of: 'beam', c: STEEL } } },
     { at: [57.4165, -5.7005], r: 1500, has: { edge: { c: WHITE } } },
@@ -143,6 +144,8 @@ export const STRETCHES = {
     { at: [24.1255, 55.745], r: 1900, has: { mid: every(3, 12, { c: WHITE }), edge: { c: WHITE } } },
     { at: [24.0828, 55.7655], r: 3300, has: { rail: { of: 'wall', side: 0 } } },
   ],
+  // From the foot of the mountain up: barriers and lamps on both sides.
+  hafeet: [{ at: [24.085, 55.766], r: 3150, has: { rail: { of: 'barrier', c: '#f2efe7', side: 0 }, lamps: true } }],
   heuvelland: [
     { from: [50.81882, 5.89139], to: [50.81565, 5.89149], has: RED, via: [[50.81691, 5.89018], [50.81657, 5.89035]] },
     { from: [50.83385, 5.8937], to: [50.84383, 5.8847], has: { red: true, edge: null }, via: [
@@ -169,6 +172,8 @@ export const STRETCHES = {
   ],
   maras: [{ at: [-13.333, -72.183], r: 2700, has: { surface: 'unpaved' } }],
   marin: [
+    // The Headlands' own roads have the lines of a larger one (marin #15474 #17854 #20235).
+    { at: [37.83, -122.503], r: 2500, has: { mid: { double: true }, edge: {} } },
     { from: [37.80675, -122.47562], to: [37.82959, -122.47985], has: NONE, via: [
       [37.80659, -122.47545], [37.80647, -122.47557], [37.80738, -122.47649], [37.80759, -122.47638], [37.80876, -122.47722], [37.80954, -122.4775]] },
   ],

@@ -173,7 +173,8 @@ names the photos its values rest on.
 
 What neither says about one stretch of road is in
 `web/js/engine/stretches.js`, by its place on earth: no lines here, a rail on
-that side there, red lanes for cyclists, a dike along it, a roof of rock. So every route that
+that side there, red lanes for cyclists, a dike along it, a roof of rock, barriers and lamps
+all the way up a mountain. So every route that
 rides there has it, whichever way and however far it has come, a rider's own
 too (`stretchesOn`).
 
@@ -380,7 +381,8 @@ pine, and nothing (`trees` in `looks.js`). By the road trees stand close and
 hang over it, with bushes along the edge; further off fewer and bigger ones do
 the job. None grows in a road, a house or a railway. One that the map has stands
 where the map has it, at the kerb and on the edge of a quay too, and along the canals
-of an old Dutch town where it has none stand elms.
+of an old Dutch town where it has none stand elms; by a warm sea it is a palm. Where the scrub is
+as close as a wood, as on Curaçao, a wall of it stands along the road.
 
 A tree is a few branches and many cards, each with a [picture](#pictures) of a
 spray of leaves (`trees3d.js`). `forest.js` draws it in three ways: all its

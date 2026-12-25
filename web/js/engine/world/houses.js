@@ -6,10 +6,12 @@ import { BLIND, CHURCHES, FARM, PITCHED, STEEP, homes, house, isChurch, isOld, p
 import { DRAW, landmarks, pier, piersOf } from '../landmarks.js';
 import { made } from '../things.js';
 import { lookOf } from './classes.js';
-import { MAT, PAVED, SLABS, SNOWY, TOWN } from './land.js';
+import { MAT, PAVED, SAND, SLABS, SNOWY, TOWN } from './land.js';
 import { EX, M } from './levels.js';
 import { blend, cellKey, hash, hex } from './maths.js';
 import { PAVEMENT } from './sides.js';
+
+const BEACH_BAR = 4000; // m²: more than any house on a beach is large
 
 // The part of a ring where at([x, y]) is over 0, cut off straight.
 const halved = (ring, at) => ring.flatMap((b, i) => {
@@ -307,9 +309,11 @@ export function drawHouses(W) {
   let taken = 0;
   // A place of worship close by a church of the map is its parish's office.
   const churches = (world.houses || []).filter(h => CHURCHES.has(h[7])), office = (x, y) => churches.some(h => Math.hypot(h[0] - x, h[1] - y) < 60);
+  // What the map draws on a beach as wide as a street block, of no height, is the ground a beach bar rents, and no house (Rio's: 244 by 54 m).
+  const onBeach = ([x, y, l, w, , , , , more = {}]) => l * w > BEACH_BAR && !more.h && !more.f && cls.nearest(x, y) === SAND;
   for (const its of world.houses || []) {
     const [mx, my] = its;
-    if (!near.inside(mx, my) || far2(mx, my) > housesTo || taken >= DET.houses || cleared(mx, my)) continue;
+    if (!near.inside(mx, my) || far2(mx, my) > housesTo || taken >= DET.houses || cleared(mx, my) || onBeach(its)) continue;
     taken++;
     const mark = dressAt(mx, my), { len: long = its[2], wid: across = its[3], ht = its[5], roof = its[6], kind = its[7] } = mark?.dress || {}, ang = its[4],
       more = { ...its[8], ...mark?.dress.more };

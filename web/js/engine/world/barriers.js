@@ -12,6 +12,9 @@ const POST = 4; // m from post to post
 const ROUND = { tubes: { up: [0.42, 0.72], r: 0.05, post: 0.05 }, bars: { up: [0.28, 0.52, 0.76], r: 0.04, post: 0.06 }, logs: { up: [0.72], r: 0.1, post: 0.09 } };
 const OUT = 0.6, STONES = 5; // m from the asphalt; and between guard stones
 
+// A barrier of concrete, seen along it from the road over its top and down its back: [m out from the asphalt's edge, m up].
+const BARRIER = [[0.4, -0.25], [0.4, 0.08], [0.56, 0.33], [0.64, 0.86], [0.82, 0.86], [0.96, -0.8]];
+
 // The coping of a wall: [m out from the asphalt's edge, m over the wall], and the way each piece of it faces: to the road, up.
 const SLAB = [[0.46, -0.01], [0.46, 0.08], [0.5, 0.11], [0.94, 0.11], [0.96, -0.01]], FACES = [[1, 0], [1, 1], [0, 1], [-1, 0]];
 
@@ -40,6 +43,9 @@ export function putRails(W) {
         // Seen from the road, and from over it: four of its six sides.
         const { r } = round, k = r * 0.87, ring = [[-r / 2, -k], [-r, 0], [-r / 2, k], [r / 2, k], [r, 0]];
         for (let i = 0; i + 1 < ring.length; i++) band(OUT + ring[i][0], up + ring[i][1], OUT + ring[i + 1][0], up + ring[i + 1][1], way([1, 1, 0, -1][i], [-0.6, 0.6, 1, 0.6][i]));
+      } else if (of === 'barrier') for (let i = 0; i + 1 < BARRIER.length; i++) {
+        const [[o0, z0], [o1, z1]] = [BARRIER[i], BARRIER[i + 1]];
+        band(o0, z0, o1, z1, way(z1 - z0, o1 - o0));
       } else for (const down of of === 'double' ? [0, 0.36] : [0]) {
         const line = detail ? BEAM : [BEAM[0], BEAM.at(-1)];
         for (let i = 0; i + 1 < line.length; i++) {
@@ -48,7 +54,7 @@ export function putRails(W) {
         }
       }
       // Its posts: of channel steel behind it, or under a round one.
-      for (let m = Math.ceil(A.m / POST) * POST; m < B.m - 1e-6; m += POST) {
+      if (of !== 'barrier') for (let m = Math.ceil(A.m / POST) * POST; m < B.m - 1e-6; m += POST) {
         const t = (m - A.m) / (B.m - A.m), h = 0.7 * mix(high, t), dark = steel.map(v => v * 0.86);
         const w = (round?.post || 0.05) / ROAD_STEP, deep = round ? 2 * round.post : 0.11, o = round ? OUT - round.post : 0.62;
         if (h < 0.3) continue;

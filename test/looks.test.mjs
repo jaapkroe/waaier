@@ -52,10 +52,10 @@ const REGION = {
   leaf: l => Object.entries(l).every(([k, v]) => KIND[k] && colours(v)),
   trees: t => mix(t.rest) && mix(t.map) && Object.entries(t).every(([k, v]) => (k === 'high'
     ? v.every(([z, kinds, share = 1], i) => z > (v[i - 1]?.[0] || 0) && (kinds === null || mix(kinds)) && share > 0 && share <= 1) : mix(v)))
-    && Object.keys(t).every(k => ['forest', 'heath', 'scrub', 'wet', 'orchard', 'open', 'rest', 'map', 'high'].includes(k)),
+    && Object.keys(t).every(k => ['forest', 'heath', 'scrub', 'wet', 'orchard', 'open', 'rest', 'map', 'shore', 'high'].includes(k)),
   cut: v => v.wall >= 0 && v.rock >= 0 && v.wall + v.rock <= 1, stone: colour, soil: colour, ditches: v => v >= 0 && v <= 1,
   rows: v => v === null || (v[0] > 0 && v[0] < 1 && mix(v[1]) && v[2] >= 5),
-  pollards: v => typeof v === 'boolean', dry: v => typeof v === 'boolean',
+  pollards: v => typeof v === 'boolean', thicket: v => typeof v === 'boolean', dry: v => typeof v === 'boolean',
   herds: (t, R) => (t.open || R.old) && Object.entries(t).every(([k, v]) => ['open', 'high', 'water', ...CLASSES].includes(k)
     && Object.keys(k === 'high' ? v[1] : v).every(x => KINDS[x])),
   raptor: v => ['buzzard', 'eagle', 'vulture'].includes(v), waders: t => Object.entries(t).every(([k, v]) => ANIMALS[k] && v > 0 && v < 0.5),

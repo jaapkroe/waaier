@@ -7,6 +7,7 @@ import { FRONTS, FRONT_AT, Pen, area, colourOf, earcut, thing, along } from '../
 import { MATERIALS } from '../web/js/engine/scenery.js';
 import { OWN, REGIONS, country, region } from '../web/js/engine/looks.js';
 import { models } from '../web/js/view/fittings3d.js';
+import { corners, world } from './small-world.mjs';
 
 // A mesh that keeps what is drawn in it: [x, y, z, its normal, its colour, its material, how open, its own first number] per vertex, triangles.
 function meshes() {
@@ -461,4 +462,30 @@ test('street furniture and bales stand on the ground', () => {
     assert.ok(all.length && low > 99 && low < 101 && high < 102, `${kind}: ${all.length} pieces from ${low} to ${high}`);
     assert.ok(all.every(f => Math.hypot(f.x - 3, f.y - 4) < 3), `${kind} stands where it is put`);
   }
+});
+
+test('a wind turbine among houses is a small one, where the map does not say how high it is', () => {
+  const homes = Array.from({ length: 8 }, (_, i) => [90, 200 + i * 25, 10, 8, 0, 6.5, 'gabled', 'house']), at = (houses, ht) => {
+    const all = corners(world({ z: () => 100, land: 0, houses, points: [['wind_turbine', 60, 300, ht]] }).s, 'near').filter(([x, y]) => Math.hypot(x - 60, y - 300) < 20);
+    return Math.max(...all.map(v => v[2])) - 100;
+  };
+  assert.ok(at(homes) > 5 && at(homes) < 16, `${at(homes)} m`);
+  assert.ok(at([]) > 60, 'in the open a tall one');
+  assert.ok(at(homes, 100) > 50, 'as high as the map says');
+});
+
+test('what the map has on a beach as large as a street block is no house, but one of a size to be one is', () => {
+  const built = (len, wid, more) => { const { W } = world({ z: () => 3, land: 5, houses: [[100, 300, len, wid, 0, 8, '', '', more]] }); return W.houses.kept; };
+  assert.equal(built(120, 60), 0);
+  assert.equal(built(30, 15), 1);
+  assert.equal(built(120, 60, { h: 1 }), 1, 'of a height the map knows');
+});
+
+test('of the trees of the map those by a warm sea are palms', () => {
+  const trees = Array.from({ length: 40 }, (_, i) => [30, 100 + i * 10]), palms = (land, style = 'rio') => {
+    const { W } = world({ z: () => 3, style, country: 'BR', trees, land });
+    return [...W.blocks.values()].reduce((n, b) => n + (b.trees.palm?.n || 0), 0);
+  };
+  assert.ok(palms(x => (x > 120 ? 9 : 5)) > 25, `${palms(x => (x > 120 ? 9 : 5))} by the sea`);
+  assert.ok(palms(() => 5) < 15, `${palms(() => 5)} inland`);
 });

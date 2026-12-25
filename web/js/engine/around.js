@@ -448,7 +448,7 @@ export class Land {
           return was;
         });
         const { of, side: always } = has.rail || { of: this.rules.rail }, falls = of && (Math.max(...drop) > 4 || always === e || always === 0);
-        if (falls && this.region.hill && !own.path) rails.push(of === 'wall' || of === 'stones' ? [e, 'wall', 0, 0.5] : [e, of === 'logs' ? of : 'rail', 0.45, 0.75]);
+        if (falls && this.region.hill && !own.path) rails.push(/wall|stones|barrier/.test(of) ? [e, 'wall', 0, 0.5] : [e, of === 'logs' ? of : 'rail', 0.45, 0.75]);
         // A fence round a meadow by the road, but where a ditch does for one.
         const out = edge + 2.4, [f] = S, side = [f.x + Math.cos(f.dir) * e * out, f.y - Math.sin(f.dir) * e * out];
         if (this.kind(...side) === 'meadow' && !(this.ditch && e > 0) && chance(Math.floor(side[0] / 80), Math.floor(side[1] / 80), 400) < 0.6) {

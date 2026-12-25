@@ -58,10 +58,10 @@ test('round a place all our road has it, the later over the earlier', () => {
 // A hint nobody rides past is a wrong place, or of a route that went.
 test('each stretch has a place that a route of ours rides, and what the build reads', () => {
   const colour = v => /^#[0-9a-f]{6}$/.test(v), line = v => v === null || ((!v.c || colour(v.c)) && (!v.dash || (v.dash[0] > 0 && v.dash[1] > v.dash[0])));
-  const valid = { mid: line, edge: line, red: v => v === true, path: colour, kerb: v => v === false, open: v => [-1, 0, 1].includes(v), rows: ([of, gap]) => Object.keys(of).every(k => KIND[k]) && gap > 3, bare: v => v in CLASS,
+  const valid = { mid: line, edge: line, red: v => v === true, path: colour, kerb: v => v === false, open: v => [-1, 0, 1].includes(v), lamps: v => v === true, rows: ([of, gap]) => Object.keys(of).every(k => KIND[k]) && gap > 3, bare: v => v in CLASS,
     banks: v => v.length === 2 && v.every(h => h >= 0 && h < 8), dike: v => v.length === 2 && v.every(h => h >= 0 && h < 9), cut: v => v.wall >= 0 && v.rock >= 0 && v.wall + v.rock <= 1,
     roof: v => ['gallery', 'rock'].includes(v.of) && [-1, 1].includes(v.side),
-    rail: v => !Object.keys(v).length || ['beam', 'double', 'tubes', 'bars', 'logs', 'wall', 'stones'].includes(v.of) && (['wall', 'stones'].includes(v.of) || colour(v.c)),
+    rail: v => !Object.keys(v).length || ['beam', 'double', 'tubes', 'bars', 'logs', 'barrier', 'wall', 'stones'].includes(v.of) && (['wall', 'stones'].includes(v.of) || colour(v.c)),
     surface: v => v === '' || SURFACES.includes(v), posts: v => colour(v.c) && (!v.band || colour(v.band)) && v.high > 0.5 && v.every > 2 };
   const routes = ROADS.map(unpack), names = new Map(Object.entries(STRETCHES).flatMap(([id, list]) => list.map((s, i) => [s, `${id} ${i}`])));
   for (const [s, name] of names) {

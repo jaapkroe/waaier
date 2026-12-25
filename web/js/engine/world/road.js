@@ -103,8 +103,10 @@ export function sampleRoad(W) {
   // And by the line of any road, as who goes along it has them: [[from, to, what stretches.js says]] in m along it, all of it.
   const stretchesBy = stretchesFrom(world.lat0, world.lon0), NONE = {}, hintsAlong = pts => {
     // One side of an avenue all along, or most of it.
-    const on1 = [0.2, 0.4, 0.6, 0.8].filter(t => { const i = Math.ceil(t * (pts.length - 1)), [[x, y], [u, v]] = [pts[i - 1], pts[i]]; return oneSide((x + u) / 2, (y + v) / 2, Math.atan2(u - x, v - y)); });
-    const one = on1.length > 2;
+    const one = [0.2, 0.4, 0.6, 0.8].filter(t => {
+      const i = Math.ceil(t * (pts.length - 1)), [[x, y], [u, v]] = [pts[i - 1], pts[i]];
+      return oneSide((x + u) / 2, (y + v) / 2, Math.atan2(u - x, v - y));
+    }).length > 2;
     const on = stretchesBy(pts), hints = on.length ? hintsOf(on) : () => NONE, cuts = [...new Set([0, Infinity, ...on.flatMap(([a, b]) => [a, b])])].sort((a, b) => a - b);
     return cuts.slice(1).map((to, i) => [cuts[i], to, one ? oneOf(hints(cuts[i])) : hints(cuts[i])]);
   };

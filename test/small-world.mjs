@@ -27,10 +27,10 @@ export function world({ z, k = 'secondary', land = 2, style = 'alps', country = 
   const make = { s: S.build, W: S.raise }, once = {}, of = k => (once[k] ||= make[k](made, route, { detail: more.detail ?? 1, lines: more.across }));
   return { world: made, route, get s() { return of('s'); }, get W() { return of('W'); } };
 }
-// The triangles of that world with stretches of its own (stretches.js), each [from, to, what] in m along its road.
-export function having(list, options) {
+// The triangles of that world with stretches of its own (stretches.js), each [from, to, what] in m along its road; or its W.
+export function having(list, options, of = 's') {
   STRETCHES.t = list.map(([a, b, has]) => ({ from: [LAT + a / M, LON], to: [LAT + b / M, LON], has }));
-  try { return world(options).s; } finally { delete STRETCHES.t; }
+  try { return world(options)[of]; } finally { delete STRETCHES.t; }
 }
 // The corners of its triangles of a kind, [x, y, z] each; and its fittings of those kinds, {x, y, z, l, w, h, turn}.
 export const corners = (s, kind) => { const out = []; for (let r = s.runs[kind], i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n++) out.push([...s.pos.subarray(s.idx[n] * 3, s.idx[n] * 3 + 3)]); return out; };

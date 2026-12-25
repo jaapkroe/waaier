@@ -254,21 +254,22 @@ export function thing(ctx, kind, x, y, z, ht, more, near, dir) {
   const ca = Math.cos(dir), sa = Math.sin(dir), seed = x * 0.13 + y * 0.71;
   switch (kind) {
     case 'wind_turbine': {
-      const H = ht > 30 ? ht : 120, hub = more > 20 ? more : H * 0.62, blade = Math.max(15, H - hub);
-      P.cyl(x, y, z, z + hub - 1, Math.max(1.6, hub / 40), Math.max(1, hub / 70), 8, WHITE);
+      // One of 60 m and more has a mast and a nacelle of metres wide; a small one, in proportion.
+      const H = ht || 120, hub = more > H / 3 && more < H ? more : H * 0.62, blade = Math.max(H / 8, H - hub), u = Math.min(1, H / 60);
+      P.cyl(x, y, z, z + hub - u, u * Math.max(1.6, hub / 40), u * Math.max(1, hub / 70), 8, WHITE);
       // Facing south-west, the wind's way here.
       const fx = -0.7, fy = -0.7, a = Math.PI * 0.25;
-      P.box(x - fx * 1.5, y - fy * 1.5, z + hub - 1.5, blade * 0.16, 3.2, 3.2, a, WHITE);
-      const c = [x + fx * 2, y + fy * 2, z + hub];
+      P.box(x - fx * 1.5 * u, y - fy * 1.5 * u, z + hub - 1.5 * u, blade * 0.16, 3.2 * u, 3.2 * u, a, WHITE);
+      const c = [x + fx * 2 * u, y + fy * 2 * u, z + hub];
       const turn = hash(seed) * 2 * Math.PI;
       for (let k = 0; k < 3; k++) {
         const t = turn + (k * 2 * Math.PI) / 3, e = [-fy * Math.cos(t), fx * Math.cos(t), Math.sin(t)], s = [fy * Math.sin(t), -fx * Math.sin(t), Math.cos(t)];
         const p = l => [c[0] + e[0] * l, c[1] + e[1] * l, c[2] + e[2] * l];
-        const w0 = blade * 0.045, w1 = blade * 0.012, A = p(1.5), B = p(blade);
+        const w0 = blade * 0.045, w1 = blade * 0.012, A = p(1.5 * u), B = p(blade);
         P.face([[A[0] - s[0] * w0, A[1] - s[1] * w0, A[2] - s[2] * w0], [B[0] - s[0] * w1, B[1] - s[1] * w1, B[2] - s[2] * w1],
           [B[0] + s[0] * w1, B[1] + s[1] * w1, B[2] + s[2] * w1], [A[0] + s[0] * w0, A[1] + s[1] * w0, A[2] + s[2] * w0]], WHITE, [fx, fy, 0, 1]);
       }
-      P.cyl(c[0], c[1], c[2] - 1.2, c[2] + 1.2, 1.3, 0.3, 6, WHITE);
+      P.cyl(c[0], c[1], c[2] - 1.2 * u, c[2] + 1.2 * u, 1.3 * u, 0.3 * u, 6, WHITE);
       return;
     }
     case 'communication_tower': case 'mobile_phone_tower': case 'tower': case 'observation': case 'bell_tower': case 'water_tower': case 'lighthouse': {

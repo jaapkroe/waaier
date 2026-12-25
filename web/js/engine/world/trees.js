@@ -3,7 +3,7 @@ import { LUMA } from '../sky.js';
 import { CROP, CROPS, KIND, LOW, beltAt, pickOf } from './kinds.js';
 import { growStreams } from './streams.js';
 import {
-  CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, PARK, PAVED, PITCH, ROCK, SAND, SCRUB, SHEETS, TOWN, VINEYARD, WATERS, WET, fieldAt, paint, summer,
+  CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, PARK, PAVED, PITCH, ROCK, SAND, SCRUB, SEA, SHEETS, TOWN, VINEYARD, WATERS, WET, fieldAt, paint, summer,
 } from './land.js';
 import { EX, GROVE, ROAD_STEP, TILE } from './levels.js';
 import { LAST, PAVEMENT, TOP } from './sides.js';
@@ -27,6 +27,8 @@ const KERB = 0.7;   // m, of one the map has there, as along a street
 const SET = 2.2;    // m that such a one is moved at most
 const ELMS = 9;     // m between two
 const SHORE = [[3, 0], [-3, 0], [0, 3], [0, -3]];
+const BY_SEA = 200; // m
+const THICKET = 6, WALL = 17; // m from the middle of our road, from where to where
 const ROW = 260;    // m: so long is a stretch of a road with a row of trees
 
 // The trees, the bushes and the vines.
@@ -97,9 +99,12 @@ export function plantTrees(W) {
   const ON = { [FOREST]: 'forest', [HEATH]: 'heath', [SCRUB]: 'scrub', [WET]: 'wet', [ORCHARD]: 'orchard', [FARM]: 'open', [MEADOW]: 'open', [GRASS]: 'open' };
   const T = S.trees, grows = (k, z) => { const belt = beltAt(T, z); return belt ? [belt[1], belt[2] ?? 1] : [T[ON[k]] || T.rest, 1]; };
   const sizeOf = (kind, r) => KIND[kind].tall * (0.72 + r * 0.56);
+  // By the sea (within BY_SEA m), what a region has there (looks.js's shore).
+  const RIM = [0, 1, 2, 3, 4, 5, 6, 7].flatMap(a => [0.4, 0.7, 1].map(r => [Math.cos(a * 0.785) * r * BY_SEA, Math.sin(a * 0.785) * r * BY_SEA]));
+  const bySea = (x, y) => RIM.some(([a, b]) => cls.nearest(x + a, y + b) === SEA);
   for (const [x, y] of world.trees || []) {
     if (!near.inside(x, y)) continue;
-    const kind = pickOf(T.map, hash(x * 0.7 + y)), { n, d } = nearRoad(x, y, 12), p = road[n], short = p && !deck[n] ? p.q.w / 2 + KERB - d : 0;
+    const kind = pickOf(T.shore && bySea(x, y) ? T.shore : T.map, hash(x * 0.7 + y)), { n, d } = nearRoad(x, y, 12), p = road[n], short = p && !deck[n] ? p.q.w / 2 + KERB - d : 0;
     // One at the kerb of a street that is narrower in life than ours: set back to our kerb.
     const by = short > 0 && short < SET && d > 0.5 ? (short + 0.01) / d : 0, [dx, dy] = by ? [(x - p.x) * by, (y - p.y) * by] : [0, 0];
     plant(x + dx, y + dy, kind, sizeOf(kind, hash(y)) * 0.9, x + y, undefined, true);
@@ -139,8 +144,10 @@ export function plantTrees(W) {
   }
   // Bushes, thickest along a wood's edge: by our road, and where other land begins.
   if (DET.bushes) squares(0, DET.bushes, 2.6, (x, y, i, j) => {
-    const k = cls.nearest(x, y), r = hash2(i * 7, j * 11), many = k === FOREST ? EDGE : UNDER[k] || 0;
-    if (r > many) return;
+    // Where the scrub of a region is as close as a wood (looks.js's thicket), a wall of it along our road, taller than elsewhere.
+    const k = cls.nearest(x, y), wall = S.thicket && (k === SCRUB || k === HEATH) && far2(x, y) < WALL;
+    const r = hash2(i * 7, j * 11), many = k === FOREST || wall ? EDGE : UNDER[k] || 0;
+    if (r > many || (wall && nearRoad(x, y, WALL).d < THICKET)) return;
     const belt = beltAt(T, G.at(x, y));
     if (belt && (!belt[1] || r > many * (belt[2] ?? 1))) return;
     if (k === FOREST && r > UNDER[k]) {
@@ -148,7 +155,7 @@ export function plantTrees(W) {
       const hit = nearRoad(x, y, 24), byRoad = hit.n >= 0 && hit.d < road[hit.n].q.w / 2 + 7 && noise(x, y, 110) > 0.5;
       if (!byRoad && [[6, 0], [-6, 0], [0, 6], [0, -6]].every(([a, b]) => cls.nearest(x + a, y + b) === FOREST)) return;
     }
-    plant(x, y, 'bush', sizeOf('bush', hash2(i, j * 5)) * (k === FOREST ? 0.7 + 1.1 * hash2(i + 3, j) ** 2 : 0.85), i * 17 + j * 3);
+    plant(x, y, 'bush', sizeOf('bush', hash2(i, j * 5)) * (k === FOREST ? 0.7 + 1.1 * hash2(i + 3, j) ** 2 : wall ? 1 + 0.9 * hash2(i + 3, j) : 0.85), i * 17 + j * 3);
   });
   // Trees in a row along our road through open land, on one side or on both; where a stretch says so (stretches.js), on both and in a town too.
   if (S.rows || road.some(p => p.has?.rows)) {

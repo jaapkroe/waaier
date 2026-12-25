@@ -13,6 +13,8 @@ const ARMS = { power_line: 10.5, minor_line: 1.5 }, LIFT_ARM = 3.2; // m to each
 const SCRAP = 12; // m long: a shorter wall of the map holds nothing up
 
 // What stands on its own: street furniture, towers, monuments.
+// A wind turbine of which the map has no height, with so many houses within 200 m, is no tall one: how high it is, m, its blades with it.
+const AMONG = 5, SMALL_MILL = 14;
 export function drawPoints(W) {
   const { world, detail, ours, mine, phase, near, road, nearRoad, deck, G, penAt, far2, offWays, onTop, facing, inHouse, cleared, ctx } = W;
   phase('things');
@@ -40,7 +42,8 @@ export function drawPoints(W) {
     // Nor on the face of a cut or a wall beside our road, where the map has the ground level.
     const lies = [[0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].map(([a, b]) => G.at(x + a, y + b));
     if (!tall && Math.max(...lies) - Math.min(...lies) > 0.8) continue;
-    thing(ctx, kind, x, y, G.at(x, y) - 0.05, ht, more, far2(x, y), facing(x, y));
+    const small = kind === 'wind_turbine' && !ht && world.houses.filter(h => Math.hypot(h[0] - x, h[1] - y) < 200).length >= AMONG;
+    thing(ctx, kind, x, y, G.at(x, y) - 0.05, small ? SMALL_MILL : ht, more, far2(x, y), facing(x, y));
   }
   // Monuments of the places list, without a building of their own.
   for (const [x, y, kind] of world.pois || []) {
@@ -163,7 +166,7 @@ export function furnish(W) {
 export function drawRoadside(W) {
   const { world, detail, ours, C, road, nearRoad, deck, rimAt, G, penAt, fitAt, onRoad, inTown, mouth, bankOf, facing, inHouse, offWays, ridden, known, ctx, rails, beside, poleAt,
     stood } = W, others = offWays(0.3), mine = offWays(0.3, ridden), clear = (x, y) => others(x, y) && mine(x, y); // of every road, ours too
-  // Lamps along our road: in town every 32 m, on a bridge each side every
+  // Lamps along our road: in town, and where a stretch has them (stretches.js), every 32 m, on a bridge each side every
   // 36 m; not where the map has its own lamps.
   if (detail > 0) {
     const lamps = (world.points || []).filter(([k]) => k === 'street_lamp');
@@ -183,7 +186,7 @@ export function drawRoadside(W) {
         }
         continue;
       }
-      if (!inTown[n] || mapped(p.x, p.y) || [-3, 0, 3].some(k => mouth[1][n + k])) continue;
+      if (!(inTown[n] || p.has.lamps) || mapped(p.x, p.y) || [-3, 0, 3].some(k => mouth[1][n + k])) continue;
       next = p.d + 32;
       const o = p.q.w / 2 + 0.7, x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
       if (inHouse(x, y, 0.5) || !ours(p.d) || !clear(x, y)) continue;

@@ -1419,3 +1419,18 @@ test('one side of an avenue has a broken white line between its lanes, and nobod
   assert.ok(!at(back(-30)).one, 'the next leg');
   assert.ok(!on(x => 100 - 0.4 * x, ours, ['secondary', [-20, 0], [-20, 600]]).one, 'that leg of another road, 8 m higher');
 });
+
+test('a barrier of concrete stands on both sides, before a face too, and lamps along a road that has them out of a town', () => {
+  const here = { z: (x, y) => 800 - 0.45 * x + y * 0.05 }, has = { rail: { of: 'barrier', c: '#d9d5cb', side: 0 } }, s = having([[0, 600, has]], here);
+  // Its top half a metre and more over our road's middle, which lies higher than its shoulder, 0.64 to 0.82 m out from the asphalt.
+  for (const e of [-1, 1]) {
+    const tops = [];
+    for (let i = 0; i < s.pos.length / 3; i++) {
+      const [x, y, h] = s.pos.subarray(i * 3, i * 3 + 3);
+      if (x * e > 3.8 && x * e < 4.1 && y > 200 && y < 400) tops.push(h - 800 - y * 0.05);
+    }
+    assert.ok(tops.filter(h => h > 0.5).length > 200, `side ${e}: ${tops.filter(h => h > 0.5).length} corners up there`);
+  }
+  const flat = { z: () => 100, land: 0 }, lamps = W => [...W.blocks.values()].reduce((n, b) => n + Object.values(b.fits).reduce((m, f) => m + f.n, 0), 0);
+  assert.ok(lamps(having([[0, 600, { lamps: true }]], flat, 'W')) >= lamps(world(flat).W) + 12);
+});

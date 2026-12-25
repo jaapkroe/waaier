@@ -484,8 +484,8 @@ export function planRails(W) {
       if (!o || onRoad[n] || deck[n] || o.deck || mouth[e][n]) return false;
       if (!p.has.rail.of) return false;
       if (o.town) return o.h < -1;
-      // As the stretch has it on this side, also where it is flat; else where it falls away.
-      if (p.has.rail.side !== undefined) return (p.has.rail.side || o.s) === o.s && !(o.h > 0) && !o.leg && !o.way;
+      // As the stretch has it on this side, also where it is flat, and a barrier before a face too; else where it falls away.
+      if (p.has.rail.side !== undefined) return (p.has.rail.side || o.s) === o.s && (!(o.h > 0) || p.has.rail.of === 'barrier') && !o.leg && !o.way;
       if (!p.q.edge && !(p.q.w > 5 && o.up < -FALL)) return false;
       if (!hill && !o.water && !o.path) return false;
       if (p.bend * o.s > 0.045) return false;
