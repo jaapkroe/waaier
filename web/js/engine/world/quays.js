@@ -11,7 +11,7 @@ export const WALL = 2.6; // m behind its wall the ground lies as low as the wate
 const LEAST_WIDE = 0.6; // m of its paving, or there is no quay
 const EVEN = 3;     // points: how far round about its line is evened out
 const BEND = 1.6;   // m that leaves of the map's steps: straight, till it turns by more
-const OUT = 3;      // m it stands out into the water, so that no step of the shore shows before it
+const OUT = 1;      // m it stands out into the water; what of the map's steps lies before it is water there (small.js, ground.js)
 const LARGE = 300, BASIN = 30; // cells of the land's: a pond among houses has a bank, a smaller one with paving round it too
 const ASIDE = 4;    // m it stands out further at most, round a road whose edge lies over it
 export const WIDE = 5.2;   // m of paving behind it: over where the small cells (2.5 m) go down to the water

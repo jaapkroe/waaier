@@ -513,7 +513,7 @@ test('a canal between two streets is water, between two straight quays', () => {
     assert.ok(![15, 20, 24.5, 30, 34].some(x => top(s, x, y)[1] === 'sand'), `no sand at ${y} m`);
     for (const x of [8, 41]) { const [up, of] = top(s, x, y); assert.equal(of, 'asphalt', `the street at ${x} m`); near(up, 99.7, 0.4, `its height at ${y} m`); }
   }
-  for (const run of quays) for (const p of run) near(p.x, run[0].x, 0.6, 'its wall, straight');
+  for (const run of quays) for (const p of run.filter(p => p.y > 50 && p.y < 550)) near(p.x, run[70].x, 0.3, 'its wall, straight');
 });
 
 // Its short bridges were dams, and the land under a houseboat an island of paving.
