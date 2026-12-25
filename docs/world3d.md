@@ -493,7 +493,8 @@ Zeeland and Tuscany.
 
 To keep it from looking like wallpaper, each picture is laid twice, shifted,
 with wide patches of wear over it: cracks and repairs in the asphalt, lush and
-dry spots in the grass. Where two meet, the grass stands over the gravel instead
+dry spots in the grass. Setts and slabs lie in rows across their road, and its
+asphalt is worn where the wheels go, on ours as on any other. Where two meet, the grass stands over the gravel instead
 of fading into it. On a steep face the picture lies against it, the way that
 triangle itself faces, so that it is not drawn out. Far off it is only
 its mean colour. Water mirrors the sky on waves (`waves` in

@@ -5,7 +5,7 @@ import { PATH } from '../looks.js';
 import { hintsOf, stretchesFrom, stretchesOn } from '../stretches.js';
 import { isThrough, looksOf } from './classes.js';
 import { MAT, PAINT_MAT } from './land.js';
-import { EX, LAID, OVER_SELF, ROAD_STEP } from './levels.js';
+import { ALONG, EX, LAID, OVER_SELF, ROAD_STEP } from './levels.js';
 import { placer } from './line.js';
 import { cellKey, hex, wrap } from './maths.js';
 import { LEVEL } from './mesh.js';
@@ -294,7 +294,7 @@ export function drawRoad(W) {
       const key = k * 8192 + 512 + j * 16 + (p === B ? (p.d - from >= LAID - 1e-6 ? 1 : 0) : like(A, B) ? 0 : 2) + (red ? 4 : 0);
       if (!shared.has(key)) {
         const way = [p.up[0] + slope * p.ca, p.up[1] - slope * p.sa, 1], open = !o || o.deck || o.open ? 1 : 0.86;
-        shared.set(key, put(m, [...across(p, at), surface(p, off) - (under ? 0.05 : 0)], way, red ? lane : tar, mat, open, 0.5 + at / 16, (p.d - from) / LAID, 4));
+        shared.set(key, put(m, [...across(p, at), surface(p, off) - (under ? 0.05 : 0)], way, red ? lane : tar, mat, open, 0.5 + at / 16, (p.d - from) / ALONG, 4));
       }
       return shared.get(key);
     });

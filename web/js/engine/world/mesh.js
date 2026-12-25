@@ -20,8 +20,8 @@ export class Mesh {
   // material: MATERIALS' number + 1, one of FRONTS' `at`, PAINT_MAT,
   // WATER_MAT, or 0. ao: how much of the sky it sees, 0..1. a, b: 0..1, for
   // what its material makes of them, where all three corners are of one (of
-  // paint a: across the line). laid 4: they are its place on our road: a, m
-  // right of its middle, over 16, and half; b, m along it, over LAID (levels.js).
+  // paint a: across the line). laid 4: they are its place on its road: a, m
+  // right of its middle, over 16, and half; b, m along it, over ALONG (levels.js).
   v(x, y, z, n, c, mat = 0, ao = 1, a = 0, b = 0, laid = 3) {
     if (this.nv === this.n.length) this.#more();
     const o = this.nv * 3, q = this.nv * 4, { p, c: col, m } = this;

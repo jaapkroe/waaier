@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mainOf, rankOf } from '../web/js/engine/junction.js';
 import { STRETCHES } from '../web/js/engine/stretches.js';
+import { ALONG } from '../web/js/engine/world/levels.js';
 import { LAT, LON, M, corners, near, over, world } from './small-world.mjs';
 
 // The roads of the 3D world (web/js/engine/world/ways.js, ridden.js): which of
@@ -80,6 +81,26 @@ test('what photos show of a road holds for all of it, also where we have left it
     const c = corners(built('SE', kinds, roads).s, 'mark'), on = (x, from, to) => c.some(p => Math.abs(p[0] - x) < 0.1 && p[1] > from && p[1] < to);
     for (const x of [-1.7, 1.7]) for (const y of [100, 200, 330, 380]) assert.ok(on(x, y, y + 10), `${x} m aside, ${y} m along`);
   } finally { delete STRETCHES.t; }
+});
+
+test('a road is laid in rows square to itself, and worn by its own wheels, whichever way it lies', () => {
+  // Two streets at 30 degrees to the grid, one of setts and one of asphalt, a little way from ours.
+  const u = [Math.sin(Math.PI / 6), Math.cos(Math.PI / 6)], street = (y, surf) => ['residential', surf, [[8, y], [8 + 60 * u[0], y + 60 * u[1]]]], at = 200;
+  const { s } = world({ z: () => 100, style: 'nl', country: 'NL', roads: [street(at, 'paving_stones'), street(at + 120, 'asphalt')] });
+  for (const y0 of [at, at + 120]) {
+    let many = 0;
+    for (let r = 0, { close } = s.runs; r < close.length; r += 3) for (let k = close[r + 1]; k < close[r + 1] + close[r + 2]; k += 3) {
+      const v = [0, 1, 2].map(i => s.idx[k + i]), on = v.map(i => { const x = s.pos[i * 3] - 8, y = s.pos[i * 3 + 1] - y0; return [x * u[0] + y * u[1], x * u[1] - y * u[0]]; });
+      if (!on.every(([m, o]) => m > 7 && m < 20 && Math.abs(o) < 2.45) || !v.every(i => s.mat[i * 4 + 3] === 4)) continue;
+      many++;
+      // Its corners as far aside, and as far along from each other, as they are.
+      v.forEach((i, c) => {
+        near((s.mat[i * 4 + 1] / 255 - 0.5) * 16, on[c][1], 0.04, 'aside');
+        near(((s.mat[i * 4 + 2] - s.mat[v[0] * 4 + 2]) / 255) * ALONG, on[c][0] - on[0][0], 0.09, 'along');
+      });
+    }
+    assert.ok(many > 40, `${many} pieces of the street at ${y0} m`);
+  }
 });
 
 test('where we turn off, the main road runs on with its lines, and ours is no strip over it', () => {

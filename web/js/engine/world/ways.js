@@ -6,7 +6,7 @@ import { kerbs, mainOf, rankOf } from '../junction.js';
 import { band, covers, cutShort, outside, pave, shape } from '../paving.js';
 import { FRONTS } from '../things.js';
 import { GROUND, MAT, PAINT_MAT, PAVED } from './land.js';
-import { LINES, MIN_PIECE, MOUTH, OVER_SELF, RAIL_DECK, ROAD_STEP, TILE } from './levels.js';
+import { ALONG, EX, LAID, LINES, MIN_PIECE, MOUTH, OVER_SELF, RAIL_DECK, ROAD_STEP, TILE } from './levels.js';
 import { cellKey, hex, spot, toLine } from './maths.js';
 import { LEVEL } from './mesh.js';
 import { deckAt, runOf } from './over.js';
@@ -495,7 +495,7 @@ export function drawWays(W) {
   // under what they are beside.
   const layer = (c, mat, rank, s, { yields = false, red = false } = {}) => {
     const key = `${rank} ${red} ${yields} ${c} ${mat}`;
-    const L = colours.get(key) || colours.set(key, { c: hex(c), mat: MAT[mat] || 0, rank, yields, red, shapes: [] }).get(key);
+    const L = colours.get(key) || colours.set(key, { c: hex(c), colour: c, of: mat, mat: MAT[mat] || 0, rank, yields, red, shapes: [] }).get(key);
     L.shapes.push(s);
   };
   // What each has along it: [[from, to, what]] in m along its line (stretches.js), as ours has it (road.js's dress).
@@ -526,14 +526,20 @@ export function drawWays(W) {
   for (const k of allKerbs) layer(k.colour, k.mat, k.rank, k.shape, { yields: k.yields });
   for (const { q, shape } of low) layer(q.colour, q.mat, 0, shape, { yields: true });
   const layers = [...colours.values()].sort((a, b) => b.rank - a.rank || a.yields - b.yields || a.red - b.red);
-  const lattice = { x0: near.x0 + near.cell / 2, y0: near.y1 - near.cell / 2, size: TILE * near.cell };
+  const runAt = runsOf(W), lattice = { x0: near.x0 + near.cell / 2, y0: near.y1 - near.cell / 2, size: TILE * near.cell };
   pave(strip.map(b => b.shape), layers.map(L => L.shapes), lattice, (i, j) => tileStep(i, j) * near.cell, (l, pts, tris, close) => {
     let cx = 0, cy = 0;
     for (const [x, y] of pts) { cx += x / pts.length; cy += y / pts.length; }
     if (!mine(cx, cy)) return;
-    const { c, mat } = layers[l], b = blockAt(cx, cy), m = meshOf(b, close ? 'close' : close === false ? 'plain' : 'road');
+    const { c, mat } = layers[l], b = blockAt(cx, cy), m = meshOf(b, close ? 'close' : close === false ? 'plain' : 'road'), run = close && runAt(cx, cy, layers[l]);
+    const s = run && pts.map(([x, y]) => run.m + (x - run.x) * run.ux + (y - run.y) * run.uy), from = run && Math.floor(Math.min(...s) / LAID) * LAID;
     // A point keeps its height and which way it faces, as a piece in small cells has those of the large ones again.
-    const v = pts.map(p => { const [x, y] = p, z = (p[2] ??= zAt(x, y)); grow(b, x, y, z); return m.v(x, y, z, (p[3] ??= upAt(x, y)), c, mat); });
+    const v = pts.map((p, i) => {
+      const [x, y] = p, z = (p[2] ??= zAt(x, y));
+      grow(b, x, y, z);
+      if (!run) return m.v(x, y, z, (p[3] ??= upAt(x, y)), c, mat);
+      return m.v(x, y, z, run.up(x, y), c, mat, 1, 0.5 + ((x - run.x) * run.uy - (y - run.y) * run.ux) / 16, (s[i] - from) / ALONG, 4);
+    });
     for (let k = 0; k < tris.length; k += 3) m.tri(v[tris[k]], v[tris[k + 2]], v[tris[k + 1]]);
   }, { small, rim });
   // Beside ours in the ground's small cells; far off it need not lie as flat on them (passes.js draws it a little nearer).
@@ -682,6 +688,38 @@ export function drawWays(W) {
 function squares(box, size, fn) {
   const [i0, j0, i1, j1] = box.map(v => Math.floor(v / size));
   for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) fn(cellKey(i, j));
+}
+
+// Which road runs at a place on them, by which it is laid and worn there: at(x, y, { colour, of }), a straight piece of one: it begins at (x, y), m
+// along that road, runs (ux, uy), and faces up(x, y), along by its slope and level from side to side. It is the one whose edge is furthest beyond
+// that place, of those of that colour and material if any is; and where one gives way to a main road that is it.
+function runsOf({ ways, far2, G, boxOf }) {
+  const runs = new Map(), SQUARE = 12, CLOSE = 40 /* m from our road */, REACH = 8 /* m from its edge, out to a kerb */;
+  for (const w of ways) if (!w.gone) {
+    const main = new Map(w.knots.filter(J => J.main && !J.main.some(i => J.arms[i].way === w)).map(J => [spot(J.at), Math.max(...J.main.map(i => J.arms[i].w))]));
+    let m = 0;
+    const at = w.pts.map((p, i) => (m += i ? Math.hypot(p[0] - w.pts[i - 1][0], p[1] - w.pts[i - 1][1]) : 0));
+    const gaps = w.pts.flatMap((p, i) => { const o = main.get(spot(p)); return o ? [[at[i] - o, at[i] + o]] : []; });
+    for (let i = 1; i < w.pts.length; i++) if (far2(...w.pts[i - 1]) < CLOSE || far2(...w.pts[i]) < CLOSE) {
+      const [[x0, y0], [x1, y1]] = [w.pts[i - 1], w.pts[i]], l = at[i] - at[i - 1], ux = (x1 - x0) / l, uy = (y1 - y0) / l;
+      const up = (x, y) => { const g = ((G.at(x + ux * 2.5, y + uy * 2.5) - G.at(x - ux * 2.5, y - uy * 2.5)) * EX) / 5; return [-g * ux, -g * uy, 1]; };
+      let parts = l > 0.01 ? [[at[i - 1], at[i]]] : [];
+      for (const [g, h] of gaps) if (g < at[i] && h > at[i - 1]) parts = parts.flatMap(([a, b]) => [[a, Math.min(b, g)], [Math.max(a, h), b]]).filter(([a, b]) => b - a > 0.01);
+      for (const [a, b] of parts) {
+        const t = a - at[i - 1], run = { x: x0 + ux * t, y: y0 + uy * t, ux, uy, l: b - a, m: a, up, hw: w.r.hw, q: w.r.q };
+        squares(boxOf([[run.x, run.y], [run.x + ux * run.l, run.y + uy * run.l]], w.r.hw + REACH), SQUARE, k => (runs.get(k) || runs.set(k, []).get(k)).push(run));
+      }
+    }
+  }
+  return (x, y, { colour, of }) => {
+    let best = null, least = Infinity;
+    for (const r of runs.get(cellKey(Math.floor(x / SQUARE), Math.floor(y / SQUARE))) || []) {
+      const t = Math.min(r.l, Math.max(0, (x - r.x) * r.ux + (y - r.y) * r.uy)), u = r.x + r.ux * t - x, v = r.y + r.uy * t - y;
+      const off = Math.sqrt(u * u + v * v) - r.hw + (r.q.colour === colour && r.q.mat === of ? 0 : 2 * REACH);
+      if (off < least) { least = off; best = r; }
+    }
+    return best;
+  };
 }
 
 // A line [[x, y]] from a to b m along it.

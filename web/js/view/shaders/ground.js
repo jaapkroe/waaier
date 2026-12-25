@@ -1,6 +1,6 @@
 // The ground, the roads and the houses: all of the 3D world (world3d.js)
 // that is not a tree, a rider or a sign. docs/world3d.md, "A corner" and "Materials".
-import { EX, LAID, MATERIALS, ORIGIN, PAINT_MAT, WATER_MAT, liftOf } from '../../engine/seen.js';
+import { ALONG, EX, LAID, MATERIALS, ORIGIN, PAINT_MAT, WATER_MAT, liftOf } from '../../engine/seen.js';
 import { FRONTS, FRONT_AT } from '../../engine/things.js';
 import { GROUNDS } from '../paintings.js';
 import { OPEN, SUNLIT } from '../shadows.js';
@@ -35,7 +35,7 @@ out float vFog; // how far into the haze
 out highp vec2 vW; // where on the ground, m from uOrigin
 out highp float vZ; // its height as drawn over the eye's ground (uBase)
 out vec3 vP; // where from the eye, for SUNLIT
-// Of the triangle's three corners the material (-1: none; the third -2: vOwn is its place on our road), and of a
+// Of the triangle's three corners the material (-1: none; the third -2: vOwn is its place on its road), and of a
 // house's face what it is made of, of FRONTS (-1: not one).
 flat out ivec4 vOf;
 out vec3 vPart; // how much of each of those three
@@ -248,10 +248,10 @@ void main() {
     for (int i = 0; i < 3; i++) of3[i] /= max(w[i], 1e-4);
     float k = near > 0.0 ? noise(vW / ${f3(CELL)}) : 0.0, all = 0.0;
     // A steep face, by the way the triangle itself faces, has them against it, its rows level, not from above. What is
-    // laid in rows on our road lies as the road runs. (across, up2): the ways a picture lies along.
+    // laid in rows on a road lies as the road runs. (across, up2): the ways a picture lies along.
     highp vec3 f = cross(ex, ey);
-    bool ours = vOf.z == -2;
-    bool face = near > 0.0 && !ours && abs(f.z) <= (0.58 + 0.16 * k) * length(f);
+    bool road = vOf.z == -2;
+    bool face = near > 0.0 && !road && abs(f.z) <= (0.58 + 0.16 * k) * length(f);
     highp vec2 on = vW, ax = dx, ay = dy;
     highp vec3 across = vec3(1.0, 0.0, 0.0), up2 = vec3(0.0, 1.0, 0.0);
     if (face) {
@@ -262,8 +262,8 @@ void main() {
       k = noise(on / ${f3(CELL)});
       across = vec3(q, 0.0);
       up2 = vec3(0.0, 0.0, 1.0);
-    } else if (ours && ROWS[vOf.x]) {
-      on = vec2((vOwn.x - 0.5) * 16.0, vOwn.y * ${f3(LAID)});
+    } else if (road && ROWS[vOf.x]) {
+      on = vec2((vOwn.x - 0.5) * 16.0, vOwn.y * ${f3(ALONG)});
       ax = dFdx(on);
       ay = dFdy(on);
       highp vec2 g = vec2(ax.x * dy.y - ay.x * dx.y, ay.x * dx.x - ax.x * dy.x) * sign(dx.x * dy.y - dx.y * dy.x);
@@ -322,7 +322,7 @@ void main() {
     lit = normalize(n - to + n * dot(to, n));
     // Where the wheels of the cars go the tar is worn paler, and darker between them, where they drip; loose stuff they
     // press flat and bare.
-    if (ours && !ROWS[vOf.x]) {
+    if (road && !ROWS[vOf.x]) {
       float off = abs(vOwn.x - 0.5) * 16.0, a = (off - 0.82) / 0.34, b = (off - 2.3) / 0.36, on2 = exp(-a * a) + exp(-b * b), mid = (off - 1.56) / 0.3;
       c *= vOf.x == ${MATERIALS.findIndex(m => m.name === 'asphalt')} ? 1.0 + (0.09 * on2 - 0.07 * exp(-mid * mid)) * (0.4 + 1.2 * wide.b) : 0.92 + 0.16 * on2;
     }

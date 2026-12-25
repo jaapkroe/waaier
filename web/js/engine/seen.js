@@ -10,7 +10,7 @@ export { Grid, Ground } from './world/grids.js';
 export { KIND, TREES, BARE, LOW, CROP, beltAt, likeOf, pickOf } from './world/kinds.js';
 export { ORIGIN, MATERIALS, materialPicture, GROUND, WATER, WATERS, PAINT_MAT, WATER_MAT, CLASSES, PLANTS, SHEETS, sheetPicture,
   seasonColours } from './world/land.js';
-export { EX, LAID, EARTH, TILE, LEVELS, FAR_AT, KINDS, ROAD_STEP, startLevel } from './world/levels.js';
+export { EX, LAID, ALONG, EARTH, TILE, LEVELS, FAR_AT, KINDS, ROAD_STEP, startLevel } from './world/levels.js';
 export { placer } from './world/line.js';
 export { lookOf } from './world/classes.js';
 export { firstTime, nearestD, Held, stretched } from './world/pieces.js';
