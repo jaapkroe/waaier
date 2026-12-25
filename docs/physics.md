@@ -93,13 +93,16 @@ there is no room for a fifth who is about as fast. Your speed is then at most
 so you wait right behind until one of the four moves on or drops back
 (`mostSpeed` in `ride.js`). It holds less the more your own watts take you past
 them, and from 5% faster than the fastest of the four not at all: then they make
-room for you. This is a light brake, never a pull, and the numbers are ours. It
-is the same on every phone, whatever the width of the road, so that all phones
-agree. (In a wind as many ride side by side as the road is wide.)
+room for you. This is a light brake, never a pull, and the numbers are ours.
+Where the road is narrower fewer have room beside each other, three on 2.6 m and
+on a trail one: there you wait behind a single wheel. How wide it is comes with
+the route, as it will be 25 m on (`roomAt` in `route.js`), so it is the same on
+every phone. (In a wind they ride closer, as many side by side as fit.)
 
 **Across the road** each rider has a line of its own, and leaves it only to go
 round someone (`bunch.js`). They move out in time, make room for each other and
-for a car, and come back once past. This is only how it looks: it changes no
+for a car, and come back once past. On a trail all keep to the verge, and who
+comes past has the other side. This is only how it looks: it changes no
 speed and no gap.
 
 **Sources.** Olds (1998), Eur J Appl Physiol 77:492-497, on Kyle (1979),

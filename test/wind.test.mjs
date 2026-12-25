@@ -68,7 +68,7 @@ test('straight against the wind the lee is as in still air: behind the wheel, mo
 });
 
 test('in a side wind the lee is aside of the wheel: an echelon, as many as the road is wide', () => {
-  assert.deepEqual([3.2, 5, 6].map(fit), [5, 8, 10]);
+  assert.deepEqual([3.2, 5, 6].map(w => fit(w)), [5, 8, 10]);
   for (const side of [6, -6, 8, -8]) for (const width of [3.2, 5, 6]) {
     // Each as far back as right beside the wheel ahead asks.
     const v = 9, back = (0.55 * v) / Math.abs(side) + 0.01, all = file(14, back, v), lee = settle(all, { head: 0, side }, width), at = i => lee.all.get(i);

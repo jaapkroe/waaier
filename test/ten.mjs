@@ -19,7 +19,7 @@ import { grid } from '../web/js/engine/race.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { BIKE_LEN, crrOf } from '../web/js/engine/physics.js';
 import { Ride } from '../web/js/engine/ride.js';
-import { heading, spot, surfaceAt, unpack, widthAt } from '../web/js/engine/route.js';
+import { heading, roomAt, spot, surfaceAt, unpack } from '../web/js/engine/route.js';
 import * as S from '../web/js/engine/scenery.js';
 import { Lee, airAt } from '../web/js/engine/wind.js';
 import { LIGHT, ROADS } from './roads.mjs';
@@ -79,8 +79,8 @@ function part(id, { secs, seed, wind }) {
   place.keep = keep;
   const rnd = seeded(1000 * seed + 37 * k + 1), odd = Object.fromEntries(Object.keys(ODD).map(o => [o, { n: 0, at: null, worst: 0 }])), T = route.total;
   const add = (o, n, d, how, what = '') => { odd[o].n += n; if (how > odd[o].worst) Object.assign(odd[o], { worst: how, at: Math.round(d), what }); };
-  const road = d => ({ grade: spot(route, d).grade, crr: crrOf(surfaceAt(route, d)),
-    ...(wind ? { air: airAt({ bft: wind, from: 0 }, heading(route, d)), width: widthAt(route, d) } : {}) }), end = place.turn(T, 40) !== null;
+  const road = d => ({ grade: spot(route, d).grade, crr: crrOf(surfaceAt(route, d)), width: roomAt(route, d),
+    ...(wind ? { air: airAt({ bft: wind, from: 0 }, heading(route, d)) } : {}) }), end = place.turn(T, 40) !== null;
   rnd();
   const starts = [['like', rnd() * (T - 1500)], ['level', rnd() * (T - 1500)], ['own', rnd() * (T - 1500)], ...(end ? [['own', T - 260]] : [])];
   let mins = 0;

@@ -322,6 +322,10 @@ export function widthAt(r, d) {
   for (const [a, b, m] of r.width) if (x >= a && x < b) return m;
   return ROAD_M;
 }
+// For who ride side by side: as wide as it still is SOON m on, so that they
+// are behind each other when it narrows.
+const SOON = 25;
+export const roomAt = (r, d) => Math.min(widthAt(r, d), widthAt(r, d + SOON));
 
 // The map names the clinkers of a Dutch street and the setts (kasseien)
 // elsewhere alike, paving_stones. land: the country, where it is known.

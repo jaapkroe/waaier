@@ -14,12 +14,12 @@ import { ROADS } from './roads.mjs';
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 
 // Riders that each move themselves, as on their phones; power by the second.
-function race(riders, secs, power, { grade = 0, act = () => {} } = {}) {
+function race(riders, secs, power, { grade = 0, width, act = () => {} } = {}) {
   const dt = 0.1;
   for (let i = 0; i < secs / dt; i++) {
     act(i * dt, riders);
     const seen = riders.map((r, id) => ({ id, d: r.d, v: r.v, power: power(id, i * dt) }));
-    riders.forEach((r, id) => r.step(dt, { power: power(id, i * dt), grade, others: seen.filter(o => o.id !== id) }));
+    riders.forEach((r, id) => r.step(dt, { power: power(id, i * dt), grade, width, others: seen.filter(o => o.id !== id) }));
   }
 }
 // n riders in a line, already rolling at 200 W.
@@ -215,10 +215,10 @@ test('coming up faster, one goes past without slowing down', () => {
 
 // No room, no pass: a row of `n` side by side at 32 km/h, each a little further
 // on, and one from 8 m behind at 40 km/h, on the watts for `legs` km/h.
-function upTo(n, { legs = 32.5, secs = 40 } = {}) {
+function upTo(n, { legs = 32.5, secs = 40, width } = {}) {
   const v = 32 / 3.6, watts = powerAt(legs / 3.6, 0, 75), row = Array.from({ length: n }, (_, i) => rolling(100 + 0.1 * i, v, powerAt(v, 0, 75))), me = rolling(90, 40 / 3.6, watts);
   let hardest = 0, was = me.v;
-  race([...row, me], secs, id => (id < n ? powerAt(v, 0, 75) : watts), { act: () => { hardest = Math.max(hardest, (was - me.v) / 0.1); was = me.v; } });
+  race([...row, me], secs, id => (id < n ? powerAt(v, 0, 75) : watts), { width, act: () => { hardest = Math.max(hardest, (was - me.v) / 0.1); was = me.v; } });
   return { row, me, v, hardest };
 }
 
@@ -252,6 +252,19 @@ test('where four ride side by side one more, about as fast, waits behind them: b
   // The faster my own watts, the less it holds, without a leap; from FASTER on nothing.
   const at = x => mostSpeed({ d: 0, v: 9 }, [0.1, 0.2, 0.3, 0.4].map(d => ({ d, v: 9 })), 9 * (1 + x * FULL.FASTER)), steps = Array.from({ length: 11 }, (_, i) => at(i / 10));
   assert.ok(steps.slice(0, 10).every((v, i) => v < steps[i + 1]) && steps[9] > 9 && steps[10] === Infinity, steps.map(v => v.toFixed(2)).join(' '));
+});
+
+// A trail of 1.4 m, a cycle path of 2.6 m and a road: one, two and three beside
+// each other leave no room for one more, and one less does. Clearly faster one
+// comes past, on a trail too: the other makes way.
+test('on a narrow road fewer ride side by side, and on a trail one waits behind one', () => {
+  for (const [width, full] of [[1.4, 1], [2.6, 3], [5, 4]]) for (const n of [full - 1, full]) if (n) {
+    const { me, row } = upTo(n, { width });
+    if (n < full) assert.ok(me.d > row.at(-1).d, `past ${n} on ${width} m`);
+    else near(row.at(-1).d - BIKE_LEN - me.d, FULL.GAP, 0.1, `behind ${n} on ${width} m`);
+  }
+  const { me, row } = upTo(1, { width: 1.4, legs: 36 });
+  assert.ok(me.d > row[0].d + BIKE_LEN, 'past on a trail');
 });
 
 test('who is clearly faster is past four side by side within seconds, and not held behind them', () => {
@@ -1056,6 +1069,7 @@ test('how wide the road is, as it is ridden and over the wire: 5 m where nothing
   assert.deepEqual([50, 500, 950, -50, 2050].map(d => R.widthAt(loop, d)), [3.2, 5, 7, 7, 3.2]);
   assert.equal(R.widthAt({ loop: false, total: 1000, width: [[100, 200, 3]] }, 1850), 3, 'back: 150 m from the start');
   assert.equal(R.widthAt(null, 5), 5, 'the open road');
+  assert.deepEqual([850, 880, 950, 980].map(d => R.roomAt({ ...loop, width: [[0, 500, 7], [900, 1000, 1.4]] }, d)), [5, 1.4, 1.4, 1.4], 'as narrow as it gets just ahead');
   const road = R.build('w', [0, 0.01, 0.02].map(lat => ({ lat, lon: 5, ele: 3 }))), sent = R.pack({ ...road, width: [[0, 500, 6.4]] });
   assert.deepEqual(R.unpack(sent).width, [[0, 500, 6.4]]);
   for (const bad of ['x', [[5, 1, 3]], [[0, 5, 'x']], [[0, 5, 1e9]], [null]]) assert.deepEqual(R.unpack({ ...sent, width: bad }).width, []);

@@ -9,6 +9,8 @@
 // others: [{id, d, v, power}] at this moment: where, how fast and its watts
 // (0: not pedalling).
 import { BIKE_KG, BIKE_LEN, CRR, EVEN, HOLD, RHO, STILL, cda, saving, speedAt, step } from './physics.js';
+import { SEP } from './bunch.js';
+import { fit } from './wind.js';
 
 const IDLE = 3;           // s: who has not pedalled for this long is out of the band
 
@@ -42,7 +44,8 @@ export function band(riders) {
   return a.map(x => BAND_M * k * x);
 }
 
-// No room, no pass: where N ride side by side at a wheel ahead, one more waits
+// No room, no pass: where N ride side by side at a wheel ahead, or as many as
+// have room to on a narrower road (one on a trail), one more waits
 // GAP m behind it: no faster than that wheel and what is left to there in S s
 // (BACK m at most to go back; and half its speed at the least, so that nobody
 // stands still for it on a steep climb). It only brakes, by A m/s² at most, and
@@ -97,9 +100,9 @@ export class Ride {
   get wind() { return this.watts(this.power) + this.spare; }
   get saved() { return this.spare / (this.wind || 1); }
 
-  // grade, crr and air: the slope, the rolling resistance and the wind where I
-  // am. lee: what the others save me in a wind (wind.js, Lee.of).
-  step(dt, { power, grade, crr = CRR, air = STILL, others = [], lee = null }) {
+  // grade, crr, air and width: the slope, the rolling resistance, the wind and
+  // how wide the road is where I am. lee: what the others save me in a wind (wind.js, Lee.of).
+  step(dt, { power, grade, crr = CRR, air = STILL, width = Infinity, others = [], lee = null }) {
     this.t += dt;
     this.power += (power - this.power) * Math.min(1, dt / 1.2);
     const kg = this.body;
@@ -110,7 +113,7 @@ export class Ride {
     this.cf = cf;
     this.band = this.together ? this.#band(seen, power) : 0;
     const v = step(this.v, this.watts(this.power), grade, kg, this.cf, dt, crr, this.band, air);
-    const most = mostSpeed(this, seen, speedAt(this.watts(this.power), grade, kg, 1, crr, air), lee?.room);
+    const most = mostSpeed(this, seen, speedAt(this.watts(this.power), grade, kg, 1, crr, air), lee ? lee.room : Math.min(FULL.N, fit(width, SEP)));
     this.v = Math.min(v, Math.max(most, this.v - FULL.A * dt));
     this.d += this.v * dt;
     // Beside a wheel in its lee is no passing.

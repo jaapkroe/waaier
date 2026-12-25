@@ -22,7 +22,7 @@ export const AY = 0.8;    // m/s²: ... and no sooner; ours, no source gives how
 export const ALONG = 1;   // m: drawn no further ahead of or behind where the ride has one
 export const LEAD = 0.8;  // m: who was behind is in front once this far ahead
 export const MINE = 0.75; // m: my own line, out toward the verge
-const SEP = 0.8;          // m between two beside each other, where there is room
+export const SEP = 0.8;   // m between two beside each other, where there is room
 const BACK = 0.35;        // m/s: back to one's own line
 const LINES = [-0.95, 0.1]; // m: from where to where the others' own lines lie: beside mine, so nobody hides right in front of me, nor rides into the camera
 const DRIFT = 0.1;        // m: nobody rides dead straight: this far either way of it, over some 20 s
@@ -151,7 +151,9 @@ export class Bunch {
   // it and who it comes up to, and reached without riding through one
   // beside. In a file behind a wheel costs more the more it is faster.
   #pick(s, i, list) {
-    const home = clamp(s.line + (s.me ? 0 : DRIFT * Math.sin(this.t / 3.3 + s.phase)), s.lo, s.hi), near = [], fresh = s.y === null;
+    // On a trail, where two just fit, all keep to the verge: who comes past has the other side.
+    const trail = s.hi - s.lo < 2 * MIN, near = [], fresh = s.y === null;
+    const home = trail ? s.hi : clamp(s.line + (s.me ? 0 : DRIFT * Math.sin(this.t / 3.3 + s.phase)), s.lo, s.hi);
     let from = s.lo, till = s.hi;
     list.forEach((o, k) => {
       if (o === s || o.y === null) return;

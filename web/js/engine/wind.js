@@ -28,8 +28,8 @@ const PAST = BIKE_LEN + 0.25; // m: clear of a wheel, and free to go across behi
 const CLOSE = 0.5;        // m behind the one ahead, at the least, in a wind from right beside it
 const SLOW = 1;           // m/s: in air that comes slower than this the lee fades
 
-// How many ride side by side on a road of so many m.
-export const fit = width => Math.max(1, Math.floor((width - 2 * EDGE) / MIN + 1e-9) + 1);
+// How many ride side by side on a road of so many m, so many m apart.
+export const fit = (width, apart = MIN) => Math.max(1, Math.floor((width - 2 * EDGE) / apart + 1e-9) + 1);
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 // How far aside of p one must be: MIN beside it, less from HOLD behind its wheel.

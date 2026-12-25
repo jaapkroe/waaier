@@ -46,6 +46,15 @@ test('one who comes up from behind goes round once, and back to its own line', (
   }
 });
 
+// On a trail of 1.4 m (0.6 m to ride on) three in a file, and one of 1 m/s
+// faster who comes past them all.
+test('on a trail all keep to the verge, and who comes past has the other side', () => {
+  const file = ['a', 'b', 'c'].map((id, i) => ({ id, d: 100 - 4 * i, v: 6 }));
+  ride([...file, { id: 'x', d: 80, v: 7 }], 60, { room: road(-0.3, 0.3, 0), each: (t, p) => {
+    if (t > 3) for (const id of ['a', 'b', 'c']) assert.ok(!through(p.x, p[id]), `x through ${id} at ${t.toFixed(1)} s`);
+  } });
+});
+
 test('nobody moves aside faster than a rider does, nor starts or stops at once', () => {
   let last = null, most = 0, sudden = 0;
   ride([{ id: 'x', d: 80, v: 12, y: 0 }, { id: 'a', d: 100, v: 8, y: 0 }, { id: 'b', d: 98, v: 8, y: -0.8 }], 20, { each: (t, p) => {

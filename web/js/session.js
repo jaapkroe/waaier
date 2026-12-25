@@ -9,7 +9,7 @@ import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, blown, crrOf } from './engine/physics.js';
 import { Splits, Trail, field, finishLine, grid, raceLength, record, result, roadKey, rounds, segments } from './engine/race.js';
 import { Ride } from './engine/ride.js';
-import { heading, place, spot, startOf, surfaceAt, widthAt } from './engine/route.js';
+import { heading, place, roomAt, spot, startOf, surfaceAt } from './engine/route.js';
 import { Lee, airAt, windOf } from './engine/wind.js';
 import { next, ridden } from './engine/schedule.js';
 import { Countdown, coming, crossed, stepCue } from './engine/sounds.js';
@@ -488,11 +488,11 @@ export class Session {
   get grade() { return spot(this.route, this.ride.d || 0).grade; }
   // The road's surface where I am: '' for asphalt (route.js).
   get surface() { return surfaceAt(this.route, this.ride.d || 0); }
-  // The slope and the rolling resistance at d: mine, and each bot's own; with a
-  // wind the air there too, and how wide the road is.
+  // The slope, the rolling resistance and how wide the road is at d: mine, and
+  // each bot's own; with a wind the air there too.
   roadAt(d) {
-    return { grade: spot(this.route, d).grade, crr: crrOf(surfaceAt(this.route, d)),
-      ...(this.wind ? { air: airAt(this.wind, heading(this.route, d)), width: widthAt(this.route, d) } : {}) };
+    return { grade: spot(this.route, d).grade, crr: crrOf(surfaceAt(this.route, d)), width: roomAt(this.route, d),
+      ...(this.wind ? { air: airAt(this.wind, heading(this.route, d)) } : {}) };
   }
 
   // A second ridden, that ended `ago` s back.
