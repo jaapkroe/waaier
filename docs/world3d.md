@@ -280,7 +280,8 @@ comes up to it, as on a ramp or a dike, its road lies on the land.
 The height map and the route's own heights never quite agree. So the land is
 moved to the road's height, over a wide stretch and then in each bend, and
 further off it is its own again (`heights.js`): one looks out over the valley,
-not at a wall of land that is not there. Between two legs of a hairpin it stays
+not at a wall of land that is not there. Where the height map has the towers of a
+city in it, as hills under the blocks of Ipanema and Marina Bay, they go first (`bared.js`). Between two legs of a hairpin it stays
 below the lower one, and under a bridge clear of the deck. Where a route begins
 or ends the land goes on from the road, and the map's road with it.
 

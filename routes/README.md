@@ -112,7 +112,7 @@ it or between two places (`[700, place, place]`). Where the map has a
 bridge only in part, `over` names its two ends, and how many m it rises
 between them where that is not the slight rise of the others; there and back,
 where a route rides it twice. So too for a street between towers, which the
-heights have on top: straight, with a rise of 0.
+heights have on top: straight, with a rise of 0, as all of the lap in Singapore.
 
 `bake.js` keeps all that the world's box holds: the route and its margin
 round it. Away from the route it keeps only the heights the app draws

@@ -61,6 +61,7 @@ const FILES = [
   '/js/engine/wkb.js',
   '/js/engine/workfile.js',
   '/js/engine/workout.js',
+  '/js/engine/world/bared.js',
   '/js/engine/world/barriers.js',
   '/js/engine/world/blocks.js',
   '/js/engine/world/bridges.js',

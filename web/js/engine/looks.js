@@ -94,6 +94,8 @@ export const BASE = {
   old: 0, balconyOn: null,
   // inner: what is otherwise in the heart of its towns, where the houses stand wall to wall (heights.js's heartOf); null: nothing.
   inner: null,
+  // towers: whether the height map of its land has the roofs of its cities in it, as hills (world/bared.js).
+  towers: false,
   // bare: what its bare land is of, where the map has nothing growing: rock, sand, or what grew there and was cut.
   bare: 'rock',
   // ground: the colours of a class of land where they differ from
@@ -703,7 +705,7 @@ export const OWN = {
     herds: { open: { goat: 0.3, donkey: 0.1, cow: 0.08 }, farm: { goat: 0.12, donkey: 0.1 }, scrub: { goat: 0.25 }, forest: { monkey: 0.06 }, rock: { goat: 0.12 } } },
   // The Padang and Marina Bay: pale stone and glass, how high the map says; rain
   // trees and palms over clipped grass (photos of the lap).
-  'subtropic SG': { hill: false, road: '#8b8a86', verge: '#66743f', garden: [['hedge', 0.8], null, null], yards: true, floors: [4, 3, 4], shapes: ['flat'], row: null,
+  'subtropic SG': { towers: true, hill: false, road: '#8b8a86', verge: '#66743f', garden: [['hedge', 0.8], null, null], yards: true, floors: [4, 3, 4], shapes: ['flat'], row: null,
     walls: ['#dcd8ce', '#c9c6be', '#b7bcbf', '#e6e1d4', '#a9b2b8'], window: [1.8, 1.7], balconies: 0, stalls: false, shops: 0.2, cornice: true, stone: '#b9b5a8', soil: '#8a6f50',
     trees: { forest: { oak: 0.6, broad: 0.25, palm: 0.15 }, rest: { oak: 0.55, palm: 0.25, broad: 0.2 }, map: { oak: 0.55, palm: 0.45 }, scrub: { bush: 1 } },
     herds: { open: { monkey: 0.02 }, water: { duck: 0.1 } } },
@@ -725,6 +727,8 @@ export const OWN = {
       pine: 0.1 },
       map: { broad: 0.6, palm: 0.4 }, shore: { palm: 0.7, pine: 0.3 } },
     herds: { open: { deer: 0.15, goat: 0.1 }, forest: { monkey: 0.08 }, scrub: { deer: 0.1 }, water: { duck: 0.2 } } },
+  // Rio itself: Copacabana and Ipanema lie level behind their beach.
+  'rio BR': { towers: true },
   // Bogotá's own streets: blocks of four to eight floors wall to wall, shops below (bogota #3731).
   'andes CO': { inner: { old: 34, floors: [5, 7, 4, 8, 3], shapes: ['flat'], garden: [null, null], shops: 0.6 } },
   // Mexico City, by its photos: render in ochre, cream and red over two and three floors
@@ -773,14 +777,14 @@ export const OWN = {
     ground: { ...TROPIC, sand: ['#dccfb0', '#e8dec5', 1] },
     trees: { orchard: { palm: 1 }, forest: { broad: 0.65, palm: 0.25, bush: 0.1 }, scrub: { bush: 0.7, palm: 0.3 }, open: { palm: 0.8, broad: 0.2 },
       rest: { palm: 0.6, broad: 0.4 }, map: { palm: 0.7, broad: 0.3 } }, herds: { open: { horse: 0.05 }, water: { duck: 0.05 } } },
-  // The red south of New Caledonia, as it is known, no photo: earth red of nickel
-  // and iron, low dark scrub, bare hills, few houses.
+  // The red south of New Caledonia: earth red of nickel and iron, low dark scrub close along the road with pines standing out of it, no tall
+  // wood where the map has one, bare hills, few houses (netcha #11500 #14280 #15680 #17060).
   'rio NC': { garden: [null, null], floors: [1], roofing: 'iron', cut: { wall: 0, rock: 0.5 },
-    stone: '#8f5038', soil: '#99502f', gravel: '#a85c38', verge: '#8a5a3a', dry: true, bare: 'sand',
+    stone: '#8f5038', soil: '#99502f', gravel: '#a85c38', dirt: '#a5603c', verge: '#8a5a3a', road: '#7b7571', dry: true, thicket: true, bare: 'sand',
     ground: { grass: ['#7a6a3e', '#94613a', 1], meadow: ['#7a6a3e', '#94613a', 1], scrub: ['#5f6236', '#87603a', 1], heath: ['#5f6236', '#87603a', 1],
       forest: ['#47542c', '#5c5f36', 1], sand: ['#99502f', '#ad6841', 1], rock: ['#8a4b32', '#a26345', 1], wet: ['#6d6638', '#87603a', 1], farm: ['#7a6a3e', '#94613a', 1] },
-    trees: { forest: { broad: 0.35, bush: 0.45, pine: 0.2 }, scrub: { bush: 1 }, heath: { bush: 1 }, open: { bush: 1 }, rest: { bush: 0.7, pine: 0.3 },
-      map: { broad: 0.6, pine: 0.4 } }, herds: { open: { deer: 0.1 }, water: { duck: 0.25 } } },
+    trees: { forest: { bush: 0.75, spruce: 0.12, pine: 0.13 }, scrub: { bush: 1 }, heath: { bush: 1 }, open: { bush: 1 }, rest: { bush: 0.7, pine: 0.3 },
+      map: { broad: 0.6, pine: 0.4 } }, leaf: { bush: ['#4b5334', '#565b3a', '#434b2e'] }, herds: { open: { deer: 0.1 }, water: { duck: 0.25 } } },
   // Saipan, as it is known, no photo: green over pale limestone, concrete houses
   // under flat roofs, flame trees and palms.
   'rio MP': { floors: [1, 1, 2], shapes: ['flat', 'flat', 'hipped'], roofing: 'iron', garden: [['hedge', 1], null, null], cut: { wall: 0.05, rock: 0.6 },
@@ -791,7 +795,8 @@ export const OWN = {
   // Round Llao Llao, by its photos: dark woods of coihue, cypress and planted pines up to the
   // road (scrub on the map), among the houses too, verges of red-brown earth, broom, grey rock above; cabins of wood and stone;
   // banks grown over, no walls (bariloche #5087 #15262 #17297 #21367 #23402).
-  'tyrol AR': { cut: { wall: 0.05, rock: 0.08 }, garden: [['rails', 1.1], ['hedge', 1.2], null], road: '#807f7c', verge: '#8a6a4a', soil: '#8f6547', gravel: '#b59a7c', floors: [1, 2, 1],
+  'tyrol AR': { cut: { wall: 0.05, rock: 0.08 }, garden: [['rails', 1.1], ['hedge', 1.2], null],
+    road: '#807f7c', verge: '#8a6a4a', soil: '#8f6547', gravel: '#b59a7c', floors: [1, 2, 1],
     upper: ['#7a5638', '#6b4a30', '#8a5a3a'], roofs: ['#4f6153', '#6b3f34', '#5a5d60'], roofing: 'iron', flowers: 0, balconies: 0.2,
     ground: { ...PASTURE, forest: ['#3c4a2a', '#55512f', 1], scrub: ['#6a6a3c', '#857a4a', 1], heath: ['#857a4a', '#968a5a', 1], grass: ['#7a7a48', '#8f8858', 1] },
     trees: { ...ALPINE, forest: { pine: 0.4, beech: 0.25, spruce: 0.2, cypress: 0.15 }, scrub: { beech: 0.3, cypress: 0.2, pine: 0.25, bush: 0.25 },

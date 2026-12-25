@@ -1,4 +1,6 @@
 // The packed world (bake.js), unpacked, and its grids of heights and land.
+import { region } from '../looks.js';
+import { bare } from './bared.js';
 
 // The file, gunzipped: a u32 with the header's length, the header as JSON,
 // and the grids at their offsets.
@@ -19,9 +21,11 @@ export function decode(buf) {
     }
     return out;
   };
+  const near = new Grid(head.near, heights(head.near));
+  if (region(head.style, head.land).towers) bare(near, head.houses || []);
   return {
     ...head,
-    near: new Grid(head.near, heights(head.near)),
+    near,
     cls: new Grid(head.cls, new Uint8Array(buf, head.cls.at, head.cls.w * head.cls.h)),
     far: head.far ? new Grid(head.far, heights(head.far)) : null,
     view: head.view ? new Grid(head.view, heights(head.view)) : null,
