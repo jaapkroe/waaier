@@ -62,7 +62,7 @@ export function mixColours(W) {
   // Beyond the classes the ground at 0 m is the sea (the bake lifts its
   // floor to it), the rest wood, or meadow up high.
   const acc = [0, 0, 0], ks = new Int8Array(9);
-  // What the land is of that lies nearest to a place in the water.
+  // What the land is of that lies nearest to a place in the water: in the hills what stands up out of that is its stony bed.
   const shoreOf = (x, y) => {
     for (let r = 5; r <= 40; r += 5) for (let k = 0; k < 8; k++) {
       const by = cls.nearest(x + r * Math.cos((k * Math.PI) / 4), y + r * Math.sin((k * Math.PI) / 4));
@@ -93,10 +93,10 @@ export function mixColours(W) {
       ks.fill(WATER);
       water = 9;
     }
-    // Water lies level: what is higher or lower than it is its bank, of the land round it; out on the water it is by more than a hand over it.
+    // Water lies level: what is higher or lower than it is its bank, of the land round it; out on it by more than a hand.
     if (water && near.inside(x, y)) {
       const up = z - (waterAt(x, y) ?? levelBy(x, y) ?? -Infinity);
-      const dry = Math.abs(up) < 0.06 * foot || (water === 9 && up < 0.12) ? null : ks.find(k => !wet(k)) ?? shoreOf(x, y);
+      const dry = Math.abs(up) < 0.06 * foot || (water === 9 && up > -0.4 && up < 0.12) ? null : ks.find(k => !wet(k)) ?? (hill ? bare : shoreOf(x, y));
       if (dry !== null) {
         ks.forEach((k, i) => { if (wet(k)) ks[i] = dry; });
         water = 0;
