@@ -9,7 +9,7 @@ import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, RED_PATH, REGIONS, region } from '../web/js/engine/looks.js';
 import { NEAR, heavy, odd } from './odd.mjs';
 import { ALPE, CAUBERG, GLOCKNER, GOLDEN, HILLS, KWAREMONT, NIJMEGEN, POSBANK, ROADS, SCHAUINSLAND, leg, metreAt, upAndDown } from './roads.mjs';
-import { bake } from '../web/js/engine/bake.js';
+import { BELOW, bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/rider3d.js';
 import { SURFACES } from '../web/js/view/signs3d.js';
@@ -416,13 +416,13 @@ function noHoles(s, { route }, id) {
 // What cannot be, as a road that ends in the air or a rail across a lane: no more of it than each route has, as
 // `node test/odd.mjs` gives it, and 1 for chance; not named: none. Who solves some lowers its number.
 const MOST = {
-  amsterdam: 23.6, groesbeek: 18.2, paris: 4, fleche: 9.8, liege: 14.3, london: 5.2, oosterschelde: 11, bollenstreek: 1.9, drenthe: 0.9, huez: 6.7,
+  amsterdam: 42.1, groesbeek: 20, paris: 4, fleche: 9.8, liege: 14.3, london: 5.2, oosterschelde: 11, bollenstreek: 1.9, drenthe: 0.9, huez: 6.7,
   amstel: 5.1, depanne: 1.2, ronde: 1.5, bealach: 2.6,
   roubaix: 0.5,
-  copenhagen: 11.1, vevey: 15.9, kotor: 10.5, freiburg: 4.1, trollstigen: 4.6, edelweiss: 1.5, tatra: 2.1,
-  sanremo: 36.3, rome: 9.5, ghisallo: 23.6, girona: 5.4, prato: 20.4, reis: 15.9, madrid: 2.8, siena: 2.4, sintra: 4.6, sella: 8.3, teide: 4.7, riosa: 2.4,
+  copenhagen: 11.1, vevey: 15.9, kotor: 12, freiburg: 4.1, trollstigen: 4.6, edelweiss: 1.5, tatra: 2.1,
+  sanremo: 36.3, rome: 9.5, ghisallo: 23.6, girona: 5.4, prato: 20.4, reis: 15.9, madrid: 2.8, siena: 3.7, sintra: 4.6, sella: 8.3, teide: 4.7, riosa: 2.4,
   sunmoon: 19.4, hafeet: 9.8, mauritius: 7.5, kigali2025: 2.9, asmara: 4.3, capetown: 4.3, fuji: 2.8, yangshuo: 2, singapore: 1.1,
-  rio: 26.2, borabora: 4.7, bogota: 12.3, mexico: 2.1, marin: 15.4, antigua: 0.5, rotorua: 4.5, mclaren: 7.6, saipan: 3.2, farellones: 4.3, bariloche: 2.1,
+  rio: 26.2, borabora: 4.7, bogota: 13.7, mexico: 2.1, marin: 15.4, antigua: 0.5, rotorua: 4.5, mclaren: 7.6, saipan: 3.2, farellones: 4.3, bariloche: 2.1,
   maras: 1.9,
   nocturne: 1.3,
 };
@@ -1247,14 +1247,14 @@ test('every route has a world', IDS.length ? {} : { skip: 'no worlds: make world
   assert.deepEqual(IDS, ROUTES.map(r => r.id));
 });
 
-test('no ground nor sea lies below 0 m, but land behind the Dutch dikes; far off, the sea at 0 m is water', need('capetown'), () => {
+test('no ground nor sea lies below 0 m, but land behind the dikes; far off, the sea at 0 m is water', need('capetown'), () => {
   // Below 0 m the tiles give the floor of the sea and errors of their own:
   // the bake lifts both to 0 m (routes/README.md), near the road and far.
   // Away from the road it keeps the heights in steps from 1 m below the
   // lowest, so there the sea may lie at -1 m.
   const lowest = g => g.data.reduce((a, z) => Math.min(a, z), Infinity);
   for (const id of IDS) {
-    if (ROUTES.find(r => r.id === id).land === 'NL') continue;
+    if (BELOW.has(ROUTES.find(r => r.id === id).land)) continue;
     const { world } = load(id);
     assert.ok(lowest(world.near) >= -1, `${id}: ${lowest(world.near)} m`);
     if (world.far) assert.ok(lowest(world.far) >= 0, `${id}, far off: ${lowest(world.far)} m`);

@@ -673,7 +673,7 @@ function bands(line, x0, y1, cell, w, h, limits) {
 }
 
 // The countries with land below the sea behind their dikes; Belgium for De Moeren.
-const BELOW = new Set(['NL', 'BE']);
+export const BELOW = new Set(['NL', 'BE']);
 // The heights of the tiles, in place, as they can be. The sea lies at 0 m: they have its floor, and hills of up to 100 m in a lagoon or a
 // bay, where what measured the floor and what measured the land do not meet. Nor does land lie lower, but behind the dikes: an error.
 export function level(heights, sea, below) {
@@ -697,9 +697,10 @@ export function blunt(heights, w, cell) {
 
 // The tiles have the canals of a town as high as its streets, where they were measured from above. Each water of which a third of the
 // shore or more is of a town, and that does not lie LOW m under it already, is lowered, in place, till most of that shore is a quay's
-// height over it (quays.js); a harbour no lower than the sea it opens to. near: the heights, w by h; kind: the kind of land of each.
-const LOW = 0.9, QUAY = 1.4, SHORE = 40; // SHORE: cells of it at least
-export function dig(near, w, h, kind) {
+// height over it (quays.js); a harbour no lower than the sea it opens to, and nothing lower than `floor`. Not one from which the land
+// falls away: that lies on a slope, or by one (LEVEL). near: the heights, w by h; kind: the kind of land of each.
+const LOW = 0.9, QUAY = 1.4, LEVEL = -1, SHORE = 40; // SHORE: cells of it at least
+export function dig(near, w, h, floor, kind) {
   const wet = k => kind[k] === WATER || kind[k] === SEA, seen = new Uint8Array(near.length);
   for (let first = 0; first < near.length; first++) if (kind[first] === WATER && !seen[first]) {
     const its = [first], under = [];
@@ -716,9 +717,9 @@ export function dig(near, w, h, kind) {
       }
     }
     under.sort((a, b) => a - b);
-    if (under.length < Math.max(SHORE, shore / 3) || under[under.length >> 1] >= LOW) continue;
-    const down = Math.max(0, QUAY - under[under.length >> 2]);
-    for (const k of its) if (kind[k] === WATER) near[k] = sea ? Math.min(near[k], Math.max(0, near[k] - down)) : near[k] - down;
+    const quarter = under[under.length >> 2], least = sea ? 0 : floor;
+    if (under.length < Math.max(SHORE, shore / 3) || quarter < LEVEL || under[under.length >> 1] >= LOW) continue;
+    for (const k of its) if (kind[k] === WATER) near[k] = Math.min(near[k], Math.max(least, near[k] - QUAY + quarter));
   }
 }
 function pack(o) {
@@ -741,7 +742,7 @@ function pack(o) {
       near[j * w2 + i] = sum / 9;
     }
   }
-  dig(near, w2, h2, Uint8Array.from(near, (_, k) => cls[(2 * Math.floor(k / w2) + 1) * W + 2 * (k % w2) + 1]));
+  dig(near, w2, h2, BELOW.has(o.land) ? -Infinity : 0, Uint8Array.from(near, (_, k) => cls[(2 * Math.floor(k / w2) + 1) * W + 2 * (k % w2) + 1]));
   let grid = cls;
   if (o.coarse) {
     // Away from the route only the heights the app draws there, and the classes by squares.

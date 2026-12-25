@@ -102,17 +102,20 @@ test('a needle in the height map is no mountain', () => {
 // a quay's height under them; not a river that lies lower already, nor a lake
 // among fields, and a harbour no lower than the sea it opens to.
 test('a canal in a town lies a quay under its streets', () => {
-  const TOWN = 7, WATER = 8, SEA = 9, w = 40, h = 40, across = (street, water, land = TOWN, sea = false) => {
+  const TOWN = 7, WATER = 8, SEA = 9, w = 40, h = 40, across = (street, water, { land = TOWN, sea = false, floor = 0 } = {}) => {
     const wet = k => k % w > 17 && k % w < 22, kind = Uint8Array.from({ length: w * h }, (_, k) => (!wet(k) ? land : sea && k < 6 * w ? SEA : WATER));
     const z = Float64Array.from(kind, k => (k === SEA ? 0 : k === WATER ? water : street));
-    dig(z, w, h, kind);
+    dig(z, w, h, floor, kind);
     return [z[20 * w + 19], z[20 * w + 10]].map(v => +v.toFixed(2));
   };
   assert.deepEqual(across(6, 6), [4.6, 6]);
   assert.deepEqual(across(6, 5.6), [4.6, 6]);
   assert.deepEqual(across(6, 3), [3, 6]);
-  assert.deepEqual(across(6, 6, 2), [6, 6]);
-  assert.deepEqual(across(1, 1, TOWN, true), [0, 1]);
+  assert.deepEqual(across(6, 6, { land: 2 }), [6, 6]);
+  assert.deepEqual(across(1, 1, { sea: true }), [0, 1]);
+  assert.deepEqual(across(1, 1), [0, 1], 'nor under the sea');
+  assert.deepEqual(across(-2, -2, { floor: -Infinity }), [-3.4, -2], 'but behind the dikes');
+  assert.deepEqual(across(2, 9), [9, 2], 'nor a pit over a town that lies lower');
 });
 
 // The pieces of a long route each have their own box, but on lattices of
