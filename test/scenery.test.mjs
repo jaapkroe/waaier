@@ -16,6 +16,7 @@ import { SURFACES } from '../web/js/view/signs3d.js';
 import { layersOf, model } from '../web/js/view/trees3d.js';
 import { FIT, STUFF } from '../web/js/engine/fittings.js';
 import { boardsOf, climbOf, numbered } from '../web/js/engine/world/line.js';
+import { leewayAt } from '../web/js/engine/world/camera.js';
 import { packWorld } from '../web/js/engine/world/pack.js';
 import { FRONTS, FRONT_AT } from '../web/js/engine/things.js';
 
@@ -263,9 +264,10 @@ function liesUnder(w, id) {
     const p = R.at(route, d);
     const x = (p.lon - world.lon0) * kx, y = (p.lat - world.lat0) * M;
     assert.ok(world.near.inside(x, y), `${id}: d ${d} is in the world`);
-    // As high as the map has it, there or 20 m from it: on a cliff the map and the road lie some metres apart (Sa Calobra, Villard-Reculas).
+    // As high as the map has it, there or 30 m from it, a cell of what the map is made of: on a cliff the two lie that far apart
+    // (Sa Calobra, Chapman's Peak).
     const off = (a, b) => Math.abs(world.near.at(x + a, y + b) - p.ele);
-    if (!bridge(d)) worst = Math.max(worst, Math.min(off(0, 0), ...Array.from({ length: 8 }, (_, k) => off(20 * Math.cos((k * Math.PI) / 4), 20 * Math.sin((k * Math.PI) / 4)))));
+    if (!bridge(d)) worst = Math.max(worst, Math.min(off(0, 0), ...Array.from({ length: 8 }, (_, k) => off(30 * Math.cos((k * Math.PI) / 4), 30 * Math.sin((k * Math.PI) / 4)))));
   }
   assert.ok(worst < 25, `${id}: the height map is off the road by ${worst.toFixed(1)} m somewhere`);
 }
@@ -356,12 +358,12 @@ function heightIn(s, n, x, y) {
 }
 
 // The ground is whole beside our road: seen from above there is something at every half metre within 14 m of it; and none of it lies over
-// the road itself, 1 m to each side of its middle (less on a trail), nor stands beside it as a needle, over the road and 4 m over every corner next to it.
+// the road itself, 1 m to each side of its middle (on a trail as far as one rides), nor stands beside it as a needle, over the road and 4 m over every corner next to it.
 const LAND = new Set(['grass', 'meadow', 'field', 'forest', 'heath', 'sand', 'rock', 'snow', 'marsh', 'soil', 'verge'].map(name => S.MATERIALS.findIndex(m => m.name === name) + 1));
 function noHoles(s, { route }, id) {
   const Q = 0.5, OUT = 14, BY = 32, place = S.placer(route, s.lat0, s.lon0), key = (i, j) => i * 4194304 + j, close = new Set(), bare = new Map(), lane = new Map(), tall = new Map();
   for (let d = 2; d < route.total - 2; d += Q) {
-    const p = place(d), ca = Math.cos(p.dir), sa = Math.sin(p.dir), half = Math.min(1, narrow(route, d) / 2 - 0.4);
+    const p = place(d), ca = Math.cos(p.dir), sa = Math.sin(p.dir), half = Math.min(1, leewayAt(s, route, d));
     for (let o = -OUT; o <= OUT; o += Q) {
       const at = key(Math.floor((p.x + ca * o) / Q), Math.floor((p.y - sa * o) / Q));
       bare.set(at, d);
@@ -511,8 +513,9 @@ for (const id of IDS) {
     // the camera with me, on that side of the middle of the road.
     const left = keepsLeft(ROUTES.find(r => r.id === id).land), keep = left ? -1 : 1;
     assert.equal(keepsLeft(w.world.land), left, `${id}: the world in ${w.world.land || 'no country'}`);
-    const trail = R.widthAt(w.route, 100) < 2; // one rides down the middle of it
-    assert.ok(left && !trail ? s.lane < 0 : keep * s.lane >= 0, `${id}: the path ${s.lane} m right of the middle`);
+    // Down the middle of a road that is of one lane for most of the way.
+    const wide = W.road.filter(p => p.k).map(p => p.q.w).sort((a, b) => a - b), lanes = wide[wide.length >> 1] > 4;
+    assert.ok(lanes ? keep * s.lane > 0 : Math.abs(s.lane) < 0.2, `${id}: the path ${s.lane} m right of the middle`);
     const me = s.lane + keep * MINE;
     assert.ok(keep * me > 0, `${id}: I ride ${me.toFixed(2)} m right of the middle`);
     // However narrow it gets: each of us stays on the asphalt (where the
@@ -524,7 +527,9 @@ for (const id of IDS) {
     }
     for (let d = 0; d < w.route.total; d += 50) {
       const { lo, hi, mid } = S.acrossAt(s, w.route, d);
-      assert.ok(hi - lo > Math.min(1.5, narrow(w.route, d) - 0.9) && lo <= mid && mid <= hi, `${id}: from ${lo} to ${hi} m at ${d} m`);
+      // As it is drawn: a link of a path between two tracks is narrow for some metres (Netcha, 750 m).
+      const n = Math.round(R.place(w.route, d).x / 2.5), drawn = Math.min(...W.road.slice(Math.max(0, n - 8), n + 9).map(p => p.q.w));
+      assert.ok(hi - lo > Math.min(1.5, drawn - 0.9) && lo <= mid && mid <= hi, `${id}: from ${lo} to ${hi} m at ${d} m`);
       near(S.pathAt(s, w.route, d, hi + 1), hi + s.lane, 1e-9);
       near(S.pathAt(s, w.route, d, lo - 1), lo + s.lane, 1e-9);
     }
