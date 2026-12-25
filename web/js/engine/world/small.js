@@ -160,6 +160,7 @@ export function layGround(W) {
   road.forEach((p, n) => {
     if (onRoad[n]) return;
     const ca = Math.cos(p.dir), sa = Math.sin(p.dir), hw = p.q.w / 2, inside = [-hw, hw].map(off => Math.min(p.z, surface(p, off)));
+    const ahead = road[n + 1] || p, behind = road[n - 1] || p, rise = (ahead.z - behind.z) / Math.max(1, ahead.d - behind.d);
     const ci = (p.x - X0) / e, cj = (Y0 - p.y) / e, r = Math.ceil((hw + OUT + 1) / e);
     for (const k of [0, 1]) {
       const o = beside[n][k];
@@ -191,12 +192,13 @@ export function layGround(W) {
         if (off < 0 || m > to + (o.meets ? EDGE : 0) || Math.abs(dx * sa + dy * ca) > 1.5 * (1 + wide * off)) continue;
         const v = id(I, J);
         if (v < 0) continue;
-        // (A pavement is level but for its kerb: a hand under it is enough, and more would show beside it as a hole in the paving of an island.)
+        // (A pavement is level but for its kerb: a hand under it is enough, and more would show beside it as a hole in the paving of an island;
+        // up a steep street a hand under where it is there, not at the sample beside it.)
         const level = o.town && !o.meets, l = level ? 0.7 : o.meets || m < 4 ? EDGE : EDGE * Math.max(0, (to - m) / Math.max(0.5, to - 4));
         let z = Math.min(at(Math.min(to, m)), at(Math.min(to, m + l)), at(m - l));
         for (let q = Math.max(0, Math.ceil((m - l) * 2)), end = Math.min(last, Math.floor((m + l) * 2)); q <= end; q++) z = Math.min(z, step[q]);
         // Of a shore only just: it comes down to the water, and lies nowhere under it.
-        cap[v] = Math.min(cap[v], z - (o.water ? 0.04 : level ? 0.1 : 0.32 * Math.min(1, l / EDGE)));
+        cap[v] = Math.min(cap[v], z - (o.water ? 0.04 : level ? 0.1 + Math.max(0, -rise * (dx * sa + dy * ca)) : 0.32 * Math.min(1, l / EDGE)));
         // Not beside another road: between its edge and the road's sides the ground can show.
         if (m < least - 1.2 && way[v] > 2.5) hid[v] = 1;
       }

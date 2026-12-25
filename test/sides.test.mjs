@@ -568,6 +568,18 @@ test('a path that would go straight up a wall from our road is left out there', 
   }
 });
 
+// Up the Mur de Huy, at the corner of a side street: the ground lay a hand under the sample of our road that is nearest, up the hill from it, so
+// that grass came through the asphalt.
+test('up a steep street of a town the ground stays under our road', () => {
+  const up = y => 100 + 0.2 * y, mid = y => 0.2 * y; // aslant to the cells of the ground
+  const houses = Array.from({ length: 48 }, (_, i) => { const y = 5 + Math.floor(i / 2) * 25; return [mid(y) + (i % 2 ? 14 : -14), y, 14, 10, Math.PI / 2, 8, '', 'house', {}]; });
+  const roads = [120, 163, 206, 249, 292, 335, 378, 421].map(y => ['residential', null, [[mid(y), y], [mid(y) + 60, y - 12]]]);
+  const { s } = world({ z: (x, y) => up(y) + 0.4, runs: (x, y) => up(y), bend: mid, k: 'residential', land: CLASS.town, houses, roads });
+  const found = [];
+  for (let y = 100; y < 450; y += 0.5) for (let x = -2; x <= 2; x += 0.5) { const [z, of] = top(s, mid(y) + x, y); if (of !== 'asphalt') found.push(`${of} ${(z - up(y)).toFixed(2)} m up at ${x}, ${y}`); }
+  assert.deepEqual(found.slice(0, 5), []);
+});
+
 // Up a bank steeper than one walks a path went level from ours for 5 m, and then up all of it at once; and as wide as it is, between two points of
 // the ground, it leaned as that does.
 test('a path up a bank beside ours goes up evenly from its edge, level from side to side, with the bank open for it', () => {
