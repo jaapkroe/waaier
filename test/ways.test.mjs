@@ -148,6 +148,34 @@ test('a road is laid in rows square to itself, and worn by its own wheels, which
   }
 });
 
+// Where there is no asphalt on ours, m along it: every 0.1 m where it goes over into the paving, in its middle.
+const gaps = (s, W) => {
+  const out = [];
+  for (let n = 2; n + 2 < W.road.length; n++) if (W.bare[n - 1] !== W.bare[n + 2]) for (let t = 0; t < 1; t += 0.04) {
+    const [p, q] = [W.road[n], W.road[n + 1]];
+    if (over(s, p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t)[0]?.[1] !== 'asphalt') out.push(+(p.d + (q.d - p.d) * t).toFixed(1));
+  }
+  return out;
+};
+
+test('a road ridden there and back is whole where it goes over into the paving, wherever our samples lie the second time', () => {
+  // We turn off it on the way out, come back on it further on, and ride it back: over the junction, its first strip and its first paving.
+  const way = [[0, 0], [0, 303], [120, 303], [120, 400], [0, 400], [0, 1]], roads = [line('secondary', 'S', 'N'), ['residential', null, [[0, 303], [120, 303], [120, 400], [0, 400]]]];
+  roads[0][2] = [[0, 0], [0, 303], [0, 400], [0, 600]];
+  const pts = way.flatMap((p, i) => { const q = way[i + 1], l = q && Math.hypot(q[0] - p[0], q[1] - p[1]), n = Math.round(l / 10); return q ? Array.from({ length: n }, (_, k) => [p[0] + ((q[0] - p[0]) * k) / n, p[1] + ((q[1] - p[1]) * k) / n]) : [p]; });
+  for (const more of [0, 0.9, 1.7]) { // so that the second time they lie elsewhere
+    const { s, W } = world({ z: () => 100, style: 'nl', country: 'NL', pts: [[0, -more], ...pts.slice(1)], own: pts.map(([x]) => [x < 1 ? 'secondary' : 'residential', null]), roads });
+    assert.ok(W.bare.some((b, n) => b && W.twice[n]) && W.twice.some((t, n) => t && !W.bare[n]), 'ridden twice, over both');
+    assert.deepEqual(gaps(s, W), [], `begun ${more} m further back`);
+  }
+});
+
+test('a short link on foot from the one road we ride to the next is no neck in ours', () => {
+  const pts = Array.from({ length: 61 }, (_, i) => [0, i * 10]), roads = [['secondary', null, [[0, 0], [0, 300]]], ['footway', null, [[0, 300], [0, 316]]], ['residential', null, [[0, 316], [0, 600]]]];
+  const { W } = world({ z: () => 100, style: 'nl', country: 'NL', pts, own: pts.map((_, i) => [i < 31 ? 'secondary' : i < 32 ? 'footway' : 'residential', null]), roads });
+  assert.ok(Math.min(...W.road.map(p => p.q.w)) > 4, `${Math.min(...W.road.map(p => p.q.w))} m wide`);
+});
+
 test('where we turn off, the main road runs on with its lines, and ours is no strip over it', () => {
   const kinds = { S: 'secondary', N: 'secondary', E: 'residential' }, { W } = built('SE', kinds, [line('secondary', 'S', 'J', 'N'), line('residential', 'J', 'E')]);
   const bare = W.road.filter((_, n) => W.bare[n]).map(p => Math.hypot(p.x - J[0], p.y - J[1]));

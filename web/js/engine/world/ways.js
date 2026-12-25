@@ -165,7 +165,7 @@ export function planSides(W) {
 
 // Those as ways, and the junctions where they meet.
 export function joinWays(W) {
-  const { road, between, around, nearRoad, deck, onRoad, sides, decked, overs, G, cls, wet, rides, ride, origin, passes } = W;
+  const { road, between, around, nearRoad, deck, onRoad, twice, sides, decked, overs, G, cls, wet, rides, ride, origin, passes } = W;
   // Each run a way (paving.js): its line widened to its width, square across
   // where the run was cut off (the water, the edge of the world), round where
   // its road ends. Two ways of the same road end to end are one; where more
@@ -373,7 +373,7 @@ export function joinWays(W) {
   };
   for (let a = 0, b; a < road.length; a = b + 1) {
     b = a;
-    const same = n => road[n].q.w === road[a].q.w && decked(n) === decked(a) && bare[n] === bare[a] && !between[n];
+    const same = n => road[n].q.w === road[a].q.w && decked(n) === decked(a) && bare[n] === bare[a] && twice[n] === twice[a] && !between[n];
     while (b + 1 < road.length && same(b + 1)) b++;
     if (decked(a) || between[a]) continue;
     const { q } = road[a], on = !bare[a], pts = road.slice(on ? a : Math.max(0, a - 1), b + (on ? 1 : 2)).map(p => [p.x, p.y]);
@@ -388,6 +388,7 @@ export function joinWays(W) {
       low.push({ q, shape: band([past(s, s + 1), ...pts.slice(1, -1), past(t, t - 1)], q.w / 2, [false, false]) });
       continue;
     }
+    if (twice[a]) continue; // it is not drawn again
     const line = [0, 1].reduce((l, e) => (ends[e] ? l : cutShort(l, e, e ? under(b, b - 1) : under(a, a + 1))), pts);
     strip.push({ shape: band(line, q.w / 2 - HEM, ends), box: boxOf(pts, q.w / 2) });
   }

@@ -192,16 +192,18 @@ export function planMarks(W) {
   const painted = lines.filter(l => ours(l.at)).map(l => ({ ...l, at: onIt(l.at), n: sampleAt(onIt(l.at)) }));
   for (const { at, n } of painted) { zebra[n] = zebra[n + 1] = 1; zebras.push(at, ...(at < 3 && route.loop ? [route.total] : [])); }
   // Where the road has been ridden before, more than 40 m back (out and
-  // back, or a lap's end on its start): it is there already, drawn once.
+  // back, or a lap's end on its start), up to within(it) m beside that: it is there already, drawn once,
+  // but where so much of a narrow one lies beside it.
   const before = (A, r, within) => {
     let hit = false;
     around(A.x, A.y, r, p => {
-      const back = A.d - p.d;
-      hit ||= back > 40 && !(ring && route.total - back < 40) && Math.abs(p.z - A.z) < OVER_SELF && Math.hypot(p.x - A.x, p.y - A.y) < within(p);
+      const back = A.d - p.d, dx = A.x - p.x, dy = A.y - p.y;
+      hit ||= back > 40 && !(ring && route.total - back < 40) && Math.abs(p.z - A.z) < OVER_SELF
+        && Math.abs(dx * p.ca - dy * p.sa) < within(p) && Math.abs(dx * p.sa + dy * p.ca) < ROAD_STEP * 0.6;
     });
     return hit;
   };
-  const twice = road.map((A, n) => !!between[n] || before(A, 2, () => 1));
+  const twice = road.map((A, n) => !!between[n] || before(A, 2, p => Math.min(1, p.q.w / 4)));
   // And where it lies on that road, off its middle (a lap that joins it, or
   // leaves it, at an angle): only its surface is drawn, a hand under that
   // road; the lines, the verges and what stands along it are that road's.

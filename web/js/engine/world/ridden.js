@@ -174,18 +174,18 @@ export function layRidden(W) {
     for (const [p, q] of [[spot(a), spot(b)], [spot(b), spot(a)]]) (ridden.get(p) || ridden.set(p, new Map()).get(p)).set(q, n);
   };
   const at = p => moved.get(spot(p)) || p, looks = new Map(), origin = new Map(), out = [];
-  // How a road looks m along it: another look for each other thing that stretches.js says of it.
+  // How a road looks m along it, { k, q }: another look for each other thing that stretches.js says of it.
   const lookAlong = r => {
-    const has = hintsAlong(r[2]).map(([, to, own]) => [to, lookOf(r, S, own)]);
+    const has = hintsAlong(r[2]).map(([, to, own]) => [to, { k: r[0], q: lookOf(r, S, own) }]);
     return m => has.find(([to]) => m < to)[1];
   };
   // A road of these points, each m along it and of which on(i) is our sample by the piece from i - 1 to i, in parts.
-  const cut = (r, pts, m, on, look = lookAlong(r)) => {
+  const cut = (r, pts, m, on, look) => {
     for (let i = 1, a = 0, was = null; i <= pts.length; i++) {
-      const n = i < pts.length ? on(i) : undefined, is = i < pts.length ? { q: look((m[i - 1] + m[i]) / 2), bridge: n === undefined ? r[3] : deck[n] ? 1 : 0 } : null;
+      const n = i < pts.length ? on(i) : undefined, is = i < pts.length ? { ...look((m[i - 1] + m[i]) / 2), bridge: n === undefined ? r[3] : deck[n] ? 1 : 0 } : null;
       if (n !== undefined) ride(pts[i - 1], pts[i], n);
       if (was && (!is || is.q !== was.q || !is.bridge !== !was.bridge)) {
-        const part = [r[0], r[1], pts.slice(a, i), was.bridge, ...r.slice(4)];
+        const part = [was.k, r[1], pts.slice(a, i), was.bridge, ...r.slice(4)];
         out.push(part);
         origin.set(part, r);
         looks.set(part, was.q);
@@ -194,14 +194,16 @@ export function layRidden(W) {
       was = is;
     }
   };
+  // A short link on foot from the one road we ride to the next looks as that before it: else ours has a neck there.
+  for (const q of runs) if (q.from && by[q.of].foot && (q.n1 - q.n0) * ROAD_STEP < JOINS) { const [o] = q.from; q.like = o.like || lookAlong(by[o.of].r)(o.m1); }
   const mine = new Map(by.map(o => [o.r, o]));
   for (const r of roads) {
-    const o = mine.get(r), look = lookAlong(r);
+    const o = mine.get(r), its = lookAlong(r), look = m => o?.runs.find(q => q.like && m > q.lo && m < q.hi)?.like || its(m);
     if (!o) { if (r[2].length > 1) cut(r, r[2], along(r[2]), () => undefined, look); continue; }
     // As the map has it ours looks there too.
     for (const q of o.runs) for (let n = q.n0; n <= q.n1; n++) {
-      const p = road[n], as = look(q.m0 + ((n - q.n0) * (q.m1 - q.m0)) / (q.n1 - q.n0 || 1));
-      Object.assign(p, { k: r[0], q: as, has: dress(r[0], as, p.own) });
+      const p = road[n], as = q.like || look(q.m0 + ((n - q.n0) * (q.m1 - q.m0)) / (q.n1 - q.n0 || 1));
+      Object.assign(p, as, { has: dress(as.k, as.q, p.own) });
     }
     // Of two on one place one stays: the map's, where others may meet it.
     const all = [...o.pts.map((p, i) => ({ m: o.m[i], p: at(p), map: true })), ...o.more].sort((a, b) => a.m - b.m), close = (a, b) => far(a.p, b.p) < 0.1;
@@ -227,7 +229,7 @@ export function layRidden(W) {
     const [from, to] = [Math.max(0, a - 1), Math.min(N - 1, b + 1)], { k, surf, q } = road[(a + b) >> 1], points = [...met.values()].filter(({ n }) => n > from && n < to);
     const own = road.slice(from, to + 1).map((q, i) => ({ n: from + i, p: [q.x, q.y] })).filter(({ n, p }) => n === from || n === to || !points.some(o => far(o.p, p) < 0.5));
     const list = [...own, ...points].sort((q, r) => q.n - r.n);
-    cut([k, surf], list.map(q => q.p), list.map(q => q.n * ROAD_STEP), i => Math.floor(list[i - 1].n), () => q);
+    cut([k, surf], list.map(q => q.p), list.map(q => q.n * ROAD_STEP), i => Math.floor(list[i - 1].n), () => ({ k, q }));
   }
   Object.assign(W, {
     world: { ...world, roads: out }, rides, ride, lookOn: r => looks.get(r) || lookOf(r, S), origin,

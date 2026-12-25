@@ -116,7 +116,7 @@ export function shapeSides(W) {
       o.town = walked(n, e);
       // Where it joins another stretch of itself there is no side on that one's asphalt, but where that only lies a little aside, or is this
       // one on round a bend.
-      const [ex, ey] = across(p, s * (hw + 0.6)), on = p.gap[e] < Infinity ? null : small.other(ex, ey, n), [dx, dy] = on ? [ex - on.x, ey - on.y] : [];
+      const [ex, ey] = across(p, s * (hw + 0.05)), on = p.gap[e] < Infinity ? null : small.other(ex, ey, n), [dx, dy] = on ? [ex - on.x, ey - on.y] : [];
       if (on && Math.abs(on.z - p.z) < 1 && Math.abs(dx * on.ca - dy * on.sa) < on.q.w / 2 && Math.abs(dx * on.sa + dy * on.ca) < 2 * ROAD_STEP) continue;
       beside[n][e] = o;
       o.hard = o.town || o.open || !!deck[n];
