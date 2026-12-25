@@ -302,12 +302,12 @@ export function growPlants(W) {
         // In a town from beyond the pavement on.
         const side = beside[n][e > 0 ? 1 : 0], bank = bankOf(n, e), from = p.q.w / 2 + (side?.town && !side.open ? PAVEMENT + 0.2 : 0);
         const place = (t, o) => [p.x + ax * t + rx * e * o, p.y + ay * t + ry * e * o];
-        // Along the bank of a water the Low Countries have reeds, with gaps between them; on a quay there are none (put).
+        // Along the bank of a water the Low Countries have reeds, with gaps between them; on a quay there are none (put), nor on paving.
         let shore = S.pollards && !inTown[n] ? 1 : SHORES;
         while (shore < SHORES && !WATERS.includes(cls.nearest(...place(0, p.q.w / 2 + shore)))) shore++;
         if (shore < SHORES) for (let j = 0; j < REEDS * ROAD_STEP; j++) {
           const seed = p.no * 97 + (e > 0 ? 53 : 0) + j * 5.3 + 0.4, [x, y] = place(hash(seed + 1) * ROAD_STEP, p.q.w / 2 + shore - 0.4 - 1.5 * hash(seed + 2));
-          if (noise(x, y, 34) > 0.42) put('reed', x, y, TALL.reed * (0.8 + 0.5 * hash(seed + 4)), hash(seed + 5) * Math.PI * 2, seed);
+          if (noise(x, y, 34) > 0.42 && cls.nearest(x, y) !== PAVED) put('reed', x, y, TALL.reed * (0.8 + 0.5 * hash(seed + 4)), hash(seed + 5) * Math.PI * 2, seed);
         }
         const at = across(p, e * (from + 1.3)), grows = GROWS[cls.nearest(at[0], at[1])];
         if (!grows) continue;

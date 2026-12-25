@@ -10,6 +10,7 @@ import { ALONG, EX, LAID, LINES, MIN_PIECE, MOUTH, OVER_SELF, RAIL_DECK, ROAD_ST
 import { cellKey, hex, spot, toLine } from './maths.js';
 import { LEVEL } from './mesh.js';
 import { deckAt, runOf } from './over.js';
+import { WALL } from './quays.js';
 import { BENT, HELD } from './ridden.js';
 import { LANE, LINE, RED, laneOf } from './road.js';
 import { PAVEMENT } from './sides.js';
@@ -19,7 +20,7 @@ const STRIP = 0.7; // m of grass between a pavement and a footway, at least
 
 // Where they run.
 export function planSides(W) {
-  const { world, overs, DET, near, cls, road, nearRoad, inTown, kerbed, footway, wet, deck, byDeck, tips, G, waterAt, lineBy, lost, far2, past, rides, lookOn } = W;
+  const { world, overs, DET, near, cls, road, nearRoad, inTown, kerbed, footway, wet, deck, byDeck, tips, G, waterAt, lineBy, lost, afloat, far2, past, rides, lookOn } = W;
   // Its roads and paths as points, 2 m apart near ours and 6 m elsewhere,
   // the map's own among them (corner): which way, and where they run. Not on
   // the water but on a bridge. Its runs: from a point drawn to the last
@@ -131,7 +132,7 @@ export function planSides(W) {
       p.off = !near.inside(p.x, p.y);
       if (p.off || p.ours) continue;
       // Out in the water there is none that is no bridge, but a road on its quay, or up to its bridge (laid.js).
-      p.off = bridge !== 1 && wet(cls.nearest(p.x, p.y)) && (WALKED.test(k) || G.at(p.x, p.y) < (waterAt(p.x, p.y) ?? -Infinity) + 0.2);
+      p.off = bridge !== 1 && (afloat(p.x, p.y, WALKED.test(k), dx, dy) || (wet(cls.nearest(p.x, p.y)) && G.at(p.x, p.y) < (waterAt(p.x, p.y) ?? -Infinity) + 0.2));
       // Nobody walks up a wall: a path the map has over one ends below it, and goes on above (laid.js).
       if (bridge !== 1 && WALKED.test(k) && lost(p.x, p.y)) p.off = true;
       if (far2(p.x, p.y) >= 30) continue;
@@ -490,6 +491,7 @@ export function drawWays(W) {
   const {
     DET, S, mine, phase, near, cls, road, G, upAt, blockAt, meshOf, grow, far2, tileStep, sides, decked, ways, meet, strip, low, bare, dress, hintsAlong,
     allKerbs, small: near2, reach, verge, offRoad, offWays, ridden, rides, rough, beside, mouth, settled, walked, zebras, onStrip, onTop,
+    quayAt, lineBy,
   } = W;
   phase('roads');
   // The surface (paving.js) in layers: our strip on top, not drawn here
@@ -513,7 +515,9 @@ export function drawWays(W) {
       if (p && !decked(n)) thick = Math.min(THICK * (off < MOUTH + 0.6 ? 2 : 1), off * 0.09 - 0.01);
       if (thick < -0.01) thick = -0.01;
     }
-    return (rough ? Math.max(G.at(x, y), rough.at(x, y)) : G.at(x, y)) + thick + (top ? 0.004 : 0);
+    // Over the ground that goes down behind the wall of a quay as its own line has it (small.js).
+    const quay = quayAt?.(x, y), line = quay && quay[0] > -0.5 && quay[0] < WALL + 2.6 ? lineBy(x, y, Infinity) : null, own = line?.[0] === 1 ? line[1] : null;
+    return (own ?? (rough ? Math.max(G.at(x, y), rough.at(x, y)) : G.at(x, y))) + thick + (top ? 0.004 : 0);
   };
   const colours = new Map();
   // A layer: of a class (rank; 0 under all), a colour and a material, the roads that give way somewhere under those that do not, and red lanes

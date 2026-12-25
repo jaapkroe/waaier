@@ -52,8 +52,15 @@ const over = (A, B, hw, fn) => {
 //   lift(x, y, z)      one there is no lower than z, on the bank up to a bridge (over.js), and who comes to it goes up to that
 //   cap(x, y)          how high a bank can stand at (x, y): it comes down to each of them that lies lower, its sides 2 in 3
 //   uneven             of a cell, by its first sample, 1 where only the small ones can tell how a road lies
+//   afloat(x, y, foot, dx, dy) whether the map has a path through water there, or a road that runs along with our bridge and is on none: it is
+//                      left out, and no land comes up to it
 export function layRoads(W, land, bank, ends, own) {
   const { near, isWet } = W, { w, h, cell } = near, N = w * h, uneven = new Uint8Array(N), L = new Ground(near, land);
+  const afloat = (x, y, foot, dx, dy) => {
+    if (foot || !W.wet(W.cls.nearest(x, y))) return !!foot && W.wet(W.cls.nearest(x, y));
+    const { n } = W.nearRoad(x, y, 20), p = W.road[n];
+    return !!p && [-6, 0, 6].some(k => W.deck[n + k] === 1) && Math.abs(dx * p.sa + dy * p.ca) > 0.85 * Math.hypot(dx, dy);
+  };
   const { P, links, at } = linesOf(W, land, bank), bins = new Map(), filed = new Map();
   P.forEach((p, i) => file(bins, binOf(p.x, p.y), i));
   const round = (x, y, fn) => { for (let a = -BIN; a <= BIN; a += BIN) for (let b = -BIN; b <= BIN; b += BIN) for (const i of bins.get(binOf(x + a, y + b)) || NONE) fn(i); };
@@ -68,6 +75,7 @@ export function layRoads(W, land, bank, ends, own) {
     const joint = weight === RAILS || A.next.length > 2 || B.next.length > 2; // where roads meet, or of a railway, which has no edge of its own
     // With its middle and how far from that it reaches, as most of a square lies beside it.
     const its = { A, B, hw, joint, weight, x: (A.x + B.x) / 2, y: (A.y + B.y) / 2, r: Math.max(hi[0] - lo[0], hi[1] - lo[1]) / 2 + hw };
+    if (afloat(its.x, its.y, foot, B.x - A.x, B.y - A.y)) return;
     for (let i = i0; i * BIN <= hi[0] + hw + CLOSE[1]; i++) for (let j = j0; j * BIN <= hi[1] + hw + CLOSE[1]; j++) file(filed, cellKey(i, j), its);
     for (let j = Math.max(0, Math.floor((near.y1 - hi[1] - R) / cell)); j < h && near.y(j) > lo[1] - R; j++) {
       for (let i = Math.max(0, Math.floor((lo[0] - R - near.x0) / cell)); i < w && near.x(i) < hi[0] + R; i++) {
@@ -90,7 +98,7 @@ export function layRoads(W, land, bank, ends, own) {
   for (const [a, b, foot, hw] of free) if (!foot) over(P[a], P[b], hw, (x, y, z) => { if (Math.abs(L.at(x, y) + bank(x, y) - z) > 0.25) uneven[L.round(x, y)[0]] = 1; });
   const from = off => smooth(0, FROM, off);
   return {
-    uneven,
+    uneven, afloat,
     laid: (k, off) => most[k] * from(off),
     lineBy: (x, y, off) => {
       let best = CLOSE[1], z = 0, low = Infinity;

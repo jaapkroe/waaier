@@ -20,7 +20,7 @@ export const LEVEL = 0.6, MORE = 3; // m: a road as high as that, but for so muc
 
 // Where they are: W.quays, [[{ x, y, nx, ny, top, level }]], a point every 5 m or so, (nx, ny) to the land. The ground there is of small cells.
 export function planQuays(W) {
-  const { near, cls, wet, G, DET, settled, levelBy, reach, lies, body, road, nearRoad, deck, edgeOf, offWays } = W, w = cls.w;
+  const { near, cls, wet, G, DET, settled, levelBy, reach, lies, body, road, nearRoad, deck, edgeOf, offWays, lineBy } = W, w = cls.w;
   // Water, but for a brook or an inlet of less than three cells wide, which no bridge of ours goes over: the quay goes on over its mouth.
   const water = (i, j) => i >= 0 && j >= 0 && i < w && j < cls.h && wet(cls.data[j * w + i]), ROUND = [-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => [a, b]));
   const bridged = (x, y) => { const { n } = nearRoad(x, y, 25); return n >= 0 && !!deck[n]; };
@@ -69,9 +69,13 @@ export function planQuays(W) {
     if (![-0.5, 0, LEAST_WIDE].every(m => free(p.x + p.nx * m, p.y + p.ny * m))) return 0;
     for (let m = LEAST_WIDE; m < WIDE + 1.6; m += 0.25) {
       const x = p.x + p.nx * m, y = p.y + p.ny * m;
-      if (!clear(x, y)) return Math.abs(G.at(x, y) - p.top) < LEVEL ? m + 0.1 : Math.min(WIDE, Math.max(LEAST_WIDE, m - 0.3));
+      if (!clear(x, y)) return Math.abs((lineBy(x, y, Infinity)?.[1] ?? G.at(x, y)) - p.top) < LEVEL ? m + 0.1 : Math.min(WIDE, Math.max(LEAST_WIDE, m - 0.3));
     }
     return WIDE;
+  };
+  const roadBy = p => {
+    for (let m = LEAST_WIDE; m < WIDE + 1.6; m += 0.5) { const x = p.x + p.nx * m, y = p.y + p.ny * m; if (!clear(x, y)) return lineBy(x, y, Infinity)?.[1] ?? G.at(x, y); }
+    return null;
   };
   const between = (p, q, t) => Object.fromEntries(['x', 'y', 'nx', 'ny', 'level', 'top'].map(k => [k, p[k] + (q[k] - p[k]) * t]));
   const lines = [], follow = a => { const out = [a]; for (let b; (b = next.get(a)?.pop()) !== undefined; a = b) out.push(b); return out; };
@@ -107,9 +111,11 @@ export function planQuays(W) {
       while (at[b + 1]?.on) b++;
       const run = at.slice(a, b + 1);
       if ((b - a) * cls.cell * 0.8 >= LEAST) {
-        run.forEach((p, i) => { p.top = Math.max(p.level + LOW, mean(run.slice(Math.max(0, i - 6), i + 7).filter(q => q.town).map(q => q.high))); });
         const aside = run.map(asideOf), out = run.map((_, i) => Math.max(0, ...[-1, 0, 1].map(k => aside[i + k] ?? 0)));
         run.forEach((p, i) => { const s = mean([-1, 0, 1].map(k => out[i + k] ?? out[i])); p.x -= p.nx * s; p.y -= p.ny * s; });
+        // As high as the road along it, or the land behind it.
+        run.forEach(p => { p.high = roadBy(p) ?? (p.town ? p.high : NaN); });
+        run.forEach((p, i) => { p.top = Math.max(p.level + LOW, mean(run.slice(Math.max(0, i - 3), i + 4).map(q => q.high).filter(z => z === z))); });
         run.forEach(p => { p.wide = wideOf(p); });
         // As far as the side of a bridge; and no stump of one is left between two places without.
         const upTo = (p, q) => {
@@ -182,7 +188,8 @@ export function drawQuays(W) {
       quad(-0.06, top(0.1), 0.45, top(0.1), PALE, [0, 0, 1], stone);
       quad(0.45, top(0.1), 0.45, top(0.02), PALE, out.map(v => -v), stone);
       m.face([at(p, 0.45, p.top + 0.02), at(q, 0.45, q.top + 0.02), at(q, q.wide, q.top + 0.02), at(p, p.wide, p.top + 0.02)], SLAB, [0, 0, 1], MAT.slabs);
-      // An end of it goes back into the land.
+      // Its back, where what lies there is lower; and an end of it goes back into the land.
+      m.face([at(p, p.wide, p.top + 0.02), at(q, q.wide, q.top + 0.02), at(q, q.wide, q.level), at(p, p.wide, p.level)], STONE, out.map(v => -v), stone);
       for (const [v, from, s] of [[p, run[i - 2], -1], [q, run[i + 1], 1]]) if (!from || from.wide < LEAST_WIDE) {
         m.face([at(v, 0, v.level - 1), at(v, v.wide, v.level - 1), at(v, v.wide, v.top + 0.02), at(v, 0, v.top + 0.02)], STONE, [(q.x - p.x) * s, (q.y - p.y) * s, 0], stone);
       }

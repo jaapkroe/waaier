@@ -8,7 +8,7 @@ import { CLOSE } from './laid.js';
 import { CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, PARK, PAVED, PITCH, ROCK, SAND, SCRUB, TOWN } from './land.js';
 import { ROAD_STEP } from './levels.js';
 import { noise, smooth, toLine } from './maths.js';
-import { WALL } from './quays.js';
+import { WALL, WIDE } from './quays.js';
 import { LAST, OUT } from './sides.js';
 
 export const FINE = 4;
@@ -191,12 +191,12 @@ export function layGround(W) {
         if (off < 0 || m > to + (o.meets ? EDGE : 0) || Math.abs(dx * sa + dy * ca) > 1.5 * (1 + wide * off)) continue;
         const v = id(I, J);
         if (v < 0) continue;
-        // (A pavement is level to its end, and beside a narrow one its low edge would show: a hole in the paving of an island.)
-        const ends = Math.max(0, to - m), l = o.meets || (m < 4 && !o.town) ? EDGE : EDGE * Math.min(1, ends / Math.max(o.town ? 2.5 : 0.5, to - 4));
+        // (A pavement is level but for its kerb: a hand under it is enough, and more would show beside it as a hole in the paving of an island.)
+        const level = o.town && !o.meets, l = level ? 0.7 : o.meets || m < 4 ? EDGE : EDGE * Math.max(0, (to - m) / Math.max(0.5, to - 4));
         let z = Math.min(at(Math.min(to, m)), at(Math.min(to, m + l)), at(m - l));
         for (let q = Math.max(0, Math.ceil((m - l) * 2)), end = Math.min(last, Math.floor((m + l) * 2)); q <= end; q++) z = Math.min(z, step[q]);
         // Of a shore only just: it comes down to the water, and lies nowhere under it.
-        cap[v] = Math.min(cap[v], z - (o.water ? 0.04 : 0.32 * Math.min(1, l / EDGE)));
+        cap[v] = Math.min(cap[v], z - (o.water ? 0.04 : level ? 0.1 : 0.32 * Math.min(1, l / EDGE)));
         // Not beside another road: between its edge and the road's sides the ground can show.
         if (m < least - 1.2 && way[v] > 2.5) hid[v] = 1;
       }
@@ -236,12 +236,12 @@ export function layGround(W) {
       if (line) z += (line[1] - z) * line[0] * fine(j * w + i, x, y);
       // The bed of a stream, but where such a road goes over it.
       if (water === null && !atTip) z += (bedAt(x, y, z) - z) * (1 - (line?.[0] || 0)) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
-      // Under a quay down to the water, but not under a road that comes over it, and behind it up to the land; an inlet it goes on over, or a
-      // corner of the map's steps, is none there.
+      // Under the paving of a quay down to the water, but not under a road that comes over it, and behind it up to the land; an inlet it goes on
+      // over, or a corner of the map's steps, is none there.
       const quay = quayAt?.(x, y), off = quay?.[0], wide = quay?.[3];
-      if (quay && off < WALL) z = way[v] < 0.5 ? (line ? z : quay[1]) : (off < -1 ? water : null) ?? quay[2];
-      else if (quay && water !== null && (off < wide + 3 || (off < 18 && inletAt(x, y)))) z = quay[1];
-      else if (quay && off < (way[v] < VERGE ? wide : wide + 3)) z = quay[1] + (z - quay[1]) * smooth(wide - 0.5, wide + 3, off);
+      if (quay && off < Math.min(WALL, wide)) z = way[v] < 0.5 && (line || off > 0) ? (off > 0 ? quay[1] : z) : (off < -1 ? water : null) ?? quay[2];
+      else if (quay && water !== null && !(way[v] < 0.5 && line) && (off < WIDE + 4 || (off < 18 && inletAt(x, y)))) z = quay[1];
+      else if (quay && off < (way[v] < VERGE ? wide : wide + 3)) z = quay[1] - 0.05 + (z - quay[1] + 0.05) * smooth(wide, wide + 3, off);
       // Where it is not as the large cells have it, a road on it is cut at the small ones (ways.js).
       if (way[v] < VERGE && Math.abs(z - low.at(x, y)) > 0.02) for (const q of [0, -1, -w, -w - 1]) by[j * w + i + q] |= 4;
       own[v] = z;

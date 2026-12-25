@@ -9,6 +9,7 @@ import { cellKey, smooth, spot, toLine } from './maths.js';
 import { crossingOf } from './over.js';
 
 const POND = 300, NEAR_WATER = 150; // m
+const CITY = new Set([TOWN, PAVED, PARK]), LOW = 0.9; // m
 const LEAST = 4, STEEP = 0.05; // cells; m a m: a water of less, or on land that falls more, cannot lie level there and is left out
 const UNDER_DECK = 1.3; // m that the land stays under a deck of ours, at least
 
@@ -53,8 +54,19 @@ export function layWater(W) {
       for (const k of its) isWet[k] = 0;
       return;
     }
+    // The water of a town's park, as high as its shore in the map, lies LOW m under the middle of that.
+    const under = (its, z) => {
+      const shore = [];
+      let green = 0;
+      for (const k of its) for (const q of [k - 1, k + 1, k - w, k + w]) if (near.data[q] !== undefined && !isWet[q]) {
+        shore.push(near.data[q]);
+        green += CITY.has(cls.nearest(near.x(q % w), near.y(Math.floor(q / w))));
+      }
+      shore.sort((a, b) => a - b);
+      return green < shore.length / 2 || !shore.length || z <= 0 ? z : Math.min(z, Math.max(0, shore[shore.length >> 1] - LOW));
+    };
     if (long < POND && long * long < 4 * cell * cell * its.length) {
-      const z = share(0.2);
+      const z = under(its, share(0.2));
       for (const k of its) flat[k] = z;
       lakes.push(its);
       return;
@@ -86,7 +98,7 @@ export function layWater(W) {
     // lower half lies level, is so as high as that; and where it was dug since, its bed as high as the land beside it there: not a ditch
     // that comes out in it, nor its reach over a weir, whose banks are higher. Not one that goes on in another piece of the world: that
     // may have it at another height.
-    const own = sorted(flat), one = share(0.5) - share(0.2) < 0.1, z = share(0.5, one ? map : own);
+    const own = sorted(flat), one = share(0.5) - share(0.2) < 0.1, z = under(its, share(0.5, one ? map : own));
     if ((!one && z - share(0.1, own) > 1) || (W.world.piece && (!i0 || !j0 || i1 === w - 1 || j1 === h - 1))) return;
     const beside = k => [k - 1, k + 1, k - w, k + w], wide = k => beside(k).every(q => body[q] === first);
     const lake = its.filter(k => flat[k] < z + 1.5 && Math.max(flat[k], near.data[k]) > z - (one ? 3 : 1.5));
@@ -307,7 +319,7 @@ export function shapeLand(W) {
   const bank = W.bankAt || (() => 0);
   // How high the water lies, by its samples; NaN elsewhere. A road on its shore makes some of those land (layRoads): the water goes on there.
   const lies = land.map((z, k) => (isWet[k] ? z : NaN));
-  const { laid, lineBy, roadBy, lost, lift, cap: capped, uneven } = layRoads(W, land, bank, bridges, (x, y) => {
+  const { laid, lineBy, roadBy, lost, lift, cap: capped, uneven, afloat } = layRoads(W, land, bank, bridges, (x, y) => {
     if (dist[Math.floor((near.y1 - y) / near.cell) * near.w + Math.floor((x - near.x0) / near.cell)] > 1e8) return null;
     const { n, d } = nearRoad(x, y, R), p = road[n], tip = p ? tipAt(x, y) : null;
     // What comes onto a bridge with ours does so at its end, beside us.
@@ -369,7 +381,7 @@ export function shapeLand(W) {
     const z = levelBy(x, y);
     return z === null || G.at(x, y) < z - 0.3 ? null : z;
   };
-  Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, levelBy, lies, lineBy, roadBy, lost, lift, capped, uneven, offOurs, blendTo, spare, upAt });
+  Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, levelBy, lies, lineBy, roadBy, lost, afloat, lift, capped, uneven, offOurs, blendTo, spare, upAt });
 }
 
 // The land over a sunken road, which no map has (stretches.js's banks): from BRINK m from its edge up as steep as earth
