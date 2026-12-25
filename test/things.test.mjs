@@ -113,6 +113,13 @@ test('no window lies in the ground, nor against another house', () => {
   assert.ok(on(level).some(o => o.x > 4.9) && !on(against).some(o => o.x > 4.9), 'none on the side of its neighbour');
 });
 
+test('a house whose ground falls away under it has windows all the way down, on every floor there is room for', () => {
+  const { m, ctx } = ctxAt(1);
+  house(ctx, { ...HOUSE, floor: 9.3, rise: () => 0 });
+  const under = readBack(m.fits, WINDOWS).filter(o => o.z < 9).map(o => o.z), floors = new Set(under.map(z => Math.round(z / 2.9)));
+  assert.ok(floors.size >= 3 && Math.min(...under) > 0.2, `windows at ${[...new Set(under.map(z => z.toFixed(1)))]} m`);
+});
+
 // A door high over the ground has steps all the way down, each as high as one is in life: straight out where there is room, else along the wall.
 test('a building in the water is a works with a door, louvres and a roof slab, and a garage has a pitched roof in the hills', () => {
   const built = (detail, kind = '') => { const { m, ctx } = ctxAt(detail); house(ctx, { x: 0, y: 0, len: 9, wid: 9, ang: 0, ht: 6.5, roof: '', kind, z0: 10, wet: true, wall: [200, 180, 160], roofC: [90, 90, 90], street: [0, -1], seed: 0.3, near: 30 }); return readBack(m.fits); };

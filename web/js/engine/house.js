@@ -212,7 +212,7 @@ export function house(ctx, h) {
     if (blind) { if (isFront && s.w > 2 && !['roof', 'silo', 'storage_tank'].includes(kind)) put(D, s, s.w * (0.3 + 0.4 * turn), zf - 0.2, 0.95, 2,
       { what: 'boarded', leaf: pick(look.doors, seed), deep: 0.08 }); return; }
     if (farm) return barn(D, s, isFront, turn);
-    if (whole) cellar(D, s);
+    if (whole || zf - z0 > 2 * STOREY) cellar(D, s);
     if (big) return hall(D, s, isFront, turn);
     if (flats) return block(D, s, isFront, turn);
     // An old block has its shops all along the street, and round its corner.
@@ -628,13 +628,16 @@ function home(D, side, role, i, from = 0) {
     wide * 1.35);
   if (role === 'front') garden(D, side, doorAt < 0 ? -1 : (doorAt + 0.5) * wide);
 }
-// Where the land falls away under a side, the windows of the floor below.
+// Where the land falls away under a side, the windows of the floors below, as many as it falls.
 function cellar(D, side) {
-  const { R, zf } = D, n = Math.max(1, Math.floor((side.w - 0.5) / R.bay));
+  const { R, zf, storey } = D, n = Math.max(1, Math.floor((side.w - 0.5) / R.bay));
   for (let k = 0; k < n; k++) {
     const s = ((k + 0.5) * side.w) / n, drop = zf - D.rise(...side.at(s, 0.4, 0).slice(0, 2));
-    if (drop > 2.4 && (drop > 3 || k % 2 === 0) && !D.h.covered?.(...side.at(s, 0.7, 0))) put(D, side, s, zf - Math.min(drop - 0.6, 1.95), Math.min(1.05, side.w / n - 0.5),
-      Math.min(1.3, drop - 1.3), { what: pick(R.panes, D.seed * 1.9), band: 0 });
+    if (drop > 2.4 && D.h.covered?.(...side.at(s, 0.7, 0))) continue;
+    for (let down = 0; drop - down > 2.4; down += storey) if (drop - down > 3 || k % 2 === 0) {
+      const z = zf - down - Math.min(drop - down - 0.6, 1.95), high = Math.min(1.3, drop - down - 1.3);
+      put(D, side, s, z, Math.min(1.05, side.w / n - 0.5), high, { what: pick(R.panes, D.seed * 1.9), band: 0 });
+    }
   }
 }
 const joined = D => D.party[0] || D.party[1] || D.party[2] || D.party[3];
