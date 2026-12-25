@@ -93,10 +93,10 @@ export function mixColours(W) {
       ks.fill(WATER);
       water = 9;
     }
-    // Water lies level: what is higher or lower than it is its bank, of the land round it; out on the water it is not of a hand more.
+    // Water lies level: what is higher or lower than it is its bank, of the land round it; out on the water it is by more than a hand over it.
     if (water && near.inside(x, y)) {
-      const off = Math.abs(z - (waterAt(x, y) ?? levelBy(x, y) ?? Infinity));
-      const dry = off < 0.06 * foot || (water === 9 && off < 0.4) ? null : ks.find(k => !wet(k)) ?? shoreOf(x, y);
+      const up = z - (waterAt(x, y) ?? levelBy(x, y) ?? -Infinity);
+      const dry = Math.abs(up) < 0.06 * foot || (water === 9 && up < 0.12) ? null : ks.find(k => !wet(k)) ?? shoreOf(x, y);
       if (dry !== null) {
         ks.forEach((k, i) => { if (wet(k)) ks[i] = dry; });
         water = 0;

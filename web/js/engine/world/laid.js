@@ -47,7 +47,7 @@ const over = (A, B, hw, fn) => {
 //   laid(k, off)       how much the land at sample k, off m from ours' edge, lies as one of those roads does, 0..1
 //   lineBy(x, y, off)  [how much it does at (x, y), for the ground's small cells, how high the road there is], or null; of two that lie by it at
 //                      different heights the lower: the ground does not come up through that, and the other stands on its edge (ways.js's rim)
-//   roadBy(x, y)       how high the road at (x, y) lies, or null where there is none, a railway, or two meet
+//   roadBy(x, y)       how high the road at (x, y) lies, the lower of two over each other, or null where there is none, a railway, or two meet
 //   lost(x, y)         whether a path is left out there
 //   lift(x, y, z)      one there is no lower than z, on the bank up to a bridge (over.js), and who comes to it goes up to that
 //   cap(x, y)          how high a bank can stand at (x, y): it comes down to each of them that lies lower, its sides 2 in 3
@@ -114,15 +114,15 @@ export function layRoads(W, land, bank, ends, own) {
       return best < CLOSE[1] ? [smooth(CLOSE[1], CLOSE[0], best) * from(off), Math.min(z, low)] : null;
     },
     roadBy: (x, y) => {
-      let best = Infinity, z = null, top = 0;
+      let best = Infinity, z = null, top = 0, high = Infinity;
       for (const by of filed.get(binOf(x, y)) || NONE) {
         if (Math.abs(x - by.x) > by.r + 0.15 || Math.abs(y - by.y) > by.r + 0.15) continue;
         const { A, B, hw, joint, weight } = by;
-        const t = onIt(alongLine(A, B, x, y)), d = offLine(A, B, x, y, t);
-        // Its band is a hair wider, and its kerbs; of two that cross the larger lies on top.
-        if (d - hw > 0.15 || weight < top || (weight === top && d - hw >= best)) continue;
-        best = d - hw; top = weight;
-        z = joint ? null : A.z + (B.z - A.z) * t;
+        const t = onIt(alongLine(A, B, x, y)), d = offLine(A, B, x, y, t), its = A.z + (B.z - A.z) * t;
+        // Its band is a hair wider, and its kerbs; of two that cross the larger lies on top, but of one over the other it is the lower.
+        if (d - hw > 0.15 || its > high + 1.2 || (its > high - 1.2 && (weight < top || (weight === top && d - hw >= best)))) continue;
+        best = d - hw; top = weight; high = its;
+        z = joint ? null : its;
       }
       return z;
     },
