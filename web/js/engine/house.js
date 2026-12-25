@@ -525,13 +525,15 @@ function onRoof(D, lies, big, flats) {
 // ---------- fronts ----------
 
 // How far from another street or its own fence a thing may stand out of side s: whether o m out at s m along is free.
-const roomy = (D, side, o) => side.n[0] * (D.street?.[0] || 0) + side.n[1] * (D.street?.[1] || 0) < 0.3 || D.gap > o + 0.5;
+const roomy = (D, side, o, s = side.w / 2) => clear(D, side, o, s) && (side.n[0] * (D.street?.[0] || 0) + side.n[1] * (D.street?.[1] || 0) < 0.3 || D.gap > o + 0.5);
+// And whether that is off every road, whichever side it is on.
+const clear = (D, side, o, s) => !D.ctx.apart || D.ctx.apart(...side.at(s, o, 0).slice(0, 2)) > 0.2;
 
 // Steps up to a door whose sill lies up m over the ground before it: straight out, or, where that is high or the street near, along the
 // wall down from a landing. Laid in courses, each as long as all the steps over it, the lowest down into the ground under all of it.
 function steps(D, side, s, w, z) {
   const { F, look, kin, rise } = D, ground = (m, o) => rise(...side.at(m, o, 0).slice(0, 2)), up = z - ground(s, 0.5), n = Math.max(1, Math.round(up / 0.17));
-  if (up < 0.1) return;
+  if (up < 0.1 || !clear(D, side, 0.72, s)) return;
   const under = (a, b, o) => Math.min(...[a, (a + b) / 2, b].flatMap(m => [ground(m, 0.1), ground(m, o)]));
   const c = blend(pick(look.plinth || [CONCRETE], kin * 5.1), CONCRETE, 0.5), turn = side.turn, o1 = 0.72, TREAD = 0.29;
   const course = (m, o, l, d, z0, z1) => { const [x, y] = side.at(m, o, 0); F.box(x, y, z0, l, d, z1 - z0, turn, c, c, { of: 'stone', small: l * d * (z1 - z0) < 0.4 });
@@ -540,18 +542,18 @@ function steps(D, side, s, w, z) {
     F.beam([...side.at(...a, 0).slice(0, 2), za + 0.95], [...side.at(...b, 0).slice(0, 2), zb + 0.95], 0.025, DARK);
     for (const [q, h] of [[a, za], [b, zb]]) { const [x, y] = side.at(...q, 0); F.cyl(x, y, h - 0.1, h + 0.95, 0.025, 0.025, 6, DARK); }
   };
-  if (w > 2 || (up < 1.3 && roomy(D, side, o1 + TREAD * n))) {
+  if (w > 2 || (up < 1.3 && roomy(D, side, o1 + TREAD * n, s))) {
     // Not out into the street.
-    const free = roomy(D, side, o1 + TREAD * n), deep = free ? TREAD : 0.18, many = free ? n : Math.max(1, Math.min(n, Math.floor((D.gap - o1) / deep))),
+    const free = roomy(D, side, o1 + TREAD * n, s), deep = free ? TREAD : 0.18, many = free ? n : Math.max(1, Math.min(n, Math.floor((D.gap - o1) / deep))),
       out = o1 + deep * (many - 1), foot = under(s - w / 2 - 0.25, s + w / 2 + 0.25, out) - 0.1;
     for (let k = 0; k < many; k++) course(s, (o1 + deep * k) / 2, w + 0.5, o1 + deep * k, k < many - 1 ? z - 0.17 * (k + 1) : Math.min(foot, z - 0.17 * many), z - 0.17 * k);
     if (up > 0.8 && free && w < 2) for (const e of [-1, 1]) rail([s + e * (w / 2 + 0.2), 0.15], [s + e * (w / 2 + 0.2), out - 0.1], z, z - 0.17 * (many - 1));
     return;
   }
-  // Toward the longer end of the wall, till the ground is there.
-  const e = s > side.w / 2 ? -1 : 1, half = w / 2 + 0.3, d = 1.05, at = k => s + e * (half + TREAD * k);
+  // Toward the longer end of the wall, till the ground is there or a road.
+  const e = s > side.w / 2 ? -1 : 1, half = w / 2 + 0.3, d = clear(D, side, 1.05, s) ? 1.05 : 0.72, at = k => s + e * (half + TREAD * k);
   let last = 0;
-  while (last < 26 && z - 0.17 * (last + 1) - ground(at(last + 0.5), d / 2) > 0.09) last++;
+  while (last < 26 && z - 0.17 * (last + 1) - ground(at(last + 0.5), d / 2) > 0.09 && clear(D, side, d, at(last + 1))) last++;
   for (let k = 0; k <= last; k++) {
     const far = half + TREAD * k, m = s + (e * (far - half)) / 2, foot = under(s - e * half, at(k), d) - 0.2;
     course(m, d / 2, far + half, d, k < last ? z - 0.17 * (k + 1) : Math.min(foot, z - 0.17 * (k + 1)), z - 0.17 * k);
@@ -731,7 +733,10 @@ function block(D, side, isFront, turn) {
   for (let f = 0; f < floors; f++) for (let k = 0; k < n; k++) {
     const s = (k + 0.5) * step, z = zf + f * storey;
     if (f === 0 && k === doorAt) { put(D, side, s, zf, 1.8, 2.4, { what: 'glazed', deep: 0.3, band: 0 });
-      if (D.whole) { steps(D, side, s, 1.8, zf); F.plank(side.at(s, 0, zf + 2.75), side.at(s, 1.3, zf + 2.75), 2.8, 0.16, rail, ZINC, { small: false }); } continue; }
+      if (D.whole) steps(D, side, s, 1.8, zf);
+      if (D.whole && clear(D, side, 1.3, s)) F.plank(side.at(s, 0, zf + 2.75), side.at(s, 1.3, zf + 2.75), 2.8, 0.16, rail, ZINC, { small: false });
+      continue;
+    }
     const out = f > 0 && side.w > 8 && (k + (turn < 0.5 ? 0 : 1)) % 2 === 0 && roomy(D, side, 1.3);
     if (!put(D, side, s, z + (out ? 0.1 : 0.85), Math.min(out ? 2 : 1.7, step - 0.6), Math.min(out ? 2.2 : 1.45, storey - 0.65),
       { what: out ? 'glazed' : pick(R.panes, D.kin * 1.9), band: 0 }) || !out) continue;
