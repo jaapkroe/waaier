@@ -519,10 +519,18 @@ test('a canal between two streets is water, between two straight quays', () => {
 // Its short bridges were dams, and the land under a houseboat an island of paving.
 test('a road goes over a canal of ten metres on a bridge, and a speck of land in the water is none', () => {
   const canal = (x, y) => y > 295 && y < 308, speck = (x, y) => x > 60 && x < 70 && y > 295 && y < 305, wide = (x, y) => canal(x, y) || (x > 45 && y > 200 && y < 400);
-  const { W, s } = world({ z: (x, y) => (wide(x, y) ? 98 : 100), land: (x, y) => (wide(x, y) && !speck(x, y) ? 8 : CLASS.town), style: 'nl', country: 'NL' });
+  const { W, s } = world({ z: (x, y) => (wide(x, y) ? 98 : 100), runs: () => 100, land: (x, y) => (wide(x, y) && !speck(x, y) ? 8 : CLASS.town), style: 'nl', country: 'NL' });
   assert.ok(W.deck[Math.round(301 / 2.5)], 'on a deck');
   near(top(s, 8, 302)[0], 98, 0.1, 'the water beside it');
   near(top(s, 65, 300)[0], 98, 0.1, 'and where the speck was');
+});
+
+// De Panne, Bourg d'Oisans: a river that the map has as high as a low bridge went down to it in a hollow, or stood over its edge.
+test('the river under a low bridge lies level round it, clear of its deck', () => {
+  const wet = (x, y) => y > 200 && y < 260, { s } = world({ z: (x, y) => (wet(x, y) ? 99.6 : 100), runs: () => 100, land: (x, y) => (wet(x, y) ? 8 : 1), style: 'nl', country: 'NL' });
+  const [low] = top(s, 7, 230);
+  assert.ok(low < 98.8, `${low}: clear of the deck`);
+  for (const x of [-30, -15, -7, 10, 20, 35]) for (const y of [215, 230, 245]) near(top(s, x, y)[0], low, 0.05, `the water at ${x}, ${y}`);
 });
 
 // Amsterdam, over the Amstel: the paving of the quay, higher than our bridge, lay as a bank across the street behind it.
