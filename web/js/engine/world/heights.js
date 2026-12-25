@@ -479,8 +479,10 @@ export function heartOf({ world, cls }) {
 // walked(n, e): whether it has a pavement on side e, there or where the map
 // has a footway right beside it (footway: ways.js).
 // Nobody paves a hillside: what the map has as paved is that only where it
-// lies nearly level (PAVES, over 20 m), else as the rest of the town.
-const PAVES = 0.1; // m a m
+// lies nearly level (PAVES, over 20 m), else as the rest of the town. No square
+// is made on a slope either, nor the ground among the houses of a town's heart
+// where it is as steep as stairs (STEPS).
+const PAVES = 0.1, STEPS = 0.25; // m a m
 // And a field is as wide as FIELD of its cells somewhere, clear of roads and
 // houses: what is left between those is a verge or a garden.
 const FIELD = 3;
@@ -506,8 +508,9 @@ export function settleTowns(W) {
     if (cls.data[k] !== TOWN && cls.data[k] !== ROCK && cls.data[k] !== PAVED) continue;
     const x = cls.x(i), y = cls.y(j), gi = Math.floor((x - near.x0) / near.cell), gj = Math.floor((near.y1 - y) / near.cell);
     if (gi < 0 || gj < 0 || gi >= near.w || gj >= near.h || dist[gj * near.w + gi] > 1e8) continue;
+    const grade = Math.hypot(land.at(x + 10, y) - land.at(x - 10, y), land.at(x, y + 10) - land.at(x, y - 10)) / 20;
     if (cls.data[k] === PAVED) {
-      if (Math.hypot(land.at(x + 10, y) - land.at(x - 10, y), land.at(x, y + 10) - land.at(x, y - 10)) < 20 * PAVES) continue;
+      if (grade < PAVES) continue;
       data[k] = TOWN;
     }
     const lives = lived(x, y);
@@ -515,7 +518,7 @@ export function settleTowns(W) {
     const high = beltAt(S.trees, land.at(x, y))?.[1] === null, steep = Math.abs(land.at(x + 6, y) - land.at(x - 6, y)) + Math.abs(land.at(x, y + 6) - land.at(x, y - 6)) > 9;
     if (cls.data[k] === ROCK) { if (!high && !steep) data[k] = GRASS; continue; }
     if (high || (steep && !lives)) { data[k] = ROCK; continue; }
-    if (S.old || (lives ? inner(x, y) : besideHeart(x, y))) { data[k] = PAVED; continue; }
+    if (grade < (lives ? STEPS : PAVES) && (S.old || (lives ? inner(x, y) : besideHeart(x, y)))) { data[k] = PAVED; continue; }
     if (lives) continue;
     let own = GRASS;
     look: for (let r = 2; r < 24; r += 2) for (let a = 0; a < 8; a++) {
