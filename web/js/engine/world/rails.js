@@ -11,6 +11,7 @@ import { lifted, overAt, piers, runOf } from './over.js';
 const CLIMBS = { standard_gauge: 0.04, light_rail: 0.07, narrow_gauge: 0.15 };
 const HILL = 15, MOUTH = 4; // m of land over it: with so much somewhere it is in a tunnel there, from where it has MOUTH over it
 const ON = 300;             // m: a tunnel goes on under the houses that stand on its line, each no further than this from the last
+const CRUMB = 1;            // m: a point of its line nearer than this to its end is left out
 const BED = 1.7;            // m from its middle to the edge of its ballast
 
 // The railways as they lie (W.tracks: {kind, pts, bridge, gone, mouths}), of the map's (world.rails). The worlds do not say where one is in
@@ -18,7 +19,12 @@ const BED = 1.7;            // m from its middle to the edge of its ballast
 // ends in mouths, each [x, y] on into the hill. So is the monorail of a vineyard, a thin rail on posts between the vines. Of the class 'unknown'
 // are those lifted, closed or still to be built (Overture's flags say so): of them only the bridges stand, and the banks up to those (gone).
 export function layTracks(W) {
-  const { world, near } = W, tracks = [], lines = (world.rails || []).filter(([kind, pts]) => pts.length > 1 && kind !== 'monorail'), CELL = 64;
+  const { world, near } = W, tracks = [], CELL = 64;
+  // Where the map cuts one it can have a point a hand from its end, which gives that no way to go: that point is none.
+  const lines = (world.rails || []).filter(([kind, pts]) => pts.length > 1 && kind !== 'monorail').map(([kind, pts, ...rest]) => {
+    const far = (p, q) => Math.hypot(p[0] - q[0], p[1] - q[1]) > CRUMB;
+    return [kind, pts.filter((p, i) => !i || i === pts.length - 1 || (far(p, pts[0]) && far(p, pts.at(-1)))), ...rest];
+  });
   // Whether a house of the map's stands on (x, y).
   let homes = null;
   const housed = (x, y) => {
