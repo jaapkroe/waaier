@@ -10,6 +10,7 @@ const ON = 9;     // m that its deck goes on over the bank it ends on
 const WALKED = /footway|steps|path|pedestrian/, STEEP = 4; // on foot it goes up 1 m in so many
 const SHORT = 5;  // m: a bridge that stands clear of the land for less, over a dip or a ditch, has no deck to see
 const BANK = 10;  // m: how wide the top of that bank is, each side of its middle
+const RAMP = 100; // m of the road that goes on, at most, in which that comes down to the land, also where this falls as fast
 
 // A line of the map's as points 2 m apart, with its own among them: [x, y, height, m along, whether it is the map's].
 export function runOf(pts, heightAt) {
@@ -157,15 +158,20 @@ export function liftBridges(W) {
     for (const [list, on, to] of [[run.filter(p => p[3] >= all - end), end, run], [run.filter(p => p[3] <= begin).reverse(), begin, [...run].reverse()]]) {
       const last = to.at(-1);
       if (last[2] - land.at(last[0], last[1]) < 0.3 || !on) continue;
-      const way = list.map(p => [...p]);
+      const way = list.map(p => [...p]), high = last[2] - land.at(last[0], last[1]);
       let tail = to;
-      for (let t = 0, z = last[2]; t < 4; t++) {
+      for (let t = 0, m = 0; t < 4; t++) {
         const next = onward(tail, k);
         if (!next) break;
+        const run = runOf(next.pts, () => 0).slice(1);
         let low = false;
-        for (const [x, y, , s] of runOf(next.pts, () => 0).slice(1)) { const h = z - s / grade; if (h < land.at(x, y)) { low = true; break; } way.push([x, y, h]); }
+        for (const [x, y, , s] of run) {
+          const lies = land.at(x, y), h = Math.min(last[2] - (m + s) / grade, lies + high * (1 - (m + s) / RAMP));
+          if (h < lies) { low = true; break; }
+          way.push([x, y, h]);
+        }
         if (low) break;
-        z = way.at(-1)[2];
+        m += run.at(-1)[3];
         tail = next.pts;
       }
       raise(way);
