@@ -25,7 +25,7 @@ export const PATH_CLEAR = 3.2, PATH_WIDE = 3.2; // m clear of ours where that is
 export const JOIN = 8;        // m at most between a road on a bridge and its deck so far, at the map's widths: on the same deck
 export const DECO = 320;     // m: the side of the blocks of what is drawn only near
 // How far a thing on the map reaches from its point, m: kept that far off the road.
-export const REACH = { aerialway_station: 7.5, water_tower: 5, wind_turbine: 3, lighthouse: 3, communication_tower: 3, bus_stop: 1.5, fountain: 2.5 };
+export const REACH = { aerialway_station: 7.5, water_tower: 5, wind_turbine: 3, lighthouse: 3, communication_tower: 3, bus_stop: 1.5, fountain: 2.5, pylon: 2.6 };
 // What each level of detail (things.js's DETAIL) builds and draws; no other
 // place has a number of it. tris: the most triangles in a picture, whatever
 // is added (test/budget.test.mjs), the riders and the sun's maps apart.
