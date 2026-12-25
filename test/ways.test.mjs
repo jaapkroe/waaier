@@ -5,7 +5,7 @@ import { raise } from '../web/js/engine/scenery.js';
 import { STRETCHES } from '../web/js/engine/stretches.js';
 import { ALONG } from '../web/js/engine/world/levels.js';
 import { packWorld } from '../web/js/engine/world/pack.js';
-import { KX, LAT, LON, M, corners, near, over, world } from './small-world.mjs';
+import { KX, LAT, LON, M, corners, near, over, top, world } from './small-world.mjs';
 
 // The roads of the 3D world (web/js/engine/world/ways.js, ridden.js): which of
 // them we ride changes nothing in how they look.
@@ -191,16 +191,27 @@ test('where we turn off, the main road runs on with its lines, and ours is no st
   assert.deepEqual(mainOf([arm(0, loose, 1), arm(180, loose, 0), arm(90, paved, -1), arm(200, paved, -1)]), [2, 3], 'of one class the paved road, also where it bends');
 });
 
-// Who explores: of a street that cuts the corner of a junction only the part up to there is finished, 3 m beside the main road's middle.
+// A road of who explores, finished from the first of these points to the last, with one every 10 m or so between them.
+const finished = (k, ...pts) => {
+  const all = pts.flatMap((p, i) => {
+    const q = pts[i - 1], n = i ? Math.round(Math.hypot(p[0] - q[0], p[1] - q[1]) / 10) : 0;
+    return i ? Array.from({ length: n }, (_, j) => [0, 1].map(e => q[e] + ((p[e] - q[e]) * (j + 1)) / n)) : [p];
+  }), n = all.length, to = all.reduce((m, p, i) => m + (i ? Math.hypot(p[0] - all[i - 1][0], p[1] - all[i - 1][1]) : 0), 0);
+  const route = { n, step: to / (n - 1), total: to, loop: false, exact: true, lat: all.map(([, y]) => LAT + y / M), lon: all.map(([x]) => LON + x / KX), ele: all.map(() => 10) };
+  return { route, own: all.map(() => [k, 'paved', false]), from: 0, to, seed: 0 };
+};
+
+// By the start in Kigali, both: the corner between a finished street and the one it ends on hung over the land, with a gap in it.
 test('where a finished street ends at the bend of another, that one has its sides on, over what falls away between the two', () => {
   const u = [60 / Math.hypot(60, 120), 120 / Math.hypot(60, 120)], main = [[-200, 300], [0, 300], [0, 100]], street = [[u[0] * 103, 300 + u[1] * 103], [1.5, 302.7]];
-  const along = pts => {
-    const all = pts.flatMap((p, i) => (i ? Array.from({ length: Math.round(Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) / 10) }, (_, k, q = pts[i - 1], t = ((k + 1) * 10) / Math.hypot(p[0] - q[0], p[1] - q[1])) =>
-      [q[0] + (p[0] - q[0]) * t, q[1] + (p[1] - q[1]) * t]) : [p])), n = all.length, to = (n - 1) * 10;
-    return { route: { n, step: 10, total: to, loop: false, exact: true, lat: all.map(([, y]) => LAT + y / M), lon: all.map(([x]) => LON + x / KX), ele: all.map(() => 10) }, own: all.map(() => ['residential', 'paved', false]), from: 0, to, seed: 0 };
-  };
   const { world: w } = world({ z: x => 10 - 0.2 * Math.max(0, x), roads: [['residential', 'paved', main], ['residential', 'unpaved', [street[0], [0, 300]]]], own: null });
-  const W = raise(w, null, { detail: 1, rides: [main, street].map(along) }), [{ n, to }] = W.parts;
-  assert.ok(Math.hypot(W.road[W.parts[1].to].x, W.road[W.parts[1].to].y - 300) < 4, 'the street comes up to it');
+  const W = raise(w, null, { detail: 1, rides: [main, street].map(pts => finished('residential', ...pts)) }), [{ n, to }, { to: end }] = W.parts;
+  assert.ok(Math.hypot(W.road[end].x, W.road[end].y - 300) < 4, 'the street comes up to it');
   for (let k = n; k <= to; k++) assert.ok(W.beside[k][0] && W.beside[k][1], `no side at ${W.road[k].x.toFixed(0)}, ${W.road[k].y.toFixed(0)}`);
+});
+
+test('a street finished up to a junction, that passes it a little aside, is paved up to it', () => {
+  const main = [[-200, 300], [0, 300], [0, 100]], { world: w } = world({ z: () => 10, roads: [['residential', 'paved', main], ['service', 'unpaved', [[0, 400], [0, 300]]]], own: null });
+  const s = packWorld(raise(w, null, { detail: 1, rides: [finished('residential', ...main), finished('service', [1.7, 400], [1.7, 312], [3.8, 298.5])] }));
+  for (const [x, y] of [[1, 302], [1, 302.5], [1, 303]]) assert.match(top(s, x, y)[1], /asphalt|dirt/, `at ${x}, ${y}`);
 });

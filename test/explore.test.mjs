@@ -255,8 +255,8 @@ test('the way lit lies where I ride, past a junction and round at the end, and t
 
 // A real world: its roads, from the start of its route on.
 const file = new URL('../web/worlds/groesbeek.bin', import.meta.url), none = { skip: !existsSync(file) && 'no world of groesbeek here (make worlds)' };
-function real(id = 'groesbeek') {
-  const b = gunzipSync(readFileSync(new URL(`../web/worlds/${id}.bin`, import.meta.url))), r = unpack(JSON.parse(readFileSync(new URL(`../web/roads/${id}.json`, import.meta.url))));
+function real() {
+  const b = gunzipSync(readFileSync(file)), r = unpack(JSON.parse(readFileSync(new URL('../web/roads/groesbeek.json', import.meta.url))));
   const world = decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
   return { world, x: new Explorer(graphOf(world), at(r, startOf(r))) };
 }
@@ -325,18 +325,4 @@ test('left, straight on or right at a junction, the world round it is the same, 
     const many = Object.values(trianglesOf(p, 1, cam, models, Math.atan2(1280, 2 * view.F), true)).reduce((s, v) => s + v, 0);
     assert.ok(many < LEVELS[1].tris, `${Math.round(many)} triangles ${e} m on`);
   }
-});
-
-// By the start in Kigali a street cuts the corner of a junction, 3.6 m off the map's point, and is finished up to there alone.
-test('a street that is finished up to a junction, but passes it a little aside, has asphalt up to that', { skip: !existsSync(new URL('../web/worlds/kigali2025.bin', import.meta.url)) && 'no world of kigali2025 here (make worlds)' }, () => {
-  const { world, x } = real('kigali2025'), { rides } = x.window(150, LEVELS[1].roam * 1000), W = raise(crop(world, null, undefined, rides), null, { detail: 1, rides });
-  const { road, knots, parts, bare } = W;
-  let many = 0;
-  for (const { at: [u, v], arms } of knots) for (const { n } of arms) for (const q of parts) if (n >= q.n && n <= q.to) for (const [k, on] of [[q.n, q.n + 1], [q.to, q.to - 1]]) {
-    const off = Math.hypot(road[k].x - u, road[k].y - v);
-    if (off < 2 || off > 6 || off > Math.hypot(road[on].x - u, road[on].y - v)) continue;
-    many++;
-    assert.ok(bare[k], `none for ${off.toFixed(1)} m at ${u.toFixed(0)}, ${v.toFixed(0)}`);
-  }
-  assert.ok(many > 0, 'there is one');
 });
