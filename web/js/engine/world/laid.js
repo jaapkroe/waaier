@@ -12,6 +12,7 @@ const SEEN = [250, 120];     // m from ours: they lie so up to there
 const EVEN = [6, 2];         // how often a line's heights are evened out: over some 9 m, on foot over 5
 const EASE = [25, 12];       // m over which one comes from the land's height to ours
 const STEEP = [0.25, 0.45, 0.7]; // m a m: no line goes up more steeply, where the height map is coarse; the last of steps
+const WALL = 1.2;            // m a m: nor does one walk so straight up from our road to a path: that is left out there
 const DEEP = 3;              // m a road is cut in or raised at most, but by ours, where the land comes to that; a path where it would be more
                              // goes up where nobody walks, and is left out there
 const FLAT = [5, 3];         // m beside its edge that the land is as high as it
@@ -264,6 +265,7 @@ function setHeights(P, ends, round, own) {
     const share = (p.share = o.share * (1 - smooth(0, RAMP / 2, free.get(i) || 0)));
     p.pin = share > 0.5 && (o.off < Math.max(p.foot ? o.verge : 1.5, p.hw + 0.5) || (p.foot && p.next.length < 2)) ? Infinity : 40 * share * share * smooth(0.7, 0.95, along);
     p.to = o.z;
+    p.off = o.off;
     // The ground beside ours, up to FROM m, has all of it there; but not of one that runs along ours, nor on a bridge.
     p.ours ||= p.pin === Infinity && !o.top && (o.tip || (p.foot ? o.off < 1.5 : o.off + along * p.hw < FROM));
     if (p.pin === Infinity) p.z = p.to;
@@ -301,7 +303,7 @@ function setHeights(P, ends, round, own) {
   const under = bound(by.slice(), 1), over = bound(by, -1);
   P.forEach((p, i) => {
     const z = (under[i] + over[i]) / 2, deep = held[i] ? Infinity : DEEP + 20 * p.share, off = Math.abs(z - p.base) - deep;
-    p.lost = !!p.foot && off > 0;
     p.z = Math.min(p.top, off > 0 ? z - Math.sign(z - p.base) * off : z);
+    p.lost = !!p.foot && (off > 0 || Math.abs(p.z - p.to) > 2 + WALL * Math.max(0, p.off));
   });
 }
