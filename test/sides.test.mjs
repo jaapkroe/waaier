@@ -1454,3 +1454,16 @@ test('a barrier of concrete stands on both sides, before a face too, and lamps a
   const flat = { z: () => 100, land: 0 }, lamps = W => [...W.blocks.values()].reduce((n, b) => n + Object.values(b.fits).reduce((m, f) => m + f.n, 0), 0);
   assert.ok(lamps(having([[0, 600, { lamps: true }]], flat, 'W')) >= lamps(world(flat).W) + 12);
 });
+
+// Towers of a bridge as the map has them: over water from 100 to 500 m along, our deck 20 m over it.
+const DEEP = { z: (x, y) => (y > 100 && y < 500 ? 80 : 100), runs: () => 100, land: (x, y) => (y > 100 && y < 500 ? 8 : 1) };
+const square = (x, y, w, h) => [[x - w, y - h], [x + w, y - h], [x + w, y + h], [x - w, y + h]];
+// The Golden Gate, ridden out on its one side and back on its other: of its two towers the one stood nearer the way out, the other the way back.
+test('a bridge between two towers hangs from cables, also where we ride back over it, and has no pier in the water', () => {
+  const tower = (x, y) => [[square(x - 15, y, 2, 3), 60, 0, 'flat', 0, '#a14744', ''], [square(x + 15, y, 2, 3), 60, 0, 'flat', 0, '#a14744', ''], [square(x, y, 17, 2), 58, 52, 'flat', 0, '#a14744', '']];
+  const line = Array.from({ length: 61 }, (_, i) => i * 10), pts = [...line.map(y => [0, y]), [8, 606], ...line.map(y => [16, 600 - y])];
+  const { s } = world({ ...DEEP, pts, own: pts.map(() => ['cycleway', 'paved']), parts: [...tower(7, 200), ...tower(9, 400)] }), at = corners(s, 'road');
+  assert.equal(s.stats.bridges.hung, 1);
+  assert.ok(at.some(([, y, z]) => Math.abs(y - 200) < 3 && z > 138), 'a cable over its top');
+  assert.ok(!at.some(([, y, z]) => y > 220 && y < 380 && z < 95), 'a pier');
+});

@@ -222,13 +222,15 @@ export function drawBridges(W) {
   // Where it hangs (hung) there are no piers.
   const STEEL = hex('#8e9ca4'), TOWER = 20, LOW = 1.5, SAG = 40, BESIDE = 35;
   const hung = new Uint8Array(road.length), towers = [], hangs = [];
+  const deckFrom = n => { while (n > 0 && deck[n - 1]) n--; return n; }, deckTo = n => { while (n + 1 < road.length && deck[n + 1]) n++; return n; };
   for (const all of buildings) {
     const x0 = Math.min(...all.map(q => q.box[0])), y0 = Math.min(...all.map(q => q.box[1])), x1 = Math.max(...all.map(q => q.box[2])), y1 = Math.max(...all.map(q => q.box[3]));
-    let n0 = -1, best = Infinity;
+    // Of a bridge we ride out and back the first time, at each of its towers.
+    const far = n => Math.hypot(road[n].x - (x0 + x1) / 2, road[n].y - (y0 + y1) / 2), inside = [];
     around((x0 + x1) / 2, (y0 + y1) / 2, Math.hypot(x1 - x0, y1 - y0) / 2, (p, n) => {
-      const dd = Math.hypot(p.x - (x0 + x1) / 2, p.y - (y0 + y1) / 2);
-      if (deck[n] && !twice[n] && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1 && dd < best) { best = dd; n0 = n; }
+      if (deck[n] && !twice[n] && p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1) inside.push(n);
     });
+    const from = Math.min(...inside), n0 = inside.filter(n => deckFrom(n) === deckFrom(from)).reduce((a, n) => (a < 0 || far(n) < far(a) ? n : a), -1);
     if (n0 < 0) continue;
     // It stands astride the deck: something of it on both sides, near by. The box round a palace beside a bridge's end holds some of the bridge too.
     const { x: ox, y: oy, ca, sa } = road[n0], sides = new Set(all.flatMap(q => q.ring).map(([x, y]) => [(x - ox) * ca - (y - oy) * sa, (x - ox) * sa + (y - oy) * ca])
@@ -238,7 +240,6 @@ export function drawBridges(W) {
     if (top - road[n0].z >= TOWER) towers.push({ n: n0, top, c: known(ox, oy)?.chains ? hex(known(ox, oy).chains) : all.map(q => colourOf(q.map.fc)).find(Boolean) || STEEL });
   }
   towers.sort((a, b) => a.n - b.n);
-  const deckFrom = n => { while (n > 0 && deck[n - 1]) n--; return n; }, deckTo = n => { while (n + 1 < road.length && deck[n + 1]) n++; return n; };
   for (let i = 0, j = 0; i < towers.length; i = j + 1) {
     for (j = i; j + 1 < towers.length && deckFrom(towers[j + 1].n) === deckFrom(towers[i].n);) j++;
     if (j > i) hangs.push(towers.slice(i, j + 1));
@@ -255,6 +256,8 @@ export function drawBridges(W) {
     }
     runs.push([last.n, last.top, b, road[b].z + LOW, ((b - last.n) * ROAD_STEP) / SAG]);
     hung.fill(1, a, b + 1);
+    // The way back over it too.
+    road.forEach((p, k) => { if (deck[k] && !hung[k]) around(p.x, p.y, BESIDE, (q, n) => { if (n >= a && n <= b && Math.hypot(p.x - q.x, p.y - q.y) < BESIDE) hung[k] = 1; }); });
     hang(first.c, runs);
   }
   // Where a bridge that has an arch over it (BRIDGES of landmarks.js) spans the
