@@ -191,7 +191,8 @@ export function layGround(W) {
         if (off < 0 || m > to + (o.meets ? EDGE : 0) || Math.abs(dx * sa + dy * ca) > 1.5 * (1 + wide * off)) continue;
         const v = id(I, J);
         if (v < 0) continue;
-        const l = m < 4 || o.meets ? EDGE : EDGE * Math.max(0, (to - m) / Math.max(0.5, to - 4));
+        // (A pavement is level to its end, and beside a narrow one its low edge would show: a hole in the paving of an island.)
+        const ends = Math.max(0, to - m), l = o.meets || (m < 4 && !o.town) ? EDGE : EDGE * Math.min(1, ends / Math.max(o.town ? 2.5 : 0.5, to - 4));
         let z = Math.min(at(Math.min(to, m)), at(Math.min(to, m + l)), at(m - l));
         for (let q = Math.max(0, Math.ceil((m - l) * 2)), end = Math.min(last, Math.floor((m + l) * 2)); q <= end; q++) z = Math.min(z, step[q]);
         // Of a shore only just: it comes down to the water, and lies nowhere under it.
