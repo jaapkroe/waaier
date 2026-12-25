@@ -9,7 +9,7 @@
   "note": "Marina Bay: a lap of the places of the Tour de France Singapore Criterium: the Padang, the Anderson and Esplanade bridges, Raffles Avenue.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",
-  "smooth": 600,
+  "smooth": 1200,
   "way": {
     "bbox": [103.832, 1.267, 103.881, 1.313],
     "zoom": 11,
