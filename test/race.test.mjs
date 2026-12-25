@@ -287,7 +287,7 @@ test('the lines across the road: the start, the finish, the climbs, the sprint a
     want.forEach(([what, spot], i) => near(all[i].at, typeof spot === 'number' ? (spot < 0 ? roads[id].total : 0) + spot : metreAt(roads[id], spot), 15, `${id}: ${what}`));
   };
   lies('ronde', 'BE', [['line end', 150], ['kom', [50.81314, 3.57147]], ['kom end', [50.81058, 3.58226]], ['kom', [50.80555, 3.61008]],
-    ['kom end', [50.79514, 3.60001]], ['kom', [50.78636, 3.52425]], ['kom end', [50.76965, 3.53040]], ['kom', [50.78216, 3.54404]],
+    ['kom end', [50.79514, 3.60001]], ['kom', [50.78652, 3.52414]], ['kom end', [50.76965, 3.53040]], ['kom', [50.78216, 3.54404]],
     ['kom end', [50.78267, 3.54889]], ['sprint', -350], ['cobbles', [50.81307, 3.57156]], ['cobbles end', [50.81082, 3.57960]], ['cobbles', [50.80514, 3.60847]],
     ['cobbles end', [50.80262, 3.61235]], ['cobbles', [50.78091, 3.52570]], ['cobbles end', [50.76870, 3.53070]], ['cobbles', [50.78266, 3.54405]],
     ['cobbles end', [50.78214, 3.54897]], ['cobbles', [50.79089, 3.51219]], ['cobbles end', [50.78995, 3.50984]], ['cobbles', [50.84116, 3.59770]],
@@ -296,7 +296,7 @@ test('the lines across the road: the start, the finish, the climbs, the sprint a
   assert.ok(roads.groesbeek.surface.some(([a, b, k]) => k === 'paving_stones' && b - a > 100) && !nl.some(l => l.includes('cobbles')), 'the clinkers of a Dutch street are no cobbles');
   assert.ok(roads.freiburg.surface.some(([a, b, k]) => k === 'paving_stones' && b - a < 100) && !at('freiburg', 0, 'DE').some(l => l.includes('cobbles')), 'nor is a short piece of setts a stretch');
   const road = roads.alpe, end = Math.round(road.total);
-  lies('alpe', 'FR', [['line end', ALPE[1]], ['line', 150], ['kom end', [45.09032, 6.07001]], ['sprint', -500]], 'its climb begins at the line');
+  lies('alpe', 'FR', [['line end', ALPE[1]], ['line', 150], ['kom end', [45.09027, 6.06966]], ['sprint', -500]], 'its climb begins at the line');
   assert.deepEqual(at('alpe', X.finishLine({ laps: 1 }, road), 'FR').slice(0, 2), [`${end} line end`, '150 line']);
   assert.deepEqual(at('alpe', X.finishLine({ laps: 2 }, road), 'FR').slice(0, 2), ['150 line end', `${Math.round(lines(road, 0, 'FR')[2].at)} kom end`], 'back at the line');
   assert.deepEqual(at('alpe', 20000, 'FR').slice(0, 2), [`${Math.round(2 * road.total - 20000)} line end`, '150 line'], 'on the way back');

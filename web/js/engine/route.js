@@ -86,50 +86,62 @@ export function build(name, points, { smooth = 120, loop, spurs = 30 } = {}) {
 // itself at a junction, after it.
 export function withHeights(r, ele, { smooth = 120 } = {}) {
   const half = Math.max(1, Math.round(smooth / 2 / r.step));
-  return finish({ ...r, flat: false, ele: oneHeight(r, box(box(oneHeight(r, ele), half), half), true) });
+  return finish({ ...r, flat: false, ele: oneHeight(r, box(box(oneHeight(r, ele), half, r.loop), half, r.loop), true) });
 }
 
 // A road ridden again, a lap or out and back, is the same road, as high as
 // the first time: a point within SAME_ROAD m of where the route came by more
-// than 40 m before, running the same way or back, takes the height it had
+// than 15 m before, running the same way or back, takes the height it had
 // there; a loop's last point is its first. A file's heights, or a map's,
 // differ by where on the road each lap was measured, by up to 6 m on the
 // laps of a town's round, and a GPS drifts: else a later lap rides above or
 // under the road drawn, the ground between bulges, and a loop has a step at
-// the line. With `across`, where the route crosses road ridden before less
-// than CROSS m higher or lower (a junction, not a bridge over it as at Sa
-// Calobra's knot), the piece across meets it at its height; only on smoothed
-// heights, as a height map has the ground under a bridge, a dip in the road
-// over it. What a stretch of road of its own is off at its two ends is
-// spread evenly along it.
+// the line. What a stretch of road of its own is off at its two ends is
+// spread evenly along it: a drift.
+// With `across`, for smoothed heights alone, as a height map has the ground
+// under a bridge, a dip in the road over it:
+// - where the route crosses road ridden before less than CROSS m higher or
+//   lower (a junction, not a bridge over it as at Sa Calobra's knot), the
+//   piece across meets it at its height;
+// - where it runs beside road ridden before within BESIDE m, that road's other
+//   half or its cycle path, it takes its height too, where that is less than
+//   CROSS m off: else a wall stands down the middle of the two. Not a
+//   hairpin's other leg, which runs back within HAIRPIN m along and has
+//   climbed, unless it lies closer than half BESIDE;
+// - what a stretch of its own is off then comes of the smoothing, and is gone
+//   FADE m on: the road lies on its land again.
 const SAME_ROAD = 2.5; // m: as the 3D road puts it onto the first time's line (scenery.js's line)
 // m: a bridge's deck lies at least this high over the road under it, 4 m clear and the deck; two passes that cross
 // closer in height are a junction (ours by up to 2.7 m, smoothed; Sa Calobra's bridge by 8.8)
 const CROSS = 5;
+const BESIDE = 9, HAIRPIN = 500, FADE = 500;
 function oneHeight(r, ele, across = false) {
   const n = r.n, kx = 111195 * Math.cos(r.lat[0] * rad), out = [...ele];
   const X = r.lon.map(v => (v - r.lon[0]) * kx), Y = r.lat.map(v => (v - r.lat[0]) * 111195);
-  // Squares as wide as a point's reach: to a piece within SAME_ROAD m of it, or across the piece before it.
-  const size = 2 * r.step + SAME_ROAD, cells = new Map(), key = (i, j) => (i + 32768) * 65536 + j + 32768, gap = 40 / r.step;
+  // Squares as wide as a point's reach: to a piece within BESIDE m of it, or across the piece before it.
+  const size = 2 * r.step + BESIDE, cells = new Map(), key = (i, j) => (i + 32768) * 65536 + j + 32768, gap = 15 / r.step;
   // The points from `own` on are of their own, up to j: a point ridden before, or the end
-  // (flat: off by as much as the one before them).
+  // (free: off by what is left there of what the one before them is).
   let own = 0;
-  const spread = (j, flat = j >= n) => {
-    const a = own > 0 ? own - 1 : 0, dl = out[a] - ele[a], dr = flat ? dl : out[j] - ele[j];
-    for (let k = own; k < j; k++) out[k] = ele[k] + dl + ((dr - dl) * (k - a)) / (j - a);
+  const fade = across ? FADE : Infinity, left = (dl, k, most = fade) => dl * Math.max(0, 1 - (k * r.step) / most);
+  const spread = (j, free = j >= n) => {
+    const a = own > 0 ? own - 1 : 0, dl = out[a] - ele[a], dr = free ? 0 : out[j] - ele[j], most = free ? fade : Math.min(fade, (j - a) * r.step);
+    for (let k = own; k < j; k++) out[k] = ele[k] + left(dl, k - a, most) + left(dr, j - k, most);
   };
   for (let i = 0; i < n; i++) {
     const i0 = Math.max(0, i - 1), i1 = Math.min(n - 1, i + 1), dx = X[i1] - X[i0], dy = Y[i1] - Y[i0], dn = Math.hypot(dx, dy) || 1;
     const cx = Math.floor(X[i] / size), cy = Math.floor(Y[i] / size);
-    let first = -1, ft = 0, cross = -1, ct = 0, cs = 0;
+    let first = -1, ft = 0, cross = -1, ct = 0, cs = 0, by = -1, bt = 0, off = BESIDE;
     for (let u = cx - 1; u <= cx + 1; u++) for (let v = cy - 1; v <= cy + 1; v++) for (const k of cells.get(key(u, v)) || []) {
       if (i - k - 1 <= gap) continue;
       const ex = X[k + 1] - X[k], ey = Y[k + 1] - Y[k], el = Math.hypot(ex, ey);
       if (el < 1e-6) continue;
-      if (Math.abs((dx * ex + dy * ey) / (dn * el)) >= 0.9) {
-        if (first >= 0 && k > first) continue;
-        const t = Math.min(1, Math.max(0, ((X[i] - X[k]) * ex + (Y[i] - Y[k]) * ey) / (el * el)));
-        if (Math.hypot(X[k] + ex * t - X[i], Y[k] + ey * t - Y[i]) <= SAME_ROAD) { first = k; ft = t; }
+      const same = (dx * ex + dy * ey) / (dn * el);
+      if (Math.abs(same) >= 0.9) {
+        const to = ((X[i] - X[k]) * ex + (Y[i] - Y[k]) * ey) / (el * el), t = Math.min(1, Math.max(0, to)), m = Math.hypot(X[k] + ex * t - X[i], Y[k] + ey * t - Y[i]);
+        if (m <= SAME_ROAD) { if (first < 0 || k < first) { first = k; ft = t; } }
+        else if (across && m <= off && Math.abs(to - t) * el <= SAME_ROAD && (same > 0 || i - k > HAIRPIN / r.step || m < BESIDE / 2)
+          && Math.abs(out[k] + (out[k + 1] - out[k]) * t - ele[i]) < CROSS) { by = k; bt = t; off = m; }
       } else if (across && i > 0 && (cross < 0 || k < cross)) {
         // Where the piece from i - 1 to i crosses this one: s along the one, t along the other.
         const fx = X[i] - X[i - 1], fy = Y[i] - Y[i - 1], wx = X[k] - X[i - 1], wy = Y[k] - Y[i - 1], den = fx * ey - fy * ex;
@@ -138,13 +150,14 @@ function oneHeight(r, ele, across = false) {
       }
     }
     if (first < 0 && r.loop && i === n - 1) first = 0;
+    if (first < 0 && cross < 0) { first = by; ft = bt; }
     // What this stretch of its own is off by so far; whether the road it crosses lies in it too.
-    const dl = own > 0 ? out[own - 1] - ele[own - 1] : 0, back = (first >= 0 ? first : cross) + 1 >= own;
+    const was = k => ele[k] + (own > 0 ? left(out[own - 1] - ele[own - 1], k - own + 1) : 0), back = (first >= 0 ? first : cross) + 1 >= own;
     if (first < 0 && cross >= 0) {
       // How far this piece is to be off to meet the road it crosses, as that is or will be.
-      const z = back ? ele[cross] + (ele[cross + 1] - ele[cross]) * ct + dl : out[cross] + (out[cross + 1] - out[cross]) * ct;
+      const h = back ? was : k => out[k], z = h(cross) + (h(cross + 1) - h(cross)) * ct;
       const o = z - (ele[i - 1] + (ele[i] - ele[i - 1]) * cs);
-      if (Math.abs(o - dl) < CROSS) {
+      if (Math.abs(ele[i] + o - was(i)) < CROSS) {
         if (back) { spread(cross + 2, true); own = cross + 2; }
         // The piece's ends, where still of their own.
         if (own < i) { out[i - 1] = ele[i - 1] + o; spread(i - 1); }
@@ -233,14 +246,14 @@ export function unspur(pts, most) {
   return pts;
 }
 
-// Not round a loop's line: there oneHeight has its end come to its start.
-function box(a, half) {
-  const n = a.length;
+// The mean of a over half points to each side; round a loop's line, where its last point is its first.
+function box(a, half, loop) {
+  const n = a.length, m = n - 1;
   return a.map((_, i) => {
     let s = 0;
     let c = 0;
     for (let k = -half; k <= half; k++) {
-      const j = i + k;
+      const j = loop ? (((i + k) % m) + m) % m : i + k;
       if (j < 0 || j >= n) continue;
       s += a[j];
       c++;
@@ -429,7 +442,7 @@ export function unpack(p) {
   // The rounded heights step by 0.1 m: smooth that away again. A road
   // ridden again as high as the first time, and one height where it crosses
   // itself at a junction, also in a route sent before.
-  if (!r.flat) r.ele = oneHeight(r, box(r.ele, Math.max(1, Math.round(15 / r.step))), true);
+  if (!r.flat) r.ele = oneHeight(r, box(r.ele, Math.max(1, Math.round(15 / r.step)), r.loop), true);
   return finish(r);
 }
 

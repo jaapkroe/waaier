@@ -1148,9 +1148,13 @@ test('a loop ends at the height it starts, without a step at the line', () => {
     near(road.ele[road.n - 1], road.ele[0], 0.01, 'the same height at the line');
     near(R.at(road, road.total - 1).ele, R.at(road, road.total + 1).ele, 0.15, 'over the line');
   }
+  // One whose line lies on a climb of 8%: smoothed round the line as elsewhere, it keeps to its own heights all the way.
+  const hill = i => 100 + 51 * Math.sin((i / 200) * Math.PI);
+  const h = R.build('heuvelrondje', pts.map((p, i) => ({ ...p, ele: hill(i) })), { smooth: 200 });
+  for (let i = 0; i < 400; i += 20) near(R.at(h, i * h.step).ele, hill(i), 1.5, `${i * 10} m along`);
 });
 
-test('a road ridden again is as high as the first time, and a road beside it keeps its own', () => {
+test('a road ridden again is as high as the first time, and so is a pass close beside it, but not a hairpin\'s other leg', () => {
   // Three laps of a square of 1 km a side, measured 3 m higher each lap, as
   // a GPS can drift: the same road, so the same heights.
   const at = (x, y, ele) => ({ lat: 51 + y / 111195, lon: 5.9 + x / 69960, ele });
@@ -1173,13 +1177,22 @@ test('a road ridden again is as high as the first time, and a road beside it kee
     for (let i = 2; i < road.n; i++) kink = Math.max(kink, Math.abs(road.ele[i] - 2 * road.ele[i - 1] + road.ele[i - 2]) / road.step);
     assert.ok(kink < 0.02, `the grade changes by up to ${(kink * 100).toFixed(1)}% from one point to the next`);
   }
-  // Out 1 km and back on a path 8 m beside it, 4 m higher: another road, its own heights.
-  const by = [];
-  for (let x = 0; x <= 1000; x += 10) by.push(at(x, 0, 10));
-  for (let x = 1000; x >= 0; x -= 10) by.push(at(x, 8, 14));
-  const r = R.build('heen en terug', by, { loop: false });
-  near(R.at(r, 1500).ele, 14, 0.1, 'the path back');
-  near(R.at(r, 500).ele, 10, 0.1, 'the road out');
+  // Out 1 km and back on a path beside it, 4 m higher: 12 m off another road, its own heights; 8 m off one road, else a wall
+  // stands between the two.
+  for (const [y, back] of [[12, 14], [8, 10]]) {
+    const by = [];
+    for (let x = 0; x <= 1000; x += 10) by.push(at(x, 0, 10));
+    for (let x = 1000; x >= 0; x -= 10) by.push(at(x, y, 14));
+    const r = R.build('heen en terug', by, { loop: false });
+    near(R.at(r, 1500).ele, back, 0.1, `the path back, ${y} m beside it`);
+    near(R.at(r, 500).ele, 10, 0.1, 'the road out');
+  }
+  // Up a hairpin of 8% whose legs lie 8 m apart: the second is as much higher as the road has climbed.
+  const up = [];
+  for (let d = 0; d <= 400; d += 10) up.push(at(d, 0, 10 + 0.08 * d));
+  for (let d = 10; d <= 400; d += 10) up.push(at(400 - d, 8, 42 + 0.08 * d));
+  const bend = R.build('haarspeld', up, { loop: false, smooth: 20 });
+  near(R.at(bend, 448).ele - R.at(bend, 360).ele, 0.08 * 88, 0.5, 'the leg above');
 });
 
 test('a lap whose later pass comes through the start is as high there as the start', () => {
