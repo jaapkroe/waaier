@@ -200,9 +200,10 @@ towers astride it becomes a suspension bridge by itself.
 Beside every few metres of road lies what belongs there (`sides.js`,
 `roadside.js`). In the country a worn edge of asphalt, grit and grass, and in the
 Low Countries now and then a ditch. In town a kerb, a pavement and a garden or a
-wall; a footway of the map right beside our road is that pavement. The road
-itself is round, so water runs off, and tilts into a bend; what stands or rides
-on it follows that (`riseOf`).
+wall; a footway of the map right beside our road is that pavement. Between ours
+and another road close beside it lies one level verge. The road itself is round, so
+water runs off, and tilts into a bend; what stands or rides on it follows that
+(`riseOf`).
 
 In the hills the road was cut into the slope. Where the land rises beside it a
 low face holds the foot of that slope: rock, a bank of earth or a wall of stone,

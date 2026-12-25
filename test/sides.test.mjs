@@ -510,6 +510,17 @@ test('a street that comes to our road just behind a quay lies as its own line ha
   for (let x = 2.5; x < 7; x += 0.25) assert.ok(top(s, x, 206)[0] < 100.05, `${(top(s, x, 206)[0] - 100).toFixed(2)} m up at ${x} m`);
 });
 
+// The Prato and McLaren Vale: a trench of bare ground, as wide as a hand, lay between the two.
+test('between our road and a cycle path close beside it lies a verge, level with both', () => {
+  for (const [x, to] of [[5, 3.4], [5.4, 3.8], [5.9, 4.3]]) {
+    const { s } = world({ z: () => 100, land: CLASS.forest, roads: [['cycleway', 'paved', [[x, 0], [x, 600]]]] });
+    for (let y = 300; y < 303; y += 0.5) for (let o = 3.25; o < to; o += 0.1) {
+      const [z, of] = top(s, o, y);
+      assert.ok(z > 99.84 && of !== 'forest', `${of}, ${(100 - z).toFixed(2)} m down, ${o.toFixed(2)} m off with one at ${x} m`);
+    }
+  }
+});
+
 // In level land the ground beside ours is as high as it for 8 m: a path went down at once, and up again onto that.
 test('a path that leaves ours goes down from the land beside it, without a hump', () => {
   const { s } = world({ z: x => 100 - 5 * Math.min(1, Math.abs(x) / 25), land: 4, style: 'nl', country: 'NL', roads: [['footway', null, [[0, 300], [70, 300]]]] });

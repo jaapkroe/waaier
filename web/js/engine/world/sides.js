@@ -32,6 +32,7 @@ const LIES = 0.85; // m a m out: how steep a slope lies over the face that holds
 const FACE_LOW = [0.7, 2.2], FACE_MOST = 9; // m: how high that is, from and to, where no more is needed; and at most
 const TWIST = 0.25, ROUND = 0.8; // m a m up: how much more one leans back than the sample before it; and m, how much nearer its foot is
 const EVEN = 6;    // samples: how far round about the top of a wall is evened out
+const STRIP = 2;   // m of verge between ours and another road beside it, at most, for it to be one
 const WALLS = new Set(['wall', 'retaining_wall']), HOLDS = new Set([...WALLS, 'guard_rail', 'jersey_barrier']); // of the map's lines
 const RAIL_LEAST = 20, RAIL_GAP = 25; // m: no shorter piece of one, no shorter gap in one
 
@@ -442,7 +443,21 @@ export function shapeSides(W) {
     } else {
       set(TOP, E[FOOT] + 0.03, -lip - 0.05);
       landOn(TOP, -lip - 0.05);
+      if (o.way && !o.leg) upTo(o, p);
     }
+  }
+  // Up to the edge of another road that lies close beside ours it goes on level, as one verge, and only from there down under that: the
+  // first of its points under it (strip) comes back to that edge.
+  function upTo(o, p) {
+    const { E, Z } = o, hw = p.reach[o.s > 0 ? 1 : 0], off = m => small.offWay(...across(p, o.s * (hw + m)), -0.02);
+    let [m0, m1] = [0, Math.min(STRIP, o.way[0] + 0.5)];
+    if (!off(m0) || off(m1)) return;
+    for (let k = 0; k < 6; k++) { const m = (m0 + m1) / 2; if (off(m)) m0 = m; else m1 = m; }
+    const j = E.findIndex(m => m > m0), i = j - 1;
+    if (j > TOP + 2) return;
+    Z[j] = Z[i] + ((Z[j] - Z[i]) * (m0 - E[i])) / (E[j] - E[i]);
+    E[j] = m0;
+    o.strip = j;
   }
 
   // A stream that comes under the road has its bed in its sides too, up to the shoulder.

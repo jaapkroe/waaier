@@ -45,7 +45,7 @@ export function roadside(W) {
     if (!o) continue;
     placed(o, road[n]);
     o.low = 0;
-    if (!o.deck) for (let j = 0; j < LAST; j++) if (!small.offWay(o.X[j], o.Y[j], 0.12)) o.low |= 1 << j;
+    if (!o.deck) for (let j = 0; j < LAST; j++) if (!(j <= o.strip) && !small.offWay(o.X[j], o.Y[j], 0.12)) o.low |= 1 << j;
     const k = kindOf(n, e), alike = m => kindOf(n - m, e) === k && kindOf(n + m, e) === k;
     // Under a roof (roofs.js) it lies flat behind that one's wall.
     o.own = !k || !alike(1) || road[n].has.roof?.side === o.s ? 0 : alike(2) ? 1 : 0.6;
@@ -60,7 +60,7 @@ export function roadside(W) {
     // A path through a town's paving has no verge.
     if ((j === LIP || j === SHOULDER) && cls.nearest(x, y) === PAVED) return [snowed(SLAB, z), MAT.slabs, 1];
     if (j === LIP) return [snowed(GRIT, z), MAT.dirt, 0.8];
-    if (j === SHOULDER) return [snowed(verge, z), MAT.verge, 1];
+    if (j === SHOULDER || j <= o.strip) return [snowed(verge, z), MAT.verge, 1];
     if (o.ditch > DRY && j === TOP + 1) return [GROUND[WATER][0], WATER_MAT, 0.8];
     const [a, b] = [Math.max(1, j - 1), Math.min(LAST - 1, j + 1)], g = ((o.Z[b] - o.Z[a]) * EX) / Math.max(0.2, o.E[b] - o.E[a]);
     const c = colour(x, y, z, 1.6, 1 / Math.hypot(1, g), 0);
