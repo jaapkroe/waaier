@@ -183,8 +183,8 @@ try {
   assert.equal(told.filter(w => w[4] === 51).at(-1)[11], 140, 'the rolling resistance of clinkers, 0.007');
   assert.equal(told.find(w => w[4] === 252)[10], 40, 'at 40%');
   await n.page.locator('.c-surface', { hasText: 'klinkers' }).waitFor({ timeout: 3000 });
-  // Under the time which ride it is, on the FTP % level; the route's name with its profile.
-  assert.equal(await n.page.locator('.step span').first().textContent(), 'Vrije rit · FTP %-niveau');
+  // No bar under a ride without a workout; the route's name with its profile.
+  assert.equal(await n.page.locator('.plan').isVisible(), false);
   assert.equal(await n.page.locator('.c-name').textContent(), await n.page.evaluate(async () => (await import('/js/main.js')).app.session.route.name));
   // In a browser whose own rule puts what is in a button at its left (Chrome 113) that line still fills the profile's width, so what does not fit is seen.
   assert.ok(await n.page.evaluate(() => {
@@ -203,7 +203,6 @@ try {
   await kw.page.getByRole('button', { name: /Alleen rijden/ }).click();
   await kw.page.getByRole('button', { name: 'Start', exact: true }).click();
   await kw.page.locator('.course').waitFor();
-  assert.equal(await kw.page.locator('.step span').first().textContent(), 'Tegen de klok · FTP %-niveau');
   const setts = metreAt(unpack(ROADS.find(r => r.id === 'ronde')), [50.77753, 3.5252]);
   await peek(kw.page, `app => { clearInterval(app.session.timer); Object.assign(app.session.ride, { d: ${setts}, v: 0 }); }`);
   await kw.page.locator('.c-surface', { hasText: 'kasseien' }).waitFor({ timeout: 5000 });

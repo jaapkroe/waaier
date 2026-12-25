@@ -156,6 +156,19 @@ export async function settings(page, tab) {
   return d;
 }
 
+// Alone: my dot on the profile dragged to `to` m along the route, as a finger does it.
+export async function drag(page, to) {
+  const box = await page.locator('.course canvas').boundingBox();
+  const [from, wide, d] = await peek(page, `(app) => { const { route: r, ride: { d } } = app.session; return document.querySelector('.course').dataset.zoom === 'all'
+    ? [0, r.total, d] : [r.loop ? d - 500 : Math.max(0, d - 500), 1500, d]; }`);
+  const at = m => [box.x + ((m - from) / wide) * box.width, box.y + box.height / 2];
+  await page.mouse.move(...at(d));
+  await page.mouse.down();
+  await page.mouse.move(...at((d + to) / 2), { steps: 3 });
+  await page.mouse.move(...at(to), { steps: 3 });
+  await page.mouse.up();
+}
+
 // The demo trainer, as a person switches it on.
 export async function demo(page) {
   await page.evaluate(async () => { const { sensors } = await import('/js/ble/sensors.js'); const s = await import('/js/session.js'); sensors.startDemo({ ftp: s.myFtp(), maxhr: s.myMaxHr() }); });

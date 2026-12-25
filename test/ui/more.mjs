@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { crc } from '../../web/js/engine/fit.js';
-import { asReal, demo, launch, legs, peek, rider, serve, settings, sleep } from './lib.mjs';
+import { asReal, demo, drag, launch, legs, peek, rider, serve, settings, sleep } from './lib.mjs';
 
 // BAKE=off: the GPX route's world is no bake from S3 beside the check (worlds.mjs plays those).
 const stop = await serve({ BAKE: 'off' });
@@ -286,7 +286,7 @@ try {
   const tapped = Date.now();
   await stepBack.click();
   await until('the start of the step', () => peek(s.page, `(app) => { const a = app.session.target().at; return a.i === 2 && a.step.s - a.left < (Date.now() - ${tapped}) / 1000 + 2; }`));
-  assert.equal(await s.page.locator('.coachbar .btn .icon + span').count(), 4, 'pause, back, next and stop, each with its name');
+  assert.equal(await s.page.locator('.coachbar .btn .icon + span').count(), 3, 'pause, back and next, each with its name');
   await s.page.evaluate(async () => { const { sensors } = await import('/js/ble/sensors.js'); sensors.stopDemo(); });
   await until('it waits for the legs', () => peek(s.page, '(app) => !app.session.clock.run'));
   await demo(s.page);
@@ -402,7 +402,7 @@ try {
   await until('my average of the interval', async () => /^gem\. \d+ W$/.test(await s.page.locator('.avg').innerText().catch(() => '')));
   console.log('ok  in a workout: the next step in watts, the time to go, the count, my average, my line over the bars; the workout by 1%, explained on a tap; ERG with a tap, big numbers in the settings; on to the next interval without the average of the rest');
   // The coach's bar on one line, from a small phone up: pause, the level,
-  // back, next and stop, with their names where they fit, else their icons
+  // back and next, with their names where they fit, else their icons
   // alone, each still named. The extra targets and ERG are top right.
   const bar = () => s.page.evaluate(() => {
     const c = document.querySelector('.coachbar');
@@ -412,17 +412,17 @@ try {
       words: [...c.querySelectorAll('.btn:has(> .icon) > span')].filter(e => e.getClientRects().length).length,
       top: [...document.querySelectorAll('.tools .btn')].map(e => e.getAttribute('aria-label') || e.textContent) };
   });
-  for (const [width, height, cls] of [[1000, 1100, 'coachbar'], [390, 844, 'coachbar'], [320, 568, 'coachbar icons']]) {
+  for (const [width, height, cls] of [[1000, 1100, 'coachbar'], [390, 844, 'coachbar'], [320, 568, 'coachbar']]) {
     await s.page.setViewportSize({ width, height });
     await until(`the bar at ${width} px`, async () => (await bar()).cls === cls);
     const b = await bar();
     assert.equal(b.lines, 1, `${width} px: one line`);
     assert.equal(b.words > 0, cls === 'coachbar', `${width} px: names ${cls === 'coachbar' ? 'shown' : 'gone'}`);
-    for (const name of [/^(Pauze|Verder)$/, /^Stap terug$/, /^Volgende stap$/, /^Stop$/]) assert.ok(b.names.some(x => name.test(x)), `${width} px: ${name} named`);
-    assert.deepEqual(b.top, ['Extra doelen', 'ERGaan', 'Instellingen', 'Zen'], `${width} px: top right`);
+    for (const name of [/^(Pauze|Verder)$/, /^Stap terug$/, /^Volgende stap$/]) assert.ok(b.names.some(x => name.test(x)), `${width} px: ${name} named`);
+    assert.deepEqual(b.top, ['Stop', 'Extra doelen', 'ERGaan', 'Instellingen', 'Zen'], `${width} px: top right`);
   }
   await s.page.setViewportSize({ width: 390, height: 844 });
-  console.log('ok  the coach’s bar on one line from 320 px: with the names where they fit, else the icons alone, each named; the targets and ERG top right');
+  console.log('ok  the coach’s bar on one line from 320 px, each button with its name; stop, the targets and ERG top right');
   // The numbers change with a tap, and stay so: W/kg, VAM, the ride's time,
   // the clock, the distance to go: the next of its kind. What W/kg and VAM
   // are is said as they come.
@@ -455,17 +455,29 @@ try {
   assert.doesNotMatch(top, /VAM/);
   assert.match(await s.page.locator('.course').getAttribute('aria-label'), /%( \S+)?\s*hoogte -?[\d.]+ m, /);
   console.log('ok  the numbers switch with a tap: W/kg and VAM, each said what it is, time and a 24-hour clock; the profile at 1.5 km and all, with the height');
-  // The demo trainer, alone on a route: a slide to anywhere on it, said in
-  // km. Let go, I ride on from there, on this lap; while it is not moved it
-  // follows where I ride.
-  const slide = s.page.getByRole('slider', { name: /^Plek: km / });
-  const half = await peek(s.page, '(app) => Math.round(app.session.route.total / 200) * 100');
-  await slide.evaluate((e, x) => { e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, half);
-  const there = await peek(s.page, '(app) => app.session.ride.d');
-  assert.ok(there >= half && there < half + 50, `at ${there} m, not ${half}`);
-  await until('it follows where I ride', async () => Number(await slide.inputValue()) > half);
-  assert.match(await slide.getAttribute('aria-valuetext'), /^km \d+,\d$/);
-  console.log('ok  the demo trainer alone on a route: a slide to anywhere on it, which follows where I ride');
+  // Alone on a route: my dot on the profile dragged to anywhere on it. Let
+  // go, I ride on from there, on this lap, and a tap still zooms. What lies
+  // between is not ridden: my distance and my climbing leave it out. The arrow keys move me too.
+  {
+    const half = await peek(s.page, '(app) => Math.round(app.session.route.total / 200) * 100');
+    const zoomed = () => s.page.locator('.course').getAttribute('data-zoom');
+    if (await zoomed() === 'near') await s.page.locator('.course').click({ position: { x: 20, y: 10 } });
+    await until('the whole route', async () => await zoomed() === 'all');
+    const pedalled = () => peek(s.page, '(app) => app.session.ride.d - app.session.away');
+    const rode = await pedalled();
+    await drag(s.page, half);
+    const there = await peek(s.page, '(app) => app.session.ride.d');
+    assert.ok(Math.abs(there - half) < 0.02 * half + 60, `at ${there} m, not ${half}`);
+    assert.equal(await zoomed(), 'all', 'a drag is no tap');
+    assert.ok(await pedalled() - rode < 60, 'not ridden');
+    await until('recorded so', () => peek(s.page, `(app) => { const { rec, ride, away } = app.session; return away > 100 && Math.abs(rec.samples.at(-1)[5] - (ride.d - away)) < 30; }`));
+    await s.page.locator('.course').focus();
+    await s.page.keyboard.press('ArrowLeft');
+    assert.ok(Math.abs(await peek(s.page, '(app) => app.session.ride.d') - (there - 250)) < 60, 'a key: 250 m back');
+    await s.page.locator('.course').click({ position: { x: 20, y: 10 } });
+    await until('the road around me again', async () => await zoomed() === 'near');
+    console.log('ok  alone on a route: my dot dragged along the profile, or moved with a key; the metres between are not counted');
+  }
   // The page held up for four seconds, as a slow device is by a picture it
   // makes: every one of them is recorded, each at its own time and place, and ridden.
   const held = await peek(s.page, `async (app) => {
@@ -1004,9 +1016,9 @@ try {
   const handed = []; // how to hand over the lead, as said
   const noteText = () => q.page.locator('#note.show').innerText().catch(() => '');
   await until('in first', async () => {
-    lead ||= await q.page.locator('.shelter.lead').count() > 0 && /^(Jij trekt|Je gaat naar voren)$/.test(await q.page.locator('.shelter').innerText());
+    lead ||= await q.page.locator('.shelter.lead').count() > 0 && /^(Op kop|Je gaat naar voren)$/.test(await q.page.locator('.shelter').innerText());
     gap ||= (await q.page.locator('.tile:not(.mine) .gap:not(.up)').allTextContents()).some(t => /^\d+ s$/.test(t));
-    if (!handed.length && /^Jij trekt: /.test(await noteText())) handed.push(await noteText());
+    if (!handed.length && /^Op kop: /.test(await noteText())) handed.push(await noteText());
     if (lead && gap) await legs(q.page, 420); // they sprint for the line: so do I
     return /^Binnen: 1e van 3\n\d:\d\d$/.test(await raceBox());
   }, 100000);
@@ -1015,7 +1027,6 @@ try {
   assert.ok(handed.every(x => /Rij een poosje 10% rustiger, dan komt de volgende voorbij\.$/.test(x)), `how to hand over: ${handed}`);
   await until('the company in too', () => peek(q.page, '(app) => app.session.room.riders.every(r => r.times?.fin > 0)'), 90000); // up the hill, some 50 s after me
   await until('their times on their tiles', async () => (await q.page.locator('.tile:not(.mine) .gap').allTextContents()).every(t => /^\d:\d\d$/.test(t)), 3000);
-  assert.equal(await q.page.locator('.step strong').innerText(), (await raceBox()).split('\n')[1], 'one time for the race: its clock stands at the finish');
   // At the line the sprint, the lap and the finish end at once: one flag,
   // the finish first, not the sprint over it.
   await peek(q.page, `(app) => app.session.news.push({ id: 'lap', secs: 754, pr: true, was: 800 }, { id: 's', secs: 45.2 }, { id: 'fin', secs: 754 })`);
@@ -1047,7 +1058,7 @@ try {
   assert.deepEqual(await won(), ['Eerste rit', 'Over de streep', 'Gewonnen', 'Een record']);
   const told = handed.length ? ' (how to hand over: ride 10% easier)' : '';
   // Again, on the demo trainer's own account, and put just before the line
-  // with its slider: over it there is no finish and no time, the sprint after
+  // with my dot on the profile: over it there is no finish and no time, the sprint after
   // it is no record, and the ride earns nothing.
   const booked = await q.page.evaluate(() => localStorage.getItem('waaier.records'));
   await tap('Terug');
@@ -1055,7 +1066,16 @@ try {
   await tap('Start');
   await until('the race box again', async () => /finish over/.test(await raceBox()), 15000);
   await until('riding', () => peek(q.page, '(app) => app.session.rec.samples.length > 0'));
-  await q.page.getByRole('slider', { name: /^Plek: km / }).evaluate(e => { e.value = 580; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  // What the riders' tiles say: a tap on my own gives the next, for all of them, kept on the device.
+  {
+    const said = () => q.page.locator('.tile:not(.mine) .live').first().innerText(), mineTile = q.page.getByRole('button', { name: /^Jij: toon/ });
+    for (const [what, like] of [['metres', /^\d+ m$|^naast je$/], ['watts', /^\d+ W$/], ['the share of the FTP', /^\d+%$/], ['seconds', /^\d+ s$|^\d+ m$|^\d+:\d\d$|^naast je$/]]) {
+      await mineTile.click();
+      await until(what, async () => like.test(await said()));
+    }
+    assert.equal(await q.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.hud')).stat), 'secs');
+  }
+  await drag(q.page, 580);
   await q.page.getByText('Je bent langs de weg verzet: deze rit heeft geen finish meer.').waitFor();
   await peek(q.page, `(app) => { const { samples } = app.session.rec; while (samples.length < 40) samples.push([...samples.at(-1)]); }`);
   await until('over the line', () => peek(q.page, '(app) => app.session.ride.d > 770'), 30000);

@@ -39,7 +39,7 @@ try {
   await until('all of the echelon in the picture', async () => { const all = await drawn(); return all.length >= 4 && all.every(Boolean); });
   // An arrow over the profile, in words for who cannot see it; and the line over the road says where I ride, with a ? for what that is.
   assert.match(await page.locator('.course').getAttribute('aria-label'), new RegExp(` windkracht 6, .*van ${x.air.side > 0 ? 'links' : 'rechts'}, `));
-  const arrow = page.locator('.course .c-wind .icon'), inPlan = page.locator('.plan .c-wind');
+  const arrow = page.locator('.course .c-wind .icon'), inPlan = page.locator('.race .c-wind');
   assert.match(await arrow.evaluate(e => e.style.transform), /^rotate\(-?\d+deg\)$/);
   assert.equal(await inPlan.isVisible(), false, 'one arrow');
   // Without the profile, turned off or in a view too low for it, it stands in the plan's line.

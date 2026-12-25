@@ -61,6 +61,7 @@ export function normalized(power) {
   return Math.round(avg(q) ** 0.25);
 }
 
+const LIFT = 10;
 export function stats(samples, ftp) {
   const power = samples.map(s => s[1]);
   const turning = samples.map(s => s[2]).filter(Boolean);
@@ -69,7 +70,8 @@ export function stats(samples, ftp) {
   const np = normalized(power);
   const work = power.reduce((a, b) => a + b, 0); // J, at a sample a second
   let up = 0;
-  for (let i = 1; i < secs; i++) up += Math.max(0, samples[i][8] - samples[i - 1][8]);
+  // Nobody climbs LIFT m in a second: that one was put along the road (Session.jump).
+  for (let i = 1; i < secs; i++) { const by = samples[i][8] - samples[i - 1][8]; if (by > 0 && by < LIFT) up += by; }
   const dist = secs ? samples[secs - 1][5] - samples[0][5] : 0;
   return {
     secs, dist, up: Math.round(up), work, kj: Math.round(work / 1000),

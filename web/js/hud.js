@@ -12,8 +12,8 @@ import { T, choice, fill, fmt, h, icon, inkOn, sheet, toggle } from './ui.js';
 // The parts, in the order of the settings: key, name, what it is, and
 // whether it is on until chosen otherwise.
 export const PARTS = () => [
-  ['riders', T('Renners', 'Riders'), T('Ieders beeld, met hoe ver ze voor of achter je rijden; in een training hoe hard ze trappen',
-    'Each one’s picture, with how far ahead or behind they ride; in a workout how hard they pedal'), true],
+  ['riders', T('Renners', 'Riders'), T('Ieders beeld, met hoe ver ze voor of achter je rijden, of hoe hard ze trappen',
+    'Each one’s picture, with how far ahead or behind they ride, or how hard they pedal'), true],
   ['positions', T('Plaats en finish', 'Place and finish'), T('De hoeveelste je bent, hoe ver de finish nog is, en je tijd op een klim of sprint',
     'Your place, how far the finish is, and your time on a climb or sprint'), true],
   ['numbers', T('Fietscomputer', 'Cycle computer'), T('Je vermogen, hartslag en wat je hieronder kiest', 'Your power, heart rate and what you choose below'), true],
@@ -48,6 +48,14 @@ export const FIELDS = () => ({
   togo: [T('Afstand te gaan', 'Distance to go'), T('km te gaan', 'km to go'), fmt.num(8.4, 1), 'way'],
   up: [T('Hoogtemeters', 'Ascent'), T('m omhoog', 'm up'), '184', 'way'],
 });
+// What each rider's tile says of them; a tap on my own tile gives the next.
+export const STATS = () => [
+  ['secs', T('Seconden', 'Seconds'), T('Hoeveel tijd ze voor of achter je rijden; binnen een seconde de meters',
+    'How much time they ride ahead or behind; within a second the metres')],
+  ['m', T('Meters', 'Metres'), T('Hoeveel meter ze voor of achter je rijden', 'How many metres they ride ahead or behind')],
+  ['w', T('Vermogen', 'Power'), T('Hoeveel watt ze nu trappen', 'How many watts they push now')],
+  ['pct', T('% van FTP', '% of FTP'), T('Hoe hard dat voor henzelf is', 'How hard that is for them')],
+];
 const FIRST = ['w', 'rpm', 'hr', 'kmh', 'km']; // the large one, then the four small
 // The large one takes a number that stays short.
 const LARGE = ['w', 'wkg', 'w3', 'wavg', 'np', 'hr', 'rpm', 'kmh'];
@@ -69,7 +77,8 @@ export function hud() {
   return {
     ...Object.fromEntries(PARTS().map(([k, , , on]) => [k, [own[k], was[k], on].find(x => typeof x === 'boolean')])),
     size: own.size === 'big' || (!own.size && store.get('big') === true) ? 'big' : 'normal',
-    look: ['dark', 'clear'].includes(own.look) ? own.look : 'light',
+    look: ['dark', 'light'].includes(own.look) ? own.look : 'clear',
+    stat: STATS().some(([k]) => k === own.stat) ? own.stat : 'secs',
     fields: five(Array.isArray(own.fields) ? own.fields : [old.power, 'rpm', 'hr', old.speed, old.dist]),
   };
 }
@@ -88,6 +97,13 @@ export function nextField(i) {
   const { fields } = hud(), all = FIELDS(), kind = Object.keys(all).filter(k => all[k][3] === all[fields[i]][3] && fits(i, k));
   const at = kind.indexOf(fields[i]);
   return [...kind.slice(at + 1), ...kind.slice(0, at)].find(k => !fields.includes(k));
+}
+
+// The next of what the riders' tiles say.
+export function nextStat() {
+  const all = STATS(), next = all[(all.findIndex(([k]) => k === hud().stat) + 1) % all.length];
+  setHud({ stat: next[0] });
+  return next;
 }
 
 // The cycle computer's pane, filled: the large number with aim (the target)
@@ -118,6 +134,7 @@ export function wear(el, group) {
   view.classList.toggle('has-course', o.profile && !!view.querySelector('.course'));
   return o;
 }
+const PLACE = 110; // px: the room my place takes, with a climb and the finish under it
 const LOW = 400; // px: a picture lower than this, a phone on its side, is low
 const SHORT = 600; // px: a screen lower than this, a small phone, has no height to spare
 const ROWS = 5;  // tiles, more than which take too much of a phone's picture; not where a camera is on
@@ -130,6 +147,8 @@ export function settle(el, anew = true) {
   if (anew) el.classList.remove('tight');
   if (dash.offsetHeight + 8 > view.offsetHeight) el.classList.add('tight');
   el.classList.toggle('low', view.offsetHeight < LOW);
+  // Sideways my place stands at the left edge, over the numbers, where both fit.
+  el.classList.toggle('over', !el.classList.contains('tight') && dash.offsetHeight + PLACE < view.offsetHeight);
 }
 
 // ---------- the settings ----------
@@ -147,6 +166,7 @@ const svg = (box, ...paths) => {
 // ride's own css lays them out, upright or sideways.
 function drawing() {
   const o = hud();
+  const said = { secs: ['4 s', '12 s'], m: ['38 m', '110 m'], w: ['231 W', '204 W'], pct: ['92%', '78%'] }[o.stat], far = ['secs', 'm'].includes(o.stat);
   const tile = (name, color, live, mine) => h('span', { class: 'tile' + (mine ? ' mine' : ''), style: { '--c': hexOf(color), '--on': inkOn(hexOf(color)) } },
     h('span', { class: 'shot' }, h('i', { class: 'jersey' }, name[0])), h('span', { class: 'cap' }, h('b', {}, h('span', {}, name)), h('span', { class: 'live' }, live)));
   const gap = (up, text) => h('span', { class: 'gap' }, icon(up ? 'up' : 'down'), text);
@@ -156,19 +176,18 @@ function drawing() {
   const el = h('div', { class: 'ride training', inert: true, 'aria-hidden': 'true' },
     h('div', { class: 'scene' }, svg('0 0 100 100', ['land', 'M0 45Q30 38 55 44T100 42V100H0Z'], ['road', 'M49 46L30 100H75L52 46Z'])),
     h('div', { class: 'view' },
-      h('div', { class: 'race' }, h('strong', {}, T('2e van 3', '2nd of 3')), h('div', { class: 'list' }, h('span', {}, T('finish over 8,4 km', 'finish in 8.4 km')))),
       h('div', { class: 'course' }, h('div', { class: 'c-top' }, h('span', { class: 'c-left' }, h('b', {}, fmt.num(4.2, 1) + '%')),
         h('span', { class: 'c-right' }, T('klim over 250 m', 'climb in 250 m'))),
         svg('0 0 100 30', ['hill', 'M0 27Q20 26 38 16T70 8T100 20V30H0Z'])),
       o.map && h('div', { class: 'map corner' }, svg('0 0 100 100', ['way', 'M18 80C5 40 40 60 45 35S85 10 82 45S60 95 40 84'])),
       o.meter && h('div', { class: 'meter' }, h('span', {}, '60 fps · 3D'))),
-    h('div', { class: 'top' }, h('div', { class: 'faces' }, tile('Fem', 1, gap(true, '4 s')), tile('Wout', 4, gap(false, '12 s')),
-      tile(T('Jij', 'You'), 2, T('2e van 3', '2nd of 3'), true)),
-      h('div', { class: 'tools' }, ['tune', 'lotus'].map(x => h('span', { class: 'btn' }, icon(x))))),
+    h('div', { class: 'race' }, h('strong', {}, T('2e van 3', '2nd of 3')), h('div', { class: 'list' }, h('span', {}, T('finish over 8,4 km', 'finish in 8.4 km')))),
+    h('div', { class: 'top' }, h('div', { class: 'faces' }, tile('Fem', 1, far ? gap(true, said[0]) : said[0]), tile('Wout', 4, far ? gap(false, said[1]) : said[1]),
+      tile(T('Jij', 'You'), 2, far ? T('2e van 3', '2nd of 3') : o.stat === 'w' ? '215 W' : '86%', true)),
+      h('div', { class: 'tools' }, ['stop', 'tune', 'lotus'].map(x => h('span', { class: 'btn' + (x === 'stop' ? ' stop-btn' : '') }, icon(x))))),
     dash,
     h('div', { class: 'plan' }, h('div', { class: 'step' }, h('strong', {}, '6:40'), h('b', { class: 'rep' }, '2/3'), h('div', { class: 'aim' }, goal())),
-      h('div', { class: 'then' }, h('span', {}, T('daarna 4:00 op 140 W', 'then 4:00 at 140 W'))), h('div', { class: 'graph-box' }, bars(WORKOUTS.find(w => w.id === 'sweet')))),
-    h('div', { class: 'controls' }, h('div', { class: 'acts' }, h('span', { class: 'btn stop' }, 'Stop'))));
+      h('div', { class: 'then' }, h('span', {}, T('daarna 4:00 op 140 W', 'then 4:00 at 140 W'))), h('div', { class: 'graph-box' }, bars(WORKOUTS.find(w => w.id === 'sweet')))));
   const names = PARTS().filter(([k]) => o[k]).map(x => x[1]).join(', ');
   const box = h('div', { class: 'hud-pic', role: 'img',
     'aria-label': T(`Je scherm onderweg: ${names || 'alleen het beeld'}`, `Your screen on the way: ${names || 'the picture alone'}`) }, el);
@@ -196,7 +215,10 @@ export function screenTab(app, draw) {
   const row = (label, options, value, k) => h('div', { class: 'field tall' }, h('b', {}, label), choice(label, options, value, v => set({ [k]: v })));
   return [
     drawing(),
-    PARTS().filter(([k]) => has[k] !== false).map(([k, name, what]) => toggle(name, what, o[k], v => set({ [k]: v }))),
+    PARTS().filter(([k]) => has[k] !== false).map(([k, name, what]) => [toggle(name, what, o[k], v => set({ [k]: v })),
+      k === 'riders' && o.riders && h('div', { class: 'field tall' }, h('b', {}, T('Bij elke renner', 'With each rider')),
+        choice(T('Bij elke renner', 'With each rider'), STATS().map(([s, name]) => [s, name]), o.stat, v => set({ stat: v })),
+        h('p', { class: 'hint' }, T('Onderweg geeft een tik op je eigen naam de volgende.', 'On the way a tap on your own name gives the next.')))]),
     row(T('Grootte', 'Size'), [['normal', T('Normaal', 'Normal')], ['big', T('Groot', 'Large')]], o.size, 'size'),
     row(T('Uiterlijk', 'Look'), [['light', T('Licht', 'Light')], ['dark', T('Donker', 'Dark')], ['clear', T('Doorzichtig', 'See-through')]], o.look, 'look'),
     h('h3', {}, T('De getallen van de fietscomputer', 'The numbers of the cycle computer')),

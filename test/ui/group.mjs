@@ -351,13 +351,13 @@ try {
   const first = async () => Object.entries(await spots()).sort((x, y) => y[1] - x[1])[0][0];
   const second = async () => Object.entries(await spots()).sort((x, y) => y[1] - x[1])[1][0];
   // The word agrees with the shelter each screen works out where each one
-  // rides (physics.js, saving): "Jij trekt" only with someone in my wheel; a
+  // rides (physics.js, saving): "Op kop" only with someone in my wheel; a
   // little slack, as the word is a quarter of a second behind the places.
   const agree = r => peek(r.page, `async (app) => {
     const { saving } = await import('/js/engine/physics.js');
     const all = app.session.racers.filter(o => !o.fin).map(o => ({ ...o, v: o.speed })), on = all.filter(o => o.v > 0.3), mine = all.find(o => o.me);
     const S = (a, b) => { const x = saving(a, on); return x.wheel?.id === b?.id ? x.S : 0; };
-    return document.querySelector('.shelter').textContent === 'Jij trekt' && !all.some(o => S(o, mine) > 0.05) ? 'Jij trekt, nobody in my wheel' : '';
+    return document.querySelector('.shelter').textContent === 'Op kop' && !all.some(o => S(o, mine) > 0.05) ? 'Op kop, nobody in my wheel' : '';
   }`);
   // One look may catch the words a draw behind; wrong twice in a row is wrong.
   const agreeing = async ms => {

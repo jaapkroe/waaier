@@ -121,6 +121,10 @@ function rideSheet() {
         + 'Op de weg licht op waar je heen gaat.', 'is for when you explore: Ride alone, then Explore. The arrow keys do the same. The way you will go is lit on the road.')],
       [T('Een pijl met een getal', 'An arrow with a number'), T('is de wind, als je die koos: omlaag is tegen, omhoog is mee.',
         'is the wind, if you picked one: down is against you, up is with you.')],
+      [T('Sleep je bolletje', 'Drag your dot'), T('over het hoogteprofiel als je alleen rijdt, en je gaat daar verder.',
+        'along the height profile when you ride alone, and you go on from there.')],
+      [T('Tik op je eigen naam', 'Tap your own name'), T('en bij iedereen staat iets anders: seconden, meters, watt of % van hun FTP.',
+        'and everyone shows something else: seconds, metres, watts or % of their FTP.')],
       [T('Tik op een renner', 'Tap a rider'), T('voor een duim omhoog.', 'to give a thumbs-up.')],
       [T('Tik op het poppetje in kleermakerszit', 'Tap the figure sitting cross-legged'), T('en je hebt alleen de weg en de renners nog. Nog een keer, en alles is terug.',
         'and only the road and the riders are left. Tap again and all of it is back.')],
@@ -167,8 +171,8 @@ function lookSheet() {
         'Under View: 3D, 2D or street photos. 2D is light, for an older device.')],
       [T('Hapert het?', 'Does it stutter?'), T('Zet onder Beeld het detail lager, of de scherpte. Is alles vlot maar korrelig, zet ze dan hoger.',
         'Under View, lower the detail or the sharpness. Smooth but grainy? Then raise them.')],
-      [T('Geluid.', 'Sound.'), T('Onder Rijden: hoe hard de signalen klinken, hoe hard de wind waait, en of een stem de volgende stap zegt.',
-        'Under Riding: how loud the signals are, how hard the wind blows, and whether a voice says the next step.')],
+      [T('Geluid.', 'Sound.'), T('Onder Beeld: hoe hard de signalen klinken, hoe hard de wind waait, en of een stem de volgende stap zegt.',
+        'Under View: how loud the signals are, how hard the wind blows, and whether a voice says the next step.')],
     ]),
   ]);
 }

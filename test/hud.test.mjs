@@ -9,10 +9,10 @@ globalThis.localStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { 
 const { FIELDS, PARTS, hud, nextField, setField, setHud } = await import('../web/js/hud.js');
 const put = o => { for (const k of Object.keys(kept)) if (k !== 'waaier.lang') delete kept[k]; for (const [k, v] of Object.entries(o)) kept['waaier.' + k] = JSON.stringify(v); };
 
-test('nothing chosen: all of the ride but the map and the meter, normal and light', () => {
+test('nothing chosen: all of the ride but the map and the meter, normal and see-through', () => {
   put({});
   assert.deepEqual(hud(), { riders: true, positions: true, numbers: true, workout: true, profile: true, places: true, map: false, meter: false,
-    size: 'normal', look: 'light', fields: ['w', 'rpm', 'hr', 'kmh', 'km'] });
+    size: 'normal', look: 'clear', stat: 'secs', fields: ['w', 'rpm', 'hr', 'kmh', 'km'] });
 });
 
 test('what was chosen before there was one key counts, until hud says otherwise', () => {
@@ -24,8 +24,8 @@ test('what was chosen before there was one key counts, until hud says otherwise'
 });
 
 test('a kept choice that is none of ours gives the first one', () => {
-  put({ hud: { map: 'yes', size: 'huge', look: 'pink', fields: ['time', '__proto__', 'hr', 'x'] } });
-  assert.deepEqual([hud().map, hud().size, hud().look, hud().fields], [false, 'normal', 'light', ['w', 'rpm', 'hr', 'kmh', 'km']], 'the large number is one that stays short');
+  put({ hud: { map: 'yes', size: 'huge', look: 'pink', stat: 'x', fields: ['time', '__proto__', 'hr', 'x'] } });
+  assert.deepEqual([hud().map, hud().size, hud().look, hud().fields], [false, 'normal', 'clear', ['w', 'rpm', 'hr', 'kmh', 'km']], 'the large number is one that stays short');
 });
 
 test('a number shows once: picked where another has it, the two change places', () => {

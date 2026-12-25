@@ -163,9 +163,10 @@ export function profileSheet(app, { first = false, then } = {}) {
       tab === 'body' && [weight, ftp, !s && level, map, h('h3', {}, T('Hartslag', 'Heart rate')), maxhr, age, lthr],
       // The devices first: one that dropped out is connected again, or swapped, here.
       tab === 'ride' && [h('h3', {}, T('Trainer en sensoren', 'Trainer and sensors')), fill(kit, kitOf(app)),
-        h('h3', {}, T('De trainer', 'The trainer')), follows, steep, gears, soundFields(draw)],
-      tab === 'view' && ((world || street) ? viewField(app, draw, { world, street })
-        : h('p', {}, T('Deze route heeft geen 3D-wereld en geen foto’s: je ziet de getekende weg.', 'This route has no 3D world and no photos: you see the drawn road.'))),
+        h('h3', {}, T('De trainer', 'The trainer')), follows, steep, gears],
+      tab === 'view' && [(world || street) ? viewField(app, draw, { world, street })
+        : h('p', {}, T('Deze route heeft geen 3D-wereld en geen foto’s: je ziet de getekende weg.', 'This route has no 3D world and no photos: you see the drawn road.')),
+      soundFields(draw)],
       tab === 'screen' && screenTab(app, draw),
     ];
   });

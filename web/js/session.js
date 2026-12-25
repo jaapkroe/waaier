@@ -9,7 +9,7 @@ import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, blown, crrOf } from './engine/physics.js';
 import { Splits, Trail, field, finishLine, grid, raceLength, record, result, roadKey, rounds, segments } from './engine/race.js';
 import { Ride } from './engine/ride.js';
-import { heading, place, roomAt, spot, startOf, surfaceAt } from './engine/route.js';
+import { heading, roomAt, spot, startOf, surfaceAt } from './engine/route.js';
 import { Lee, airAt, windOf } from './engine/wind.js';
 import { next, ridden } from './engine/schedule.js';
 import { Countdown, coming, crossed, stepCue } from './engine/sounds.js';
@@ -97,6 +97,7 @@ export class Session {
     this.wind = windOf(plan.wind);
     this.lee = this.wind && new Lee(); // who rides in whose lee in it
     this.bunch = new Bunch(); // where each of us rides across the road
+    this.away = 0; // m the ride was put along the road, not ridden (jump)
     this.across = undefined;  // ... in what room: the picture's (ride.js)
     this.company = null;
     this.like = { avg: null, secs: 0 }; // "like you" (company.js): my effort over the last minute in the wind
@@ -304,16 +305,16 @@ export class Session {
     this.botSplits = this.company?.bots.map(b => timer(b.ride.d));
   }
 
-  // Alone with the demo trainer: to x m along the route, on this lap and
-  // the same way round, the company along by as much. The times start anew
-  // there, as the gaps do: none over a stretch jumped, so none at the finish
-  // either: a race not yet ridden to its line is over.
-  jump(x) {
-    const r = this.ride, total = this.route?.total;
-    if (!this.solo || this.explorer || r.d == null || !total) return;
-    const { laps, back } = place(this.route, Math.max(0, r.d)); // before the line: on the first lap
-    const by = laps * total + (back ? total - x : x) - r.d;
+  // Alone: put d m along the road, as ridden, the company along by as much.
+  // What lies between is not ridden: the ride's own metres leave it out
+  // (away). The times start anew there, as the gaps do: none over a stretch
+  // jumped, so none at the finish either: a race not yet ridden to its line is over.
+  jump(d) {
+    const r = this.ride;
+    if (!this.solo || this.explorer || r.d == null || !this.route?.total) return;
+    const by = Math.max(0, d) - r.d;
     r.d += by;
+    this.away += by;
     for (const b of this.company?.bots || []) b.ride.d += by;
     this.trails.clear();
     this.jumped = true;
@@ -556,7 +557,7 @@ export class Session {
     const plan = goal.at && !goal.at.done && this.clock.run ? { aim: goal.watts, step: goal.at.i } : {};
     // The demo trainer pedalled (some of) it: a ride that goes nowhere by itself.
     if (sensors.demo) this.rec.meta.demo = true;
-    if (pedals || r.speed > 0.5) this.rec.add({ ...s, ago, v: r.speed, d: r.d, ...onMap(spot(this.route, r.d), this.foreign), ...plan });
+    if (pedals || r.speed > 0.5) this.rec.add({ ...s, ago, v: r.speed, d: r.d - this.away, ...onMap(spot(this.route, r.d), this.foreign), ...plan });
     if (this.rec.samples.length % 10 === 9) {
       store.set('live', { rec: this.rec, d: r.d, v: r.v, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, you: this.you,
         on: this.hit.on, aimed: this.hit.aimed, times: this.times, records: this.records, booked: this.booked });

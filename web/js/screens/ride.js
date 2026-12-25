@@ -11,7 +11,7 @@ import { Beat } from '../engine/pace.js';
 import { BIKE_LEN } from '../engine/physics.js';
 import { FELT, leads, wheels } from '../engine/race.js';
 import { stats } from '../engine/recorder.js';
-import { heading, place, spot } from '../engine/route.js';
+import { heading, spot } from '../engine/route.js';
 import { BACK, wideBack } from '../engine/world/camera.js';
 import { skyNow, skyOf } from '../engine/sky.js';
 import { Trace, afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zoneOf }
@@ -21,7 +21,7 @@ import { KINDS } from './me.js';
 import { moments, nth, secsOf, stretch } from './moments.js';
 import { net } from '../net.js';
 import { fetchRoad } from '../roads.js';
-import { FIELDS, computer, hud, nextField, setField, settle, wear } from '../hud.js';
+import { FIELDS, computer, hud, nextField, nextStat, setField, settle, wear } from '../hud.js';
 import { GEARS, myFtp, myMaxHr, myName, setOwn } from '../session.js';
 import { cue } from '../sound.js';
 import { me, store } from '../store.js';
@@ -107,7 +107,8 @@ export function rideScreen(app) {
   // How far each of the others is, is on their tile.
   const standing = h('strong');
   const raceList = h('div', { class: 'list' });
-  const race = h('div', { class: 'race' }, standing, raceList);
+  const wind = s.wind && windMark(s.wind); // with my place, or in the workout's line, while there is no profile to see with one
+  const race = h('div', { class: 'race' }, standing, raceList, !s.workout && wind?.el);
   const faces = h('div', { class: 'faces' });
   const aim = h('div', { class: 'aim' });
   const sparks = { power: spark('s-power'), hr: spark('s-hr') };
@@ -143,7 +144,13 @@ export function rideScreen(app) {
   const callEl = h('div', { class: 'callbtns' });
   // In a group the road came from the room, without what stands round it for the drawn road: that is in its own file.
   if (s.route?.lat && !s.route.around && app.roads.some(r => r.id === s.plan?.route)) fetchRoad(s.plan.route).then(p => { if (p?.around) s.route.around = p.around; });
-  // Settings: tap your own name, or the button top right.
+  // What the riders' tiles say, for all of them the next with a tap on my own.
+  const turnStat = () => {
+    const [, name, what] = nextStat();
+    note(`${name}: ${what[0].toLowerCase()}${what.slice(1)}.`);
+    refresh();
+    numbers();
+  };
   const gear = btn(T('Instellingen', 'Settings'), app.me, { ic: 'tune', bare: true, cls: 'gear-btn' });
   // The road's heights, when it has them: where I am, and what comes.
   const land = app.roads.find(r => r.id === s.plan?.route)?.land;
@@ -152,9 +159,14 @@ export function rideScreen(app) {
   // or the whole route: a tap on either changes both. Kept on the device
   // (an older app kept 'close' too: near).
   let zoom = store.get('zoom') === 'all' ? 'all' : 'near';
+  // Alone: my dot on the profile let go somewhere else (Session.jump).
+  function put(d) {
+    const was = s.finish > 0;
+    s.jump(d);
+    if (was && !s.finish) note(T('Je bent langs de weg verzet: deze rit heeft geen finish meer.', 'You were put along the road: this ride has no finish any more.'));
+  }
   const flipZoom = () => { zoom = zoom === 'all' ? 'near' : 'all'; store.set('zoom', zoom); course?.show(zoom); corner?.show(zoom); };
-  const course = s.route && !s.route.flat ? new Course(s.route, { zoom, tap: flipZoom, finish: s.finish, land, wind: s.wind }) : null;
-  const wind = s.wind && windMark(s.wind); // in the plan's line, while there is no profile to see with one
+  const course = s.route && !s.route.flat ? new Course(s.route, { zoom, tap: flipZoom, finish: s.finish, land, wind: s.wind, put: s.solo && !s.explorer && put }) : null;
   // Zen, a rider sitting cross-legged: only the picture and the riders; all
   // else over it goes (css), and the ride goes on under it. A tap again, or
   // Escape, brings it back. Kept on the device.
@@ -164,9 +176,10 @@ export function rideScreen(app) {
   const setZen = on => { zen = on; store.set('zen', on); zenBtn.setAttribute('aria-pressed', String(on)); refresh(); };
   const calm = e => { if (e.key === 'Escape' && zen && !document.querySelector('dialog[open]')) setZen(false); };
   addEventListener('keydown', calm);
-  // Top right, beside the riders' tiles, two rows high: the settings, and
-  // zen last, where it stays alone in zen.
-  const tools = h('div', { class: 'tools' }, gear, zenBtn);
+  // Top right, beside the riders' tiles, two rows high: stop, the settings,
+  // and zen last, where it stays alone in zen.
+  const stopBtn = () => btn('Stop', () => stop(), { ic: 'stop', bare: true, cls: 'stop-btn' });
+  const tools = h('div', { class: 'tools' }, stopBtn(), gear, zenBtn);
   // The picture fills the screen; all else lies over it. A tap on it, and
   // only on it, gives the wide view and back: the camera further back and
   // higher, over who rides behind me. Kept on the device.
@@ -175,9 +188,18 @@ export function rideScreen(app) {
   const scene = h('div', { class: 'scene', role: 'button', tabindex: '0', 'aria-pressed': String(wide),
     'aria-label': T('Wijd beeld, ook wie achter je rijdt', 'Wide view, also who rides behind you'), onclick: flipWide,
     onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipWide(); } } }, streetEl, worldEl);
-  const viewEl = h('div', { class: 'view' }, by, hint, count, before, race, course?.el, callEl);
+  // The demo trainer's legs: watts at a slide, upright at the right.
+  const LEGS = Math.round((me.kg * 7) / 50) * 50, legsAt = h('output');
+  const legsIn = h('input', { type: 'range', min: 0, max: LEGS, step: 5, 'aria-label': T('Proefbenen', 'Demo legs'),
+    oninput: () => { if (sensors.demo) sensors.demo.watts = +legsIn.value; push(); } });
+  const push = () => { legsAt.textContent = `${legsIn.value} W`; legsIn.setAttribute('aria-valuetext', legsAt.textContent); };
+  const legs = h('div', { class: 'legs', hidden: true }, legsAt, h('div', { class: 'legs-at' }, legsIn,
+    h('div', { class: 'marks', 'aria-hidden': 'true' },
+      Array.from({ length: Math.floor(LEGS / 100) + 1 }, (_, i) => h('span', { style: { '--at': (i * 100) / LEGS } }, String(i * 100))))),
+  h('small', { 'aria-hidden': 'true' }, T('Proefbenen', 'Demo legs')));
+  const viewEl = h('div', { class: 'view' }, by, hint, count, before, course?.el, legs, callEl);
   const el = h('section', { class: 'ride' + (s.workout ? ' training' : '') + (wide ? ' wide' : '') },
-    scene, viewEl, h('div', { class: 'top' }, faces, tools), dash,
+    scene, viewEl, race, h('div', { class: 'top' }, faces, tools), dash,
     planEl, h('div', { class: 'controls' }, choose?.el, coachEl, acts));
 
   // The coach's screen: everyone's numbers, instead of the road. Who leads
@@ -460,26 +482,6 @@ export function rideScreen(app) {
     s.op('level', asked.x);
     refresh();
   };
-  // The demo trainer, alone on a route: anywhere on it at a slide, to see a
-  // climb or a stretch without riding there (Session.jump). While it is not
-  // moved it shows where I ride (numbers).
-  let moving = false;
-  const whereText = new Text();
-  const kmOf = x => `km ${fmt.km(x, 1)}`;
-  const where = s.solo && !s.explorer && s.route?.lat && h('input', { type: 'range', min: 0, max: Math.round(s.route.total), step: 10, value: 0,
-    oninput: e => { moving = true; showWhere(+e.target.value); }, onchange: e => {
-      const race = s.finish > 0;
-      moving = false;
-      s.jump(+e.target.value);
-      if (race && !s.finish) note(T('Je bent langs de weg verzet: deze rit heeft geen finish meer.', 'You were put along the road: this ride has no finish any more.'));
-    } });
-  const showWhere = x => {
-    const text = T(`Plek: ${kmOf(x)}`, `Place: ${kmOf(x)}`);
-    if (whereText.data !== text) { whereText.data = text; where.setAttribute('aria-valuetext', kmOf(x)); }
-  };
-  const whereField = where && h('label', { class: 'slide' }, h('small', {}, whereText), where);
-  if (where) showWhere(0);
-
   // ERG on and off with a tap, as in the settings: a sprint on the route's
   // resistance, and back.
   const flipErg = () => {
@@ -553,7 +555,7 @@ export function rideScreen(app) {
         // Someone asks for this place: the host and the coach say yes or no
         // here. Its border says so; a word more would squeeze the others.
         const asks = !!r.ask && boss();
-        const label = mineTile ? T('Jij: instellingen', 'You: settings')
+        const label = mineTile ? T('Jij: toon iets anders bij de renners', 'You: show something else with the riders')
           : asks ? T(`${r.ask} vraagt om de plek van ${r.name}`, `${r.ask} asks for ${r.name}’s place`)
             : level ? T(`Niveau van ${r.name} aanpassen`, `Change the level of ${r.name}`)
               : boss() ? T(`${r.name}: rol en plek`, `${r.name}: role and place`)
@@ -562,12 +564,12 @@ export function rideScreen(app) {
         // Every tile is a button: the picture large, a thumbs-up, what its
         // share means; for the coach and the host more.
         const f = h('button', { type: 'button', class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : '') + (asks ? ' asked' : ''), 'data-id': r.id,
-          style: { '--c': s.hues.get(r.id), '--on': inkOn(s.hues.get(r.id)) }, 'aria-label': label, onclick: mineTile ? app.me : () => riderSheet(r) },
+          style: { '--c': s.hues.get(r.id), '--on': inkOn(s.hues.get(r.id)) }, 'aria-label': label, onclick: mineTile ? turnStat : () => riderSheet(r) },
           h('div', { class: 'shot' + (mineTile ? ' self' : '') },
             v || h('i', { class: 'jersey', 'aria-hidden': 'true' }, ([...(r.name || '').trim()][0] || '?').toUpperCase()),
             r.call && !r.call.mic && icon('micOff')),
           h('div', { class: 'cap' }, h('b', {}, h('span', {}, mineTile ? T('Jij', 'You') : r.name),
-            r.id === room.coach && h('em', {}, 'Coach'), mineTile && icon('tune')),
+            r.id === room.coach && h('em', {}, 'Coach'), mineTile && icon('swap')),
             h('span', { class: 'live' }, call.lost(r.id) ? T('Geen beeld', 'No video') : role || '')));
         v?.play().catch(() => {});
         return f;
@@ -575,21 +577,20 @@ export function rideScreen(app) {
     } else fill(faces);
 
     const leads = s.leads;
-    // The coach's bar, in a workout, has Stop at its end; without it, the row
-    // below does. A ride without a workout has no targets to set.
+    // The coach's bar, in a workout: a ride without one has no targets to set.
     const bar = leads && !!s.workout;
     el.classList.toggle('coaching', bar);
-    // Top right: the coach's screen for who leads, the messages, the extra
+    // Top right: stop, the coach's screen for who leads, the messages, the extra
     // targets for who leads a workout, ERG where the trainer can follow the
     // workout, the settings, zen. On the coach's screen, which hides them,
     // the targets and ERG are top right with its own buttons.
     const mine = [bar && btn(T('Extra doelen', 'Extra targets'), targetSheet, { ic: 'target', bare: true, cls: 'aim-btn' + (c.rpm || c.hr || c.lt ? ' on' : '') }),
       s.workout && sensors.controls && h('button', { type: 'button', class: 'btn erg-btn' + (me.erg ? ' on' : ''), 'aria-pressed': String(!!me.erg), onclick: flipErg },
         h('span', {}, 'ERG', h('small', {}, me.erg ? T('aan', 'on') : T('uit', 'off'))))];
-    fill(tools, board && !s.solo && s.leads && !boardOn && btn(T('Coachscherm', 'Coach screen'), () => { boardOn = true; refresh(); board.update(); },
+    fill(tools, stopBtn(), board && !s.solo && s.leads && !boardOn && btn(T('Coachscherm', 'Coach screen'), () => { boardOn = true; refresh(); board.update(); },
       { ic: 'list', bare: true, cls: 'board-btn' }), !s.solo && btn(T('Berichten', 'Messages'), chatSheet, { ic: 'chat', bare: true }),
       !boardOn && mine, gear, zenBtn);
-    if (board) fill(board.tools, boardOn && mine);
+    if (board) fill(board.tools, boardOn && [mine, stopBtn()]);
     // Each tool with its name, so that what it does is read; where the names
     // do not fit on one line, the icons alone (fit). Named as they read, then too.
     const pause = c.run ? T('Pauze', 'Pause') : T('Verder', 'Resume');
@@ -605,8 +606,9 @@ export function rideScreen(app) {
       s.workout && (climbing ? btn(T('Ik kan niet meer', 'I cannot go on'),
         () => { s.done(); note(T('De test is klaar. Rij rustig uit.', 'The test is over. Spin easy.')); }, { cls: 'go' })
         : btn(T('Volgende', 'Next'), next, { ic: 'skip', cls: 'go tool next-btn', 'aria-label': T('Volgende stap', 'Next step') })),
-      btn('Stop', stop, { ic: 'stop', cls: 'stop', 'aria-label': 'Stop' }),
     ]);
+    legs.hidden = !sensors.demo || s.erg;
+    if (sensors.demo) { legsIn.value = sensors.demo.watts; push(); }
     fit();
     fill(callEl, !s.solo && call.supported() && (call.in
       ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'),
@@ -632,12 +634,7 @@ export function rideScreen(app) {
       // A little harder or easier than the coach's, as far as allowed.
       !s.solo && s.workout && !s.test && !leads && !s.watching && c.own > 0 && stepper(T('Mijn eigen niveau', 'My own level'), ownText(s.own),
         x => { setOwn(Math.min(1 + c.own, Math.max(1 - c.own, Math.round((s.own + x * 0.01) * 100) / 100))); setTimeout(refresh, 150); },
-        { small: true, name: T('Eigen', 'Own'), about: meaning('own') }),
-      sensors.demo && !s.erg && h('label', { class: 'slide' }, h('small', {}, T('Proefbenen', 'Demo legs')),
-        h('input', { type: 'range', min: 0, max: Math.round(me.kg * 7), value: sensors.demo.watts,
-          oninput: e => { sensors.demo.watts = +e.target.value; } })),
-      sensors.demo && whereField,
-      !bar && btn(T('Stop', 'Stop'), stop, { cls: 'stop' }));
+        { small: true, name: T('Eigen', 'Own'), about: meaning('own') }));
   }
 
   // What the coach changes is said, big, to everyone else, long enough to
@@ -684,13 +681,9 @@ export function rideScreen(app) {
   let heardAt = null; // the workout's second up to which its words were said
   const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
   const shares = new Mean();
-  // Which session it is: the workout's name, or what kind of ride (to a
-  // finish alone, against the clock). On a road the FTP % level too, as it
-  // changes the speed; the route's name where no profile carries it.
-  const which = () => [s.workout ? s.workout.name : s.explorer ? T('Op verkenning', 'Exploring')
-    : s.finish > 0 ? (s.solo && !s.company ? T('Tegen de klok', 'Against the clock') : T('Wedstrijd', 'Race'))
-      : !s.solo ? T('Groepsrit', 'Group ride') : s.company ? T('Met computerrijders', 'With computer riders') : T('Vrije rit', 'Free ride'),
-  s.route && s.ride.even && T('FTP %-niveau', 'FTP % level'), s.route && !course && s.route.name].filter(Boolean).join(' · ');
+  // Which workout it is. On a road the FTP % level too, as it changes the
+  // speed; the route's name where no profile carries it.
+  const which = () => [s.workout.name, s.route && s.ride.even && T('FTP %-niveau', 'FTP % level'), s.route && !course && s.route.name].filter(Boolean).join(' · ');
   const secs = x => `${Math.floor(x / 5) * 5} s`;
 
   // What to say about the targets, once one has been missed for a while.
@@ -720,7 +713,7 @@ export function rideScreen(app) {
   // of me, down for who is behind, and the seconds; within a second the
   // metres, which say more there; who is in, their time.
   const gapOf = o => (o.fin ? [icon('flag'), fmt.time(o.fin)] : o.m < BIKE_LEN ? T('naast je', 'beside you')
-    : [icon(o.up ? 'up' : 'down'), o.secs < 1 ? `${Math.round(o.m)} m` : secsOf(o.secs)]);
+    : [icon(o.up ? 'up' : 'down'), o.secs >= 1 && hud().stat !== 'm' ? secsOf(o.secs) : o.m < 1000 ? `${Math.round(o.m)} m` : `${fmt.km(o.m, 1)} km`]);
   // Where I am, as I pass it: a village, a numbered bend (names.js).
   let along = null, alongOf;
   const placeName = () => {
@@ -914,14 +907,7 @@ export function rideScreen(app) {
     } else {
       const other = !fields.includes('w') ? `${w} W` : `${fmt.num(w / r.kg, 1)} W/kg`;
       if (aim.textContent !== other) aim.textContent = other;
-      fill(now, h('strong', {}, fmt.time(time), wind?.el), h('span', {}, which()));
-    }
-
-    // The demo trainer's slide: where I ride, while it is not moved.
-    if (where && !moving && r.d != null) {
-      const x = place(s.route, Math.max(0, r.d)).x;
-      where.value = Math.round(x);
-      showWhere(x);
+      if (s.watching) fill(now, h('strong', {}, fmt.time(time))); // who watches has no cycle computer to read it from
     }
 
     if (course) course.update({ d: s.watching ? look ?? 0 : r.d || 0 });
@@ -932,9 +918,10 @@ export function rideScreen(app) {
     const furthest = s.others.length ? places.reduce((a, b) => (b.d > a.d ? b : a)).id : '';
     // On a route each one's gap to me, and on my own tile my place; before
     // the start there is none yet. For who watches each one's place, and the
-    // gap to who is in front. In a workout each one's share of their FTP, over
-    // 3 s, as the coach's screen has it.
-    const road = wait > 0 && s.watching ? null : s.field();
+    // gap to who is in front. Or, as chosen (hud.js, STATS), each one's watts
+    // now, or their share of their FTP; in a workout, where nobody has a
+    // place, that share, over 3 s, as the coach's screen has it.
+    const road = wait > 0 && s.watching ? null : s.field(), stat = hud().stat, push = ['w', 'pct'].includes(stat);
     for (const tile of faces.children) {
       const id = tile.dataset.id;
       tile.classList.toggle('first', id === furthest);
@@ -942,6 +929,12 @@ export function rideScreen(app) {
       const rider = s.room.riders.find(x => x.id === id);
       const live = tile.querySelector('.live');
       if (call.lost(id) || rider?.watch) continue;
+      if (road && push && !(wait > 0)) {
+        const ftp = id === s.you ? r.ftp : p?.ftp || rider?.ftp || 200, on = p?.power > 0 || p?.speed > 0.5 || id === s.you;
+        fill(live, on ? h('span', { class: 'gap' }, stat === 'w' ? `${Math.round(p?.power || 0)} W` : fmt.pct((p?.power || 0) / ftp))
+          : h('span', { class: 'idle' }, T('rijdt niet', 'not riding')));
+        continue;
+      }
       if (road) {
         const o = road.by.get(id);
         fill(live, id === s.you ? placeOf(road) : o && (o.fin || p?.power > 0 || p?.speed > 0.5)
@@ -975,7 +968,7 @@ export function rideScreen(app) {
     // On the way to the front, or at it: the wind is yours. What that means, once.
     const front = racing(road);
     mo.tick(a, (v.cadence || 0) > 0 || w > 20);
-    const lead = !line && front ? (front === 'lead' ? T('Jij trekt', 'You lead') : T('Je gaat naar voren', 'You go to the front')) : '';
+    const lead = !line && front ? (front === 'lead' ? T('Op kop', 'On the front') : T('Je gaat naar voren', 'You go to the front')) : '';
     if (lead) line = lead;
     // How to hand over, once on the way, and not over another note; not up a
     // climb, where the wheel saves little and the lead is no burden, nor in
@@ -983,8 +976,8 @@ export function rideScreen(app) {
     const busy = says.length || mo.on || document.getElementById('note').classList.contains('show');
     if (front === 'lead' && !toldLead && wait === 0 && !busy && s.grade < 0.04 && !(s.finish - r.d < 1000)) {
       toldLead = true;
-      says.push([T('Jij trekt: er zit iemand in je wiel. Kop afgeven? Rij een poosje 10% rustiger, dan komt de volgende voorbij.',
-        'You lead: someone sits on your wheel. Hand it over? Ride 10% easier for a while, and the next one comes past.'), 9000]);
+      says.push([T('Op kop: er zit iemand in je wiel. Kop afgeven? Rij een poosje 10% rustiger, dan komt de volgende voorbij.',
+        'On the front: someone sits on your wheel. Hand it over? Ride 10% easier for a while, and the next one comes past.'), 9000]);
     }
     say(says);
     // Else the coach's last word, once its note is gone.
@@ -1133,7 +1126,7 @@ export function rideScreen(app) {
     // goes back is drawn as soon as it is in the picture, not only once it is
     // beside me.
     const line = moved.filter(o => o.d > d - BACK - wider - ALONG);
-    const front = s.bunch.order.find(id => id !== s.you), mine = s.bunch.of(s.you, d, since);
+    const front = s.bunch.order[0], mine = s.bunch.of(s.you, d, since);
     // The frame: between the tiles and the profile, as far as the camera has
     // gone back. In zen nothing lies over the picture: no frame, all of it.
     const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);

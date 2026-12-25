@@ -145,8 +145,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await screen(['radio', 'Donker']); await see('solo-training-big-dark'); await big(false); await see('solo-training-dark');
   await screen(['radio', 'Licht'], ['switch', /^Training/], ['switch', /^Fietscomputer/]); await see('solo-training-off'); await screen(['switch', /^Training/], ['switch', /^Fietscomputer/]);
   await tap('Extra doelen'); await see('targets'); await page.keyboard.press('Escape');
-  // The same sheet on the way, from my own tile: without what cannot be chosen then.
-  await tap('Jij: instellingen'); await see('ride-settings'); await settings(page, 'Rijden'); await see('ride-settings-ride'); await page.keyboard.press('Escape');
+  // The same sheet on the way: without what cannot be chosen then.
+  await tap('Instellingen', { exact: true }); await see('ride-settings'); await settings(page, 'Rijden'); await see('ride-settings-ride'); await page.keyboard.press('Escape');
   await tap('Stop', { exact: true }); await see('stop');
   // Deleted: whether it reached the 30 s a kept ride needs depends on how fast this computer draws.
   await tap('Stop en verwijder de rit'); await see('stop-delete'); await tap('Ja, verwijder de rit'); await sleep(300);

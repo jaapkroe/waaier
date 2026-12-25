@@ -444,6 +444,12 @@ test('the company: a letter each, at random, none with mine', () => {
 // As many as may come along, like me, ride with me as I ride on at the
 // front: from the start ahead of me, after two minutes in a line behind,
 // at most beside me (2 m ahead), the last of nine within 20 m.
+// Dragged up a mountain on the profile (Session.jump): its height was not climbed.
+test('a ride put higher up the road has not climbed there', () => {
+  const at = (k, ele) => [k, 200, 90, 140, 8, k * 8, 0, 0, ele];
+  assert.equal(stats([at(0, 100), at(1, 101), at(2, 102), at(3, 700), at(4, 701)], 250).up, 3);
+});
+
 // Who pushes harder to get back to a group feels it at once: nothing but the weight is slow.
 test('my watts count as the trainer says them, from the first moment', () => {
   const r = new Ride({ ftp: 250, kg: 75, d: 0 }), road = { grade: 0, others: [] };

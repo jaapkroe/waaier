@@ -515,6 +515,9 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 /* Zen, on: dark. ERG on, and extra targets set: a rim. */
 .tools .zen-btn[aria-pressed=true] { background: var(--ink); color: var(--paper); }
 .tools .btn.on { box-shadow: inset 0 0 0 3px var(--go); }
+.tools .stop-btn .icon { fill: currentColor; }
+/* Stop at the left of the first row, a column of its own where the others leave one half empty. */
+.tools > .stop-btn:nth-last-child(odd) { grid-row: span 2; align-self: start; }
 .tools .erg-btn { font-size: 15px; }
 .tools .erg-btn small { font-size: 12px; }
 /* The parts turned off in the settings (hud.js). Without the riders the top
@@ -583,6 +586,7 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .map.corner .credit { padding: 0 5px; font-size: 11px; line-height: 14px; }
 .course { position: absolute; left: 8px; right: 8px; bottom: 8px; height: var(--course); display: flex; flex-direction: column; gap: 2px; padding: 4px 10px 6px; border-radius: 8px; background: var(--glass); cursor: zoom-out; z-index: 2; }
 .course.all { cursor: zoom-in; }
+.course.drags { touch-action: none; }
 .credited .course { bottom: 30px; }
 .c-top { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; font-size: 16px; line-height: 24px; white-space: nowrap; overflow: hidden; }
 /* The slope, on a climb the number that counts: big. */
@@ -590,8 +594,7 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 /* The wind beside it: an arrow the way it blows as I ride, and its force. */
 .c-wind { margin-left: 8px; white-space: nowrap; font-style: normal; font-weight: 700; }
 .c-wind .icon { width: 1.15em; height: 1.15em; margin-right: 2px; vertical-align: -.2em; stroke-width: 3; }
-.step strong .c-wind { font-size: .7em; }
-.step > .c-wind { margin-left: 0; }
+.step > .c-wind, .race > .c-wind { margin-left: 0; }
 /* The height where I ride, beside it: a mountain and the metres. */
 .c-ele { margin-left: 8px; white-space: nowrap; }
 .c-ele .icon { width: 16px; height: 16px; margin-right: 3px; vertical-align: -2px; stroke-width: 2.4; }
@@ -642,15 +645,14 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
   .credited .has-course:has(.meter) .shelter, .credited .has-course:has(.meter) .callbtns, .credited .has-course:has(.meter) .corner { bottom: 28px; }
 }
 /* The race, top left: my place, the line, a climb or sprint under way. */
-.race { position: absolute; top: 8px; left: 8px; z-index: 3; display: flex; flex-direction: column; max-width: min(62%, 260px); padding: 5px 10px 3px; border-radius: 8px; background: var(--glass); font-size: 15px; font-weight: 600; line-height: 1.3; }
-.race:has(> strong:empty):has(> .list:empty) { display: none; }
+.race { grid-area: view; align-self: start; justify-self: start; margin: 8px 0 0 8px; z-index: 3; display: flex; flex-direction: column; max-width: min(62%, 260px); padding: 5px 10px 3px; border-radius: 8px; background: var(--glass); font-size: 15px; font-weight: 600; line-height: 1.3; }
+.race:has(> strong:empty):has(> .list:empty):not(:has(> .c-wind:not([hidden]))) { display: none; }
 .race .list { display: flex; flex-direction: column; min-width: 0; }
 .race strong { font-size: 20px; line-height: 1.15; }
-.alone .race { top: calc(8px + var(--t)); }
-.view:has(.meter) .race { top: calc(60px + var(--more, 0px)); }
-.alone .view:has(.meter) .race { top: calc(60px + var(--more, 0px) + var(--t)); }
-.view:has(.meter span:nth-child(4)) { --more: 14px; } /* its line of the pieces of a long world */
-@container view (max-height: 260px) { .race { font-size: 14px; padding: 3px 8px 1px; } .race strong { font-size: 17px; } }
+.alone > .race { margin-top: calc(8px + var(--t)); }
+.ride:has(.meter) > .race { margin-top: calc(60px + var(--more, 0px)); }
+.alone.ride:has(.meter) > .race { margin-top: calc(60px + var(--more, 0px) + var(--t)); }
+.ride:has(.meter span:nth-child(4)) { --more: 14px; } /* its line of the pieces of a long world */
 /* On a low picture (a phone on its side): the race in one line, so that the
    picture under it has room for us all (in the wide view the camera aims
    under it). */
@@ -824,6 +826,8 @@ button.metric { min-height: 44px; }
   .metric span { font-size: 18px; }
 }
 /* --say: the size of its words. */
+/* Without a workout only for who watches: the time. */
+.ride:not(.training, .watching) .plan { display: none; }
 .plan { --say: 16px; grid-area: plan; padding: 2px 14px 4px; }
 /* This step, and under it what comes: the next in watts, the time to go.
    Nothing in it moves as the steps go by: the average has its room from the
@@ -868,10 +872,8 @@ button.metric { min-height: 44px; }
 .coachbar.icons .btn:has(> .icon) > span, .coachbar.icons .stepper output small { display: none; }
 .coachbar.icons .stepper .about { align-items: center; }
 .coachbar.icons .stepper output { min-width: 44px; padding-inline: 0; font-size: 16px; }
-.coachbar:not(.icons) .stop > .icon { display: none; }
 .acts { justify-content: space-between; padding-bottom: 8px; }
 .acts .stepper, .coachbar .stepper { flex: none; }
-.acts .stop { margin-left: auto; }
 .acts:empty { display: none; }
 .controls output { line-height: 1.05; }
 .controls output small { display: block; font-size: 14px; font-weight: 600; line-height: 1; }
@@ -900,10 +902,28 @@ button.metric { min-height: 44px; }
 .erg-btn span { display: flex; flex-direction: column; align-items: center; font-weight: 800; line-height: 1.1; }
 .erg-btn small { font-size: 13px; font-weight: 600; line-height: 1.1; }
 .coachbar .next-btn .icon { width: 28px; height: 28px; }
-/* The demo trainer's: its legs, and alone on a route where on it. */
-.slide { flex: 1 1 100px; display: flex; flex-direction: column; min-width: 0; }
-.slide small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.slide input { width: 100%; height: 30px; accent-color: var(--go); }
+/* The demo trainer's legs: a slide upright at the right, between the tools
+   and what lies at the bottom, with its watts. */
+.legs { position: absolute; z-index: 3; right: 8px; top: calc(52px + var(--t)); bottom: calc(var(--low, 10px) + var(--call, 0px)); max-height: 330px; margin-top: auto;
+  display: flex; flex-direction: column; align-items: center; gap: 4px; width: 84px; padding: 8px 4px 4px; border-radius: 8px; background: var(--glass); }
+.legs[hidden], .view:has(.waits:not([hidden])) .legs { display: none; }
+.alone .legs { top: calc(112px + var(--t)); }
+.legs output { font-weight: 800; font-size: 18px; line-height: 1; white-space: nowrap; }
+.legs small { font-size: 12px; font-weight: 600; line-height: 1.1; white-space: nowrap; }
+.legs-at { flex: 1; min-height: 0; display: flex; align-self: stretch; }
+.legs input { flex: none; width: 44px; height: 100%; margin: 0; writing-mode: vertical-lr; direction: rtl; accent-color: var(--go); touch-action: none; }
+.marks { position: relative; flex: 1; margin-block: 8px; font-size: 12px; font-weight: 600; line-height: 1; }
+.marks span { position: absolute; left: 0; bottom: calc(100% * var(--at)); transform: translateY(50%); }
+.has-course .legs { --low: calc(var(--course) + 16px); }
+.credited .has-course .legs { --low: calc(var(--course) + 38px); }
+.view:has(.callbtns > *) .legs { --call: 52px; }
+/* Over the map in the corner; in a low picture beside it. */
+.view:has(.corner) .legs { margin-bottom: calc(var(--corner) + 8px); }
+@container view (min-width: 540px) { .has-course:has(.corner) .legs { --low: 8px; } .credited .has-course:has(.corner) .legs { --low: 30px; } }
+@container view (max-height: 520px) { .view:has(.corner) .legs { margin-bottom: 0; right: calc(var(--corner) + 16px); } }
+@container view (max-height: 520px) and (min-width: 540px) { .has-course:has(.corner) .legs { --low: calc(var(--course) + 16px); } .credited .has-course:has(.corner) .legs { --low: calc(var(--course) + 38px); } }
+@container view (max-height: 520px) and (max-width: 539px) { .view:has(.corner) .legs { width: 52px; } .view:has(.corner) .marks { display: none; } }
+@container view (max-height: 330px) { .legs { padding-block: 4px 2px; gap: 2px; } .legs small { display: none; } }
 
 /* A phone upright: each tool its icon over its name, close together. */
 @media (orientation: portrait) and (max-width: 480px) {
@@ -912,7 +932,6 @@ button.metric { min-height: 44px; }
   .coachbar .tool { flex-direction: column; gap: 0; font-size: 14px; line-height: 1.1; }
   .coachbar .tool .icon, .coachbar .next-btn .icon { width: 24px; height: 24px; }
   .coachbar .stepper output { min-width: 56px; }
-  .coachbar .stop { padding-inline: 12px; }
 }
 @media (orientation: portrait) and (max-height: 700px) { .view { --course: 68px; } .c-top { font-size: 15px; line-height: 20px; } .c-left b { font-size: 19px; } }
 @media (max-width: 360px) {
@@ -935,13 +954,15 @@ button.metric { min-height: 44px; }
   .metrics { gap: 6px 14px; }
   .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; }
   .plan { display: grid; grid-template-columns: calc(11 * var(--say)) calc(13 * var(--say)) 1fr; align-items: center; gap: 16px; }
-  .ride:not(.training) .plan { display: flex; align-items: center; }
+  .ride.watching:not(.training) .plan { display: flex; align-items: center; }
   .graph-box { grid-column: 3; } /* its place, also once nothing comes any more */
   .step { flex-direction: column; flex-wrap: nowrap; gap: 0; align-items: flex-start; min-width: 130px; }
   .soon .step strong { transform-origin: left 25%; }
   .step span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
   .step span + span { display: none; }
   .step .mode { margin-left: 0; max-width: 100%; }
+  /* My place at the left edge, over the numbers, where both fit (hud.js, settle). */
+  .over > .race { grid-column: 1 / -1; max-width: 260px; }
   /* No numbers: the picture is free up to the edge. */
   .ride.no-numbers { grid-template-areas: "faces faces" "view view" "plan controls"; }
   .ride.training.no-numbers { grid-template-areas: "faces faces" "view view" "plan plan" "controls controls"; }
@@ -1038,7 +1059,7 @@ button.metric { min-height: 44px; }
    enough to read from the bike; the plan and the coach's buttons stay. */
 .cboard { display: none; }
 .ride.boarded, .ride.training.boarded { grid-template: "board" minmax(0, 1fr) "plan" auto "controls" auto / minmax(0, 1fr); }
-.ride.boarded > .view, .ride.boarded > .top, .ride.boarded > .dash { display: none; }
+.ride.boarded > .view, .ride.boarded > .race, .ride.boarded > .top, .ride.boarded > .dash { display: none; }
 .ride.boarded > .cboard { grid-area: board; z-index: 2; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; padding: calc(8px + var(--t)) 10px 8px; background: var(--sky); }
 .cb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .cb-acts { display: flex; gap: 6px; flex-wrap: wrap; }

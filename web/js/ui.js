@@ -43,7 +43,7 @@ const PATHS = {
   plus: 'M12 5v14M5 12h14', minus: 'M5 12h14', fit: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5', close: 'M6 6l12 12M18 6L6 18', back: 'M15 5l-7 7 7 7',
   pause: 'M8 5v14M16 5v14', play: 'M8 5l11 7-11 7z', stop: 'M6 6h12v12H6z', next: 'M6 5l9 7-9 7zM18 5v14', skip: 'M3 6l8 6-8 6zM13 6l8 6-8 6z',
     prev: 'M21 6l-8 6 8 6zM11 6l-8 6 8 6z', undo: 'M9 14L4 9l5-5M4 9h11a5 5 0 0 1 0 10h-4',
-  up: 'M12 19V5M6 11l6-6 6 6', tune: 'M4 7h9M17 7h3M15 4.5v5M4 17h3M11 17h9M9 14.5v5', down: 'M12 5v14M6 13l6 6 6-6', check: 'M5 12l5 5 9-10',
+  up: 'M12 19V5M6 11l6-6 6 6', swap: 'M4 8h15l-4-4M20 16H5l4 4', tune: 'M4 7h9M17 7h3M15 4.5v5M4 17h3M11 17h9M9 14.5v5', down: 'M12 5v14M6 13l6 6 6-6', check: 'M5 12l5 5 9-10',
   gear: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 5v4M9 15v4', heart: 'M12 20S4 14.5 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 5.500-8 11-8 11z',
   share: 'M12 15V4M8 8l4-4 4 4M5 13v7h14v-7', trash: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13', flag: 'M6 21V4h11l-2 4 2 4H6',
   link: 'M9 15l6-6M8 11l-2 2a3.500 3.500 0 0 0 5 5l2-2M16 13l2-2a3.500 3.500 0 0 0-5-5l-2 2', check: 'M5 13l4 4L19 7', list: 'M5 6h14M5 12h14M5 18h14',

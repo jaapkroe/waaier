@@ -48,7 +48,7 @@ try {
   all.push(r);
   const { page } = r;
   const tap = (name, o = {}) => page.getByRole('button', { name, exact: true, ...o }).first().click();
-  const names = await page.evaluate(async () => { const { CALLS, CUES } = await import('/js/engine/sounds.js'); return Object.keys({ ...CUES, ...CALLS }); });
+  const names = await page.evaluate(async () => { const { CALLS, CUES } = await import('/js/engine/sounds.js'); return Object.entries({ ...CUES, ...CALLS }).sort((a, b) => a[1].length - b[1].length).map(x => x[0]); });
   const calls = new Set(await page.evaluate(async () => Object.keys((await import('/js/engine/sounds.js')).CALLS)));
   // The cues since the last look that did sound, or will, in that order: [name, ms].
   const cues = async () => (await page.evaluate(() => window.played.splice(0))).filter(x => !x.off).map(x => [names[x.nth], x.at]).filter(x => !calls.has(x[0])).sort((x, y) => x[1] - y[1]);
@@ -62,7 +62,7 @@ try {
   // The settings: how loud, kept on the device, and heard at once.
   await demo(page);
   await page.getByRole('button', { name: /Jaap/ }).click();
-  await page.getByRole('radio', { name: 'Rijden', exact: true }).click();
+  await page.getByRole('radio', { name: 'Beeld', exact: true }).click();
   await page.getByRole('heading', { name: 'Geluid' }).waitFor();
   assert.match(await page.getByRole('group', { name: 'Signalen' }).innerText(), /60%/);
   await tap('Signalen: meer');

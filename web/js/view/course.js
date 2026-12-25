@@ -13,6 +13,8 @@ import { T, fmt, h, icon, inkOn } from '../ui.js';
 // The one that follows the road: metres behind me, ahead, and a height every
 // so many metres. Me at a third, to see who comes behind as well as ahead.
 export const NEAR = { back: 500, len: 1000, step: 10 };
+const GRIP = 28;  // px: so near my dot a finger takes it up
+const STEP = 250; // m: what an arrow key moves it
 // Slope colours, as on the signs of a climb: steeper is warmer.
 export const SLOPE = [[0.08, '#d64532'], [0.05, '#f0883e'], [0.02, '#f2c94c'], [-0.02, '#b7d8a4'], [-1, '#b9d8ea']];
 const colour = g => SLOPE.find(([from]) => g >= from)[1];
@@ -66,8 +68,9 @@ export class Course {
   // route: with heights. zoom: 'near' or 'all', changed by show(); tap: what a tap does.
   // finish: where the ride ends, in metres from the start; 0 for no end.
   // land: the route's country (routes.json), for what its paving stones are called.
-  // wind: the ride's (wind.js's windOf), or none.
-  constructor(route, { zoom = 'near', tap, finish = 0, land, wind } = {}) {
+  // wind: the ride's (wind.js's windOf), or none. put: my dot can be dragged
+  // along the road, and is let go at so many metres as ridden (the arrow keys: STEP further or back).
+  constructor(route, { zoom = 'near', tap, finish = 0, land, wind, put } = {}) {
     this.route = route;
     this.land = land;
     this.finish = finish;
@@ -84,6 +87,51 @@ export class Course {
     this.outlook = null;
     this.drawn = '';
     this.tags = []; // the gaps drawn: [{x, y, w, text}]
+    this.pull = null; // my dot held: {from (the road at the left edge), d (where it is held)}
+    if (put) this.#drags(put);
+  }
+
+  // My dot taken up within GRIP px of it and moved: it follows the finger
+  // over the road as it stands still; a tap that moves nothing is a tap.
+  #drags(put) {
+    const { el, canvas } = this;
+    let down = null;
+    el.classList.add('drags');
+    const at = e => Math.min(1, Math.max(0, (e.clientX - canvas.getBoundingClientRect().left) / canvas.clientWidth));
+    el.addEventListener('pointerdown', e => {
+      const v = this.view;
+      if (!v || Math.abs(at(e) * v.w - v.mine) > GRIP) return;
+      down = { x: e.clientX, view: v, d: this.last.d };
+      el.setPointerCapture(e.pointerId);
+    });
+    el.addEventListener('pointermove', e => {
+      if (!down || (!this.pull && Math.abs(e.clientX - down.x) < 6)) return;
+      this.pull = { from: down.view.from, d: this.#there(at(e), down) };
+      this.update(this.last);
+    });
+    const drop = e => {
+      const to = e.type === 'pointerup' && this.pull?.d;
+      down = null;
+      if (!this.pull) return;
+      this.pull = null;
+      el.addEventListener('click', stop, { capture: true, once: true });
+      setTimeout(() => el.removeEventListener('click', stop, { capture: true }), 50);
+      if (to !== false) put(to);
+    };
+    const stop = e => { e.stopPropagation(); e.preventDefault(); };
+    el.addEventListener('pointerup', drop);
+    el.addEventListener('pointercancel', drop);
+    el.addEventListener('keydown', e => {
+      const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
+      if (way && this.last) { e.preventDefault(); put(Math.max(0, this.last.d + way * STEP)); }
+    });
+  }
+
+  // Where on the road, as ridden, share x of the way across is: in the whole route on this lap, the same way round.
+  #there(x, { view, d }) {
+    if (view.from !== null) return Math.max(0, view.from + x * (NEAR.back + NEAR.len));
+    const { laps, back } = place(this.route, Math.max(0, d)), m = x * this.route.total;
+    return laps * this.route.total + (back ? this.route.total - m : m);
   }
 
   show(zoom) {
@@ -126,11 +174,13 @@ export class Course {
     fill2(this.right, what);
     // The slope and what comes always, whole: where there is no room for all
     // of it the name goes, then the height.
+    if (this.pull) fill2(this.right, T('naar ', 'to '), h('b', {}, `km ${fmt.km(place(r, this.pull.d).x, 1)}`));
     this.name.hidden = !this.name.textContent;
     this.ele.hidden = false;
     for (const x of [this.name, this.ele]) if (this.top.scrollWidth > this.top.clientWidth) x.hidden = true;
     const tap = this.zoom === 'all' ? T('Tik voor de 1,5 km om je heen.', 'Tap for the 1.5 km around you.') : T('Tik voor de hele route.', 'Tap for the whole route.');
-    this.el.setAttribute('aria-label', `${r.name ? r.name + ': ' : ''}${this.left.textContent}, ${what}. ${tap}`);
+    const move = this.el.classList.contains('drags') ? T(' Sleep je bolletje om ergens anders te rijden.', ' Drag your dot to ride somewhere else.') : '';
+    this.el.setAttribute('aria-label', `${r.name ? r.name + ': ' : ''}${this.left.textContent}, ${what}. ${tap}${move}`);
     this.el.dataset.zoom = this.zoom;
   }
 
@@ -149,7 +199,7 @@ export class Course {
     // Where on the canvas: on the road around me, a third of it behind me (of a
     // road that is no loop from its first metre while I am not so far yet), or
     // on the route as a whole, on a loop before the line at its beginning.
-    const from = z ? Math.max(r.loop ? -Infinity : 0, d - z.back) : 0;
+    const from = this.pull ? this.pull.from ?? 0 : z ? Math.max(r.loop ? -Infinity : 0, d - z.back) : 0;
     const xOf = z ? dd => ((dd - from) / wide) * w : dd => (place(r, Math.max(0, dd)).x / r.total) * w;
     // The ink, paper and leader's yellow of the look (app.css).
     if (!this.ink) {
@@ -160,7 +210,7 @@ export class Course {
     }
     // The gaps count on while nobody moves: with any drawn, anew each second.
     const key = [this.zoom, w, hgt, dpr, Math.round(xOf(d) * 2), Math.round((from * w * 2) / wide), this.tags.length && Math.floor(now), r.grows,
-      ...riders.map(o => Math.round(xOf(o.d) * 2))].join();
+      ...riders.map(o => Math.round(xOf(o.d) * 2)), this.pull && Math.round(xOf(this.pull.d) * 2)].join();
     if (key === this.drawn) return;
     this.drawn = key;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(hgt * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(hgt * dpr); }
@@ -208,7 +258,8 @@ export class Course {
     // line down from where I ride.
     const R = Math.max(6, Math.min(9, hgt / 3.6));
     const front = Math.max(...riders.map(o => o.d));
-    const dots = riders.map(o => ({ ...o, x: xOf(o.d), lead: riders.length > 1 && o.d === front })).filter(o => o.x >= -R && o.x <= w + R);
+    this.view = { w, from: z ? from : null, mine: xOf(d) };
+    const dots = riders.map(o => ({ ...o, x: xOf(o.me && this.pull ? this.pull.d : o.d), lead: riders.length > 1 && o.d === front })).filter(o => o.x >= -R && o.x <= w + R);
     const mine = dots.find(o => o.me);
     if (mine) {
       g.strokeStyle = this.ink;
