@@ -41,7 +41,7 @@ vec3 blown(highp vec2 at, highp vec3 q, float k) {
 
 export const TREE_VS = `#version 300 es
 ${SCENE}
-layout(location = 0) in vec4 aPos;  // the place, and what it is of: 0 a leaf, else WOOD's number + 1
+layout(location = 0) in vec4 aPos;  // the place, and what it is of: WOOD's number + 1, or below 1 a leaf, and when its card goes (trees3d.js's one)
 layout(location = 1) in vec4 aN;    // the way it faces, and how light its spot of the crown is
 layout(location = 4) in vec4 aCard; // where on its picture it is, that picture's layer, and how far it goes with the wind
 ${ONE}
@@ -72,7 +72,7 @@ void main() {
   vFog = haze(b);
   b.z -= fall(b.xy);
   float d = distance(aAt.xy, uEye), size = aAt.w, turn = aLeaf.w;
-  float gone = over(d, uReach.y, turn), come = uReach.x > 0.0 ? over(d, uReach.x, turn) : 1.0, leaf = float(aPos.w < 0.5), own = fract(aN.w * 91.7);
+  float gone = over(d, uReach.y, turn), come = uReach.x > 0.0 ? over(d, uReach.x, turn) : 1.0, leaf = float(aPos.w < 1.0), own = aPos.w;
   if (uGrow > 0.5) { size *= 1.0 - gone; vShow = float(gone < 0.98); }
   else if (leaf > 0.5) vShow = (1.0 - smoothstep(0.0, 0.1, gone - 0.4 - 0.5 * own)) * smoothstep(0.0, 0.1, come - 0.5 * own);
   else vShow = float(gone < 0.7 && come > 0.3);
@@ -207,7 +207,7 @@ out highp vec3 vP;
 out vec2 vAt;
 flat out vec2 vOf;
 void main() {
-  float leaf = float(aPos.w < 0.5);
+  float leaf = float(aPos.w < 1.0);
   vP = aPos.xyz;
   gl_Position = vec4(dot(aPos.xy, vec2(-uSide.y, uSide.x)) / uBox.x, 2.0 * (aPos.z - uBox.y) / (uBox.z - uBox.y) - 1.0, -0.5 * dot(aPos.xy, uSide) / uBox.x, 1.0);
   vOf = vec2(leaf > 0.5 ? aCard.z : WOOD[int(aPos.w) - 1].w, leaf);

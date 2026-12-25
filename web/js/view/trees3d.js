@@ -9,7 +9,7 @@ import { CROP, KIND, SHEETS, TREES } from '../engine/seen.js';
 
 export const CORNER = 12; // numbers to a corner (TREE_IN)
 export const LAYERS = SHEETS.length, LAYER = Object.fromEntries(SHEETS.map((s, i) => [s.name, i]));
-// The barks, each a picture and the colour it has: a corner's `what` is its number + 1, 0 a leaf.
+// The barks, each a picture and the colour it has: a corner's `what` is its number + 1; below 1 it is a leaf's (Grower's one).
 const BARKS = [['bark', [112, 101, 87]], ['bark', [134, 128, 119]], ['birch-bark', [205, 201, 188]], ['pine-bark', [118, 103, 90]], ['bark', [172, 160, 141]],
   ['pine-bark', [124, 96, 78]], ['bark', [128, 117, 102]]];
 const [OAK, GREY, BIRCH, PINE, PALE, RED, PALM] = BARKS.keys();
@@ -31,9 +31,12 @@ const GOLDEN = 2.39996;
 // bare: its cards are twigs, one sees through it to all its boughs.
 class Grower {
   constructor(seed, level, leaf, full = 1, bare = false) {
-    Object.assign(this, { out: [], rnd: dice(seed), level, leaf, full, bare });
+    Object.assign(this, { out: [], rnd: dice(seed), level, leaf, full, bare, cards: 0 });
   }
   span(a, b) { return a + (b - a) * this.rnd(); }
+  // Of the next card when it goes as its tree goes over into the next level, 0 to 1, spread evenly: the `what` of all four of its
+  // corners, or half of it would be gone before the other half.
+  one() { return (++this.cards * 0.7549) % 1; }
 
   // A limb along points, r[i] thick at each, dark at its foot and in the shade of the leaves; how it bends in the wind grows with its height.
   limb(pts, r, bark, sides = this.level ? 3 : 7) {
@@ -66,10 +69,10 @@ class Grower {
 
   // A card of leaves: its middle, the way its spot of the crown faces, which way the card does and along it is up, half its width and height.
   card(at, out, flat, up, w, h, tone, layer = this.leaf, sway = 0.25 + at[2] * at[2]) {
-    const k = dot(up, flat), v = unit(up.map((c, i) => c - flat[i] * k)), u = cross(v, flat), big = Math.max(w, h), q = [];
+    const k = dot(up, flat), v = unit(up.map((c, i) => c - flat[i] * k)), u = cross(v, flat), big = Math.max(w, h), one = this.one(), q = [];
     for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const o = [0, 1, 2].map(i => u[i] * s * w + v[i] * t * h);
-      q.push([...at.map((c, i) => c + o[i]), 0, ...unit(out.map((c, i) => c + (o[i] / big) * 0.5)), tone, s > 0 ? 0.996 : 0.004, t > 0 ? 0.004 : 0.996, layer, sway]);
+      q.push([...at.map((c, i) => c + o[i]), one, ...unit(out.map((c, i) => c + (o[i] / big) * 0.5)), tone, s > 0 ? 0.996 : 0.004, t > 0 ? 0.004 : 0.996, layer, sway]);
     }
     for (const j of [0, 1, 2, 0, 2, 3]) this.out.push(...q[j]);
   }
@@ -117,9 +120,9 @@ class Grower {
 
   // A card that stands on its foot at (x, y), along `way`, half as wide as `half`, dark at its foot.
   stand([x, y], way, half, tall, dark) {
-    const q = [];
+    const one = this.one(), q = [];
     for (const [s, t] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
-      q.push([x + way[0] * s * half, y + way[1] * s * half, t * tall - 0.03, 0, ...unit([way[0] * s * 0.4 - way[1] * 0.3, way[1] * s * 0.4 + way[0] * 0.3, 1]),
+      q.push([x + way[0] * s * half, y + way[1] * s * half, t * tall - 0.03, one, ...unit([way[0] * s * 0.4 - way[1] * 0.3, way[1] * s * 0.4 + way[0] * 0.3, 1]),
         dark + (1 - dark) * t,
         s > 0 ? 0.996 : 0.004, 0.996 - 0.992 * t, this.leaf, t * 0.8]);
     }
@@ -352,7 +355,7 @@ export const leafLayer = (kind, bare) => LAYER[bare ? 'twigs' : SHAPES[kind].lea
 
 // The layers of the pictures a model's corners have, its leaves' and its bark's, into a set.
 export function layersOf(corners, into) {
-  for (let i = 0; i < corners.length; i += CORNER) into.add(corners[i + 3] ? LAYER[BARKS[corners[i + 3] - 1][0]] : corners[i + 10]);
+  for (let i = 0; i < corners.length; i += CORNER) into.add(corners[i + 3] >= 1 ? LAYER[BARKS[corners[i + 3] - 1][0]] : corners[i + 10]);
 }
 
 // How wide a kind's model is, from its middle, and from where to where it is high: the picture of it far off is of that box.

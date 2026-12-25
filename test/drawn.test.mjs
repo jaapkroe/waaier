@@ -251,7 +251,7 @@ test('a tree is as tall, as wide and as light near by as further on, and hangs a
       for (let i = 0; i < m.length; i += CORNER) {
         assert.ok(Math.abs(Math.hypot(m[i + 4], m[i + 5], m[i + 6]) - 1) < 1e-3, `${kind}: the way it faces`);
         of.top = Math.max(of.top, m[i + 2]);
-        if (m[i + 3]) continue;
+        if (m[i + 3] >= 1) continue;
         const r = Math.hypot(m[i], m[i + 1]);
         of.wide = Math.max(of.wide, r);
         if (r > 0.08) of.low = Math.min(of.low, m[i + 2]);
@@ -276,6 +276,22 @@ test('a tree is as tall, as wide and as light near by as further on, and hangs a
     }
     assert.ok(Math.abs(mid.tone - near.tone) < 0.07, `${kind}: as light, ${near.tone.toFixed(2)} and ${mid.tone.toFixed(2)}`);
     assert.deepEqual(model(kind, 0, 1, bare), model(kind, 0, 1, bare), 'the same each time');
+  }
+});
+
+// As a tree goes over into its next level its cards go one by one. A corner that is gone is nowhere in the picture, so a
+// card of which one corner goes before another is drawn right across it: a dark patch over the corn that rode along with
+// the rider. All six corners of a card go together, and the cards of a model spread over the way.
+test('a card of leaves comes and goes whole', () => {
+  for (const kind of TREES) for (const level of [0, 1]) for (const bare of BARE.includes(kind) ? [false, true] : [false]) {
+    const m = model(kind, level, 1, bare), when = [];
+    for (let i = 0; i < m.length; i += 6 * CORNER) {
+      const of = Array.from({ length: 6 }, (_, k) => m[i + k * CORNER + 3]);
+      assert.ok(of.every(v => v === of[0]), `${kind} ${level}: a card in parts, ${of}`);
+      if (of[0] < 1) when.push(of[0]);
+    }
+    when.sort((a, b) => a - b);
+    assert.ok(when[0] >= 0 && when.every((v, i) => Math.abs(v - (i + 0.5) / when.length) < 0.2), `${kind} ${level}: ${when.map(v => v.toFixed(2))}`);
   }
 });
 
