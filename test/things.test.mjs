@@ -95,8 +95,8 @@ test('a house by the route has a roof with a thickness, a foot and gutters', () 
   assert.ok(near.m.all.near.t.length > off.m.all.near.t.length * 2, `${near.m.all.near.t.length} triangles, ${off.m.all.near.t.length} further off`);
   assert.ok(near.m.all.near.t.length < 200, `${near.m.all.near.t.length} triangles`);
   // A gutter lies along the eaves: level, as long as the roof.
-  const gutters = readBack(near.m.fits, ['rod']).filter(o => o.what === 'metal' && Math.abs(Math.cos(o.tilt)) < 0.01);
-  assert.ok(gutters.length >= 2 && gutters.every(g => g.h >= 10 && g.h < 11.5 && g.z > 5.5 && g.z < 7.5), JSON.stringify(gutters));
+  const gutters = readBack(near.m.fits, ['bit']).filter(o => o.what === 'metal' && Math.abs(Math.sin(o.tilt)) < 0.01);
+  assert.ok(gutters.length >= 2 && gutters.every(g => g.l >= 10 && g.l < 11.5 && g.z > 5.5 && g.z < 7.5), JSON.stringify(gutters));
 });
 
 // On a slope its floor lies over the ground at its front; where the hill

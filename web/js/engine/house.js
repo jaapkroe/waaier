@@ -87,7 +87,8 @@ class Side {
 // heights are from there as drawn), rise(x, y): the ground's height so, floor: its ground floor's, wet, wall, roofC, front, roofing (the
 // place's colours of its walls and roof, and what they are made of: looks.js's), dx, dy, near (m from the route), street ([x, y] toward
 // the nearest street, or null), gap (m to its edge), town (whether it stands in one), party ([4]: which of its sides another house stands
-// against: its front, right, back and left, of the length along x), seed, kin}. ctx: {pen(x, y, kind, foot), fit(x, y, foot), detail,
+// against: its front, right, back and left, of the length along x), hidden(side): whether nobody sees that, seed, kin}. ctx: {pen(x, y, kind, foot),
+// fit(x, y, foot), detail,
 // region (looks.js), land (its country's rules), glass, fine, whole (LEVELS'), blooms (false: no flowers now), terrace(x, y): room for a table,
 // apart(x, y): m to the nearest road's edge, or to what holds the land beside ours (8: as far or further), lawn(x, y): whether that lies off
 // every road and our pavement, stand(a, b, hw): told what stands before it on the ground, from place a to b and hw m to each side}.
@@ -204,7 +205,7 @@ export function house(ctx, h) {
   if (look.timber && !blind && !big && !farm && floors > 1 && hash(seed * 8.3) < 0.65) for (const s of sides) if (!s.party) timber(F, s, zf + STOREY, zt, floors - 1,
     pick(look.timber, seed));
   sides.forEach((s, i) => {
-    if (s.w < 1.5 || s.party) return;
+    if (s.w < 1.5 || s.party || h.hidden?.(s)) return;
     const isFront = i === front && facing[i] > 0.3, turn = hash(seed + i * 7.7);
     if (garage) { if (isFront) for (let k = 0, n = Math.max(1, Math.floor(s.w / 2.9)); k < n; k++) put(D, s, ((k + 0.5) * s.w) / n, zf - 0.2, Math.min(s.w - 0.5, 2.4), 2.15,
       { what: 'garage', leaf: hex('#c9c6bd'), deep: 0.12, frame: hex('#d9d6cf') }); return; }
@@ -468,9 +469,10 @@ function hip(o, r) {
 function gutter({ F, at, L, half, look, h, kin, e, zt }, a, b, s) {
   if (!look.gutter) return;
   const c = pick(look.gutter, kin * 3.9), u = (hash(kin * 7.9) < 0.5 ? -1 : 1) * (L - 0.18), top = at(u, s * (half + 0.07), zt - 0.12);
-  F.pipe(a, b, 0.065, c, { of: 'metal' });
-  F.pipe([top[0], top[1], h.z0], top, 0.04, c, { of: 'metal' });
-  if (e > 0.15) F.pipe(top, at(u, s * (half + e), a[2]), 0.035, c, { of: 'metal' });
+  const lay = (a, b, r) => F.beam(a, b, r, c, { of: 'metal', small: true }); // square: so thin nobody sees it
+  lay(a, b, 0.06);
+  lay([top[0], top[1], h.z0], top, 0.037);
+  if (e > 0.15) lay(top, at(u, s * (half + e), a[2]), 0.033);
 }
 
 // What stands on a roof (roofs' `lies`), or up its gables.
@@ -482,7 +484,7 @@ function onRoof(D, lies, big, flats) {
   // A window or two in the loft, up the gables.
   if (!lies.steep && rh > 2.5 && !big && lies.u >= L - 0.01) for (const i of [1, 3]) {
     const s = D.sides[i], [x, y] = s.at(s.w / 2, 0.6, 0);
-    if (party[i] || h.covered?.(x, y)) continue;
+    if (party[i] || h.covered?.(x, y) || h.hidden?.(s)) continue;
     const w = Math.min(1, half * 0.24), z = zt + rh * 0.16;
     if (rh > 3.6 && half > 4) for (const q of [-1, 1]) { const [px, py] = s.at(s.w / 2 + q * w * 0.85, 0, 0);
       F.open(px, py, z, s.u, w, Math.min(1.3, rh * 0.32), { what: pick(R.panes, seed * 1.9), frame, wall, deep: 0.08, seed: hash(seed + q), round: pick(R.round, kin * 4.7),

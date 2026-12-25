@@ -145,6 +145,7 @@ export function planStreets(W) {
   Object.assign(W, { toStreet, facing, drivenThrough, built, inHouse, onYard, stands, ctx });
 }
 
+const SQUARE = 2, EYE = 6, EVERY = 8; // m; m over a finished road that one looks from; samples of it between two such places
 // The houses and the parts of buildings, where they stand.
 export function drawHouses(W) {
   const { world, detail, DET, mine, phase, S, inner, snowAt, near, cls, BUCKET, around, wet, deck, G, penAt, fitAt, road, nearRoad, far2, buildings, toStreet, drivenThrough, built,
@@ -350,6 +351,29 @@ export function drawHouses(W) {
     return wet(cls.nearest(x, y)) || (r < 20 && ((wa(r, 0) && wa(-r, 0)) || (wa(0, r) && wa(0, -r)))) || (kind === 'service' && (wa(r, 0) || wa(-r, 0) || wa(0, r) || wa(0, -r)));
   };
   const piers = piersOf(stand.filter(one => Math.max(one[4], one[5]) < 6 && one.of.near < 60 && inWater(one.of)));
+  // Whether nobody who rides sees a wall, a side of house.js's up to `top`, as the back of a block: from nowhere on the finished roads in reach,
+  // EYE m over them, is there a line to the top of its middle or its ends over which no house stands. roofs: how high they come, by squares.
+  const roofs = new Map(), square = (x, y) => cellKey(Math.floor(x / SQUARE), Math.floor(y / SQUARE));
+  if (detail) for (const [x, y, ca, sa, hl, hw, { more, ht, dx, dy }] of stand.map(one => [...one, one.of])) {
+    const ring = more.poly && [[...more.poly, more.poly[0]].flat()], top = G.at(x, y) + ht, n = Math.ceil((2 * hl) / SQUARE), m = Math.ceil((2 * hw) / SQUARE);
+    for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) {
+      const u = ((i + 0.5) / n) * 2 * hl - hl, v = ((j + 0.5) / m) * 2 * hw - hw, px = x + u * ca - v * sa, py = y + u * sa + v * ca, k = square(px, py);
+      if (!ring || inPolygon(ring, px - dx, py - dy)) roofs.set(k, Math.max(roofs.get(k) ?? -Infinity, top));
+    }
+  }
+  const hidden = (side, top) => {
+    const spots = (side.w > 12 ? [0.1, 0.5, 0.9] : [0.5]).map(t => side.at(side.w * t, 1.5, top)), [x0, y0] = spots[0];
+    let seen = false;
+    around(x0, y0, DET.glass, (p, n) => {
+      if (seen || n % EVERY || (p.x - x0) * side.n[0] + (p.y - y0) * side.n[1] < 0) return;
+      seen = spots.some(([x, y, z]) => {
+        const dx = p.x - x, dy = p.y - y, by = SQUARE / Math.hypot(dx, dy);
+        for (let t = 0; t < 1; t += by) if (roofs.get(square(x + dx * t, y + dy * t)) > z + (p.z + EYE - z) * t) return false;
+        return true;
+      });
+    });
+    return !seen;
+  };
   // Those that stand against each other are a row: of one height and shape,
   // by the seed of the first of them (the southernmost), and turned with
   // their eaves to the street. against(one, k): the home at its side k (house.js's party).
@@ -414,7 +438,7 @@ export function drawHouses(W) {
     const k = cls.nearest(x, y);
     house(h.R === S ? ctx : { ...ctx, region: h.R }, Object.assign(h, { z0, rise, floor, wet: inWater(h), ...coloursAt(x, y, z0, h.kin, h.R), street, gap: to ? to.d - reach : 40,
       town: k === TOWN || k === PAVED,
-      covered: (px, py) => inHouse(px, py, 0, one) }));
+      covered: (px, py) => inHouse(px, py, 0, one), hidden: side => hidden(side, low + (h.ht || 6)) }));
   }
   // A pier of a storm barrier, square to our road and as high over it as it is, and the gate from it to the next.
   function barrier(one, next) {

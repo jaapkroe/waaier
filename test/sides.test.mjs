@@ -1346,6 +1346,18 @@ test('a home in a row faces the street before it', () => {
   assert.equal(front, 30 * 2, 'two windows upstairs in each');
 });
 
+// The windows of a wall that no house hides, over it or beside it, from who rides; and none in the others.
+test('the back of a block has no windows, and what stands behind it only where it comes up over it', () => {
+  const row = (x, ht) => Array.from({ length: 80 }, (_, i) => [x, 23 + i * 6, 16, 6, 0, ht, '', 'house', { h: 1 }]);
+  const seen = (...houses) => { const { W } = world({ z: () => 2, k: 'residential', land: 7, style: 'nl', country: 'NL', houses: houses.flat() });
+    return x => fitted(W, 'window', 'shuttered').filter(f => Math.abs(f.x - x) < 0.4 && f.y > 200 && f.y < 280).length; };
+  const both = seen(row(14, 12), row(50, 12)), behind = seen(row(50, 12)), tall = seen(row(14, 12), row(50, 40));
+  assert.ok(both(6) > 20, `${both(6)} windows to the road`);
+  assert.equal(both(22), 0, 'at the back');
+  assert.equal(both(42), 0, 'on a house behind it');
+  assert.ok(behind(42) > 20 && tall(42) > 20, `${behind(42)} where nothing stands before it, ${tall(42)} on a tall one`);
+});
+
 // A tree the map has stands where it is, at the kerb and on the edge of a canal; one in the road by the map, where that is narrower than
 // ours, at its edge; none in the water.
 test('the trees of the map stand along a street and its canal', () => {
