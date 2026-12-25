@@ -501,6 +501,15 @@ test('a town has a quay by a large water, and open land a bank', () => {
   for (let y = 100; y < 500; y += 5) near(top(beside.s, 15, y)[0], 97, 0.2, `the water at ${y} m`);
 });
 
+// Amsterdam, over the Amstel: the paving of the quay, higher than our bridge, lay as a bank across the street behind it.
+test('a street that comes to our road just behind a quay lies as its own line has it, not as the quay', () => {
+  const houses = Array.from({ length: 24 }, (_, i) => [-270 + (i % 12) * 45 + (i % 12 > 5 ? 30 : 0), i < 12 ? 235 : 250, 14, 10, 0, 7, '', 'house', {}]);
+  const { W, s } = world({ z: (x, y) => (y < 200 ? 97 : 100 + Math.min(3, Math.abs(x) / 8)), runs: () => 100, land: (x, y) => (y < 200 && y > 60 ? 8 : CLASS.town), houses, style: 'nl', country: 'NL',
+    roads: [['residential', null, [[0, 0], [0, 600]]], ['residential', null, [[0, 206], [100, 206], [250, 206]]]] });
+  assert.equal(W.quays.length, 2);
+  for (let x = 2.5; x < 7; x += 0.25) assert.ok(top(s, x, 206)[0] < 100.05, `${(top(s, x, 206)[0] - 100).toFixed(2)} m up at ${x} m`);
+});
+
 // In level land the ground beside ours is as high as it for 8 m: a path went down at once, and up again onto that.
 test('a path that leaves ours goes down from the land beside it, without a hump', () => {
   const { s } = world({ z: x => 100 - 5 * Math.min(1, Math.abs(x) / 25), land: 4, style: 'nl', country: 'NL', roads: [['footway', null, [[0, 300], [70, 300]]]] });

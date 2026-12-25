@@ -79,7 +79,9 @@ export function shapeSides(W) {
   // at sample n; between two stretches of it evenly from the edge of the one to that of the other.
   const base = (x, y, d, n) => {
     const w = waterAt(x, y), quay = quayAt?.(x, y);
-    if (quay?.[0] > 0 && quay[0] < WIDE + 4) return quay[1];
+    // Where another road runs it lies as that does.
+    const by = lies => { const line = lineBy(x, y, offOurs(x, y, d, n)); return line ? lies + (line[1] - lies) * line[0] : lies; };
+    if (quay?.[0] > 0 && quay[0] < WIDE + 4) return by(quay[1]);
     if (w !== null) return w;
     const q = small.other(x, y, n), far = q ? Math.hypot(q.x - x, q.y - y) : Infinity, own = 1 - blendTo(d - spare(n, x, y)), its = 1 - blendTo(far), z = road[n].z;
     const bank = bankAt ? bankAt(x, y) : 0;
@@ -90,9 +92,8 @@ export function shapeSides(W) {
     // Between the two, as inside a hairpin, no hill stands over both.
     if (q) l -= Math.max(0, l - Math.max(z, q.z)) * smooth(NARROW + 6, NARROW, Math.max(d, far));
     const mine = own * Math.max(0.1, far - (q?.q.w || 0) / 2), yours = its * Math.max(0.1, d - p.q.w / 2), to = yours > 0 ? (mine * z + yours * q.z) / (mine + yours) : z;
-    const lies = l + (to - l) * Math.max(own, its) + bank, line = lineBy(x, y, offOurs(x, y, d, n));
     // At a bridge's end it lies as high as that has it (bridges.js).
-    return Math.max(line ? lies + (line[1] - lies) * line[0] : lies, tipAt(x, y) ?? -Infinity);
+    return Math.max(by(l + (to - l) * Math.max(own, its) + bank), tipAt(x, y) ?? -Infinity);
   };
   const banked = (n, o) => bankedAt(n, o.s > 0 ? 1 : 0);
   const beside = Array.from({ length: N }, () => [null, null]);
