@@ -19,7 +19,7 @@ const BEDDED = [0.16, 0.3], ON_LAND = [0.07, 0.07];
 // how much of a bed it has there (0..1), and how much of it is left (0 at an end, but where it comes out in a lake or the world ends).
 // One that runs along our road, within reach of its sides, is the ditch of that side there: W.ditched[side][n] (sides.js).
 export function planStreams(W) {
-  const { world, DET, near, cls, wet, G, road, nearRoad, far2, offRoad, offWays } = W, clear = [offRoad(OFF), offWays(OFF)], beds = new Map();
+  const { world, DET, cls, wet, G, road, nearRoad, far2, offRoad, offWays } = W, clear = [offRoad(OFF), offWays(OFF)], beds = new Map();
   W.streams = [];
   W.ditched = [0, 1].map(() => new Uint8Array(road.length));
   const along = p => {

@@ -50,7 +50,7 @@ export function drawPoints(W) {
 
 // What runs along a line of the map: wires, hedges, walls.
 export function drawAlong(W) {
-  const { world, DET, mine, near, cls, road, nearRoad, wet, G, penAt, cut, far2, offRoad, offWays, onFace, land, ctx } = W;
+  const { world, DET, mine, near, cls, road, wet, G, cut, far2, offRoad, offWays, onFace, land, ctx } = W;
   const stood = []; // [x, y, r] of the poles, lamps, posts and trees: no car or person stands in one
   // Whether a pole of wires stands at (x, y): off every road, ours by `pad` m, out of the water, and a span from the others but
   // for one there already, where two lines meet.

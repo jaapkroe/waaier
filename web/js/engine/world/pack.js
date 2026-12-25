@@ -20,7 +20,7 @@ export function usesOf({ blocks, now }) {
 // All in a few arrays for the GPU.
 export function packWorld(W) {
   const {
-    world, route, detail, t0, phase, style, now, riding, near, road, between, ground, blocks, bridges, partsOf, houses, treeCount, plantCount, signs, life,
+    world, route, detail, t0, phase, style, riding, near, road, between, ground, blocks, bridges, partsOf, houses, treeCount, plantCount, signs, life,
   } = W;
   phase('pack');
   // Kind by kind, and within a kind block by block, squares of blocks within

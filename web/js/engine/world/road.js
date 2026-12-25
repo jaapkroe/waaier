@@ -315,7 +315,7 @@ export function cutRoad(W) {
 // and the edge of its deck.
 export function drawRoad(W) {
   const {
-    phase, ours, road, stops, farCuts, side, across, topOf, surface, deck, wideAt, rimAt, openAt, carsAt, blockAt, meshOf, grow, twice, onRoad, mouth, bare, beside,
+    phase, ours, road, stops, farCuts, side, across, surface, deck, wideAt, rimAt, openAt, carsAt, blockAt, meshOf, grow, twice, onRoad, mouth, bare, beside,
     rails, detail, S, railing,
   } = W;
   phase('road');

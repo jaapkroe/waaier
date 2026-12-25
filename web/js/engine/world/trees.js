@@ -32,7 +32,7 @@ const ROW = 260;    // m: so long is a stretch of a road with a row of trees
 // The trees, the bushes and the vines.
 export function plantTrees(W) {
   const {
-    world, detail, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse, onYard, noTree,
+    world, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse, onYard, noTree,
     decks, offWays, stood, beside, onStream, topAt, levelBy, inner, bankAt,
   } = W;
   phase('trees');

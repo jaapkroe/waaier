@@ -70,7 +70,7 @@ export function tiltRoad(W) {
 // The rows of points beside the road, and from them how high the ground lies there.
 export function shapeSides(W) {
   const {
-    world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, waterAt, bedAt, small, walked, bankedAt, blendTo, spare, lineBy, offOurs, bankAt, surface, detail, past,
+    world, route, road, around, deck, onRoad, mouth, land, hill, S, cls, waterAt, bedAt, small, walked, bankedAt, blendTo, spare, lineBy, offOurs, bankAt, surface, detail, past,
     ditched, quayAt, tipAt,
   } = W;
   const N = road.length;
