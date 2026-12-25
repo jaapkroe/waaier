@@ -21,7 +21,7 @@ const COPING = [[0.07, 0], [0.07, 0.11], [0.04, 0.14], [-0.34, 0.14], [-0.36, -0
 // face(A, B, e): the face from stop A to stop B (road.js's cutRoad) on side e;
 // snowed: a colour with the snow that lies on it.
 export function faces(W, snowed) {
-  const { detail, S, now, own, verge, colour, blockAt, meshOf, grow, begins } = W;
+  const { detail, S, now, own, verge, colour, blockAt, meshOf, grow } = W;
   const rows = ROWS[detail], long = LONG[detail], wallMat = FRONTS.find(f => f.name === 'stone').at;
   const [rockA, rockB] = own[ROCK], STONE = hex(S.stone), EARTH = blend(hex(S.soil), now.ground[FOREST][0], 0.12).map(k => Math.min(255, k * 1.18));
   // How far a face stands out from its plane, m, at d along the road and y up its h m.
@@ -52,9 +52,9 @@ export function faces(W, snowed) {
     const out = t => { const d = PA.dir + wrap(PB.dir - PA.dir) * t; return [Math.cos(d) * s, -Math.sin(d) * s]; };
     const at = (t, v) => {
       const f = mix(foot, t), g = mix(top, t), h = Math.abs(A.h + (B.h - A.h) * t), k = A.own + (B.own - A.own) * t, u = out(t);
-      const lip = turf ? 0.34 * smooth(0.76, 0.88, v) * (1 - smooth(0.92, 1, v)) * noise(PA.d + begins + len * t, s * 19, 1.3) * Math.min(1, h) : 0;
+      const lip = turf ? 0.34 * smooth(0.76, 0.88, v) * (1 - smooth(0.92, 1, v)) * noise(PA.m + len * t, s * 19, 1.3) * Math.min(1, h) : 0;
       // Out to the road where the land rises, away from it where it falls, there never in under the road's edge.
-      const stands = k && h > 0.1 ? k * (swell(of, PA.d + begins + len * t, s, v * h, h) + lip) : 0, w = up ? stands : -Math.max(stands, -0.2 * v * h);
+      const stands = k && h > 0.1 ? k * (swell(of, PA.m + len * t, s, v * h, h) + lip) : 0, w = up ? stands : -Math.max(stands, -0.2 * v * h);
       return [f[0] + (g[0] - f[0]) * v - u[0] * w, f[1] + (g[1] - f[1]) * v - u[1] * w, f[2] + (g[2] - f[2]) * v];
     };
     const b = blockAt((foot[0][0] + foot[1][0]) / 2, (foot[0][1] + foot[1][1]) / 2), m = meshOf(b, 'close'), ids = [];
@@ -70,7 +70,7 @@ export function faces(W, snowed) {
       const l = span(at(t - dt, v), at(t + dt, v)), w = span(at(t, Math.max(0, v - dv)), at(t, Math.min(1, v + dv)));
       let n = [l[1] * w[2] - l[2] * w[1], l[2] * w[0] - l[0] * w[2], l[0] * w[1] - l[1] * w[0]];
       if ((n[0] * u[0] + n[1] * u[1] > 0) === up) n = n.map(k => -k);
-      const d = PA.d + begins + len * t, n1 = noise(d + s * 9, P[2] * 1.4, 3), n2 = noise(d * 1.3, P[2] * 2.2, 1.1);
+      const d = PA.m + len * t, n1 = noise(d + s * 9, P[2] * 1.4, 3), n2 = noise(d * 1.3, P[2] * 2.2, 1.1);
       // How far a bank is grown over there, least at its foot and where it is steep, and as what land.
       const grown = Math.max(smooth(0.3, 0.52, 0.4 * v + 0.62 * n1 + 0.04 - bare), 1 - (A.own + (B.own - A.own) * t)), land = kind === 'earth' && colour(...P, 1.6, 0.9, 0);
       const over = land && (r < R && BARE.has(land[3]) ? [...snowed(verge, P[2]), MAT.verge] : land);

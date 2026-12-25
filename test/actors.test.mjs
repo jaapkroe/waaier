@@ -19,7 +19,7 @@ import { ALPE, KWAREMONT, LAKE, ROADS, leg } from './roads.mjs';
 const STEP = 2.5;
 const flat = (over = {}) => {
   const total = 3000, wet = (x, y) => x > 12 && y > 1000 && y < 1400, inHouse = (x, y, r) => y > 2000 && Math.abs(Math.abs(x) - 16) < 5 + r && Math.abs(((y + 12) % 25) - 12) < 5 + r;
-  const road = Array.from({ length: total / STEP + 1 }, (_, n) => ({ d: n * STEP, x: 0, y: n * STEP, z: 0, dir: 0, w: 6.4, k: 'secondary' }));
+  const road = Array.from({ length: total / STEP + 1 }, (_, n) => ({ d: n * STEP, m: n * STEP, no: n, x: 0, y: n * STEP, z: 0, dir: 0, w: 6.4, k: 'secondary' }));
   const houses = [];
   for (let y = 2012; y < 3000; y += 25) for (const x of [-16, 16]) houses.push({ x, y, ca: 1, sa: 0, l: 5, w: 5 });
   const side = [];
@@ -202,6 +202,19 @@ test('a car moves aside for riders by the middle of the road, and is gone where 
   // Where one keeps left, the mirror of it.
   const [to] = A.aside({ kind: 'suv', d: 103, off: -1.7 }, up(0.4), -1);
   assert.ok(to < 0 && 1.7 - to > 1.7);
+});
+
+// The roads of who explores are all the map's to its cars: they go both ways over them, on their surface, and know the rider by the place.
+test('on the roads one explores cars go both ways, and none through the rider', () => {
+  const road = flat().road.slice(0, 401), half = road.slice(0, 201), other = road.slice(0, 200).map(p => ({ ...p, d: p.d + 600, x: 40, m: p.m + 5000, no: p.no + 2000 }));
+  const parts = [{ d: 0, m: 0, long: 500 }, { d: 600, m: 5000, long: 497.5 }], street = x => ['residential', 'paved', [[x, 0], [x, 500]]];
+  const list = A.ways(flat({ id: 'x', road: [...half, ...other], parts, roads: [street(0), street(40)], width: () => 6, at: () => 'town', top: () => 0.2, far: () => 0, near: () => ({ d: 0, at: 0 }) }));
+  assert.deepEqual(list.map(w => [w.own, Math.round(w.at[0]), Math.abs(w.at[2] - 0.2) < 1e-6]), [[null, 0, true], [null, 0, true], [null, 40, true], [null, 40, true]]);
+  // Riding north 1.5 m right of the middle: one that comes towards us keeps to its side, one from behind is not there near us.
+  const me = [{ x: 1.5, y: 100, ahead: [0, 1] }], car = (x, y, dir) => ({ kind: 'suv', d: null, off: 1.5, x, y, dir });
+  assert.deepEqual([130, 104, 90].map(y => A.aside(car(-1.5, y, Math.PI), me)[1]), [1, 1, 1]);
+  assert.deepEqual([10, 80, 110, 190].map(y => A.aside(car(1.5, y, 0), me)[1]), [1, 0, 0, 1]);
+  assert.deepEqual(A.aside(car(8, 100, 0), me), [0, 1], 'nor is one on another road in our way');
 });
 
 // Four side by side on a road of 5 m, one of them over its middle: when a car

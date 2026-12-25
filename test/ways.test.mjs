@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mainOf, rankOf } from '../web/js/engine/junction.js';
+import { raise } from '../web/js/engine/scenery.js';
 import { STRETCHES } from '../web/js/engine/stretches.js';
 import { ALONG } from '../web/js/engine/world/levels.js';
+import { packWorld } from '../web/js/engine/world/pack.js';
 import { LAT, LON, M, corners, near, over, world } from './small-world.mjs';
 
 // The roads of the 3D world (web/js/engine/world/ways.js, ridden.js): which of
@@ -58,6 +60,24 @@ test('a junction looks the same whichever way one rides through it: its lines, i
       }
     }
   }
+});
+
+test('where the street and the one that ends on it are both finished the junction is the same, whichever comes first', () => {
+  const kinds = { S: 'secondary', N: 'secondary', E: 'residential' }, roads = [line('secondary', 'S', 'J', 'N'), line('residential', 'J', 'E')];
+  const main = built('SN', kinds, roads), side = world({ z: () => 100, pts: Array.from({ length: 30 }, (_, i) => [i * 10, J[1]]), k: 'residential' });
+  const rides = [{ route: main.route, own: main.world.own }, { route: side.route, own: side.world.own, seed: 500 }], options = { detail: 1 };
+  const [one, other] = [rides, [...rides].reverse()].map(list => raise(main.world, null, { ...options, rides: list }));
+  const { mark: marks, close } = Object.fromEntries(['mark', 'close'].map(k => [k, [one, other].map(W => corners(packWorld(W), k))]));
+  // Each of its own, with its own sides; the street begins beside the main road, and no piece of anything goes from the one to the other.
+  assert.deepEqual(one.parts.map(({ n, to }) => [one.road[n].k, Math.round(one.road[to].d - one.road[n].d)]), [['secondary', 560], ['residential', 285]]);
+  assert.ok(one.road.every((p, n) => one.between[n] || Math.abs(p.x - 100) > 30 || one.beside[n].every(Boolean)));
+  for (let i = 0; i < close[0].length; i += 3) for (const k of [1, 2]) assert.ok(Math.hypot(close[0][i][0] - close[0][i + k][0], close[0][i][1] - close[0][i + k][1]) < 30);
+  const sorted = c => c.map(p => p.map(v => v.toFixed(2)).join()).sort();
+  assert.deepEqual(sorted(marks[0]), sorted(marks[1]), 'the same paint in the other order');
+  const s = packWorld(one), paint = painted(s), was = painted(main.s), top = surface(s), before = surface(main.s);
+  assert.ok([...paint, ...was].filter(p => !paint.has(p) || !was.has(p)).length <= 4, 'the paint as where only the main road is ours');
+  assert.ok([...top].filter(([k, v]) => (v === 'asphalt') !== (before.get(k) === 'asphalt')).length * 1.44 < 6, 'and the asphalt');
+  for (let m = 0; m < 40; m += 0.5) for (const o of [-1.5, 0, 1.5]) assert.equal(over(s, m, J[1] + o)[0]?.[1], 'asphalt', `${m} m into the street, ${o} m aside`);
 });
 
 test('a junction we turn at and later ride straight through is whole, and paved but once', () => {

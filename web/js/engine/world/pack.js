@@ -20,7 +20,7 @@ export function usesOf({ blocks, now }) {
 // All in a few arrays for the GPU.
 export function packWorld(W) {
   const {
-    world, detail, t0, phase, style, now, riding, near, road, ground, blocks, bridges, partsOf, houses, treeCount, plantCount, signs, life,
+    world, route, detail, t0, phase, style, now, riding, near, road, between, ground, blocks, bridges, partsOf, houses, treeCount, plantCount, signs, life,
   } = W;
   phase('pack');
   // Kind by kind, and within a kind block by block, squares of blocks within
@@ -91,6 +91,8 @@ export function packWorld(W) {
     lane: riding * Math.max(0, mid(road.filter(p => p.k)) / 2 - 1.9), leeway: leewayOf(W.place, road.map(p => p.q.w / 2)),
     // How the road falls to its sides at each sample, left and right (riseAt).
     falls: Float32Array.from(road.flatMap(p => p.fall)),
+    // And of the roads of who explores where each sample is, for the way one rides over them (explore.js's course): x, y, z, dir.
+    roads: route.n ? null : Float32Array.from(road.flatMap((p, n) => (between[n] ? [NaN, NaN, NaN, NaN] : [p.x, p.y, p.z, p.dir]))),
     stats: {
       vertices: all.v, triangles: all.i / 3, trees: treeCount, plants: plantCount, fittings: FITS.reduce((n, k) => n + fits[k].length / FIT, 0), blocks: list.length,
         groves: groves.length, decos: decos.length, houses,

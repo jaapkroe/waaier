@@ -68,20 +68,24 @@ export { Mesh, unpacked } from './world/mesh.js';
 // too, [span, beside]: its far ground lies under their near ground
 // (docs/world3d.md, "A world in pieces").
 // lines: those painted across our road (lines.js).
-// from: for who explores (explore.js), m along the ride where this route, a
-// window of its road, begins: so that what comes by chance beside the road
-// stands where it stood in the window before.
+// rides: for who explores (explore.js), in place of a route the roads that are
+// finished: [{ route, own: of each of its points the class and surface, from, to:
+// which part of it, m along it, seed: m that chance goes on from on it }], so
+// that what comes by chance beside a road stands there whatever part of it is.
 export const build = (world, route, options) => packWorld(raise(world, route, options));
 // The world as it is made, before it is packed: W (test/odd.mjs measures it).
-export function raise(world, route, { detail = 1, step, sky, span, beside, held = [[span, beside]], lines = [], from } = {}) {
+export function raise(world, route, { detail = 1, step, sky, span, beside, held = [[span, beside]], lines = [], rides } = {}) {
   // Of a piece, some 5 km of the route, half the houses of a world in one, which has up to 10 (pieces.js's LONG).
-  const t0 = Date.now(), all = LEVELS[detail], DET = span ? { ...all, houses: all.houses / 2 } : all, share = shareOf(world, route, span, beside, held);
+  // Of the roads of who explores, of which there are more, no windows but on the houses along them.
+  const t0 = Date.now(), all = LEVELS[detail], share = shareOf(world, route, span, beside, held);
+  const DET = span ? { ...all, houses: all.houses / 2 } : rides ? { ...all, glass: Math.min(all.glass, 75), fine: Math.min(all.fine, 60) } : all;
   if (span) world = { ...world, far: farOf(world), whole: world.whole || (world.piece ? null : world.near) };
   if (span && world.own && !world.whole) {
     const own = Array(route.n).fill(null), o = Math.round(span[0] / route.step);
     world.own.forEach((x, k) => { if (o + k < route.n) own[o + k] = x; });
     world = { ...world, own };
   }
+  rides ||= [{ route, own: world.own }];
   // How far it is: step(stage, usesOf()) as each of STAGES begins.
   const phase = stage => step?.(stage, usesOf(W));
   // How its region looks and its country marks its roads (looks.js).
@@ -92,15 +96,15 @@ export function raise(world, route, { detail = 1, step, sky, span, beside, held 
   // up, but not on a face too steep to hold it.
   const snowAt = (z, steep = 0) => Math.max(smooth(snowy + 200, snowy + 400, z), smooth(snowy, snowy + 150, z) * (1 - smooth(0.2, 0.45, steep)));
   // Which signs stand along it: the numbered hairpins of the Alpe ('bends'),
-  // a post every kilometre of a climb ('km').
-  const signsOf = new Set((world.signs || '').split(' '));
+  // a post every kilometre of a climb ('km'): their numbers go by a whole route.
+  const signsOf = new Set((route && world.signs || '').split(' '));
   // The side of the road the riders keep to, as its country drives: 1 right, -1 left.
   const riding = C.left ? -1 : 1;
   const { near, cls, far, view } = world;
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180);
   const W = {
-    world, route, detail, ...share, lines, season, t0, DET, phase, style, S, C, hill, now, own, snowAt, signsOf, riding, near, cls, far,
-    view, kx, begins: from || 0, roams: from !== undefined,
+    world, route, rides, detail, ...share, lines, season, t0, DET, phase, style, S, C, hill, now, own, snowAt, signsOf, riding, near, cls, far,
+    view, kx,
   };
   sampleRoad(W);
   layWater(W);

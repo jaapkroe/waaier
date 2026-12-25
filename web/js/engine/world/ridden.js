@@ -32,7 +32,7 @@ const along = pts => { let m = 0; return pts.map((p, i) => (m += i ? far(p, pts[
 export const HELD = 20;  // m along ours from where we turn off a road: up to FREE the map's roads keep their place, and from there on they lie on ours
 export const BENT = 20;  // degrees: less is no turn
 export function layRidden(W) {
-  const { road, nearRoad, near, deck, onRoad, S, hintsAlong, dress, world } = W, N = road.length, roads = world.roads || [];
+  const { road, between, nearRoad, near, deck, onRoad, S, hintsAlong, dress, world } = W, N = road.length, roads = world.roads || [];
   const by = roads.filter(([, , pts]) => pts.some((p, i) => {
     for (let q = pts[i - 1] || p, m = Math.max(1, Math.ceil(far(p, q) / 20)), t = 1; t <= m; t++) {
       if (nearRoad(q[0] + ((p[0] - q[0]) * t) / m, q[1] + ((p[1] - q[1]) * t) / m, 25).n >= 0) return true;
@@ -68,8 +68,9 @@ export function layRidden(W) {
   };
   for (let a = 0, b; a < N; a = b + 1) {
     b = a;
-    if (!near.inside(road[a].x, road[a].y)) continue;
-    while (b + 1 < N && near.inside(road[b + 1].x, road[b + 1].y)) b++;
+    const out = n => between[n] || !near.inside(road[n].x, road[n].y);
+    if (out(a)) continue;
+    while (b + 1 < N && !out(b + 1)) b++;
     const at = Array.from({ length: Math.ceil((b - a) / EVERY) + 1 }, (_, i) => Math.min(b, a + i * EVERY)), on = follow(by, at.map(n => road[n].x), at.map(n => road[n].y));
     let cur = null;
     on.forEach((q, i) => {

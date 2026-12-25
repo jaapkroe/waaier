@@ -165,7 +165,7 @@ export function planSides(W) {
 
 // Those as ways, and the junctions where they meet.
 export function joinWays(W) {
-  const { road, around, nearRoad, deck, onRoad, sides, decked, overs, G, cls, wet, rides, ride, origin, passes } = W;
+  const { road, between, around, nearRoad, deck, onRoad, sides, decked, overs, G, cls, wet, rides, ride, origin, passes } = W;
   // Each run a way (paving.js): its line widened to its width, square across
   // where the run was cut off (the water, the edge of the world), round where
   // its road ends. Two ways of the same road end to end are one; where more
@@ -336,6 +336,15 @@ export function joinWays(W) {
       const [a, b] = [n - out(Math.min(...along)) / ROAD_STEP, n + out(Math.max(...along)) / ROAD_STEP];
       for (let k = Math.max(0, Math.round(a)); k <= Math.min(road.length - 1, b); k++) if (!deck[k]) bare[k] = 1;
     }
+    // One of ours that ends there, on the main road: between its kerbs too.
+    arms.forEach(({ line, n: first }, i) => {
+      if (J.main?.includes(i) || first !== undefined) return;
+      for (let k = 1, s = 0; k < line.length && s < Math.max(3, K.throat[i]); k++) {
+        const n = rides(line[k - 1], line[k]);
+        if (n !== undefined) for (const m of [n - 1, n, n + 1]) if (road[m] && !deck[m]) bare[m] = 1;
+        s += far(line[k - 1], line[k]);
+      }
+    });
   }
   // Where we ride it again it is the road of the first time.
   road.forEach((p, n) => {
@@ -364,11 +373,11 @@ export function joinWays(W) {
   };
   for (let a = 0, b; a < road.length; a = b + 1) {
     b = a;
-    const same = n => road[n].q.w === road[a].q.w && decked(n) === decked(a) && bare[n] === bare[a];
+    const same = n => road[n].q.w === road[a].q.w && decked(n) === decked(a) && bare[n] === bare[a] && !between[n];
     while (b + 1 < road.length && same(b + 1)) b++;
-    if (decked(a)) continue;
+    if (decked(a) || between[a]) continue;
     const { q } = road[a], on = !bare[a], pts = road.slice(on ? a : Math.max(0, a - 1), b + (on ? 1 : 2)).map(p => [p.x, p.y]);
-    const ends = [a - 1, b + 1].map(n => !!road[n] && bare[n] === bare[a]);
+    const ends = [a - 1, b + 1].map(n => !!road[n] && !between[n] && bare[n] === bare[a]);
     if (pts.length < 2) continue;
     // Round at its ends: where ours changes in a bend, no wedge between the two; but not where it stops, and the map's goes on.
     if (!on) {

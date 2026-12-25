@@ -156,7 +156,7 @@ function dryClasses(W) {
 
 // How high the ground is drawn: the map's, brought to our road's.
 export function shapeLand(W) {
-  const { phase, near, hill, wet, road, nearRoad, N, flat, isWet, body, lakes, deck, edgeOf, tips, tipAt, past } = W;
+  const { phase, near, hill, wet, road, between, nearRoad, N, flat, isWet, body, lakes, deck, edgeOf, tips, tipAt, past } = W;
   phase('land');
   // The ground under and beside the road follows the road's height (cut and
   // fill): flat to 8 m, the land itself from 40 m; from 5 m to 15 m in a hill
@@ -174,7 +174,7 @@ export function shapeLand(W) {
   const spare = (n, x, y) => broad[(x - road[n].x) * road[n].ca - (y - road[n].y) * road[n].sa > 0 ? 1 : 0][n];
   const dist = new Float32Array(N).fill(1e9), off = new Float32Array(N).fill(1e9), top = new Float32Array(N), from = new Float32Array(N), at = new Uint32Array(N);
   const zn = new Float32Array(N), bridged = new Uint8Array(N);
-  for (const [n, p] of road.entries()) if (deck[n] !== 2) {
+  for (const [n, p] of road.entries()) if (deck[n] !== 2 && !between[n]) {
     const ci = (p.x - near.x0) / near.cell - 0.5, cj = (near.y1 - p.y) / near.cell - 0.5, r = Math.ceil((R + Math.max(broad[0][n], broad[1][n])) / near.cell);
     for (let j = Math.max(0, Math.floor(cj) - r); j <= Math.min(near.h - 1, Math.ceil(cj) + r); j++) {
       for (let i = Math.max(0, Math.floor(ci) - r); i <= Math.min(near.w - 1, Math.ceil(ci) + r); i++) {
@@ -191,7 +191,7 @@ export function shapeLand(W) {
   // the upper stands on its bank (below): as high as the upper it would be a
   // terrace, that hides from the lower leg who rides up there.
   const cap = new Float32Array(N).fill(Infinity);
-  for (const p of road) {
+  for (const [n, p] of road.entries()) if (!between[n]) {
     const under = p.q.w / 2 + near.cell * 1.2;
     const ci = (p.x - near.x0) / near.cell - 0.5, cj = (near.y1 - p.y) / near.cell - 0.5, r = Math.ceil(under / near.cell);
     for (let j = Math.max(0, Math.floor(cj) - r); j <= Math.min(near.h - 1, Math.ceil(cj) + r); j++) {
@@ -205,7 +205,7 @@ export function shapeLand(W) {
   const over = (W.world.roads || []).filter(r => r[3] === 1).map(r => [crossingOf(W, r[2]), r[2]]).filter(([n]) => n >= 0);
   // Not from a bridge, nor from its ramps (within 150 m), nor from where
   // ours goes down under another: their height is not the land's.
-  const counts = new Uint8Array(road.length).fill(1), not = n => counts.fill(0, Math.max(0, n - 60), n + 61);
+  const counts = Uint8Array.from(between, v => 1 - v), not = n => counts.fill(0, Math.max(0, n - 60), n + 61);
   for (let n = 0; n < road.length; n++) if (deck[n] === 1) not(n);
   for (const [n] of over) not(n);
   // The height map and the route's own heights can differ by tens of
@@ -238,8 +238,8 @@ export function shapeLand(W) {
   const shift = (x, y) => first.at(x, y) + rest.at(x, y);
   // Beyond an end of our road the land goes on from its height, and is its own again R m on, so that the map's road that goes
   // on there does so without a step: of a cell there, how high.
-  const last = road.length - 1, beyond = (k, x, y, dem, z) => {
-    const n = from[k] === 0 ? 0 : from[k] === Math.fround(road[last].d) ? last : -1, on = n < 0 ? 0 : past(n, x, y) / Math.max(1, dist[k]), p = road[n];
+  const beyond = (k, x, y, dem, z) => {
+    const n = dist[k] < 1e8 ? at[k] : -1, on = n < 0 ? 0 : past(n, x, y) / Math.max(1, dist[k]), p = road[n];
     return on < 0.2 ? z : z + (dem + (p.z - near.at(p.x, p.y) - shift(p.x, p.y)) * smooth(R, 5, dist[k]) - z) * smooth(0.2, 0.8, on);
   };
   // Where ours goes down there, no water lies beside it that would stand over it: a brook goes on under it, in a pipe.

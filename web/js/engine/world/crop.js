@@ -27,11 +27,11 @@ function part(g, i, j, w, h) {
 
 // The world (decode()'s, of the whole route) for the stretch [from, to] m along the route: MARGIN round it, on the lattice of its tiles, so
 // that the ground of two stretches meets. whole: the near ground of all of it, which a stretch's can come to the edge of; wide: the classes
-// of all of it, coarse, for the far ground's colours.
-export function crop(world, route, [from, to]) {
+// of all of it, coarse, for the far ground's colours. rides: those of who explores (scenery.js), in place of a route.
+export function crop(world, route, [from, to] = [0, 0], rides = [{ route, from, to }]) {
   const { near, cls } = world, kx = M * Math.cos((world.lat0 * Math.PI) / 180), side = TILE * near.cell;
   let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-  for (let i = Math.floor(from / route.step); i <= Math.min(route.n - 1, Math.ceil(to / route.step)); i++) {
+  for (const { route, from, to } of rides) for (let i = Math.floor(from / route.step); i <= Math.min(route.n - 1, Math.ceil(to / route.step)); i++) {
     const k = i < 0 ? i + route.n - 1 : i, x = (route.lon[k] - world.lon0) * kx, y = (route.lat[k] - world.lat0) * M;
     x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y);
   }

@@ -295,7 +295,7 @@ export class Actors {
     for (const [key, { life }] of this.parts) {
       for (const c of driving(life.ways, clock, (x, y) => Math.abs(x - cam.x) < 420 && Math.abs(y - cam.y) < 420)) {
         const [up, over] = [c.up * EX, c.over * EX], [s, k] = [Math.sin(c.dir), Math.cos(c.dir)], way = life.ways[c.way];
-        const [to, there] = c.d === null ? [0, 1] : aside(c, riders, Math.sign(c.off));
+        const [to, there] = way.field ? [0, 1] : aside(c, riders, Math.sign(c.off) || 1);
         if (c.d !== null) this.coming.push(c);
         if (there) put(c.kind, c.x + k * to, c.y - s * to, c.z + c.over * to, 1, c.dir, c.seed, c.gone % 1e4,
           [up * s + over * k, up * k - over * s, c.fade * there, way.field ? 0 : 1]);

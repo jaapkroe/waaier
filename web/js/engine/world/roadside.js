@@ -22,7 +22,7 @@ const isTall = o => Math.abs(o?.h || 0) >= (o?.of === 'wall' ? 0.3 : 0.9);
 export function roadside(W) {
   const { road, beside, small, cls, colour, verge, own, snowAt, meshOf, grow, detail, S, C } = W;
   const KERBS = (C.kerb || ['#aba79c']).map(hex), SLAB = hex(SLABS), GRIT = blend(verge, hex('#7f7565'), 0.6);
-  const kerbOf = p => KERBS[Math.floor(p.d / ROAD_STEP) % KERBS.length];
+  const kerbOf = p => KERBS[Math.floor(p.m / ROAD_STEP) % KERBS.length];
   const snowed = (c, z) => { const k = snowAt(z) * 0.85; return k ? blend(c, SNOWY, k) : c; };
   const kerbed = o => !!o && o.town && !o.open;
   // A side with the places of its points (X, Y), by the sample p it is at: m
@@ -81,10 +81,10 @@ export function roadside(W) {
   };
   // A kerb painted in turns, from its point j to i: a piece of STRIPE m in each colour.
   const striped = (m, A, B, e, j, i, b) => {
-    const [o, q, len] = [A.o[e], B.o[e], B.p.d - A.p.d], g = Math.max(-8, Math.min(8, ((o.Z[i] - o.Z[j]) * EX) / Math.max(0.01, o.E[i] - o.E[j]))) * o.s;
+    const [o, q, len] = [A.o[e], B.o[e], B.p.m - A.p.m], g = Math.max(-8, Math.min(8, ((o.Z[i] - o.Z[j]) * EX) / Math.max(0.01, o.E[i] - o.E[j]))) * o.s;
     const way = [A.p.up[0] - g * A.p.ca, A.p.up[1] + g * A.p.sa, 1], at = (k, t) => ['X', 'Y', 'Z'].map(v => o[v][k] + (q[v][k] - o[v][k]) * t);
-    for (let d = A.p.d; d < B.p.d - 1e-6;) {
-      const n = Math.floor(d / STRIPE + 1e-6), to = Math.min(B.p.d, (n + 1) * STRIPE), [t0, t1] = [d, to].map(v => (v - A.p.d) / len), c = KERBS[n % KERBS.length];
+    for (let d = A.p.m; d < B.p.m - 1e-6;) {
+      const n = Math.floor(d / STRIPE + 1e-6), to = Math.min(B.p.m, (n + 1) * STRIPE), [t0, t1] = [d, to].map(v => (v - A.p.m) / len), c = KERBS[n % KERBS.length];
       m.quad(...[at(j, t0), at(i, t0), at(i, t1), at(j, t1)].map((P, k) => { grow(b, ...P); return m.v(...P, way, c, 0, j === EDGE && (k === 0 || k === 3) ? 0.62 : 1); }));
       d = to;
     }

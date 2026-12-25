@@ -122,12 +122,12 @@ export function drawAlong(W) {
 // straw is in, its bales.
 const STREET = ['waste_basket', 'planter', 'bench', 'post_box', 'planter', 'bicycle_parking', 'bollards', null];
 export function furnish(W) {
-  const { detail, season, ours, near, cls, road, nearRoad, deck, onRoad, inTown, mouth, bankOf, G, inHouse, offWays, stood, DET, ctx, begins } = W, n0 = begins / ROAD_STEP;
+  const { detail, season, ours, near, cls, road, nearRoad, deck, onRoad, inTown, mouth, bankOf, G, inHouse, offWays, stood, DET, ctx, parts } = W;
   if (!detail) return;
   const alone = (x, y, r) => stood.every(([a, b]) => Math.abs(a - x) > r || Math.abs(b - y) > r);
-  for (const e of [-1, 1]) for (let i = 10 + (e > 0 ? 7 : 0); i - n0 < road.length; i += 11 + Math.floor(hash(i * 1.3 + e) * 8)) {
-    const n = i - n0;
-    if (n < 3) continue;
+  const next = (i, e) => i + 11 + Math.floor(hash(i * 1.3 + e) * 8);
+  for (const { n: first, to } of parts) for (const e of [-1, 1]) for (let i = 10 + (e > 0 ? 7 : 0), n; (n = i + first - road[first].no) <= to; i = next(i, e)) {
+    if (n < first + 3) continue;
     const p = road[n], side = mouth[e > 0 ? 1 : 0], o = e * (p.q.w / 2 + 1.72), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o,
       what = STREET[Math.floor(hash(i * 7.1 + e) * STREET.length)];
     if (!what || !inTown[n] || deck[n] || onRoad[n] || !ours(p.d) || !near.inside(x, y) || [-3, -2, -1, 0, 1, 2, 3].some(k => side[n + k]) || bankOf(n, e).drop > 0.4) continue;
@@ -141,9 +141,8 @@ export function furnish(W) {
     stood.push([x, y, { bollards: 3.3, bicycle_parking: 1.6, bench: 1 }[what] || 0.5]);
   }
   if (season !== 'summer' && season !== 'autumn') return;
-  for (const e of [-1, 1]) for (let m = 20; m - n0 < road.length; m += 52) {
-    const n = m - n0;
-    if (n < 0) continue;
+  for (const { n: first, to } of parts) for (const e of [-1, 1]) for (let m = 20, n; (n = m + first - road[first].no) <= to; m += 52) {
+    if (n < first) continue;
     const p = road[n], off = 14 + 26 * hash(m * 3.7 + e), k = 3 + Math.floor(hash(m * 5.9 + e) * 4), turn = hash(m + e) * Math.PI;
     if (hash(m * 2.3 + e * 1.7) > 0.3 || !ours(p.d) || inTown[n]) continue;
     for (let i = 0; i < k; i++) {
@@ -158,8 +157,8 @@ export function furnish(W) {
 
 // What its country sets beside our road: lamps, posts, kerbs, wires.
 export function drawRoadside(W) {
-  const { world, detail, ours, C, road, nearRoad, deck, rimAt, G, penAt, fitAt, onRoad, inTown, mouth, bankOf, facing, inHouse, offWays, known, ctx, rails, beside, poleAt,
-    stood } = W;
+  const { world, detail, ours, C, road, nearRoad, deck, rimAt, G, penAt, fitAt, onRoad, inTown, mouth, bankOf, facing, inHouse, offWays, ridden, known, ctx, rails, beside, poleAt,
+    stood } = W, others = offWays(0.3), mine = offWays(0.3, ridden), clear = (x, y) => others(x, y) && mine(x, y); // of every road, ours too
   // Lamps along our road: in town every 32 m, on a bridge each side every
   // 36 m; not where the map has its own lamps.
   if (detail > 0) {
@@ -183,7 +182,7 @@ export function drawRoadside(W) {
       if (!inTown[n] || mapped(p.x, p.y) || [-3, 0, 3].some(k => mouth[1][n + k])) continue;
       next = p.d + 32;
       const o = p.q.w / 2 + 0.7, x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
-      if (inHouse(x, y, 0.5) || !ours(p.d) || !offWays(0.3)(x, y)) continue;
+      if (inHouse(x, y, 0.5) || !ours(p.d) || !clear(x, y)) continue;
       const z = G.at(x, y) - 0.05;
       stood.push([x, y]);
       lamp(fitAt(x, y, z), x, y, z, facing(x, y, 6), C.lamp);
@@ -207,7 +206,7 @@ export function drawRoadside(W) {
         if (!ours(p.d) || mouth[e][n] || (own ? rails[e][n] > 0 : bankOf(n, s).drop > 0.7)) continue;
         const o = s * (p.q.w / 2 + 1.1), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o, z = G.at(x, y) - 0.05, D = penAt(x, y, 'deco');
         // Not in a bank or a face, nor down one.
-        if (own && (beside[n][e]?.h > 0.6 || Math.abs(z - p.z) > 1)) continue;
+        if (!clear(x, y) || (own && (beside[n][e]?.h > 0.6 || Math.abs(z - p.z) > 1))) continue;
         stood.push([x, y]);
         D.box(x, y, z, 0.12, 0.12, posts.high, 0, hex(posts.c), null);
         if (posts.band) for (let k = 0.72; k > 0 && (own || k === 0.72); k -= 0.28) D.box(x, y, z + posts.high * k, 0.13, 0.13, posts.high * 0.14, 0, hex(posts.band), null);
@@ -226,7 +225,7 @@ export function drawRoadside(W) {
         next = p.d + 35;
         // 2.2 m off the edge: its cross-arm (0.8 m) not over the road.
         const o = -(p.q.w / 2 + 2.2), x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
-        if (!inTown[n] || deck[n] || onRoad[n] || !ours(p.d) || inHouse(x, y, 0.5)) { hang(); continue; }
+        if (!inTown[n] || deck[n] || onRoad[n] || !ours(p.d) || inHouse(x, y, 0.5) || !mine(x, y)) { hang(); continue; }
         if (!poleAt(x, y, 'minor_line', 1.5)) { next = p.d + 5; continue; } // the wires hang on to one a little further
         // In a bend the wires would cut over the road, and none hang 70 m free: a new run from here.
         const last = run.at(-1), k = last ? Math.ceil(Math.hypot(x - last[0], y - last[1]) / 2) : 0;

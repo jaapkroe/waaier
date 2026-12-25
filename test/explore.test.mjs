@@ -9,10 +9,12 @@ import { Bunch } from '../web/js/engine/bunch.js';
 import { Explorer, graphOf } from '../web/js/engine/explore.js';
 import { at, outlook, place, startOf, unpack } from '../web/js/engine/route.js';
 import { crop, decode, raise } from '../web/js/engine/scenery.js';
-import { pathAt, placer } from '../web/js/engine/seen.js';
+import { LEVELS, PLANTS, camera, lens, look, pathAt, placer, trianglesOf } from '../web/js/engine/seen.js';
 import { Grid } from '../web/js/engine/world/grids.js';
 import { TREES } from '../web/js/engine/world/kinds.js';
+import { packWorld } from '../web/js/engine/world/pack.js';
 import { Guide } from '../web/js/view/guide3d.js';
+import { CORNER, model } from '../web/js/view/trees3d.js';
 
 // A world of 8 by 8 km round (0, 0), level but for `hill`(x, y), with these roads, each [class, surface, points, ...].
 const SIDE = 800;
@@ -105,17 +107,16 @@ test('right and then left goes left, and left and then right goes right, whichev
     const x = new Explorer(graphOf(worldOf([['tertiary', 'paved', [[0, -3000], [0, 500], [0, 900], [0, 3000]]],
       ...['left', 'right'].map(w => ['residential', 'paved', [[0, y[w]], [to[w] / 10, y[w]], [to[w], y[w]]]]),
       ...[-3000, 3000].map(v => ['residential', 'paved', [[to[first] / 10, y[first]], [to[first] / 10, v]]])])), where(0, 0, 0));
-    const before = x.turns(150), plain = [...x.route.lat], w = x.window(150), far = way => `${first}, ${then}, ${nearer} nearer: ${JSON.stringify(way)}`;
+    const before = x.turns(150), plain = [...x.route.lat], w = x.window(150, 6000), whole = x.until(w, 150), far = way => `${first}, ${then}, ${nearer} nearer: ${JSON.stringify(way)}`;
     assert.deepEqual([before.left.in, before.right.in], [y.left, y.right].map(Math.round), far(before));
     assert.ok(x.turn(first, 150));
     assert.deepEqual(x.turns(150), { ...before, chosen: first }, 'each button says how far its press goes, whichever is chosen');
-    assert.ok(w.until < w.to);
     assert.ok(x.turn(then, 150));
     assert.deepEqual(x.turns(150), { ...before, chosen: then });
     near(xy(x.route, 150 + y[then] + 200), [side * 200, y[then]]);
-    // And taken back: the road and its windows are as they were.
+    // And taken back: the road, and how far it is finished, are as they were.
     assert.ok(x.turn('on', 150));
-    assert.deepEqual([x.turns(150), x.route.lat, w.until], [before, plain, w.to]);
+    assert.deepEqual([x.turns(150), x.route.lat, x.until(w, 150)], [before, plain, whole]);
   }
 });
 
@@ -128,18 +129,24 @@ test('where the road ends, or the world, one turns round, and rides back as high
   assert.deepEqual([x.turns(150).left, x.turns(150).right], [null, null]);
 });
 
-test('a window is the road round the rider as a route of its own, and says from where another turn makes it wrong', () => {
-  const x = new Explorer(graphOf(worldOf(TOWN)), where(0, -200, 0));
+test('of the roads round the rider the nearest are finished, each a part of its street, whichever way one goes', () => {
+  const x = new Explorer(graphOf(worldOf(TOWN)), where(0, -200, 0)), J = 1350; // the crossing at y = 1000
   ride(x, 1000);
-  const w = x.window(1000);
-  assert.equal(w.from % 30, 0);
-  assert.ok(w.from <= 700 && w.from > 660);
-  assert.equal(w.own.length, w.route.n);
-  assert.equal(w.until, x.route.total);
-  near(xy(w.route, 1000 - w.from), xy(x.route, 1000), 1);
+  const w = x.window(1000, 4000), long = w.rides.reduce((m, r) => m + r.to - r.from, 0), on = (r, d) => xy(r.route, d);
+  assert.ok(long > 3700 && long < 4100, `${long} m`);
+  // The main road is one street through the crossing, up to the road it ends on; of the one over it each arm ends on that.
+  const main = w.rides.find(r => r.own[0][0] === 'secondary'), arm = v => v.rides.find(r => r.own[0][0] === 'residential' && on(r, r.from + 50)[0] < 0), side = arm(w);
+  near(on(main, main.to), [0, 2000]);
+  assert.ok(on(main, main.from)[1] < 700, 'also behind the rider');
+  assert.equal(w.rides.filter(r => r.own[0][0] === 'residential').length, 2);
+  assert.ok(side.to - side.from > 140 && Math.min(...[side.from, side.to].map(d => Math.abs(on(side, d)[0]))) < 3, `the street is finished from ${on(side, side.from)} to ${on(side, side.to)}`);
+  assert.ok(x.until(w, 1000) > 1000 + 1200, `the way ahead up to ${x.until(w, 1000)}`);
+  // A turn: the same of all of it that both have, sample for sample; and the way that is chosen further.
   x.turn('left', 1000);
-  assert.ok(Math.abs(w.until - 1350) < 2 && w.to > w.until);
-  assert.equal(x.window(1000).until, x.route.total);
+  assert.ok(x.until(w, 1000) > J + 140 && x.until(w, 1000) < J + 1000, `${x.until(w, 1000)}`);
+  const v = x.window(1000, 4000), again = arm(v);
+  assert.deepEqual([again.route, again.seed, again.from % 2.5, side.from % 2.5], [side.route, side.seed, 0, 0]);
+  assert.ok(again.to - again.from > side.to - side.from + 300);
 });
 
 test('the way is lit from some way before a junction with a choice until past it, and round the end of the road; not where one only rides on', () => {
@@ -157,37 +164,35 @@ test('the way is lit from some way before a junction with a choice until past it
 });
 
 test('where the world is not built in time one turns round, back over the road one came by; where it is, one rides on', () => {
-  // A turn chosen just before the crossing: the window built has the road ahead, and up to 150 m of the street beside it.
+  // A turn chosen just before the crossing: the window built has the road ahead, and some of the street beside it.
   const x = new Explorer(graphOf(worldOf(TOWN)), where(0, -200, 0)), J = 1350;
   ride(x, 1200);
-  const w = x.window(1200);
-  assert.equal(x.whole(w), Infinity);
+  const w = x.window(1200, 2200);
   x.turn('left', 1300);
-  const E = x.whole(w);
-  assert.ok(E >= J + 140 && E <= J + 150, `whole up to ${E}`);
+  const E = x.until(w, 1300);
+  assert.ok(E >= J + 140 && E <= J + 270, `finished up to ${E}`);
   const plain = [...x.route.lat];
-  x.built = x.whole(w);
+  x.built = x.until(w, 1300);
   assert.equal(x.end(1300), Infinity, 'too far off to show');
-  assert.equal(x.end(1420), E);
-  assert.equal(x.turns(1420).back, E - 1420);
-  assert.deepEqual(x.lit(1440, 1600), [[E - 70, E]], 'lit up to it');
+  assert.equal(x.end(E - 80), E);
+  assert.equal(x.turns(E - 80).back, 80);
+  assert.deepEqual(x.lit(E - 60, E + 100), [[E - 70, E]], 'lit up to it');
   // It comes: nothing has changed.
   x.built = Infinity;
-  x.go(1460);
-  assert.deepEqual([x.end(1460), x.route.lat.slice(0, plain.length)], [Infinity, plain]);
+  x.go(E - 40);
+  assert.deepEqual([x.end(E - 40), x.route.lat.slice(0, plain.length)], [Infinity, plain]);
   // It does not come: round, and at the crossing one can choose again, on land that is built.
   const y = new Explorer(graphOf(worldOf(TOWN)), where(0, -200, 0));
   ride(y, 1200);
-  const v = y.window(1200);
+  const v = y.window(1200, 2200);
   y.turn('left', 1300);
-  for (let d = 1300; d < J + 280; d += 5) {
-    y.built = y.whole(v);
+  for (let d = 1300; d < 2 * E - J - 20; d += 5) {
+    y.built = y.until(v, d);
     y.go(d);
     if (d > E - 20) assert.ok(y.built > d + 100, `turned round once, ${d} m along: ${y.built}`);
-    if (d === E + 50) assert.ok(y.turns(d).left.in < 100 && y.turns(d).right.in < 100, 'the crossing again');
+    if (d === 2 * E - J - 50) assert.ok(y.turns(d).left.in < 100 && y.turns(d).right.in < 100, 'the crossing again');
   }
   for (const m of [0, 50, 200]) near(xy(y.route, E + m), [J - E + m, 1000]);
-  assert.equal(Math.round(v.until), J);
   assert.deepEqual([x.parted, y.parted], [1, 2], 'how often another road came ahead: the turn, and the turn and round');
   for (let i = 1; i < y.route.n; i++) assert.ok(Math.abs(y.route.ele[i] - y.route.ele[i - 1]) < 0.1);
 });
@@ -198,13 +203,14 @@ test('turned round just past a junction one rides back through it as one came, a
   const x = new Explorer(graphOf(worldOf([['tertiary', 'paved', [[0, -3000], [0, 1000], [0, 3000]]], ['residential', 'paved', [[0, 1000], [-145, 1000]]],
     ['primary', 'paved', [[-2145, 3000], [-145, 1000]]], ['primary', 'paved', [[-145, 1000], [-1237, -2000]]]])), where(0, -200, 0));
   ride(x, 1200);
-  const w = x.window(1200), J = 1350;
+  const w = x.window(1200, 4000), J = 1350;
   x.turn('left', 1300);
-  const E = x.whole(w);
-  assert.ok(E > J + 145 && E < J + 155, `whole up to ${E}`);
+  // As if no more were built.
+  const E = J + 150;
+  x.until = () => (x.parted > 1 ? Infinity : E);
   let rounds = 0;
   for (let d = 1300; d < E + 100; d += 5) {
-    const was = (x.built = x.whole(w));
+    const was = (x.built = x.until(w));
     assert.ok(was > d, `at ${d} m one is past what is built, ${was}`);
     x.go(d);
     rounds += x.built > was;
@@ -216,8 +222,8 @@ test('turned round just past a junction one rides back through it as one came, a
 // The line the 3D world draws the road along (world/line.js) leaves out the points of a straight road: not the one where one turns round.
 test('a straight road ridden to its end and back is drawn to its end and back', () => {
   // From 150 m south to a dead end 700 m north, then back, and on as straight past where one began.
-  const x = new Explorer(graphOf(worldOf([['residential', 'paved', [[0, -3000], [0, 700]]]])), where(0, 0, 0)), w = x.window(150), there = placer(w.route, 52, 6);
-  for (let d = 0; d <= w.to; d += 50) near([there(d).x, there(d).y], xy(w.route, d), 6);
+  const { route } = new Explorer(graphOf(worldOf([['residential', 'paved', [[0, -3000], [0, 700]]]])), where(0, 0, 0)), there = placer({ ...route, exact: true }, 52, 6);
+  for (let d = 0; d <= route.total; d += 50) near([there(d).x, there(d).y], xy(route, d), 6);
   near([there(850).x, there(850).y], [0, 700], 6);
 });
 
@@ -227,11 +233,11 @@ test('the way lit lies where I ride, past a junction and round at the end, and t
     let band;
     const gl = new Proxy({}, { get: (_, k) => (k === 'bufferData' ? (_a, b) => { band = b; } : /^[A-Z]/.test(k) ? 0 : () => ({})) });
     const x = new Explorer(graphOf(worldOf([['tertiary', 'paved', [[0, -3000], [0, 100], [0, 700]]], ['residential', 'paved', [[0, 100], [3000, 100]]]])), where(0, 0, 0));
-    const { route } = x.window(150), there = placer(route, 52, 6), path = { lane: keep * 1.1, leeway: new Float32Array(9999).fill(2) }, me = new Bunch({ keep }).of('me', 0).side;
+    const route = { ...x.route, exact: true }, there = placer(route, 52, 6), path = { lane: keep * 1.1, leeway: new Float32Array(9999).fill(2) }, me = new Bunch({ keep }).of('me', 0).side;
     there.keep = keep;
     const guide = new Guide(gl, () => null, '#1e6b62'), course = { place: there, path, route, from: 0 }, end = x.end(600);
     for (const [d, from, to] of [[240, 240, 290], [end - 60, end - 60, end], [end + 5, end + 5, end + 40]]) {
-      guide.at(x, d, () => course);
+      guide.at(x, d, course);
       for (let m = from; m < to; m += 7) {
         const p = there.ride(m, pathAt(path, route, m, me)), rows = Array.from({ length: band.length / 6 }, (_, i) => band.subarray(i * 6, i * 6 + 6)).filter(q => Math.abs(q[4] - m) <= 0.51);
         const mid = k => rows.reduce((a, q) => a + q[k], 0) / rows.length;
@@ -240,9 +246,9 @@ test('the way lit lies where I ride, past a junction and round at the end, and t
     }
     const [sign] = guide.signs;
     sign.map = 'its picture';
-    guide.at(x, end + 20, () => course);
+    guide.at(x, end + 20, course);
     assert.equal(guide.signs[0]?.map, 'its picture');
-    guide.at(x, end + 40, () => course);
+    guide.at(x, end + 40, course);
     assert.equal(guide.signs.length, 0, 'gone once one is round');
   }
 });
@@ -276,24 +282,47 @@ test('20 km through a real world: no step, no wall, no end', none, () => {
   }
 });
 
-// The next window comes in place of the one drawn, and so must have the same trees, cars and benches along the road, and the road itself.
-test('what stands along the road by chance stands there in the next window too', none, () => {
-  const { world, x } = real(), sky = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
-  const [a, b] = [400, 1130].map(d => {
-    ride(x, d);
-    const w = x.window(d);
-    return { ...w, W: raise({ ...crop(world, w.route, [0, w.route.total]), own: w.own, signs: '' }, w.route, { detail: 1, sky, from: w.from }) };
-  });
-  const from = b.from + 60, to = a.to - 60;
-  // What stands within 60 m of the road that both have.
-  const there = ({ W, from: f }) => {
-    const trees = [...W.blocks.values()].flatMap(bl => TREES.flatMap(k => bl.trees?.[k] || []).flatMap(t => Array.from({ length: t.n }, (_, i) => ({ x: t.a[i * 8], y: t.a[i * 8 + 1] }))));
-    return [...trees, ...W.life.still].filter(p => { const { n, d } = W.nearRoad(p.x, p.y, 60); return n >= 0 && d < 60 && W.road[n].d + f > from && W.road[n].d + f < to; });
+// A turn changes nothing of the world that one sees: the next window comes in place of the one drawn, and has the same roads round the
+// junction, with the same paint on them, and the same trees, cars and benches beside them. And on both one rides on the road as it lies.
+test('left, straight on or right at a junction, the world round it is the same, and one rides on its roads', none, () => {
+  const { world, x } = real(), sky = { season: 'summer', time: 'day', weather: 'clear', lat: 52 }, d = 350;
+  const built = () => { const w = x.window(d, 8000); return { ...w, W: raise(crop(world, null, undefined, w.rides), null, { detail: 1, sky, rides: w.rides }) }; };
+  ride(x, d);
+  const a = built(), { in: m } = x.turns(d).right, { lat0, lon0 } = world, J = placer({ ...x.route, exact: true }, lat0, lon0)(d + m);
+  assert.ok(m > 20 && m < 100, `the next to the right is in ${m} m`);
+  x.turn('right', d);
+  const b = built(), near150 = p => Math.hypot(p.x - J.x, p.y - J.y) < 150;
+  const same = (list, what, by, least) => {
+    const [A, B] = [a, b].map(({ W }) => list(W).filter(near150)), has = new Map(), key = (i, j) => i * 1e6 + j;
+    for (const q of B) { const k = key(Math.floor(q.x), Math.floor(q.y)); (has.get(k) || has.set(k, []).get(k)).push(q); }
+    const one = A.filter(p => [-1, 0, 1].some(i => [-1, 0, 1].some(j => (has.get(key(Math.floor(p.x) + i, Math.floor(p.y) + j)) || []).some(q => Math.hypot(p.x - q.x, p.y - q.y) < by && !(Math.abs(p.z - q.z) > 0.2))))).length;
+    assert.ok(A.length > 100 && one >= least * Math.max(A.length, B.length), `${what}: ${one} of ${A.length} and ${B.length} are the same`);
   };
-  const [A, B] = [there(a), there(b)], same = A.filter(p => B.some(q => Math.hypot(p.x - q.x, p.y - q.y) < 0.25)).length;
-  assert.ok(A.length > 500 && same > 0.97 * Math.max(A.length, B.length), `${same} of ${A.length} and ${B.length} are the same`);
-  for (const p of a.W.road) {
-    const n = (p.d + a.from - b.from) / 2.5, q = b.W.road[n];
-    if (p.d + a.from > from && p.d + a.from < to) assert.ok(Math.hypot(p.x - q.x, p.y - q.y, p.z - q.z) < 1, `the road lies ${p.x - q.x}, ${p.y - q.y}, ${p.z - q.z} m aside`);
+  same(W => W.road.filter((_, n) => !W.between[n]), 'our roads', 0.01, 1);
+  same(W => [...W.blocks.values()].flatMap(({ m: { mark } }) => (mark ? Array.from({ length: mark.nv }, (_, i) => ({ x: mark.p[i * 3], y: mark.p[i * 3 + 1], z: mark.p[i * 3 + 2] })) : [])), 'the paint', 0.02, 0.99);
+  same(W => [...[...W.blocks.values()].flatMap(bl => TREES.flatMap(k => bl.trees?.[k] || []).flatMap(t => Array.from({ length: t.n }, (_, i) => ({ x: t.a[i * 8], y: t.a[i * 8 + 1] })))), ...W.life.still.map(({ x, y }) => ({ x, y }))],
+    'trees, cars and people', 0.25, 0.97);
+  // The way over it: on the middle of a finished road but where one turns, as high as it, and without a step.
+  const { W } = b, packed = { lat0, lon0, roads: Float32Array.from(W.road.flatMap((p, n) => (W.between[n] ? [NaN, NaN, NaN, NaN] : [p.x, p.y, p.z, p.dir]))),
+    leeway: new Float32Array(W.road.length).fill(2), falls: Float32Array.from(W.road.flatMap(p => p.fall)) };
+  const c = x.course(d, packed, W.G, () => 1), to = Math.min(x.until(b, d), x.route.total);
+  assert.ok(to > d + m + 300);
+  let off = 0, was = null;
+  for (let e = c.from; e < to - 5; e++) {
+    const p = c.place(e - c.from), { n, d: by } = W.nearRoad(p.x, p.y, 20), q = W.road[n];
+    assert.ok(by < 6, `${by} m from any road, ${e - d} m on`);
+    off += by > 1.6;
+    if (by < 1) assert.ok(Math.abs(p.z - W.surface(q, (p.x - q.x) * q.ca - (p.y - q.y) * q.sa)) < 0.2, `not as high as the road, ${e - d} m on`);
+    if (was) assert.ok(Math.abs(p.z - was.z) < 0.25 && Math.hypot(p.x - was.x, p.y - was.y) < 1.6, `a step ${e - d} m on`);
+    was = p;
+  }
+  assert.ok(off < 40, `${off} m beside a road`);
+  // And no more in a picture than the detail may, as on a route (budget.test.mjs).
+  const p = packWorld(W), models = Object.fromEntries([...TREES, ...PLANTS].map(kind => [kind, [0, 1].map(level => model(kind, level, 1, p.uses.bare.includes(kind)).length / CORNER / 3)]));
+  for (let e = d - c.from; e < d - c.from + 400; e += 50) {
+    const cam = camera(c.place, e, 0), view = lens(cam, 1280, 800);
+    look(p, view, cam);
+    const many = Object.values(trianglesOf(p, 1, cam, models, Math.atan2(1280, 2 * view.F), true)).reduce((s, v) => s + v, 0);
+    assert.ok(many < LEVELS[1].tris, `${Math.round(many)} triangles ${e} m on`);
   }
 });

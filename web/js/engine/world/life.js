@@ -8,8 +8,8 @@ import { hairpins } from './line.js';
 // Who lives, stands and drives along it (actors.js).
 export function fillLife(W) {
   const {
-    world, route, lines, DET, ours, mine, S, riding, near, cls, road, place, around, nearRoad, wet, deck, G, far2, onRoad, mouth, boxOf,
-    toStreet, built, inHouse, offRoad, file, offWays, inTown, stood, stands, signs, rails, surface, tracks, begins, roams,
+    world, route, parts, lines, DET, ours, mine, S, riding, near, cls, road, place, around, nearRoad, wet, deck, G, far2, onRoad, mouth, boxOf,
+    toStreet, built, inHouse, offRoad, file, offWays, inTown, stood, stands, signs, rails, surface, tracks,
   } = W;
   // What they keep off besides the roads and the houses, filed as the ways:
   // streams, railways, fences and hedges, gardens and steps (stands), and what
@@ -32,12 +32,12 @@ export function fillLife(W) {
     }
     return [...best.values()];
   };
-  // The same ones on every window of the road of who explores.
-  const [lat, lon] = roams ? [world.lat0, world.lon0] : [route.lat[0], route.lon[0]], seed = Math.round(lat * 1e5) ^ Math.round(lon * 1e5);
+  const [lat, lon] = route.n ? [route.lat[0], route.lon[0]] : [world.lat0, world.lon0], seed = Math.round(lat * 1e5) ^ Math.round(lon * 1e5);
   const lifeAt = d => Math.min(road.length - 1, Math.max(0, Math.round(d / ROAD_STEP)));
   const life = actors(route, {
-    id: world.id, code: world.land, seed, begins, region: S, keep: riding, total: route.total, loop: route.loop,
-    step: ROAD_STEP, road: road.map(p => ({ d: p.d, x: p.x, y: p.y, z: p.z, dir: p.dir, w: p.q.w, k: p.k })), place, ours,
+    id: world.id, code: world.land, seed, region: S, keep: riding, total: route.total, loop: route.loop,
+    step: ROAD_STEP, parts: route.n ? null : parts.map(({ n, to }) => ({ d: road[n].d, m: road[n].m, long: road[to].d - road[n].d })),
+    road: road.map(p => ({ d: p.d, m: p.m, no: p.no, x: p.x, y: p.y, z: p.z, dir: p.dir, w: p.q.w, k: p.k })), place, ours,
     half: d => road[lifeAt(d)].q.w / 2, again: d => onRoad[lifeAt(d)], town: n => inTown[n],
     bare: (n, e) => !!road[n] && !mouth[e > 0 ? 1 : 0][n] && !deck[n] && !onRoad[n],
     railed: (n, e) => rails[e > 0 ? 1 : 0][n] > 0, rise: (n, off) => surface(road[n], off) - road[n].z,
@@ -46,6 +46,11 @@ export function fillLife(W) {
       let hit = false;
       around(q.x, q.y, 10, p => { hit ||= Math.abs(p.d - q.d) > 60 && Math.cos(p.dir - q.dir) < 0.2 && Math.hypot(p.x - q.x, p.y - q.y) < 10; });
       return hit;
+    },
+    // Our road as its surface lies, another a little over the land.
+    top: (x, y) => {
+      const h = far2(x, y) < 20 ? nearRoad(x, y, 12) : { n: -1 }, p = road[h.n];
+      return p && h.d < p.q.w / 2 ? surface(p, (x - p.x) * p.ca - (y - p.y) * p.sa) : G.at(x, y) + 0.04;
     },
     wheels: n => !/gravel|dirt/.test(road[n].q.mat),
     at: (x, y) => NAMED[cls.nearest(x, y)], z: (x, y) => G.at(x, y), inside: (x, y) => near.inside(x, y), mine, far: far2,
@@ -56,6 +61,6 @@ export function fillLife(W) {
     yards: (world.houses || []).filter(h => /^(farm|barn|farm_auxiliary|cowshed|stable)$/.test(h[7])).map(([x, y, l, w]) => ({ x, y, r: Math.max(l, w) / 2 })),
     streams: (world.streams || []).filter(([kind]) => kind === 'river' || kind === 'stream').flatMap(([, pts]) => murmur(pts)),
     views: (world.points || []).filter(([k]) => k === 'viewpoint').map(([, x, y]) => ({ x, y })),
-  }, lines, hairpins(route), DET.life);
+  }, lines, route.n ? hairpins(route) : [], DET.life);
   Object.assign(W, { life });
 }

@@ -49,7 +49,7 @@ export function drawRoofs(W) {
       const flat = P[k].map(([x, y, z]) => [((x - ends[k].x) * ends[k].ca - (y - ends[k].y) * ends[k].sa) * -e, z]);
       for (const t of earcut(flat)) m.tri(...t.map(i => ids[i]));
     }
-    if (sharp && Math.floor(p.d / COLUMN) !== Math.floor((p.d - ROAD_STEP) / COLUMN)) {
+    if (sharp && Math.floor(p.m / COLUMN) !== Math.floor((p.m - ROAD_STEP) / COLUMN)) {
       const [x, y, z] = across(p, -p.q.w / 2 - 1, -0.4);
       penAt(x, y, 'road').cyl(x, y, z, p.z + 4.8, 0.3, 0.3, 12, CONCRETE);
     }

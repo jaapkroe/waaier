@@ -25,23 +25,22 @@ export class Guide {
     gl.bindVertexArray(null);
   }
 
-  // For who rides d m along: the way and the barrier, on the road that courseOf(m) says lies m along (world3d.js's), none where it has none
-  // yet. Whether they are others now.
-  at(explorer, d, courseOf) {
+  // For who rides d m along: the way and the barrier on it (`on`: world3d.js's course). Whether they are others now.
+  at(explorer, d, on) {
     this.d = d;
-    const end = explorer.end(d, PAST), there = d < end, on = courseOf(d + AHEAD), key = [explorer.route.grows, Math.floor(d / AGAIN), end, there].join();
+    const end = explorer.end(d, PAST), there = d < end, key = [explorer.route.grows, Math.floor(d / AGAIN), end, there].join();
     if (key === this.key && on === this.on) return false;
     Object.assign(this, { key, on });
     const out = [];
     // The way there and the way back lie on each other on a narrow road: the one until one is round, then the other.
     for (const q of explorer.lit(d, d + AHEAD)) {
-      const [lo, hi] = there ? [q[0], Math.min(q[1], end + TURNED)] : [Math.max(q[0], end), q[1]], c = hi > lo && courseOf(hi);
-      if (c) this.#band(out, c, q, lo, hi);
+      const [lo, hi] = there ? [q[0], Math.min(q[1], end + TURNED)] : [Math.max(q[0], end), q[1]];
+      if (hi > lo) this.#band(out, on, q, lo, hi);
     }
     this.n = out.length / NUMBERS;
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.buffer);
     this.gl.bufferData(this.gl.ARRAY_BUFFER, new Float32Array(out), this.gl.DYNAMIC_DRAW);
-    this.#barrier(end, end < Infinity ? courseOf(end) : null);
+    this.#barrier(end, end < Infinity ? on : null);
     return true;
   }
 

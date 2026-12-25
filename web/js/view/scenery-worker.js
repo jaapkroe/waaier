@@ -4,10 +4,9 @@
 // In: {url, packed, cut, route, detail, sky, span, beside, held, lines}
 // (packed: what the file has, where it was fetched before; cut: whether it is
 // of a longer stretch than span; what the others are, build says). For who
-// explores a window of the road that grows: its route, with own, the class and
-// surface of each of its points, and from, m along the ride where it begins;
-// and at first {url, roads: true} for the roads of that world: {graph}
-// (engine/explore.js's graphOf).
+// explores rides, the roads of a window, in place of the route; and at first
+// {url, roads: true} for the roads of that world: {graph} (engine/explore.js's
+// graphOf).
 // Out: {progress: {stage, at, to}, uses} as it goes (at and to: how far of
 // all, 0..1, as the stage begins and once it is done; uses: what is built
 // needs a picture of, engine/world/pack.js's usesOf), then the meshes, their
@@ -47,7 +46,7 @@ async function download(url) {
   return all.buffer;
 }
 
-self.onmessage = async ({ data: { url, packed, cut, route, own, from, roads, detail, sky, span, beside, held, lines } }) => {
+self.onmessage = async ({ data: { url, packed, cut, route, rides, roads, detail, sky, span, beside, held, lines } }) => {
   try {
     const t0 = performance.now();
     packed ||= await download(url);
@@ -57,12 +56,11 @@ self.onmessage = async ({ data: { url, packed, cut, route, own, from, roads, det
     let world = decode(raw);
     if (roads) { postMessage({ graph: graphOf(world) }); return; }
     // A route of the same name elsewhere is not this one.
-    const kx = 111195.08 * Math.cos((world.lat0 * Math.PI) / 180), i = Math.min(route.n - 1, Math.round(Math.max(0, span?.[0] || 0) / route.step));
-    const x = (route.lon[i] - world.lon0) * kx, y = (route.lat[i] - world.lat0) * 111195.08;
+    const line = route || rides[0].route, kx = 111195.08 * Math.cos((world.lat0 * Math.PI) / 180), i = Math.min(line.n - 1, Math.round(Math.max(0, span?.[0] || 0) / line.step));
+    const x = (line.lon[i] - world.lon0) * kx, y = (line.lat[i] - world.lat0) * 111195.08;
     if (!world.near.inside(x, y)) throw new Error('the route is not in this world');
-    if (cut) world = crop(world, route, span || [0, route.total]);
-    if (own) world = { ...world, own, signs: '' }; // the numbers of its hairpins and its posts go by the whole route
-    const out = build(world, route, { detail, sky, span, beside, held, lines, from, step: (k, uses) => tell(k, ...SPANS[k], uses) });
+    if (cut || rides) world = crop(world, route, span || [0, route?.total], rides);
+    const out = build(world, route, { detail, sky, span, beside, held, lines, rides, step: (k, uses) => tell(k, ...SPANS[k], uses) });
     tell('upload', UPLOAD, 1);
     out.stats.load = Math.round(t1 - t0);
     out.stats.ms = Math.round(performance.now() - t1);

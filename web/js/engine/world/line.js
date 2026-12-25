@@ -49,14 +49,17 @@ export const TURN_R = 1;        // m: who rides near the middle turns back at th
 // that a road turning at a junction does not fold over itself on the inside
 // (a radius of 2 m, as CORNER alone gives at 135°, is less than half a
 // road's width). Sampled every metre. A road ridden twice (out and back)
-// lies on the first time's line.
+// lies on the first time's line. A road whose points are the map's own (exact:
+// the explorer's, explore.js) keeps nearer to them: so two of them that go one way
+// lie on each other, and who turns off one does so within the kerbs.
 export const LINE_TOL = 1.2;
 export const CORNER = 2;
 export const TURN = 8;
+const EXACT = { tol: 0.3, corner: 0.3, turn: 5, most: 12 /* m of a road that an arc takes at most */ };
 const EVEN = 5; // the route's points
 const ONTO = 0.3; // m aside in each m along
 export function line(route, lat0, lon0) {
-  const kx = M * Math.cos((lat0 * Math.PI) / 180), n = route.n;
+  const kx = M * Math.cos((lat0 * Math.PI) / 180), n = route.n, { tol, corner, turn, most } = route.exact ? EXACT : { tol: LINE_TOL, corner: CORNER, turn: TURN, most: Infinity };
   const X = Float64Array.from(route.lon, v => (v - lon0) * kx), Y = Float64Array.from(route.lat, v => (v - lat0) * M);
   // A lap that ends where it starts is a ring.
   const ring = route.loop && Math.hypot(X[n - 1] - X[0], Y[n - 1] - Y[0]) < 15;
@@ -73,11 +76,11 @@ export function line(route, lat0, lon0) {
         if (e > worst) { worst = e; at = k; }
       }
       // Straight, but it may run on past one of its ends and come back, where one turned round: that is a corner too.
-      if (worst <= LINE_TOL && l > 1e-9) for (let k = i + 1; k < j; k++) {
+      if (worst <= tol && l > 1e-9) for (let k = i + 1; k < j; k++) {
         const on = ((X[k] - X[i]) * dx + (Y[k] - Y[i]) * dy) / l, past = Math.max(-on, on - l);
         if (past > worst) { worst = past; at = k; }
       }
-      if (worst > LINE_TOL) { keep[at] = 1; stack.push([i, at], [at, j]); }
+      if (worst > tol) { keep[at] = 1; stack.push([i, at], [at, j]); }
     }
   };
   keep[0] = keep[n - 1] = 1;
@@ -102,7 +105,7 @@ export function line(route, lat0, lon0) {
     const th = Math.abs(wrap(Math.atan2(cx - bx, cy - by) - Math.atan2(bx - ax, by - ay)));
     turnAt[k] = th;
     if (th < 1e-3 || th > 2.8) continue;
-    const r = Math.min(Math.min(l1, l2) / 2 / Math.tan(th / 2), Math.max(TURN, CORNER / (1 / Math.cos(th / 2) - 1)));
+    const r = Math.min(Math.min(l1 / 2, l2 / 2, most) / Math.tan(th / 2), Math.max(turn, corner / (1 / Math.cos(th / 2) - 1)));
     Rad[k] = r;
     T[k] = r * Math.tan(th / 2);
   }
@@ -216,14 +219,15 @@ export function line(route, lat0, lon0) {
 }
 
 // Where d is on the route, in metres east and north of (lat0, lon0), and
-// which way the road runs there (rad, clockwise from north): on line().
+// which way the road runs there (rad, clockwise from north): on line(); as
+// high as `high` ({step, ele}) has it, else the route.
 // .ride(d, off): where one rides there, off m right of the middle
 // (.keep: 1 on a road kept on the right, -1 on the left), as high as the road
 // lies there. Where the road turns
 // back on itself (its end, ridden back, or a lap that goes out and back) that
 // is a half circle before the end, from one side of the road to the other:
 // as long as the metres ridden meanwhile, so nobody jumps across.
-export function placer(route, lat0, lon0) {
+export function placer(route, lat0, lon0, high = route) {
   const c = line(route, lat0, lon0), { X, Y, D, N, h, L, ring, S } = c;
   const fn = d => {
     const { x, back } = place(route, d), u = x / route.step, i = Math.min(route.n - 2, Math.floor(u)), f = u - i;
@@ -231,8 +235,8 @@ export function placer(route, lat0, lon0) {
     if (ring) s = ((s % L) + L) % L; else s = Math.min(L, Math.max(0, s));
     const v = s / h, j = Math.min(N - 2, Math.floor(v)), t = v - j;
     const dir = D[j] + wrap(D[j + 1] - D[j]) * t + (back ? Math.PI : 0);
-    const [ax, ay, az] = fn.slip;
-    return { x: X[j] + (X[j + 1] - X[j]) * t + ax, y: Y[j] + (Y[j + 1] - Y[j]) * t + ay, z: route.ele[i] + (route.ele[i + 1] - route.ele[i]) * f + az, dir };
+    const [ax, ay, az] = fn.slip, w = x / high.step, k = Math.min(high.ele.length - 2, Math.floor(w));
+    return { x: X[j] + (X[j + 1] - X[j]) * t + ax, y: Y[j] + (Y[j + 1] - Y[j]) * t + ay, z: high.ele[k] + (high.ele[k + 1] - high.ele[k]) * (w - k) + az, dir };
   };
   fn.slip = [0, 0, 0]; // m that all of it lies aside and higher, while one road gives way to another (view/world3d.js's #course)
   fn.loop = route.loop;

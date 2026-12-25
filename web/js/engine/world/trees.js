@@ -33,7 +33,7 @@ const ROW = 260;    // m: so long is a stretch of a road with a row of trees
 export function plantTrees(W) {
   const {
     world, detail, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, blockAt, grow, far2, tw, th, tileFar, inHouse, onYard, noTree,
-    decks, offWays, stood, beside, onStream, begins, topAt, levelBy, inner, bankAt,
+    decks, offWays, stood, beside, onStream, topAt, levelBy, inner, bankAt,
   } = W;
   phase('trees');
   let treeCount = 0;
@@ -156,8 +156,8 @@ export function plantTrees(W) {
     for (let n = 1; n + 1 < road.length; n++) {
       const p = road[n], own = p.has?.rows, [share, kinds, gap] = own ? [1, ...own] : S.rows || [];
       if (!kinds) continue;
-      const at = Math.floor((p.d + begins) / ROW), kind = pickOf(kinds, hash2(at, near0 + 5));
-      if (hash2(at, near0) > share || Math.floor((p.d + begins) / gap) === Math.floor((road[n - 1].d + begins) / gap) || !ours(p.d) || twice[n] || deck[n]) continue;
+      const at = Math.floor(p.m / ROW), kind = pickOf(kinds, hash2(at, near0 + 5));
+      if (hash2(at, near0) > share || Math.floor(p.m / gap) === Math.floor(road[n - 1].m / gap) || !ours(p.d) || twice[n] || deck[n]) continue;
       for (const e of [-1, 1]) {
         if (!own && hash2(at, near0 + 9) > 0.55 && (e > 0) !== hash2(at, near0 + 11) > 0.5) continue;
         if (mouth[e > 0 ? 1 : 0][n]) continue;
@@ -165,7 +165,7 @@ export function plantTrees(W) {
         const x = p.x + Math.cos(p.dir) * o, y = p.y - Math.sin(p.dir) * o;
         const land = cls.nearest(p.x + Math.cos(p.dir) * e * 14, p.y - Math.sin(p.dir) * e * 14);
         if (own ? WATERS.includes(land) : !OPEN.includes(land) && land !== HEATH) continue;
-        plant(x, y, kind, sizeOf(kind, 0.35 + 0.4 * hash2(n, e + 3)), n * 7 + e);
+        plant(x, y, kind, sizeOf(kind, 0.35 + 0.4 * hash2(p.no, e + 3)), p.no * 7 + e);
       }
     }
   }
@@ -174,12 +174,12 @@ export function plantTrees(W) {
     const key = (x, y) => cellKey(Math.floor(x / 20), Math.floor(y / 20)), has = new Set((world.trees || []).map(([x, y]) => key(x, y)));
     for (let n = 1; n + 1 < road.length; n++) {
       const p = road[n];
-      if (Math.floor((p.d + begins) / ELMS) === Math.floor((road[n - 1].d + begins) / ELMS) || !ours(p.d) || twice[n] || deck[n] || !inner(p.x, p.y)) continue;
+      if (Math.floor(p.m / ELMS) === Math.floor(road[n - 1].m / ELMS) || !ours(p.d) || twice[n] || deck[n] || !inner(p.x, p.y)) continue;
       for (const e of [-1, 1]) {
         const at = o => [p.x + p.ca * e * (p.q.w / 2 + o), p.y - p.sa * e * (p.q.w / 2 + o)], [x, y] = at(KERB + 0.4);
         if (mouth[e > 0 ? 1 : 0][n] || ![3, 5, 7, 9].some(o => WATERS.includes(cls.nearest(...at(o))))) continue;
         if ([-20, 0, 20].some(a => [-20, 0, 20].some(b => has.has(key(x + a, y + b))))) continue;
-        plant(x, y, 'broad', sizeOf('broad', 0.6 + 0.4 * hash2(n, e + 5)), n * 7 + e, undefined, true);
+        plant(x, y, 'broad', sizeOf('broad', 0.6 + 0.4 * hash2(p.no, e + 5)), p.no * 7 + e, undefined, true);
       }
     }
   }
@@ -233,7 +233,7 @@ export function plantTrees(W) {
 export function growPlants(W) {
   const {
     detail, ours, mine, S, now, own, snowAt, cls, road, deck, G, blockAt, grow, colour, twice, onRoad, mouth, across, bankOf, beside, inHouse, onYard, offRoad, offWays, decks,
-    inTown, quayAt, begins,
+    inTown, quayAt,
   } = W, onQuay = (x, y) => { const q = quayAt?.(x, y); return !!q && q[0] > 0 && q[0] < q[3]; };
   let plantCount = 0;
   if (detail > 0) {
@@ -299,7 +299,7 @@ export function growPlants(W) {
         let shore = S.pollards && !inTown[n] ? 1 : SHORES;
         while (shore < SHORES && !WATERS.includes(cls.nearest(...place(0, p.q.w / 2 + shore)))) shore++;
         if (shore < SHORES) for (let j = 0; j < REEDS * ROAD_STEP; j++) {
-          const seed = (n + begins / ROAD_STEP) * 97 + (e > 0 ? 53 : 0) + j * 5.3 + 0.4, [x, y] = place(hash(seed + 1) * ROAD_STEP, p.q.w / 2 + shore - 0.4 - 1.5 * hash(seed + 2));
+          const seed = p.no * 97 + (e > 0 ? 53 : 0) + j * 5.3 + 0.4, [x, y] = place(hash(seed + 1) * ROAD_STEP, p.q.w / 2 + shore - 0.4 - 1.5 * hash(seed + 2));
           if (noise(x, y, 34) > 0.42) put('reed', x, y, TALL.reed * (0.8 + 0.5 * hash(seed + 4)), hash(seed + 5) * Math.PI * 2, seed);
         }
         const at = across(p, e * (from + 1.3)), grows = GROWS[cls.nearest(at[0], at[1])];
@@ -308,7 +308,7 @@ export function growPlants(W) {
         const falls = o => bank.drop >= 0.7 && o < bank.o1, foot = side?.h > 0;
         // Mown now and then, or not at all: some tens of metres of it alike.
         if (grows.sward && !inTown[n]) for (let j = 0; j < 7; j++) {
-          const seed = (n + begins / ROAD_STEP) * 97 + (e > 0 ? 53 : 0) + j * 11.3 + 0.7, row = j < 4 ? 0 : 1;
+          const seed = p.no * 97 + (e > 0 ? 53 : 0) + j * 11.3 + 0.7, row = j < 4 ? 0 : 1;
           const t = ((row ? j - 4 : j) + 0.2 + 0.6 * hash(seed)) * (row ? ROAD_STEP / 3 : ROAD_STEP / 4);
           const o = from + (row ? 0.62 + 0.4 * hash(seed + 2) : 0.2 + 0.16 * hash(seed + 2)), [x, y] = place(t, o);
           if (falls(o) && (row || !foot)) continue; // but at the foot of what rises
@@ -320,7 +320,7 @@ export function growPlants(W) {
           if (kind === 'sward') continue;
           const many = grows[kind] * ROAD_STEP, [out, near1] = OUT[kind] || PLANT_OUT;
           for (let j = 0; j < many; j++, i++) {
-            const seed = (n + begins / ROAD_STEP) * 97 + (e > 0 ? 53 : 0) + i * 7.1;
+            const seed = p.no * 97 + (e > 0 ? 53 : 0) + i * 7.1;
             if (j + 1 > many && hash(seed) > many - j) break;
             const o = from + 0.5 + out * hash(seed + 2) ** near1, [x, y] = place(hash(seed + 1) * ROAD_STEP, o);
             if (!falls(o)) put(kind, x, y, TALL[kind] * (kind === 'reed' ? 1 : low) * (0.7 + 0.6 * hash(seed + 4)), hash(seed + 5) * Math.PI * 2, seed);

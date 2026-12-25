@@ -132,19 +132,28 @@ own light. Across the road where one turns round stands a barrier. Both are draw
 by the view (`view/guide3d.js`) for the road as it is chosen now, and are no part
 of the world.
 
-The builder shapes one road, ours. So exploring builds the world a window at a
-time: the road from some 300 m behind the rider to where it ends, cut from the
-world's file and built as a small world of its own (`#wander` in
-`view/world3d.js`). The next is built when less than 700 m of the road it has
-are left, or when a turn is chosen nearer than that. Until it is there the old
-one is drawn: past the turn one rides the map's road as it lies there, at the
-height of the drawn ground. That goes on for as far as it is finished as our
-own road is, 150 m from that (`WHOLE`). Is the next one still not there, then
-the road ends at that place as any that ends: the barrier shows from 100 m
-before, and one turns round, at first back as one came. The new one takes its
-place in one picture, and what it lies apart from the old one goes in a second
-or two. It is only for worlds that are one file, of our own routes, and only in
-3D.
+The world shows a place and not a way through it: which turn one takes changes
+nothing in it but the lit way. `graphOf` joins the roads into streets, each
+going on at a junction by its main road (`mainOf`), whichever way one rides. A
+window of the world finishes the roads round the rider as a route's own road is,
+with their sides, lamps, trees and cars: those nearest by bicycle, and the way
+ahead first (`Explorer.window`), as many km as `LEVELS`' `roam` has. The builder
+gets them as `rides`, a list of roads in place of the route (`raise` in
+`web/js/engine/scenery.js`): of each street the parts to finish. All that comes
+by chance beside a street goes by the metre along that street, so in the next
+window it stands where it stood. Where a street ends on another, that is the main
+road there, and the end of the first is paved as the map's other roads are.
+
+The way one rides is laid over what is built (`Explorer.course`): on a finished
+road as high and as wide as that is, and round the corner from the one to the
+other. The next window is built, from the world's file, when less than 400 m of
+the way ahead is finished (`#wander` in `view/world3d.js`), as after most turns.
+Is it not there in time, then the road ends where the finished part does, as any
+that ends: the barrier shows from 100 m before, and one turns round, at first
+back as one came. The new window takes the
+place of the old in one picture. The cars drive on all the roads both ways; one
+that would ride through the rider is not there. Exploring is only for worlds
+that are one file, of our own routes, and only in 3D.
 
 ## Region and country
 

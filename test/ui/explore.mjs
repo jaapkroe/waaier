@@ -70,7 +70,7 @@ async function tour({ page }) {
 
   // Every turn asked for is taken, and none that is taken back; the road ahead never ends, and nobody jumps.
   const kinds = { left: [0, 'linksaf'], right: [2, 'rechtsaf'] };
-  await peek(page, 'app => { const x = app.session.explorer, ask = x.window; x.window = d => (window.asked = ask.call(x, d)); }');
+  await peek(page, 'app => { const x = app.session.explorer, ask = x.window; x.window = (...a) => (window.asked = ask.apply(x, a)); }');
   await peek(page, `app => { const s = app.session, seen = window.seen = { far: 0, short: Infinity, grade: 0, lines: '' }; let was = null;
     window.look = setInterval(() => { const r = s.ride, i = Math.floor(r.d / 10), q = s.route, y = (q.lat[i] + (q.lat[i + 1] - q.lat[i]) * (r.d / 10 - i)) * 111195, x = (q.lon[i] + (q.lon[i + 1] - q.lon[i]) * (r.d / 10 - i)) * 111195 * Math.cos(q.lat[0] / 57.3);
       if (was) seen.far = Math.max(seen.far, Math.hypot(x - was.x, y - was.y) - (r.d - was.d)); was = { x, y, d: r.d };
@@ -98,7 +98,7 @@ async function tour({ page }) {
     await shot(`past-${way}`);
     assert.ok(await peek(page, `app => { const x = app.session.explorer, way = x.steps[${step}].ways.${way}; return way.every(([e, s], i) => x.steps[${step} + 1 + i].e === e && x.steps[${step} + 1 + i].s === s); }`),
       `it went ${way}`);
-    await until('its world is built along it', () => page.evaluate(() => window.asked.place && window.asked.until === window.asked.to), 90000);
+    await until('the way ahead is finished', () => peek(page, 'app => { const { explorer: x, ride: { d } } = app.session; return window.asked?.roads && x.until(window.asked, d) > d + 390; }'), 90000);
     await shot(`built-${way}`);
   }
 

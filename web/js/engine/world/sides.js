@@ -71,7 +71,7 @@ export function tiltRoad(W) {
 export function shapeSides(W) {
   const {
     world, route, road, around, deck, onRoad, mouth, land, hill, S, C, cls, waterAt, bedAt, small, walked, bankedAt, blendTo, spare, lineBy, offOurs, bankAt, surface, detail, past,
-    ditched, quayAt, tipAt, begins,
+    ditched, quayAt, tipAt,
   } = W;
   const N = road.length;
   const apart = (a, b) => { const d = Math.abs(a - b); return route.loop ? Math.min(d, route.total - d) : d; };
@@ -233,7 +233,7 @@ export function shapeSides(W) {
   // How high the face or the bank beside it is: where a hill road was cut into the slope, a low face that holds the slope's foot, and as
   // much higher as that rises more than a slope lies (up); where it falls away, a wall or a bank down. Even along the road, so it comes
   // and goes slowly.
-  const low = (n, o) => FACE_LOW[0] + (FACE_LOW[1] - FACE_LOW[0]) * noise(road[n].d + begins, o.s * 71 + 9, 110);
+  const low = (n, o) => FACE_LOW[0] + (FACE_LOW[1] - FACE_LOW[0]) * noise(road[n].m, o.s * 71 + 9, 110);
   along(list => {
     const raw = list.map((o, n) => {
       if (!o || o.deck || o.open || o.path || (roomOf(o) < LEAST && !o.water && !(o.leg?.up < -1)) || (o.town && fronts[o.s > 0 ? 1 : 0][n])) return 0;
@@ -252,7 +252,7 @@ export function shapeSides(W) {
       let t = 0, w = 0;
       for (let k = -4; k <= 4; k++) if (list[n + k]) { const q = 5 - Math.abs(k); t += raw[n + k] * q; w += q; }
       let h = o.leg?.up < -1 ? raw[n] : t / w;
-      if (h > 0) h *= 0.8 + 0.36 * noise(road[n].d + begins, o.s * 40, 14) + 0.16 * noise(road[n].d + begins, o.s * 40, 4);
+      if (h > 0) h *= 0.8 + 0.36 * noise(road[n].m, o.s * 40, 14) + 0.16 * noise(road[n].m, o.s * 40, 4);
       o.shut ||= o.path || (roomOf(o) < LEAST && h > 0);
       o.h = o.shut ? 0 : h;
     });
@@ -290,7 +290,7 @@ export function shapeSides(W) {
       let b = a, most = 0;
       for (; b < N && Math.sign(list[b]?.h || 0) === up; b++) most = Math.max(most, Math.abs(list[b]?.h || 0));
       for (; a < b; a++) {
-        const o = list[a], r = Math.min(0.999, Math.max(0, (noise(road[a].d + begins, (o?.s || 0) * 77 + 13, 90) - 0.5) * 1.5 + 0.5)), cut = cutOf(a);
+        const o = list[a], r = Math.min(0.999, Math.max(0, (noise(road[a].m, (o?.s || 0) * 77 + 13, 90) - 0.5) * 1.5 + 0.5)), cut = cutOf(a);
         if (!up) continue;
         const wall = up < 0 ? (road[a].has.rail.of === 'wall' ? 0.6 : 0.25) : cut.wall, steep = (up < 0 && (o.leg || o.water) && (o.to - 1.2) / -o.h < 0.7) || roomOf(o) < 3.2;
         // One builds no wall over the road higher than need be: what stands higher there is as the slope is, unless the stretch says so.
@@ -338,7 +338,7 @@ export function shapeSides(W) {
   // How far each leans back, m a m up, and where its foot is, m from the asphalt's edge (beyond a road that runs along in
   // it): a bank rises to the wall it comes to over some metres, and a wall goes round behind that road, not with a twist at once.
   along(list => {
-    list.forEach((o, n) => { if (o) o.foot = Math.max(o.h < 0 ? 1.05 : 0.55 + 0.35 * noise(road[n].d + begins, o.s * 33, 12), o.along && o.h ? o.way[1] + 0.5 : 0); });
+    list.forEach((o, n) => { if (o) o.foot = Math.max(o.h < 0 ? 1.05 : 0.55 + 0.35 * noise(road[n].m, o.s * 33, 12), o.along && o.h ? o.way[1] + 0.5 : 0); });
     for (const o of list) if (o) o.lean = !o.h ? 1 : o.water && o.h < 0 ? 1.15 : o.of === 'wall' ? 0.12 : o.of === 'rock' ? 0.24 : o.h > 0 ? 1 : 1.15;
     for (const by of [1, -1]) for (let i = 0, last = null; i < N; i++) {
       const o = list[by > 0 ? i : N - 1 - i];
@@ -353,14 +353,14 @@ export function shapeSides(W) {
       if (!o || o.deck || o.open || o.town || o.leg || o.water || o.way || o.to < 7 || Math.abs(o.up) > 1.2 || Math.hypot(road[n].up[0], road[n].up[1]) > 0.04 * EX) return false;
       if (ditched[o.s > 0 ? 1 : 0][n]) return true;
       const k = cls.nearest(...across(road[n], o.s * (road[n].q.w / 2 + 6))), j = cls.nearest(...across(road[n], o.s * (road[n].q.w / 2 + 3)));
-      return [FARM, MEADOW, GRASS].includes(k) && ![FOREST, TOWN, PAVED, HEATH].includes(j) && noise(road[n].d + begins, o.s * 31 + 5, 260) < S.ditches;
+      return [FARM, MEADOW, GRASS].includes(k) && ![FOREST, TOWN, PAVED, HEATH].includes(j) && noise(road[n].m, o.s * 31 + 5, 260) < S.ditches;
     });
     for (let a = 0; a < N;) {
       if (!ok[a]) { a++; continue; }
       let b = a;
       while (b + 1 < N && ok[b + 1]) b++;
       if ((b - a) * ROAD_STEP >= 40) for (let n = a; n <= b; n++)
-        list[n].ditch = smooth(0, 5, Math.min(n - a, b - n)) * (0.6 + 0.35 * noise(road[n].d + begins, list[n].s * 9, 40));
+        list[n].ditch = smooth(0, 5, Math.min(n - a, b - n)) * (0.6 + 0.35 * noise(road[n].m, list[n].s * 9, 40));
       a = b + 1;
     }
   });
@@ -371,7 +371,7 @@ export function shapeSides(W) {
   function lay(o, p, n, e) {
     const { E, Z } = zero(), z = o.z, to = o.to;
     // An old edge wanders: broken off here, a hand of tar further out there.
-    o.out = o.hard || o.deck || o.leg ? 0 : (noise(p.d + begins, o.s * 50 + 3, 5) - 0.5) * 0.24;
+    o.out = o.hard || o.deck || o.leg ? 0 : (noise(p.m, o.s * 50 + 3, 5) - 0.5) * 0.24;
     o.E = E; o.Z = Z;
     const set = (j, m, up) => { E[j] = m; Z[j] = z + up; };
     set(EDGE, 0, 0);
@@ -413,12 +413,12 @@ export function shapeSides(W) {
       return;
     }
     // In a junction's mouth the other road's edge lies on ours: no lip.
-    const lip = o.open ? 0.01 : 0.035, sh = Math.min(0.42 + 0.2 * noise(p.d + begins, o.s * 20, 9), to * 0.5);
+    const lip = o.open ? 0.01 : 0.035, sh = Math.min(0.42 + 0.2 * noise(p.m, o.s * 20, 9), to * 0.5);
     set(LIP, Math.min(0.05, to * 0.3), -lip);
     set(SHOULDER, sh, -lip - 0.02 * !o.open);
     if (o.ditch > 0) {
       // Its bank, the water's edge, its middle, and up again to the field.
-      const v = 1.5 + 0.5 * noise(p.d + begins, o.s * 60, 30), u = o.at(v) * 0.5 - 0.06, deep = o.ditch, wide = 0.5 + 0.2 * noise(p.d + begins, o.s * 70, 16);
+      const v = 1.5 + 0.5 * noise(p.m, o.s * 60, 30), u = o.at(v) * 0.5 - 0.06, deep = o.ditch, wide = 0.5 + 0.2 * noise(p.m, o.s * 70, 16);
       [[v, u], [v + 0.8, u - deep], [v + 0.8 + wide, u - deep - 0.02], [v + 0.8 + 2 * wide, u - deep]].forEach(([m, z2], k) => set(FOOT + k, m, z2));
       const w = v + 1.7 + 2 * wide;
       set(LAST - 2, w, o.at(w));

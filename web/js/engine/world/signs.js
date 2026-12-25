@@ -47,7 +47,7 @@ export function putSigns(W) {
     }
   };
   const half = d => road[Math.min(road.length - 1, Math.round(d / ROAD_STEP))].q.w / 2;
-  const board = boardsOf(route) || (signsOf.has('bends') ? { look: 'alpe' } : null);
+  const board = route.n && boardsOf(route) || (signsOf.has('bends') ? { look: 'alpe' } : null);
   if (board) {
     numbered(route, board.up).forEach(bd => {
       if (!ours(bd.d)) return;

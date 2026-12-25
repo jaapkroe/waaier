@@ -23,22 +23,44 @@ const marksOf = l => ({ ...l, c: hex(l.c), at: l.double ? [[-0.17, -0.07], [0.07
 // How steeply the road's surface falls to the right, off m right of its middle, as drawn.
 const riseSlope = (p, off) => (off === 0 ? 0 : p.fall[off > 0 ? 1 : 0] * Math.sign(off) * EX);
 
-// Our road, sampled, and how to find the nearest of it.
+const APART = 40; // samples from one of our roads to the next, that lie on their ends: more than anything looks along one
+// Our road, sampled, and how to find the nearest of it. Of more than one (scenery.js's rides) one after another, with APART samples between
+// that are of neither (between). p.d: m along all of it; p.m and p.no: m along its own road and its number on that, by which chance goes.
 export function sampleRoad(W) {
-  const { world, route, piece, near, S, C } = W;
+  const { world, rides, piece, near, S, C } = W;
   // The road every ROAD_STEP m: where, how high, which way, what kind.
-  const road = [];
-  const place = placer(route, world.lat0, world.lon0);
-  // And one at its very end, so a lap's road runs on into its start.
-  const ds = [];
-  for (let d = 0; d <= route.total + 1e-6; d += ROAD_STEP) ds.push(d);
-  if (ds.at(-1) < route.total - 0.05) ds.push(route.total);
-  const stretches = stretchesOn(route), look = looksOf(world, route, S, stretches);
-  for (const d of ds) road.push({ d, ...place(Math.min(d, route.total - 1e-6)), ...look(d) });
+  const road = [], ends = new Map(), parts = [], stretches = [], laid = rides.map(({ route, own, from = 0, to = route.total, seed = 0 }) => {
+    const there = placer(route, world.lat0, world.lon0), on = stretchesOn(route), look = looksOf({ own }, route, S, on), last = Math.min(to, route.total - 1e-6);
+    // And one at its very end, so a lap's road runs on into its start.
+    const ds = [];
+    for (let d = from; d <= to + 1e-6; d += ROAD_STEP) ds.push(d);
+    if (ds.at(-1) < to - 0.05) ds.push(to);
+    return { all: ds.map((d, i) => ({ d, m: d + seed, no: (from + seed) / ROAD_STEP + i, ...there(Math.min(d, last)), ...look(d) })), there, on, last };
+  });
+  if (laid.length > 1) trim(laid);
+  for (const { all, there, on, last } of laid) if (all.length > 1) {
+    const put = (p, d) => road.push({ ...p, d });
+    if (road.length) {
+      for (let i = 0, p = road.at(-1); i < APART / 2; i++) put(p, road.length * ROAD_STEP);
+      for (let i = 0; i < APART / 2; i++) put(all[0], road.length * ROAD_STEP);
+    }
+    const n = road.length, [{ d: from }] = all, by = n * ROAD_STEP - from;
+    for (const p of all) road.push({ ...p, d: p.d + by });
+    ends.set(n, -1).set(road.length - 1, 1);
+    parts.push({ n, to: road.length - 1, place: d => there(Math.max(from, Math.min(d - by, last))) });
+    for (const [a, b, has] of on) stretches.push([a + by, b + by, has]);
+  }
+  const between = new Uint8Array(road.length).fill(1);
+  for (const { n, to } of parts) between.fill(0, n, to + 1);
+  const route = (W.route ||= { loop: false, total: road.at(-1).d });
+  const place = route.n ? placer(route, world.lat0, world.lon0) : d => parts.findLast(({ n }, i) => !i || d >= (n - APART / 2) * ROAD_STEP).place(d);
   // The road's samples in buckets of 25 m, to find the nearest quickly.
   const BUCKET = 25;
   const buckets = new Map();
-  road.forEach((p, n) => { const key = cellKey(Math.floor(p.x / BUCKET), Math.floor(p.y / BUCKET)); (buckets.get(key) || buckets.set(key, []).get(key)).push(n); });
+  road.forEach((p, n) => {
+    const key = cellKey(Math.floor(p.x / BUCKET), Math.floor(p.y / BUCKET));
+    if (!between[n]) (buckets.get(key) || buckets.set(key, []).get(key)).push(n);
+  });
   // Each sample of the road within R m of (x, y).
   const around = (x, y, R, fn) => {
     const r = Math.ceil(R / BUCKET), bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
@@ -98,10 +120,30 @@ export function sampleRoad(W) {
   const ring = route.loop && Math.abs(wrap(road[0].dir - road.at(-1).dir)) < 1.6;
   // How far (x, y) lies beyond an end of the road, if n is the sample at that end, m; else 0.
   const past = (n, x, y) => {
-    const s = ring ? 0 : n === 0 ? -1 : n === road.length - 1 ? 1 : 0, p = road[n];
-    return s && Math.max(0, s * ((x - p.x) * p.sa + (y - p.y) * p.ca));
+    const s = !ring && ends.get(n), p = road[n];
+    return s ? Math.max(0, s * ((x - p.x) * p.sa + (y - p.y) * p.ca)) : 0;
   };
-  Object.assign(W, { road, place, BUCKET, around, nearRoad, ring, past, beyond, stretches, dress, hintsAlong });
+  Object.assign(W, { road, between, parts, place, BUCKET, around, nearRoad, ring, past, beyond, stretches, dress, hintsAlong });
+}
+
+// Of our roads, [{ all: samples }], each that ends on another begins CLEAR m beside that one's asphalt: from there on it is as the map's other roads
+// are (ways.js). The narrowest first, so that of two on one line the wider stays.
+const CLEAR = 1;
+function trim(laid) {
+  const SQUARE = 16, by = new Map(), key = (x, y) => cellKey(Math.floor(x / SQUARE), Math.floor(y / SQUARE));
+  for (const l of laid) for (const p of l.all) { const k = key(p.x, p.y); (by.get(k) || by.set(k, []).get(k)).push([p, l]); }
+  const on = (p, l) => {
+    for (const i of [-SQUARE, 0, SQUARE]) for (const j of [-SQUARE, 0, SQUARE]) for (const [q, o] of by.get(key(p.x + i, p.y + j)) || []) {
+      if (o !== l && !q.out && Math.abs(q.z - p.z) < OVER_SELF && Math.hypot(q.x - p.x, q.y - p.y) < q.q.w / 2 + CLEAR) return true;
+    }
+    return false;
+  };
+  for (const l of [...laid].sort((a, b) => a.all[0].q.w - b.all[0].q.w)) {
+    let { all } = l;
+    while (all.length && on(all[0], l)) { all[0].out = true; all = all.slice(1); }
+    while (all.length && on(all.at(-1), l)) { all.at(-1).out = true; all = all.slice(0, -1); }
+    l.all = all;
+  }
 }
 
 // Round a hairpin tighter than the road is wide its cross-sections would run through each other on the inside: there each goes no
@@ -134,7 +176,7 @@ export function foldRoad({ road, route, place, beyond }) {
 
 // The lines across our road, and where it runs over itself.
 export function planMarks(W) {
-  const { world, route, detail, beyond, lines, ours, S, near, road, around, nearRoad, deck, ring } = W;
+  const { world, route, detail, beyond, lines, ours, S, near, road, between, around, nearRoad, deck, ring } = W;
   const verge = hex(S.verge);
   // Where a zebra crosses it (drawn with the things, below), or one of
   // lines: the line down the middle stops 2.5 m either side. zebra[n]: one
@@ -159,7 +201,7 @@ export function planMarks(W) {
     });
     return hit;
   };
-  const twice = road.map(A => before(A, 2, () => 1));
+  const twice = road.map((A, n) => !!between[n] || before(A, 2, () => 1));
   // And where it lies on that road, off its middle (a lap that joins it, or
   // leaves it, at an angle): only its surface is drawn, a hand under that
   // road; the lines, the verges and what stands along it are that road's.
@@ -218,7 +260,7 @@ export function cutRoad(W) {
     return [...keep, road.length - 1];
   };
   const all = (a, c, fits) => { for (let i = a + 1; i < c; i++) if (!fits(i)) return false; return true; }, flags = [onRoad, bare, ...mouth];
-  const keep = cuts((a, b, c) => b % every !== 0 && like(road[a], road[c]) && none(a) && none(b - 1) && none(b) && none(c) && flags.every(f => f[c] === f[a])
+  const keep = cuts((a, b, c) => road[b].no % every !== 0 && like(road[a], road[c]) && none(a) && none(b - 1) && none(b) && none(c) && flags.every(f => f[c] === f[a])
     && all(a, c, i => stray(road[a], road[c], road[i]) < STRAY && (onRoad[a] || even(i, a, c))));
   // The few of the road as it is far off (levels.js's KINDS): samples.
   const other = (o, q) => !o !== !q || (o && (o.deck !== q.deck || o.face !== q.face));
@@ -228,7 +270,7 @@ export function cutRoad(W) {
   const stops = [], stop = (n, p, o) => stops.push({ i: stops.length, n, p, o }), mix = (a, b, t) => a + (b - a) * t;
   const between = (a, c, t) => {
     const A = road[a], C = road[c], d = mix(A.d, C.d, t), { x, y, dir } = place(Math.min(d, route.total - 1e-6));
-    const p = { ...A, d, x, y, z: mix(A.z, C.z, t), dir, ca: Math.cos(dir), sa: Math.sin(dir), up: A.up.map((v, i) => mix(v, C.up[i], t)),
+    const p = { ...A, d, m: mix(A.m, C.m, t), x, y, z: mix(A.z, C.z, t), dir, ca: Math.cos(dir), sa: Math.sin(dir), up: A.up.map((v, i) => mix(v, C.up[i], t)),
       fall: A.fall.map((v, i) => mix(v, C.fall[i], t)), reach: A.reach.map((v, i) => mix(v, C.reach[i], t)) };
     const o = [0, 1].map(e => {
       const [u, v] = [beside[a][e], beside[c][e]];
@@ -288,13 +330,13 @@ export function drawRoad(W) {
     const put = (mesh, [x, y, z], ...more) => { grow(b, x, y, z); return mesh.v(x, y, z, ...more); };
     // The asphalt, round from side to side, a little under a road ridden
     // before that it lies on. Its corners know where they lie on it (Mesh.v's laid).
-    const from = Math.floor(A.d / LAID + 1e-6) * LAID, tar = hex(B.q.colour), mat = MAT[B.q.mat];
+    const from = Math.floor(A.m / LAID + 1e-6) * LAID, tar = hex(B.q.colour), mat = MAT[B.q.mat];
     const top = ({ i: k, p, o: sides }, red) => crossOf(p, detail).map((off, j, all) => {
       const o = (j === 0 || j === all.length - 1) && !under ? sides[off > 0 ? 1 : 0] : null, at = o ? off + o.s * o.out : off, slope = riseSlope(p, off);
-      const key = k * 8192 + 512 + j * 16 + (p === B ? (p.d - from >= LAID - 1e-6 ? 1 : 0) : like(A, B) ? 0 : 2) + (red ? 4 : 0);
+      const key = k * 8192 + 512 + j * 16 + (p === B ? (p.m - from >= LAID - 1e-6 ? 1 : 0) : like(A, B) ? 0 : 2) + (red ? 4 : 0);
       if (!shared.has(key)) {
         const way = [p.up[0] + slope * p.ca, p.up[1] - slope * p.sa, 1], open = !o || o.deck || o.open ? 1 : 0.86;
-        shared.set(key, put(m, [...across(p, at), surface(p, off) - (under ? 0.05 : 0)], way, red ? lane : tar, mat, open, 0.5 + at / 16, (p.d - from) / ALONG, 4));
+        shared.set(key, put(m, [...across(p, at), surface(p, off) - (under ? 0.05 : 0)], way, red ? lane : tar, mat, open, 0.5 + at / 16, (p.m - from) / ALONG, 4));
       }
       return shared.get(key);
     });
@@ -384,7 +426,7 @@ export function drawRoad(W) {
 
 // The lines across the road, and how those along it lie on it (ways.js).
 export function drawLines(W) {
-  const { road, place, around, blockAt, meshOf, grow, painted, onRoad, bare, onTop, cutsAt } = W;
+  const { road, parts, place, around, blockAt, meshOf, grow, painted, onRoad, bare, onTop, cutsAt } = W;
   // Where on ours (x, y) lies, z high: [m along it, m right of its middle], by the sample nearest of those that are drawn, or null.
   const onOurs = (x, y, z) => {
     let best = 6, by = null;
@@ -402,7 +444,7 @@ export function drawLines(W) {
     if (!ends[0] || !ends[1]) return false;
     const [[d0, o0, p], [d1, o1]] = ends[0][0] < ends[1][0] ? ends : ends.reverse(), i = Math.floor((d0 + d1) / 2 / ROAD_STEP);
     if (!road[i + 1] || bare[i] || bare[i + 1] || Math.abs(d1 - d0) > 25 || Math.max(Math.abs(o0), Math.abs(o1)) > p.q.w / 2) return false;
-    const b = blockAt(p.x, p.y), mk = meshOf(b, 'mark'), to = Math.min(d1, road.at(-1).d), from = Math.max(0, d0);
+    const b = blockAt(p.x, p.y), mk = meshOf(b, 'mark'), own = parts.findLast((q, k) => !k || q.n <= i), to = Math.min(d1, road[own.to].d), from = Math.max(road[own.n].d, d0);
     if (to - from < 0.01) return true;
     const rows = cutsAt(from, to).map(d => [-wide, wide].map((w, k) => {
       const [x, y, h] = onTop(d, o0 + ((o1 - o0) * (d - d0)) / (d1 - d0) + w);

@@ -3,9 +3,12 @@
 // joined where the map joins them, with their heights. Explorer: the road that
 // grows as one rides it, a route as any other (route.js) that always lies
 // some way ahead of the rider, and the turns off it.
+import { mainOf, rankOf, wayOut } from './junction.js';
+import { leewayOf } from './world/camera.js';
 import { surfaces } from './world/classes.js';
-import { M } from './world/levels.js';
-import { spot, wrap } from './world/maths.js';
+import { M, ROAD_STEP } from './world/levels.js';
+import { placer } from './world/line.js';
+import { cellKey, spot, wrap } from './world/maths.js';
 
 const STEP = 10;     // m between the points of the route, and between the heights of a road at most
 // Not for a bicycle; and what one rides only where the picked route itself does.
@@ -14,10 +17,11 @@ const EDGE = 300;    // m inside the edge of the world the roads end
 const SMOOTH = 48;   // rounds of smoothing the heights: as much as a route's over 120 m (route.js's withHeights)
 const STEEP = 0.2, FAR = 100; // a road that climbs more than this over so many m is no road to ride
 const STEP_MOST = 0.18; // and between two of its heights no more than this
+const BESIDE = 12;   // m between the middles of two roads side by side, at most
 
 // {lat0, lon0, nodes: [[x, y]], edges: [{a, b, k, on, bridge, len, p, m, z}], at}: roads from node a to node b, of class k and surface on,
 // through the points p, m[i] along it; z: its heights at even distances, both ends too. at: of each node its roads, [edge, 1 from a or -1
-// from b]. In m east and north of (lat0, lon0).
+// from b]; streets, on: streetsOf's. In m east and north of (lat0, lon0).
 export function graphOf(world) {
   const rides = new Set((world.own || []).map(o => o?.[0])), { near } = world;
   const [x0, x1, y0, y1] = [near.x0 + EDGE, near.x0 + near.w * near.cell - EDGE, near.y1 - near.h * near.cell + EDGE, near.y1 - EDGE];
@@ -31,17 +35,44 @@ export function graphOf(world) {
   for (const { p } of lines) p.forEach((q, i) => ways.set(spot(q), (ways.get(spot(q)) || 0) + (i > 0) + (i < p.length - 1)));
   const nodes = [], ids = new Map(), edges = [];
   const node = q => { const k = spot(q); if (!ids.has(k)) { ids.set(k, nodes.length); nodes.push(q); } return ids.get(k); };
-  for (const { p, ...of } of lines) for (let s = 0, i = 1; i < p.length; i++) {
+  for (const [line, { p, ...of }] of lines.entries()) for (let s = 0, i = 1; i < p.length; i++) {
     if (i < p.length - 1 && ways.get(spot(p[i])) === 2) continue;
     const q = p.slice(s, i + 1), m = [0];
     for (let j = 1; j < q.length; j++) m.push(m[j - 1] + Math.hypot(q[j][0] - q[j - 1][0], q[j][1] - q[j - 1][1]));
     s = i;
-    if (m.at(-1) > 0.05) edges.push({ ...of, a: node(q[0]), b: node(q.at(-1)), len: m.at(-1), p: q, m });
+    if (m.at(-1) > 0.05) edges.push({ ...of, line, a: node(q[0]), b: node(q.at(-1)), len: m.at(-1), p: q, m });
   }
   heights(near, nodes, edges);
   const good = edges.filter(e => !tooSteep(e)), at = nodes.map(() => []);
   good.forEach((e, i) => { at[e.a].push([i, 1]); at[e.b].push([i, -1]); });
-  return { lat0: world.lat0, lon0: world.lon0, nodes, edges: good, at };
+  const graph = { lat0: world.lat0, lon0: world.lon0, nodes, edges: good, at };
+  return { ...graph, ...streetsOf(graph) };
+}
+
+// All of them as streets, each going on at a junction by its main road (junction.js's mainOf). streets: of each its roads, [road, 1 along it or
+// -1 back]; on: of each road its street, m along that where it begins, and which way it runs in it. So the 3D world, which finishes streets
+// (Explorer's window), is the same whichever way one rides through a junction.
+function streetsOf({ edges, at }) {
+  // The way on past a road's end: of [road, 1 along it or -1 back] what comes after it.
+  const next = new Map(), key = ([e, s]) => e * 2 + (s > 0);
+  for (const arms of at) {
+    const list = arms.map(([e, s]) => { const { p, k, on, line } = edges[e]; return { u: wayOut(s > 0 ? p : [...p].reverse(), 8), rank: rankOf(k, on), of: line }; });
+    list.forEach((a, i) => { a.from = list.findIndex((b, j) => j !== i && b.of === a.of); });
+    const [i, j] = (arms.length === 2 ? [0, 1] : list.every(a => a.u) && mainOf(list)) || [];
+    if (j === undefined) continue;
+    for (const [p, q] of [[arms[i], arms[j]], [arms[j], arms[i]]]) next.set(key([p[0], -p[1]]), q);
+  }
+  const streets = [], on = [];
+  edges.forEach((_, e) => {
+    if (on[e]) return;
+    // Back to where it begins (or round a ring to itself), then on from there.
+    let first = [e, -1];
+    for (let q; (q = next.get(key(first))) && q[0] !== e;) first = q;
+    const street = [];
+    for (let q = [first[0], -first[1]], m = 0; q && !on[q[0]]; q = next.get(key(q))) { on[q[0]] = [streets.length, m, q[1]]; m += edges[q[0]].len; street.push(q); }
+    streets.push(street);
+  });
+  return { streets, on };
 }
 
 // The parts of a line in the box, cut off at its edge.
@@ -63,17 +94,17 @@ function within(pts, x0, x1, y0, y1) {
   return out.filter(p => p.length > 1);
 }
 
-// Each road's heights: the ground's, straight over the bridges, smoothed along the roads and over their junctions, so that a road is as
-// high wherever one comes from, and ridden again.
+// Each road's heights: the ground's, straight over the bridges, smoothed along the roads and over their junctions, and with those that run
+// beside it, so that a road is as high wherever one comes from, and ridden again.
 function heights(near, nodes, edges) {
   // All of them in one list: the nodes', then each road's own between its ends.
-  const z = nodes.map(q => near.at(...q)), pairs = [];
+  const z = nodes.map(q => near.at(...q)), pairs = [], spots = [...nodes], decks = new Set();
   const land = new Uint8Array(nodes.length); // the nodes a road on the ground comes to
   for (const e of edges) {
     const n = Math.max(1, Math.round(e.len / STEP)), ids = (e.z = [e.a]);
-    for (let i = 1; i < n; i++) { ids.push(z.length); z.push(near.at(...pointOf(e, (e.len * i) / n))); }
+    for (let i = 1; i < n; i++) { ids.push(z.length); spots.push(pointOf(e, (e.len * i) / n)); z.push(near.at(...spots.at(-1))); }
     ids.push(e.b);
-    if (!e.bridge) land[e.a] = land[e.b] = 1;
+    if (!e.bridge) land[e.a] = land[e.b] = 1; else for (const i of ids) decks.add(i);
     for (let i = 1; i <= n; i++) pairs.push(ids[i - 1], ids[i]);
   }
   // A bridge, of one road or of more on end, runs from land to land: each of its points as high as those are, the nearer the more.
@@ -93,6 +124,18 @@ function heights(near, nodes, edges) {
     }
   }
   for (const [i, [s, w]] of sums) z[i] = s / w;
+  // Each with the nearest of the points of others beside it, that lies no more than STEP_MOST from side to side.
+  const by = new Map(), key = (i, j) => i * 1e6 + j, at = ([x, y]) => [Math.floor(x / BESIDE), Math.floor(y / BESIDE)];
+  spots.forEach((q, i) => { const k = key(...at(q)); if (!decks.has(i)) (by.get(k) || by.set(k, []).get(k)).push(i); });
+  for (const e of edges) if (!e.bridge) for (const i of e.z) {
+    const [a, b] = at(spots[i]);
+    let least = BESIDE, near1 = -1;
+    for (const u of [a - 1, a, a + 1]) for (const v of [b - 1, b, b + 1]) for (const j of by.get(key(u, v)) || []) {
+      const d = Math.hypot(spots[i][0] - spots[j][0], spots[i][1] - spots[j][1]);
+      if (d < least && !e.z.includes(j) && Math.abs(z[i] - z[j]) < STEP_MOST * d + 0.5) { least = d; near1 = j; }
+    }
+    if (near1 >= 0) pairs.push(i, near1);
+  }
   const sum = new Float64Array(z.length), count = new Float64Array(z.length);
   for (let i = 0; i < pairs.length; i++) count[pairs[i]]++;
   for (let r = 0; r < SMOOTH; r++) {
@@ -126,13 +169,14 @@ function pointOf({ p, m }, d) {
 }
 
 const AHEAD = 1500, MORE = 100; // m the road lies ahead of the rider at least; and is laid on at a time
-const BEHIND = 300;   // m of it behind the rider in a window
 const START = 150;    // m of it behind the start, as startOf (route.js) has the line of a road that is no lap
 const CLUSTER = 25;   // m: the junctions within this of one are one with it (a cycle path beside each road)
 const LEAST = 15;     // m before a junction one chooses at the latest
 const ON = 400;       // m a way must go on without turning back
 const LIT = [70, 45]; // m before and after a junction, or where one turns round, that the way is lit
-const WHOLE = 150;    // m from the road a window was made for its other roads are as finished as that (world/levels.js's LINES)
+const PIECE = 100;    // m: a road is finished in the 3D world in pieces of at most this
+const REACH = 1000;   // m of riding from the rider: no road further off is; the way ahead counts AWAY of its metres
+const AWAY = 1 / 5;
 const SOON = 100, ROUND = 30; // m before the end of what is built one sees it, and turns round there if there is still no more
 const CAME = 80;      // m at least that one then rides back as one came
 const LEFT = 35, BACK = 150, FORK = 20; // degrees: from LEFT to BACK is a turn; of two ways on that differ by FORK the other is one too
@@ -172,16 +216,10 @@ export class Explorer {
   // Lays the road on to m along, and its points in the route from the last there is.
   #on(m) {
     this.#lay(this.steps, m);
-    const { route, own, graph } = this, { lat0, lon0 } = graph, kx = M * Math.cos(lat0 * rad);
+    const { route, own, graph } = this;
     for (let k = 0, i = route.n; i * STEP <= m; i++) {
-      const d = i * STEP;
-      while (this.steps[k].end < d) k++;
-      const step = this.steps[k], q = graph.edges[step.e], u = along(step, d), [x, y] = pointOf(q, u);
-      const f = (u / q.len) * (q.z.length - 1), j = Math.min(q.z.length - 2, Math.max(0, Math.floor(f)));
-      route.lat.push(lat0 + y / M);
-      route.lon.push(lon0 + x / kx);
-      route.ele.push(q.z[j] + (q.z[j + 1] - q.z[j]) * (f - j));
-      own.push([q.k, q.on, q.bridge]);
+      while (this.steps[k].end < i * STEP) k++;
+      own.push(put(graph, this.steps[k], i * STEP, route));
     }
     route.n = route.lat.length;
     route.total = (route.n - 1) * STEP;
@@ -347,27 +385,146 @@ export class Explorer {
     }, []).filter(([a]) => a < built).map(([a, b]) => [a, end === built ? Math.min(b, built) : b]);
   }
 
-  // Up to where the world of a window is as finished round the road as it goes now as by the road it was made for, m along.
-  whole(w) {
-    const { route, graph: { lat0, lon0 } } = this, { until, route: own } = w;
-    if (w.grew === route.grows) return w.whole;
-    const xy = (r, i) => [(r.lon[i] - lon0) * M * Math.cos(lat0 * rad), (r.lat[i] - lat0) * M], near = Array.from({ length: own.n }, (_, i) => xy(own, i));
-    let i = Math.ceil(until / STEP);
-    while (i < route.n) { const [x, y] = xy(route, i); if (!near.some(q => Math.hypot(q[0] - x, q[1] - y) <= WHOLE)) break; i++; }
-    w.grew = route.grows;
-    return (w.whole = i < route.n ? (i - 1) * STEP : Infinity);
+  // What of the roads round d is finished in the 3D world, roam m of them at most, those nearest by bicycle first: {rides: scenery.js's, has: the
+  // pieces of road in them}. Of each road its street has a part, which is the same whichever way one rides: so is what is built of it.
+  window(d, roam) {
+    const { graph: { edges, at }, steps } = this, k = steps.findIndex(q => q.end >= d), far = new Map(), todo = [], pieces = new Map();
+    const come = (n, m) => { if (m < Math.min(REACH, far.get(n) ?? Infinity)) { far.set(n, m); todo.push([m, n]); } };
+    const add = (key, e, m) => { if (!(pieces.get(key)?.m <= m)) pieces.set(key, { e, m }); }, to = ({ e, s }) => (s > 0 ? edges[e].b : edges[e].a);
+    come(to({ e: steps[k].e, s: -steps[k].s }), d - steps[k].end + edges[steps[k].e].len);
+    for (let i = k; i < steps.length && steps[i].end < d + AHEAD; i++) come(to(steps[i]), (steps[i].end - d) * AWAY);
+    for (let m = 0; m < AHEAD; m += STEP) { const [key, e] = this.#piece(d + m); add(key, e, m * AWAY); }
+    while (todo.length) {
+      const [m, n] = todo.splice(todo.reduce((b, t, i) => (t[0] < todo[b][0] ? i : b), 0), 1)[0];
+      if (far.get(n) < m) continue;
+      for (const [e, s] of at[n]) {
+        const { len } = edges[e], many = manyOf(len);
+        for (let i = 0; i < many; i++) add(keyOf(e, s > 0 ? i : many - 1 - i), e, m + (i * len) / many);
+        come(to({ e, s }), m + len);
+      }
+    }
+    const has = new Set();
+    let sum = 0;
+    for (const [key, { e }] of [...pieces].sort((a, b) => a[1].m - b[1].m)) {
+      if ((sum += edges[e].len / manyOf(edges[e].len)) > roam) break;
+      has.add(key);
+    }
+    return { rides: ridesOf(this.graph, has), has };
   }
 
-  // The road round d as one small route of its own, for the 3D world: {route, from: where it begins, own, until: to where it is the road
-  // ridden, less once another turn is chosen, to: up to where it has one}, m along.
-  window(d) {
-    const from = Math.max(0, Math.floor((d - BEHIND) / 30) * 30), i = from / STEP, { route, own } = this, cut = a => a.slice(i), n = route.n - i;
-    const { total: to } = route, was = this.steps, now = () => this.steps;
-    const w = { from, to, own: own.slice(i), get until() { return Math.min(to, parting(was, now())); } };
-    w.route = { ...route, grows: 0, n, total: (n - 1) * STEP, lat: cut(route.lat), lon: cut(route.lon), ele: cut(route.ele) };
-    w.route.surface = surfaces(w, w.route);
-    return w;
+  // The piece of road m along the ride, by its key, and its road.
+  #piece(m) {
+    const q = this.steps.find(q => q.end >= m) || this.steps.at(-1), { len } = this.graph.edges[q.e], many = manyOf(len);
+    return [keyOf(q.e, Math.min(many - 1, Math.max(0, Math.floor((along(q, m) / len) * many)))), q.e];
   }
+
+  // Up to where the way from d m along is finished in a window, as it goes now.
+  until(w, d) {
+    const { grows, total } = this.route;
+    if (w.grew === grows && w.until >= d) return w.until;
+    let m = Math.floor(d / STEP) * STEP; // at a point of the route, as one may turn round there
+    while (m < total && w.has.has(this.#piece(m + STEP / 2)[0])) m += STEP;
+    w.grew = grows;
+    return (w.until = m < total ? m : Infinity);
+  }
+
+  // The way from some way behind d m along to its end, as one rides it over what is built of the window w ({lat0, lon0, roads, leeway, falls}:
+  // the build's; ground: how high the land lies there): {from: m along where it begins, route, place, path: {leeway, falls}} (scenery.js's
+  // placer, pathAt and riseAt). On a finished road it lies as that does; elsewhere on the land, with room for halfOf(its road) m to each side.
+  course(d, { lat0, lon0, roads, leeway, falls }, ground, halfOf) {
+    const from = Math.max(0, Math.floor((d - THERE) / STEP) * STEP), i = from / STEP, cut = a => a.slice(i), n = this.route.n - i, own = cut(this.own);
+    const route = { ...this.route, exact: true, grows: 0, n, total: (n - 1) * STEP, lat: cut(this.route.lat), lon: cut(this.route.lon), ele: cut(this.route.ele) };
+    const there = placer(route, lat0, lon0), many = Math.ceil(route.total / ROAD_STEP) + 2;
+    const z = new Float64Array(many), half = new Float32Array(many), sides = new Float32Array(2 * many);
+    const SQUARE = 8, by = new Map(), key = (x, y) => cellKey(Math.floor(x / SQUARE), Math.floor(y / SQUARE)), is = k => roads[k * 4] === roads[k * 4];
+    for (let k = 0; k * 4 < roads.length; k++) if (is(k)) { const at = key(roads[k * 4], roads[k * 4 + 1]); (by.get(at) || by.set(at, []).get(at)).push(k); }
+    const others = [];
+    for (let q = 0, was = -1; q < many; q++) {
+      const { x, y, z: high, dir } = there(Math.min(route.total - 1e-6, q * ROAD_STEP));
+      let least = ON_IT, k = -1;
+      for (const a of [-SQUARE, 0, SQUARE]) for (const b of [-SQUARE, 0, SQUARE]) for (const c of by.get(key(x + a, y + b)) || []) {
+        const off = Math.hypot(roads[c * 4] - x, roads[c * 4 + 1] - y);
+        if (off < least) { least = off; k = c; }
+      }
+      if (k < 0) {
+        const [kind, on, bridge] = own[Math.min(n - 1, Math.round((q * ROAD_STEP) / STEP))];
+        z[q] = !bridge && ground.inside(x, y) ? ground.at(x, y) : high;
+        half[q] = halfOf([kind, on]);
+      } else {
+        // Between it and the one before or after it.
+        const [px, py, , way] = roads.subarray(k * 4, k * 4 + 4), m = (x - px) * Math.sin(way) + (y - py) * Math.cos(way), o = k + Math.sign(m);
+        const t = o >= 0 && is(o) ? Math.min(1, Math.abs(m) / ROAD_STEP) : 0;
+        const mix = (a, i, j) => a[i] + ((t && a[j]) - a[i]) * t, back = Math.cos(way - dir) < 0 ? 1 : 0;
+        z[q] = mix(roads, k * 4 + 2, o * 4 + 2);
+        half[q] = mix(leeway, k, o);
+        for (const e of [0, 1]) sides[q * 2 + e] = mix(falls, k * 2 + (e ^ back), o * 2 + (e ^ back));
+      }
+      if (q && (k < 0 || was < 0 ? k !== was : Math.abs(k - was) > 3)) others.push(q);
+      was = k;
+    }
+    // From one road to the next without a step.
+    for (const [q, step] of others.map(q => [q, (z[q] - 2 * z[q - 1] + z[Math.max(0, q - 2)]) / 2])) for (let i = 0; i < EVEN; i++) {
+      const by = step * (1 - (i + 0.5) / EVEN);
+      if (q - 1 - i >= 0) z[q - 1 - i] += by;
+      if (q + i < many) z[q + i] -= by;
+    }
+    const place = placer(route, lat0, lon0, { step: ROAD_STEP, ele: z });
+    return { from, route, place, path: { leeway: leewayOf(place, half.map(v => v + 0.4)), falls: sides } };
+  }
+
+  // What is heard along the roads of a window (sounds.js's nearby, d m along all of them), as it lies by a way over it (course): d m along the ride.
+  heard({ from, route, place }, roads, list) {
+    const way = Array.from({ length: Math.floor(route.total / STEP) }, (_, i) => ({ d: from + i * STEP, ...place(i * STEP) }));
+    return list.flatMap(o => {
+      const [px, py, , dir] = roads.subarray(Math.round(o.d / ROAD_STEP) * 4), x = px + Math.cos(dir) * o.side, y = py - Math.sin(dir) * o.side;
+      const by = way.reduce((a, p) => (Math.hypot(p.x - x, p.y - y) < Math.hypot(a.x - x, a.y - y) ? p : a)), side = (x - by.x) * Math.cos(by.dir) - (y - by.y) * Math.sin(by.dir);
+      return Math.hypot(by.x - x, by.y - y) < NEAR ? [{ ...o, d: by.d, side }] : [];
+    });
+  }
+}
+
+const NEAR = 120;     // m: a sound further from the road is not heard
+const THERE = 100;    // m of the road behind the rider that is still ridden on
+const ON_IT = 5;      // m from the middle of a finished road one is on it, at most
+const EVEN = 4;       // samples in which one comes up or down from one road to the next, on each side
+const manyOf = len => Math.max(1, Math.ceil(len / PIECE)), keyOf = (e, i) => e * 1024 + i;
+
+// The rides of scenery.js that have those pieces of road: of each street the parts with one.
+function ridesOf(graph, has) {
+  const parts = new Map(), { edges, streets, on } = graph;
+  for (const key of has) {
+    const e = Math.floor(key / 1024), i = key % 1024, [k, m, s] = on[e], { len } = edges[e], l = len / manyOf(len), from = m + (s > 0 ? i * l : len - (i + 1) * l);
+    (parts.get(k) || parts.set(k, []).get(k)).push([from, from + l]);
+  }
+  return [...parts].flatMap(([k, list]) => {
+    const { route, own } = (streets[k].laid ||= streetOf(graph, streets[k])), whole = [];
+    for (const [a, b] of list.sort((p, q) => p[0] - q[0])) if (a < whole.at(-1)?.[1] + 1) whole.at(-1)[1] = b; else whole.push([a, b]);
+    const even = v => Math.round(v / STEP) * STEP;
+    // By a number of its own, so that not all begin with the same things beside them.
+    return whole.map(([a, b]) => ({ route, own, from: even(a), to: b > route.total - 1 ? route.total : even(b), seed: ((k * 37) % 997) * STEP }));
+  });
+}
+
+// A street as a route, a point some STEP m apart from end to end, with the class and surface of its road at each.
+function streetOf(graph, ways) {
+  let m = 0;
+  const steps = ways.map(([e, s]) => { const { len } = graph.edges[e]; return { e, s, end: (m += len), u: s > 0 ? len : 0 }; });
+  const n = Math.max(1, Math.round(m / STEP)) + 1, step = m / (n - 1);
+  const route = { exact: true, loop: false, n, step, total: m, lat: [], lon: [], ele: [] }, own = [];
+  for (let i = 0, k = 0; i < n; i++) {
+    while (k < steps.length - 1 && steps[k].end < i * step) k++;
+    own.push(put(graph, steps[k], Math.min(m, i * step), route));
+  }
+  return { route, own };
+}
+
+// The point d m along on a step, onto the end of a route; its road's class and surface, and whether it is on a bridge.
+function put({ edges, lat0, lon0 }, step, d, { lat, lon, ele }) {
+  const q = edges[step.e], u = along(step, d), [x, y] = pointOf(q, u), f = (u / q.len) * (q.z.length - 1), j = Math.min(q.z.length - 2, Math.max(0, Math.floor(f)));
+  lat.push(lat0 + y / M);
+  lon.push(lon0 + x / (M * Math.cos(lat0 * rad)));
+  ele.push(q.z[j] + (q.z[j + 1] - q.z[j]) * (f - j));
+  return [q.k, q.on, q.bridge];
 }
 
 // Where on its road a step is, d m along.
