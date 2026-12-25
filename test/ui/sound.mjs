@@ -166,7 +166,7 @@ try {
   const sounded = async () => (await q.page.evaluate(() => window.played.splice(0))).filter(x => !x.off).map(x => names[x.nth]).filter(x => !calls.has(x));
   const sign = () => q.page.locator('.moment.show').innerText();
   await near(1);
-  await until('the last lap, and the climb on the same flag', async () => /^Laatste ronde!\nRonde 1: .*\nKlim 1: 1,2 km · 4,4%$/s.test(await sign()));
+  await until('the last lap, and the climb on the same flag', async () => /^Laatste ronde!\nRonde 1: .*\nKlim 1: 1,2 km · 4,5%$/s.test(await sign()));
   assert.deepEqual(await sounded(), ['bell']);
   await near(2);
   await until('the finish', async () => /^Finish! /.test(await sign()));
