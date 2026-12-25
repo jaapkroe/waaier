@@ -209,13 +209,16 @@ export function drawHouses(W) {
   // A tower on a bridge that the road goes through (Tower Bridge's), which the map has as one block from the deck up: over the road it begins
   // ARCH m over the deck, and below that it stands in the water on what is left of it on both sides.
   const ARCH = 7.5;
-  function arched(q, z) {
+  function arched(q, z, all) {
     const off = offRing(q.ring), through = [];
     around(q.x, q.y, q.r, (p, n) => { if (deck[n] && off(p.x, p.y) === 0) through.push(p); });
     const p = through[through.length >> 1], up = p && p.z + ARCH - z;
+    // One that is all roof, with nothing of the map's under it (the gate on the north bank), has its walls too.
+    const under = o => o !== q && (o.bottom < q.bottom || (o.bottom === q.bottom && o.r > q.r)) && offRing(o.ring)(p.x, p.y) === 0;
+    if (p && q.bottom > 0 && q.map.rh > q.top - q.bottom - 0.1 && !all.some(under)) q = { ...q, bottom: 0 };
     if (!p || z + q.bottom > p.z + ARCH || q.top < up + 3) return [q];
     const ca = Math.cos(p.dir), sa = Math.sin(p.dir), side = e => halved(q.ring, ([x, y]) => e * ((x - p.x) * ca - (y - p.y) * sa) - p.q.w / 2 - 0.8);
-    const legs = [1, -1].map(side).filter(ring => ring.length > 2).map(ring => ({ ...q, ...ringed(ring), bottom: 0, top: up }));
+    const legs = [1, -1].map(side).filter(ring => ring.length > 2).map(ring => ({ ...q, ...ringed(ring), bottom: 0, top: up, map: { ...q.map, roof: '', rh: 0 } }));
     return [{ ...q, bottom: up }, ...legs];
   }
   const OFFICE = 55, METAL = hex('#8b969d'), partsOf = { drawn: 0, moved: 0, left: 0, deck: 0 };
@@ -233,7 +236,7 @@ export function drawHouses(W) {
       if (deck[n] && p.x >= bx0 && p.x <= bx1 && p.y >= by0 && p.y <= by1) zs.push(p.z);
     });
     const g = all.filter(q => !(q.bottom > 0 && q.top - q.bottom <= 3 && zs.some(zr => z + q.bottom >= zr - 2 && z + q.bottom <= zr + 15)))
-      .flatMap(q => (zs.length ? arched(q, z) : [q]));
+      .flatMap((q, _, all) => (zs.length ? arched(q, z, all) : [q]));
     partsOf.deck += all.length - g.length;
     if (!g.length) continue;
     const [x0, y0, x1, y1] = box(g);

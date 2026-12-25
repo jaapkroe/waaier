@@ -48,6 +48,8 @@ export const LANDMARKS = [
   // Nelson's column, and the clock tower of the Houses of Parliament.
   { at: [51.50773, -0.12795], dress: { r: 10, solid: true, more: { fc: '#b9b3a6' } } },
   { at: [51.50070, -0.12457], dress: { r: 9, solid: true } },
+  // The gate of Tower Bridge on the north bank, of which the map has the roof alone, of the stone of the others.
+  { at: [51.50666, -0.07459], dress: { r: 14, solid: true, more: { fc: '#b3ab9c', fm: 'stone' } } },
   // Rome: the Colosseum; Saint Peter's under its dome, in travertine; the white monument on the Piazza Venezia.
   { at: [41.8902, 12.4923], ang: -20, clear: 62, draw: 'arena' },
   { at: [41.9022, 12.4533], draw: 'dome', dress: { r: 60, len: 190, wid: 115, ht: 45, roof: 'flat', solid: true, more: { fc: '#d3c4a6', rc: '#a9a497' } } },

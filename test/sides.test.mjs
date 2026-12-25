@@ -1467,3 +1467,11 @@ test('a bridge between two towers hangs from cables, also where we ride back ove
   assert.ok(at.some(([, y, z]) => Math.abs(y - 200) < 3 && z > 138), 'a cable over its top');
   assert.ok(!at.some(([, y, z]) => y > 220 && y < 380 && z < 95), 'a pier');
 });
+
+// Tower Bridge, the gate on its north bank: its roof hung in the air over the road.
+test('a gate over a bridge of which the map has the roof alone stands on walls, with the road through them', () => {
+  const { s } = world({ ...DEEP, parts: [[square(0, 300, 12, 8), 45, 35, 'hipped', 10, '', ''], [square(0, 300, 4, 4), 38, 35, 'gabled', 3, '', '']] }), at = corners(s, 'near').filter(([x, y]) => Math.abs(x) < 13 && Math.abs(y - 300) < 9);
+  for (const e of [-1, 1]) assert.ok(at.some(([x, , z]) => x * e > 3 && z < 81), 'a leg in the water');
+  assert.ok(!at.some(([x, , z]) => Math.abs(x) < 3 && z > 100.5 && z < 107), 'something in the road');
+  assert.ok(!at.some(([, , z]) => z > 107.6 && z < 114.9), 'a leg has no roof of its own');
+});
