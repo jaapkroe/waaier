@@ -679,6 +679,35 @@ test('where a road turns back on itself one rides round, from one side of it to 
   for (let d = half - 50; d < half + 40; d++) if (place.turn(d + 0.5, 1) === null) near(Math.hypot(place(d + 1).x - place(d).x, place(d + 1).y - place(d).y), 1, 0.15, `at ${d} m`);
 });
 
+// What hides me from the camera is not drawn of the trees and plants, and nothing else goes (camera.js's shownAt): along a
+// straight road and round bends, from any place on it, the long grass and the tufts of its verge stay as the camera sees
+// them go by, till they are out of the picture; what is between the camera and me goes, and what hangs right before the lens.
+test('the plants beside the road stay in sight as one passes them; what hides me does not', () => {
+  let seen = 0;
+  for (const id of ['bollenstreek', 'groesbeek', 'prato']) {
+    const p = ROADS.find(q => q.id === id), r = R.unpack(p), place = S.placer(r, r.lat[0], r.lon[0]);
+    for (const off of [-1.6, 0, 1.6]) for (const from of [2000, 0.5 * r.total, r.total - 1500]) {
+      let cam = null;
+      for (let d = from; d < from + 120; d += 0.5) {
+        cam = S.camera(place, d, off, cam, 0.06);
+        const q = place.ride(d, off), up = z => cam.ground + (z - cam.ground) * S.EX - cam.z, me = [q.x - cam.x, q.y - cam.y, up(q.z) + 1.1], view = S.lens(cam, 960, 540);
+        assert.ok(S.shownAt(me.map(v => v * 0.6), me) < 0.01 && S.shownAt(me.map(v => v * 0.15), me) < 0.01, 'what is between the camera and me');
+        for (const b of [-7, -5, -3, -1, 0, 2]) for (const side of [-3, -2.3, 2.3, 3]) for (const high of [0, 0.5]) {
+          const at = place(d + b), x = at.x + Math.cos(at.dir) * side, y = at.y - Math.sin(at.dir) * side, on = view.project(x, y, at.z);
+          if (!on || on[0] < 0 || on[0] > 960 || on[1] < 0 || on[1] > 540) continue;
+          seen++;
+          const there = S.shownAt([x - cam.x, y - cam.y, up(at.z) + high], me);
+          assert.ok(there > 0.9, `${id} at ${d}, I ${off} m aside: what is ${high} m high, ${b} m on and ${side} m aside, is ${there.toFixed(2)} there`);
+        }
+      }
+    }
+  }
+  assert.ok(seen > 10000, `${seen} in the picture`);
+  const me = [0, 7, -1.3];
+  assert.ok(S.shownAt([0.6, 1.2, 0], me) < 0.01 && S.shownAt([1, 2.4, 0.4], me) > 0.95, 'what hangs before the lens, up to some 2.5 m of it');
+  assert.ok(S.shownAt([0.2, 7.6, -1.3], me) > 0.99, 'and what is beyond me stays');
+});
+
 // The map gives a hairpin a few points, and its corner cut takes metres off the
 // road there. All at one spot, riders all but stood still: on the inside of one
 // on the Stelvio at 0.07 of their speed. And far from the

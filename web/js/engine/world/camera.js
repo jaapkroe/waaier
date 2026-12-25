@@ -224,6 +224,18 @@ export function rays(m) {
 // the middle half.
 export const room = (w, h) => Math.min(0.3, Math.atan((w * 0.25) / Math.max(h * 0.95, w * 0.5)));
 
+// How much of a tree or a plant is there at p, 0 to 1; me: my middle; both m from the camera (view/shaders/trees.js does the
+// same). Nothing hides me: what comes between the camera and me goes, as far round the line to me as I am large there, and
+// nothing beside me or beyond me. Nor does what hangs right before the lens. All of it as parts of how far off I am (some
+// 7 m; in the wide view more): gone up to lens[0] from the camera, there from lens[1] on; gone up to me[0] from the line
+// where I am, there from me[1] on, and nearer the camera so much less; and past `end` of the way to me ever less, to nothing.
+export const CLEAR = { lens: [0.2, 0.35], me: [0.07, 0.14], end: 0.85 };
+export function shownAt(p, me) {
+  const far2 = me[0] ** 2 + me[1] ** 2 + me[2] ** 2, t = (p[0] * me[0] + p[1] * me[1] + p[2] * me[2]) / far2, far = Math.sqrt(far2);
+  const wide = Math.max(Math.min(t, (CLEAR.end * (1 - t)) / (1 - CLEAR.end)), 0.001), off = Math.hypot(...p.map((v, i) => v - t * me[i]));
+  return smooth(...CLEAR.lens, Math.hypot(...p) / far) * smooth(...CLEAR.me, off / far / wide);
+}
+
 // Whether the ground hides (x, y, z) from the camera: a hill, or the far
 // side of a hairpin below. ground: a Grid of the ground's heights.
 export function hidden(ground, cam, x, y, z) {

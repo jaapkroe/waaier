@@ -1,11 +1,12 @@
 // The trees, the bushes and the plants of the 3D world (forest.js), each
 // as many times as there are of it: trees3d.js's models near by, and further
 // off a picture of each kind's, made of those same models (FAR_*, SHOT_*).
-import { EX, OVER } from '../../engine/seen.js';
+import { CLEAR, EX, OVER } from '../../engine/seen.js';
 import { SUNLIT } from '../shadows.js';
 import { LAYER, LAYERS, SHEET } from '../trees3d.js';
 import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, TINT } from './scene.js';
 
+const span = ([a, b]) => `${a.toFixed(3)}, ${b.toFixed(3)}`; // a smoothstep's
 const BARK = 0.9; // m: a bark's picture is so high
 export const VIEWS = 8; // the ways round a tree its picture is made from
 const OFF = 'vec4(0.0, 0.0, -2.0, 1.0)'; // nowhere in the picture
@@ -83,9 +84,12 @@ void main() {
   n = vec3(c * n.x - s * n.y, s * n.x + c * n.y, n.z);
   if (uWind != vec2(0.0)) q += blown(aAt.xy, q, aCard.w * (uGrow > 0.5 ? 0.34 * size : 0.05 * sqrt(size * 8.0)) * (1.0 - smoothstep(45.0, 75.0, d)));
   vP = b + q;
-  // What hangs between me and the camera, or before it, is not there.
-  float t = clamp(dot(vP, uMe) / max(dot(uMe, uMe), 1.0), 0.0, 1.0);
-  if (dot(uMe, uMe) > 0.0) vShow *= smoothstep(0.0, 1.0, (length(vP - t * uMe) - 1.1 - 0.045 * length(uMe)) / 1.6);
+  // What hides me, or hangs right before the lens, is not there (camera.js's shownAt).
+  float far = length(uMe);
+  if (far > 0.0) {
+    float t = dot(vP, uMe) / (far * far), wide = max(min(t, ${(CLEAR.end / (1 - CLEAR.end)).toFixed(3)} * (1.0 - t)), 0.001);
+    vShow *= smoothstep(${span(CLEAR.lens)}, length(vP) / far) * smoothstep(${span(CLEAR.me)}, length(vP - t * uMe) / far / wide);
+  }
   gl_Position = uM * vec4(vP, 1.0);
   vN = n;
   vCol = leaf > 0.5 ? aLeaf.rgb : WOOD[int(aPos.w) - 1].rgb;

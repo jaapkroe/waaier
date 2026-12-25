@@ -4,7 +4,7 @@
 // this for a ride in 3D; the drawn road takes only world/camera.js, levels.js
 // and line.js.
 export { BACK, UP, LOOK, DOWN, NEAR, FAR, camera, half, WIDE, wideBack, tailOf, upFor, leewayOf, pathAt, acrossAt,
-  riseAt, liftOf, lens, rays, room, hidden, sight } from './world/camera.js';
+  riseAt, liftOf, lens, rays, room, hidden, sight, CLEAR, shownAt } from './world/camera.js';
 export { OVER, STEP, TURN, inSight, look, reachOf, trianglesOf, within, woodsOf } from './world/drawn.js';
 export { Grid, Ground } from './world/grids.js';
 export { KIND, TREES, BARE, LOW, CROP, beltAt, likeOf, pickOf } from './world/kinds.js';

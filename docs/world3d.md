@@ -341,8 +341,10 @@ A tree is a few branches and many cards, each with a [picture](#pictures) of a
 spray of leaves (`trees3d.js`). `forest.js` draws it in three ways: all its
 leaves near by, fewer and larger ones further off, and then a flat picture of
 the tree, which the app takes itself from the near one. It changes over leaf by
-leaf, so nothing pops. In winter they are bare. A branch between the camera and
-you is left out.
+leaf, so nothing pops. In winter they are bare. Nothing hides you: what of a tree
+or a plant comes between the camera and you is left out, and what hangs within some
+2.5 m of the lens (`shownAt` in `world/camera.js`). What you pass stays till it is
+out of the picture.
 
 Along the road grow the plants of its land: grass, cow parsley in spring,
 poppies by the corn, ferns, heather, reeds. Vines and corn stand on their fields
