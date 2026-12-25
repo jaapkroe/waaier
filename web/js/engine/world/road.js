@@ -3,7 +3,7 @@
 import { pattern } from '../lines.js';
 import { PATH } from '../looks.js';
 import { hintsOf, stretchesFrom, stretchesOn } from '../stretches.js';
-import { isThrough, looksOf } from './classes.js';
+import { ONE, isThrough, looksOf, sidesOf } from './classes.js';
 import { MAT, PAINT_MAT } from './land.js';
 import { ALONG, EX, LAID, OVER_SELF, ROAD_STEP } from './levels.js';
 import { placer } from './line.js';
@@ -14,6 +14,7 @@ import { LAST, OUT } from './sides.js';
 
 const FAR_CUT = 40, FAR_STRAY = 0.4; // m: how long a piece of the road is far off, at most, and how far it may stray from its line
 const TIGHT = 1.2, ACROSS = 30; // rad that it turns within 15 m either way, to be a hairpin; m along it from a place to the one across, at most
+const AVENUE = 80; // m: how long one side of an avenue is, at least; and a gap in it, for a street across, at most
 export const LINE = 0.12;
 const PAINTED = 0.004; // m: how wide a line is, and how thick it lies on the road
 
@@ -90,11 +91,22 @@ export function sampleRoad(W) {
     }
     return at.get(key);
   };
+  // Where it is one side of an avenue, for AVENUE m or more, that (classes.js's ONE) under what stretches.js says of it.
+  const oneSide = sidesOf(world), ones = new Map(), oneOf = own => ones.get(own) || ones.set(own, { ...ONE, ...own }).get(own);
+  for (let a = 0, on = road.map((p, n) => !between[n] && isThrough(p.k) && oneSide(p.x, p.y, p.dir)); a < road.length; a++) {
+    let b = a, last = a;
+    if (on[a]) while (b < road.length && (b - last) * ROAD_STEP < AVENUE) { if (on[b]) last = b; b++; }
+    if ((last - a) * ROAD_STEP >= AVENUE) for (let n = a; n <= last; n++) road[n].has = oneOf(road[n].has);
+    a = last;
+  }
   for (const p of road) Object.assign(p, { own: p.has, has: dress(p.k, p.q, p.has) });
   // And by the line of any road, as who goes along it has them: [[from, to, what stretches.js says]] in m along it, all of it.
   const stretchesBy = stretchesFrom(world.lat0, world.lon0), NONE = {}, hintsAlong = pts => {
-    const on = stretchesBy(pts), hints = hintsOf(on), cuts = [...new Set([0, Infinity, ...on.flatMap(([a, b]) => [a, b])])].sort((a, b) => a - b);
-    return cuts.slice(1).map((to, i) => [cuts[i], to, on.length ? hints(cuts[i]) : NONE]);
+    // One side of an avenue all along, or most of it.
+    const on1 = [0.2, 0.4, 0.6, 0.8].filter(t => { const i = Math.ceil(t * (pts.length - 1)), [[x, y], [u, v]] = [pts[i - 1], pts[i]]; return oneSide((x + u) / 2, (y + v) / 2, Math.atan2(u - x, v - y)); });
+    const one = on1.length > 2;
+    const on = stretchesBy(pts), hints = on.length ? hintsOf(on) : () => NONE, cuts = [...new Set([0, Infinity, ...on.flatMap(([a, b]) => [a, b])])].sort((a, b) => a - b);
+    return cuts.slice(1).map((to, i) => [cuts[i], to, one ? oneOf(hints(cuts[i])) : hints(cuts[i])]);
   };
   // The way it faces there, up its slope as drawn (EX), and which way is right of it: (ca, -sa).
   road.forEach((p, n) => {

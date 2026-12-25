@@ -167,6 +167,9 @@ names the photos its values rest on.
   an entry of its own (`OWN`).
 - **The country** (`LANDS`): what the rules of its roads make. Lines, guard
   rails, posts, lamps, town signs, bus stops, number plates, and the side you keep to.
+  But one side of an avenue, which the map has as two roads beside each other, has a broken
+  white line between its lanes in every country, and nobody drives towards you
+  there (`sidesOf` in `world/classes.js`).
 
 What neither says about one stretch of road is in
 `web/js/engine/stretches.js`, by its place on earth: no lines here, a rail on

@@ -43,6 +43,37 @@ export function lookOf([k, surf], S, has = {}) {
 export const isThrough = k => LINED.test(k) || k === 'unclassified';
 const LINED = /motorway|trunk|primary|secondary|tertiary/, PAVEMENTS = /path|footway|bridleway|sidewalk|steps/;
 
+// One side of an avenue: another road of its class goes the same way or back from TWIN[0] to TWIN[1] m beside it. Who rides there meets nobody, and the
+// line down its middle parts two lanes that go one way: broken, and white in every country (rio #1379 #4137 #31721, montreal #4806 #11091, bogota #3731).
+export const ONE = { one: true, mid: { c: '#dcdcd4', dash: [3, 9] } };
+// The map may have both sides as one line: then no further apart than TWIN[2]. As high as each other, to LEVEL m a m: the next leg of a hairpin is not.
+const TWIN = [4, 40, 16], BESIDE = 40, LEVEL = 0.07;
+// (x, y, dir) => whether a road of the map that goes that way there (or back) is one, of all those of a class that has lines.
+export function sidesOf(world) {
+  const cells = new Map(), of = v => Math.floor(v / BESIDE), key = (i, j) => i * 65536 + j;
+  for (const r of world.roads || []) if (LINED.test(r[0])) for (let i = 1; i < r[2].length; i++) {
+    const [[x, y], [u, v]] = [r[2][i - 1], r[2][i]], l = Math.hypot(u - x, v - y), n = Math.ceil(l / 10);
+    for (let k = 0; k <= n && l; k++) {
+      const p = [x + ((u - x) * k) / n, y + ((v - y) * k) / n, (u - x) / l, (v - y) / l, r], c = key(of(p[0]), of(p[1]));
+      (cells.get(c) || cells.set(c, []).get(c)).push(p);
+    }
+  }
+  // Those within BESIDE m of a place that go its way: how far to its right each is.
+  const beside = (x, y, dx, dy, fn) => {
+    for (let i = of(x) - 1; i <= of(x) + 1; i++) for (let j = of(y) - 1; j <= of(y) + 1; j++) for (const p of cells.get(key(i, j)) || []) {
+      const a = p[0] - x, b = p[1] - y;
+      if (Math.abs(a * dx + b * dy) < 8 && Math.abs(p[2] * dx + p[3] * dy) > 0.95) fn(p, Math.abs(a * dy - b * dx));
+    }
+  };
+  return (x, y, dir) => {
+    const dx = Math.sin(dir), dy = Math.cos(dir), all = [];
+    let own = null, least = 5;
+    beside(x, y, dx, dy, (p, off) => { all.push([p, off]); if (off < least) { least = off; own = p[4]; } });
+    return !!own && all.some(([p, off]) => off > TWIN[0] && off < TWIN[p[4] === own ? 2 : 1] && p[4][0] === own[0]
+      && Math.abs(world.near.at(p[0], p[1]) - world.near.at(x, y)) < Math.max(1.5, off * LEVEL));
+  };
+}
+
 // The class of the route's own road at each of its points, without the
 // map's slips, and which point's surface goes with it: [class, point]. Up
 // to three points of no class (no road of the map within reach) take the

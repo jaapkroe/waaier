@@ -52,7 +52,7 @@ export function fillLife(W) {
       const h = far2(x, y) < 20 ? nearRoad(x, y, 12) : { n: -1 }, p = road[h.n];
       return p && h.d < p.q.w / 2 ? surface(p, (x - p.x) * p.ca - (y - p.y) * p.sa) : G.at(x, y) + 0.04;
     },
-    wheels: n => !/gravel|dirt/.test(road[n].q.mat),
+    wheels: n => !/gravel|dirt/.test(road[n].q.mat) && !road[n].has.one,
     at: (x, y) => NAMED[cls.nearest(x, y)], z: (x, y) => G.at(x, y), inside: (x, y) => near.inside(x, y), mine, far: far2,
     near: (x, y) => { const f = far2(x, y), h = f < 200 ? nearRoad(x, y, f + 12) : { n: -1 }; return h.n < 0 ? { d: f, at: -1e9 } : { d: h.d, at: road[h.n].d }; },
     free: (x, y, r) => near.inside(x, y) && !wet(cls.nearest(x, y)) && !inHouse(x, y, r) && offRoad(r + 0.1)(x, y) && offWays(r + 0.1)(x, y) && offWays(r, off)(x, y),

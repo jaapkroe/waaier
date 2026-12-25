@@ -1404,3 +1404,18 @@ test('a stretch has its trees in a row on both sides, in a town behind the pavem
     if (more.houses) assert.ok(at.every(([x]) => Math.abs(x) > 3.2 + 1.6), 'none on the pavement');
   }
 });
+
+test('one side of an avenue has a broken white line between its lanes, and nobody comes towards who rides there', () => {
+  const on = (z, ...roads) => { const { W } = world({ z, k: 'secondary', country: 'BR', roads: roads.map(([k, ...pts]) => [k, null, pts]) }), p = W.road.find(q => q.d >= 300); return p.has; }, at = (...roads) => on(() => 100, ...roads);
+  const ours = ['secondary', [0, 0], [0, 300], [0, 600]];
+  assert.ok(!at(ours).one && at(ours).mid.at.length === 2, 'a road by itself has the double line of Brazil');
+  const one = at(ours, ['secondary', [-12, 0], [-12, 300], [-12, 600]]);
+  assert.ok(one.one && one.mid.at.length === 1 && one.mid.dash, 'beside its other side');
+  assert.ok(!at(ours, ['residential', [-12, 0], [-12, 600]]).one, 'beside a side street');
+  assert.ok(!at(ours, ['secondary', [-60, 0], [-60, 600]]).one, 'beside another road');
+  // The map may have both sides as one line; but the next leg of a hairpin is no other side.
+  const back = x => ['secondary', [0, 0], [0, 300], [0, 600], [x, 600], [x, 300], [x, 0]];
+  assert.ok(at(back(-12)).one, 'as one line there and back');
+  assert.ok(!at(back(-30)).one, 'the next leg');
+  assert.ok(!on(x => 100 - 0.4 * x, ours, ['secondary', [-20, 0], [-20, 600]]).one, 'that leg of another road, 8 m higher');
+});
