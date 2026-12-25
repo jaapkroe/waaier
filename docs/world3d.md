@@ -41,6 +41,9 @@ header as JSON, and grids:
 - **far** and **view**: the mountains round it, coarser, and coarser still up to
   100 km off.
 
+The bake sets right what the height map has wrong of water: the sea lies at 0 m
+(`level`), and a canal through a town a quay's height under its streets (`dig`).
+
 The header has the houses with what the map knows of each, the roads, rails,
 streams, trees, fences, power lines, lamps and benches, the shops and churches
 by name, the towns, and our own road with its class and surface. `decode` in

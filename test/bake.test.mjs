@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { png } from '../web/js/engine/png.js';
 import { fill } from '../web/js/engine/geom.js';
-import { bake, defaults, house, SIDE, stretches, surfacesOf, withParts, worldBox } from '../web/js/engine/bake.js';
+import { bake, defaults, dig, house, level, SIDE, stretches, surfacesOf, withParts, worldBox } from '../web/js/engine/bake.js';
 import { piecesOf } from '../routes/bake.mjs';
 import * as S from '../web/js/engine/scenery.js';
 import { rgb, terrarium } from './png.mjs';
@@ -78,6 +78,31 @@ test('a route on an empty map bakes to a world of flat grass', async () => {
   assert.deepEqual([w.houses, w.roads, w.towns], [[], [], []]);
   assert.deepEqual(steps.slice(0, 2), ['land', 'land_cover']);
   assert.deepEqual(steps.slice(-2), ['heights', 'pack']);
+});
+
+// In the lagoon of Bora Bora the tiles have hills of 100 m, and off Applecross
+// a slope of 60 m: the sea is flat. Land below it is only behind the dikes.
+test('the sea lies at 0 m, whatever the tiles have there', () => {
+  const at = below => { const h = [102, -4, -3, 7]; level(h, k => k < 2, below); return h; };
+  assert.deepEqual(at(false), [0, 0, 0, 7]);
+  assert.deepEqual(at(true), [0, 0, -3, 7]);
+});
+
+// The tiles have Amsterdam's canals as high as its streets: they are lowered to
+// a quay's height under them; not a river that lies lower already, nor a lake
+// among fields, and a harbour no lower than the sea it opens to.
+test('a canal in a town lies a quay under its streets', () => {
+  const TOWN = 7, WATER = 8, SEA = 9, w = 40, h = 40, across = (street, water, land = TOWN, sea = false) => {
+    const wet = k => k % w > 17 && k % w < 22, kind = Uint8Array.from({ length: w * h }, (_, k) => (!wet(k) ? land : sea && k < 6 * w ? SEA : WATER));
+    const z = Float64Array.from(kind, k => (k === SEA ? 0 : k === WATER ? water : street));
+    dig(z, w, h, kind);
+    return [z[20 * w + 19], z[20 * w + 10]].map(v => +v.toFixed(2));
+  };
+  assert.deepEqual(across(6, 6), [4.6, 6]);
+  assert.deepEqual(across(6, 5.6), [4.6, 6]);
+  assert.deepEqual(across(6, 3), [3, 6]);
+  assert.deepEqual(across(6, 6, 2), [6, 6]);
+  assert.deepEqual(across(1, 1, TOWN, true), [0, 1]);
 });
 
 // The pieces of a long route each have their own box, but on lattices of

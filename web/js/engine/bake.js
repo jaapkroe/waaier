@@ -210,7 +210,6 @@ export async function bake(route, options, sources, progress = () => {}) {
     }
   }
   if (coast) for (let k = 0; k < cls.length; k++) cls[k] = coast[k] ? GRASS : SEA;
-  coast = null;
   for (const key of ['land_cover', 'land_use']) {
     least.fill(Infinity);
     for await (const row of rows(key)) {
@@ -226,6 +225,9 @@ export async function bake(route, options, sources, progress = () => {}) {
     // Ditches and streams.
     if (row.g.type === 'LineString') streams.push([row.class || row.subtype || '', pts(row.g.lines[0])]);
   }
+  // The map has a bay of a lake as it has one of the sea: on land it is the lake's.
+  for (let k = 0; k < cls.length; k++) if (cls[k] === SEA && coast?.[k] !== 0) cls[k] = WATER;
+  coast = null;
 
   // Places: what a building is used as, or what stands on its own.
   let pois = [];
@@ -672,12 +674,42 @@ function bands(line, x0, y1, cell, w, h, limits) {
 
 // The countries with land below the sea behind their dikes; Belgium for De Moeren.
 const BELOW = new Set(['NL', 'BE']);
+// The heights of the tiles, in place, as they can be. The sea lies at 0 m: they have its floor, and hills of up to 100 m in a lagoon or a
+// bay, where what measured the floor and what measured the land do not meet. Nor does land lie lower, but behind the dikes: an error.
+export function level(heights, sea, below) {
+  for (let k = 0; k < heights.length; k++) if (sea(k) || (!below && heights[k] < 0)) heights[k] = 0;
+}
+
+// The tiles have the canals of a town as high as its streets, where they were measured from above. Each water of which a third of the
+// shore or more is of a town, and that does not lie LOW m under it already, is lowered, in place, till most of that shore is a quay's
+// height over it (quays.js); a harbour no lower than the sea it opens to. near: the heights, w by h; kind: the kind of land of each.
+const LOW = 0.9, QUAY = 1.4, SHORE = 40; // SHORE: cells of it at least
+export function dig(near, w, h, kind) {
+  const wet = k => kind[k] === WATER || kind[k] === SEA, seen = new Uint8Array(near.length);
+  for (let first = 0; first < near.length; first++) if (kind[first] === WATER && !seen[first]) {
+    const its = [first], under = [];
+    let shore = 0, sea = false;
+    seen[first] = 1;
+    for (const k of its) {
+      sea ||= kind[k] === SEA;
+      for (const [q, ok] of [[-1, k % w > 1], [1, k % w < w - 2], [-w, k >= 2 * w], [w, k < near.length - 2 * w]]) if (ok) {
+        const p = k + q;
+        if (wet(p)) { if (!seen[p]) { seen[p] = 1; its.push(p); } } else if (kind[k] === WATER) {
+          shore++;
+          if (kind[p] === TOWN || kind[p] === PAVED) under.push(near[p + q] - near[k]);
+        }
+      }
+    }
+    under.sort((a, b) => a - b);
+    if (under.length < Math.max(SHORE, shore / 3) || under[under.length >> 1] >= LOW) continue;
+    const down = Math.max(0, QUAY - under[under.length >> 2]);
+    for (const k of its) if (kind[k] === WATER) near[k] = sea ? Math.min(near[k], Math.max(0, near[k] - down)) : near[k] - down;
+  }
+}
 function pack(o) {
   const { W, H, cls, x0, y1 } = o;
-  // Below 0 m the tiles give the floor of the sea, or an error of theirs: nothing lies lower. Only behind
-  // the dikes does land (BELOW): there only the sea is lifted to 0 m.
   const dem = o.dem;
-  for (let k = 0; k < dem.length; k++) if (!BELOW.has(o.land) || cls[k] === SEA) dem[k] = Math.max(dem[k], 0);
+  level(dem, k => cls[k] === SEA, BELOW.has(o.land));
   // 5 m → 10 m: the mean of each 2 × 2, then once more a 3 × 3 mean.
   const w2 = W >> 1, h2 = H >> 1, mean = new Float64Array(w2 * h2), near = new Float64Array(w2 * h2);
   for (let j = 0; j < h2; j++) {
@@ -694,6 +726,7 @@ function pack(o) {
       near[j * w2 + i] = sum / 9;
     }
   }
+  dig(near, w2, h2, Uint8Array.from(near, (_, k) => cls[(2 * Math.floor(k / w2) + 1) * W + 2 * (k % w2) + 1]));
   let grid = cls;
   if (o.coarse) {
     // Away from the route only the heights the app draws there, and the classes by squares.
@@ -730,7 +763,10 @@ function pack(o) {
     const f = o[name];
     if (!f) continue;
     const fh = f.data;
-    if (!BELOW.has(o.land)) for (let k = 0; k < fh.length; k++) fh[k] = Math.max(fh[k], 0);
+    level(fh, k => {
+      const i = Math.floor((f.x0 + (k % f.w) * f.cell - x0) / CELL), j = Math.floor((y1 - f.y1 + Math.floor(k / f.w) * f.cell) / CELL);
+      return i >= 0 && j >= 0 && i < W && j < H && cls[j * W + i] === SEA;
+    }, BELOW.has(o.land));
     const fbase = floorMin(fh);
     // The samples are centres: the grid's edge lies half a cell out.
     head[name] = { x0: f.x0 - f.cell / 2, y1: f.y1 + f.cell / 2, cell: f.cell, w: f.w, h: f.h, base: fbase };
