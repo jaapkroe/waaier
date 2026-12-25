@@ -680,6 +680,15 @@ export function level(heights, sea, below) {
   for (let k = 0; k < heights.length; k++) if (sea(k) || (!below && heights[k] < 0)) heights[k] = 0;
 }
 
+// The needles of the tiles, and their pits: a sample that stands more than `cell` m over all eight round it, cell m off, or as deep under
+// them, is made as high as the highest of those, or as low as the lowest, in place. One of 1300 m stood on the horizon in Ethiopia.
+export function blunt(heights, w, cell) {
+  for (let k = w + 1; k < heights.length - w - 1; k++) if (k % w && k % w < w - 1) {
+    const round = [-w - 1, -w, -w + 1, -1, 1, w - 1, w, w + 1].map(q => heights[k + q]), top = Math.max(...round), low = Math.min(...round);
+    if (heights[k] > top + cell) heights[k] = top; else if (heights[k] < low - cell) heights[k] = low;
+  }
+}
+
 // The tiles have the canals of a town as high as its streets, where they were measured from above. Each water of which a third of the
 // shore or more is of a town, and that does not lie LOW m under it already, is lowered, in place, till most of that shore is a quay's
 // height over it (quays.js); a harbour no lower than the sea it opens to. near: the heights, w by h; kind: the kind of land of each.
@@ -767,6 +776,7 @@ function pack(o) {
       const i = Math.floor((f.x0 + (k % f.w) * f.cell - x0) / CELL), j = Math.floor((y1 - f.y1 + Math.floor(k / f.w) * f.cell) / CELL);
       return i >= 0 && j >= 0 && i < W && j < H && cls[j * W + i] === SEA;
     }, BELOW.has(o.land));
+    blunt(fh, f.w, f.cell);
     const fbase = floorMin(fh);
     // The samples are centres: the grid's edge lies half a cell out.
     head[name] = { x0: f.x0 - f.cell / 2, y1: f.y1 + f.cell / 2, cell: f.cell, w: f.w, h: f.h, base: fbase };

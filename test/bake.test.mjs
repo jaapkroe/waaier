@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { gunzipSync } from 'node:zlib';
 import { png } from '../web/js/engine/png.js';
 import { fill } from '../web/js/engine/geom.js';
-import { bake, defaults, dig, house, level, SIDE, stretches, surfacesOf, withParts, worldBox } from '../web/js/engine/bake.js';
+import { bake, blunt, defaults, dig, house, level, SIDE, stretches, surfacesOf, withParts, worldBox } from '../web/js/engine/bake.js';
 import { piecesOf } from '../routes/bake.mjs';
 import * as S from '../web/js/engine/scenery.js';
 import { rgb, terrarium } from './png.mjs';
@@ -86,6 +86,15 @@ test('the sea lies at 0 m, whatever the tiles have there', () => {
   const at = below => { const h = [102, -4, -3, 7]; level(h, k => k < 2, below); return h; };
   assert.deepEqual(at(false), [0, 0, 0, 7]);
   assert.deepEqual(at(true), [0, 0, -3, 7]);
+});
+
+// Samples 200 m apart: of a needle of 1300 m nothing is left over what lies
+// round it, a pit is filled, and a mountain stays.
+test('a needle in the height map is no mountain', () => {
+  const w = 7, h = Array.from({ length: 49 }, () => 2000), at = (i, j) => j * w + i;
+  h[at(2, 2)] = 3300; h[at(3, 2)] = 2050; h[at(5, 5)] = 900; h[at(3, 5)] = 2190;
+  blunt(h, w, 200);
+  assert.deepEqual([h[at(2, 2)], h[at(5, 5)], h[at(3, 5)], h[at(0, 0)]], [2050, 2000, 2190, 2000]);
 });
 
 // The tiles have Amsterdam's canals as high as its streets: they are lowered to
