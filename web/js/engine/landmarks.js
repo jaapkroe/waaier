@@ -8,6 +8,7 @@ import { hash, hex, made } from './things.js';
 
 const WHITE = hex('#e6e4dc'), RUBBLE = hex('#a89d8a'), OCHRE = hex('#b08f62'), CONCRETE = hex('#8d8370'), PALE = hex('#ccd3d7'), TUBE = hex('#eceeee'), DARK = hex('#3b3f44');
 const RED = hex('#b23a30'), IRON = hex('#4d4a46'), TILES = hex('#8f4a38'), GREEN = hex('#2f5a3e'), CREAM = hex('#e9e2cf'), FIRS = ['#33482a', '#3d5430', '#2c4027'].map(hex);
+const PUDDLED = hex('#7d6a52'), GRANITE = hex('#b08a74'), GOLD = hex('#d9b13c');
 
 // at: [latitude, longitude] of its middle; ang: how far its length is turned, degrees anticlockwise from east;
 // clear: what the map itself has within so many m of it is left out; bare: no tree stands within so many m; draw: one of DRAW, below, in their place;
@@ -41,9 +42,10 @@ export const LANDMARKS = [
   { at: [43.28150, 11.54834], dress: { r: 260, look: { walls: ['#a5694c', '#9a6048', '#ad7354'], front: 'brick', wall: '#a5694c' } } },
   // The name of the slope of the sundial, in white letters among the vines over the Moselle.
   { at: [49.947023, 7.040172], ang: -25, draw: 'letters', text: 'WEHLENER SONNENUHR' },
-  // The Arc de Triomphe, the obelisk of the Concorde, and the Sacré-Coeur, white to the top of its domes.
+  // The Eiffel Tower; the Arc de Triomphe, the obelisk of the Concorde, and the Sacré-Coeur, white to the top of its domes.
+  { at: [48.85837, 2.29448], ang: 45, clear: 75, draw: 'eiffel' },
   { at: [48.87379, 2.29503], dress: { r: 30, solid: true, more: { fc: '#cfc4ab', rc: '#bdb39c' } } },
-  { at: [48.86547, 2.32114], dress: { r: 12, solid: true, more: { fc: '#c9a58c' } } },
+  { at: [48.86547, 2.32114], ang: 28, clear: 12, draw: 'obelisk' },
   { at: [48.88674, 2.34300], dress: { r: 55, more: { fc: '#ebe6da', rc: '#e2dccd' } } },
   // Nelson's column, and the clock tower of the Houses of Parliament.
   { at: [51.50773, -0.12795], dress: { r: 10, solid: true, more: { fc: '#b9b3a6' } } },
@@ -235,6 +237,38 @@ export const DRAW = {
       for (const [j, c] of (k < 0 ? [RED, WHITE, RED] : [RED, WHITE]).entries()) { const [fx, fy] = at(k * 3 + 0.85, v);
         F.box(fx, fy, zf + 7.4 - 0.42 * j, 1.6, 0.03, 0.42, ang, c); }
     }
+  },
+  // 330 m of iron, seen from a kilometre and more: four legs that lean in to two floors, arches under the first, and the shaft they become.
+  eiffel({ P }, l) {
+    const at = place(l), { z0 } = l, [px, py] = at(0, 0), floor = (z, w, h) => P.box(px, py, z0 + z, w, w, h, l.ang, PUDDLED, PUDDLED, 0, true);
+    const legs = [[0, 62.5, 25], [28, 45, 19], [57, 33, 14.5], [86, 25, 12], [115, 19, 10]]; // [height, half the width of all four, the width of one]
+    for (let k = 1; k < legs.length; k++) for (const [e, f] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+      const ring = ([z, half, wide]) => [[half, half], [half - wide, half], [half - wide, half - wide], [half, half - wide]].map(([u, v]) => at(e * u, f * v, z0 + z));
+      const a = ring(legs[k - 1]), b = ring(legs[k]);
+      for (let i = 0; i < 4; i++) { const j = (i + 1) % 4; P.flat(e * f > 0 ? [a[i], a[j], b[j], b[i]] : [a[j], a[i], b[i], b[j]], PUDDLED); }
+    }
+    for (const [u, v] of [[1, 0], [0, 1], [-1, 0], [0, -1]]) for (let k = 0, N = 10; k < N; k++) {
+      const on = i => {
+        const q = Math.PI * (i / N), s = 37 * Math.cos(q), z = 12 + 38 * Math.sin(q), out = 60 - 0.47 * z;
+        return at(u * out - v * s, v * out + u * s, z0 + z);
+      };
+      P.beam(on(k), on(k + 1), 1.4, PUDDLED);
+    }
+    floor(55, 70, 5); floor(114, 41, 4);
+    for (const [a, b, w0, w1] of [[118, 150, 27, 19], [150, 196, 19, 13], [196, 276, 13, 9]]) {
+      P.cone(px, py, z0 + a, z0 + b, w0 * Math.SQRT1_2, 4, PUDDLED, l.ang + Math.PI / 4, 0, w1 * Math.SQRT1_2);
+    }
+    floor(276, 16, 6);
+    P.cone(px, py, z0 + 282, z0 + 300, 5, 8, PUDDLED, 0, 0, 1.6);
+    P.cyl(px, py, z0 + 300, z0 + 330, 1.2, 0.5, 6, PUDDLED);
+  },
+  // The obelisk of Luxor: 23 m of red granite on its foot, gold at the top.
+  obelisk({ P }, l) {
+    const { x, y, z0, ang } = l, q = ang + Math.PI / 4;
+    P.box(x, y, z0, 8, 8, 1, ang, RUBBLE, RUBBLE, STONE);
+    P.box(x, y, z0 + 1, 3.4, 3.4, 5.5, ang, GRANITE, GRANITE, STONE);
+    P.cone(x, y, z0 + 6.5, z0 + 27.3, 2.4 * Math.SQRT1_2, 4, GRANITE, q, STONE, 1.6 * Math.SQRT1_2);
+    P.cone(x, y, z0 + 27.3, z0 + 29.4, 1.6 * Math.SQRT1_2, 4, GOLD, q);
   },
   // A winding tower of a mine: four legs drawn together, braced, two great wheels in its head, and two struts back to the engine's house.
   winding({ P }, l) {
