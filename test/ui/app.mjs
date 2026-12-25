@@ -13,7 +13,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
-import { PORT, WEBKIT, launch, serve, skip, sleep, world } from './lib.mjs';
+import { PORT, WEBKIT, launch, serve, skip, world } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -54,7 +54,7 @@ async function app() {
   const page = await start(ctx => ctx.addInitScript(() => localStorage.getItem('waaier.me') || localStorage.setItem('waaier.me', '{"name":"Ina","ftp":220}')));
   await page.getByRole('button', { name: /Samen rijden/ }).click();
   await page.getByText('De server is niet bereikbaar. Alleen rijden kan wel.').waitFor();
-  assert.match(await page.locator('.version').innerText(), /Waaier 1\.1/);
+  assert.ok((await page.locator('.version').innerText()).includes(`Waaier ${readFileSync('app/version.txt', 'utf8').trim()}`), 'its version');
   assert.equal(await page.evaluate(() => navigator.serviceWorker.controller), null, 'no service worker');
   if (out) await page.screenshot({ path: `${out}/alone.png` });
 
@@ -97,7 +97,7 @@ async function app() {
   await read.context().close();
 
   // Too old for the server: said at home and at a tap, with where the new one is.
-  const old = await start(ctx => ctx.route('**/api/config', async r => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), app: '1.2', android: 'https://example.org/waaier.apk' } }); }));
+  const old = await start(ctx => ctx.route('**/api/config', async r => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), app: '9.0', android: 'https://example.org/waaier.apk' } }); }));
   const board = old.locator('.board.alert', { hasText: 'Deze app is te oud voor de server' });
   await board.waitFor();
   assert.equal(await board.getByRole('link', { name: 'Haal de nieuwe app' }).getAttribute('href'), 'https://example.org/waaier.apk');

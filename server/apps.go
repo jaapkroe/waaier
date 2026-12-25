@@ -23,7 +23,7 @@ var appOrigins = []string{"waaier://app", "https://appassets.androidplatform.net
 // server; an older one says so and rides alone. An app stays as it was made
 // while the server moves on: raise both with a change an older one cannot
 // follow.
-const oldestApp = "1.1"
+const oldestApp = "1.2"
 
 // lets: a page of this origin may ask, by ORIGINS and the apps: matched as
 // the websocket matches them, by the host, or with the scheme when it has one.
