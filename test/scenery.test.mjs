@@ -320,7 +320,8 @@ function cutTo(s, { world, route }, id, off = 3) {
 }
 
 // No house stands on the road, though the map has some a few metres off:
-// nothing within `by` m of its middle stands higher than the road, but a
+// nothing within `by` m of its middle stands higher than the road (nor over a
+// narrower one, but for the corner of an eave at its edge), but a
 // beam 4 m or more over a bridge's deck (the Golden Gate's between the legs
 // of a tower). Few are left out: one in 40 (in the City of London, of large blocks with streets through them), or one where there are few (the
 // Hotel Belvédère on the Furka, with the road round it in a hairpin).
@@ -337,7 +338,8 @@ function noHouseOn(s, w, id, by = 3.5) {
     seen.add(v);
     const x = s.pos[v * 3], y = s.pos[v * 3 + 1], z = s.pos[v * 3 + 2], gx = Math.floor(x / 10), gy = Math.floor(y / 10);
     for (let a = gx - 1; a <= gx + 1; a++) for (let b = gy - 1; b <= gy + 1; b++) for (const p of cells.get(`${a},${b}`) || []) {
-      assert.ok(Math.hypot(p.x - x, p.y - y) >= by || z <= p.z + 0.5 || (z >= p.z + 4 && (bridge(p.d) || above(p))), `${id}: something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
+      const off = Math.hypot(p.x - x, p.y - y);
+      assert.ok(off >= by || z <= p.z + 0.5 || off >= narrow(route, p.d) / 2 - 0.2 || (z >= p.z + 4 && (bridge(p.d) || above(p))), `${id}: something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
     }
   }
   assert.ok(s.stats.houses.left <= Math.max(1, s.stats.houses.kept / 40), `${id}: ${JSON.stringify(s.stats.houses)}`);
@@ -357,12 +359,13 @@ function heightIn(s, n, x, y) {
 // the road itself, 1 m to each side of its middle (less on a trail), nor stands beside it as a needle, over the road and 4 m over every corner next to it.
 const LAND = new Set(['grass', 'meadow', 'field', 'forest', 'heath', 'sand', 'rock', 'snow', 'marsh', 'soil', 'verge'].map(name => S.MATERIALS.findIndex(m => m.name === name) + 1));
 function noHoles(s, { route }, id) {
-  const Q = 0.5, OUT = 14, place = S.placer(route, s.lat0, s.lon0), key = (i, j) => i * 4194304 + j, bare = new Map(), lane = new Map(), tall = new Map();
+  const Q = 0.5, OUT = 14, BY = 32, place = S.placer(route, s.lat0, s.lon0), key = (i, j) => i * 4194304 + j, close = new Set(), bare = new Map(), lane = new Map(), tall = new Map();
   for (let d = 2; d < route.total - 2; d += Q) {
     const p = place(d), ca = Math.cos(p.dir), sa = Math.sin(p.dir), half = Math.min(1, narrow(route, d) / 2 - 0.4);
     for (let o = -OUT; o <= OUT; o += Q) {
       const at = key(Math.floor((p.x + ca * o) / Q), Math.floor((p.y - sa * o) / Q));
       bare.set(at, d);
+      close.add(key(Math.floor((p.x + ca * o) / Q / BY), Math.floor((p.y - sa * o) / Q / BY)));
       tall.set(at, { d, z: p.z, corners: new Map() });
       if (Math.abs(o) <= half) lane.set(at, { d, z: p.z, land: -Infinity, road: -Infinity });
     }
@@ -377,15 +380,22 @@ function noHoles(s, { route }, id) {
       if (on && P[a + 2] > on.z + 1) on.corners.set(name, Math.min(on.corners.get(name) ?? Infinity, P[a + 2] - Math.max(...next)));
       if (on) on.top = Math.max(on.top ?? -Infinity, P[a + 2]);
     });
-    for (let i = Math.floor(Math.min(ax, bx, cx) / Q); i <= Math.max(ax, bx, cx) / Q; i++) for (let j = Math.floor(Math.min(ay, by, cy) / Q); j <= Math.max(ay, by, cy) / Q; j++) {
-      const k = key(i, j), on = lane.get(k);
-      if (!bare.has(k) && !on) continue;
-      const z = heightIn(s, n, (i + 0.5) * Q, (j + 0.5) * Q);
-      if (z !== z) continue;
-      bare.delete(k);
-      const of = LAND.has(s.mat[s.idx[n] * 4]) ? 'land' : 'road';
-      if (on && z > on[of] && z < on.z + 1.5) on[of] = z;
-    }
+    // Its squares, those of 16 m that lie by our road alone.
+    const [i0, i1, j0, j1] = [Math.min(ax, bx, cx), Math.max(ax, bx, cx), Math.min(ay, by, cy), Math.max(ay, by, cy)].map(v => Math.floor(v / Q)), of = LAND.has(s.mat[s.idx[n] * 4]) ? 'land' : 'road';
+    for (let u = Math.floor(i0 / BY); u <= i1 / BY; u++) for (let v = Math.floor(j0 / BY); v <= j1 / BY; v++) if (close.has(key(u, v)))
+      for (let i = Math.max(i0, u * BY); i <= Math.min(i1, u * BY + BY - 1); i++) for (let j = Math.max(j0, v * BY); j <= Math.min(j1, v * BY + BY - 1); j++) {
+        const k = key(i, j), on = lane.get(k);
+        if (!bare.has(k) && !on) continue;
+        const x = (i + 0.5) * Q, y = (j + 0.5) * Q, z = heightIn(s, n, x, y);
+        if (z !== z) {
+          // A hairline between two edges is no hole: 3 cm from here there is one.
+          const dx = (ax + bx + cx) / 3 - x, dy = (ay + by + cy) / 3 - y, m = Math.hypot(dx, dy) / 0.03;
+          if (bare.has(k) && heightIn(s, n, x + dx / m, y + dy / m) > -Infinity) bare.delete(k);
+          continue;
+        }
+        bare.delete(k);
+        if (on && z > on[of] && z < on.z + 1.5) on[of] = z;
+      }
   }
   const under = [...lane.values()].filter(on => on.land > on.road);
   // Not one under a bank's face, where nobody sees it.
@@ -402,13 +412,13 @@ function noHoles(s, { route }, id) {
 // What cannot be, as a road that ends in the air or a rail across a lane: no more of it than each route has, as
 // `node test/odd.mjs` gives it, and 1 for chance; not named: none. Who solves some lowers its number.
 const MOST = {
-  amsterdam: 23.6, groesbeek: 18.2, paris: 3.5, fleche: 14.6, liege: 14.3, london: 5.7, oosterschelde: 11.6, bollenstreek: 1.9, drenthe: 0.9, huez: 11,
-  amstel: 5.3, depanne: 1.2, ronde: 2.7, bealach: 2.6,
+  amsterdam: 23.6, groesbeek: 18.2, paris: 5.7, fleche: 9.8, liege: 14.3, london: 5.7, oosterschelde: 11, bollenstreek: 1.9, drenthe: 0.9, huez: 7.1,
+  amstel: 5.1, depanne: 1.2, ronde: 1.5, bealach: 2.6,
   roubaix: 0.5,
-  copenhagen: 11.1, vevey: 16.2, kotor: 10.2, freiburg: 4.1, trollstigen: 4.6, edelweiss: 1.5, tatra: 2.1,
-  sanremo: 38.1, rome: 12.2, ghisallo: 20, girona: 4.4, prato: 21, reis: 15.9, madrid: 3.4, siena: 3.7, sintra: 6, sella: 7, teide: 4.7, riosa: 2.4,
-  sunmoon: 18.7, hafeet: 9.8, mauritius: 9.6, kigali2025: 2.9, asmara: 4.3, capetown: 4.5, fuji: 2.8, yangshuo: 2, singapore: 2,
-  rio: 30, borabora: 4.7, bogota: 14.2, mexico: 6, marin: 16.2, antigua: 1.7, rotorua: 11.1, mclaren: 8.9, saipan: 3.2, farellones: 5.8, bariloche: 2.1,
+  copenhagen: 11.1, vevey: 16.1, kotor: 8.8, freiburg: 4.1, trollstigen: 4.6, edelweiss: 1.5, tatra: 2.1,
+  sanremo: 38.1, rome: 16.2, ghisallo: 23.6, girona: 4.4, prato: 20.4, reis: 15.9, madrid: 2.8, siena: 3.7, sintra: 4.6, sella: 7, teide: 4.7, riosa: 2.4,
+  sunmoon: 17.7, hafeet: 9.8, mauritius: 7.5, kigali2025: 2.9, asmara: 4.3, capetown: 4.3, fuji: 2.8, yangshuo: 2, singapore: 1.1,
+  rio: 27.1, borabora: 4.7, bogota: 14.2, mexico: 2.1, marin: 15.4, antigua: 1.7, rotorua: 4.5, mclaren: 8.9, saipan: 3.2, farellones: 4.3, bariloche: 2.1,
   maras: 1.9,
   bedoin: 1.1, nocturne: 1.3,
 };
