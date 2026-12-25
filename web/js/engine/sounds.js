@@ -7,9 +7,25 @@ import { place, spot } from './route.js';
 import { rainOf, snowLine } from './sky.js';
 import { at, intervalOf, intervals } from './workout.js';
 
+export const LOOP = 8; // s: of people along the road
 // The cues. A note: [at, Hz, length, level, timbre], at and length in s, the
 // level 0 to 1, the timbre one of sound.js. All in D and from 370 to 2400 Hz:
 // over a fan, and within what older ears hear.
+// People who cheer, secs s of it: each claps at a pace of their own and
+// shouts now and then, one whistles; over: it dies away. The same each time.
+function cheering(secs, people, over = false) {
+  let x = 11;
+  const any = (a, b) => a + ((x = (x * 16807) % 2147483647) / 2147483647) * (b - a), out = [];
+  const put = (t, hz, len, level, kind) => { if (t + len < secs) out.push([t, hz, len, level * (over ? 1 - (t / secs) ** 3 : 1), kind]); };
+  for (let i = 0; i < people; i++) {
+    const pace = any(0.24, 0.4), near = any(0.3, 1), hands = any(1000, 1900), voice = i % 2 ? any(330, 460) : any(200, 290);
+    for (let t = any(0, pace); t < secs; t += pace * any(0.9, 1.1)) put(t, hands, 0.06, near, 'clap');
+    for (let t = any(0, 2.5); t < secs; t += any(1.6, 4)) put(t, voice * any(0.9, 1.15), any(0.4, 0.9), 0.26 * near, ['hey', 'yeah', 'woo'][Math.floor(any(0, 3))]);
+  }
+  for (let t = any(0.5, 2); t < secs; t += any(2.5, 5)) put(t, any(1900, 2300), 0.45, 0.12, 'whistle');
+  return out;
+}
+
 export const CUES = {
   tick: [[0, 740, 0.12, 0.9, 'pip']],
   same: [[0, 1175, 0.16, 0.8, 'pip']], // a step as hard as the one before; the end of a sprint
@@ -20,7 +36,7 @@ export const CUES = {
   gun: [[0, 0, 0.7, 0.9, 'gun']],
   done: [[0, 587, 0.2, 0.5, 'brass'], [0.18, 740, 0.2, 0.5, 'brass'], [0.36, 880, 0.2, 0.5, 'brass'],
     [0.54, 1175, 0.9, 0.6, 'brass'], [0.54, 880, 0.9, 0.35, 'brass'], [0.54, 740, 0.9, 0.3, 'brass']],
-  cheer: [[0, 0, 5, 0.6, 'crowd']],
+  cheer: cheering(5, 14, true),
   lap: [[0, 1175, 0.9, 0.6, 'hand']],
   bell: [0, 0.36, 0.72, 1.08, 1.44, 1.8].map((t, i) => [t, 1175, 0.9, i % 2 ? 0.45 : 0.6, 'hand']), // the last lap
   climb: [[0, 440, 0.22, 0.45, 'horn'], [0.2, 587, 0.5, 0.5, 'horn']],
@@ -35,15 +51,16 @@ export const CUES = {
 };
 // What calls beside the road now and then, in the same notes.
 export const CALLS = {
-  cow: [[0, 540, 0.5, 0.35, 'clonk'], [0.42, 540, 0.45, 0.22, 'clonk']],
+  sheep: [[0, 260, 1.06, 0.4, 'baa']],
+  bells: [0, 0.42, 1.3, 1.95, 2.3, 3.4].map((t, i) => [t, i % 3 ? 540 : 480, 0.5, i % 2 ? 0.2 : 0.32, 'clonk']),
   moo: [[0, 145, 1.4, 0.5, 'moo']],
-  sheep: [[0, 370, 0.75, 0.4, 'baa']],
   gull: [[0, 1250, 0.45, 0.25, 'gull'], [0.6, 1150, 0.22, 0.22, 'gull'], [0.9, 1150, 0.22, 0.2, 'gull'], [1.2, 1100, 0.24, 0.17, 'gull']],
   duck: [0, 0.22, 0.42, 0.6].map((t, i) => [t, 290 - i * 8, 0.15, 0.35 - i * 0.05, 'quack']),
   tit: [0, 0.24, 0.48].flatMap(t => [[t, 4100, 0.09, 0.2, 'bird'], [t + 0.11, 3200, 0.1, 0.18, 'bird']]),
   finch: [...Array.from({ length: 8 }, (_, i) => [i * 0.085, 4300 - i * 190, 0.07, 0.1 + i * 0.012, 'bird']), [0.7, 2700, 0.2, 0.2, 'bird']],
   sparrow: [[0, 3100, 0.09, 0.2, 'bird'], [0.13, 3500, 0.07, 0.2, 'bird'], [0.24, 2900, 0.12, 0.2, 'bird']],
   cuckoo: [[0, 660, 0.2, 0.25, 'flute'], [0.36, 540, 0.34, 0.22, 'flute']],
+  crowd: cheering(LOOP, 12), // round and round while people stand there
 };
 
 // ---------- a workout and the start: on the second ----------
@@ -142,7 +159,7 @@ export function loudest(cues) {
 // it rattles 0 to 1].
 const TYRE = { '': [0.1, 1400, 0], metal: [0.12, 900, 0.2], paving_stones: [0.2, 500, 0.8], gravel: [0.3, 2200, 0.5], dirt: [0.2, 700, 0.3], unpaved: [0.2, 700, 0.3] };
 const STONE = 0.12;               // m: a sett
-const WHEEL = 2.1, PAWLS = 24;    // m a turn, and the clicks of the freewheel in one
+const WHEEL = 2.1, PAWLS = 3;     // m a turn, and the ticks of the freewheel in one: few, so that one hears them tick
 const HARD = 11;                  // m/s: some 40 km/h, where the wind is as loud as WIND
 const WIND = 0.22;
 
@@ -154,7 +171,7 @@ export function ambience({ v = 0, blows = STILL, cf = 1, surface = '', coasting 
   const past = Math.hypot(v + blows.head, blows.side), air = Math.min(1.25, (past / HARD) * Math.sqrt(cf)), roll = Math.min(1.3, v / HARD);
   const [level, hz, rough] = TYRE[surface] || TYRE[''];
   return { wind: WIND * air ** 2, windHz: 250 + 500 * air, tyre: level * roll, tyreHz: hz, rough, stones: v / STONE,
-    hub: coasting && v > 1 ? 0.05 : 0, hubHz: (v / WHEEL) * PAWLS, rain: 0.06 * rain };
+    hub: coasting && v > 1 ? 0.4 : 0, hubHz: (v / WHEEL) * PAWLS, rain: 0.06 * rain };
 }
 
 // How many times a minute a bird calls, and which: by the season, the time
@@ -167,11 +184,12 @@ export function birds(sky, ele = 0) {
   return { rate, calls: ['tit', 'finch', 'sparrow', ...(season === 'spring' && time === 'morning' && lat > 35 ? ['cuckoo'] : [])] };
 }
 
-// What of all that stands beside the road is heard: [every so many s, its
-// CALLS], or nothing more where it sounds on and on (sound.js). Up on a
-// mountain's meadows cows wear bells.
-export const NEAR = { cow: [14, ['moo']], belled: [3, ['cow', 'cow', 'cow', 'cow', 'moo']], sheep: [6, ['sheep']], gull: [8, ['gull']], duck: [9, ['duck']],
-  crowd: [], stream: [] };
+// What of all that stands beside the road is heard: an animal's CALLS, or
+// nothing where it sounds on and on (sound.js). Up on a mountain's meadows
+// cows wear bells. Of all the animals together one calls about every CALL s,
+// the first that is near then: a few in a ride, and most herds pass in silence.
+export const NEAR = { cow: ['moo'], belled: ['bells', 'bells', 'moo'], sheep: ['sheep'], gull: ['gull'], duck: ['duck'], crowd: [], stream: [] };
+export const CALL = 480;
 const BELLS = 600; // m: from this height on
 const REACH = 80;  // m: as far as something beside the road is heard
 const MOST = 6;    // at once

@@ -1,7 +1,7 @@
 // The sounds: cues (sounds.js, CUES), the surroundings of the road and, for
 // who wants it, a voice. All made here in the browser (Web Audio); nothing is
 // fetched, and nothing goes anywhere. docs/sound.md.
-import { CALLS, CUES, NEAR } from './engine/sounds.js';
+import { CALL, CALLS, CUES, LOOP, NEAR } from './engine/sounds.js';
 import { store } from './store.js';
 import { lang } from './ui.js';
 
@@ -70,7 +70,8 @@ function rest() {
 
 // Each cue once into a buffer: played from there it costs next to nothing.
 async function render() {
-  for (const [name, notes] of Object.entries({ ...CUES, ...CALLS })) {
+  // The crowds, of hundreds of notes, last: the start may be seconds away.
+  for (const [name, notes] of Object.entries({ ...CUES, ...CALLS }).sort((a, b) => a[1].length - b[1].length)) {
     const len = Math.max(...notes.map(([t, , l]) => t + l)) + 0.1;
     const off = new OfflineAudioContext(1, Math.ceil(len * ctx.sampleRate), ctx.sampleRate);
     for (const [t, hz, l, level, kind] of notes) note(off, off.destination, kind, t, hz, l, level);
@@ -178,21 +179,20 @@ class Scene {
     this.stones.connect(this.depth).connect(this.rattle.gain);
     this.pawls = osc('sawtooth', 1);
     this.hub = gain(ctx, 0);
-    this.pawls.connect(filter(ctx, 'highpass', 2500)).connect(this.hub).connect(this.out);
+    this.pawls.connect(filter(ctx, 'bandpass', 2600, 4)).connect(this.hub).connect(this.out);
     // What sounds on and on beside the road: water, and people.
     this.on = {};
-    const steady = (kind, bands, wobble) => {
+    const steady = kind => {
       const pan = ctx.createStereoPanner(), g = gain(ctx, 0);
       pan.connect(g).connect(this.out);
-      for (const [hz, q, level] of bands) {
-        const a = gain(ctx, level);
-        src.connect(filter(ctx, 'bandpass', hz, q)).connect(a).connect(pan);
-        if (wobble) osc('sine', wobble + hz / 900).connect(gain(ctx, level * 0.35)).connect(a.gain);
-      }
       this.on[kind] = { g, pan };
+      return pan;
     };
-    steady('stream', [[700, 0.8, 0.5], [2400, 0.7, 0.35]], 0);
-    steady('crowd', [[520, 3, 0.7], [1150, 4, 0.6], [2500, 5, 0.3]], 2.4);
+    const water = steady('stream'), people = source(cut.get('crowd'), steady('crowd'));
+    for (const [hz, q, level] of [[700, 0.8, 0.5], [2400, 0.7, 0.35]]) src.connect(filter(ctx, 'bandpass', hz, q)).connect(gain(ctx, level)).connect(water);
+    Object.assign(people, { loop: true, loopEnd: LOOP });
+    people.start(0, Math.random() * LOOP);
+    this.turning.push(people);
     this.next = {}; // when each kind calls again
   }
 
@@ -206,18 +206,15 @@ class Scene {
     const most = kind => { const all = near.filter(o => o.kind === kind); return [all[0], all.reduce((a, o) => a + o.gain * Math.min(2.5, Math.sqrt(o.n)), 0)]; };
     for (const [kind, x] of Object.entries(this.on)) {
       const [one, level] = most(kind);
-      ramp(x.g.gain, Math.min(0.5, 0.18 * level));
+      ramp(x.g.gain, Math.min(1, (kind === 'crowd' ? 0.5 : 0.18) * level));
       if (one) ramp(x.pan.pan, one.pan);
     }
     this.#now('bird', birds?.rate ? 60 / birds.rate : 0, () => [birds.calls[Math.floor(between(0, birds.calls.length))], between(0.15, 0.6), between(-0.9, 0.9)]);
-    for (const [kind, [every, calls]] of Object.entries(NEAR)) {
-      if (!every) continue;
-      const some = near.filter(o => o.kind === kind);
-      this.#now(kind, some.length ? every / Math.min(3, Math.sqrt(some.reduce((a, o) => a + o.n, 0))) : 0, () => {
-        const o = some[Math.floor(between(0, some.length))];
-        return [calls[Math.floor(between(0, calls.length))], o.gain, o.pan];
-      });
-    }
+    const some = near.filter(o => NEAR[o.kind].length);
+    if (some.length) this.#now('animal', CALL, () => {
+      const o = some[Math.floor(between(0, some.length))], calls = NEAR[o.kind];
+      return [calls[Math.floor(between(0, calls.length))], o.gain, o.pan];
+    });
   }
 
   // Calls about every so many seconds: what() gives [call, level, pan].
@@ -281,12 +278,26 @@ const STRUCK = {
   clonk: [[1, 1, 0.5], [1.48, 0.8, 0.4], [2.7, 0.4, 0.25], [4.3, 0.25, 0.15]],
 };
 // The voices, through formants: [Hz, how sharp, level], and how the pitch
-// runs (shares of it, evenly spread), and a tremble of so many Hz.
+// runs (shares of it, evenly spread).
 const VOICE = {
-  moo: { formants: [[320, 4, 1], [760, 5, 0.5]], pitch: [0.85, 1.05, 1, 0.8], shake: 0 },
-  baa: { formants: [[800, 4, 1], [1500, 5, 0.8], [2600, 5, 0.3]], pitch: [1.05, 1, 0.95, 0.9], shake: 9 },
-  gull: { formants: [[1400, 3, 1], [2800, 4, 0.7]], pitch: [0.8, 1.1, 1, 0.75], shake: 0 },
-  quack: { formants: [[900, 4, 1], [1700, 5, 0.8], [2900, 5, 0.4]], pitch: [1, 1.05, 0.9], shake: 0 },
+  moo: { formants: [[320, 4, 1], [760, 5, 0.5]], pitch: [0.85, 1.05, 1, 0.8] },
+  gull: { formants: [[1400, 3, 1], [2800, 4, 0.7]], pitch: [0.8, 1.1, 1, 0.75] },
+  hey: { formants: [[560, 4, 1], [1850, 6, 0.9], [2700, 6, 0.6]], pitch: [0.85, 1.18, 1.12, 0.8] },
+  yeah: { formants: [[780, 4, 1], [1450, 5, 0.9], [2700, 6, 0.5]], pitch: [0.85, 1.2, 1.15, 0.95, 0.7] },
+  woo: { formants: [[380, 3, 1], [880, 5, 0.55], [2400, 7, 0.12]], pitch: [0.75, 1.25, 1.35, 1.2] },
+  quack: { formants: [[900, 4, 1], [1700, 5, 0.8], [2900, 5, 0.4]], pitch: [1, 1.05, 0.9] },
+};
+
+// A sheep, as measured from a real one, in %: how high (of its pitch) and how
+// loud it is, evenly spread over its bleat, and how loud each of its overtones
+// is as it begins, in the middle and at the end, which pass into one another.
+const BAA = {
+  pitch: [73, 74, 80, 87, 92, 95, 99, 101, 102, 103, 103, 102, 102, 102, 102, 103, 101, 102, 100, 100, 100, 99, 99, 99, 98, 99, 92, 86, 80, 78],
+  loud: [9, 24, 37, 43, 58, 100, 87, 75, 72, 72, 67, 65, 61, 63, 72, 69, 77, 66, 72, 67, 71, 73, 69, 65, 67, 62, 53, 49, 27, 8],
+  over: [[4, 7, 11, 100, 37, 12, 19, 33, 22, 24, 20, 19, 13, 13, 7, 4, 2, 1],
+    [4, 30, 16, 95, 47, 17, 58, 100, 28, 77, 28, 21, 43, 28, 11, 3, 4, 0],
+    [1, 17, 15, 100, 28, 13, 32, 60, 16, 28, 42, 23, 19, 31, 14, 8, 4, 2]],
+  breath: 0.12,
 };
 
 // One note of CUES or CALLS, at t s on c's clock.
@@ -322,36 +333,37 @@ function note(c, to, kind, t, hz, len, level) {
     up(level, 0.001);
     away();
     hiss().connect(f).connect(g);
-  } else if (kind === 'click') {
+  } else if (kind === 'click' || kind === 'clap') {
     up(level, 0.001);
     away();
-    hiss().connect(filter(c, 'bandpass', 2600, 2)).connect(g);
-  } else if (kind === 'bird' || kind === 'flute') {
-    const o = osc('sine', hz), bend = kind === 'bird' ? [1.35, 0.9] : [1.01, 0.98];
+    hiss().connect(filter(c, 'bandpass', hz || 2600, kind === 'clap' ? 1.2 : 2)).connect(g);
+  } else if (kind === 'bird' || kind === 'flute' || kind === 'whistle') {
+    const o = osc('sine', hz), bend = { bird: [1.35, 0.9], flute: [1.01, 0.98], whistle: [1.3, 0.8] }[kind];
     o.frequency.setValueAtTime(hz, t);
     o.frequency.exponentialRampToValueAtTime(hz * bend[0], t + len / 2);
     o.frequency.exponentialRampToValueAtTime(hz * bend[1], end);
     up(level * 0.4, kind === 'bird' ? 0.01 : 0.04);
     away();
     o.connect(g);
+  } else if (kind === 'baa') {
+    const run = (param, list, by) => param.setValueCurveAtTime(Float32Array.from(list, x => x * by), t, len), body = gain(c, 0);
+    run(body.gain, BAA.loud, level / 100);
+    g.gain.setValueAtTime(1, t);
+    BAA.over.forEach((levels, i) => {
+      const o = osc('sine', hz), share = gain(c, 0);
+      o.setPeriodicWave(c.createPeriodicWave(new Float32Array(levels.length + 1), Float32Array.from([0, ...levels])));
+      run(o.frequency, BAA.pitch, hz / 100);
+      run(share.gain, BAA.over.map((_, k) => k === i), 1);
+      o.connect(share).connect(body);
+    });
+    hiss().connect(filter(c, 'bandpass', 3400, 0.9)).connect(gain(c, BAA.breath)).connect(body);
+    body.connect(g);
   } else if (VOICE[kind]) {
-    const { formants, pitch, shake } = VOICE[kind], o = osc('sawtooth', hz), body = gain(c, 1);
+    const { formants, pitch } = VOICE[kind], o = osc('sawtooth', hz);
     o.frequency.setValueCurveAtTime(Float32Array.from(pitch, x => x * hz), t, len);
     up(level, Math.min(0.08, len / 4));
     g.gain.setValueAtTime(level, t + len * 0.7);
     away();
-    if (shake) osc('sine', shake).connect(gain(c, 0.45)).connect(body.gain);
-    for (const [f, q, l] of formants) o.connect(filter(c, 'bandpass', f, q)).connect(gain(c, l)).connect(body);
-    body.connect(g);
-  } else if (kind === 'crowd') {
-    // Many throats: noise through three formants, each swelling on its own.
-    up(level, 0.4);
-    g.gain.setValueAtTime(level, t + len / 2);
-    away();
-    for (const [f, q, l, swell] of [[520, 3, 0.7, 3.1], [1150, 4, 0.63, 4.3], [2500, 5, 0.35, 5.7]]) {
-      const a = gain(c, l);
-      osc('sine', swell).connect(gain(c, l * 0.43)).connect(a.gain);
-      hiss().connect(filter(c, 'bandpass', f, q)).connect(a).connect(g);
-    }
+    for (const [f, q, l] of formants) o.connect(filter(c, 'bandpass', f, q)).connect(gain(c, l)).connect(g);
   }
 }

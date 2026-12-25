@@ -58,7 +58,9 @@ Stop pedalling and the freewheel ticks. Rain falls as hard as it looks
 the rain (`birds`).
 
 What stands beside the road is heard from its own side, louder as you come near
-(`heard`): cows, with bells in the mountains, sheep, gulls, a stream, people.
+(`heard`): cows, with bells in the mountains, sheep, gulls, a stream, people
+who clap and shout.
+Animals call a few times in a ride (`CALL`); you pass most of them in silence.
 Both the 3D world and the drawn road give a list of what they show there
 (`nearby`).
 
