@@ -377,7 +377,7 @@ function noHoles(s, { route }, id) {
     if (LAND.has(s.mat[s.idx[n] * 4])) [A, B, C].forEach((a, t, all) => {
       const on = tall.get(key(Math.floor(P[a] / Q), Math.floor(P[a + 1] / Q))), name = `${P[a].toFixed(1)} ${P[a + 1].toFixed(1)}`;
       const next = all.filter(b => Math.hypot(P[b] - P[a], P[b + 1] - P[a + 1]) > 0.5).map(b => P[b + 2]);
-      if (on && P[a + 2] > on.z + 1) on.corners.set(name, Math.min(on.corners.get(name) ?? Infinity, P[a + 2] - Math.max(...next)));
+      if (on && next.length && P[a + 2] > on.z + 1) on.corners.set(name, Math.min(on.corners.get(name) ?? Infinity, P[a + 2] - Math.max(...next)));
       if (on) on.top = Math.max(on.top ?? -Infinity, P[a + 2]);
     });
     // Its squares, those of 16 m that lie by our road alone.
@@ -386,22 +386,24 @@ function noHoles(s, { route }, id) {
       for (let i = Math.max(i0, u * BY); i <= Math.min(i1, u * BY + BY - 1); i++) for (let j = Math.max(j0, v * BY); j <= Math.min(j1, v * BY + BY - 1); j++) {
         const k = key(i, j), on = lane.get(k);
         if (!bare.has(k) && !on) continue;
-        const x = (i + 0.5) * Q, y = (j + 0.5) * Q, z = heightIn(s, n, x, y);
+        const x = (i + 0.5) * Q, y = (j + 0.5) * Q;
+        let z = heightIn(s, n, x, y);
+        // A hairline between two edges is no hole: 3 cm from here there is one.
         if (z !== z) {
-          // A hairline between two edges is no hole: 3 cm from here there is one.
           const dx = (ax + bx + cx) / 3 - x, dy = (ay + by + cy) / 3 - y, m = Math.hypot(dx, dy) / 0.03;
-          if (bare.has(k) && heightIn(s, n, x + dx / m, y + dy / m) > -Infinity) bare.delete(k);
-          continue;
+          z = heightIn(s, n, x + dx / m, y + dy / m);
         }
+        if (z !== z) continue;
         bare.delete(k);
         if (on && z > on[of] && z < on.z + 1.5) on[of] = z;
       }
   }
   const under = [...lane.values()].filter(on => on.land > on.road);
-  // Not one under a bank's face, where nobody sees it.
-  const needles = [...tall].filter(([, on]) => [...on.corners.values()].some(up => up > 4 && up < 100)).filter(([k, on]) => {
+  // Not one under our road or a bank's face, where nobody sees its top, nor one beside a corner as high that is none: a bank's end, a rock's edge.
+  const stands = on => on && [...on.corners.values()].some(up => up <= 4), round = [-1, 0, 1].flatMap(i => [-1, 0, 1].map(j => key(i, j)));
+  const needles = [...tall].filter(([k, on]) => on.corners.size && !round.some(q => stands(tall.get(k + q)) && tall.get(k + q).top > on.top - 1)).filter(([k, on]) => {
     const x = (Math.floor(k / 4194304 + 0.5) + 0.5) * Q, y = (k - Math.floor(k / 4194304 + 0.5) * 4194304 + 0.5) * Q;
-    for (const kind of ['road', 'near']) for (const [, n] of triangles(s, kind)) if (heightIn(s, n, x, y) > on.top + 1) return false;
+    for (const kind of ['road', 'near']) for (const [, n] of triangles(s, kind)) if (heightIn(s, n, x, y) > on.top + 0.1) return false;
     return true;
   }).map(([, on]) => on);
   assert.equal(needles.length, 0, `${id}: a needle of land at ${needles[0]?.d} m`);
