@@ -335,7 +335,7 @@ export function drawRoad(W) {
     rails, detail, S, railing,
   } = W;
   phase('road');
-  const CONCRETE = hex('#bdbab2'), DECK = hex('#a9a7a0'), RAIL = hex('#9aa3a8'), lane = hex(RED);
+  const CONCRETE = hex('#bdbab2'), DECK = hex('#a9a7a0'), TAR = hex(S.road), RAIL = hex('#9aa3a8'), lane = hex(RED);
   // The corners a block has already, by what they are, so that what lies side by side shares them: anew for each block.
   let shared = new Map(), last = null;
   for (let i = 0; i + 1 < stops.length; i++) {
@@ -374,8 +374,8 @@ export function drawRoad(W) {
       if (!(o?.deck || q?.deck)) continue;
       const wa = A.q.w / 2, wb = B.q.w / 2, aside = (k, both) => [A.ca * k, -A.sa * k, 0, both];
       // From line [at A, at B] to line, each a place [x, y] and how high over the road.
-      const wall = ([a0, b0], [a1, b1], z0, z1, way, col = CONCRETE) => m.quad(...[[A, a0, z0], [A, a1, z1], [B, b1, z1], [B, b0, z0]]
-        .map(([p, at, z]) => put(m, [...at, p.z + z], way, col)));
+      const wall = ([a0, b0], [a1, b1], z0, z1, way, col = CONCRETE, mat = 0) => m.quad(...[[A, a0, z0], [A, a1, z1], [B, b1, z1], [B, b0, z0]]
+        .map(([p, at, z]) => put(m, [...at, p.z + z], way, col, mat)));
       const verge = [across(A, e * (wa + 0.45)), across(B, e * (wb + 0.45))];
       if (!off || wideAt(a, e)) wall([across(A, e * wa), across(B, e * wb)], verge, 0, 0, LEVEL, DECK);
       // Over itself it has an arch with a parapet (bridges.js).
@@ -389,7 +389,7 @@ export function drawRoad(W) {
       wall(w1, w1, up, -1.1, aside(e));
       if (!wide) continue;
       wall(verge, verge, -0.22, 0, aside(e, 1), DECK);
-      wall(verge, w0, -0.22, -0.22, LEVEL, DECK);
+      wall(verge, w0, -0.22, -0.22, LEVEL, TAR, MAT.asphalt); // what no road of it lies on
       const cars = [carsAt(a, e), carsAt(c, e)];
       if (off || !cars[0] || !cars[1] || Math.hypot(cars[1][0] - cars[0][0], cars[1][1] - cars[0][1]) > 1.3 * (B.d - A.d)) continue;
       const over = cars.map(([x, y]) => [x + A.ca * e * 0.12, y - A.sa * e * 0.12]);
