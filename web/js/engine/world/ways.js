@@ -637,10 +637,13 @@ export function drawWays(W) {
     lines(pts, w.has, hw, { on, mids: [...over, ...shapes(crossed, w), ...others.filter(o => o.rank > w.rank).map(o => o.band), ...main],
       edges: [...over, ...beside.map(o => o.band), ...again, ...w.knots.flatMap(J => J.K.kerbs.map(k => k.shape))] });
   }
-  // Steps, near ours, go up in treads on the slope their surface has there.
-  if (!DET.rough) for (const w of ways) if (w.r.k === 'steps' && !w.gone) for (let i = 1; i < w.pts.length; i++) {
-    const [p, q] = [w.pts[i - 1], w.pts[i]], l = Math.hypot(q[0] - p[0], q[1] - p[1]), many = Math.ceil(l / 2), at = t => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
-    for (let k = 0; k < many; k++) flight(at(k / many), at((k + 1) / many), w);
+  // Steps, near ours, go up in treads on the slope their surface has there, but on no road that they come to.
+  if (!DET.rough) for (const w of ways) if (w.r.k === 'steps' && !w.gone) {
+    const roads = ways.filter(o => !o.gone && o.rank > w.rank && meet(o.box, w.box)).map(o => o.band);
+    for (const pts of outside([w.pts], [...shapes(strip, w), ...roads])) for (let i = 1; i < pts.length; i++) {
+      const [p, q] = [pts[i - 1], pts[i]], l = Math.hypot(q[0] - p[0], q[1] - p[1]), many = Math.ceil(l / 2), at = t => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+      for (let k = 0; k < many; k++) flight(at(k / many), at((k + 1) / many), w);
+    }
   }
   function flight(p, q, { r: { hw, q: { colour, mat } } }) {
     const c = hex(colour);

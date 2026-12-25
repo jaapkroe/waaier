@@ -73,6 +73,16 @@ test('a junction we turn at and later ride straight through is whole, and paved 
   }
 });
 
+test('steps that the map has up to the middle of a road have no treads on it', () => {
+  // On ours, and on a street beside it.
+  const { s } = world({ z: x => 100 + 0.35 * Math.max(0, x - 3), style: 'nl', country: 'NL', roads: [['steps', null, [[0, 300], [20, 300]]], ['residential', 'paved', [[20, 100], [20, 500]]]] });
+  for (const y of [299.6, 300, 300.4]) {
+    for (let x = 0; x < 3; x += 0.25) assert.equal(over(s, x, y)[0][1], 'asphalt', `${x} m from our middle`);
+    for (let x = 18; x < 22; x += 0.25) assert.equal(over(s, x, y)[0][1], 'asphalt', `at ${x} m, on the street`);
+  }
+  assert.ok([6, 8, 10, 12, 14].every(x => over(s, x, 300)[0][1] === 'slabs'), 'and they are there');
+});
+
 test('what photos show of a road holds for all of it, also where we have left it: its red lanes', () => {
   const kinds = { S: 'secondary', N: 'secondary', E: 'residential' }, roads = [line('secondary', 'S', 'J', 'N'), line('residential', 'J', 'E')];
   STRETCHES.t = [{ from: [LAT + 50 / M, LON], to: [LAT + 550 / M, LON], has: { red: true, edge: null } }];
