@@ -113,10 +113,11 @@ export function shapeSides(W) {
     for (const e of [0, 1]) {
       const hw = p.reach[e], s = e ? 1 : -1, o = { n, s, to: OUT, leg: null, water: false, way: null, face: FOOT, open: !!mouth[e][n], h: 0, ditch: 0 };
       o.town = walked(n, e);
-      // Where it joins another stretch of itself there is no side on that one's asphalt, but where that only lies a little aside, or is this
-      // one on round a bend.
+      // Where it joins another stretch of itself there is no side on that one's asphalt, but where that only lies a little aside, is this
+      // one on round a bend, or has ended.
       const [ex, ey] = across(p, s * (hw + 0.05)), on = p.gap[e] < Infinity ? null : small.other(ex, ey, n), [dx, dy] = on ? [ex - on.x, ey - on.y] : [];
-      if (on && Math.abs(on.z - p.z) < 1 && Math.abs(dx * on.ca - dy * on.sa) < on.q.w / 2 && Math.abs(dx * on.sa + dy * on.ca) < 2 * ROAD_STEP) continue;
+      if (on && Math.abs(on.z - p.z) < 1 && Math.abs(dx * on.ca - dy * on.sa) < on.q.w / 2 && Math.abs(dx * on.sa + dy * on.ca) < 2 * ROAD_STEP
+        && !past(Math.round(on.d / ROAD_STEP), ex, ey)) continue;
       beside[n][e] = o;
       o.hard = o.town || o.open || !!deck[n];
       // In a junction's mouth the other road lies on the land's small cells, which it follows: no further than there.

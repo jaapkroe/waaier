@@ -165,7 +165,7 @@ export function planSides(W) {
 
 // Those as ways, and the junctions where they meet.
 export function joinWays(W) {
-  const { road, between, around, nearRoad, deck, onRoad, twice, sides, decked, overs, G, cls, wet, rides, ride, origin, passes } = W;
+  const { road, parts, between, around, nearRoad, deck, onRoad, twice, sides, decked, overs, G, cls, wet, rides, ride, origin, passes } = W;
   // Each run a way (paving.js): its line widened to its width, square across
   // where the run was cut off (the water, the edge of the world), round where
   // its road ends. Two ways of the same road end to end are one; where more
@@ -309,6 +309,13 @@ export function joinWays(W) {
   // not finished (bare): there it is paved as the others are, HELD m each way
   // where we turn, else between its kerbs.
   const bare = new Uint8Array(road.length);
+  // Whether the stretch of ours with sample n ends without coming to (x, y).
+  const short = (n, [x, y]) => {
+    const q = parts.find(p => n >= p.n && n <= p.to);
+    let at = -1, least = 12;
+    around(x, y, least, (p, k) => { const d = Math.hypot(p.x - x, p.y - y); if (d < least && k >= q?.n && k <= q.to) { least = d; at = k; } });
+    return (at === q?.n || at === q?.to) && least > ROAD_STEP / 2;
+  };
   for (const J of knots) {
     const { arms, K } = J;
     J.main = arms.every((_, i) => K.u[i]) ? mainOf(arms.map((a, i) => ({ ...a, u: K.u[i] }))) : null;
@@ -336,9 +343,9 @@ export function joinWays(W) {
       const [a, b] = [n - out(Math.min(...along)) / ROAD_STEP, n + out(Math.max(...along)) / ROAD_STEP];
       for (let k = Math.max(0, Math.round(a)); k <= Math.min(road.length - 1, b); k++) if (!deck[k]) bare[k] = 1;
     }
-    // One of ours that ends there, on the main road: between its kerbs too.
+    // One of ours that ends there, on the main road, or a little aside of the junction: between its kerbs too.
     arms.forEach(({ line, n: first }, i) => {
-      if (J.main?.includes(i) || first !== undefined) return;
+      if (J.main?.includes(i) || (first !== undefined && !short(first, J.at))) return;
       for (let k = 1, s = 0; k < line.length && s < Math.max(3, K.throat[i]); k++) {
         const n = rides(line[k - 1], line[k]);
         if (n !== undefined) for (const m of [n - 1, n, n + 1]) if (road[m] && !deck[m]) bare[m] = 1;
