@@ -44,7 +44,7 @@ The worlds are not in git (`.gitignore`): a checkout has none until they are
 made. `make worlds` bakes them all with Node, `IDS="huez ronde"` some. It
 reads Overture Maps from S3 and the heights as Terrarium tiles, and keeps
 what it read in `ROUTES_DATA` (`routes/data/` when not set): the map's
-parts in `parts/`, the tiles in `tiles/`. A world takes some 20 s, all
+parts in `parts/`, the tiles in `tiles/`. A world takes 10 to 25 s, all
 of them some 15 minutes; again, with what was read kept, less. A test of a
 world not made skips it and says so; `routes.mjs` without a world keeps
 what its `roads/<id>.json` has of it; `make image` stops where a route has
@@ -56,9 +56,9 @@ steepest 100 m, credit, its heights at 61 points for the small profile and
 its road from above as a small drawing (`sketch` in
 `web/js/engine/tiles.js`). It is made, a line for each route by id: where two
 branches both changed it, take either and run `routes.mjs` for the routes of
-the other. Its road (the points every 10 m,
-water, surface, width and what stands round it) is `web/roads/<id>.json`, which the app fetches when the
-route is chosen.
+the other. Its road (the points every 10 m, water, surface, width and what stands
+round it) is `web/roads/<id>.json`, which the app fetches when the route is
+chosen.
 
 `routes.mjs` says what it found of every route: its length, climbing, water
 and surface.
@@ -78,7 +78,7 @@ A new route needs:
   `MOST` in `test/scenery.test.mjs` how much of that is left.
 
 A route that goes, or whose road becomes another (its old times then no
-longer compare): its entry, its GPX or legs, `web/roads/<id>.json` and its line
+longer compare): its entry, its GPX, `web/roads/<id>.json` and its line
 in `web/routes.json` go, the new road gets an id of its own, and `WENT` in
 `web/js/roads.js` gets the old id, with the name it had and the route in its
 place (the one most like it, when none follows it). A ride alone, a group's

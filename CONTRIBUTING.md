@@ -71,11 +71,11 @@ world skips it and says so.
   in Node and are unit-tested in `test/`.
 - **A new file in `web/`** goes into the list in `web/sw.js`, and a line in
   `web/js` is 180 characters at most; `test/files.test.mjs` checks both.
-- **Colours** are the variables at the top of `web/css/app.css`, of the one
-  look, Colour (`retro` in the code); a screen names no colour of its own.
+- **Colours** are the variables at the top of `web/css/app.css`; a screen names
+  no colour of its own.
 - **On the bike**: targets of 44 px or more, text contrast of 4.5 (3 for large
-  text). `node test/ui/audit.mjs` measures every screen, in Colour, at six
-  sizes from a small phone to a tablet; run it after a change to a screen.
+  text). `node test/ui/audit.mjs` measures every screen at six sizes, from a
+  small phone to a tablet; run it after a change to a screen.
 - **Real physics.** A rider's speed comes from the forces in
   [docs/physics.md](docs/physics.md).
 - **Docs are short and descriptive**: what a part does, how it works and

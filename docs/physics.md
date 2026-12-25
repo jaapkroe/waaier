@@ -220,8 +220,8 @@ FTP and your weight, each on the slope where it is (`company.js`). Each has an
 Like you, they ease off when you fall behind and work a little harder when they
 do; behind you up a wall they do not crawl on after an easy minute of yours, but
 keep to 5.8 km/h while their strength holds it. At a level of their own they do
-neither. A mood that changes now and then,
-up to 2.5%, keeps them from riding like clockwork.
+neither. A mood that changes now and then, up to 2.5%, keeps them from riding
+like clockwork.
 
 They sit on a wheel while their aim holds it. They come past when the one ahead
 goes 6% or more easier than they want to: ride 10% easier in front, and the next

@@ -99,8 +99,8 @@ in een groep, en voor elke rit alleen die je bewaart. Er staat in:
 
 - je naam in de groep, je IP-adres (van een IPv6-adres de /64) en je browser
   (zijn User-Agent);
-- het plan in het kort: rit of training, de route, de naam van de training, en
-  met welke groep je groep meereed;
+- het plan in het kort: rit, training of verkennen, de route, de naam van de
+  training, en met welke groep je groep meereed;
 - het begin, het eind en hoeveel meter je reed.
 
 Je hartslag, vermogen, snelheid, trapfrequentie, gewicht, leeftijd en FTP staan
@@ -290,8 +290,8 @@ group, and for each ride alone that you keep. It has:
 
 - your name in the group, your IP address (of an IPv6 address the /64) and your
   browser (its User-Agent);
-- the plan in short: a ride or a workout, the route, the workout's name, and
-  which group your group rode along with;
+- the plan in short: a ride, a workout or exploring, the route, the workout's
+  name, and which group your group rode along with;
 - the start, the end and how many metres you rode.
 
 Your heart rate, power, speed, cadence, weight, age and FTP are never in it.

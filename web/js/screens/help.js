@@ -141,6 +141,8 @@ function togetherSheet(app) {
       'The group has a button for the video call. It goes on during the ride, and after.')],
     [T('Niet even sterk?', 'Not equally strong?'), T('Voor de start kies je hoe jullie samen rijden: op FTP %-niveau, bij elkaar blijven, of ieder voor zich.',
       'Before the start you choose how to ride together: on the FTP % level, keep together, or each on their own.')],
+    [T('De start.', 'The start.'), T('Jullie vertrekken samen: pas als iedereen de weg op het scherm heeft, na hooguit een minuut.',
+      'You leave together: once everyone has the road on their screen, after a minute at most.')],
     [T('De coach.', 'The coach.'), T('Die maakt het zwaarder of lichter, voor iedereen of voor één. Wie de groep begon, leidt de rit tot er een coach is. '
       + 'Tik op een naam om iemand coach te maken.',
     'Makes it harder or easier, for everyone or for one. Whoever started the group leads the ride until there is a coach. '

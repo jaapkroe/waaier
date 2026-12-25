@@ -52,10 +52,10 @@ half. Not in Zen, and not for who asked their device for less motion.
 
 The wind is as loud as the air goes past you: it grows with your speed, more in
 a [headwind](physics.md#wind) and less with one behind you, and drops when you
-get on a wheel. Tyres hiss on
-asphalt, rattle on setts and crackle on gravel. Stop pedalling and the freewheel
-ticks. Rain falls as hard as it looks (`ambience`), and birds sing by the
-season, the hour and the height, but not in the rain (`birds`).
+get on a wheel. Tyres hiss on asphalt, rattle on setts and crackle on gravel.
+Stop pedalling and the freewheel ticks. Rain falls as hard as it looks
+(`ambience`), and birds sing by the season, the hour and the height, but not in
+the rain (`birds`).
 
 What stands beside the road is heard from its own side, louder as you come near
 (`heard`): cows, with bells in the mountains, sheep, gulls, a stream, people.
@@ -70,9 +70,10 @@ iPhone the silent switch works.
 
 ## The voice
 
-Off until you turn it on. It says the next step with its cadence, a climb, the finish and the
-coach's words, but not during a call. Only voices of the device itself are used,
-since others send the text to a server. A device without one does not offer it.
+Off until you turn it on. It says the next step with its cadence, a climb, the
+finish and the coach's words, but not during a call. Only voices of the device
+itself are used, since others send the text to a server. A device without one
+does not offer it.
 
 ## Settings
 
