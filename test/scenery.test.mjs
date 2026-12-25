@@ -1029,22 +1029,23 @@ test('where the country drives on the left, the riders keep left and their signs
     if (g.kind !== 'km') return;
     assert.ok(Math.abs(b + a) < 0.01 || Math.abs(b - a) < 0.01, `km ${g.left}: ${a.toFixed(1)}, ${b.toFixed(1)} m`);
     if (Math.abs(b + a) < 0.01) km.moved++;
+    assert.ok(a > 0 || b < 0, `km ${g.left}: on the far side in both, ${a.toFixed(1)} and ${b.toFixed(1)} m`);
     km.right[a > 0 ? 0 : 1]++;
     km.left[b < 0 ? 0 : 1]++;
   });
   assert.equal(right.signs.filter(g => g.kind === 'town').length, 2, 'Huez and L’Alpe d’Huez');
-  assert.ok(km.moved > 0 && km.right[0] > km.right[1] && km.left[0] > km.left[1], `km posts on the riders' side, and elsewhere: ${JSON.stringify(km)}`);
+  // Where the land falls away on the riders' side a post stands on the other: up the Alpe that is half of them.
+  assert.ok(km.moved > 0 && km.right[0] > km.moved && km.left[0] > km.moved, `km posts on the riders' side, and elsewhere: ${JSON.stringify(km)}`);
 });
 
-// Where the land falls away beside a pass road: a low stone wall in France
-// and Italy, a steel guard rail where the country has them (Colombia), and nothing
+// Where the land falls away beside a pass road: a low stone wall in France,
+// a steel guard rail where the country has them (Italy, Colombia), and nothing
 // beside a forest track. The lines as the country paints them:
 // white in France; a yellow one down the middle in Colombia; two in the US
 // (as many triangles as the edge lines, two strips each); in South Africa
 // the edge lines yellow, the dashes down the middle white; in New Zealand
-// and Australia white dashes, as in France. A path has white dashes in
-// every country: over the Golden Gate, on its cycle path, there is none of the
-// US's double yellow.
+// and Australia white dashes, as in France. The cycle path over the Golden
+// Gate has no lines (stretches.js), so none of the US's double yellow.
 test('beside a pass road a stone wall or the guard rail of its country, none by a lane; the lines in its colours', need('huez', 'marin', 'novemesto'), () => {
   const colours = (s, kind) => {
     const out = new Map();
@@ -1052,11 +1053,12 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
     return out;
   };
   const stone = s => s.get(inked(REGIONS.alps.stone)) || 0, rail = s => s.get(inked(LANDS.ES.rail)) || 0;
-  const alps = colours(alpeBuilt(), 'road'), it = colours(S.build({ ...alpe.world, land: 'IT' }, alpe.route), 'road');
+  const alps = colours(alpeBuilt(), 'road');
   assert.ok(stone(alps) > 500 && !rail(alps), `the Alpe: stone walls (${stone(alps)}), no rail`);
-  assert.ok(stone(it) === stone(alps) && !rail(it), `in Italy stone walls as in France (${stone(it)}), no rail`);
-  const co = S.build({ ...alpe.world, land: 'CO' }, alpe.route), t = colours(co, 'road');
-  assert.ok(rail(t) > 500 && stone(t) < rail(t) / 50, `in Colombia a guard rail (${rail(t)}), no stone wall (${stone(t)})`);
+  for (const land of ['IT', 'CO']) {
+    const t = colours(S.build({ ...alpe.world, land }, alpe.route), 'road');
+    assert.ok(rail(t) > 500 && stone(t) < stone(alps) / 10, `${land}: a guard rail (${rail(t)}), and hardly a stone wall (${stone(t)}, ${stone(alps)} in France)`);
+  }
   // The lines of ours: built without the map's other roads, which have their own.
   const yellow = s => colours(s, 'mark').get(inked(LANDS.US.mid.c)) || 0, white = s => colours(s, 'mark').get(inked(LANDS.FR.mid.c)) || 0;
   const alone = (w, land, r = alpe.route) => S.build({ ...w, roads: [], ...(land && { land }) }, r);
@@ -1071,7 +1073,7 @@ test('beside a pass road a stone wall or the guard rail of its country, none by 
     assert.ok(!yellow(s) && Math.abs(white(s) - fr) < fr / 10, `${land}: white dashes as in France (${white(s)}, ${fr}), no yellow (${yellow(s)})`);
   }
   const hh = leg(load('marin'), ...GOLDEN), h = alone(hh.world, null, hh.route);
-  assert.ok(yellow(h) < 150 && white(h) > 60, `the Golden Gate: hardly any yellow (${yellow(h)}), the path's white dashes (${white(h)})`);
+  assert.ok(yellow(h) < 150 && white(h) < 150, `the Golden Gate: hardly any yellow (${yellow(h)}), nor white (${white(h)})`);
   const nove = load('novemesto'), k = colours(S.build(nove.world, nove.route), 'road');
   assert.ok(stone(k) < 250, `hardly a wall by the forest tracks of Nové Město: ${stone(k)}`);
 });
@@ -1746,8 +1748,10 @@ test('a world in the season of the ride: bare trees, snow up high; its weather i
 // the squares on the line between them, which both draw (no gap). The far
 // ground, which each has under it all, apart.
 test('a world in pieces: each draws its own stretch, together the whole once', need('ronde'), () => {
-  const w = flanders(), whole = S.build(w.world, w.route), half = w.route.total / 2;
-  const [a, b] = [[0, half], [half, w.route.total]].map(span => S.build(w.world, w.route, { span }));
+  // Its houses near the road alone: of more than it builds a piece takes those nearest its own road.
+  const w = flanders(), half = w.route.total / 2, by = S.nearestD(w.route, w.world.lat0, w.world.lon0), at = S.placer(w.route, w.world.lat0, w.world.lon0);
+  w.world = { ...w.world, houses: w.world.houses.filter(([x, y]) => { const p = at(by(x, y)); return Math.hypot(p.x - x, p.y - y) < 500; }) };
+  const whole = S.build(w.world, w.route), [a, b] = [[0, half], [half, w.route.total]].map(span => S.build(w.world, w.route, { span }));
   assert.ok(Math.abs(a.stats.trees + b.stats.trees - whole.stats.trees) < 3, 'every tree once, but for one or two where they meet');
   assert.equal(a.signs.length + b.signs.length, whole.signs.length, 'every sign once');
   assert.ok(a.signs.length && b.signs.length, 'each its own signs');

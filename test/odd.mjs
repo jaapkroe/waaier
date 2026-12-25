@@ -357,7 +357,7 @@ function edges(s, say) {
       const f = (i + 0.5) / n, x = ax + (bx - ax) * f, y = ay + (by - ay) * f, z = az + (bz - az) * f;
       // What is next to it: as high, or lower; or it lies under something, and nobody sees it.
       let next = -Infinity, over = false;
-      const most = s.lands[t] ? 8 : 2;
+      const most = s.lands[t] || s.mat[t] === SLABS ? 8 : 2; // a town's ground is of slabs, as its pavements are
       for (const out of [0.12, 0.3]) s.column(x + nx * out, y + ny * out, h => { if (h < z + 0.3 && h > next) next = h; else if (h >= z + 0.3 && h < z + most) over = true; }, 2, 0.02);
       s.column(x - nx * 0.05, y - ny * 0.05, h => { if (h > z + 0.08 && h < z + 1.5) over = true; }, 2, 0.02);
       if (z - next < (s.lands[t] ? 3 : 1) * DROP || over) continue;
