@@ -1,8 +1,9 @@
 // The ground of the 3D world (scenery.js): its colours, its tiles near the
 // road, the far ground and the far view.
-import { CLASS, FARM, FOREST, GRASS, HEATH, LAND_MAT, MEADOW, paint, ROCK, SCRUB, SEA, SNOW, WATER_MAT } from './land.js';
+import { CLASS, FARM, FOREST, GRASS, HEATH, LAND_MAT, MEADOW, paint, ROCK, SCRUB, SEA, SNOW, WATER, WATER_MAT } from './land.js';
 import { EX, FAR_BLOCK, TILE, VIEW_BLOCK } from './levels.js';
 import { noise, smooth } from './maths.js';
+import { WALL } from './quays.js';
 import { FINE } from './small.js';
 
 // How far the land lies from our road, and so how fine it is.
@@ -61,6 +62,14 @@ export function mixColours(W) {
   // Beyond the classes the ground at 0 m is the sea (the bake lifts its
   // floor to it), the rest wood, or meadow up high.
   const acc = [0, 0, 0], ks = new Int8Array(9);
+  // What the land is of that lies nearest to a place in the water.
+  const shoreOf = (x, y) => {
+    for (let r = 5; r <= 40; r += 5) for (let k = 0; k < 8; k++) {
+      const by = cls.nearest(x + r * Math.cos((k * Math.PI) / 4), y + r * Math.sin((k * Math.PI) / 4));
+      if (by >= 0 && !wet(by)) return by === ROCK ? bare : by;
+    }
+    return bare;
+  };
   const colour = (x, y, z, foot, nz, dRoad) => {
     acc[0] = acc[1] = acc[2] = 0;
     const wx = (noise(x, y, 14) - 0.5) * 6, wy = (noise(y + 50, x, 14) - 0.5) * 6;
@@ -78,11 +87,20 @@ export function mixColours(W) {
       if (wet(k)) water++;
       ks[n++] = k;
     }
-    // Water lies level: what is higher or lower than it is its bank, of the land round it.
-    if (water && near.inside(x, y) && !(Math.abs(z - (waterAt(x, y) ?? levelBy(x, y) ?? Infinity)) < 0.06 * foot)) {
-      const dry = ks.find(k => !wet(k)) ?? bare;
-      ks.forEach((k, i) => { if (wet(k)) ks[i] = dry; });
-      water = 0;
+    // In front of a quay's wall, and down behind it, it is water, however the map's cells lie there.
+    const quay = water < 9 ? W.quayAt?.(x, y) : null;
+    if (quay && quay[0] < WALL && z < quay[2] + 0.3) {
+      ks.fill(WATER);
+      water = 9;
+    }
+    // Water lies level: what is higher or lower than it is its bank, of the land round it; out on the water it is not of a hand more.
+    if (water && near.inside(x, y)) {
+      const off = Math.abs(z - (waterAt(x, y) ?? levelBy(x, y) ?? Infinity));
+      const dry = off < 0.06 * foot || (water === 9 && off < 0.4) ? null : ks.find(k => !wet(k)) ?? shoreOf(x, y);
+      if (dry !== null) {
+        ks.forEach((k, i) => { if (wet(k)) ks[i] = dry; });
+        water = 0;
+      }
     }
     // In water or by more of it than of land it is water, of only its colours.
     const land = ks[4], sea = wet(land) || water > 4, mat = sea ? 0 : LAND_MAT[land];

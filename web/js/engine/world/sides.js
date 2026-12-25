@@ -155,7 +155,7 @@ export function shapeSides(W) {
       // Up to the paving of a quay, or as near its wall as that leaves room for a pavement.
       if (!o.deck && quayAt) for (let m = 0.5; m <= o.to; m += 0.25) {
         const quay = quayAt(...across(p, s * (hw + m)));
-        if (quay && quay[0] < (m < PAVEMENT + 0.6 ? 0.8 : WIDE + (Math.abs(quay[1] - o.z) < LEVEL ? MORE : 0))) { o.to = m; o.quay = true; break; }
+        if (quay && quay[0] < (m < PAVEMENT + 0.6 ? 0.8 : quay[3] + (Math.abs(quay[1] - o.z) < LEVEL ? MORE : 0))) { o.to = m; o.quay = true; break; }
       }
       // Also just beyond its end: it does not stand over the water as a step there.
       if (!o.deck && !o.quay) for (let m = 1; m <= o.to + (o.to === OUT ? 2 : 0); m += 1) {

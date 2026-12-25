@@ -254,10 +254,11 @@ legs of a hairpin the land stays below the lower one, and under a bridge clear o
 the deck.
 
 Water lies level, each lake, pond or river at its own height, and a brook falls
-as its valley does (`layWater`). It gives way to a road beside it, and one too
-small for the land's cells, or on a slope, is left out. In a town the shore of a
-large water is a quay (`quays.js`); elsewhere it is a bank, with reeds in the Low
-Countries. A stream or a ditch goes down, never up, near our road in a bed of its
+as its valley does (`layWater`). It gives way to a road beside it, but no further
+than its bank, and one too small for the land's cells, or on a slope, is left
+out. In a town the shore of a canal, a harbour or a large water is a quay
+(`quays.js`): a straight wall from bridge to bridge, that stands out round a
+street on its edge; elsewhere it is a bank, with reeds in the Low Countries. A stream or a ditch goes down, never up, near our road in a bed of its
 own (`streams.js`), and under a road as in a pipe.
 
 The map's kinds of land are taken for what they can be (`settleTowns`): paved

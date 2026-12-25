@@ -41,10 +41,10 @@ export function findDecks(W) {
     stretches(list).reduce((last, [a, b]) => { if (last >= 0 && a - last <= most) list.fill(1, last, a); return b; }, -1);
     return list;
   };
-  const LEAST = 20 / ROAD_STEP, HIGH = 3;
+  const LEAST = 20 / ROAD_STEP, HIGH = 3, CANAL = 10 / ROAD_STEP;
   // Bridges: where ours rides one of the map's, from end to end of it, if there is water under it or the land falls away HIGH m
   // or more between its ends. Where the map has none, where the road runs HIGH m or more over the land, or over water, and over
-  // water somewhere on the way. Of 20 m or more. There the land is not filled up to the road (else a bridge is a dike): it
+  // water somewhere on the way. Of 20 m or more, all over water of 10. There the land is not filled up to the road (else a bridge is a dike): it
   // stays, under a deck on piers.
   const deck = new Uint8Array(N), mapped = new Uint8Array(N), up = road.map(p => p.z - F.at(p.x, p.y)), sea = road.map(p => wet(cls.nearest(p.x, p.y)));
   for (const [, , pts, bridge] of W.world.roads || []) if (bridge === 1) byOurs(pts, (n, o, way) => { if (way > ALONG && Math.abs(o) < road[n].q.w / 2 + 0.5) mapped[n] = 1; });
@@ -54,7 +54,10 @@ export function findDecks(W) {
     for (let n = a; n <= b; n++) is ||= sea[n] || falls(n);
     if (is && b - a >= LEAST) deck.fill(1, a, b + 1);
   }
-  for (const [a, b] of stretches(up.map((h, n) => h >= HIGH || sea[n]))) if (b - a >= LEAST && sea.slice(a, b + 1).includes(true)) deck.fill(1, a, b + 1);
+  for (const [a, b] of stretches(up.map((h, n) => h >= HIGH || sea[n]))) {
+    const over = sea.slice(a, b + 1);
+    if (b - a >= LEAST ? over.includes(true) : b - a >= CANAL && over.every(v => v)) deck.fill(1, a, b + 1);
+  }
   close(deck, LEAST);
   // And where it passes over itself (Sa Calobra's knot): 2, from where its middle is over that road up to 2 m beyond it.
   const above = (p, within) => {

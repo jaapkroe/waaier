@@ -150,7 +150,7 @@ class Drawn extends Ground {
 // How high its points are: W's G from here on.
 export function layGround(W) {
   const { near, ground, road, reach, onRoad, deck, G: low, DET, beside, sideBase, surface, topAt, waterAt, bedAt } = W;
-  const { cls, small, past, land, tipAt, pastTip, lineBy, roadBy, offOurs, quayAt } = W, w = near.w;
+  const { cls, small, past, land, tipAt, pastTip, lineBy, roadBy, offOurs, quayAt, inletAt } = W, w = near.w;
   const { by, slots, steep, far, from, way, id, X0, Y0, e } = small, out = new Grid(near, reach);
   const own = new Float32Array(far.length), drawn = new Float32Array(far.length), cap = new Float32Array(far.length).fill(Infinity), hid = new Uint8Array(far.length);
   // Beside each sample a point stays as low as the road's side is within
@@ -223,9 +223,8 @@ export function layGround(W) {
       const after = d < 18 && past(from[v], x, y);
       if (after) z += (goesOn(from[v], after) - z) * smooth(12, 1, d) * smooth(0.2, 0.8, after / d);
       else if (d < 18 && !deck[from[v]]) z += (sideBase(x, y, d, from[v]) - z) * smooth(18, 14, d);
-      const water = waterAt(x, y), tip = water === null ? tipAt(x, y) : null;
-      // Up to a bridge's end as high as its deck, from side to side.
-      const atTip = tip !== null && tip >= z;
+      // Up to a bridge's end as high as its deck, from side to side, also where the map's water begins before that, or its wall stands in it.
+      const tip = tipAt(x, y), wet = waterAt(x, y), atTip = tip !== null && tip >= z && (wet === null || (d < 1e8 && tip > road[from[v]].z - 0.5)), water = atTip ? null : wet;
       if (atTip) z = tip;
       else if (water !== null) z = water;
       else if (d > 13 && way[v] > VERGE) {
@@ -237,9 +236,12 @@ export function layGround(W) {
       if (line) z += (line[1] - z) * line[0] * fine(j * w + i, x, y);
       // The bed of a stream, but where such a road goes over it.
       if (water === null && !atTip) z += (bedAt(x, y, z) - z) * (1 - (line?.[0] || 0)) * smooth(DET.small - 1, DET.small - 6, out.at(x, y));
-      // Under a quay down to the water, behind it up to the land.
-      const quay = quayAt?.(x, y);
-      if (quay && quay[0] < (way[v] < VERGE ? quay[3] : quay[3] + 3)) z = quay[0] < WALL ? quay[2] : quay[1] + (z - quay[1]) * smooth(quay[3] - 0.5, quay[3] + 3, quay[0]);
+      // Under a quay down to the water, but not under a road that comes over it, and behind it up to the land; an inlet it goes on over, or a
+      // corner of the map's steps, is none there.
+      const quay = quayAt?.(x, y), off = quay?.[0], wide = quay?.[3];
+      if (quay && off < WALL) z = way[v] < 0.5 ? (line ? z : quay[1]) : (off < -1 ? water : null) ?? quay[2];
+      else if (quay && water !== null && (off < wide + 3 || (off < 18 && inletAt(x, y)))) z = quay[1];
+      else if (quay && off < (way[v] < VERGE ? wide : wide + 3)) z = quay[1] + (z - quay[1]) * smooth(wide - 0.5, wide + 3, off);
       // Where it is not as the large cells have it, a road on it is cut at the small ones (ways.js).
       if (way[v] < VERGE && Math.abs(z - low.at(x, y)) > 0.02) for (const q of [0, -1, -w, -w - 1]) by[j * w + i + q] |= 4;
       own[v] = z;

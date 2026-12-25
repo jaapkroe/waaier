@@ -20,10 +20,12 @@ const UNDER_DECK = 1.3; // m that the land stays under a deck of ours, at least
 // One too small for the land's cells, or on a slope, would be a puddle with straight edges, a pit or a tongue up the bank: there lies
 // the land that is round it.
 export function layWater(W) {
-  const { phase, near, cls } = W, { w, h, cell } = near;
+  const { phase, near } = W, { w, h, cell } = near;
   const wet = k => k === WATER || k === SEA;
   const N = w * h;
   phase('water');
+  noSpecks(W, wet);
+  const { cls } = W;
   const flat = Float32Array.from(near.data), isWet = new Uint8Array(N), body = new Int32Array(N).fill(-1), lakes = [];
   const column = Int32Array.from({ length: w }, (_, i) => Math.floor((near.x(i) - cls.x0) / cls.cell));
   for (let j = 0; j < h; j++) {
@@ -104,6 +106,27 @@ export function layWater(W) {
   const F = new Grid(near, flat);
   Object.assign(W, { wet, N, flat, isWet, body, lakes, F });
   dryClasses(W);
+}
+
+// Land of less than SPECK cells of the map's in the midst of water, as under a houseboat, is water: too small to stand there as an island.
+const SPECK = 13;
+function noSpecks(W, wet) {
+  const { cls } = W, { w, h } = cls, data = cls.data.slice(), seen = new Uint8Array(data.length);
+  let some = false;
+  for (let first = 0; first < data.length; first++) if (!wet(data[first]) && !seen[first] && wet(data[first - 1])) {
+    const its = [first];
+    let out = false;
+    seen[first] = 1;
+    for (let n = 0; n < its.length && its.length <= SPECK; n++) {
+      const k = its[n], i = k % w;
+      if (i < 1 || i > w - 2 || k < w || k >= w * (h - 1)) { out = true; break; }
+      for (const q of [k - 1, k + 1, k - w, k + w]) if (!wet(data[q]) && !seen[q]) { seen[q] = 1; its.push(q); }
+    }
+    if (out || its.length > SPECK) continue;
+    for (const k of its) data[k] = data[first - 1];
+    some = true;
+  }
+  if (some) W.cls = new Grid(cls, data);
 }
 
 // How much lower the banks of the water lie than the map has them, by their sample. Where the water lies lower than the map has it, also a
@@ -282,6 +305,8 @@ export function shapeLand(W) {
   const bridges = [...over.map(([, pts]) => pts), ...railsOver].flatMap(pts => [pts[0], pts.at(-1)]);
   planBanks(W);
   const bank = W.bankAt || (() => 0);
+  // How high the water lies, by its samples; NaN elsewhere. A road on its shore makes some of those land (layRoads): the water goes on there.
+  const lies = land.map((z, k) => (isWet[k] ? z : NaN));
   const { laid, lineBy, roadBy, lost, lift, cap: capped, uneven } = layRoads(W, land, bank, bridges, (x, y) => {
     if (dist[Math.floor((near.y1 - y) / near.cell) * near.w + Math.floor((x - near.x0) / near.cell)] > 1e8) return null;
     const { n, d } = nearRoad(x, y, R), p = road[n], tip = p ? tipAt(x, y) : null;
@@ -300,9 +325,9 @@ export function shapeLand(W) {
     const k = j * near.w + i, x = near.x(i), y = near.y(j), dem = land[k];
     const own = off[k] > R || bridged[k] ? 0 : (1 - blendTo(off[k])) * (1 - laid(k, offOurs(x, y, dist[k], at[k]))), its = dem + (top[k] - dem) * own;
     // Where ours lies in a cutting there is no water up its bank; else that keeps its own height.
-    if (isWet[k] && its < dem - 0.3) isWet[k] = 0;
-    const lies = isWet[k] || off[k] > R || bridged[k] ? (isWet[k] ? dem : its) : beyond(k, x, y, dem, its);
-    ground[k] = Math.min(cap[k], lies);
+    if (isWet[k] && its < dem - 0.3) { isWet[k] = 0; lies[k] = NaN; }
+    const high = isWet[k] || off[k] > R || bridged[k] ? (isWet[k] ? dem : its) : beyond(k, x, y, dem, its);
+    ground[k] = Math.min(cap[k], high);
   }
   raiseBanks(W, ground);
   // It never comes up through the road: one sample up the bank of a cutting,
@@ -330,11 +355,11 @@ export function shapeLand(W) {
     const ci = (x - near.x0) / near.cell - 0.5, cj = (near.y1 - y) / near.cell - 0.5, i = Math.round(ci), j = Math.round(cj);
     const round = [];
     for (let b = Math.max(0, j - 1); b <= Math.min(near.h - 1, j + 1); b++) for (let a = Math.max(0, i - 1); a <= Math.min(near.w - 1, i + 1); a++) {
-      if (isWet[b * near.w + a]) round.push([b * near.w + a, (a - ci) ** 2 + (b - cj) ** 2 + 0.01]);
+      if (lies[b * near.w + a] === lies[b * near.w + a]) round.push([b * near.w + a, (a - ci) ** 2 + (b - cj) ** 2 + 0.01]);
     }
     let sum = 0, all = 0;
     const its = round.length && body[round.reduce((p, q) => (q[1] < p[1] ? q : p))[0]];
-    for (const [k, d] of round) if (body[k] === its) { sum += land[k] / d; all += 1 / d; }
+    for (const [k, d] of round) if (body[k] === its) { sum += lies[k] / d; all += 1 / d; }
     return all ? sum / all : null;
   };
   // The land itself, flat between its samples as the ground is drawn; and how high the water lies at (x, y), null where there is none,
@@ -344,7 +369,7 @@ export function shapeLand(W) {
     const z = levelBy(x, y);
     return z === null || G.at(x, y) < z - 0.3 ? null : z;
   };
-  Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, levelBy, lineBy, roadBy, lost, lift, capped, uneven, offOurs, blendTo, spare, upAt });
+  Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, levelBy, lies, lineBy, roadBy, lost, lift, capped, uneven, offOurs, blendTo, spare, upAt });
 }
 
 // The land over a sunken road, which no map has (stretches.js's banks): from BRINK m from its edge up as steep as earth

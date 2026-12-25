@@ -501,12 +501,36 @@ test('a town has a quay by a large water, and open land a bank', () => {
   for (let y = 100; y < 500; y += 5) near(top(beside.s, 15, y)[0], 97, 0.2, `the water at ${y} m`);
 });
 
+// Amsterdam: a street along a canal made its water land for ten metres out, and of one between two streets nothing was left but sand.
+test('a canal between two streets is water, between two straight quays', () => {
+  const land = x => (x > 12 && x < 37 ? 8 : CLASS.town), z = x => (x > 12 && x < 37 ? 98.4 : 100), roads = [['residential', null, [[8, 0], [8, 600]]], ['residential', null, [[41, 0], [41, 600]]]];
+  const houses = Array.from({ length: 48 }, (_, i) => [i % 2 ? 58 : -16, 5 + Math.floor(i / 2) * 25, 20, 10, Math.PI / 2, 9, '', 'house', {}]);
+  const { W, s } = world({ z, land, roads, houses, style: 'nl', country: 'NL' });
+  const quays = W.quays.filter(run => run.length > 100);
+  assert.equal(quays.length, 2);
+  for (let y = 100; y < 500; y += 10) {
+    near(top(s, 24.5, y)[0], 98.4, 0.1, `the water at ${y} m`);
+    assert.ok(![15, 20, 24.5, 30, 34].some(x => top(s, x, y)[1] === 'sand'), `no sand at ${y} m`);
+    for (const x of [8, 41]) { const [up, of] = top(s, x, y); assert.equal(of, 'asphalt', `the street at ${x} m`); near(up, 99.7, 0.4, `its height at ${y} m`); }
+  }
+  for (const run of quays) for (const p of run) near(p.x, run[0].x, 0.6, 'its wall, straight');
+});
+
+// Its short bridges were dams, and the land under a houseboat an island of paving.
+test('a road goes over a canal of ten metres on a bridge, and a speck of land in the water is none', () => {
+  const canal = (x, y) => y > 295 && y < 308, speck = (x, y) => x > 60 && x < 70 && y > 295 && y < 305, wide = (x, y) => canal(x, y) || (x > 45 && y > 200 && y < 400);
+  const { W, s } = world({ z: (x, y) => (wide(x, y) ? 98 : 100), land: (x, y) => (wide(x, y) && !speck(x, y) ? 8 : CLASS.town), style: 'nl', country: 'NL' });
+  assert.ok(W.deck[Math.round(301 / 2.5)], 'on a deck');
+  near(top(s, 8, 302)[0], 98, 0.1, 'the water beside it');
+  near(top(s, 65, 300)[0], 98, 0.1, 'and where the speck was');
+});
+
 // Amsterdam, over the Amstel: the paving of the quay, higher than our bridge, lay as a bank across the street behind it.
 test('a street that comes to our road just behind a quay lies as its own line has it, not as the quay', () => {
   const houses = Array.from({ length: 24 }, (_, i) => [-270 + (i % 12) * 45 + (i % 12 > 5 ? 30 : 0), i < 12 ? 235 : 250, 14, 10, 0, 7, '', 'house', {}]);
   const { W, s } = world({ z: (x, y) => (y < 200 ? 97 : 100 + Math.min(3, Math.abs(x) / 8)), runs: () => 100, land: (x, y) => (y < 200 && y > 60 ? 8 : CLASS.town), houses, style: 'nl', country: 'NL',
     roads: [['residential', null, [[0, 0], [0, 600]]], ['residential', null, [[0, 206], [100, 206], [250, 206]]]] });
-  assert.equal(W.quays.length, 2);
+  assert.equal(W.quays.length, 4, 'on both shores, and both sides of our bridge');
   for (let x = 2.5; x < 7; x += 0.25) assert.ok(top(s, x, 206)[0] < 100.05, `${(top(s, x, 206)[0] - 100).toFixed(2)} m up at ${x} m`);
 });
 
@@ -525,6 +549,15 @@ test('between our road and a cycle path close beside it lies a verge, level with
 test('a path that leaves ours goes down from the land beside it, without a hump', () => {
   const { s } = world({ z: x => 100 - 5 * Math.min(1, Math.abs(x) / 25), land: 4, style: 'nl', country: 'NL', roads: [['footway', null, [[0, 300], [70, 300]]]] });
   for (let x = 5; x < 40; x += 1) assert.ok(top(s, x + 1, 300)[0] < top(s, x, 300)[0] + 0.12, `${x} m from ours it goes up ${top(s, x + 1, 300)[0] - top(s, x, 300)[0]} m`);
+});
+
+// The Alpe d'Huez: a path from our road to the bridge over it stood as a needle of paving against the wall between them.
+test('a path that would go straight up a wall from our road is left out there', () => {
+  const by = high => world({ z: () => high, runs: () => 200, land: 1, roads: [['track', null, [[-8, 300], [8, 300]], 1], ['residential', 'paved', [[8, 300], [80, 300]]], ['residential', 'paved', [[-80, 300], [-8, 300]]],
+    ['footway', 'paved', [[1, 308], [8, 300]]]] }).s;
+  for (const [high, of] of [[206, true], [212, false]]) for (const x of [4.5, 5.4]) {
+    assert.equal(top(by(high), x, 308 - ((x - 1) * 8) / 7)[1] === 'asphalt', of, `land at ${high} m, ${x} m from ours`);
+  }
 });
 
 // Up a bank steeper than one walks a path went level from ours for 5 m, and then up all of it at once; and as wide as it is, between two points of
@@ -1468,10 +1501,12 @@ test('a bridge between two towers hangs from cables, also where we ride back ove
   assert.ok(!at.some(([, y, z]) => y > 220 && y < 380 && z < 95), 'a pier');
 });
 
-// Tower Bridge, the gate on its north bank: its roof hung in the air over the road.
+// Tower Bridge, the gate on its north bank: its roof hung in the air over the road; and London's round cinema was a dome with nothing under it.
 test('a gate over a bridge of which the map has the roof alone stands on walls, with the road through them', () => {
   const { s } = world({ ...DEEP, parts: [[square(0, 300, 12, 8), 45, 35, 'hipped', 10, '', ''], [square(0, 300, 4, 4), 38, 35, 'gabled', 3, '', '']] }), at = corners(s, 'near').filter(([x, y]) => Math.abs(x) < 13 && Math.abs(y - 300) < 9);
   for (const e of [-1, 1]) assert.ok(at.some(([x, , z]) => x * e > 3 && z < 81), 'a leg in the water');
   assert.ok(!at.some(([x, , z]) => Math.abs(x) < 3 && z > 100.5 && z < 107), 'something in the road');
   assert.ok(!at.some(([, , z]) => z > 107.6 && z < 114.9), 'a leg has no roof of its own');
+  const dome = world({ z: () => 100, land: 1, parts: [[square(30, 300, 12, 12), 27, 22, 'dome', 7, '', '']] });
+  assert.ok(corners(dome.s, 'near').some(([x, y, z]) => Math.abs(x - 30) < 13 && Math.abs(y - 300) < 13 && z < 101), 'the walls under a dome');
 });
