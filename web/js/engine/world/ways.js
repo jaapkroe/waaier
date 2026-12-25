@@ -184,7 +184,7 @@ export function joinWays(W) {
   for (const r of sides) if (r.bridge !== 1) for (const { i, j } of r.runs) {
     const { P } = r, of = origin.get(r.r) || r.r, how = (q, own) => (own ? 'end' : q?.paved ? 'paved' : 'cut');
     const pts = P.slice(i, j + 1).filter((p, t) => p.corner || t === 0 || t === j - i).map(p => [p.x, p.y]);
-    ways.push({ r, rank: rankOf(r.k), pts, ends: [how(P[i - 1], i === 0), how(P[j + 1], j === P.length - 1)], of: [of, of], len: P[j].s - P[i].s });
+    ways.push({ r, rank: rankOf(r.k, r.surf), pts, ends: [how(P[i - 1], i === 0), how(P[j + 1], j === P.length - 1)], of: [of, of], len: P[j].s - P[i].s });
   }
   // One that stops by itself on another road or just short of it comes out on that: it gets a point there.
   const many = new Map();
@@ -491,12 +491,11 @@ export function drawWays(W) {
     return (rough ? Math.max(G.at(x, y), rough.at(x, y)) : G.at(x, y)) + thick + (top ? 0.004 : 0);
   };
   const colours = new Map();
-  // A layer of a colour and material; of a class (rank; 0 under all), the roads that give way somewhere under those that do not, and red
-  // lanes under what they are beside.
+  // A layer: of a class (rank; 0 under all), a colour and a material, the roads that give way somewhere under those that do not, and red lanes
+  // under what they are beside.
   const layer = (c, mat, rank, s, { yields = false, red = false } = {}) => {
-    const key = `${red} ${yields} ${rank === 0} ${c} ${mat}`;
+    const key = `${rank} ${red} ${yields} ${c} ${mat}`;
     const L = colours.get(key) || colours.set(key, { c: hex(c), mat: MAT[mat] || 0, rank, yields, red, shapes: [] }).get(key);
-    L.rank = Math.max(L.rank, rank);
     L.shapes.push(s);
   };
   // What each has along it: [[from, to, what]] in m along its line (stretches.js), as ours has it (road.js's dress).

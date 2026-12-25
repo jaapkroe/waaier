@@ -115,7 +115,7 @@ export function layRidden(W) {
   // The junctions we pass: whether the way we come and the way we go on are the main road by the map (junction.js).
   const arms = new Map(), passes = new Map(), turns = [];
   by.forEach(({ r, pts }, of) => pts.forEach((p, i) => {
-    const at = spot(p), list = arms.get(at) || arms.set(at, []).get(at), rank = rankOf(r[0]);
+    const at = spot(p), list = arms.get(at) || arms.set(at, []).get(at), rank = rankOf(r[0], r[1]);
     if (i) list.push({ of, i, way: -1, rank, line: pts.slice(0, i + 1).reverse() });
     if (i < pts.length - 1) list.push({ of, i, way: 1, rank, line: pts.slice(i) });
   }));

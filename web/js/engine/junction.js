@@ -172,6 +172,7 @@ export function mainOf(arms) {
   return best;
 }
 
-// How a road's class ranks at a junction: the main road is the higher.
-const RANKS = { motorway: 7, trunk: 6, primary: 6, secondary: 5, tertiary: 4, unclassified: 3, residential: 3, living_street: 2, service: 2 };
-export const rankOf = k => RANKS[k] ?? 1;
+// How a road's class ranks at a junction: the main road is the higher; of two of one class the paved one.
+const RANKS = { motorway: 7, trunk: 6, primary: 6, secondary: 5, tertiary: 4, unclassified: 3, residential: 3, living_street: 2, service: 2, cycleway: 1.5 };
+const LOOSE = /gravel|dirt|unpaved|compacted|ground|grass|sand/;
+export const rankOf = (k, surf) => (RANKS[k] ?? 1) - (LOOSE.test(surf) ? 0.1 : 0);

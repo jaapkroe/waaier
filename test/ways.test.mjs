@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mainOf } from '../web/js/engine/junction.js';
+import { mainOf, rankOf } from '../web/js/engine/junction.js';
 import { STRETCHES } from '../web/js/engine/stretches.js';
 import { LAT, LON, M, corners, near, over, world } from './small-world.mjs';
 
@@ -37,6 +37,7 @@ test('a junction looks the same whichever way one rides through it: its lines, i
     ['a side street', { S: 'secondary', N: 'secondary', E: 'residential' }, [line('secondary', 'S', 'J', 'N'), line('residential', 'J', 'E')], ['SN', 'SE', 'EN']],
     ['two main roads', { S: 'secondary', N: 'secondary', E: 'secondary', W: 'secondary' }, [line('secondary', 'S', 'J', 'N'), line('secondary', 'J', 'E'), line('secondary', 'J', 'W')], ['SN', 'EW', 'WS']],
     ['a cycle path over a street', { S: 'residential', N: 'residential', E: 'cycleway', W: 'cycleway' }, [line('residential', 'S', 'J', 'N'), line('cycleway', 'E', 'J', 'W')], ['NS', 'WE', 'NE']],
+    ['a footpath over a cycle path', { S: 'cycleway', N: 'cycleway', E: 'footway', W: 'footway' }, [['footway', 'paved', [ENDS.E, J, ENDS.W]], line('cycleway', 'S', 'J', 'N')], ['NS', 'EN']],
     ['a street that ends on a cycle path', { S: 'cycleway', N: 'cycleway', E: 'residential' }, [line('cycleway', 'S', 'J', 'N'), line('residential', 'J', 'E')], ['SN', 'SE']],
   ]) {
     let first = null;
@@ -92,4 +93,6 @@ test('where we turn off, the main road runs on with its lines, and ours is no st
   assert.deepEqual(mainOf([arm(150, 4, 1), arm(210, 4, 0), arm(90, 1, -1)]), [0, 1], 'at a hairpin the road itself');
   assert.deepEqual(mainOf([arm(150, 3, 1), arm(210, 3, 0), arm(180, 3, -1)]), [0, 1], 'and where all are of one class');
   assert.equal(mainOf([arm(150, 3, -1), arm(210, 3, -1), arm(180, 3, -1)]), null);
+  const [paved, loose] = ['paved', 'gravel'].map(surf => rankOf('cycleway', surf));
+  assert.deepEqual(mainOf([arm(0, loose, 1), arm(180, loose, 0), arm(90, paved, -1), arm(200, paved, -1)]), [2, 3], 'of one class the paved road, also where it bends');
 });
