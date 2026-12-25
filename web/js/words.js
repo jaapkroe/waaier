@@ -152,9 +152,6 @@ const WORDS = {
       'Only the rides on this device count. If you ride outside too, Waaier does not know.')],
 };
 
-// The words of the ride screen, for its settings.
-export const RIDE = ['wkg', 'pct', 'zones', 'cadence', 'vam', 'heart', 'lthr', 'erg', 'level', 'even', 'together', 'draft', 'wind', 'echelon', 'company',
-  'aim', 'own', 'watch', 'ftp'];
 export const KEYS = Object.keys(WORDS);
 export const word = key => WORDS[key]();
 
@@ -172,11 +169,11 @@ export const meaning = (key, ...more) => () => show(key, more);
 // A small ? beside a word: 44 px to tap.
 export const ask = (key, ...more) => btn(T(`Uitleg: ${word(key)[0]}`, `Explained: ${word(key)[0]}`), meaning(key, ...more), { ic: 'ask', bare: true, cls: 'ask' });
 
-// The words, all or those of one screen, each with its first line to tap.
-export function glossary(keys = KEYS) {
+// All the words, each with its first line to tap.
+export function glossary() {
   sheet(T('Wat betekent wat?', 'What does what mean?'), () => [
     h('p', { class: 'hint' }, T('Tik op een woord voor wat het betekent.', 'Tap a word for what it means.')),
-    keys.map(k => {
+    KEYS.map(k => {
       const [name, first] = word(k);
       return h('div', { class: 'list-row' }, h('button', { type: 'button', class: 'pick', onclick: () => show(k, [], false) },
         h('span', { class: 'grow' }, h('b', {}, name), h('small', {}, first))));

@@ -9,7 +9,6 @@ import { FARM, FOREST, GRASS, HEATH, MEADOW, PAVED, TOWN } from './land.js';
 import { EX, MOUTH, ROAD_STEP } from './levels.js';
 import { noise, smooth, wrap } from './maths.js';
 import { LEVEL, MORE, WIDE } from './quays.js';
-import { APART } from './small.js';
 
 // m from the asphalt's edge to where the road's own ground ends, at most.
 export const OUT = 9;

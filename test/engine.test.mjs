@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BIKE_KG, BIKE_LEN, CRR, DRIVE, EVEN, ROLLING, cda, crrOf, powerAt, saving, shelter, speedAt, step } from '../web/js/engine/physics.js';
+import { BIKE_KG, BIKE_LEN, CRR, DRIVE, EVEN, ROLLING, crrOf, powerAt, saving, shelter, speedAt, step } from '../web/js/engine/physics.js';
 import { Company, LIKE_SAVED, MOST, RIDERS, companyEffort, lastMinute, likeYou, pickRiders } from '../web/js/engine/company.js';
 import { grid } from '../web/js/engine/race.js';
 import { BAND, FULL, Ride, band, mostSpeed } from '../web/js/engine/ride.js';

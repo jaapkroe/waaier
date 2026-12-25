@@ -27,7 +27,6 @@ export const keyOf = async route => keyNow(route) || sha(route);
 // EVERY ms, BAKING while it is being made; not before retry.
 const EVERY = 10000, BAKING = 2000;
 const states = new Map(), asking = new Set();
-export const stateOf = key => states.get(key);
 export async function ask(key) {
   try {
     const res = await fetch(api(`/api/worlds/${key}`), { cache: 'no-store' });

@@ -2,7 +2,7 @@
 // `around` in web/roads/<id>.json, which routes.mjs writes and
 // web/js/engine/around.js opens; docs/world3d.md, "The drawn road". In
 // metres east and north of the route's first point.
-import { CELL, FARS, FLAT, FURTHER, LAND, NEAR, NEARS, OWN, REACH, ROUND, STEP, V, key, runs, small } from '../web/js/engine/around.js';
+import { CELL, FARS, FLAT, FURTHER, NEAR, NEARS, OWN, REACH, ROUND, STEP, V, key, runs, small } from '../web/js/engine/around.js';
 import { chance } from '../web/js/engine/herds.js';
 import { region } from '../web/js/engine/looks.js';
 import { isTrail, placer, steady, surfaces } from '../web/js/engine/scenery.js';

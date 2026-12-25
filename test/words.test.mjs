@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 // The language comes from the store: a localStorage of our own.
 const kept = {};
 globalThis.localStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v); }, removeItem: k => { delete kept[k]; } };
-const { KEYS, RIDE, word } = await import('../web/js/words.js');
+const { KEYS, word } = await import('../web/js/words.js');
 const { zone } = await import('../web/js/engine/workout.js');
 const inLang = (l, fn) => { kept['waaier.lang'] = JSON.stringify(l); return fn(); };
 
@@ -21,8 +21,7 @@ test('each word is said in Dutch and in English, line for line', () => {
 });
 
 test('the words of the ride screen are all there', () => {
-  for (const k of RIDE) assert.ok(KEYS.includes(k), k);
-  for (const k of ['ftp', 'tss', 'if', 'np', 'pct', 'wkg', 'erg', 'zones', 'cadence', 'vam', 'even', 'draft', 'company', 'level']) assert.ok(KEYS.includes(k), k);
+  for (const k of ['ftp', 'tss', 'if', 'np', 'pct', 'wkg', 'erg', 'zones', 'cadence', 'vam', 'even', 'draft', 'wind', 'echelon', 'company', 'level']) assert.ok(KEYS.includes(k), k);
 });
 
 test('the zones as explained are those the ride screen colours', () => {

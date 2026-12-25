@@ -2,7 +2,7 @@
 // it): street furniture, lines of the map, lamps, posts and kerbs.
 import { along, HANGS, lamp, SAG, thing } from '../things.js';
 import { FARM, PAINT_MAT } from './land.js';
-import { EX, REACH, ROAD_STEP } from './levels.js';
+import { EX, REACH } from './levels.js';
 import { hash, hex } from './maths.js';
 
 const WIRE = hex('#8b8f90');

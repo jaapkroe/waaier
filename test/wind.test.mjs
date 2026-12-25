@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Bunch } from '../web/js/engine/bunch.js';
 import { Company } from '../web/js/engine/company.js';
-import { BIKE_LEN, STILL, blown, drag, powerAt, saving, speedAt, step } from '../web/js/engine/physics.js';
+import { BIKE_LEN, STILL, blown, drag, saving, speedAt, step } from '../web/js/engine/physics.js';
 import { FELT, grid, wheels } from '../web/js/engine/race.js';
 import { Ride } from '../web/js/engine/ride.js';
 import { Lee, airAt, fit, speedOf, windOf } from '../web/js/engine/wind.js';
