@@ -166,7 +166,6 @@ try {
     if (name === '3D' && !world(id)) { skip(id, 'a ride in 3D'); continue; }
     const { page, cdp, errors } = await open(id, name === '3D');
     await counted(page);
-    await page.evaluate(d => { window.gpu.dry = true; return window.there(d); }, made.total * 0.4);
     await ride(page);
     if (name === '3D') await shown3d(page);
     await sleep(8000);
@@ -268,7 +267,6 @@ try {
     if (three && !world(id)) { skip(id, 'an hour in 3D'); continue; }
     const { page, cdp, errors } = await open(id, three, true);
     await counted(page);
-    await page.evaluate(d => { window.gpu.dry = true; return window.there(d); }, made.total * 0.4);
     await ride(page);
     if (three) await shown3d(page);
     const look = async min => {
