@@ -998,7 +998,7 @@ export function styleOf(land, top) {
 }
 
 // What is written on its shops, by language, as there: their names are no
-// words of the app's own. SIGNS.all of them, the first SIGNS.eat where one
+// words of the app's own; English where they write in letters we do not read. SIGNS.all of them, the first SIGNS.eat where one
 // eats and drinks. A region's (words) else its country's.
 export const SIGNS = { eat: 4, all: 16 };
 const WORDS = {
@@ -1022,11 +1022,8 @@ const WORDS = {
     'SURF'],
   rw: ['RESTAURANT', 'BAR', 'COFFEE SHOP', 'AMATA', 'ALIMENTATION', 'BOUTIQUE', 'SALON', 'PHARMACY', 'MOBILE MONEY', 'HARDWARE', 'IMBUTO', 'QUINCAILLERIE', 'BUTCHERY',
     'TAILOR', 'AIRTIME', 'BAKERY'],
-  zh: ['小吃', '茶', '早餐', '包子', '米粉', '水果', '五金', '超市', '便利店', '文具', '花店', '衣服', '旅社', '布', '酒', '米'],
-  ja: ['そば', 'うどん', '喫茶', '食堂', '酒', '理容', 'パン', '薬', '花', '旅館', 'ラーメン', '商店', '茶', '自転車', '寿司', '米'],
 };
-const SPOKEN = { NL: 'nl', BE: 'nl', FR: 'fr', CH: 'fr', DE: 'de', AT: 'de', IT: 'it', SI: 'sl', ES: 'es', PT: 'lu', CO: 'es', BR: 'pt', RW: 'rw', JP: 'ja', CA: 'fr', MU: 'fr',
-  TW: 'zh', CN: 'zh' };
+const SPOKEN = { NL: 'nl', BE: 'nl', FR: 'fr', CH: 'fr', DE: 'de', AT: 'de', IT: 'it', SI: 'sl', ES: 'es', PT: 'lu', CO: 'es', BR: 'pt', RW: 'rw', CA: 'fr', MU: 'fr' };
 export const wordsOf = (style, land) => WORDS[(style === 'meuse' && 'fr') || (style === 'tyrol' && land === 'CH' && 'de') || SPOKEN[land] || 'en'];
 
 // The region of a style, the rules of a country: the Netherlands' where

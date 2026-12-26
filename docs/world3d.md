@@ -329,6 +329,12 @@ not on the run-in or the way down. They are drawn by the app, and worn by the
 weather (`signs.js`, `signs3d.js`). The ride also says them as you pass
 (`names.js`).
 
+A name is in letters we read, never in another script (`latin.js`): of a name in
+two scripts the Latin part, else the Dutch or the English name the map has, else
+spelt in our letters; of what nobody can say there is no sign. One in Latin
+letters stays as the map has it, as the sign there says it. The bake asks the map
+for these names; a world made before gets them as it is read.
+
 ### Trees and plants
 
 Woods are as dense as the land has them, with the kinds of the region and, in

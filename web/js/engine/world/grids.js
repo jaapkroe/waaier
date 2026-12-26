@@ -1,4 +1,5 @@
 // The packed world (bake.js), unpacked, and its grids of heights and land.
+import { readable } from '../latin.js';
 import { region } from '../looks.js';
 import { bare } from './bared.js';
 
@@ -25,6 +26,7 @@ export function decode(buf) {
   if (region(head.style, head.land).towers) bare(near, head.houses || []);
   return {
     ...head,
+    towns: (head.towns || []).map(([x, y, name, ...kind]) => [x, y, readable(name), ...kind]),
     near,
     cls: new Grid(head.cls, new Uint8Array(buf, head.cls.at, head.cls.w * head.cls.h)),
     far: head.far ? new Grid(head.far, heights(head.far)) : null,

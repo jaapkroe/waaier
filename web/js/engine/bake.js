@@ -34,6 +34,7 @@ import { wkb } from './wkb.js';
 import { png } from './png.js';
 import { follow, NEAR } from './follow.js';
 import { Lines, local, polygonal, area, areaOf, largest, centroid, inPolygon, polygonDist, rectangle, simplify, length, along, substring, fill } from './geom.js';
+import { readable } from './latin.js';
 import { styleOf } from './looks.js';
 import { TILE } from './scenery.js';
 
@@ -55,8 +56,9 @@ const ROUND = { far: { n: 250, cell: 200, zoom: 10 }, view: { n: 400, cell: 500,
 const AHEAD = 8, BUDGET = 24 << 20, FETCHES = 16;
 
 // Overture's types, each read once, and the columns of each it reads (of
-// names only the primary; of divisions the country too), for a plan made
-// without the server (routes/bake.mjs) and as the server's overtureThemes.
+// names only the primary; of divisions those by language too, and the
+// country), for a plan made without the server (routes/bake.mjs) and as the
+// server's overtureThemes.
 const COVER = ['subtype', 'class', 'geometry', 'is_salt'];
 const BUILT = ['height', 'min_height', 'num_floors', 'roof_shape', 'roof_height', 'geometry', 'facade_color', 'roof_color'];
 export const THEMES = {
@@ -67,7 +69,7 @@ export const THEMES = {
   building_part: ['theme=buildings/type=building_part', [...BUILT, 'building_id']],
   infrastructure: ['theme=base/type=infrastructure', ['subtype', 'class', 'geometry', 'height', 'source_tags']],
   segment: ['theme=transportation/type=segment', ['subtype', 'class', 'subclass', 'geometry', 'road_surface', 'road_flags', 'rail_flags']],
-  division: ['theme=divisions/type=division', ['subtype', 'class', 'names.primary', 'geometry', 'country']],
+  division: ['theme=divisions/type=division', ['subtype', 'class', 'names.primary', 'names.common', 'geometry', 'country']],
 };
 
 // Infrastructure kept as points and as lines; the kinds of building named.
@@ -313,7 +315,7 @@ export async function bake(route, options, sources, progress = () => {}) {
     const name = row.names?.primary;
     if (name && ['locality', 'neighborhood', 'macrohood'].includes(row.subtype) && g.points[0] >= x0 && g.points[0] <= x1
       && g.points[1] >= y0 && g.points[1] <= y1) {
-      towns.push([r1(g.points[0]), r1(g.points[1]), cut(name, 40), row.subtype, row.class || '']);
+      towns.push([r1(g.points[0]), r1(g.points[1]), cut(readable(name, row.names.common), 40), row.subtype, row.class || '']);
     }
   }
   const land = o.land ?? countryOf(lands, xs, ys);

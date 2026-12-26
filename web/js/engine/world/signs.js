@@ -111,7 +111,7 @@ export function putSigns(W) {
       if (out >= 400 && inRun >= 60 && p.d > 150) {
         const at0 = road[before(n - 24)], here = road[Math.max(0, n - 24)];
         const best = townAt(towns, here.x, here.y);
-        if (best && !(best[2] === last && p.d - lastD < 2500)) {
+        if (best?.[2] && !(best[2] === last && p.d - lastD < 2500)) {
           // Its inner edge half a metre from the asphalt.
           const w = riding * (at0.q.w / 2 + 0.5 + sized({ kind: 'town', name: best[2] }).size[0] / 2);
           if (ours(p.d)) add({ kind: 'town', name: best[2], x: at0.x + Math.cos(at0.dir) * w, y: at0.y - Math.sin(at0.dir) * w, z: at0.z, dir: at0.dir });

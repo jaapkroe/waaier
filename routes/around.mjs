@@ -211,7 +211,7 @@ function housesOf(world, road, half) {
 // Where the road comes into a town or village, and its name: [[d, name], ...].
 // As the 3D world does: built-up on both sides for 60 m, after 400 m outside.
 function townSigns(world, { P }, K) {
-  const towns = (world.towns || []).filter(t => t[3] === 'locality' && t[2]), out = [];
+  const towns = (world.towns || []).filter(t => t[3] === 'locality'), out = [];
   if (!towns.length) return out;
   const built = (x, y) => 'tp'.includes(K.get(key(Math.floor(x / CELL), Math.floor(y / CELL))) || '-');
   let outside = 400, inside = 0, last = null;
