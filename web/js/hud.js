@@ -7,7 +7,7 @@ import { hexOf } from './engine/kit.js';
 import { WORKOUTS } from './engine/workout.js';
 import { bars } from './screens/graphs.js';
 import { store } from './store.js';
-import { T, choice, fill, fmt, h, icon, inkOn, sheet, toggle } from './ui.js';
+import { T, choice, fill, fmt, h, icon, inkOn, lang, sheet, toggle } from './ui.js';
 
 // The parts, in the order of the settings: key, name, what it is, and
 // whether it is on until chosen otherwise.
@@ -29,7 +29,7 @@ export const PARTS = () => [
 
 // What a number can show: its name, its unit, one to draw it with, and its
 // kind. A tap on it in the ride gives the next of its kind.
-export const FIELDS = () => ({
+const fieldsOf = () => ({
   w: [T('Vermogen', 'Power'), 'W', '215', 'power'],
   wkg: [T('Watt per kilo', 'Watts per kilo'), 'W/kg', fmt.num(2.9, 1), 'power'],
   w3: [T('Vermogen over 3 s', 'Power over 3 s'), 'W · 3 s', '218', 'power'],
@@ -48,6 +48,9 @@ export const FIELDS = () => ({
   togo: [T('Afstand te gaan', 'Distance to go'), T('km te gaan', 'km to go'), fmt.num(8.4, 1), 'way'],
   up: [T('Hoogtemeters', 'Ascent'), T('m omhoog', 'm up'), '184', 'way'],
 });
+// Made once in each language: the ride asks for them all the time.
+const made = {};
+export const FIELDS = () => (made[lang()] ||= fieldsOf());
 // What each rider's tile says of them; a tap on my own tile gives the next.
 export const STATS = () => [
   ['secs', T('Seconden', 'Seconds'), T('Hoeveel tijd ze voor of achter je rijden; binnen een seconde de meters',

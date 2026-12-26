@@ -495,6 +495,7 @@ export function rideScreen(app) {
   // Again when the bar or its width changes.
   let fitted = '';
   const fit = () => {
+    if (!coachEl.children.length) return;
     const key = `${drawn}|${coachEl.clientWidth}`;
     if (key === fitted) return;
     fitted = key;
@@ -712,8 +713,8 @@ export function rideScreen(app) {
   // The gap on a rider's tile (race.js, gaps): an arrow up for who is ahead
   // of me, down for who is behind, and the seconds; within a second the
   // metres, which say more there; who is in, their time.
-  const gapOf = o => (o.fin ? [icon('flag'), fmt.time(o.fin)] : o.m < BIKE_LEN ? T('naast je', 'beside you')
-    : [icon(o.up ? 'up' : 'down'), o.secs >= 1 && hud().stat !== 'm' ? secsOf(o.secs) : o.m < 1000 ? `${Math.round(o.m)} m` : `${fmt.km(o.m, 1)} km`]);
+  const gapOf = (o, stat) => (o.fin ? [icon('flag'), fmt.time(o.fin)] : o.m < BIKE_LEN ? T('naast je', 'beside you')
+    : [icon(o.up ? 'up' : 'down'), o.secs >= 1 && stat !== 'm' ? secsOf(o.secs) : o.m < 1000 ? `${Math.round(o.m)} m` : `${fmt.km(o.m, 1)} km`]);
   // Where I am, as I pass it: a village, a numbered bend (names.js).
   let along = null, alongOf;
   const placeName = () => {
@@ -938,7 +939,7 @@ export function rideScreen(app) {
       if (road) {
         const o = road.by.get(id);
         fill(live, id === s.you ? placeOf(road) : o && (o.fin || p?.power > 0 || p?.speed > 0.5)
-          ? [s.watching && h('span', { class: 'gap' }, nth(o.place)), o.id !== road.from?.id && h('span', { class: 'gap' + (o.up ? ' up' : '') }, gapOf(o))]
+          ? [s.watching && h('span', { class: 'gap' }, nth(o.place)), o.id !== road.from?.id && h('span', { class: 'gap' + (o.up ? ' up' : '') }, gapOf(o, stat))]
           : s.since > SET_OFF && h('span', { class: 'idle' }, T('rijdt niet', 'not riding')));
         continue;
       }

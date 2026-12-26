@@ -175,6 +175,7 @@ export function inkOn(hex) {
 // The power zones' colours: variables of the look (app.css), for a style.
 export const ZONES = ['', ...[1, 2, 3, 4, 5, 6, 7].map(z => `var(--z${z})`)];
 
+const written = {}; // how a number is written, by the language and its decimals: made once, as that takes longer than writing one
 export const fmt = {
   time(s) {
     s = Math.max(0, Math.round(s));
@@ -183,7 +184,10 @@ export const fmt = {
     return (hh ? hh + ':' + String(mm).padStart(2, '0') : mm) + ':' + String(s % 60).padStart(2, '0');
   },
   // What rounds to nothing is 0, from below too: a flat road is no -0.0%.
-  num: (x, n = 0) => (Math.abs(x) < 0.5 / 10 ** n ? 0 : x).toLocaleString(lang(), { minimumFractionDigits: n, maximumFractionDigits: n }),
+  num(x, n = 0) {
+    const k = lang() + n, as = (written[k] ||= new Intl.NumberFormat(lang(), { minimumFractionDigits: n, maximumFractionDigits: n }));
+    return as.format(Math.abs(x) < 0.5 / 10 ** n ? 0 : x);
+  },
   km: (m, n = 1) => fmt.num(m / 1000, n),
   pct: x => Math.round(x * 100) + '%',
   date: t => new Date(t).toLocaleDateString(lang(), { weekday: 'short', day: 'numeric', month: 'short' }),
