@@ -5,7 +5,7 @@
 // leaves are painted, two triangles each, the light on it as on them. One
 // goes over into the next pixel by pixel, so nothing pops.
 // docs/world3d.md, "Trees and plants".
-import { LEVELS, PLANTS, STEP, TREES, TURN, inSight, within, woodsOf } from '../engine/seen.js';
+import { LEVELS, PLANTS, STEP, TREES, TURN, inSight, nearestFirst, within, woodsOf } from '../engine/seen.js';
 import { indexed } from './indexed.js';
 import { pause } from './programs.js';
 import { FAR_DEPTH_FS, FAR_FS, FAR_VS, SHOT_FS, SHOT_VS, TREE_DEPTH_FS, TREE_FS, TREE_VS, VIEWS } from './shaders/trees.js';
@@ -141,6 +141,7 @@ export class Forest {
         if (!o) continue;
         o.first = out.n / 8;
         if (r) for (const { p } of this.parts.values()) within(p, kind, cam, r + STEP, out, all ? Math.PI : this.at.half);
+        if (!all) nearestFirst(out, o.first * 8, cam);
         o.count = out.n / 8 - o.first;
       }
       gl.bindBuffer(gl.ARRAY_BUFFER, l.inst);

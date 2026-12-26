@@ -84,6 +84,13 @@ export function within(p, kind, cam, r, out, half = Math.PI) {
   return out;
 }
 
+// Those in `out` from number `from` on, the nearest to cam first: the leaves
+// of one tree then hide those behind it before these are painted, not after.
+export function nearestFirst(out, from, cam) {
+  const a = out.a.slice(from, out.n), n = a.length / 8, far = Float32Array.from({ length: n }, (_, i) => Math.hypot(a[i * 8] - cam.x, a[i * 8 + 1] - cam.y));
+  Uint32Array.from(far.keys()).sort((i, j) => far[i] - far[j]).forEach((i, k) => out.a.set(a.subarray(i * 8, i * 8 + 8), from + k * 8));
+}
+
 // How far off a tree goes over from one level to the next: from OVER of where
 // that is, each a little sooner or later than the others (view/shaders/trees.js).
 export const OVER = 0.82;

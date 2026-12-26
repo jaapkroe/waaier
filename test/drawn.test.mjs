@@ -5,6 +5,7 @@ import test from 'node:test';
 import { BARE, EX, KIND, TREES } from '../web/js/engine/scenery.js';
 import { RIDERS } from '../web/js/engine/company.js';
 import { COLOURS, DESIGNS, NAMED, outfit, seeded } from '../web/js/engine/kit.js';
+import { nearestFirst } from '../web/js/engine/seen.js';
 import { lightOf } from '../web/js/engine/sky.js';
 import { BONES, BONES_N, DRESS, HAIRS, LOOKS, MODES, PARTS, RIDER_CORNER, SKINS, lookFor, lookOf, pose, riderModel, riding } from '../web/js/view/rider3d.js';
 import { LAYERS, Shadows } from '../web/js/view/shadows.js';
@@ -336,4 +337,14 @@ test('the sun’s maps', () => {
     assert.ok(a.every(v => v > 0 && v < 1), `in layer ${k}`);
   }
   assert.ok(EX > 1);
+});
+
+// The leaves in front are painted first, so that those behind them need no painting: some 3 to 10% of a picture.
+test('the trees near the camera are drawn the nearest first, each with all its numbers', () => {
+  const tree = (x, y) => [x, y, 1, 2, 3, 4, 5, x * 10], cam = { x: 0, y: 0 }, out = { a: Float32Array.from([...tree(9, 9), ...tree(30, 0), ...tree(0, 5), ...tree(-12, 0), ...tree(1, 1), ...tree(7, 7)]), n: 40 };
+  nearestFirst(out, 8, cam);
+  assert.deepEqual([...out.a.slice(0, 8)], tree(9, 9), 'those of another kind before them stay');
+  assert.deepEqual([0, 1, 2, 3].map(k => out.a[8 + k * 8]), [1, 0, -12, 30]);
+  assert.deepEqual([...out.a.slice(24, 32)], tree(-12, 0));
+  assert.deepEqual([...out.a.slice(40)], tree(7, 7), 'and what lies after them');
 });
