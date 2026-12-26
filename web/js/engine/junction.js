@@ -26,11 +26,12 @@ export function wayOut(line, at) {
 function aside(line, o) {
   const n = line.length, out = [];
   for (let i = 0; i < n; i++) {
-    const a = line[Math.max(0, i - 1)], p = line[i], b = line[Math.min(n - 1, i + 1)];
-    const l1 = Math.hypot(p[0] - a[0], p[1] - a[1]) || 1, l2 = Math.hypot(b[0] - p[0], b[1] - p[1]) || 1;
-    const n1 = i ? [-(p[1] - a[1]) / l1, (p[0] - a[0]) / l1] : null, n2 = i < n - 1 ? [-(b[1] - p[1]) / l2, (b[0] - p[0]) / l2] : null;
-    const m = n1 && n2 ? [n1[0] + n2[0], n1[1] + n2[1]] : n1 || n2, ml = Math.hypot(...m) || 1, k = Math.max(0.5, (m[0] * (n1 || n2)[0] + m[1] * (n1 || n2)[1]) / ml);
-    out.push([p[0] + (m[0] / ml / k) * o, p[1] + (m[1] / ml / k) * o]);
+    // The normals of the piece before it and the one after: at either end the one there is.
+    const a = line[Math.max(0, i - 1)], p = line[i], b = line[Math.min(n - 1, i + 1)], one = i ? a : p, to = i ? p : b;
+    const l1 = Math.hypot(to[0] - one[0], to[1] - one[1]) || 1, ux = -(to[1] - one[1]) / l1, uy = (to[0] - one[0]) / l1, both = i > 0 && i < n - 1;
+    const l2 = both ? Math.hypot(b[0] - p[0], b[1] - p[1]) || 1 : 1, mx = both ? ux + -(b[1] - p[1]) / l2 : ux, my = both ? uy + (b[0] - p[0]) / l2 : uy;
+    const ml = Math.hypot(mx, my) || 1, k = Math.max(0.5, (mx * ux + my * uy) / ml);
+    out.push([p[0] + (mx / ml / k) * o, p[1] + (my / ml / k) * o]);
   }
   const [x0, y0] = out.at(-2) || line[0], [x1, y1] = out.at(-1), l = Math.hypot(x1 - x0, y1 - y0) || 1;
   out.push([x1 + ((x1 - x0) / l) * 2 * REACH, y1 + ((y1 - y0) / l) * 2 * REACH]);

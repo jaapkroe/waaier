@@ -489,7 +489,7 @@ const RIMS = 32; // m from our road: further off the edge of another is only its
 // The other roads and paths, as one surface, and their lines.
 export function drawWays(W) {
   const {
-    DET, S, mine, phase, near, cls, road, G, upAt, blockAt, meshOf, grow, far2, tileStep, sides, decked, ways, meet, strip, low, bare, dress, hintsAlong,
+    DET, S, mine, phase, near, cls, road, G, upAt, blockAt, meshOf, grow, far2, tileStep, tileOwn, sides, decked, ways, meet, strip, low, bare, dress, hintsAlong,
     allKerbs, small: near2, reach, verge, offRoad, offWays, ridden, rides, rough, beside, mouth, settled, walked, zebras, onStrip, onTop,
     quayAt, lineBy,
   } = W;
@@ -556,7 +556,7 @@ export function drawWays(W) {
   for (const { q, shape } of low) layer(q.colour, q.mat, 0, shape, { yields: true });
   const layers = [...colours.values()].sort((a, b) => b.rank - a.rank || a.yields - b.yields || a.red - b.red);
   const runAt = runsOf(W), lattice = { x0: near.x0 + near.cell / 2, y0: near.y1 - near.cell / 2, size: TILE * near.cell };
-  pave(strip.map(b => b.shape), layers.map(L => L.shapes), lattice, (i, j) => tileStep(i, j) * near.cell, (l, pts, tris, close) => {
+  pave(strip.map(b => b.shape), layers.map(L => L.shapes), lattice, (i, j) => (tileOwn(i, j) ? tileStep(i, j) * near.cell : 0), (l, pts, tris, close) => {
     let cx = 0, cy = 0;
     for (const [x, y] of pts) { cx += x / pts.length; cy += y / pts.length; }
     if (!mine(cx, cy)) return;

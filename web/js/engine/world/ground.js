@@ -8,7 +8,7 @@ import { FINE } from './small.js';
 
 // How far the land lies from our road, and so how fine it is.
 export function sizeTiles(W) {
-  const { world, DET, piece, near, dist } = W;
+  const { world, DET, piece, some, near, dist } = W;
   // How far each sample is from the road: exactly near it, beyond that as
   // a chamfer, in two sweeps of the grid (a few % too far at most).
   const reach = dist.slice();
@@ -49,7 +49,12 @@ export function sizeTiles(W) {
   }
   const [c1, c2, c4] = DET.cells, stepOf = far => (far < c1 ? 1 : far < c2 ? 2 : far < c4 ? 4 : 8);
   const tileStep = (ti, tj) => (ti < 0 || tj < 0 || ti >= tw || tj >= th ? 0 : stepOf(tileFar[tj * tw + ti]));
-  Object.assign(W, { reach, edge, far2, tw, th, tileFar, tileStep });
+  // Whether anything in a tile may be the piece's own to draw: nothing is made in the others. SPILL: how far what is made in one can lie over its edge.
+  const SPILL = near.cell, own = Uint8Array.from(tileFar, (_, n) => {
+    const x = near.x(n % tw * TILE), y = near.y(Math.floor(n / tw) * TILE), side = TILE * near.cell + SPILL;
+    return some([x - SPILL, y - side, x + side, y + SPILL]);
+  }), tileOwn = (ti, tj) => ti >= 0 && tj >= 0 && ti < tw && tj < th && !!own[tj * tw + ti];
+  Object.assign(W, { reach, edge, far2, tw, th, tileFar, tileStep, tileOwn });
 }
 
 // What colour the ground has, and of what it is.
@@ -127,10 +132,11 @@ export function mixColours(W) {
 
 // The near ground, tile by tile.
 export function drawGround(W) {
-  const { DET, piece, mine, phase, near, dist, ground, small, blockAt, meshOf, grow, reach, edge, tw, th, tileStep, colour } = W;
+  const { DET, piece, mine, phase, near, dist, ground, small, blockAt, meshOf, grow, reach, edge, tw, th, tileStep, tileOwn, colour } = W;
   phase('ground');
   const gi = (i, j) => ground[Math.min(near.h - 1, Math.max(0, j)) * near.w + Math.min(near.w - 1, Math.max(0, i))];
   for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
+    if (!tileOwn(ti, tj)) continue;
     const s = tileStep(ti, tj);
     const run = (a, b) => { const out = []; for (let v = a; v < b; v += s) out.push(v); out.push(b); return out; };
     const is = run(ti * TILE, Math.min(near.w - 1, (ti + 1) * TILE)), js = run(tj * TILE, Math.min(near.h - 1, (tj + 1) * TILE));

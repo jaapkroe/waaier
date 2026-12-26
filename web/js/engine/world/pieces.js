@@ -1,6 +1,7 @@
 // The world of a long route, in pieces (docs/world3d.md, "A world in pieces").
 import { place } from '../route.js';
 import { M } from './levels.js';
+import { cellKey } from './maths.js';
 
 // A road ridden again, a lap after a lap or out and back: of each of the
 // route's points, the number of the first one the route came by within
@@ -28,60 +29,74 @@ export function firstTime(route) {
 // it (Held's beside). nearestD(route, lat0, lon0, spans) gives (x, y) → the d of
 // the route's point nearest it in those stretches ([[from, to], ...] in m
 // along it; all of it without them), the first of those as near, or -1 where
-// they have none. Only of points where the route comes for the first time
+// they have none; near.any: of a box. Only of points where the route comes for the first time
 // (firstTime): what lies by a road ridden again is the first time's, as that
 // road is. So of two that know of each other never both draw the same. Within
-// 1.2 km every point counts; beyond, one every 200 m.
+// FINE m every point counts; beyond, one every 200 m.
+const FINE = 1200, SQUARES = [80, 320, 1280, 5120];
 export function nearestD(route, lat0, lon0, spans = null, first = firstTime(route)) {
   const kx = M * Math.cos((lat0 * Math.PI) / 180), n = route.n, xs = new Float64Array(n), ys = new Float64Array(n);
   for (let i = 0; i < n; i++) { xs[i] = (route.lon[i] - lon0) * kx; ys[i] = (route.lat[i] - lat0) * M; }
   const counts = i => first[i] === i && (!spans || spans.some(s => inSpan(route, i * route.step, s)));
-  const key = (i, j) => (i + 32768) * 65536 + j + 32768;
-  const grid = (size, every) => {
-    const cells = new Map();
-    for (let i = 0; i < n; i += every) if (counts(i)) {
-      const k = key(Math.floor(xs[i] / size), Math.floor(ys[i] / size));
-      (cells.get(k) || cells.set(k, []).get(k)).push(i);
-    }
-    return { size, cells };
-  };
-  const fine = grid(200, 1), coarse = grid(2000, Math.max(1, Math.round(200 / route.step)));
-  // Ring by ring round (x, y)'s square, till no square further out can hold a nearer point.
-  const search = (x, y, { size, cells }, most) => {
-    const cx = Math.floor(x / size), cy = Math.floor(y / size);
-    let best = Infinity, at = -1;
-    const look = (i, j) => {
-      const all = cells.get(key(i, j));
-      if (all) for (const k of all) {
-        const u = xs[k] - x, v = ys[k] - y, d2 = u * u + v * v;
-        if (d2 < best || (d2 === best && k < at)) { best = d2; at = k; }
-      }
+  // One in every so many of its points; and of a square of SQUARES[k] m, (i, j), those of them that are the nearest to some place in it: of those
+  // of the larger square it lies in all but the ones that another is nearer than at each of its corners, and so all over it. Mostly one to three.
+  const nearest = every => {
+    const all = [], made = SQUARES.map(() => new Map()), away = (p, x, y) => { const u = xs[p] - x, v = ys[p] - y; return u * u + v * v; };
+    for (let i = 0; i < n; i += every) if (counts(i)) all.push(i);
+    const least = (list, x, y) => {
+      let best = Infinity, at = -1;
+      for (const p of list) { const d2 = away(p, x, y); if (d2 < best) { best = d2; at = p; } }
+      return at;
     };
-    for (let r = 0; r <= most; r++) {
-      if (!r) look(cx, cy);
-      for (let i = cx - r; r && i <= cx + r; i++) { look(i, cy - r); look(i, cy + r); }
-      for (let j = cy - r + 1; r && j < cy + r; j++) { look(cx - r, j); look(cx + r, j); }
-      if (at >= 0 && best <= (r * size) ** 2) return at;
-    }
-    return -1;
+    const few = (from, x0, y0, x1, y1) => {
+      const by = [...new Set([least(from, x0, y0), least(from, x1, y0), least(from, x0, y1), least(from, x1, y1)])].map(q => (
+        [away(q, x0, y0), away(q, x1, y0), away(q, x0, y1), away(q, x1, y1)].map(d2 => d2 + 0.001))); // more than a rounding
+      const beyond = (p, q) => away(p, x0, y0) > q[0] && away(p, x1, y0) > q[1] && away(p, x0, y1) > q[2] && away(p, x1, y1) > q[3];
+      return from.filter(p => !by.some(q => beyond(p, q)));
+    };
+    const square = (k, i, j) => {
+      if (k === SQUARES.length) return all;
+      const key = cellKey(i, j), size = SQUARES[k];
+      let list = made[k].get(key);
+      if (!list) {
+        list = square(k + 1, Math.floor(i / 4), Math.floor(j / 4));
+        if (list.length > 3) list = few(list, i * size, j * size, (i + 1) * size, (j + 1) * size);
+        made[k].set(key, list);
+      }
+      return list;
+    };
+    return { square, at: (x, y) => least(square(0, Math.floor(x / SQUARES[0]), Math.floor(y / SQUARES[0])), x, y) };
   };
-  return (x, y) => {
-    let i = search(x, y, fine, 6);
-    if (i < 0 && coarse.cells.size) i = search(x, y, coarse, Infinity);
+  const fine = nearest(1), coarse = nearest(Math.max(1, Math.round(200 / route.step)));
+  const near = (x, y) => {
+    let i = fine.at(x, y);
+    if (i < 0 || (xs[i] - x) ** 2 + (ys[i] - y) ** 2 > FINE ** 2) i = coarse.at(x, y);
     return i < 0 ? -1 : i * route.step;
   };
+  // Whether ok(d) of a point that is the nearest to some place in the box [x0, y0, x1, y1], or may be.
+  near.any = (box, ok) => {
+    const is = i => ok(i * route.step), some = (by, k) => {
+      const [i0, j0, i1, j1] = box.map(v => Math.floor(v / SQUARES[k]));
+      for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (by.square(k, i, j).some(is)) return true;
+      return false;
+    };
+    // Mostly the larger squares tell that there is none.
+    return [fine, coarse].some(by => some(by, 1) && some(by, 0));
+  };
+  return near;
 }
 // Whether d m along the route lies in a stretch of it, [from, to]: of a lap one may begin before its line (from below 0).
 const inSpan = (route, d, [a, b]) => (d >= a && (d < b || b >= route.total)) || (a < 0 && d >= route.total + a);
 
 // What of a world a piece of it draws (scenery.js's build has what span, beside
-// and held are): mine(x, y): whether what lies there is its; ours(d): whether
+// and held are): mine(x, y): whether what lies there is its; some(box): whether
+// anything in [x0, y0, x1, y1] may be; ours(d): whether
 // our road there is: where the route came by first in its own stretch, or in a
 // piece that is not there with it; covered(x, y, most): how far (x, y) lies from
 // the road of the piece drawn with it that has the ground there, m; Infinity
 // where none has within `most`. Of a world in one piece (no span) all of it.
 export function shareOf(world, route, span, beside, held) {
-  if (!span) return { piece: false, mine: () => true, ours: () => true };
+  if (!span) return { piece: false, mine: () => true, some: () => true, ours: () => true };
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180), first = firstTime(route), within = (d, s) => inSpan(route, d, s);
   const point = d => Math.min(route.n - 1, Math.round((d < 0 ? d + route.total : d) / route.step));
   const at = d => { const i = point(d); return [(route.lon[i] - world.lon0) * kx, (route.lat[i] - world.lat0) * M]; };
@@ -97,7 +112,7 @@ export function shareOf(world, route, span, beside, held) {
     return { own, by: nearest(own, more), box };
   });
   return {
-    piece: true, mine,
+    piece: true, mine, some: box => near.any(box, d => within(d, span)),
     ours: d => {
       const i = point(d), e = first[i] === i ? d : first[i] * route.step;
       return within(e, span) || (!others.some(s => within(e, s)) && world.near.inside(...at(e)) && mine(...at(e)));

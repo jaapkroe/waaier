@@ -33,7 +33,7 @@ const ROW = 260;    // m: so long is a stretch of a road with a row of trees
 // The trees, the bushes and the vines.
 export function plantTrees(W) {
   const {
-    world, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, plantAt, far2, tw, th, tileFar, inHouse, onYard, noTree,
+    world, DET, mine, ours, phase, S, now, snowAt, near, cls, road, nearRoad, deck, twice, mouth, edgeOf, G, plantAt, far2, tw, th, tileFar, tileOwn, inHouse, onYard, noTree,
     decks, offWays, stood, beside, onStream, topAt, levelBy, inner, bankAt,
   } = W;
   phase('trees');
@@ -108,7 +108,7 @@ export function plantTrees(W) {
     const side = TILE * near.cell;
     for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
       const f = tileFar[tj * tw + ti];
-      if (f >= hi || f + side * 1.5 < lo) continue;
+      if (f >= hi || f + side * 1.5 < lo || !tileOwn(ti, tj)) continue;
       const xa = near.x(ti * TILE) - near.cell / 2, ya = near.y(Math.min(near.h - 1, (tj + 1) * TILE)) - near.cell / 2;
       for (let i = Math.floor(xa / cell); i * cell < xa + side; i++) for (let j = Math.floor(ya / cell); j * cell < ya + side; j++) {
         const x = (i + hash2(j, i)) * cell, y = (j + hash2(i + 7, j - 3)) * cell;
@@ -200,7 +200,7 @@ export function plantTrees(W) {
   // 40 m, each its own way (to 15°), the rows of two squares the same way in line.
   const VINES = DET.vines, SQ = 40, GAP = 2.5, NEXT = 1.25;
   for (let tj = 0; tj < th; tj++) for (let ti = 0; ti < tw; ti++) {
-    if (tileFar[tj * tw + ti] >= VINES) continue;
+    if (tileFar[tj * tw + ti] >= VINES || !tileOwn(ti, tj)) continue;
     const xa = near.x(ti * TILE) - near.cell / 2, ya = near.y(Math.min(near.h - 1, (tj + 1) * TILE)) - near.cell / 2, side = TILE * near.cell;
     for (let px = xa; px < xa + side; px += SQ) for (let py = ya; py < ya + side; py += SQ) {
       const cx = px + SQ / 2, cy = py + SQ / 2;
