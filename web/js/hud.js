@@ -166,7 +166,7 @@ export function settle(el, anew = true) {
   view.style.setProperty('--base', `${last ? view.offsetHeight - down(last, last.offsetHeight) + down(view) : 8}px`);
   view.style.setProperty('--tools', `${top}px`);
   // No room for the map in the corner, over the foot and under the buttons.
-  el.classList.toggle('no-corner', view.offsetWidth < BESIDE && view.offsetHeight - low - top - (view.querySelector('.callbtns > *') ? 52 : 0) < CORNER);
+  el.classList.toggle('no-corner', view.offsetWidth < BESIDE && view.offsetHeight - low - top < CORNER);
 }
 
 // ---------- the settings ----------
