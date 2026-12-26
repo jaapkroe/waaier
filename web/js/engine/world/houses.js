@@ -283,6 +283,8 @@ export function drawHouses(W) {
   // where that is not enough: a path goes in at its wall, as through a gate; where cars or trains drive through it is no house (drivenThrough).
   const SET = 0.45, setBack = (x, y, len, wid, ca, sa) => {
     let [u0, u1, v0, v1] = [-len / 2, len / 2, -wid / 2, wid / 2];
+    // Mostly no road comes near it.
+    if (offWays(0.21 + Math.hypot(len, wid) / 2)(x, y)) return [x, y, len, wid];
     const clear = offWays(0.2), row = (a, b, at) => {
       for (let k = 0, n = Math.max(2, Math.ceil(b - a)); k <= n; k++) if (!at(a + ((b - a) * k) / n)) return false;
       return true;

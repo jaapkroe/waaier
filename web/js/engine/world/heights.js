@@ -448,7 +448,11 @@ function planBanks(W) {
   come.forEach((list, e) => list.sort((a, b) => a - b).forEach((n, i) => {
     if (i && (n - list[i - 1]) * ROAD_STEP <= MOUND) for (let k = list[i - 1]; k <= n; k++) road[k].bank[e] = 0;
   }));
+  // The squares with a place in them that is within 70 m of a bit of road with a bank: anywhere else there is none.
+  const by = new Set(), squareOf = v => Math.floor(v / 70);
+  for (const p of road) if (p.bank[0] + p.bank[1] > 0) for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) by.add(cellKey(squareOf(p.x) + i, squareOf(p.y) + j));
   W.bankAt = (x, y) => {
+    if (!by.has(cellKey(squareOf(x), squareOf(y)))) return 0;
     const hit = nearRoad(x, y, 70), p = road[hit.n], h = p ? p.bank[(x - p.x) * p.ca - (y - p.y) * p.sa > 0 ? 1 : 0] : 0;
     if (!h || (p.has.dike && wet(cls.nearest(x, y)))) return 0;
     const off = hit.d - p.q.w / 2, over = 2 * h * DIKE.slope + DIKE.foot + DIKE.crest - off;

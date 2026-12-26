@@ -54,7 +54,13 @@ export function sizeTiles(W) {
     const x = near.x(n % tw * TILE), y = near.y(Math.floor(n / tw) * TILE), side = TILE * near.cell + SPILL;
     return some([x - SPILL, y - side, x + side, y + SPILL]);
   }), tileOwn = (ti, tj) => ti >= 0 && tj >= 0 && ti < tw && tj < th && !!own[tj * tw + ti];
-  Object.assign(W, { reach, edge, far2, tw, th, tileFar, tileStep, tileOwn });
+  // Whether a box [x0, y0, x1, y1] comes in one of those.
+  const inOwn = ([x0, y0, x1, y1]) => {
+    const [i0, j0, i1, j1] = [x0 - near.x(0), near.y(0) - y1, x1 - near.x(0), near.y(0) - y0].map(v => Math.floor(v / (TILE * near.cell)));
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) if (tileOwn(i, j)) return true;
+    return false;
+  };
+  Object.assign(W, { reach, edge, far2, tw, th, tileFar, tileStep, tileOwn, inOwn });
 }
 
 // What colour the ground has, and of what it is.

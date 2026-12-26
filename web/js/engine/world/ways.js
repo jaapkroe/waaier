@@ -166,7 +166,7 @@ export function planSides(W) {
 
 // Those as ways, and the junctions where they meet.
 export function joinWays(W) {
-  const { road, parts, between, around, nearRoad, deck, onRoad, twice, sides, decked, overs, G, cls, wet, rides, ride, origin, passes } = W;
+  const { road, inOwn, parts, between, around, nearRoad, deck, onRoad, twice, sides, decked, overs, G, cls, wet, rides, ride, origin, passes } = W;
   // Each run a way (paving.js): its line widened to its width, square across
   // where the run was cut off (the water, the edge of the world), round where
   // its road ends. Two ways of the same road end to end are one; where more
@@ -362,15 +362,16 @@ export function joinWays(W) {
       if (d < least && !onRoad[k] && Math.abs(q.z - p.z) < OVER_SELF) { least = d; bare[n] = bare[k]; }
     });
   });
-  // Each way's band, with its box, [x0, y0, x1, y1].
+  // Each way's band, made when it is first asked for, and its box, [x0, y0, x1, y1], with whether that comes in a tile we draw (own).
   for (const w of ways) {
     w.knots ||= [];
     if (w.gone) continue;
     const { short = [0, 0] } = w;
     w.line = [0, 1].reduce((l, e) => cutShort(l, e, short[e]), w.pts);
     w.round = w.ends.map((e, i) => !short[i] && (e === 'end' || e === 'knot'));
-    w.band = band(w.line, w.r.hw + SEAM, w.round, w.frays);
+    w.bandOf = () => (w.band ||= band(w.line, w.r.hw + SEAM, w.round, w.frays));
     w.box = boxOf(w.pts, w.r.hw);
+    w.own = inOwn(boxOf(w.pts, w.r.hw + 1));
   }
   // Our strip, where it lies: the others go on to HEM m in under its edge. low: ours where it is bare, under all others, for where they
   // leave something of it open. Where the one goes over into the other, at sample i, j the next, the paving lies in under our strip, HEM m
@@ -544,7 +545,7 @@ export function drawWays(W) {
   for (const w of ways) if (!w.gone) {
     const { q, hw } = w.r, of = { yields: !!w.yields }, on = w.pts.some((p, i) => i && rides(w.pts[i - 1], p) !== undefined);
     Object.assign(w, { on, has: hasOf(w.pts, w.r) });
-    if (!on && !w.has.some(([, , { red }]) => red)) { layer(q.colour, q.mat, w.rank, w.band, of); continue; }
+    if (!on && !w.has.some(([, , { red }]) => red)) { layer(q.colour, q.mat, w.rank, w.own ? w.bandOf() : [], of); continue; }
     const first = w.short?.[0] || 0;
     for (const [a, b, { red }] of w.has) for (const part of open(piece(w.line, a - first, b - first))) {
       const at = e => part.at(-e) === w.line.at(-e);
@@ -651,7 +652,7 @@ export function drawWays(W) {
   const shapes = (list, w) => list.filter(o => meet(o.box, w.box)).map(o => o.shape);
   const seen = ways.filter(w => !w.gone && w.pts.some(([x, y]) => far2(x, y) < LINES + 20));
   for (const w of seen) {
-    if (!w.has.some(([, , { mid, edge, red }]) => mid || edge || red)) continue;
+    if (!w.own || !w.has.some(([, , { mid, edge, red }]) => mid || edge || red)) continue;
     const { on, r: { hw } } = w, over = on ? [] : shapes(strip, w), pts = [0, 1].reduce((l, e) => cutShort(l, e, (w.frays?.[e] || 0) * 1.3), w.pts);
     // Where it is the main road: who is one with it there, and what comes to it from the side of itself and them.
     const leads = w.knots.filter(J => J.main?.some(i => J.arms[i].way === w)), one = new Set(leads.flatMap(J => J.main.map(i => J.arms[i].way)));
@@ -662,13 +663,13 @@ export function drawWays(W) {
       return band(line, Math.max(arms[i].w, arms[j].w) + 2, [false, false]);
     });
     // One that is mapped on it all along takes nothing from its edges.
-    const others = seen.filter(o => o !== w && meet(o.box, w.box)), beside = others.filter(o => !one.has(o) && !(o.rank <= w.rank && o.pts.every(p => covers([w.band], ...p))));
-    lines(pts, w.has, hw, { on, mids: [...over, ...shapes(crossed, w), ...others.filter(o => o.rank > w.rank).map(o => o.band), ...main],
-      edges: [...over, ...beside.map(o => o.band), ...again, ...w.knots.flatMap(J => J.K.kerbs.map(k => k.shape))] });
+    const others = seen.filter(o => o !== w && meet(o.box, w.box)), beside = others.filter(o => !one.has(o) && !(o.rank <= w.rank && o.pts.every(p => covers([w.bandOf()], ...p))));
+    lines(pts, w.has, hw, { on, mids: [...over, ...shapes(crossed, w), ...others.filter(o => o.rank > w.rank).map(o => o.bandOf()), ...main],
+      edges: [...over, ...beside.map(o => o.bandOf()), ...again, ...w.knots.flatMap(J => J.K.kerbs.map(k => k.shape))] });
   }
   // Steps, near ours, go up in treads on the slope their surface has there, but on no road that they come to.
-  if (!DET.rough) for (const w of ways) if (w.r.k === 'steps' && !w.gone) {
-    const roads = ways.filter(o => !o.gone && o.rank > w.rank && meet(o.box, w.box)).map(o => o.band);
+  if (!DET.rough) for (const w of ways) if (w.r.k === 'steps' && !w.gone && w.own) {
+    const roads = ways.filter(o => !o.gone && o.rank > w.rank && meet(o.box, w.box)).map(o => o.bandOf());
     for (const pts of outside([w.pts], [...shapes(strip, w), ...roads])) for (let i = 1; i < pts.length; i++) {
       const [p, q] = [pts[i - 1], pts[i]], l = Math.hypot(q[0] - p[0], q[1] - p[1]), many = Math.ceil(l / 2), at = t => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
       for (let k = 0; k < many; k++) flight(at(k / many), at((k + 1) / many), w);

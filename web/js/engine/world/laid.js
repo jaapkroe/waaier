@@ -36,7 +36,7 @@ const binOf = (x, y) => cellKey(Math.floor(x / BIN), Math.floor(y / BIN)), file 
 // Every metre or so along such a line, its middle and its edges: fn(x, y, how high it is).
 const over = (A, B, hw, fn) => {
   const dx = B.x - A.x, dy = B.y - A.y, l = Math.hypot(dx, dy) || 1, by = 1 / Math.ceil(l / 1.3);
-  for (let t = 0; t < 0.999; t += by) for (const o of [-hw, 0, hw]) fn(A.x + dx * t + (dy / l) * o, A.y + dy * t - (dx / l) * o, A.z + (B.z - A.z) * t);
+  for (let t = 0; t < 0.999; t += by) for (let e = -1; e <= 1; e++) fn(A.x + dx * t + (dy / l) * (e * hw), A.y + dy * t - (dx / l) * (e * hw), A.z + (B.z - A.z) * t);
 };
 
 // The land (a Grid's data, on its samples) with those roads laid in it, in place; water they lie in is land there. bank(x, y): how high a bank
@@ -70,7 +70,7 @@ export function layRoads(W, land, bank, ends, own) {
   const free = links.filter(([a, b]) => !(P[a].ours && P[b].ours) && !P[a].lost && !P[b].lost);
   for (const [a, b, foot, hw, weight] of free) lay(P[a], P[b], foot, hw, weight);
   function lay(A, B, foot, hw, weight) {
-    const R = hw + FLAT[foot] + BANK[foot];
+    const R = hw + FLAT[foot] + BANK[foot], shore = hw + cell, end = cell / 2;
     const lo = [Math.min(A.x, B.x), Math.min(A.y, B.y)], hi = [Math.max(A.x, B.x), Math.max(A.y, B.y)], [i0, j0] = lo.map(v => Math.floor((v - hw - CLOSE[1]) / BIN));
     const joint = weight === RAILS || A.next.length > 2 || B.next.length > 2; // where roads meet, or of a railway, which has no edge of its own
     // With its middle and how far from that it reaches, as most of a square lies beside it.
@@ -82,7 +82,7 @@ export function layRoads(W, land, bank, ends, own) {
         // Of the water beside it, the samples whose ground reaches under it are its bank; the others, as those under a bridge it goes on
         // over, lie as low as that does.
         const k = j * w + i, x = near.x(i), y = near.y(j), t = onIt(alongLine(A, B, x, y)), d = offLine(A, B, x, y, t);
-        const by = isWet[k] ? +(d < (t > 0 && t < 1 ? hw + cell : cell / 2)) : smooth(R, hw + FLAT[foot], d);
+        const by = isWet[k] ? +(d < (t > 0 && t < 1 ? shore : end)) : smooth(R, hw + FLAT[foot], d);
         if (by <= 0) continue;
         const share = Math.exp(-((d / 5) ** 2)) * (foot ? 0.3 : 1) + 1e-6;
         sum[k] += share * (A.z + (B.z - A.z) * t);

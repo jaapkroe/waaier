@@ -87,19 +87,19 @@ export function pave(over, layers, { x0, y0, size }, cellOf, piece, { small = ()
   const S = Math.round(size * U), X0 = Math.round(x0 * U), Y0 = Math.round(y0 * U), tiles = new Map();
   [over, ...layers].forEach((shapes, l) => {
     for (const s of shapes) {
-      const [a, b, c, d] = boxOf(s), paths = simplifyPaths(s, SIMPLE * U);
+      const [a, b, c, d] = boxOf(s);
+      let paths = null;
       for (let i = Math.floor((a - X0) / S); i <= Math.floor((c - X0) / S); i++) {
         for (let j = Math.floor((Y0 - d) / S); j <= Math.floor((Y0 - b) / S); j++) {
           const k = `${i},${j}`;
           let t = tiles.get(k);
-          if (!t) tiles.set(k, (t = { i, j, by: [over, ...layers].map(() => []) }));
-          for (const p of paths) t.by[l].push(p);
+          if (!t) tiles.set(k, (t = { i, j, cell: Math.round(cellOf(i, j) * U), by: [over, ...layers].map(() => []) }));
+          if (t.cell) for (const p of (paths ||= simplifyPaths(s, SIMPLE * U))) t.by[l].push(p);
         }
       }
     }
   });
-  for (const { i, j, by } of tiles.values()) {
-    const cell = Math.round(cellOf(i, j) * U);
+  for (const { i, j, cell, by } of tiles.values()) {
     if (!cell) continue;
     const rect = { left: X0 + i * S, right: X0 + (i + 1) * S, top: Y0 - (j + 1) * S, bottom: Y0 - j * S };
     // Each layer as one, less what lies above it: of that only the paths
@@ -163,25 +163,23 @@ function split(pts, tris, a, b, c) {
   for (let v = 0; v < pts.length && !(under && over); v++) { const d = a * pts[v][0] + b * pts[v][1] - c; if (d > NEAR) over = true; else if (d < -NEAR) under = true; }
   if (!under || !over) return tris;
   const side = v => { const d = a * pts[v][0] + b * pts[v][1] - c; return d > NEAR ? 1 : d < -NEAR ? -1 : 0; };
-  let out = null, made = null;
-  const between = (u, v) => {
-    const key = u < v ? u * 65536 + v : v * 65536 + u;
-    if (!made.has(key)) {
-      const p = pts[u], q = pts[v], du = a * p[0] + b * p[1] - c, t = du / (du - (a * q[0] + b * q[1] - c));
-      made.set(key, pts.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]) - 1);
-    }
-    return made.get(key);
+  // The points made on it, few: each after the two it lies between.
+  let out = null;
+  const made = [], between = (u, v) => {
+    const lo = Math.min(u, v), hi = Math.max(u, v);
+    for (let k = 0; k < made.length; k += 3) if (made[k] === lo && made[k + 1] === hi) return made[k + 2];
+    const p = pts[u], q = pts[v], du = a * p[0] + b * p[1] - c, t = du / (du - (a * q[0] + b * q[1] - c)), n = pts.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]) - 1;
+    made.push(lo, hi, n);
+    return n;
   };
   for (let k = 0; k < tris.length; k += 3) {
     const s0 = side(tris[k]), s1 = side(tris[k + 1]), s2 = side(tris[k + 2]);
     // Most lie on one side of it: as they are.
     if ((s0 < 1 && s1 < 1 && s2 < 1) || (s0 > -1 && s1 > -1 && s2 > -1)) { out?.push(tris[k], tris[k + 1], tris[k + 2]); continue; }
-    const t = [tris[k], tris[k + 1], tris[k + 2]], s = [s0, s1, s2];
-    if (!out) { out = tris.slice(0, k); made = new Map(); }
+    out ||= tris.slice(0, k);
     // Turned so that the first corner is on the line, or alone on its side of it.
-    const on = s.indexOf(0), alone = on >= 0 ? on : s.findIndex((v, i) => v !== s[(i + 1) % 3] && v !== s[(i + 2) % 3]);
-    const [p, q, r] = [t[alone], t[(alone + 1) % 3], t[(alone + 2) % 3]];
-    if (on >= 0) { const m = between(q, r); out.push(p, q, m, p, m, r); } else { const m = between(p, q), n = between(p, r); out.push(p, m, n, m, q, r, m, r, n); }
+    const first = s0 === 0 || s1 === s2 ? 0 : s1 === 0 || s0 === s2 ? 1 : 2, p = tris[k + first], q = tris[k + (first + 1) % 3], r = tris[k + (first + 2) % 3];
+    if (s0 === 0 || s1 === 0 || s2 === 0) { const m = between(q, r); out.push(p, q, m, p, m, r); } else { const m = between(p, q), n = between(p, r); out.push(p, m, n, m, q, r, m, r, n); }
   }
   return out || tris;
 }

@@ -66,11 +66,13 @@ export function sidesOf(world) {
     }
   };
   return (x, y, dir) => {
-    const dx = Math.sin(dir), dy = Math.cos(dir), all = [];
-    let own = null, least = 5;
-    beside(x, y, dx, dy, (p, off) => { all.push([p, off]); if (off < least) { least = off; own = p[4]; } });
-    return !!own && all.some(([p, off]) => off > TWIN[0] && off < TWIN[p[4] === own ? 2 : 1] && p[4][0] === own[0]
-      && Math.abs(world.near.at(p[0], p[1]) - world.near.at(x, y)) < Math.max(1.5, off * LEVEL));
+    const dx = Math.sin(dir), dy = Math.cos(dir);
+    let own = null, least = 5, other = false;
+    beside(x, y, dx, dy, (p, off) => { if (off < least) { least = off; own = p[4]; } });
+    if (own) beside(x, y, dx, dy, (p, off) => {
+      other ||= off > TWIN[0] && off < TWIN[p[4] === own ? 2 : 1] && p[4][0] === own[0] && Math.abs(world.near.at(p[0], p[1]) - world.near.at(x, y)) < Math.max(1.5, off * LEVEL);
+    });
+    return other;
   };
 }
 

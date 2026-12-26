@@ -49,12 +49,9 @@ export function follow(roads, xs, ys) {
   };
   // From one place on the roads to another, along them.
   const way = (p, q) => {
-    let d = p.piece === q.piece ? Math.abs(p.m - q.m) : Infinity;
-    for (const [n, s] of [[p.piece.a, p.m], [p.piece.b, p.piece.long - p.m]]) {
-      const far = from(n);
-      for (const [o, t] of [[q.piece.a, q.m], [q.piece.b, q.piece.long - q.m]]) d = Math.min(d, s + (far.get(o) ?? Infinity) + t);
-    }
-    return d;
+    const d = p.piece === q.piece ? Math.abs(p.m - q.m) : Infinity;
+    const by = (far, s) => Math.min(s + (far.get(q.piece.a) ?? Infinity) + q.m, s + (far.get(q.piece.b) ?? Infinity) + (q.piece.long - q.m));
+    return Math.min(d, by(from(p.piece.a), p.m), by(from(p.piece.b), p.piece.long - p.m));
   };
   const lines = new Lines(pieces.map(p => p.line)), N = xs.length, ways = [];
   for (let i = 0; i < N; i++) {
