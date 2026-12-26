@@ -183,9 +183,9 @@ try {
   assert.equal(told.filter(w => w[4] === 51).at(-1)[11], 140, 'the rolling resistance of clinkers, 0.007');
   assert.equal(told.find(w => w[4] === 252)[10], 40, 'at 40%');
   await n.page.locator('.c-surface', { hasText: 'klinkers' }).waitFor({ timeout: 3000 });
-  // No bar under a ride without a workout; the route's name with its profile.
+  // No bar under a ride without a workout; the street with the profile, for who hears it too where there is no room for it.
   assert.equal(await n.page.locator('.plan').isVisible(), false);
-  assert.equal(await n.page.locator('.c-name').textContent(), await n.page.evaluate(async () => (await import('/js/main.js')).app.session.route.name));
+  assert.match(await n.page.locator('.course').getAttribute('aria-label'), /^(Voerweg|Ubbergseweg): /);
   // In a browser whose own rule puts what is in a button at its left (Chrome 113) that line still fills the profile's width, so what does not fit is seen.
   assert.ok(await n.page.evaluate(() => {
     const s = new CSSStyleSheet();
