@@ -540,7 +540,9 @@ try {
   await s.page.setViewportSize(was);
   await sleep(400);
   const rest = was.height - (await s.page.locator('.view').boundingBox()).height;
-  await lies(was.width, Math.round(rest) + 330);
+  await lies(was.width, Math.round(rest) + 330).catch(() => {});
+  assert.equal(await corner.isVisible(), false, 'no room to read it: gone');
+  await lies(was.width, Math.round(rest) + 480);
   const [small, zen] = [await corner.boundingBox(), await s.page.locator('.zen-btn').boundingBox()];
   assert.ok(small.width >= 80 && small.y >= zen.y + zen.height, `the map under the buttons: ${JSON.stringify([small, zen])}`);
   await s.page.setViewportSize(was);

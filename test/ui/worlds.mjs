@@ -169,7 +169,7 @@ try {
   await hp.getByRole('button', { name: /Start de rit/ }).click();
   await hp.locator('.race strong').waitFor({ timeout: 60000 }); // once all four have the road
   await hp.locator('.callbtns').getByRole('button', { name: 'Vergelijk de veiligheidscode' }).waitFor({ timeout: 20000 });
-  assert.equal(await hp.locator('.tools > *').count(), 5, 'stop, the coach’s screen, the messages, settings, zen');
+  for (const name of ['Doelen', 'Instellingen', 'Zen', 'Coachscherm', 'Berichten', 'Stop']) assert.equal(await hp.locator('.tools').getByRole('button', { name, exact: true }).count(), 1, `${name}, top right`);
   assert.equal(await hp.locator('.meter').count(), 1, 'the meter');
   for (const r of [host, ...riders]) await until(`${r.name}’s bar`, async () => (await bar(r.page)) === 'Bezig met de route bouwen: deel 1/5');
   for (const [size, width, height] of [['phone', 390, 844], ['sideways', 740, 360]]) {

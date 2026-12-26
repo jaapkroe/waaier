@@ -488,7 +488,7 @@ export function rideScreen(app) {
     const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic, r.ask, r.watch, !!r.call, r.own]),
       s.you, riders, room.coach, room.host, room.follows, c.run, s.goals.length > (s.workout ? 1 : 0), s.erg, call.in, call.mic, call.cam, call.busy, call.up > 0, !!sensors.demo,
       KINDS().map(([k]) => sensors.slots[k]?.state), !!undo, s.workout && s.elapsed >= length(s.workout),
-      climbing, me.erg, s.shifts, s.gear, boardOn, s.leads, s.watching, s.solo]);
+      climbing, me.erg, s.shifts, s.gear, began, boardOn, s.leads, s.watching, s.solo]);
     if (key === drawn) return;
     drawn = key;
     el.classList.toggle('boarded', !!board && boardOn);
@@ -537,6 +537,7 @@ export function rideScreen(app) {
     // skip back) and next, pause and on. The goals: in a workout for who leads
     // it, else each one's own; ERG where the trainer can hold one. On the
     // coach's screen, which hides them, these are among its own buttons.
+    // Before the start only what is of use then, in little room: who waits has a word and a button there.
     const runs = leads && !!s.workout, pause = c.run ? T('Pauze', 'Pause') : T('Verder', 'Resume'), ergOn = s.workout ? me.erg : s.erg;
     const tool = (label, tap, ic, o) => btn(label, tap, { ic, bare: true, ...o });
     const aimBtn = (runs || (!s.workout && !s.watching)) && tool(T('Doelen', 'Goals'), goals, 'target', { cls: 'aim-btn' + (s.goals.length > (s.workout ? 1 : 0) ? ' on' : '') });
@@ -546,9 +547,10 @@ export function rideScreen(app) {
       !climbing && tool(T('Volgende stap', 'Next step'), next, 'skip', { cls: 'next-btn' }),
       tool(pause, () => s.op(c.run ? 'pause' : 'run'), c.run ? 'pause' : 'play')];
     const legs = sensors.demo && !s.erg;
-    const pairs = [[!boardOn && aimBtn, gear], [!boardOn && ergBtn, zenBtn],
-      [board && leads && !boardOn && tool(T('Coachscherm', 'Coach screen'), () => { boardOn = true; refresh(); board.update(); }, 'list', { cls: 'board-btn' }),
-        !s.solo && tool(T('Berichten', 'Messages'), chatSheet, 'chat')],
+    const boardBtn = board && !s.solo && leads && !boardOn && tool(T('Coachscherm', 'Coach screen'),
+      () => { boardOn = true; refresh(); board.update(); }, 'list', { cls: 'board-btn' });
+    const chatBtn = !s.solo && tool(T('Berichten', 'Messages'), chatSheet, 'chat');
+    const pairs = !began ? [[boardBtn, gear], [chatBtn, zenBtn], [null, stopBtn()]] : [[!boardOn && aimBtn, gear], [!boardOn && ergBtn, zenBtn], [boardBtn, chatBtn],
       !boardOn && play && [play[0], play[1]], [!boardOn && play && play[2], stopBtn()],
       legs && [tool(T('Proefbenen: lichter', 'Demo legs: easier'), () => push(-1), 'minus'), tool(T('Proefbenen: harder', 'Demo legs: harder'), () => push(1), 'plus')]];
     fill(tools, pairs.filter(Boolean).map(([l, r]) => { l?.classList?.add('l'); return [l, r]; }));
@@ -944,6 +946,7 @@ export function rideScreen(app) {
     }
     if (wait === 0 && !began) {
       began = true;
+      refresh();
       // Without a trainer: the button below connects one, when there is one
       // (acts); else a trainer is on its way, or the browser has no Bluetooth.
       const fix = !supported() ? T('Deze browser kan geen trainer verbinden; wat wel werkt, staat bij Trainer verbinden op het beginscherm.',

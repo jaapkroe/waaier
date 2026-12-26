@@ -178,7 +178,7 @@ a.btn { text-decoration: none; }
 .beside > .toggle { flex: 1; min-width: 0; }
 .beside > .ask { margin: 0 -8px 0 0; }
 /* A value to tap for what it is: dots under its name. */
-.stepper .about { display: flex; justify-content: center; min-height: 44px; border-radius: 8px; }
+.stepper .about { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 8px; }
 .stepper .about small { text-decoration: underline dotted 2px var(--mute); text-underline-offset: 2px; padding-bottom: 4px; }
 /* The wardrobe: my rider in sight over the choices, as the drawing of the
    screen (.hud-pic); on a low screen beside them. Colours as rounds, each
@@ -576,7 +576,7 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .map.corner { position: absolute; right: 8px; width: var(--corner); height: var(--corner); z-index: 2; touch-action: manipulation; cursor: zoom-out; box-shadow: 0 0 0 2px var(--paper); }
 .map.corner.all { cursor: zoom-in; }
 .map.corner .tiles { position: absolute; inset: 0; overflow: hidden; }
-.view:has(.callbtns > *) .corner { --call: 52px; margin-bottom: var(--call); }
+@container view (max-width: 539px) { .view:has(.callbtns > *) .corner { --call: 52px; margin-bottom: var(--call); } }
 /* Over the profile, in a short picture: under the buttons top right (--tools,
    hud.js's settle), as large as is left; or gone, where that is too small to read. */
 @container view (max-width: 539px) { .view .corner { --corner: min(36cqw, 46cqh, 100cqh - var(--foot, 0px) - 40px - var(--tools, 0px) - var(--call, 0px)); } }
@@ -618,7 +618,7 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
    above the map. */
 @container view (min-width: 540px) {
   .view:has(.corner) .foot { right: calc(var(--corner) + 18px); }
-  .view .corner { bottom: var(--base, 8px); margin-bottom: 0; }
+  .view .corner { bottom: var(--base, 8px); }
   .view:has(.corner) .callbtns { bottom: calc(var(--corner) + var(--base, 8px) + 10px); }
 }
 /* Too low for the profile over the road (and on it the riders), with the
@@ -656,6 +656,7 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
    flags come at the top, the count in the middle. */
 .before { position: absolute; left: 50%; bottom: calc(var(--foot, 0px) + 54px); z-index: 2; transform: translateX(-50%); width: min(360px, calc(100% - 24px)); display: grid; gap: 8px; pointer-events: none; }
 /* Until the start nothing else stands on the profile. */
+.view:has(.waits:not([hidden])) .plan { display: none; }
 .view:has(.waits:not([hidden])) .before { bottom: calc(var(--foot, 0px) + 16px); }
 .loading { display: flex; flex-direction: column; gap: 5px; padding: 10px 14px 9px; border-radius: 10px; background: var(--glass); pointer-events: none; transition: opacity .6s .5s; }
 .loading.done { opacity: 0; }
@@ -963,7 +964,7 @@ button.metric { min-height: 44px; }
    enough to read from the bike; the plan and the coach's buttons stay. */
 .cboard { display: none; }
 .ride.boarded { grid-template: "board" minmax(0, 1fr) "plan" auto "controls" auto / minmax(0, 1fr); }
-.ride.boarded > .plan { grid-area: plan; z-index: 2; margin: 0 10px 8px; }
+.ride.boarded > .plan { grid-area: plan; z-index: 2; border-radius: 0; background: var(--sky); }
 .ride.boarded > .view, .ride.boarded > .race, .ride.boarded > .top, .ride.boarded > .dash { display: none; }
 .ride.boarded > .cboard { grid-area: board; z-index: 2; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; padding: calc(8px + var(--t)) 10px 8px; background: var(--sky); }
 .cb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
