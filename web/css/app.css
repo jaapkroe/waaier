@@ -968,7 +968,8 @@ button.metric { min-height: 44px; }
    enough to read from the bike; the plan and the coach's buttons stay. */
 .cboard { display: none; }
 .ride.boarded { grid-template: "board" minmax(0, 1fr) "plan" auto "controls" auto / minmax(0, 1fr); }
-.ride.boarded > .plan { grid-area: plan; z-index: 2; border-radius: 0; background: var(--sky); }
+.ride.boarded > .plan { grid-area: plan; z-index: 2; border-radius: 0; }
+.ride.boarded > :is(.plan, .controls) { background: var(--sky); }
 .ride.boarded > .view, .ride.boarded > .race, .ride.boarded > .top, .ride.boarded > .dash { display: none; }
 .ride.boarded > .cboard { grid-area: board; z-index: 2; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: auto; padding: calc(8px + var(--t)) 10px 8px; background: var(--sky); }
 .cb-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
