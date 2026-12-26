@@ -359,7 +359,9 @@ function stretchesBy(all, n, put, lat, lon) {
     // the furthest from there along the line it has been (s), and at which metre (at).
     let run = null;
     for (let k = 0; k <= n; k++) {
-      const s = k < n && X[k] > b[0] - NEAR && X[k] < b[2] + NEAR && Y[k] > b[1] - NEAR && Y[k] < b[3] + NEAR ? along(L, X[k], Y[k], run && run.was) : null;
+      const far = k < n ? Math.max(b[0] - X[k], X[k] - b[2], b[1] - Y[k], Y[k] - b[3]) : Infinity, s = far < NEAR ? along(L, X[k], Y[k], run && run.was) : null;
+      // From a place far off it none is on it for as many metres; half of that, to be sure.
+      if (!run && far > 4 * NEAR) { k += Math.floor(far / 2); continue; }
       const gone = run && (s === null || Math.abs(s - run.s0) < Math.abs(run.s - run.s0) - BACK);
       if (gone) {
         const end = s === null ? k : run.at + 1;

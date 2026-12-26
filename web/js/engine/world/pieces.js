@@ -29,7 +29,7 @@ export function firstTime(route) {
 // it (Held's beside). nearestD(route, lat0, lon0, spans) gives (x, y) → the d of
 // the route's point nearest it in those stretches ([[from, to], ...] in m
 // along it; all of it without them), the first of those as near, or -1 where
-// they have none; near.any: of a box. Only of points where the route comes for the first time
+// they have none. Only of points where the route comes for the first time
 // (firstTime): what lies by a road ridden again is the first time's, as that
 // road is. So of two that know of each other never both draw the same. Within
 // FINE m every point counts; beyond, one every 200 m.
@@ -90,11 +90,11 @@ const inSpan = (route, d, [a, b]) => (d >= a && (d < b || b >= route.total)) || 
 
 // What of a world a piece of it draws (scenery.js's build has what span, beside
 // and held are): mine(x, y): whether what lies there is its; some(box): whether
-// anything in [x0, y0, x1, y1] may be; ours(d): whether
-// our road there is: where the route came by first in its own stretch, or in a
-// piece that is not there with it; covered(x, y, most): how far (x, y) lies from
-// the road of the piece drawn with it that has the ground there, m; Infinity
-// where none has within `most`. Of a world in one piece (no span) all of it.
+// anything in [x0, y0, x1, y1] may be; ours(d): whether our road there is: where
+// the route came by first in its own stretch, or in a piece that is not there
+// with it; covered(x, y, most): how far (x, y) lies from the road of the piece
+// drawn with it that has the ground there, m; Infinity where none has within
+// `most`. Of a world in one piece (no span) all of it.
 export function shareOf(world, route, span, beside, held) {
   if (!span) return { piece: false, mine: () => true, some: () => true, ours: () => true };
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180), first = firstTime(route), within = (d, s) => inSpan(route, d, s);

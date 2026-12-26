@@ -208,10 +208,11 @@ function linesOf({ world, tracks, S, near, road, isWet, wet, cls }, land, bank) 
     });
   }
   // A bridge holds the roads at its two ends together: from the one to the other it goes up no more steeply than they do.
-  for (const p of P) p.all = [...p.next];
+  for (const p of P) p.all = p.next;
+  const tie = (a, b, l) => { P[a].all = [...P[a].all, [b, Math.max(1, l)]]; };
   for (const [, , pts, bridge] of world.roads || []) if (bridge === 1) {
     const [a, b] = [pts[0], pts.at(-1)].map(p => at.get(spot(p))), l = pts.reduce((sum, p, i) => sum + (i ? Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
-    if (a !== undefined && b !== undefined && a !== b) { P[a].all.push([b, Math.max(1, l)]); P[b].all.push([a, Math.max(1, l)]); }
+    if (a !== undefined && b !== undefined && a !== b) { tie(a, b, l); tie(b, a, l); }
   }
   return { P, links, at };
 }

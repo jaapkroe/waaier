@@ -284,7 +284,11 @@ export function drawFarGround(W) {
   };
   // Whether (x, y) lies in a grid's square, `shrink` m in from its edge.
   const inside = (g, shrink) => (x, y) => x > g.x0 + shrink && x < g.x0 + g.w * g.cell - shrink && y < g.y1 - shrink && y > g.y1 - g.h * g.cell + shrink;
-  const corners = (g, i, j, e, f) => [[0, 0], [e, 0], [0, e], [e, e]].some(([a, b]) => f(g.x(i + a), g.y(j + b)));
+  // Whether ok(x, y) of one of the corners of a cell of such a grid, each asked once.
+  const corners = (g, ok) => {
+    const known = new Uint8Array(g.w * g.h), is = (i, j) => (known[j * g.w + i] ||= ok(g.x(i), g.y(j)) ? 2 : 1) === 2;
+    return (i, j, e) => is(i, j) || is(i + e, j) || is(i, j + e) || is(i + e, j + e);
+  };
   // The far ground under the near ground, 25 m lower but for the last 100 m
   // of it, and left out where it lies wholly under it. Of a piece: left out
   // under its own near ground, and lower still under that of the pieces drawn
@@ -297,7 +301,7 @@ export function drawFarGround(W) {
     const lies = (x, y) => off(x, y) < Infinity || (far.rim === 0 && !inWhole(x, y)), amid = (x, y, r) => [-1, 0, 1].every(b => [-1, 0, 1].every(a => lies(x + a * r, y + b * r)));
     const under = !piece ? inNear : (x, y) => (!(off(x, y) < Infinity) || !amid(x, y, 100) ? 0 : off(x, y) < edge - 100 - far.cell && amid(x, y, far.cell) ? 2 : 1);
     const own = !piece ? inNear : (x, y) => mine(x, y) && off(x, y) < Infinity;
-    belt(far, FAR_BLOCK, (i, j, e) => corners(far, i, j, e, (x, y) => !own(x, y)), under, 25, DET.rough ? 0 : Infinity, far.w / 2 - 3);
+    belt(far, FAR_BLOCK, corners(far, (x, y) => !own(x, y)), under, 25, DET.rough ? 0 : Infinity, far.w / 2 - 3);
   }
   // The far view beyond the far ground, of its own piece too: under it, where
   // its cells reach in, deep enough to stay under every hill of it, to its
@@ -305,6 +309,6 @@ export function drawFarGround(W) {
   // two cells.
   if (far && view) {
     const inFar = inside(far, far.cell / 2);
-    belt(view, VIEW_BLOCK, (i, j, e) => corners(view, i, j, e, (x, y) => !inFar(x, y)), inFar, 300, view.w / 4);
+    belt(view, VIEW_BLOCK, corners(view, (x, y) => !inFar(x, y)), inFar, 300, view.w / 4);
   }
 }

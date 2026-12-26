@@ -40,6 +40,32 @@ test('a road ridden again is the first time\'s, and held there', () => {
   assert.deepEqual(new S.Held(spans(line, 12), line).at(2500), { at: 2, own: 2, want: [2, 3, 1] });
 });
 
+// Which point lies nearest is looked for among the few of a square that can: the same as among all of them, of the route or of some stretches
+// of it, close by (every point) and far off (one every 200 m). And a box has something of a stretch wherever a place in it is nearest to it.
+test('the point of the route nearest a place is found as among all of them', () => {
+  const route = snake(3, 6000, 250), { n, step } = route, P = Array.from({ length: n }, (_, i) => xy(route, i)), first = S.firstTime(route);
+  let seed = 11;
+  const chance = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff, whole = [0, route.total], some = [[2000, 4500], [9000, 11000]];
+  for (const spans of [[whole], some]) {
+    const near = S.nearestD(route, LAT, LON, spans), counts = i => first[i] === i && spans.some(([a, b]) => i * step >= a && (i * step < b || b >= route.total));
+    const least = (x, y, every) => {
+      let best = Infinity, at = -1;
+      for (let i = 0; i < n; i += every) if (counts(i)) { const d = Math.hypot(P[i][0] - x, P[i][1] - y); if (d < best - 1e-6) { best = d; at = i; } }
+      return [best, at * step];
+    };
+    for (let k = 0; k < 1500; k++) {
+      const wide = k % 3 ? 400 : 9000, [px, py] = P[Math.floor(chance() * n)], x = px + (chance() - 0.5) * wide, y = py + (chance() - 0.5) * wide;
+      let [d, at] = least(x, y, 1);
+      if (d > 1200) [d, at] = least(x, y, Math.round(200 / step));
+      const got = near(x, y), [gx, gy] = P[Math.round(got / step)];
+      assert.ok(got === at || Math.abs(Math.hypot(gx - x, gy - y) - d) < 1e-6, `${x.toFixed()}, ${y.toFixed()}: ${got} for ${at}`);
+      const on = d => d >= 2000 && d < 4500, box = [x - 90, y - 90, x + 90, y + 90];
+      if (on(got)) assert.ok(near.any(box, on), `${x.toFixed()}, ${y.toFixed()}: its box has it`);
+    }
+    if (spans[0] === whole) assert.ok(!near.any([-3000, -100, -2800, 100], d => d >= 2000 && d < 4500), 'and one beside its start has not');
+  }
+});
+
 // Out and back over another road 300 m off: round the rider each place is
 // drawn by one of the pieces held, those of the other road too, and by no other.
 test('round the rider all is drawn, and once', () => {

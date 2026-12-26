@@ -46,7 +46,7 @@ export function sampleRoad(W) {
       for (let i = 0; i < APART / 2; i++) put(all[0], road.length * ROAD_STEP);
     }
     const n = road.length, [{ d: from }] = all, by = n * ROAD_STEP - from;
-    for (const p of all) road.push({ ...p, d: p.d + by });
+    for (const p of all) road.push(by ? { ...p, d: p.d + by } : p);
     ends.set(n, -1).set(road.length - 1, 1);
     parts.push({ n, to: road.length - 1, place: d => there(Math.max(from, Math.min(d - by, last))) });
     for (const [a, b, has] of on) stretches.push([a + by, b + by, has]);
@@ -54,7 +54,7 @@ export function sampleRoad(W) {
   const between = new Uint8Array(road.length).fill(1);
   for (const { n, to } of parts) between.fill(0, n, to + 1);
   const route = (W.route ||= { loop: false, total: road.at(-1).d });
-  const place = route.n ? placer(route, world.lat0, world.lon0) : d => parts.findLast(({ n }, i) => !i || d >= (n - APART / 2) * ROAD_STEP).place(d);
+  const place = route.n ? laid[0].there : d => parts.findLast(({ n }, i) => !i || d >= (n - APART / 2) * ROAD_STEP).place(d);
   // The road's samples in buckets of 25 m, to find the nearest quickly.
   const BUCKET = 25;
   const buckets = new Map();

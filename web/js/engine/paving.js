@@ -163,14 +163,14 @@ function split(pts, tris, a, b, c) {
   for (let v = 0; v < pts.length && !(under && over); v++) { const d = a * pts[v][0] + b * pts[v][1] - c; if (d > NEAR) over = true; else if (d < -NEAR) under = true; }
   if (!under || !over) return tris;
   const side = v => { const d = a * pts[v][0] + b * pts[v][1] - c; return d > NEAR ? 1 : d < -NEAR ? -1 : 0; };
-  // The points made on it, few: each after the two it lies between.
   let out = null;
+  // The points made on it, few: each after the two it lies between.
   const made = [], between = (u, v) => {
     const lo = Math.min(u, v), hi = Math.max(u, v);
     for (let k = 0; k < made.length; k += 3) if (made[k] === lo && made[k + 1] === hi) return made[k + 2];
-    const p = pts[u], q = pts[v], du = a * p[0] + b * p[1] - c, t = du / (du - (a * q[0] + b * q[1] - c)), n = pts.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]) - 1;
-    made.push(lo, hi, n);
-    return n;
+    const p = pts[u], q = pts[v], du = a * p[0] + b * p[1] - c, t = du / (du - (a * q[0] + b * q[1] - c));
+    made.push(lo, hi, pts.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]) - 1);
+    return pts.length - 1;
   };
   for (let k = 0; k < tris.length; k += 3) {
     const s0 = side(tris[k]), s1 = side(tris[k + 1]), s2 = side(tris[k + 2]);
@@ -179,7 +179,9 @@ function split(pts, tris, a, b, c) {
     out ||= tris.slice(0, k);
     // Turned so that the first corner is on the line, or alone on its side of it.
     const first = s0 === 0 || s1 === s2 ? 0 : s1 === 0 || s0 === s2 ? 1 : 2, p = tris[k + first], q = tris[k + (first + 1) % 3], r = tris[k + (first + 2) % 3];
-    if (s0 === 0 || s1 === 0 || s2 === 0) { const m = between(q, r); out.push(p, q, m, p, m, r); } else { const m = between(p, q), n = between(p, r); out.push(p, m, n, m, q, r, m, r, n); }
+    if (s0 === 0 || s1 === 0 || s2 === 0) { const m = between(q, r); out.push(p, q, m, p, m, r); continue; }
+    const m = between(p, q), n = between(p, r);
+    out.push(p, m, n, m, q, r, m, r, n);
   }
   return out || tris;
 }

@@ -107,9 +107,11 @@ it, the drawn road shows.
 
 The pieces overlap, and each draws only what lies nearer its own stretch of road
 than those of the pieces that can be there with it (`shareOf`). So nothing is
-drawn twice. The far ground comes from the piece you are in, and lies lower where
-a near one is: it fills what is left. In a world without mountains it is the
-world's own ground, coarse (`farOf`).
+drawn twice, and a tile of the ground with nothing of its own, a third to two
+thirds of them, is passed over with all that would lie on it (`tileOwn`). The far
+ground comes from the piece you are in, and lies lower where a near one is: it
+fills what is left. In a world without mountains it is the world's own ground,
+coarse (`farOf`).
 
 ### Exploring
 
