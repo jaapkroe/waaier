@@ -1025,7 +1025,7 @@ export function rideScreen(app) {
     const t0 = performance.now();
     const past = last ? (t - last) / 1000 : 0, dt = Math.min(0.2, past);
     last = t;
-    if (mo.due() || t - slow > 250) { slow = t; numbers(); refresh(); }
+    if (mo.due() || t - slow > 250) { slow = t; refresh(); numbers(); }
     // Positions move on 20 times a second; drawn more often, each is carried
     // on at its speed for the time since, so nothing stutters.
     const since = Math.max(0, Math.min(0.12, (performance.now() - s.last) / 1000));
