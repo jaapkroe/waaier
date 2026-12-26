@@ -536,7 +536,8 @@ export function rideScreen(app) {
     // leads the workout runs it: back (into a test too; yellow while it takes a
     // skip back) and next, pause and on. The goals: in a workout for who leads
     // it, else each one's own; ERG where the trainer can hold one. On the
-    // coach's screen, which hides them, these are among its own buttons.
+    // coach's screen, which hides them, these are among its own buttons,
+    // or under the workout.
     // Before the start only what is of use then, in little room: who waits has a word and a button there.
     const runs = leads && !!s.workout, pause = c.run ? T('Pauze', 'Pause') : T('Verder', 'Resume'), ergOn = s.workout ? me.erg : s.erg;
     const tool = (label, tap, ic, o) => btn(label, tap, { ic, bare: true, ...o });
@@ -554,7 +555,7 @@ export function rideScreen(app) {
       !boardOn && play && [play[0], play[1]], [!boardOn && play && play[2], stopBtn()],
       legs && [tool(T('Proefbenen: lichter', 'Demo legs: easier'), () => push(-1), 'minus'), tool(T('Proefbenen: harder', 'Demo legs: harder'), () => push(1), 'plus')]];
     fill(tools, pairs.filter(Boolean).map(([l, r]) => { l?.classList?.add('l'); return [l, r]; }));
-    if (board) fill(board.tools, boardOn && [aimBtn, ergBtn, play, gear, stopBtn()]);
+    if (board) fill(board.tools, boardOn && [aimBtn, ergBtn, gear, stopBtn()]);
     fill(callEl, !s.solo && call.supported() && (call.in
       ? [btn(call.mic ? T('Microfoon uit', 'Microphone off') : T('Microfoon aan', 'Microphone on'), () => call.toggle('mic'),
         { ic: call.mic ? 'mic' : 'micOff', bare: true, disabled: call.busy, cls: call.mic ? '' : 'off' }),
@@ -567,6 +568,7 @@ export function rideScreen(app) {
     // connects it again, or another, in the sheet, while the ride goes on.
     const gone = Object.values(sensors.slots).some(x => x.state === 'lost');
     fill(acts,
+      boardOn && play, // under the workout there
       !sensors.ready && supported() && !sensors.slots.trainer && btn(T('Trainer verbinden', 'Connect trainer'), app.sensors, { cls: 'undo' }),
       gone && btn(T('Opnieuw verbinden', 'Reconnect'), app.sensors, { cls: 'undo' }),
       // On a test's stairs, who cannot go on ends it.

@@ -300,7 +300,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // After the ride, the group's numbers side by side; and who leads, for the others.
   await page.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (!samples.length) await new Promise(r => setTimeout(r, 200)); while (samples.length < 40) samples.push([...samples.at(-1)]); });
   await tap('Stop', { exact: true }); await tap('Stop de rit voor iedereen');
-  await tap('De groep na de rit'); await page.locator('dialog .gsum').waitFor(); await see('group-after'); await page.keyboard.press('Escape');
+  await tap('De groep na de rit'); await page.locator('dialog .gsum').first().waitFor(); await see('group-after'); await page.keyboard.press('Escape');
   await jo.waitForSelector('.lobby'); await jo.getByRole('button', { name: /Geen coach/ }).click(); await look(jo, 'lead');
   // One put out, and who may come back.
   await tap('Terug'); await page.waitForSelector('.lobby');
