@@ -9,6 +9,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
 | `<id>.gpx` | its road: made by `route.py` |
 | `routes.mjs` | builds `web/routes.json` and `web/roads/` from these |
 | `around.mjs` | what stands round a route, small, for the drawn road: `around` in `web/roads/<id>.json`, from its world ([the drawn road](../docs/world3d.md#the-drawn-road)) |
+| `streets.mjs` | the names of the streets a route rides, for the title over the profile: `around.streets` in `web/roads/<id>.json`, from Overture's roads ([streets](../docs/world3d.md#streets)) |
 | `under.mjs` | where a route goes under a main road on level land, for its heights: the height map has the road on top |
 | `route.py` | a route over the roads of Overture Maps, through the points of its entry, as `<id>.gpx` |
 | `stretch.mjs` | where a stretch of a route lies on earth, by its metres, for `web/js/engine/stretches.js` |
@@ -62,6 +63,10 @@ chosen.
 
 `routes.mjs` says what it found of every route: its length, climbing, water
 and surface.
+
+It asks Overture for the names of the streets once, where the route's road is new
+or no longer as its `roads/<id>.json` has it; to have them anew, take `streets`
+out of that file. Without a network it says so, and leaves them out.
 
 A new route needs:
 

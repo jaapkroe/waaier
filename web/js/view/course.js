@@ -1,10 +1,13 @@
 // The road as a height profile, with who rides there: the 1.5 km around me,
 // me at a third of it, or the whole route, a tap from one to the other (the
 // ride's map with it, ride.js). Above it the slope, the height where I ride,
-// and what comes: the top, the next climb, or how far round; between them
-// the route's name, where it fits. A scale bar says how far is how wide; between groups apart, how many
+// and what comes: the top, the next climb, or how far round; between them,
+// where it fits, the route's name, or around me where that is: the climb, the
+// sprint or the cobbles, and the street. A scale bar says how far is how wide; between groups apart, how many
 // seconds. Beside the slope, the road's surface where it is no plain road, and
 // in a wind which way it blows as I ride.
+import { marks } from '../engine/lines.js';
+import { markAt, streetAt } from '../engine/names.js';
 import { gap } from '../engine/race.js';
 import { ahead, heading, outlook, place, setts, startOf, surfaceAt } from '../engine/route.js';
 import { airAt } from '../engine/wind.js';
@@ -40,6 +43,8 @@ const length = m => (m < 1000 ? `${m} m` : `${m / 1000} km`);
 // the route's country.
 const SURFACE = { paving_stones: land => (setts(land) ? T('kasseien', 'cobbles') : T('klinkers', 'cobbles')), gravel: () => T('grind', 'gravel'),
   dirt: () => T('onverhard', 'dirt'), unpaved: () => T('onverhard', 'unpaved') };
+// What a stretch of the road (lines.js, marks) is called.
+export const stretch = x => (x.kind === 'sprint' ? T('Sprint', 'Sprint') : x.kind === 'cobbles' ? T('Kasseien', 'Cobbles') : T(`Klim ${x.id.slice(1)}`, `Climb ${x.id.slice(1)}`));
 
 // Where the air comes from as I ride, by eighths of the way round to the right.
 const SIDES = () => [T('tegen', 'against you'), T('schuin tegen, van rechts', 'from ahead on the right'), T('van rechts', 'from the right'),
@@ -75,6 +80,7 @@ export class Course {
     this.land = land;
     this.finish = finish;
     this.zoom = zoom;
+    this.marks = route.grows ? [] : marks(route, land);
     this.canvas = h('canvas', { 'aria-hidden': 'true' });
     this.slope = h('span');
     this.ele = h('span', { class: 'c-ele' });
@@ -172,15 +178,21 @@ export class Course {
     else if (r.loop) what = T(`ronde ${o.lap} · nog ${far(o.toGo)}`, `lap ${o.lap} · ${far(o.toGo)} to go`);
     else what = o.back ? T(`terug · nog ${far(o.toGo)}`, `back · ${far(o.toGo)} to go`) : T(`nog ${far(o.toGo)} tot het eind`, `${far(o.toGo)} to the end`);
     fill2(this.right, what);
-    // The slope and what comes always, whole: where there is no room for all
-    // of it the name goes, then the height.
     if (this.pull) fill2(this.right, T('naar ', 'to '), h('b', {}, `km ${fmt.km(place(r, this.pull.d).x, 1)}`));
-    this.name.hidden = !this.name.textContent;
+    // The slope and what comes always, whole: where there is no room for all
+    // of it, of the title the street goes, then all of it, then the height.
+    const near = this.zoom !== 'all', on = near && markAt(this.marks, r, d), part = on ? stretch(on) : '', full = () => this.top.scrollWidth > this.top.clientWidth;
+    const title = [part, near && streetAt(r, d)].filter(Boolean).join(' · ') || r.name || '';
     this.ele.hidden = false;
-    for (const x of [this.name, this.ele]) if (this.top.scrollWidth > this.top.clientWidth) x.hidden = true;
+    for (const t of new Set([title, part, ''])) {
+      fill2(this.name, t);
+      this.name.hidden = !t;
+      if (!full()) break;
+    }
+    if (full()) this.ele.hidden = true;
     const tap = this.zoom === 'all' ? T('Tik voor de 1,5 km om je heen.', 'Tap for the 1.5 km around you.') : T('Tik voor de hele route.', 'Tap for the whole route.');
     const move = this.el.classList.contains('drags') ? T(' Sleep je bolletje om ergens anders te rijden.', ' Drag your dot to ride somewhere else.') : '';
-    this.el.setAttribute('aria-label', `${r.name ? r.name + ': ' : ''}${this.left.textContent}, ${what}. ${tap}${move}`);
+    this.el.setAttribute('aria-label', `${title ? title + ': ' : ''}${this.left.textContent}, ${what}. ${tap}${move}`);
     this.el.dataset.zoom = this.zoom;
   }
 

@@ -335,6 +335,18 @@ spelt in our letters; of what nobody can say there is no sign. One in Latin
 letters stays as the map has it, as the sign there says it. The bake asks the map
 for these names; a world made before gets them as it is read.
 
+### Streets
+
+Around me the title over the profile says where that is: the climb, the sprint or
+the cobbles, and the street; of a road without a name its number, and where the
+map has neither, the route's name (`course.js`, `names.js`). The streets of our
+routes are in `web/roads/<id>.json` (`around.streets`, `[from, name]`), which
+`routes/streets.mjs` finds among Overture's roads as the bake finds the road we
+ride: not a side street, nor the road over a bridge. A cycle path without a name
+goes by the street it lies beside, and a crossing or a few metres of another
+street do not change the title. A route of your own has no street names, nor has
+exploring.
+
 ### Trees and plants
 
 Woods are as dense as the land has them, with the kinds of the region and, in

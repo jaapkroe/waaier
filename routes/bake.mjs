@@ -45,7 +45,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bake, defaults, SIDE, THEMES, worldBox } from '../web/js/engine/bake.js';
-import { openParquet, groupsInBox } from '../web/js/engine/parquet.js';
+import { openParquet, groupsInBox, readRows } from '../web/js/engine/parquet.js';
 import { crossings, heightsAlong, straighten, BRIDGE, TUNNEL } from '../web/js/engine/profile.js';
 import { build, meters, parseGpx } from '../web/js/engine/route.js';
 
@@ -228,6 +228,17 @@ async function filesOf(path) {
   });
   mkdirSync(dirname(keep), { recursive: true });
   writeFileSync(keep, JSON.stringify(out));
+  return out;
+}
+
+// The rows of one of Overture's types in a box, of the columns asked (and bbox): for what no world has (streets.mjs).
+export async function rowsOf(type, box, columns) {
+  const [w, s, e, n] = box, meets = b => b && b.xmin < e && b.xmax > w && b.ymin < n && b.ymax > s, out = [];
+  for (const [file, size, b] of await filesOf(THEMES[type][0])) {
+    if (b && !(b[0] < e && b[2] > w && b[1] < n && b[3] > s)) continue;
+    const f = await openParquet((at, len) => range(`${S3}release/${RELEASE}/${file}`, at, len), size);
+    for (const g of groupsInBox(f, box)) for await (const row of await readRows(f, g, [...columns, 'bbox'], { where: ['bbox', meets] })) out.push(row);
+  }
   return out;
 }
 

@@ -15,10 +15,11 @@ import { cue, duck, ride, say, surround } from '../sound.js';
 import { me } from '../store.js';
 import { T, ZONES, fill, fmt, h, icon } from '../ui.js';
 import { confetti } from '../view/confetti.js';
+import { stretch } from '../view/course.js';
+export { stretch };
 
 export const nth = n => T(`${n}e`, n + (Math.floor(n / 10) % 10 === 1 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th'));
 export const secsOf = x => (x < 60 ? `${Math.round(x)} s` : fmt.time(x));
-export const stretch = x => (x.kind === 'sprint' ? T('Sprint', 'Sprint') : T(`Klim ${x.id.slice(1)}`, `Climb ${x.id.slice(1)}`));
 const gapOf = x => (x < 9.95 ? `${fmt.num(x, 1)} s` : secsOf(x));
 const far = m => (m < 950 ? `${Math.round(m / 10) * 10} m` : `${fmt.km(m, 1)} km`);
 // As a voice reads it: 1:30 is a minute and a half, not one to thirty.

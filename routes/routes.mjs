@@ -3,7 +3,9 @@
 // [id ...], those alone or all of them.
 // routes.json is light, what the route choice shows, a line for each route;
 // its road (its points every 10 m, water and surface) is a file of its own,
-// roads/<id>.json, fetched when the route is chosen.
+// roads/<id>.json, fetched when the route is chosen. The names of the
+// streets on it come from Overture (streets.mjs) where the road is not as its
+// file has it already.
 import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { region } from '../web/js/engine/looks.js';
@@ -12,6 +14,7 @@ import * as scenery from '../web/js/engine/scenery.js';
 import { sketch } from '../web/js/engine/tiles.js';
 import { around as make } from './around.mjs';
 import { entry, ids as all } from './entry.mjs';
+import { streets } from './streets.mjs';
 import { goUnder } from './under.mjs';
 
 const read = (file, base = import.meta.url) => readFileSync(new URL(file, base), 'utf8');
@@ -25,7 +28,7 @@ mkdirSync(dir, { recursive: true });
 // ride, its heights at SHAPE points for the small profile, and the road
 // from above as a small drawing (sketch in web/js/engine/tiles.js).
 const SHAPE = 61;
-const made = ids.map(id => {
+async function one(id) {
   const m = entries[id];
   if (!existsSync(new URL(`${id}.gpx`, import.meta.url))) stop(`${id}: no road: ${m.way ? `python routes/route.py ${id} makes routes/${id}.gpx` : `routes/${id}.gpx is not there`}`);
   // Where a router was sent to a point off the way, it rides there and back:
@@ -38,6 +41,7 @@ const made = ids.map(id => {
   // both sides and what stands round it (around.mjs), for the drawn road, and
   // the surface of the road, for its feel, and its width, for echelons.
   const world = new URL(`worlds/${id}.bin`, WEB);
+  const had = existsSync(new URL(`${id}.json`, dir)) ? JSON.parse(read(`${id}.json`, dir)) : null;
   let water, surface, width, around;
   if (existsSync(world)) {
     const b = gunzipSync(readFileSync(world));
@@ -55,10 +59,15 @@ const made = ids.map(id => {
   } else {
     // The worlds are not in git (make worlds): without its world, what its
     // road has of it already.
-    if (existsSync(new URL(`${id}.json`, dir))) ({ water, surface, width, around } = JSON.parse(read(`${id}.json`, dir)));
+    if (had) ({ water, surface, width, around } = had);
     console.log(`${id}: no world (make worlds), so its water, surface, width and surroundings as roads/${id}.json has them`);
   }
-  const road = { ...pack({ ...r, src: m.src, water }), surface: surface?.length ? surface : undefined, width: width?.length ? width : undefined, around };
+  const flat = pack({ ...r, src: m.src, water }), same = had && ['lat', 'lon'].every(k => String(had[k]) === String(flat[k]));
+  if (around) {
+    around.streets = same ? had.around?.streets : undefined;
+    try { around.streets ??= await streets(unpack(flat)); } catch (e) { console.log(`${id}: no names of its streets: ${e.message}`); }
+  }
+  const road = { ...flat, surface: surface?.length ? surface : undefined, width: width?.length ? width : undefined, around };
   writeFileSync(new URL(`${id}.json`, dir), JSON.stringify(road));
   const u = unpack(road);
   const k = Math.max(1, Math.round(100 / u.step));
@@ -67,7 +76,9 @@ const made = ids.map(id => {
   const shape = Array.from({ length: SHAPE }, (_, i) => Math.round(u.ele[Math.round((i / (SHAPE - 1)) * (u.n - 1))]));
   return { id, land: m.land, kind: m.kind, hint: m.hint, name: u.name, world: !!m.world, loop: u.loop, flat: u.flat, src: u.src, total: Math.round(u.total), gain: u.gain,
     steep: u.flat ? undefined : Math.round(steep * 1000) / 10, shape: u.flat ? undefined : shape, trace: sketch(u.lat.map((lat, i) => [lat, u.lon[i]])) };
-});
+}
+const made = [];
+for (const id of ids) made.push(await one(id));
 // The others as they are; a route without an entry goes.
 const file = new URL('routes.json', WEB), was = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : [];
 const light = [...was.filter(r => all.includes(r.id) && !ids.includes(r.id)), ...made].sort((a, b) => (a.id < b.id ? -1 : 1));

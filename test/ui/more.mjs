@@ -549,6 +549,29 @@ try {
   await mapSwitch();
   await until('the map gone', async () => (await corner.count()) === 0);
   console.log('ok  the map in the corner: chosen in the ride, a square bottom right with the route, me in its middle and which way I ride; the whole route with a tap on it or on the profile, both at once; beside the profile where there is room; off again');
+  // Its title: around me the climb or the cobbles I am on and the street, the
+  // street alone, or the route's name where the map has none; of the whole
+  // route its name. Where there is no room, first the street goes.
+  const titles = await s.page.evaluate(async () => {
+    const { Course } = await import('/js/view/course.js');
+    const { build } = await import('/js/engine/route.js');
+    const road = build('Heuvelland', Array.from({ length: 400 }, (_, i) => ({ lat: 50.8 + i * 0.0001, lon: 5.9, ele: Math.max(0, Math.min(80, (i - 100) * 0.8)) })));
+    road.around = { streets: [[0, 'Dorpsstraat'], [600, ''], [1200, 'Cauberg']] };
+    const c = new Course(road, { zoom: 'near' }), [climb] = c.marks, said = [];
+    c.el.style.width = '900px';
+    document.body.append(c.el);
+    const at = d => { c.update({ d }); return c.name.hidden ? null : c.name.textContent; };
+    said.push(at(300), at(climb.from - 20), at(climb.to - 100));
+    c.el.style.width = '400px';
+    said.push(at(climb.to - 100));
+    c.el.style.width = '900px';
+    c.show('all');
+    said.push(at(300));
+    c.el.remove();
+    return said;
+  });
+  assert.deepEqual(titles, ['Dorpsstraat', 'Heuvelland', 'Klim 1 · Cauberg', 'Klim 1', 'Heuvelland']);
+  console.log('ok  over the profile the climb and the street I am on; of the whole route its name');
   // On the profile each rider where they ride: me at 500 m, a third from the
   // left, a group of five at 950 m (a stack of the front three, +2), one
   // alone at 1400 m; between each two groups the gap in seconds (at walking

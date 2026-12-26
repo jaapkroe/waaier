@@ -21,7 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: key
-        run: echo "key=worlds-${{ hashFiles('routes/bake.mjs', 'routes/*.json', 'web/roads/*.json', 'web/js/engine/bake.js', 'web/js/engine/follow.js', 'web/js/engine/geom.js', 'web/js/engine/parquet.js', 'web/js/engine/profile.js', 'web/js/engine/route.js', 'web/js/engine/wkb.js') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=worlds-${{ hashFiles('routes/bake.mjs', 'routes/*.json', 'web/roads/*.json', 'web/js/engine/bake.js', 'web/js/engine/follow.js', 'web/js/engine/geom.js', 'web/js/engine/latin.js', 'web/js/engine/parquet.js', 'web/js/engine/profile.js', 'web/js/engine/route.js', 'web/js/engine/wkb.js') }}" >> "$GITHUB_OUTPUT"
       - id: kept
         uses: actions/cache/restore@v6
         with:
