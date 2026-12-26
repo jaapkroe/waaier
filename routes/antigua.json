@@ -6,6 +6,8 @@
     "De kasseien van de oude hoofdstad, onder drie vulkanen",
     "The cobbles of the old capital, below three volcanoes"
   ],
+  "mood": ["warm"],
+  "view": { "at": 4933 },
   "note": "Guatemala: from the Parque Central of Antigua over its cobbled streets to Jocotenango, to Ciudad Vieja between the coffee farms, and back below the Agua volcano by the Calle de los Pasos.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

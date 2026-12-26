@@ -71,6 +71,7 @@ test('settings put together: only what is missing here, unless all; own workouts
   assert.deepEqual(some.records, { posbank: { secs: 1400, at: 2 }, alpe: { secs: 3600, at: 1 }, nk: { secs: 900, at: 2 } });
   assert.deepEqual(B.settle(here, there, true).me, { name: 'Telefoon' });
   assert.deepEqual(B.settle(there, there, true).workouts, undefined, 'nothing new');
+  assert.deepEqual(B.settle({ likes: ['huez'] }, { likes: ['ronde', 'huez'] }).likes, ['huez', 'ronde'], 'the favourites of both');
 });
 
 test('a setting or a ride of another kind than the app makes stays out: nothing breaks, nothing comes along unasked', () => {

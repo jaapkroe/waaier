@@ -6,6 +6,8 @@
     "De slotklim van de UAE Tour",
     "The last climb of the UAE Tour"
   ],
+  "mood": ["race", "warm"],
+  "view": { "at": 5095, "time": "evening" },
   "note": "Al Ain: from the edge of the oasis over the plain to Green Mubazzarah and up Jebel Hafeet to the car park at its top.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

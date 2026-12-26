@@ -6,6 +6,8 @@
     "Schotland: van zee over de pas naar Applecross",
     "Scotland: from the sea over the pass to Applecross"
   ],
+  "mood": ["sea"],
+  "view": { "at": 21160 },
   "note": "From Achintraid along Loch Kishorn to Tornapress, over the Bealach na Bà and down to Applecross on the Inner Sound.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

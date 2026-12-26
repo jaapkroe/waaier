@@ -6,6 +6,8 @@
     "De kapel van de renners, boven het Comomeer",
     "The cyclists’ chapel, above Lake Como"
   ],
+  "mood": ["race"],
+  "view": { "at": 4127 },
   "note": "Lake Como: from Limonta along the lake to Bellagio, up the Ghisallo of the Tour of Lombardy to the chapel, down to Asso, and by Valbrona and Onno back along the lake.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

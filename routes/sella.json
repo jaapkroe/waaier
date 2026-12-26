@@ -6,6 +6,8 @@
     "Vier Dolomietenpassen van de Maratona",
     "Four Dolomite passes of the Maratona"
   ],
+  "mood": ["high", "race"],
+  "view": { "at": 35922 },
   "note": "The short course of the Maratona dles Dolomites: from La Villa to Corvara, over the Campolongo, Pordoi, Sella and Gardena passes round the Sella, and back to Corvara.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

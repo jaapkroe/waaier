@@ -25,11 +25,15 @@ whether it is each for themselves.
 
 **Ride real roads.** Nearly seventy routes in some forty countries, from a lap of
 a kilometre between the banks of London to the four passes of the Sellaronda,
-with the houses, trees and mountains that stand there. Choose by where you want to
-be or by what your legs want: a climb, cobbles, gravel, a city or a short lap to
-race round. Or load a GPX of your own. You pick the season, the hour and the
+with the houses, trees and mountains that stand there. Turn the globe to
+where you want to be, or go by the pictures and by what your legs want: how long it
+takes you, how hard it is, a climb, cobbles, gravel, a city or a short lap to race
+round. No idea? Say how much time you have tonight and get three to pick from. Keep
+the ones you like, or load a GPX of your own. You pick the season, the hour and the
 weather, and yes, that includes a shower halfway up the Stelvio. See it in 3D,
 drawn flat in 2D for an older phone, or as street photos.
+
+<img src="docs/screenshots/routes.webp" width="840" alt="Choosing a route on the globe, with the Alpe d’Huez beside it: its picture, its profile and how long it takes you">
 
 | | |
 |:---:|:---:|

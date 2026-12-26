@@ -6,6 +6,8 @@
     "Uit het dal naar de palmen van Asmara",
     "From the valley to the palms of Asmara"
   ],
+  "mood": ["warm"],
+  "view": { "at": 6785 },
   "note": "Eritrea: from the valley south of Nefasit up the old Italian road from Massawa to Asmara, to the end of Harnet Avenue.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

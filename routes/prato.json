@@ -6,6 +6,8 @@
     "Alle 48 haarspelden, vanuit het dal",
     "All 48 hairpins, from the valley"
   ],
+  "mood": ["high", "race"],
+  "view": { "at": 30499 },
   "note": "From the walled town of Glorenza down the valley to Prato, then the whole of the Stelvio by Gomagoi and Trafoi, to the pass.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

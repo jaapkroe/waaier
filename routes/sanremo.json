@@ -6,6 +6,8 @@
     "De Cipressa, de Poggio en de Via Roma",
     "The Cipressa, the Poggio and the Via Roma"
   ],
+  "mood": ["sea", "race"],
+  "view": { "at": 3405, "time": "evening" },
   "note": "The last 33 km of Milan-Sanremo: from Imperia along the sea, over the Cipressa and the Poggio, to the Via Roma in Sanremo.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

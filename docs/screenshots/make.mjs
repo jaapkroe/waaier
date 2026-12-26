@@ -224,6 +224,17 @@ const SCREENS = {
     await save(page, 'outfit');
     await ctx.close();
   },
+  // Choosing a route: on the globe, with some liked and some ridden.
+  async routes() {
+    const { page, ctx } = await open({ ...LAPTOP, height: 740, set: { likes: ['huez', 'capetown', 'ronde'], choice: { view: 'world', by: 'near' },
+      records: Object.fromEntries(['capetown', 'ronde', 'nocturne', 'huez', 'marin'].map(id => [id, { secs: 5400, at: 1 }])),
+      solo: { plan: { mode: 'ride', route: 'huez', even: false, bots: 0 }, road: null, v: 2 } } });
+    await page.getByRole('button', { name: /Ride alone/ }).click();
+    await page.getByRole('button', { name: /^Alpe d’Huez/ }).click();
+    await sleep(4000);
+    await save(page, 'routes');
+    await ctx.close();
+  },
   explore,
 };
 

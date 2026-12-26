@@ -6,6 +6,8 @@
     "Gravel in het wildpark van de Rift Valley",
     "Gravel in the Rift Valley’s wildlife park"
   ],
+  "mood": ["warm"],
+  "view": { "at": 5548 },
   "note": "Naivasha: Hell's Gate National Park: from Fischer's Tower down Gorge Road between the cliffs, up by the Olkaria wells and over the Buffalo Circuit back.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

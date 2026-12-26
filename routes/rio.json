@@ -6,6 +6,8 @@
     "De ronde van de Spelen van 2016: Canoas en Vista Chinesa",
     "The lap of the 2016 Olympics: Canoas and Vista Chinesa"
   ],
+  "mood": ["sea", "race", "warm"],
+  "view": { "at": 3437, "time": "evening" },
   "note": "Rio de Janeiro: the finale of the road race of the 2016 Olympics: from Leblon along Ipanema to the fort of Copacabana and back, over the Avenida Niemeyer, up the Estrada das Canoas, over the Vista Chinesa through the forest, and past the Lagoa to the beach.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

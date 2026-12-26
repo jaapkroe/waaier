@@ -6,6 +6,8 @@
     "Van de zee naar de krater op 2100 m",
     "From the sea to the crater at 2100 m"
   ],
+  "mood": ["sea", "high", "warm"],
+  "view": { "at": 42339 },
   "note": "Tenerife: from the beach of Playa de las Américas by Los Cristianos, Arona and Vilaflor through the pine forest to the caldera, and past the Llano de Ucanca to the Parador.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

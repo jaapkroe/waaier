@@ -6,6 +6,8 @@
     "Langs de witte kliffen in het noorden van Saipan",
     "Past the white cliffs of the north of Saipan"
   ],
+  "mood": ["sea", "warm"],
+  "view": { "at": 27575 },
   "note": "Saipan: the north of the Hell of the Marianas as a loop from Garapan: along the lagoon to As Matuis, over the hills to Kalabera and Bird Island, past Banzai Cliff and back.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

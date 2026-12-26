@@ -13,6 +13,7 @@ them, also commercially, if you name the source and share a changed database und
 The ground's cover is from ESA WorldCover 2021, © ESA WorldCover project, CC BY 4.0:
 https://creativecommons.org/licenses/by/4.0/
 Heights: Terrarium tiles by Mapzen, from open data of others: https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+The countries on the globe of the route choice (countries.json): Natural Earth, in the public domain.
 The map after a ride and in the corner: CyclOSM (https://www.cyclosm.org), © OpenStreetMap contributors.
 
 THE LETTERS

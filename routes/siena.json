@@ -6,6 +6,8 @@
     "De finale over wit grind naar het Campo",
     "The finale over white gravel to the Campo"
   ],
+  "mood": ["race"],
+  "view": { "at": 14110, "time": "evening" },
   "note": "The end of the Strade Bianche: from Asciano over the white gravel of Monte Sante Marie, Colle Pinzuto and Le Tolfe to Siena, up the Via Santa Caterina and into the Piazza del Campo. Some links between the stretches of gravel are our own.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

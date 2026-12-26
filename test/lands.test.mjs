@@ -2,21 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 import { entry, faults, ids } from '../routes/entry.mjs';
-import { grouped, landOf, partOf } from '../web/js/engine/lands.js';
+import { landOf, partOf } from '../web/js/engine/lands.js';
 import { unpack } from '../web/js/engine/route.js';
 import { FIRST, WENT, nowOf } from '../web/js/roads.js';
 
-test('the routes by part of the world and country: the most routes first; without a land the Netherlands', () => {
-  const routes = [{ id: 'a' }, { id: 'alpe', land: 'FR', total: 13794 }, { id: 'x', land: 'JP' }, { id: 'ballon', land: 'FR', total: 8765 }, { id: 'b' }, { id: 'y', land: 'US' },
-    { id: 'z', land: 'CO' }, { id: 'q', land: 'IT' }, { id: 'bad', land: 'nl' }].map(r => ({ total: 9000, ...r }));
-  assert.equal(landOf(routes[0]), 'NL');
-  assert.equal(landOf(routes[1]), 'FR');
-  assert.equal(landOf({ id: 'bad', land: 'nl' }), 'NL', 'not a code: as if none');
+test('the country of a route and the part of the world that is in; without a land the Netherlands', () => {
+  assert.deepEqual([{ id: 'a' }, { land: 'FR' }, { land: 'nl' }].map(landOf), ['NL', 'FR', 'NL'], 'not a code: as if none');
   assert.deepEqual(['NL', 'ZA', 'JP', 'US', 'BR', 'NZ', 'TR', 'XX'].map(partOf), ['europe', 'africa', 'asia', 'america', 'america', 'oceania', 'asia', 'europe']);
-  const g = grouped(routes, c => ({ NL: 'Nederland', FR: 'Frankrijk', IT: 'Italië', JP: 'Japan', US: 'Verenigde Staten', CO: 'Colombia' })[c]);
-  assert.deepEqual(g.map(p => p.part), ['europe', 'asia', 'america']);
-  assert.deepEqual(g[0].lands.map(l => [l.land, l.routes.map(r => r.id)]), [['NL', ['a', 'b', 'bad']], ['FR', ['ballon', 'alpe']], ['IT', ['q']]], 'the shortest first');
-  assert.deepEqual(g[2].lands.map(l => l.land), ['CO', 'US'], 'as many: by name');
 });
 
 // One file for each route holds all of it (routes/README.md): what the choice
@@ -26,8 +18,8 @@ test('each route has its entry in routes/, and routes.json says the same', () =>
   assert.deepEqual(light.map(p => p.id), ids, 'by id: node routes/routes.mjs');
   assert.deepEqual(files.filter(f => f.endsWith('.gpx') && !ids.includes(f.slice(0, -4))), [], 'no road without a route');
   for (const p of light) {
-    const { name, land, kind, hint, src, world } = entry(p.id);
-    assert.deepEqual([p.name, p.land, p.kind, p.hint, p.src, p.world], [name, land, kind, hint, src, !!world], `${p.id}: node routes/routes.mjs ${p.id}`);
+    const { name, land, kind, mood, hint, src, world } = entry(p.id);
+    assert.deepEqual([p.name, p.land, p.kind, p.mood, p.hint, p.src, p.world], [name, land, kind, mood, hint, src, !!world], `${p.id}: node routes/routes.mjs ${p.id}`);
     assert.ok(files.includes(`${p.id}.gpx`), `${p.id}: no road`);
   }
 });
@@ -51,12 +43,14 @@ test('an entry with a field missing, wrong or unknown is refused, and it says wh
   const { costs, ...way } = entry('prato').way, whole = { ...entry('prato'), way: { ...way, roads: 'pass' } };
   assert.ok(costs);
   const without = path => { const m = structuredClone(whole), keys = path.split('.'), last = keys.pop(); delete keys.reduce((o, k) => o[k], m)[last]; return faults(m); };
-  for (const path of ['name', 'land', 'kind', 'hint', 'src', 'licence', 'smooth', 'world', 'way.bbox', 'way.via', 'way.zoom', 'way.roads', 'world.margin', 'world.zoom', 'world.far', 'world.style', 'world.fog'])
+  for (const path of ['name', 'land', 'kind', 'hint', 'src', 'licence', 'smooth', 'view', 'world', 'way.bbox', 'way.via', 'way.zoom', 'way.roads', 'world.margin', 'world.zoom', 'world.far', 'world.style', 'world.fog'])
     assert.match(without(path)[0] || '', new RegExp(`^${path} is missing: .`), path);
-  for (const path of ['note', 'way.top', 'world.signs', 'way']) assert.deepEqual(without(path), [], `${path} may be left out`);
+  for (const path of ['note', 'mood', 'way.top', 'world.signs', 'way']) assert.deepEqual(without(path), [], `${path} may be left out`);
   const wrong = more => faults({ ...whole, ...more }).join();
   assert.match(wrong({ land: 'fr' }), /^land is "fr": a country/);
   assert.match(wrong({ kind: 'mountain' }), /^kind is "mountain": one of climb, flat/);
+  assert.match(wrong({ mood: ['steep'] }), /^mood is .*some of sea, high/);
+  assert.match(wrong({ view: { at: 500, time: 'night' } }), /^view is .*a number of m/);
   assert.match(wrong({ hint: ['Alleen Nederlands'] }), /^hint is .*Dutch and one in English$/);
   assert.match(wrong({ smoth: 120 }), /^smoth is nothing we know$/);
   assert.match(wrong({ world: { ...whole.world, style: 'vogezen' } }), /^world\.style is "vogezen": a region/);

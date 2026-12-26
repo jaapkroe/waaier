@@ -6,6 +6,8 @@
     "Rode paden tussen de meren van Nieuw-Caledonië",
     "Red trails between the lakes of New Caledonia"
   ],
+  "mood": ["warm"],
+  "view": { "at": 10625, "season": "autumn" },
   "note": "New Caledonia: over the marked mountain bike trails of Netcha in the Grand Sud, over the red plain and past its lakes and the Rivière des Lacs.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

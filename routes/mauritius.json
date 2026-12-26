@@ -6,6 +6,8 @@
     "Door de jungle omhoog, langs de lagune terug",
     "Up through the jungle, back by the lagoon"
   ],
+  "mood": ["sea", "warm"],
+  "view": { "at": 23486 },
   "note": "Mauritius: from Le Morne along the lagoon to Case Noyale, up to Chamarel, over the hills to Baie du Cap and by the Maconde rock back.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

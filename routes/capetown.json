@@ -6,6 +6,8 @@
     "Over de kliffen boven de oceaan",
     "Over the cliffs above the ocean"
   ],
+  "mood": ["sea", "warm"],
+  "view": { "at": 25349 },
   "note": "The Cape Peninsula: from Constantia over Ou Kaapse Weg to Noordhoek, Chapman's Peak Drive to Hout Bay as in the Cape Town Cycle Tour, back over Constantia Nek.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

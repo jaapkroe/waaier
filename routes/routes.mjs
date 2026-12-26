@@ -74,7 +74,7 @@ async function one(id) {
   let steep = 0;
   for (let i = k; i < u.n; i++) steep = Math.max(steep, (u.ele[i] - u.ele[i - k]) / (k * u.step));
   const shape = Array.from({ length: SHAPE }, (_, i) => Math.round(u.ele[Math.round((i / (SHAPE - 1)) * (u.n - 1))]));
-  return { id, land: m.land, kind: m.kind, hint: m.hint, name: u.name, world: !!m.world, loop: u.loop, flat: u.flat, src: u.src, total: Math.round(u.total), gain: u.gain,
+  return { id, land: m.land, at: [u.lat[0], u.lon[0]].map(x => Math.round(x * 100) / 100), kind: m.kind, mood: m.mood, hint: m.hint, name: u.name, world: !!m.world, loop: u.loop, flat: u.flat, src: u.src, total: Math.round(u.total), gain: u.gain,
     steep: u.flat ? undefined : Math.round(steep * 1000) / 10, shape: u.flat ? undefined : shape, trace: sketch(u.lat.map((lat, i) => [lat, u.lon[i]])) };
 }
 const made = [];

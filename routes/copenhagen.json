@@ -6,6 +6,8 @@
     "Langs de meren, de Zeemeermin en de grachten",
     "By the lakes, the Mermaid and the canals"
   ],
+  "mood": ["sea"],
+  "view": { "at": 1439 },
   "note": "Copenhagen, where the Tour of 2022 began: from Rådhuspladsen by the Lakes to Østerbro, past the Little Mermaid and Amalienborg to Kongens Nytorv, by Christiansborg and Christianshavn, and over Langebro back.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

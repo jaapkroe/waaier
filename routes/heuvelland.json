@@ -6,6 +6,8 @@
     "Vijf heuvels van de Amstel Gold Race, de Keutenberg de steilste",
     "Five hills of the Amstel Gold Race, the Keutenberg the steepest"
   ],
+  "mood": ["race"],
+  "view": { "at": 11720 },
   "note": "From Schin op Geul along the Geul to Gulpen, then the hills of the Amstel Gold Race before its last laps, in its order.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

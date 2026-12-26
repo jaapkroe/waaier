@@ -6,6 +6,8 @@
     "Gravel over de hoogvlakte boven de Heilige Vallei",
     "Gravel over the high plain above the Sacred Valley"
   ],
+  "mood": ["high"],
+  "view": { "at": 10619 },
   "note": "Peru: from the Cusco road through Maras, over the fields of the plateau at 3,500 m, down past the Inca terraces of Moray and back to Maras.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

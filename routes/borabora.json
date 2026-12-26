@@ -6,6 +6,8 @@
     "De ringweg langs de lagune, onder de Otemanu",
     "The ring road along the lagoon, below Otemanu"
   ],
+  "mood": ["sea", "warm"],
+  "view": { "at": 12751 },
   "note": "French Polynesia: the Route de Ceinture round Bora Bora, from Vaitape with the lagoon on the left hand.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

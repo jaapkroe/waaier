@@ -6,6 +6,8 @@
     "Stormvloedkering en Zeelandbrug, altijd wind",
     "The storm surge barrier and the Zeelandbrug, always wind"
   ],
+  "mood": ["sea"],
+  "view": { "at": 5442 },
   "note": "From Burghsluis over the storm surge barrier, along Noord-Beveland, over the Zeelandbrug to Zierikzee and back behind the dike.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

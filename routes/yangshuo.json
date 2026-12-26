@@ -6,6 +6,8 @@
     "Vlak tussen karsttorens en rijstvelden",
     "Flat among karst towers and rice fields"
   ],
+  "mood": ["warm"],
+  "view": { "at": 4395 },
   "note": "Guangxi: from the edge of Yangshuo by the Ten Mile Gallery to Gaotian and back up the valley of the Yulong River.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

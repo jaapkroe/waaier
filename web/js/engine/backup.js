@@ -22,7 +22,7 @@ import { LEVELS, valid } from './workout.js';
 // in screens/picture.js reads it where no view is chosen; sound likewise is
 // the beeps on or off, as sound.js still reads it.
 export const KEPT = ['me', 'lang', 'sound', 'big', 'view', 'world3d', 'detail3d', 'textures3d', 'resources', 'scale3d', 'watts', 'fields', 'zoom', 'call',
-  'solo', 'plan', 'schedule', 'workouts', 'routes', 'records', 'clubs', 'gears', 'wide', 'zen', 'corner', 'hud', 'volume', 'ambience', 'voice'];
+  'solo', 'plan', 'schedule', 'workouts', 'routes', 'likes', 'records', 'clubs', 'gears', 'wide', 'zen', 'corner', 'hud', 'volume', 'ambience', 'voice'];
 // Marks of where a ride went, so it does not go twice from another device.
 const SENT = ['strava', 'endurain', 'intervals'];
 const MOST = 20000; // rides in one file, more than anyone rides in years
@@ -73,7 +73,7 @@ const SHAPES = {
   hud: is(x => obj(x) && Object.keys(x).length <= 20 && Object.values(x).every(v => flag(v) || short(v) || list(v, 8, short))),
   solo: is(x => obj(x) && plan(x.plan) && (x.road == null || !!unpack(x.road)) && (x.v === undefined || Number.isInteger(x.v))),
   schedule: is(x => obj(x) && typeof x.id === 'string' && x.id.length <= 40 && Number.isInteger(x.n ?? 0) && (x.n ?? 0) >= 0),
-  workouts: some(workout, 200), routes: some(r => !!unpack(r), 12), clubs: some(c => club(c), 3),
+  workouts: some(workout, 200), routes: some(r => !!unpack(r), 12), likes: some(x => typeof x === 'string' && x.length <= 64, 200), clubs: some(c => club(c), 3),
   records: x => { const y = obj(x) ? Object.fromEntries(Object.entries(x).filter(record)) : {}; return Object.keys(y).length ? y : undefined; },
 };
 
@@ -154,13 +154,13 @@ const club = c => !!c && validClub(c.name) && (c.when === null || (Number.isInte
 
 // Settings from a backup over those here. all: the rider's own (name,
 // weight, FTP and the rest) too, else only what this device has none of. Own
-// workouts and routes are put together, the best time of each road kept.
+// workouts and routes and favourites are put together, the best time of each road kept.
 export function settle(here, there, all = false) {
   const out = {};
   for (const k of KEPT) {
     const [a, b] = [here[k], there[k]];
     if (b === undefined) continue;
-    if (k === 'workouts' || k === 'routes') {
+    if (['workouts', 'routes', 'likes'].includes(k)) {
       const seen = new Set((a || []).map(x => JSON.stringify(x)));
       const both = [...(a || []), ...(Array.isArray(b) ? b : []).filter(x => !seen.has(JSON.stringify(x)))];
       if (both.length > (a || []).length) out[k] = k === 'routes' ? both.slice(0, 12) : both;

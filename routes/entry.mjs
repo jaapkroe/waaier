@@ -4,8 +4,9 @@
 // for route.py.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { KINDS } from '../web/js/engine/lands.js';
+import { KINDS, MOODS } from '../web/js/engine/lands.js';
 import { LANDS, REGIONS } from '../web/js/engine/looks.js';
+import { valid as sky } from '../web/js/engine/sky.js';
 
 const HERE = new URL('.', import.meta.url);
 export const ids = readdirSync(HERE).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
@@ -18,6 +19,8 @@ const ENTRY = {
   land: [v => Object.hasOwn(LANDS, v), 'a country of LANDS in web/js/engine/looks.js'],
   kind: [v => KINDS.includes(v), `one of ${KINDS.join(', ')}`],
   hint: [v => Array.isArray(v) && v.length === 2 && v.every(text), 'a text in Dutch and one in English'],
+  'mood?': [v => Array.isArray(v) && v.length > 0 && v.every(x => MOODS.includes(x)), `some of ${MOODS.join(', ')}`],
+  view: [v => { const { at, ...of } = Object(v); return more(at) && sky(of); }, 'at: a number of m, with a season and a time of sky.js or without'],
   'note?': [text, 'a text'],
   src: [text, 'a text'],
   licence: [text, 'a text'],

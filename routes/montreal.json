@@ -6,6 +6,8 @@
     "De ronde van de GP van Montréal, drie klimmen",
     "The lap of the Montréal Grand Prix, three climbs"
   ],
+  "mood": ["race"],
+  "view": { "at": 11275, "season": "autumn" },
   "note": "Montreal: the lap of its Grand Prix: from the Avenue du Parc up the Camillien-Houde, down Remembrance, up the Polytechnique through the university, down Vincent-d'Indy, up Pagnuelo and back to the Avenue du Parc.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

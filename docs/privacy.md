@@ -12,7 +12,8 @@ in this repository ([the server](server.md)). It is not legal advice.
 ### In het kort
 
 Er zijn geen accounts, geen cookies, geen trackers en geen advertenties. Je
-naam, gewicht, FTP, hartslag, instellingen en ritten staan op je eigen toestel.
+naam, gewicht, FTP, hartslag, favoriete routes, instellingen en ritten staan op je
+eigen toestel.
 Je wist ze met de sitegegevens van je browser [of door de app te verwijderen].
 Wat er van je toestel af gaat, staat hieronder. In de app staat het ook, bij
 Hulp, onder Wie ziet wat.
@@ -204,7 +205,7 @@ je indienen bij de Autoriteit Persoonsgegevens.
 ### In short
 
 There are no accounts, no cookies, no trackers and no ads. Your name, weight,
-FTP, heart rate, settings and rides are on your own device. You delete them with
+FTP, heart rate, favourite routes, settings and rides are on your own device. You delete them with
 your browser's site data [or by removing the app]. What leaves your device is
 below. The app says it too, in Help, under Who sees what.
 

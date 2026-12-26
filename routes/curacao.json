@@ -6,6 +6,8 @@
     "Rond het westen van het eiland, met de passaat",
     "Round the west of the island, in the trade wind"
   ],
+  "mood": ["sea", "warm"],
+  "view": { "at": 21617 },
   "note": "Curaçao: the ring of main roads round Bandabou, the island's west: Barber, the Christoffelberg, Westpunt, the bays of Knip and Lagun, and Sint Willibrordus.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

@@ -1,10 +1,9 @@
-// The route choice by country, the sky of a ride (season, time of day,
-// weather) for the whole group, and the picture: 2D, 3D or street view,
-// with a Mapillary token of one's own where the server has none.
+// The sky of a ride (season, time of day, weather) for the whole group, and
+// the picture: 2D, 3D or street view, with a Mapillary token of one's own
+// where the server has none.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { KINDS, partOf } from '../../web/js/engine/lands.js';
 import { lapsOf } from '../../web/js/engine/race.js';
 import { MATERIALS, SHEETS, materialPicture, sheetPicture } from '../../web/js/engine/scenery.js';
 import { skyPicture } from '../../web/js/engine/sky.js';
@@ -23,114 +22,13 @@ const all = [];
 const other = page => page.evaluate(async () => { const { SEASONS, DEFAULTS } = await import('/js/engine/sky.js'); return SEASONS.find(x => x !== DEFAULTS.season); });
 const NAMES = { spring: 'Lente', summer: 'Zomer', autumn: 'Herfst', winter: 'Winter' };
 try {
-  // Alone: the routes by part of the world and country, the chosen one marked.
-  const a = await rider(b, 'Jaap', { ftp: 250 }, { set: { solo: { plan: { mode: 'ride', route: 'veluwezoom', even: false, bots: 0 }, road: null, v: 2 } } });
+  const a = await rider(b, 'Jaap', { ftp: 250 }, { set: { solo: { plan: { mode: 'ride', route: 'groesbeek', even: false, bots: 0 }, road: null, v: 2 } } });
   all.push(a);
   const { page } = a;
   await page.waitForFunction(async () => (await import('/js/main.js')).app.roads.length > 0);
   await page.getByRole('button', { name: /Alleen rijden/ }).click();
   const solo = page.getByRole('dialog', { name: 'Alleen rijden' });
-  await solo.getByRole('button', { name: /^Posbank/ }).click();
-  const routes = page.getByRole('dialog', { name: 'Kies een route' });
-  assert.equal(await routes.getByRole('radio', { name: 'Europa' }).getAttribute('aria-checked'), 'true', 'where the chosen one lies');
-  // The chosen one's country is open, the others each a line of its routes, open on a tap.
-  const land = n => routes.getByRole('button', { name: new RegExp(`^${n} `) });
-  assert.equal(await land('Nederland').getAttribute('aria-expanded'), 'true', 'the country of the chosen one open');
-  assert.equal(await land('Frankrijk').getAttribute('aria-expanded'), 'false');
-  const of = part => ROADS.filter(r => partOf(r.land) === part), countries = new Set(of('europe').map(r => r.land)).size;
-  const french = ROADS.filter(r => r.land === 'FR').sort((x, y) => x.total - y.total).map(r => r.name);
-  assert.ok((await land('Frankrijk').textContent()).endsWith(`${french.length} routes: ${french.join(', ')}`), 'the shortest first');
-  assert.equal(await routes.locator('.land-head').count(), countries, 'each country with a route');
-  // By keyboard: the focus stays on the one opened.
-  await land('Frankrijk').focus();
-  await page.keyboard.press('Enter');
-  await routes.getByRole('button', { name: /^Mont Ventoux/ }).waitFor();
-  const onto = () => page.evaluate(() => document.activeElement.textContent);
-  assert.match(await onto(), /^Frankrijk/, 'the focus stays on the country opened');
-  const chosen = routes.locator('[aria-current=true]');
-  assert.equal(await chosen.count(), 1);
-  assert.match(await chosen.textContent(), /^Posbank.*Gekozen\./);
-  assert.ok(await chosen.isVisible());
-  // One's own: a GPX file, and the open road.
-  await routes.getByRole('radio', { name: 'Eigen' }).click();
-  await routes.getByRole('button', { name: 'Open een GPX-bestand' }).waitFor();
-  await routes.getByRole('button', { name: /^Open weg/ }).waitFor();
-  await routes.getByRole('radio', { name: 'Europa' }).click();
-  // The kinds of route there are in a part of the world: one picked, only
-  // its routes, of every country; a part without that kind shows all, and
-  // back in the first it is picked still.
-  {
-    const kinds = part => KINDS.filter(k => of(part).some(r => r.kind === k)), row = routes.getByRole('radiogroup', { name: 'Soort' }).getByRole('radio');
-    const [far, kind] = ['africa', 'asia', 'oceania'].flatMap(p => kinds('europe').filter(k => !kinds(p).includes(k)).map(k => [p, k]))[0];
-    const shown = async () => (await routes.locator('.list-row .pick b').allInnerTexts()).sort(), names = list => list.map(r => r.name).sort();
-    assert.equal(await row.count(), 1 + kinds('europe').length, 'all, and each kind there is');
-    await row.nth(1 + kinds('europe').indexOf(kind)).click();
-    assert.deepEqual(await shown(), names(of('europe').filter(r => r.kind === kind)), `only ${kind}`);
-    await routes.getByRole('radio', { name: { africa: 'Afrika', asia: 'Azië', oceania: 'Oceanië' }[far] }).click();
-    assert.equal(await row.first().getAttribute('aria-checked'), 'true', `no ${kind} in ${far}: all`);
-    await routes.getByRole('radio', { name: 'Europa' }).click();
-    assert.equal(await row.nth(1 + kinds('europe').indexOf(kind)).getAttribute('aria-checked'), 'true');
-    await row.first().press('Enter');
-    assert.equal(await routes.locator('.land-head').count(), countries, 'all of them again');
-    assert.equal(await onto(), 'Alle', 'and on the kind picked');
-  }
-  // Each route's road from above, small beside it; a tap shows it on the
-  // map as after a ride, zoomed the same way, its start and which way it
-  // goes. This server has no tiles: the road alone.
-  assert.equal(await routes.locator('.list-row .sketch').count(), await routes.locator('.list-row .pick').count(), 'each its drawing');
-  await routes.getByRole('button', { name: 'Kaart van Mont Ventoux' }).click();
-  const ventoux = page.getByRole('dialog', { name: 'Mont Ventoux' });
-  const road = ventoux.locator('.map > svg polyline:not(.rim)');
-  await road.waitFor();
-  assert.equal(await ventoux.locator('.map.tiled, .credit').count(), 0);
-  assert.equal(await ventoux.locator('.map .start').count(), 1);
-  assert.ok(await ventoux.locator('.map .way').count() >= 2, 'arrows that point the way');
-  const across = () => road.evaluate(l => { const xs = l.getAttribute('points').split(' ').map(p => Number(p.split(',')[0])); return Math.max(...xs) - Math.min(...xs); });
-  const before = await across();
-  await ventoux.getByRole('button', { name: 'Dichterbij' }).click();
-  await until('closer', async () => Math.abs((await across()) / before - 2) < 0.05);
-  await page.keyboard.press('Escape');
-  await ventoux.waitFor({ state: 'detached' });
-  assert.ok(await routes.isVisible(), 'back at the routes');
-  // The list is light: its road comes when the route is chosen. Until then
-  // a short wait, and no start.
-  let release;
-  const held = new Promise(r => { release = r; });
-  await page.route('**/roads/groesbeek.json', async r => { await held; await r.continue(); });
-  await routes.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen/ }).click();
-  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan.route), 'groesbeek');
-  await solo.locator('p.wait', { hasText: 'Even laden…' }).waitFor();
-  assert.match(await solo.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen/ }).textContent(), /Even laden…/);
-  release();
   await solo.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen.*km/ }).waitFor();
-  assert.equal(await solo.locator('p.wait').count(), 0);
-  await page.unroute('**/roads/groesbeek.json');
-  // A road that does not come is said so, with no start; chosen again after
-  // another route, it is asked again.
-  let down = true;
-  await page.route('**/roads/fleche.json', r => (down ? r.abort() : r.continue()));
-  await solo.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen/ }).click();
-  await land('België').click();
-  await routes.getByRole('button', { name: /^Flèche Wallonne/ }).click();
-  await solo.locator('p.wait', { hasText: 'Laden lukt nu niet' }).waitFor();
-  assert.equal(await solo.getByRole('button', { name: /Trainer verbinden/ }).count(), 0, 'no start');
-  down = false;
-  await solo.getByRole('button', { name: /^Flèche Wallonne/ }).click();
-  await land('Nederland').click();
-  await routes.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen/ }).click();
-  await solo.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen.*km/ }).waitFor();
-  await solo.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen/ }).click();
-  await land('België').click();
-  await routes.getByRole('button', { name: /^Flèche Wallonne/ }).click();
-  await solo.getByRole('button', { name: /^Flèche Wallonne.*km/ }).waitFor();
-  assert.equal(await solo.locator('p.wait').count(), 0);
-  await page.unroute('**/roads/fleche.json');
-  await solo.getByRole('button', { name: /^Flèche Wallonne/ }).click();
-  await land('Nederland').click();
-  await routes.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen/ }).click();
-  await solo.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen.*km/ }).waitFor();
-  console.log('ok  the routes by part of the world, country and kind, the chosen one marked and in sight; one’s own apart; each on the map; '
-    + 'a road comes when chosen, and is asked again after it did not');
 
   // The sky: summer, by day, clear at first; another season, the evening,
   // fog; what is as at first is not kept.

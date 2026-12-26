@@ -6,6 +6,8 @@
     "De Reus van de Provence, vanuit Bédoin",
     "The Giant of Provence, from Bédoin"
   ],
+  "mood": ["high", "race"],
+  "view": { "at": 26309 },
   "note": "From Saint-Pierre-de-Vassols past Crillon-le-Brave to Bédoin, then the whole of Mont Ventoux by Saint-Estève and Chalet Reynard, to the top.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

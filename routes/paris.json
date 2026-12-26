@@ -6,6 +6,8 @@
     "Champs-Élysées en Montmartre: de slotrit van de Tour",
     "Champs-Élysées and Montmartre: the Tour’s last stage"
   ],
+  "mood": ["race"],
+  "view": { "at": 9805, "time": "evening" },
   "note": "The Tour’s last stage as a lap: from the foot of the Champs-Élysées by the Concorde and the quay to the Louvre, back along the Rue de Rivoli, up the avenue round the Arc de Triomphe, by the northern boulevards to the Rue Lepic, the Place du Tertre and the Sacré-Coeur, down the Rue Caulaincourt and by the Madeleine back. The way between the Place des Ternes and the Rue Lepic and back by the Boulevard Malesherbes is our own.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

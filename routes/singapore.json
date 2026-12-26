@@ -6,6 +6,8 @@
     "Snelle ronde tussen de wolkenkrabbers",
     "A fast lap among the skyscrapers"
   ],
+  "mood": ["sea", "race", "warm"],
+  "view": { "at": 864, "time": "evening" },
   "note": "Marina Bay: a lap of the places of the Tour de France Singapore Criterium: the Padang, the Anderson and Esplanade bridges, Raffles Avenue.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

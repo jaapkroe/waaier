@@ -6,6 +6,8 @@
     "Langs de kust en de wijngaarden, dan Willunga Hill",
     "Past the coast and the vineyards, then Willunga Hill"
   ],
+  "mood": ["sea", "race"],
+  "view": { "at": 14547 },
   "note": "McLaren Vale: the places of the Tour Down Under's stage as one loop: through the vineyards to Port Willunga and Aldinga Beach, across to Willunga, up Old Willunga Hill, down Penny's Hill and back to McLaren Vale.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

@@ -6,6 +6,8 @@
     "Over de Koerse Schoorwal: duinen tussen zee en haf",
     "Over the Curonian Spit: dunes between sea and lagoon"
   ],
+  "mood": ["sea"],
+  "view": { "at": 858 },
   "note": "Lithuania: the cycle path of the Curonian Spit from Nida by Preila and Pervalka, below the dunes of Naglis, to Juodkrantė; part of EuroVelo 10.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

@@ -6,6 +6,8 @@
     "Van de Keukenhof door de duinen naar Zandvoort",
     "From the Keukenhof through the dunes to Zandvoort"
   ],
+  "mood": ["sea"],
+  "view": { "at": 32604 },
   "note": "From the Keukenhof between the bulb fields to the dunes, along the sea to Zandvoort, and back along the estates of the inner dunes.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

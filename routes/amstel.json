@@ -6,6 +6,8 @@
     "De slotronde van de Amstel Gold Race, drie klimmen",
     "The last lap of the Amstel Gold Race, three climbs"
   ],
+  "mood": ["race"],
+  "view": { "at": 14606 },
   "note": "The final lap of the Amstel Gold Race, from the old finish on the hill: Geulhemmerberg, Bemelerberg, Cauberg.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

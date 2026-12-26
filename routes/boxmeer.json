@@ -6,6 +6,8 @@
     "Het criterium van de maandag na de Tour",
     "The criterium of the Monday after the Tour"
   ],
+  "mood": ["race"],
+  "view": { "at": 2313 },
   "note": "The lap of Daags na de Tour through the village.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

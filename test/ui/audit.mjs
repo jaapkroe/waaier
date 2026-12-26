@@ -21,15 +21,16 @@ const check = () => {
   if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('the page is wider than the screen');
   for (const e of top.querySelectorAll('button, a, input:not([hidden]), [role=switch]')) {
     const r = e.getBoundingClientRect();
-    if (!r.width || e.closest('[hidden]')) continue;
+    if (!r.width || e.closest('[hidden], [inert]')) continue;
     if ((r.width < 44 || r.height < 44) && e.tagName !== 'A' && e.type !== 'range') bad.push(`small target ${Math.round(r.width)}×${Math.round(r.height)} ${name(e)}`);
     if (e.scrollWidth > e.clientWidth + 1 && e.tagName === 'BUTTON' && !e.closest('.tile')) bad.push(`the text does not fit ${name(e)}`);
     for (const c of e.matches('.tile') ? [e.querySelector('.cap')] : []) if (c.getBoundingClientRect().bottom > r.bottom + 1) bad.push(`caption cut off ${name(e)}`);
-    // The row of riders scrolls when more ride than fit.
-    if ((r.right > innerWidth + 1 || r.left < -1) && !e.closest('.faces')) bad.push(`off the screen ${name(e)}`);
+    // The row of riders scrolls when more ride than fit, and so does what is asked for at the route choice.
+    if ((r.right > innerWidth + 1 || r.left < -1) && !e.closest('.faces, .ask-row')) bad.push(`off the screen ${name(e)}`);
     if (!(e.getAttribute('aria-label') || e.textContent.trim() || e.placeholder || e.closest('label'))) bad.push(`no name ${name(e)}`);
     for (const o of top.querySelectorAll('button')) {
-      if (o === e || o.contains(e) || e.contains(o) || o.closest('.faces') || e.closest('.faces') || e.closest('.sheet-head, .lobby-go') || o.closest('.sheet-head, .lobby-go')) continue;
+      if (o === e || o.contains(e) || e.contains(o) || o.closest('.faces') || e.closest('.faces') || e.closest('.sheet-head, .lobby-go') || o.closest('.sheet-head, .lobby-go')
+        || o.closest('[inert], .ask-row') || e.closest('.ask-row')) continue;
       const [p, q] = [box(e), box(o)];
       if (q.width && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) bad.push(`${name(e)} overlaps ${name(o)}`);
     }
@@ -54,7 +55,7 @@ const check = () => {
       const cs = getComputedStyle(c);
       if (cs.overflowX === 'hidden' || cs.overflowX === 'clip') { if (t.right > c.getBoundingClientRect().right + 2 && cs.textOverflow !== 'ellipsis') bad.push(`cut off ${name(e)}`); break; }
     }
-    if (t.right > innerWidth + 2 && !e.closest('.faces')) bad.push(`text off the screen ${name(e)}`);
+    if (t.right > innerWidth + 2 && !e.closest('.faces, .ask-row')) bad.push(`text off the screen ${name(e)}`);
   }
   return [...new Set(bad)];
 };
@@ -136,7 +137,14 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/^Volg een schema/); await see('plans'); await tap('Begin met dit schema'); await see('workouts-plan');
   await tap(/Maak je eigen/); await see('editor'); await page.getByRole('button', { name: 'Warming-up', exact: true }).click(); await tap('Meer opties'); await tap('Trappen: meer'); await tap('Hartslag: meer'); await tap(/^Duur \d/); await see('editor-ramp'); for (let i = 0; i < 3; i++) await page.keyboard.press('Escape'); // the number, the editor, the list
  
-  await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await tap(/^Nederland/); await see('routes'); await page.keyboard.press('Escape'); // our longest names
+  await page.getByRole('button', { name: /Wijzig/ }).nth(1).click(); await see('routes');
+  // Choosing a route: a choice open, the route shown, the globe, tonight, one's own.
+  { const sheet = page.getByRole('dialog', { name: 'Kies een route' }), view = v => sheet.getByRole('radio', { name: v, exact: true }).click();
+    await sheet.getByRole('button', { name: /^Zwaarte/ }).click(); await see('routes-asked'); await sheet.locator('.menu').getByRole('radio', { name: /^Alles/ }).click();
+    await sheet.locator('[data-id=groesbeek] button.about').click(); await see('routes-one');
+    if (await sheet.locator('.veil:not([hidden])').isVisible()) await page.keyboard.press('Escape');
+    for (const [v, name] of [['Wereld', 'world'], ['Vanavond', 'tonight'], ['Eigen', 'own']]) { await view(v); await sleep(300); await see('routes-' + name); } }
+  await page.keyboard.press('Escape');
   // The weather, with the route, and a wind: its arrow then is over the profile.
   await tap(/Seizoen, tijd, weer en wind/); await page.getByRole('radio', { name: '5', exact: true }).click(); await see('sky'); await page.keyboard.press('Escape');
   await tap('Start', { exact: true }); await off(page); await sleep(1500); await see('solo-training');

@@ -6,6 +6,8 @@
     "De finale van de Spelen van Tokio",
     "The finale of the Tokyo Olympics"
   ],
+  "mood": ["high", "race"],
+  "view": { "at": 15360 },
   "note": "The final of the Tokyo 2020 road race: from the Fuji Speedway up the Mikuni Pass, along Lake Yamanaka, over the Kagosaka Pass and back by Subashiri.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

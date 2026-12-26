@@ -12,6 +12,8 @@ The app's own routes, and the tools that make them and their 3D worlds.
 | `streets.mjs` | the names of the streets a route rides, for the title over the profile: `around.streets` in `web/roads/<id>.json`, from Overture's roads ([streets](../docs/world3d.md#streets)) |
 | `under.mjs` | where a route goes under a main road on level land, for its heights: the height map has the road on top |
 | `route.py` | a route over the roads of Overture Maps, through the points of its entry, as `<id>.gpx` |
+| `previews.mjs` | the picture of a route in the route choice → `web/previews/<id>.webp`: its world at the spot its entry names, without riders |
+| `countries.mjs` | the outlines of the countries on the globe there → `web/countries.json`, from Natural Earth |
 | `stretch.mjs` | where a stretch of a route lies on earth, by its metres, for `web/js/engine/stretches.js` |
 | `bake.mjs` | a route's world, with `web/js/engine/bake.js` → `web/worlds/<id>.bin` ([the format](../docs/world3d.md)); also as the server bakes a rider's own route, in pieces |
 
@@ -23,6 +25,10 @@ book and for whoever's plan names it: it stays while its road does.
 
 - `name`, `land` (its country, ISO 3166-1), `hint` in Dutch and English and
   `kind` (one of `KINDS` in `web/js/engine/lands.js`): what the route choice shows;
+- `mood`: what a ride on it is like, for its filter there: any of `MOODS` in
+  `web/js/engine/lands.js`, or left out;
+- `view`: where its picture there is taken: `at`, m along the route, and a `season` or
+  `time` of day (`web/js/engine/sky.js`) when not a summer's day;
 - `note`: which way it goes, for who reads the entry;
 - `src` and `licence`: the credit the app shows with it, and on what terms its road is ours to use;
 - `smooth`: over how many metres its heights are smoothed;
@@ -52,7 +58,7 @@ what its `roads/<id>.json` has of it; `make image` stops where a route has
 none, and names it.
 
 `web/routes.json` is light, what the route choice shows of each route: its
-name, hint, kind, country, whether it has a world, length, climbing,
+name, hint, kind, mood, country, where it starts, whether it has a world, length, climbing,
 steepest 100 m, credit, its heights at 61 points for the small profile and
 its road from above as a small drawing (`sketch` in
 `web/js/engine/tiles.js`). It is made, a line for each route by id: where two
@@ -71,6 +77,7 @@ out of that file. Without a network it says so, and leaves them out.
 A new route needs:
 
 - its entry, `<id>.json`, and its road, `<id>.gpx`;
+- its picture: `make previews IDS=freiburg`, at the best view along it;
 - in `web/js/engine/stretches.js`, what photos show of its road that the map
   does not say: lines, rails, red lanes, its surface, by place on earth;
   `node routes/stretch.mjs freiburg 1200 1800` gives the place of a stretch by its metres;

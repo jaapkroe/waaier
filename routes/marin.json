@@ -6,6 +6,8 @@
     "Over de Golden Gate en rond de Marin Headlands",
     "Over the Golden Gate and round the Marin Headlands"
   ],
+  "mood": ["sea"],
+  "view": { "at": 11710, "time": "evening" },
   "note": "San Francisco: from the Marina along the bay and over the Golden Gate Bridge (its west side, a bridge on the map only in part), up Conzelman Road to Hawk Hill, down to the ocean, back by Bunker Road and McCullough Road, and over the bridge.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

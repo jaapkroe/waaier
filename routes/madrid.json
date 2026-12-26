@@ -6,6 +6,8 @@
     "De slotsprint van de Vuelta op Cibeles",
     "The Vuelta’s final sprint at Cibeles"
   ],
+  "mood": ["race"],
+  "view": { "at": 2757 },
   "note": "The Vuelta's last stage as a lap: from Cibeles down the Paseo del Prado to Atocha, up Recoletos to Colón, and by the Calle de Alcalá and the Gran Vía to Callao and back.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

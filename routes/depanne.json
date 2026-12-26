@@ -6,6 +6,8 @@
     "Vlak en open: waar de wind waaiers trekt",
     "Flat and open: where crosswinds split a race"
   ],
+  "mood": ["sea", "race"],
+  "view": { "at": 17809 },
   "note": "From the Zeelaan of De Panne by Veurne, Bulskamp, Beauvoorde and Houtem to De Moeren, land below the sea without shelter, and by Adinkerke back: a lap.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

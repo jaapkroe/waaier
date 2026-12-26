@@ -6,6 +6,8 @@
     "De steilste berg van de Vuelta",
     "The Vuelta’s steepest climb"
   ],
+  "mood": ["race"],
+  "view": { "at": 15259 },
   "note": "From La Foz up the valley of the Riosa to La Vega, then the whole of the Angliru by Viapará and the Cueña les Cabres, to the top.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

@@ -5,8 +5,8 @@ import { ics, linkOf, nextRide, validClub } from '../engine/club.js';
 import { MOST, PACE } from '../engine/company.js';
 import { hexOf, hues } from '../engine/kit.js';
 import { raceLength, finishes, lapsOf, roadKey } from '../engine/race.js';
-import { KINDS, grouped, landOf, partOf } from '../engine/lands.js';
-import { build, pack, parseGpx, unpack, withMapHeights } from '../engine/route.js';
+import { landOf } from '../engine/lands.js';
+import { unpack } from '../engine/route.js';
 import { SCHEDULES, next } from '../engine/schedule.js';
 import { anew } from '../engine/sky.js';
 import { fromFile, needsFtp } from '../engine/workfile.js';
@@ -18,12 +18,11 @@ import { FIRST, WENT, fetchRoad, nowOf, roadOf } from '../roads.js';
 import { myFtp, profile } from '../session.js';
 import { me, store } from '../store.js';
 import { dial } from '../dial.js';
-import { T, btn, choice, fill, fmt, h, icon, lang, note, sheet, stepper, toggle } from '../ui.js';
+import { T, btn, choice, fill, fmt, h, icon, landNames, lang, note, sheet, stepper, toggle } from '../ui.js';
 import { ask } from '../words.js';
 import { editor } from './editor.js';
 import { explorerOf } from './explore.js';
-import { routeMap, sketchOf, traceOf } from './map.js';
-import { bars, profileLine } from './graphs.js';
+import { bars, profileLine, shapeOf } from './graphs.js';
 import { WAYS, codesSheet, groupSheet, leadSheet, ownText, raceText, wayOf, wayText, withWay } from './coach.js';
 import { profileSheet } from './me.js';
 import { picture, skyRow } from './picture.js';
@@ -452,23 +451,8 @@ function scheduleSheet(done) {
   });
 }
 
-// The routes by part of the world and country; one's own GPX routes and the
-// open road apart. Opens where the chosen one is (chosen: the plan's route),
-// that one marked and in sight. A country with more routes than fit at a
-// glance opens on a tap; the chosen one's is open. Above them the kinds
-// (lands.js's KINDS) there are in that part: one picked, only its routes, all
-// of them open.
-const PART_NAMES = () => ({ europe: T('Europa', 'Europe'), africa: T('Afrika', 'Africa'), asia: T('Azië', 'Asia'), america: T('Amerika', 'America'),
-  oceania: T('Oceanië', 'Oceania'), own: T('Eigen', 'Own') });
-const KIND_NAMES = () => ({ climb: T('Klimmen', 'Climbs'), flat: T('Vlak', 'Flat'), hills: T('Heuvels', 'Hills'), cobbles: T('Kasseien', 'Cobbles'),
-  gravel: T('Gravel en mtb', 'Gravel and mtb'), city: T('Stad', 'City'), short: T('Kort', 'Short') });
-function landNames() {
-  let names = null;
-  try { names = new Intl.DisplayNames([lang()], { type: 'region' }); } catch { /* the codes, then */ }
-  return code => { try { return names?.of(code) || code; } catch { return code; } };
-}
-// One of ours as the light list has it: its heights at a few points, for the small profile.
-const shapeOf = p => ({ ele: p.shape, n: p.shape.length });
+// The route choice, with its globe, is fetched when it is first asked for: the home page does without.
+const routeSheet = (...of) => import('./routes.js').then(m => m.routeSheet(...of));
 const waitText = w => (w.failed ? T('Laden lukt nu niet. Zonder netwerk rijd je de routes die je hier al eens koos.',
   'This does not load now. Without a network you ride the routes you chose here before.') : T('Even laden…', 'Loading…'));
 
@@ -491,115 +475,6 @@ function roadWait(app, redraw) {
     }
     return { wait: known || { id } };
   };
-}
-
-// A route of one's own without heights gets those of the height map, where
-// the server builds worlds; it is chosen only once it has them, so nobody
-// starts on it flat while they come. Without them within HEIGHTS_MS (or
-// from a server that builds no worlds) it is ridden flat, and said so.
-const HEIGHTS_MS = 20000;
-async function heightsOf(app, p) {
-  if (!p.flat) return p;
-  const kept = unpack(p);
-  let s = null, shown = false;
-  if (app.config.worlds) {
-    const slow = setTimeout(() => { shown = true; note(T('Hoogteprofiel ophalen…', 'Fetching the height profile…'), { ms: HEIGHTS_MS }); }, 500);
-    s = await Promise.race([make(kept).catch(() => null), new Promise(ok => setTimeout(ok, HEIGHTS_MS))]);
-    clearTimeout(slow);
-  }
-  if (s?.ele?.length === kept.n) {
-    const r = withMapHeights(kept, s.ele);
-    if (shown) note(T(`Hoogteprofiel klaar: ${r.gain} hoogtemeters.`, `Height profile ready: ${r.gain} m of climbing.`), { ms: 2500 });
-    return pack(r);
-  }
-  note(T('Deze route heeft geen hoogtes: je rijdt hem vlak.', 'This route has no heights: you ride it flat.'), { ms: 6000 });
-  return p;
-}
-
-function routeSheet(app, done, chosen) {
-  const name = landNames();
-  const groups = grouped(app.roads, name);
-  const ours = app.roads.find(r => r.id === chosen);
-  let part = ours ? partOf(landOf(ours)) : 'own', kind = 'all';
-  const open = new Set(ours ? [landOf(ours)] : []);
-  let first = true;
-  sheet(T('Kies een route', 'Pick a route'), (draw, close) => {
-    const mine = store.get('routes') || [];
-    // One of ours as the light list has it, or an own route, packed whole;
-    // its road from above small beside it, a tap away from the map.
-    const row = (p, hint, extra) => {
-      const r = p.lat ? unpack(p) : p;
-      const on = !!p.id && p.id === chosen;
-      const steep = p.steep ? T(`, tot ${Math.round(p.steep)}%`, `, up to ${Math.round(p.steep)}%`) : '';
-      const trace = p.lat ? traceOf(p) : p.trace;
-      return r && h('div', { class: 'list-row' + (on ? ' chosen' : '') }, h('button',
-        { type: 'button', class: 'pick', 'aria-current': on ? 'true' : null, onclick: async e => {
-          const b = e.currentTarget, q = p.id ? p : await heightsOf(app, p);
-          if (!b.isConnected) return;
-          if (q !== p) store.set('routes', mine.map(x => (x === p ? q : x)));
-          close();
-          done(p.id || 'gpx', q);
-        } },
-        h('span', { class: 'grow' }, h('b', { class: p.id ? null : 'own' }, r.name),
-          h('small', {}, (on ? T('Gekozen. ', 'Chosen. ') : '') + `${fmt.km(r.total)} km, ${r.gain} m${steep}. ${hint}`)),
-        !r.flat && (p.lat ? profileLine(r, { small: true }) : p.shape && profileLine(shapeOf(p), { small: true }))),
-      trace?.length >= 4 && h('button', { type: 'button', class: 'sketch-btn', 'aria-label': T(`Kaart van ${r.name}`, `Map of ${r.name}`),
-        title: T('Op de kaart', 'On the map'), onclick: () => routeMap(p, app.config.tiles) }, sketchOf(trace)), extra);
-    };
-    const file = h('input', { type: 'file', accept: '.gpx,application/gpx+xml', hidden: true, onchange: async () => {
-      const f = file.files[0];
-      // A ride of hours, each second a point, is a few MB.
-      if (f.size > 20 << 20) { note(T('Dit bestand is te groot voor een route: meer dan 20 MB.', 'This file is too large for a route: over 20 MB.'), { kind: 'bad' }); return; }
-      const g = parseGpx(await f.text());
-      const r = build(g.name || f.name.replace(/\.gpx$/i, ''), g.points);
-      if (!r) { note(T('In dit bestand staat geen route.', 'There is no route in this file.'), { kind: 'bad' }); return; }
-      // Where the server builds worlds it starts at once, on the route as it
-      // is kept and sent (its key is everyone's).
-      const p = await heightsOf(app, pack(r));
-      if (!file.isConnected) return;
-      if (!p.flat && app.config.worlds) make(unpack(p)).catch(() => {});
-      if (!store.set('routes', [p, ...mine].slice(0, 12))) store.set('routes', [p]);
-      close();
-      done('gpx', p);
-    } });
-    const names = PART_NAMES(), kindName = KIND_NAMES();
-    const tabs = choice(T('Waar', 'Where'), [...groups.map(g => [g.part, names[g.part]]), ['own', names.own]], part, v => { part = v; first = true; draw(); });
-    let here = groups.find(g => g.part === part);
-    const there = here?.lands.flatMap(l => l.routes) || [], kinds = KINDS.filter(k => there.some(p => p.kind === k)), only = kinds.includes(kind);
-    if (only) here = grouped(there.filter(p => p.kind === kind), name)[0];
-    // Few countries, few routes: all open.
-    const all = here && (only || here.lands.length <= 2 || here.lands.reduce((t, l) => t + l.routes.length, 0) <= 5);
-    const lands = here?.lands.map(({ land, routes }) => {
-      const shown = all || open.has(land);
-      const list = routes.map(p => p.name).join(', ');
-      return h('section', { class: 'land' },
-        all ? h('h3', {}, name(land)) : h('button', { type: 'button', class: 'land-head', 'aria-expanded': String(shown),
-          onclick: () => { if (shown) open.delete(land); else open.add(land); draw(); } },
-        h('span', { class: 'grow' }, h('b', {}, name(land)), h('small', {}, `${routes.length} ${routes.length === 1 ? 'route' : 'routes'}` + (shown ? '' : `: ${list}`))),
-        icon(shown ? 'up' : 'down')),
-        shown && routes.map(p => row(p, p.hint[lang() === 'nl' ? 0 : 1])));
-    });
-    // The chosen one in sight, once, as the sheet or the part opens.
-    if (first) { first = false; requestAnimationFrame(() => document.querySelector('dialog[open] .list-row.chosen')?.scrollIntoView({ block: 'nearest' })); }
-    return [
-      tabs, kinds.length > 1 && h('div', { class: 'kinds' }, choice(T('Soort', 'Kind'), [['all', T('Alle', 'All')], ...kinds.map(k => [k, kindName[k]])],
-        only ? kind : 'all', v => { kind = v; draw(); })), file,
-      part === 'own' ? [
-        btn(T('Open een GPX-bestand', 'Open a GPX file'), () => file.click(), { ic: 'plus', cls: 'go wide' }),
-        h('p', { class: 'hint' }, T('In een groep zien de anderen ook waar je route begint. Laat hem niet bij je voordeur starten. '
-          + 'Hun ritten bewaren hem zonder plaatsen en zonder naam, en sturen hem zo nergens heen.',
-        'In a group the others see where your route starts. Do not start it at your front door. '
-          + 'Their rides keep it without places and without its name, and so send it nowhere.')),
-        mine.map((p, i) => row(p, '', btn(T('Verwijderen', 'Delete'), () => { store.set('routes', mine.filter((_, k) => k !== i)); draw(); },
-          { ic: 'trash', bare: true, cls: 'quiet' }))),
-        h('div', { class: 'list-row' + (chosen === 'open' ? ' chosen' : '') }, h('button',
-          { type: 'button', class: 'pick', 'aria-current': chosen === 'open' ? 'true' : null, onclick: () => { close(); done('open', null); } },
-          h('span', { class: 'grow' }, h('b', {}, T('Open weg', 'Open road')),
-            h('small', {}, (chosen === 'open' ? T('Gekozen. ', 'Chosen. ') : '') + T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'))))),
-      ] : lands,
-      h('p', { class: 'hint' }, 'Routes: © OpenStreetMap'),
-    ];
-  });
 }
 
 // ---------- the group ----------

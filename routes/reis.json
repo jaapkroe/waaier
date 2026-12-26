@@ -6,6 +6,8 @@
     "Eerst omlaag naar zee, dan alles weer op",
     "Down to the sea first, then all the way up"
   ],
+  "mood": ["sea"],
+  "view": { "at": 4962 },
   "note": "Mallorca: from Escorca over the Coll dels Reis down to the harbour of Sa Calobra, and the whole climb back up, through the knot where the road passes under itself, to the col.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

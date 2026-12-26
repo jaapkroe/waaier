@@ -26,6 +26,7 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/worlds.mjs
 	node test/ui/results.mjs
 	node test/ui/wide.mjs
+	node test/ui/routes.mjs
 	node test/ui/sky.mjs
 	node test/ui/wind.mjs
 	node test/ui/app.mjs
@@ -47,6 +48,12 @@ textures: ## the pictures of what the 3D world is made of in web/textures/, not 
 	$(PYTHON) generate/textures.py $(if $(ONLY),--only $(ONLY))
 plants: ## the pictures of the 3D world's trees and plants in web/plants/, not in git: with a GPU, some 3 minutes (ONLY=broad,grass for some)
 	$(PYTHON) generate/plants.py $(if $(ONLY),--only $(ONLY))
+
+previews: ## the picture of each route in the route choice, web/previews/, from its world: some 40 minutes (IDS="huez ronde" for some)
+	node routes/previews.mjs $(IDS)
+countries: ## the outlines of the countries on the globe there, web/countries.json, from npm's world-atlas
+	mkdir -p build/countries && cd build/countries && echo '{"private":true}' >package.json && npm i --no-save world-atlas@2.0.2 i18n-iso-countries@7.14.0
+	node routes/countries.mjs build/countries/node_modules
 
 pictures: ## the pictures of the README, from the app as it is (docs/screenshots/make.mjs)
 	node docs/screenshots/make.mjs
@@ -100,4 +107,4 @@ install: image unit ## build, install the unit and start it
 deploy: image unit ## build, renew the unit and restart
 	systemctl --user restart waaier
 
-.PHONY: help dev test ui worlds skies textures plants pictures views vendor app ios apk image unit install deploy
+.PHONY: help dev test ui worlds skies textures plants previews countries pictures views vendor app ios apk image unit install deploy
