@@ -6,13 +6,22 @@ import { readFileSync } from 'node:fs';
 
 const kept = { 'waaier.lang': '"nl"' };
 globalThis.localStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v); }, removeItem: k => { delete kept[k]; } };
-const { FIELDS, PARTS, hud, nextField, setField, setHud } = await import('../web/js/hud.js');
+const { FIELDS, PARTS, hud, nextField, nextStat, setField, setHud, statOf } = await import('../web/js/hud.js');
 const put = o => { for (const k of Object.keys(kept)) if (k !== 'waaier.lang') delete kept[k]; for (const [k, v] of Object.entries(o)) kept['waaier.' + k] = JSON.stringify(v); };
 
 test('nothing chosen: all of the ride but the map and the meter, normal and see-through', () => {
   put({});
   assert.deepEqual(hud(), { riders: true, positions: true, numbers: true, workout: true, profile: true, places: true, map: false, meter: false,
-    size: 'normal', look: 'clear', stat: 'secs', fields: ['w', 'rpm', 'hr', 'kmh', 'km'] });
+    size: 'normal', look: 'clear', stat: '', fields: ['w', 'rpm', 'hr', 'kmh', 'km'] });
+});
+
+// Until one chooses, a workout's tiles say how hard it is for each; a tap goes on from there, and holds in both.
+test('what the riders’ tiles say, and a tap for the next', () => {
+  put({});
+  assert.deepEqual([statOf(false), statOf(true)], ['secs', 'pct']);
+  assert.equal(nextStat(true)[0], 'secs');
+  assert.equal(nextStat(true)[0], 'm');
+  assert.deepEqual([statOf(false), statOf(true)], ['m', 'm']);
 });
 
 test('what was chosen before there was one key counts, until hud says otherwise', () => {

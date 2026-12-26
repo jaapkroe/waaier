@@ -3,13 +3,14 @@ import { sensors, supported } from '../ble/sensors.js';
 import { dial } from '../dial.js';
 import { LEVELS, fits } from '../engine/workout.js';
 import { changeMe } from '../main.js';
-import { myFtp, myMaxHr } from '../session.js';
+import { myFtp, myMaxHr, setOwn } from '../session.js';
 import { screenTab } from '../hud.js';
 import { me, store } from '../store.js';
-import { T, btn, choice, fill, h, note, sheet, toggle } from '../ui.js';
+import { T, btn, choice, fill, fmt, h, note, relive, sheet, stepper, toggle } from '../ui.js';
 import { worldOf } from '../view/choice3d.js';
 import { APP } from '../where.js';
-import { ask } from '../words.js';
+import { ask, meaning } from '../words.js';
+import { ownText } from './coach.js';
 import { appSheet, helpSheet, testflight } from './help.js';
 import { mayPhoto, viewField } from './picture.js';
 import { soundFields } from './sounds.js';
@@ -63,8 +64,8 @@ export function profileSheet(app, { first = false, then } = {}) {
         'Your trainer controls no resistance itself, so it follows neither: you shift yourself.')
         : me.erg ? T('Hij zet zelf je vermogen: je hoeft niet te schakelen. De helling bepaalt alleen je snelheid.',
           'It sets your power itself: no shifting. The slope only sets your speed.')
-        : T('Je voelt de helling, en trapt je doel zelf. Buiten een training volgt hij altijd de route.',
-          'You feel the slope, and ride your target yourself. Outside a workout it always follows the route.')));
+        : T('Je voelt de helling, en trapt je doel zelf.',
+          'You feel the slope, and ride your target yourself.')));
     const steep = h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hoe steil voelt een klim?', 'How steep does a climb feel?')),
       h('small', {}, T('Op 100% voel je de echte helling, op 50% voelt 8% als 4%. Je snelheid volgt altijd de echte weg.',
         'At 100% you feel the real slope, at 50% 8% feels like 4%. Your speed always follows the real road.'))),
@@ -129,6 +130,20 @@ export function profileSheet(app, { first = false, then } = {}) {
     const map = me.map > 0 && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Beste minuut', 'Best minute')), fitted),
       number('map', T('Beste minuut', 'Best minute'), 100, 1500, ' W',
       { step: 5, free: 1, show: v => (v ? [v + ' W'] : unset(v)), set: v => { changeMe({ map: Math.round(v) }); fit(); } }));
+    // The workout under way, in per cent: harder or easier for everyone, by who
+    // leads it, and how far the others may go themselves; else my own, as far
+    // as the coach allows. A test is ridden as it is.
+    const c = s?.clock, trains = !!s?.workout && !s.test, group = trains && !s.solo;
+    const step = (label, hint, text, change, about) => field(label, hint, stepper(label, text, x => { change(x); relive(); }, { about: meaning(about) }));
+    const percent = trains && [
+      s.leads && step(T('Training', 'Workout'), s.solo ? T('Zwaarder of lichter dan gepland: al je doelen gaan mee', 'Harder or easier than planned: all your targets follow')
+        : T('Zwaarder of lichter dan gepland, voor iedereen', 'Harder or easier than planned, for everyone'), fmt.pct(c.level), x => s.harder(x), 'level'),
+      group && s.leads && step(T('Eigen niveau', 'Own level'), T('Zo ver mag ieder het zelf zwaarder of lichter zetten',
+        'How far each rider may make it harder or easier themselves'),
+        c.own ? '±' + fmt.pct(c.own) : T('uit', 'off'), x => s.op('own', Math.min(0.1, Math.max(0, Math.round(((c.own || 0) + x * 0.01) * 100) / 100))), 'own'),
+      group && !s.leads && !s.watching && c.own > 0 && step(T('Mijn eigen niveau', 'My own level'), T('Bovenop dat van de coach', 'On top of the coach’s'), ownText(s.own),
+        x => setOwn(Math.min(1 + c.own, Math.max(1 - c.own, Math.round((s.own + x * 0.01) * 100) / 100))), 'own'),
+    ];
     const named = h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name);
     // The first time only what a first ride needs: a name, the rider, the
     // weight, the age (without it the guess of the FTP and of the heart's
@@ -160,7 +175,7 @@ export function profileSheet(app, { first = false, then } = {}) {
       h('div', { class: 'tabs' }, choice(T('Instellingen', 'Settings'), [['rider', T('Renner', 'Rider')], ['body', T('Vorm', 'Fitness')], ['ride', T('Rijden', 'Riding')],
         ['view', T('Beeld', 'View')], ['screen', T('Scherm', 'Screen')]], tab, v => { tab = v; draw(); })),
       tab === 'rider' && [named, closet.view(set)],
-      tab === 'body' && [weight, ftp, !s && level, map, h('h3', {}, T('Hartslag', 'Heart rate')), maxhr, age, lthr],
+      tab === 'body' && [percent, weight, ftp, !s && level, map, h('h3', {}, T('Hartslag', 'Heart rate')), maxhr, age, lthr],
       // The devices first: one that dropped out is connected again, or swapped, here.
       tab === 'ride' && [h('h3', {}, T('Trainer en sensoren', 'Trainer and sensors')), fill(kit, kitOf(app)),
         h('h3', {}, T('De trainer', 'The trainer')), follows, steep, gears],
@@ -169,7 +184,7 @@ export function profileSheet(app, { first = false, then } = {}) {
       soundFields(draw)],
       tab === 'screen' && screenTab(app, draw),
     ];
-  });
+  }, { live: () => JSON.stringify([s?.clock?.level, s?.clock?.own, s?.workout && s.own, s?.leads]) });
   d.addEventListener('close', closet.stop);
   d.addEventListener('close', sensors.watch(() => { if (kit.isConnected) fill(kit, kitOf(app)); }));
   // In tabs, as tall as the screen allows: the tabs stay where they are from one to the next.

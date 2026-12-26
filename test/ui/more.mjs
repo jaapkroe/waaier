@@ -263,9 +263,9 @@ try {
   const stepBack = s.page.getByRole('button', { name: 'Stap terug' });
   const yellow = async () => /\bundo\b/.test(await stepBack.getAttribute('class'));
   assert.deepEqual(await peek(s.page, `async (app) => {
-    const tap = name => document.querySelector('.coachbar [aria-label="' + name + '"]').click();
+    const tap = name => document.querySelector('.tools [aria-label="' + name + '"]').click();
     tap('Volgende stap');
-    const skipped = app.session.target().at.i, yellow = document.querySelector('.coachbar [aria-label="Stap terug"]').classList.contains('undo');
+    const skipped = app.session.target().at.i, yellow = document.querySelector('.tools [aria-label="Stap terug"]').classList.contains('undo');
     tap('Stap terug');
     return [skipped, yellow, app.session.target().at.i === 0 && app.session.elapsed < 30];
   }`), [1, true, true], 'step 2, Back yellow, and undone');
@@ -286,7 +286,6 @@ try {
   const tapped = Date.now();
   await stepBack.click();
   await until('the start of the step', () => peek(s.page, `(app) => { const a = app.session.target().at; return a.i === 2 && a.step.s - a.left < (Date.now() - ${tapped}) / 1000 + 2; }`));
-  assert.equal(await s.page.locator('.coachbar .btn .icon + span').count(), 3, 'pause, back and next, each with its name');
   await s.page.evaluate(async () => { const { sensors } = await import('/js/ble/sensors.js'); sensors.stopDemo(); });
   await until('it waits for the legs', () => peek(s.page, '(app) => !app.session.clock.run'));
   await demo(s.page);
@@ -299,17 +298,20 @@ try {
   await until('the next step in watts', async () => /^daarna 10:00 op 225 W\s+nog \d+:\d\d$/.test(await then()));
   assert.equal(await s.page.locator('.rep.off').textContent(), 'interval 1/3 klaar');
   await until('the average of the interval done, in the rest', async () => (await average()) === await peek(s.page, '(app) => `gem. ${app.session.did.watts} W`'));
-  await until('my power over the bars', async () => /L/.test(await s.page.locator('.graph .ridden:not(.rim)').getAttribute('d').catch(() => '')));
-  const ys = [...(await s.page.locator('.graph .ridden:not(.rim)').getAttribute('d')).matchAll(/[ML][\d.]+ ([\d.]+)/g)].map(m => +m[1]);
-  assert.ok(ys.some(y => y > 20 && y < 80), `the warm-up and the rest as ridden, halfway up the bars: ${ys}`);
-  // The workout by 1%, quick taps adding up; the next step follows it. Its
-  // name says it is the workout, not the resistance, and so does a tap on it.
-  for (let i = 0; i < 3; i++) await s.page.getByRole('button', { name: 'Niveau voor iedereen: meer' }).click();
+  const rode = s.page.locator('.goals .main.rode:not(.rim)');
+  await until('my power over the plan', async () => /L/.test(await rode.getAttribute('d').catch(() => '')));
+  const ys = [...(await rode.getAttribute('d')).matchAll(/[ML][\d.]+ ([\d.]+)/g)].map(m => +m[1]);
+  assert.ok(ys.some(y => y > 20 && y < 80), `the warm-up and the rest as ridden, halfway up: ${ys}`);
+  // The workout by 1%, in the settings: quick taps add up, the next step
+  // follows it, and the box says so. A tap on it says what it is.
+  await settings(s.page, 'Vorm');
+  for (let i = 0; i < 3; i++) await s.page.getByRole('button', { name: 'Training: meer' }).click();
   await until('103%', async () => /^daarna 10:00 op 232 W/.test(await then()));
   assert.equal(await peek(s.page, '(app) => app.session.clock.level'), 1.03);
-  assert.match(await s.page.getByRole('group', { name: 'Niveau voor iedereen' }).innerText(), /Training\s*103%/);
-  await s.page.getByRole('button', { name: 'Niveau voor iedereen 103%: wat is dat?' }).click();
+  assert.match(await s.page.locator('.plan .mode').textContent(), / · 103%/);
+  await s.page.getByRole('button', { name: 'Training 103%: wat is dat?' }).click();
   await s.page.getByRole('dialog', { name: 'De training in procenten' }).getByText(/elk doel 5% meer watt/).waitFor();
+  await s.page.keyboard.press('Escape');
   await s.page.keyboard.press('Escape');
   // ERG off with a tap, and on again: as the setting.
   const erg = s.page.locator('.erg-btn');
@@ -321,21 +323,21 @@ try {
   await erg.click();
   await until('ERG on', async () => (await erg.getAttribute('aria-pressed')) === 'true');
   // What lies over the picture, in the settings (hud.js): each part gone and
-  // back at its switch, on the ride and in the drawing of it alike; with the
-  // workout off its step stays on one line with the target; the settings'
+  // back at its switch, on the ride and in the drawing of it alike; without the
+  // numbers the target stands with the step's time; the settings'
   // button always stays; large numbers; another look, whose text is light on
   // the ride, not on the notes or the sheets; kept for the next ride.
   const over = await settings(s.page, 'Scherm');
   const shows = (where, sel) => s.page.locator(`${where} ${sel}`).first().isVisible();
   const hudKept = () => s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.hud')));
-  for (const [part, sel, key] of [['Fietscomputer', '.dash', 'numbers'], ['Training', '.graph-box', 'workout'], ['Hoogteprofiel', '.course', 'profile'], ['Resourcemeter', '.meter', 'meter']]) {
+  for (const [part, sel, key] of [['Fietscomputer', '.dash', 'numbers'], ['Training en doelen', '.plan', 'workout'], ['Hoogteprofiel', '.course', 'profile'], ['Resourcemeter', '.meter', 'meter']]) {
     const sw = over.getByRole('switch', { name: new RegExp('^' + part) });
     for (const on of part === 'Resourcemeter' ? [true, false] : [false, true]) {
       await sw.click();
       await until(`${part} ${on ? 'on' : 'off'}`, async () => (await shows('.hud-pic', sel)) === on && (await shows('#app .ride', sel)) === on);
       assert.equal((await hudKept())[key], on);
       assert.equal(await sw.getAttribute('aria-checked'), String(on));
-      if (/^(numbers|workout)$/.test(key)) assert.equal(await shows('#app .ride', '.step .goal'), !on, `the target in the line of this step when ${part} is ${on ? 'on' : 'off'}`);
+      if (key === 'numbers') assert.equal(await shows('#app .ride', '.step .goal'), !on, `the target in the line of this step when ${part} is ${on ? 'on' : 'off'}`);
       assert.equal(await s.page.locator('#app .gear-btn').isVisible(), true);
     }
   }
@@ -356,13 +358,14 @@ try {
   await s.page.keyboard.press('Escape');
   await until('normal numbers', () => s.page.evaluate(() => !document.querySelector('.ride').classList.contains('big')));
   console.log('ok  what lies over the ride: each part off and on, in the settings\' drawing too, large numbers, a dark look, a number of the cycle computer from the list');
-  // What I ride over the highest bar shows as well: the graph makes room.
-  const [graphBox, ridden] = await s.page.evaluate(async () => {
-    const { bars, ridden } = await import('/js/screens/graphs.js'), w = { steps: [{ s: 60, p: 0.5 }, { s: 60, p: 1.2 }] }, g = bars(w);
-    ridden(g, w, [[[2.5, 0.5], [62.5, 1.8], [67.5, 1.7]]]);
-    return [g.getAttribute('viewBox').split(' ').map(Number), [...g.querySelector('.ridden').getAttribute('d').matchAll(/[ML][\d.]+ (-?[\d.]+)/g)].map(m => +m[1])];
+  // What I ride over the highest step shows as well: the graph makes room. The second goal lower down.
+  const [asks, rides, rpm] = await s.page.evaluate(async () => {
+    const { GoalGraph } = await import('/js/screens/graphs.js'), g = new GoalGraph(), ys = cls => [...g.el.querySelector(cls).getAttribute('d').matchAll(/[ML][\d.]+ ([\d.]+)/g)].map(m => +m[1]);
+    g.draw(0, 120, [{ k: 'w', ask: [[0, 60, 0.5, 0.5], [60, 120, 1.2, 1.2]], runs: [[[2.5, 0.5], [62.5, 1.8], [67.5, 1.7]]] }, { k: 'rpm', ask: [[0, 120, 90, 90]], runs: [[[2.5, 80], [62.5, 95]]] }]);
+    return [ys('.main.ask'), ys('.main.rode:not(.rim)'), ys('.second.rode:not(.rim)')];
   });
-  assert.ok(graphBox[1] === -50 && graphBox[3] === 150 && ridden[1] >= graphBox[1] && ridden[1] < ridden[2] && ridden[2] < 0, `150% of the highest bar: ${ridden} in ${graphBox}`);
+  assert.ok(rides[0] === asks[0] && rides[1] >= 4 && rides[1] < rides[2] && rides[2] < asks[2], `150% of the highest step: ${rides} by ${asks}`);
+  assert.ok(rpm[0] > rpm[1] && rpm[1] > 38, `the cadence in the lower part: ${rpm}`);
   // The bar keeps its size and its graph its place as the steps go by, from
   // the rest into the interval and into the rest after it, on a phone either way and on a tablet.
   const secs0 = await peek(s.page, '(app) => app.session.elapsed');
@@ -401,28 +404,22 @@ try {
   assert.deepEqual(await s.page.evaluate(() => window.avgs), [], 'no average of the rest in the interval');
   await until('my average of the interval', async () => /^gem\. \d+ W$/.test(await s.page.locator('.avg').innerText().catch(() => '')));
   console.log('ok  in a workout: the next step in watts, the time to go, the count, my average, my line over the bars; the workout by 1%, explained on a tap; ERG with a tap, big numbers in the settings; on to the next interval without the average of the rest');
-  // The coach's bar on one line, from a small phone up: pause, the level,
-  // back and next, with their names where they fit, else their icons
-  // alone, each still named. The extra targets and ERG are top right.
-  const bar = () => s.page.evaluate(() => {
-    const c = document.querySelector('.coachbar');
-    // One line: each of them beside each other, not one under another.
-    const rs = [...c.children].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect());
-    return { cls: c.className, lines: Math.max(...rs.map(r => r.top)) < Math.min(...rs.map(r => r.bottom)) ? 1 : 2, names: [...c.querySelectorAll('.btn:has(> .icon)')].map(e => e.getAttribute('aria-label')).filter(Boolean),
-      words: [...c.querySelectorAll('.btn:has(> .icon) > span')].filter(e => e.getClientRects().length).length,
-      top: [...document.querySelectorAll('.tools .btn')].map(e => e.getAttribute('aria-label') || e.textContent) };
-  });
-  for (const [width, height, cls] of [[1000, 1100, 'coachbar'], [390, 844, 'coachbar'], [320, 568, 'coachbar']]) {
+  // Top right two by two, from a small phone up, each named: the settings and
+  // zen at the right edge, under them back and next, pause and stop; nothing
+  // over another, and no bar at the bottom.
+  const grid = () => s.page.evaluate(() => ({ low: document.querySelector('.controls').offsetHeight,
+    at: [...document.querySelectorAll('.tools .btn')].map(e => { const r = e.getBoundingClientRect(); return [e.getAttribute('aria-label') || e.textContent, Math.round(r.left), Math.round(r.top), r.width, r.height]; }) }));
+  for (const [width, height] of [[1000, 1100], [390, 844], [320, 568]]) {
     await s.page.setViewportSize({ width, height });
-    await until(`the bar at ${width} px`, async () => (await bar()).cls === cls);
-    const b = await bar();
-    assert.equal(b.lines, 1, `${width} px: one line`);
-    assert.equal(b.words > 0, cls === 'coachbar', `${width} px: names ${cls === 'coachbar' ? 'shown' : 'gone'}`);
-    for (const name of [/^(Pauze|Verder)$/, /^Stap terug$/, /^Volgende stap$/]) assert.ok(b.names.some(x => name.test(x)), `${width} px: ${name} named`);
-    assert.deepEqual(b.top, ['Stop', 'Extra doelen', 'ERGaan', 'Instellingen', 'Zen'], `${width} px: top right`);
+    await sleep(400);
+    const { low, at } = await grid();
+    assert.equal(low, 0, `${width} px: no bar`);
+    assert.deepEqual(at.map(x => x[0].replace('Verder', 'Pauze')), ['Doelen', 'Instellingen', 'ERGaan', 'Zen', 'Stap terug', 'Volgende stap', 'Pauze', 'Stop'], `${width} px`);
+    for (let i = 0; i < 8; i += 2) assert.ok(at[i][2] === at[i + 1][2] && at[i + 1][1] === at[1][1] && at[i][1] === at[0][1] && at[i][3] >= 44 && at[i][4] >= 44, `${width} px: ${at}`);
+    assert.ok(at[1][1] + at[1][3] > width - 12, 'at the right edge');
   }
   await s.page.setViewportSize({ width: 390, height: 844 });
-  console.log('ok  the coach’s bar on one line from 320 px, each button with its name; stop, the targets and ERG top right');
+  console.log('ok  the buttons top right two by two from 320 px, each named, and no bar at the bottom');
   // The numbers change with a tap, and stay so: W/kg, VAM, the ride's time,
   // the clock, the distance to go: the next of its kind. What W/kg and VAM
   // are is said as they come.
@@ -603,15 +600,17 @@ try {
   await t.page.getByRole('button', { name: 'Start', exact: true }).click();
   await until('the test runs', () => peek(t.page, '(app) => app.session?.elapsed > 2 && app.session.test'));
   await until('some 25 minutes to go', async () => /\snog 24:[45]\d$/.test(await t.page.locator('.then').innerText()));
-  assert.equal(await t.page.getByRole('group', { name: 'Niveau voor iedereen' }).count(), 0, 'no level in a test');
+  await settings(t.page, 'Vorm');
+  assert.equal(await t.page.getByRole('group', { name: 'Training' }).count(), 0, 'no level in a test');
+  await t.page.keyboard.press('Escape');
   // Skipped, and taken back: as if nothing happened. Then skipped for good.
   // Back within Back's 6 s, in the page: the test says a skip within a second.
   const off = () => peek(t.page, '(app) => app.session.testOff');
   assert.deepEqual(await peek(t.page, `async (app) => {
-    const tap = name => document.querySelector('.coachbar [aria-label="' + name + '"]').click();
+    const tap = name => document.querySelector('.tools [aria-label="' + name + '"]').click();
     tap('Volgende stap');
     for (let i = 0; i < 50 && app.session.testOff !== 'skip'; i++) await new Promise(r => setTimeout(r, 100));
-    const said = app.session.testOff, yellow = document.querySelector('.coachbar [aria-label="Stap terug"]').classList.contains('undo');
+    const said = app.session.testOff, yellow = document.querySelector('.tools [aria-label="Stap terug"]').classList.contains('undo');
     tap('Stap terug');
     return [said, yellow];
   }`), ['skip', true], 'a skip, Back yellow');

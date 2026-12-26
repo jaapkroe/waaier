@@ -226,7 +226,7 @@ try {
   await x.page.waitForFunction(() => document.querySelector('.power')?.textContent === '215', null, { timeout: 15000 });
   await until('the ride', () => peek(x.page, 'app => app.session.wait === 0'));
   // Beside the step, the workout's name.
-  assert.equal(await x.page.locator('.step .mode').textContent(), await x.page.evaluate(async () => (await import('/js/main.js')).app.session.workout.name));
+  assert.equal(await x.page.locator('.plan .mode').textContent(), await x.page.evaluate(async () => (await import('/js/main.js')).app.session.workout.name));
   const samples = () => x.page.evaluate(async () => (await import('/js/main.js')).app.session.rec.samples.length);
   const drop = () => x.page.evaluate(() => { window.down = true; window.device.gatt.connected = false; window.device.dispatchEvent(new Event('gattserverdisconnected')); });
   const wattsAgain = n => x.page.waitForFunction(k => { const w = window.wrote.slice(k).map(o => o[0]); return w.includes(0) && w.indexOf(5) > w.indexOf(0); }, n, { timeout: 8000 });

@@ -41,9 +41,9 @@ try {
   // A low ceiling: the app lowers each one's target, and her screen has the
   // target the rider's own screen asks, that the heart rate lowered it, and
   // of whom the maximum is a guess.
-  await board.getByRole('button', { name: 'Extra doelen' }).click();
-  const more = open(p).getByRole('button', { name: 'Hartslag: meer' }), less = open(p).getByRole('button', { name: 'Hartslag: minder' });
-  await more.click();
+  await board.getByRole('button', { name: 'Doelen' }).click();
+  const less = open(p).getByRole('button', { name: 'Hartslag: minder' });
+  await open(p).getByRole('radio', { name: 'Hartslag' }).click();
   for (const x of ['80%', '75%', '70%', '65%', '60%']) { await less.click(); await open(p).getByText(x, { exact: true }).waitFor(); }
   await p.page.keyboard.press('Escape');
   // Hearts well over it from here on, not once the demo's have come up; past 10 s of it the first watts go.

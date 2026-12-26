@@ -131,7 +131,8 @@ try {
   await until('115% of 260 W', async () => (await want(a)) === 299);
   assert.equal(await want(c), 357, '115% of 310 W');
   // The level by 1%: taps quicker than the room answers add up.
-  for (let i = 0; i < 3; i++) await s.page.getByRole('button', { name: /Niveau voor iedereen: minder/ }).click();
+  await settings(s.page, 'Vorm');
+  for (let i = 0; i < 3; i++) await s.page.getByRole('button', { name: 'Training: minder' }).click();
   await until('97% of that', () => peek(a.page, '(app, net) => net.room.clock.level === 0.97'));
   // The coach's word stays 8 s, to be read on the bike; then it stays in the
   // line over the road, until the next. Timed on the phone itself, which a
@@ -143,8 +144,8 @@ try {
     let from = 0;
     const look = setInterval(() => { if (on()) from ||= performance.now(); else if (from) { clearInterval(look); ok(performance.now() - from); } }, 50);
   }));
-  await s.page.getByRole('button', { name: /Niveau voor iedereen: meer/ }).click();
-  await s.page.getByRole('button', { name: /Niveau voor iedereen: meer/ }).click();
+  for (let i = 0; i < 2; i++) await s.page.getByRole('button', { name: 'Training: meer' }).click();
+  await s.page.keyboard.press('Escape');
   await until('99% of that', async () => (await want(a)) === 296);
   await until('the coach says it', async () => (await noteOf(a)) === 'Coach: iedereen 99%', 3000);
   await shot(a, 'coach-says-phone');
@@ -158,9 +159,11 @@ try {
   await s.page.keyboard.press('Escape');
   const open = r => r.page.locator('dialog[open]').last();
   // Each rider a little harder or easier, as far as the coach allows.
+  await settings(a.page, 'Vorm');
   for (let i = 0; i < 2; i++) { await a.page.getByRole('button', { name: 'Mijn eigen niveau: meer' }).click(); await sleep(300); }
+  await a.page.keyboard.press('Escape');
   await until('Jaap 2% more', async () => (await want(a)) === Math.round(260 * 1.15 * 0.99 * 1.02));
-  await s.page.getByRole('button', { name: 'Extra doelen' }).click();
+  await settings(s.page, 'Vorm');
   // On a link of half a second: the sheet has the new number when the room
   // answers, so that the next tap goes on from it.
   await s.page.evaluate(() => { const w = window.sockets.at(-1); w.send = m => setTimeout(() => WebSocket.prototype.send.call(w, m), 500); });
@@ -248,25 +251,24 @@ try {
   await until('the five gone', () => peek(a.page, '(app, net) => net.room.riders.length === 3'));
   for (const w of more) w.close();
   console.log('ok  eight riders: on a phone, sideways and on a laptop every tile in sight');
-  await s.page.getByRole('button', { name: 'Extra doelen' }).click();
-  // The threshold chosen before there is a ceiling, and kept: the first + is of it.
-  const lt = () => peek(s.page, '(app, net) => net.room.clock.lt || 0');
-  await s.page.getByRole('radio', { name: 'drempel' }).click();
-  assert.equal(await s.page.getByRole('radio', { name: 'drempel' }).getAttribute('aria-checked'), 'true', 'it stays on the threshold');
-  await s.page.getByRole('button', { name: /Hartslag: meer/ }).click();
-  await until('95% of the threshold', () => peek(a.page, '(app) => app.session.target().hr === Math.round(0.95 * Math.round(0.9 * 188))'));
-  await until('Targets is on', async () => / on/.test(await s.page.locator('.aim-btn').getAttribute('class')));
-  for (const x of [1, 1.05, 1.1, 0]) {
-    await s.page.getByRole('button', { name: /Hartslag: meer/ }).click();
+  // The second goal, one at a time: a ceiling of the heart rate, of each one's
+  // maximum or threshold, or a cadence, for everyone.
+  await s.page.getByRole('button', { name: 'Doelen' }).click();
+  const lt = () => peek(s.page, '(app, net) => net.room.clock.lt || 0'), goal2 = name => open(s).getByRole('radiogroup', { name: 'Tweede doel' }).getByRole('radio', { name });
+  await goal2('Hartslag').click();
+  await open(s).getByRole('radio', { name: 'drempel' }).click();
+  await until('85% of the threshold', () => peek(a.page, '(app) => app.session.target().hr === Math.round(0.85 * Math.round(0.9 * 188))'));
+  await until('Goals is on', async () => / on/.test(await s.page.locator('.aim-btn').getAttribute('class')));
+  for (const x of [0.9, 0.95, 1, 1.05, 1.1]) {
+    await open(s).getByRole('button', { name: 'Hartslag: meer' }).click();
     await until(`the threshold at ${x}`, async () => (await lt()) === x);
-    await open(s).getByText(x ? `${Math.round(x * 100)}%` : 'uit', { exact: true }).first().waitFor();
+    await open(s).getByText(`${Math.round(x * 100)}%`, { exact: true }).first().waitFor();
   }
-  assert.equal(await s.page.getByRole('radio', { name: 'drempel' }).getAttribute('aria-checked'), 'true', 'off, still of the threshold');
-  await s.page.getByRole('radio', { name: 'maximum' }).click();
-  await s.page.getByRole('button', { name: /Trapfrequentie: meer/ }).click();
-  await s.page.getByRole('button', { name: /Hartslag: meer/ }).click();
+  await goal2('Trapfrequentie').click();
+  await until('a cadence, and no ceiling', () => peek(a.page, '(app) => { const t = app.session.target(); return t.rpm === 90 && t.hr === 0; }'));
+  await goal2('Hartslag').click();
   await shot(s, 'targets-sideways');
-  await until('targets', () => peek(a.page, '(app) => { const t = app.session.target(); return t.rpm === 90 && t.hr === Math.round(188 * 0.85); }'));
+  await until('a ceiling, and no cadence', () => peek(a.page, '(app) => { const t = app.session.target(); return t.rpm === 0 && t.hr === Math.round(188 * 0.85); }'));
   // A target reads at its number, also where that is the large one of the cycle computer.
   const wears = fields => a.page.evaluate(async x => { (await import('/js/hud.js')).setHud({ fields: x }); (await import('/js/main.js')).app.refresh(); }, fields);
   await wears(['hr', 'rpm', 'w', 'kmh', 'km']);
@@ -443,7 +445,13 @@ try {
       && (/ m$/.test(t[n].text) ? secs < 1.3 && Math.abs(parseInt(t[n].text) - m) < 3 : secs > 0.7 && Math.abs(parseInt(t[n].text) - secs) < 1.5)));
   }, 8000);
   await until('my place on my own', async () => /^[123]e van 3$/.test((await tiles(a)).Jij.text) && (await a.page.locator('.race strong').textContent()) === (await tiles(a)).Jij.text, 5000);
-  assert.equal(await s.page.getByRole('button', { name: 'Extra doelen' }).count(), 0, 'no targets without a workout');
+  assert.equal(await s.page.getByRole('button', { name: 'Volgende stap' }).count(), 0, 'no steps without a workout');
+  // The goals of a ride without one are one's own.
+  await a.page.getByRole('button', { name: 'Doelen' }).click();
+  await a.page.getByRole('radiogroup', { name: 'Hoofddoel' }).getByRole('radio', { name: 'Trapfrequentie' }).click();
+  assert.deepEqual([await peek(a.page, '(app) => app.session.target().rpm'), await peek(s.page, '(app) => app.session.target().rpm')], [90, 0]);
+  await a.page.getByRole('radiogroup', { name: 'Hoofddoel' }).getByRole('radio', { name: 'Geen' }).click();
+  await a.page.keyboard.press('Escape');
   await until('the yellow ring for who is in front', () => a.page.evaluate(n => document.querySelector('.tile.first')?.textContent.includes(n === 'Jaap' ? 'Jij' : n), name), 5000);
   // A tile is as wide as its numbers, on the tablet as it lies and upright.
   const cut = r => r.page.evaluate(() => [...document.querySelectorAll('.faces .tile')].filter(t => {

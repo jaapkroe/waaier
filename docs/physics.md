@@ -300,7 +300,8 @@ the next start.
 
 In a workout the trainer holds your target (ERG) and the slope only sets your
 speed. Or it follows the route, and you find the target yourself. The rider
-chooses.
+chooses. Without a workout the trainer follows the route, until you turn ERG on:
+then it holds a goal of watts of your own.
 
     watts = FTP · step · everyone's level · your level by the coach · your own level · heart rate guard
 

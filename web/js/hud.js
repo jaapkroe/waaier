@@ -5,7 +5,8 @@
 // the same elements and classes (computer, wear), the same css.
 import { hexOf } from './engine/kit.js';
 import { WORKOUTS } from './engine/workout.js';
-import { bars } from './screens/graphs.js';
+import { asked } from './engine/goals.js';
+import { GoalGraph } from './screens/graphs.js';
 import { store } from './store.js';
 import { T, choice, fill, fmt, h, icon, inkOn, lang, sheet, toggle } from './ui.js';
 
@@ -17,8 +18,8 @@ export const PARTS = () => [
   ['positions', T('Plaats en finish', 'Place and finish'), T('De hoeveelste je bent, hoe ver de finish nog is, en je tijd op een klim of sprint',
     'Your place, how far the finish is, and your time on a climb or sprint'), true],
   ['numbers', T('Fietscomputer', 'Cycle computer'), T('Je vermogen, hartslag en wat je hieronder kiest', 'Your power, heart rate and what you choose below'), true],
-  ['workout', T('Training', 'Workout'), T('De blokken en wat er komt. Uit: alleen deze stap, met je doel en de tijd',
-    'The blocks and what comes. Off: this step alone, with your target and the time'), true],
+  ['workout', T('Training en doelen', 'Workout and goals'), T('Hoe lang deze stap nog duurt, wat er komt, en je doelen met wat je rijdt',
+    'How long this step still takes, what comes, and your goals with what you ride'), true],
   ['profile', T('Hoogteprofiel', 'Height profile'), T('De helling, de volgende klim, en wie waar rijdt', 'The slope, the next climb, and who rides where'), true],
   ['places', T('Waar je bent', 'Where you are'), T('Even een regel als je een dorp in rijdt, of een genummerde bocht om: Huez, bocht 7',
     'A line for a moment as you ride into a village, or round a numbered bend: Huez, bend 7'), true],
@@ -81,7 +82,7 @@ export function hud() {
     ...Object.fromEntries(PARTS().map(([k, , , on]) => [k, [own[k], was[k], on].find(x => typeof x === 'boolean')])),
     size: own.size === 'big' || (!own.size && store.get('big') === true) ? 'big' : 'normal',
     look: ['dark', 'light'].includes(own.look) ? own.look : 'clear',
-    stat: STATS().some(([k]) => k === own.stat) ? own.stat : 'secs',
+    stat: STATS().some(([k]) => k === own.stat) ? own.stat : '',
     fields: five(Array.isArray(own.fields) ? own.fields : [old.power, 'rpm', 'hr', old.speed, old.dist]),
   };
 }
@@ -102,9 +103,12 @@ export function nextField(i) {
   return [...kind.slice(at + 1), ...kind.slice(0, at)].find(k => !fields.includes(k));
 }
 
-// The next of what the riders' tiles say.
-export function nextStat() {
-  const all = STATS(), next = all[(all.findIndex(([k]) => k === hud().stat) + 1) % all.length];
+// What the riders' tiles say: as chosen, or until then how far off each is, and
+// in a workout how hard it is for them.
+export const statOf = workout => hud().stat || (workout ? 'pct' : 'secs');
+// The next of it, chosen.
+export function nextStat(workout) {
+  const all = STATS(), now = statOf(workout), next = all[(all.findIndex(([k]) => k === now) + 1) % all.length];
   setHud({ stat: next[0] });
   return next;
 }
@@ -133,25 +137,36 @@ export function wear(el, group) {
   el.classList.toggle('big', o.size === 'big');
   el.classList.toggle('alone', !group || !o.riders);
   el.dataset.look = o.look;
-  const view = el.querySelector('.view');
-  view.classList.toggle('has-course', o.profile && !!view.querySelector('.course'));
   return o;
 }
 const PLACE = 110; // px: the room my place takes, with a climb and the finish under it
 const LOW = 400; // px: a picture lower than this, a phone on its side, is low
 const SHORT = 600; // px: a screen lower than this, a small phone, has no height to spare
+const [CORNER, BESIDE] = [130, 540]; // px: a map smaller than 90 reads no more; from so wide on (css) it stands beside the foot
 const ROWS = 5;  // tiles, more than which take too much of a phone's picture; not where a camera is on
 // Its size: a low picture; the riders' tiles in one line each on a phone
 // (css, slim); and, sideways, the numbers beside the riders where they are
-// too tall for under them (css, tight). anew: try that again.
+// too tall for under them (css, tight). anew: try that again. And for the css
+// how high what stands at the foot of the picture is, without the line over
+// the road (--foot), and how far the buttons top right reach into it (--tools).
 export function settle(el, anew = true) {
-  const [view, dash] = ['.view', '.dash'].map(x => el.querySelector(x));
+  const [view, dash, foot, tools] = ['.view', '.dash', '.foot', '.tools'].map(x => el.querySelector(x));
   el.classList.toggle('slim', innerHeight < SHORT || (el.querySelectorAll('.tile').length > ROWS && !el.querySelector('.tile video')));
   if (anew) el.classList.remove('tight');
   if (dash.offsetHeight + 8 > view.offsetHeight) el.classList.add('tight');
   el.classList.toggle('low', view.offsetHeight < LOW);
   // Sideways my place stands at the left edge, over the numbers, where both fit.
   el.classList.toggle('over', !el.classList.contains('tight') && dash.offsetHeight + PLACE < view.offsetHeight);
+  const down = (x, y = 0) => { for (let e = x; e && e !== el; e = e.offsetParent) y += e.offsetTop; return y; };
+  const high = [...foot.children].find(x => x.offsetHeight && !x.classList.contains('shelter'));
+  const low = high ? view.offsetHeight - (down(high) - down(view)) : 0, top = Math.max(0, ...[...tools.children].map(x => down(x, x.offsetHeight) - down(view)));
+  view.style.setProperty('--foot', `${low}px`);
+  // The map beside it stands on the line of the profile, not on that of whose map it is.
+  const last = [...foot.children].findLast(x => x.offsetHeight && !x.matches('.shelter, .by'));
+  view.style.setProperty('--base', `${last ? view.offsetHeight - down(last, last.offsetHeight) + down(view) : 8}px`);
+  view.style.setProperty('--tools', `${top}px`);
+  // No room for the map in the corner, over the foot and under the buttons.
+  el.classList.toggle('no-corner', view.offsetWidth < BESIDE && view.offsetHeight - low - top - (view.querySelector('.callbtns > *') ? 52 : 0) < CORNER);
 }
 
 // ---------- the settings ----------
@@ -164,33 +179,39 @@ const svg = (box, ...paths) => {
   return el;
 };
 
+const TOOLS = ['target', 'tune', '', 'lotus', 'prev', 'skip', 'pause', 'stop']; // the buttons top right, two by two (ride.js)
 // The ride's screen in small, as chosen: the elements of the ride with made
 // up numbers, as large as this screen and then drawn smaller, so that the
 // ride's own css lays them out, upright or sideways.
 function drawing() {
   const o = hud();
-  const said = { secs: ['4 s', '12 s'], m: ['38 m', '110 m'], w: ['231 W', '204 W'], pct: ['92%', '78%'] }[o.stat], far = ['secs', 'm'].includes(o.stat);
+  const stat = statOf(false), said = { secs: ['4 s', '12 s'], m: ['38 m', '110 m'], w: ['231 W', '204 W'], pct: ['92%', '78%'] }[stat], far = ['secs', 'm'].includes(stat);
   const tile = (name, color, live, mine) => h('span', { class: 'tile' + (mine ? ' mine' : ''), style: { '--c': hexOf(color), '--on': inkOn(hexOf(color)) } },
     h('span', { class: 'shot' }, h('i', { class: 'jersey' }, name[0])), h('span', { class: 'cap' }, h('b', {}, h('span', {}, name)), h('span', { class: 'live' }, live)));
   const gap = (up, text) => h('span', { class: 'gap' }, icon(up ? 'up' : 'down'), text);
   const dash = h('div', { class: 'dash', style: { '--zone': 'var(--z3)' } });
   const goal = () => h('span', { class: 'goal t-good' }, icon('check'), h('span', {}, T('doel ', 'target '), h('b', {}, '220 W')));
   computer(dash, o.fields, h('div', { class: 'aim' }, goal()));
+  const w = WORKOUTS.find(x => x.id === 'cadence'), graph = new GoalGraph();
+  graph.draw(0, w.steps.reduce((a, x) => a + x.s, 0), [{ k: 'w', ask: asked(w, x => x.p), runs: [[[20, 0.5], [300, 0.72], [480, 0.69], [600, 0.61], [780, 0.7]]] },
+    { k: 'rpm', ask: asked(w, x => x.rpm), runs: [[[20, 84], [310, 90], [330, 104], [480, 106], [500, 86], [600, 85], [630, 103], [780, 105]]] }]);
+  const step = h('div', { class: 'step' }, h('strong', {}, '1:20'), h('b', { class: 'rep' }, '2/5'), h('div', { class: 'aim' }, goal()));
+  const plan = h('div', { class: 'plan' }, h('div', { class: 'p-top' }, step,
+    h('div', { class: 'mode' }, T(...w.name)), h('div', { class: 'then' }, h('span', {}, T('daarna 2:00 op 140 W', 'then 2:00 at 140 W')))),
+  h('div', { class: 'graph-box' }, graph.el));
   const el = h('div', { class: 'ride training', inert: true, 'aria-hidden': 'true' },
     h('div', { class: 'scene' }, svg('0 0 100 100', ['land', 'M0 45Q30 38 55 44T100 42V100H0Z'], ['road', 'M49 46L30 100H75L52 46Z'])),
     h('div', { class: 'view' },
-      h('div', { class: 'course' }, h('div', { class: 'c-top' }, h('span', { class: 'c-left' }, h('b', {}, fmt.num(4.2, 1) + '%')),
+      h('div', { class: 'foot' }, plan, h('div', { class: 'course' }, h('div', { class: 'c-top' }, h('span', { class: 'c-left' }, h('b', {}, fmt.num(4.2, 1) + '%')),
         h('span', { class: 'c-right' }, T('klim over 250 m', 'climb in 250 m'))),
-        svg('0 0 100 30', ['hill', 'M0 27Q20 26 38 16T70 8T100 20V30H0Z'])),
+        svg('0 0 100 30', ['hill', 'M0 27Q20 26 38 16T70 8T100 20V30H0Z']))),
       o.map && h('div', { class: 'map corner' }, svg('0 0 100 100', ['way', 'M18 80C5 40 40 60 45 35S85 10 82 45S60 95 40 84'])),
       o.meter && h('div', { class: 'meter' }, h('span', {}, '60 fps · 3D'))),
     h('div', { class: 'race' }, h('strong', {}, T('2e van 3', '2nd of 3')), h('div', { class: 'list' }, h('span', {}, T('finish over 8,4 km', 'finish in 8.4 km')))),
     h('div', { class: 'top' }, h('div', { class: 'faces' }, tile('Fem', 1, far ? gap(true, said[0]) : said[0]), tile('Wout', 4, far ? gap(false, said[1]) : said[1]),
-      tile(T('Jij', 'You'), 2, far ? T('2e van 3', '2nd of 3') : o.stat === 'w' ? '215 W' : '86%', true)),
-      h('div', { class: 'tools' }, ['stop', 'tune', 'lotus'].map(x => h('span', { class: 'btn' + (x === 'stop' ? ' stop-btn' : '') }, icon(x))))),
-    dash,
-    h('div', { class: 'plan' }, h('div', { class: 'step' }, h('strong', {}, '6:40'), h('b', { class: 'rep' }, '2/3'), h('div', { class: 'aim' }, goal())),
-      h('div', { class: 'then' }, h('span', {}, T('daarna 4:00 op 140 W', 'then 4:00 at 140 W'))), h('div', { class: 'graph-box' }, bars(WORKOUTS.find(w => w.id === 'sweet')))));
+      tile(T('Jij', 'You'), 2, far ? T('2e van 3', '2nd of 3') : stat === 'w' ? '215 W' : '86%', true)),
+      h('div', { class: 'tools' }, TOOLS.map((x, i) => x && h('span', { class: 'btn' + (i % 2 ? '' : ' l') + (x === 'stop' ? ' stop-btn' : '') }, icon(x))))),
+    dash);
   const names = PARTS().filter(([k]) => o[k]).map(x => x[1]).join(', ');
   const box = h('div', { class: 'hud-pic', role: 'img',
     'aria-label': T(`Je scherm onderweg: ${names || 'alleen het beeld'}`, `Your screen on the way: ${names || 'the picture alone'}`) }, el);
@@ -220,7 +241,7 @@ export function screenTab(app, draw) {
     drawing(),
     PARTS().filter(([k]) => has[k] !== false).map(([k, name, what]) => [toggle(name, what, o[k], v => set({ [k]: v })),
       k === 'riders' && o.riders && h('div', { class: 'field tall' }, h('b', {}, T('Bij elke renner', 'With each rider')),
-        choice(T('Bij elke renner', 'With each rider'), STATS().map(([s, name]) => [s, name]), o.stat, v => set({ stat: v })),
+        choice(T('Bij elke renner', 'With each rider'), STATS().map(([k, name]) => [k, name]), statOf(!!s?.workout), v => set({ stat: v })),
         h('p', { class: 'hint' }, T('Onderweg geeft een tik op je eigen naam de volgende.', 'On the way a tap on your own name gives the next.')))]),
     row(T('Grootte', 'Size'), [['normal', T('Normaal', 'Normal')], ['big', T('Groot', 'Large')]], o.size, 'size'),
     row(T('Uiterlijk', 'Look'), [['light', T('Licht', 'Light')], ['dark', T('Donker', 'Dark')], ['clear', T('Doorzichtig', 'See-through')]], o.look, 'look'),

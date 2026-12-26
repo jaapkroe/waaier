@@ -140,11 +140,11 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // The weather, with the route, and a wind: its arrow then is over the profile.
   await tap(/Seizoen, tijd, weer en wind/); await page.getByRole('radio', { name: '5', exact: true }).click(); await see('sky'); await page.keyboard.press('Escape');
   await tap('Start', { exact: true }); await off(page); await sleep(1500); await see('solo-training');
-  await tap(/^Niveau voor iedereen 100%: wat is dat/); await see('level'); await page.keyboard.press('Escape');
+  await settings(page, 'Vorm'); await see('ride-settings-body'); await tap(/^Training 100%: wat is dat/); await see('level'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await big(true); await see('solo-training-big');
   await screen(['radio', 'Donker']); await see('solo-training-big-dark'); await big(false); await see('solo-training-dark');
   await screen(['radio', 'Licht'], ['switch', /^Training/], ['switch', /^Fietscomputer/]); await see('solo-training-off'); await screen(['switch', /^Training/], ['switch', /^Fietscomputer/]);
-  await tap('Extra doelen'); await see('targets'); await page.keyboard.press('Escape');
+  await tap('Doelen'); await page.getByRole('radio', { name: 'Hartslag' }).click(); await see('targets'); await page.keyboard.press('Escape');
   // The same sheet on the way: without what cannot be chosen then.
   await tap('Instellingen', { exact: true }); await see('ride-settings'); await settings(page, 'Rijden'); await see('ride-settings-ride'); await page.keyboard.press('Escape');
   await tap('Stop', { exact: true }); await see('stop');
@@ -273,7 +273,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap('Volgende stap'); await page.locator('.rep:not(.off)').waitFor({ timeout: 10000 }); await see('group-coach-interval');
   // A second Next within a second is the same tap (ride.js): this one comes later.
   await sleep(1100); await tap('Volgende stap'); await page.locator('.rep.off').waitFor({ timeout: 10000 });
-  await page.locator('.step .avg').waitFor({ timeout: 10000 }); await see('group-coach-rest');
+  await page.locator('.step .avg').waitFor({ timeout: 10000, state: 'attached' }); await see('group-coach-rest');
   await look(joined, 'group-rider');
   await joined.getByRole('button', { name: 'Wilhelmina: duim omhoog, beeld en uitleg' }).click();
   await joined.getByRole('button', { name: 'Uitleg: % van je FTP' }).click(); await look(joined, 'tile-pct');
@@ -295,7 +295,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await jo.locator('.shout.show').waitFor(); await look(jo, 'shout');
   await tap('Rijscherm');
   await tap('Berichten'); await see('chat'); await page.keyboard.press('Escape');
-  await jo.getByRole('button', { name: 'Mijn eigen niveau: meer' }).waitFor(); await look(jo, 'ride-own');
+  await settings(jo, 'Vorm'); await jo.getByRole('button', { name: 'Mijn eigen niveau: meer' }).waitFor(); await look(jo, 'ride-own'); await jo.keyboard.press('Escape');
   await jo.locator('.faces .tile[aria-label^="Wilhelmina"]').click(); await look(jo, 'rider-bits'); await jo.keyboard.press('Escape');
   // After the ride, the group's numbers side by side; and who leads, for the others.
   await page.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (!samples.length) await new Promise(r => setTimeout(r, 200)); while (samples.length < 40) samples.push([...samples.at(-1)]); });

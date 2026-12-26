@@ -829,8 +829,8 @@ function callRow(r) {
 export function coachSheet(r) {
   sheet(T('Wie is de coach?', 'Who is the coach?'), (_, close) => [
     h('p', {},
-      T('De coach bepaalt het plan: zwaarder of lichter, de volgende stap, en extra doelen voor trapfrequentie en hartslag. Meefietsen hoeft niet.',
-      'The coach runs the plan: harder or easier, the next step, and extra targets for cadence and heart rate. The coach need not ride.')),
+      T('De coach bepaalt het plan: zwaarder of lichter, de volgende stap, en een tweede doel voor trapfrequentie of hartslag. Meefietsen hoeft niet.',
+      'The coach runs the plan: harder or easier, the next step, and a second goal for cadence or heart rate. The coach need not ride.')),
     r.riders.map(p => btn(p.name, () => { net.send({ t: 'coach', id: p.id }); close(); }, { cls: 'wide' + (p.id === r.coach ? ' go' : '') })),
     btn(T('Geen coach', 'No coach'), () => { net.send({ t: 'coach', id: '' }); close(); }, { cls: 'wide' + (r.coach ? '' : ' go') }),
   ]);

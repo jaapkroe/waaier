@@ -126,6 +126,9 @@ function rideSheet() {
       [T('Tik op je eigen naam', 'Tap your own name'), T('en bij iedereen staat iets anders: seconden, meters, watt of % van hun FTP.',
         'and everyone shows something else: seconds, metres, watts or % of their FTP.')],
       [T('Tik op een renner', 'Tap a rider'), T('voor een duim omhoog.', 'to give a thumbs-up.')],
+      [T('Tik op de roos', 'Tap the target'), T('voor een doel, ook zonder training: watt, trapfrequentie of hartslag, en nog een tweede. '
+        + 'Met ERG aan houdt de trainer je watts vast.',
+        'for a goal, without a workout too: watts, cadence or heart rate, and a second one. With ERG on the trainer holds your watts.')],
       [T('Tik op het poppetje in kleermakerszit', 'Tap the figure sitting cross-legged'), T('en je hebt alleen de weg en de renners nog. Nog een keer, en alles is terug.',
         'and only the road and the riders are left. Tap again and all of it is back.')],
     ]),

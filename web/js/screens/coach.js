@@ -215,7 +215,7 @@ export const toGo = m => { const x = m < 950 ? `${Math.max(50, Math.round(m / 50
 // gap to who is in front, and their time at the finish), the cadence, the
 // heart rate and its share of their maximum (of who gave none, in beats
 // only), and their level. A face: the picture large; a row: the rider's level and a word to
-// them (open). road: back to the road. tools: the extra targets and ERG,
+// them (open). road: back to the road. tools: the goals, ERG and the workout's buttons,
 // top right as on the road, filled by the ride screen.
 export function coachBoard(s, { open, road }) {
   const mean = new Mean();

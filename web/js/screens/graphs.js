@@ -1,6 +1,7 @@
 // A workout as bars in the colours of the zones, a route as its heights;
 // after a ride its power, heart and legs over the time. The road from
 // above is map.js.
+import { reach } from '../engine/goals.js';
 import { length, zone, zoneOf } from '../engine/workout.js';
 import { T, ZONES, fill, fmt, h } from '../ui.js';
 
@@ -15,7 +16,7 @@ export const svg = (tag, props, ...kids) => {
 export function bars(w, { small = false, hot = null } = {}) {
   const total = length(w);
   const H = 100;
-  const top = topOf(w);
+  const top = Math.max(1.1, ...w.steps.map(s => Math.max(...[s.p].flat()))); // the share of FTP at the top
   const s = svg('svg', { class: 'graph' + (small ? ' small' : ''), viewBox: `0 0 ${total} ${H}`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   let x = 0;
   for (const [i, step] of w.steps.entries()) {
@@ -32,18 +33,32 @@ export function bars(w, { small = false, hot = null } = {}) {
 // The share of FTP at the top of a workout's bars.
 const topOf = w => Math.max(1.1, ...w.steps.map(s => Math.max(...[s.p].flat())));
 
-// What was ridden, over a workout's bars: runs of [second, share of the
-// plan], as Trace gives them, in a rim of the look's paper so it shows on every
-// colour. Over the highest bar the whole graph makes room, a tenth of it at a
-// time, up to OVER times as high.
-const OVER = 2;
-export function ridden(graph, w, runs) {
-  const top = topOf(w), high = Math.min(OVER, Math.max(1, Math.ceil(Math.max(0, ...runs.flat().map(([, p]) => p / top)) * 10) / 10));
-  const d = runs.map(r => r.map(([t, p], i) => `${i ? 'L' : 'M'}${t} ${(100 - Math.min(high, p / top) * 100).toFixed(1)}`).join('')
-    + (r.length === 1 ? 'l0 0' : '')).join('');
-  graph.setAttribute('viewBox', `0 ${100 - 100 * high} ${length(w)} ${100 * high}`);
-  if (!graph.querySelector('.ridden')) graph.append(svg('path', { class: 'ridden rim' }), svg('path', { class: 'ridden' }));
-  for (const l of graph.querySelectorAll('.ridden')) l.setAttribute('d', d);
+// The goals of a ride on one time (engine/goals.js): the main one over the
+// whole height, on a pale field; the second, where there is one, lower
+// down, on a height of its own; and over each what I rode. Its colours: app.css.
+const HIGH = [96, 62]; // % of the height each takes
+export class GoalGraph {
+  constructor() {
+    this.el = svg('svg', { class: 'graph goals', viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
+    const line = cls => svg('path', { class: cls });
+    this.field = line('main field');
+    this.lines = ['main', 'second'].map(k => ({ ask: line(`${k} ask`), rode: [line(`${k} rode rim`), line(`${k} rode`)] }));
+    this.el.append(this.field, ...this.lines.map(l => l.ask), ...this.lines.flatMap(l => l.rode));
+  }
+
+  // From and to, in seconds; plots: [{k, ask, runs}], the main one first.
+  draw(from, to, plots) {
+    const x = t => (((Math.min(to, Math.max(from, t)) - from) / (to - from)) * 1000).toFixed(1);
+    this.lines.forEach((l, i) => {
+      const { k, ask = [], runs = [] } = plots[i] || {}, [lo, hi] = k ? reach(k, ask, runs) : [0, 1];
+      const y = v => (100 - Math.min(HIGH[i], Math.max(2, ((v - lo) / (hi - lo)) * HIGH[i]))).toFixed(1);
+      if (!i) this.field.setAttribute('d', ask.map(([a, b, p, q]) => `M${x(a)} 100V${y(p)}L${x(b)} ${y(q)}V100Z`).join(''));
+      // One line as long as each step begins where the one before ended.
+      l.ask.setAttribute('d', ask.map(([a, b, p, q], j) => `${a === ask[j - 1]?.[1] ? 'L' : 'M'}${x(a)} ${y(p)}L${x(b)} ${y(q)}`).join(''));
+      const d = runs.map(r => r.map(([t, v], j) => `${j ? 'L' : 'M'}${x(t)} ${y(v)}`).join('') + (r.length === 1 ? 'l0 0' : '')).join('');
+      for (const e of l.rode) e.setAttribute('d', d);
+    });
+  }
 }
 
 export function profileLine(r, { small = false } = {}) {

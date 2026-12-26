@@ -423,9 +423,8 @@ try {
   const hr = name => sv.page.locator('.cb-row', { hasText: name }).locator('.cb-hr').evaluate(e => [e.className, e.innerText.replace(/\s+/g, ' ')]);
   await until('Henk\'s heart rate', async () => /^\d+ bpm$/.test((await hr('Henk'))[1]));
   assert.deepEqual(await hr('Ruud'), ['cb-num cb-hr', '150 79% max']);
-  await sv.page.getByRole('button', { name: 'Extra doelen' }).click();
-  await sv.page.getByRole('radio', { name: 'maximum' }).click();
-  await sv.page.getByRole('button', { name: /Hartslag: meer/ }).click();
+  await sv.page.getByRole('button', { name: 'Doelen' }).click();
+  await sv.page.getByRole('radio', { name: 'Hartslag' }).click();
   await sv.page.keyboard.press('Escape');
   await until('a ceiling for Ruud', async () => (await hr('Ruud'))[0] === 'cb-num cb-hr t-good');
   assert.equal((await hr('Henk'))[0], 'cb-num cb-hr', 'none for Henk');

@@ -87,6 +87,8 @@ export class Session {
     this.ease = new W.ErgEase();
     this.match = new W.PowerMatch();
     this.gear = 0;
+    this.mine = []; // outside a workout: my goals (goals)
+    this.hold = false; // ... and ERG: the trainer holds the watts of one
     // A ramp test, or an own version of one whose stairs were changed.
     this.test = W.isTest(this.workout);
     this.why = !this.test && this.workout?.test ? 'changed' : '';
@@ -131,7 +133,8 @@ export class Session {
     this.from = again ? live.d : solo ? 0 : net.from; // where the app was before it was reloaded, or the place taken over
     this.fromV = again ? live.v || 0 : 0; // ... and how fast it went there
     net.from = 0;
-    if (again) Object.assign(this, { leadSecs: live.lead || 0, times: live.times || {}, records: live.records || [], booked: live.booked || {} });
+    if (again) Object.assign(this, { leadSecs: live.lead || 0, mine: live.mine || [], hold: !!live.hold,
+      times: live.times || {}, records: live.records || [], booked: live.booked || {} });
     this.hit = new OnTarget(again ? live.on : 0, again ? live.aimed : 0); // time on target, for the group's overview
     // A test is watched from the start, the countdown too: who comes in
     // past its first stairs missed them.
@@ -183,8 +186,11 @@ export class Session {
   get leads() { const r = this.room; return !r.follows && (r.coach ? r.coach === this.you : r.host === this.you); }
   // Watching, without a bike: a coach who does not ride, say. No rider of my own.
   get watching() { return !this.solo && !!(this.room || this.seenRoom)?.riders.find(r => r.id === this.you)?.watch; }
-  // Not in a step without a target: the trainer lets go, as on the road.
-  get erg() { return !!this.workout && me.erg && sensors.controls && !W.loose(W.at(this.workout, this.elapsed).step); }
+  // ERG: the trainer sets the watts. In a workout as chosen in the settings, not in a step
+  // without a target, where it lets go, as on the road; outside one while it holds a goal of watts.
+  get erg() {
+    return sensors.controls && (this.workout ? me.erg && !W.loose(W.at(this.workout, this.elapsed).step) : this.hold && this.mine.some(g => g.k === 'w'));
+  }
   // Virtual gears: where the trainer follows the road, one does, and they are on.
   get shifts() { return !this.erg && sensors.controls && gearsOn(); }
 
@@ -226,17 +232,44 @@ export class Session {
   // Ends a ramp test: on to the cool-down.
   done() { this.op('seek', W.afterStairs(this.workout)); }
 
-  // What I should do now: watts (in a workout), cadence, a heart rate
-  // ceiling: the coach's, else the step's, of my maximum or my threshold.
+  // What one aims at, two at most, the main one first: [{k, x}], k the watts
+  // (w), the cadence (rpm) or a ceiling of the heart rate, as a share of
+  // one's maximum (hr) or threshold (lt). In a workout the main one is its
+  // watts, and the second, of whoever leads it, for everyone; there is none
+  // while each step has its own. Outside one they are mine alone.
+  get goals() { return this.workout ? [{ k: 'w' }, ...['rpm', 'hr', 'lt'].filter(k => this.clock[k]).map(k => ({ k, x: this.clock[k] }))].slice(0, 2) : this.mine; }
+
+  // Goal i (0 the main one) is x of k from now on; without k there is none.
+  setGoal(i, k, x) {
+    if (this.workout) {
+      for (const o of ['rpm', 'hr', 'lt']) if (o !== k && this.clock[o]) this.op(o, 0);
+      if (k) this.op(k, x);
+      return;
+    }
+    const same = (a, b) => a === b || (a !== 'w' && a !== 'rpm' && b !== 'w' && b !== 'rpm');
+    this.mine = !k ? this.mine.filter((_, j) => j !== i) : [0, 1].map(j => (j === i ? { k, x } : this.mine[j])).filter((g, j) => g && (j === i || !same(g.k, k)));
+  }
+
+  // What I should do now: watts, cadence, a ceiling of the heart rate; each 0 without.
   target() {
-    const c = this.clock;
-    const a = this.workout && W.at(this.workout, this.elapsed);
-    const own = c.hr || c.lt ? c : a?.step || {};
-    const hr = own.hr ? own.hr * myMaxHr() : own.lt ? own.lt * myLthr() : 0;
+    const a = this.workout && W.at(this.workout, this.elapsed), c = this.clock;
+    const own = !this.workout ? Object.fromEntries(this.mine.map(g => [g.k, g.x])) : c.rpm || c.hr || c.lt ? c : a.done ? {} : a.step;
     return {
-      at: a, rpm: c.rpm || (a && !a.done ? a.step.rpm : 0) || 0, hr: Math.round(hr),
-      watts: a && !W.loose(a.step) ? this.wattsAt(a.p) : 0,
+      at: a, rpm: own.rpm || 0, hr: this.beats(own),
+      watts: a ? (W.loose(a.step) ? 0 : this.wattsAt(a.p)) : Math.round((own.w || 0) * this.hr.x),
     };
+  }
+
+  // A ceiling of the heart rate in beats, mine: {hr} or {lt}; 0 without one.
+  beats({ hr, lt }) { return Math.round(hr ? hr * myMaxHr() : lt ? lt * myLthr() : 0); }
+
+  // The workout's level for everyone, harder or easier by so many
+  // hundredths. Taps quicker than the room answers add up: the level asked
+  // for counts for a moment.
+  harder(by) {
+    const now = performance.now(), was = now - (this.asked?.at ?? -Infinity) < 1500 ? this.asked.x : this.clock.level;
+    this.asked = { x: Math.min(1.5, Math.max(0.5, Math.round((was + by * 0.01) * 100) / 100)), at: now };
+    this.op('level', this.asked.x);
   }
 
   // The best minute work above FTP leans on (W.base), and so its zones; not in a test.
@@ -484,7 +517,9 @@ export class Session {
 
   // Everyone's place and gap on the road (race.js, field); null in a workout, which
   // is no race, and before I am on it.
-  field(front) { return this.workout || (!this.watching && this.ride.d == null) ? null : field(this.racers, this.since, this.bunch.order, front); }
+  field(front) { return this.workout ? null : this.gaps(front); }
+  // The same in a workout, for how far each one is from me.
+  gaps(front) { return !this.watching && this.ride.d == null ? null : field(this.racers, this.since, this.bunch.order, front); }
 
   get grade() { return spot(this.route, this.ride.d || 0).grade; }
   // The road's surface where I am: '' for asphalt (route.js).
@@ -560,7 +595,7 @@ export class Session {
     if (pedals || r.speed > 0.5) this.rec.add({ ...s, ago, v: r.speed, d: r.d - this.away, ...onMap(spot(this.route, r.d), this.foreign), ...plan });
     if (this.rec.samples.length % 10 === 9) {
       store.set('live', { rec: this.rec, d: r.d, v: r.v, code: this.solo ? '' : net.code, ride: this.rideNo, lead: this.leadSecs, you: this.you,
-        on: this.hit.on, aimed: this.hit.aimed, times: this.times, records: this.records, booked: this.booked });
+        on: this.hit.on, aimed: this.hit.aimed, mine: this.mine, hold: this.hold, times: this.times, records: this.records, booked: this.booked });
     }
   }
 
