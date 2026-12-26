@@ -472,8 +472,9 @@ try {
     assert.ok(await pedalled() - rode < 60, 'not ridden');
     await until('recorded so', () => peek(s.page, `(app) => { const { rec, ride, away } = app.session; return away > 100 && Math.abs(rec.samples.at(-1)[5] - (ride.d - away)) < 30; }`));
     await s.page.locator('.course').focus();
+    const from = await peek(s.page, '(app) => app.session.ride.d');
     await s.page.keyboard.press('ArrowLeft');
-    assert.ok(Math.abs(await peek(s.page, '(app) => app.session.ride.d') - (there - 250)) < 60, 'a key: 250 m back');
+    assert.ok(Math.abs(await peek(s.page, '(app) => app.session.ride.d') - (from - 250)) < 60, 'a key: 250 m back');
     await s.page.locator('.course').click({ position: { x: 20, y: 10 } });
     await until('the road around me again', async () => await zoomed() === 'near');
     console.log('ok  alone on a route: my dot dragged along the profile, or moved with a key; the metres between are not counted');

@@ -1015,7 +1015,8 @@ export function rideScreen(app) {
             'You lead the workout without a bike: here you see everyone’s numbers. On The road you follow the group.')
             : T('Je kijkt mee zonder fiets: de weg volgt de groep.', 'You watch without a bike: the road follows the group.'), { ms: 8000 });
       } else if (!sensors.ready) {
-        note(T('Geen trainer verbonden: je staat stil op de weg. ', 'No trainer connected: you stand still on the road. ')
+        // One that dropped out just now was told already.
+        if (!dropped.size) note(T('Geen trainer verbonden: je staat stil op de weg. ', 'No trainer connected: you stand still on the road. ')
           + (fix || T('Verbind hem met de knop onderaan.', 'Connect it with the button below.')), { ms: 6000 });
       }
       // A guessed FTP, and what the trainer follows: one after the other.

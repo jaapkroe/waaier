@@ -93,8 +93,8 @@ export class Course {
 
   // My dot taken up within GRIP px of it and moved: it follows the finger
   // over the road as it stands still; a tap that moves nothing is a tap.
-  #drags(put) {
-    const { el, canvas } = this;
+  #drags(set) {
+    const { el, canvas } = this, put = d => { set(d); this.update({ ...this.last, d }); };
     let down = null;
     el.classList.add('drags');
     const at = e => Math.min(1, Math.max(0, (e.clientX - canvas.getBoundingClientRect().left) / canvas.clientWidth));
