@@ -398,13 +398,14 @@ test('a river that the map has in steps, or with a hole in it, goes down evenly'
 });
 
 // The side of our road was of water from 0.4 m over it, and the ground beside it lay in a groove 0.4 m deep: water on a slope, right beside us.
+// Nor does it lie less than half a metre under the road, however high the map has it.
 test('water beside our road lies level up to its shore', () => {
   for (const up of [0.1, 0.6]) {
     const { s } = world({ z: x => (x < -7 ? 100 - up : 100), runs: () => 100, land: x => (x < -7 ? 8 : 1), style: 'nl', country: 'NL' });
     let wets = 0;
     for (let y = 100; y < 500; y += 7) for (let x = -20; x < -3; x += 0.25) {
       const [z, of] = top(s, x, y);
-      if (of === nameOf(WATER_MAT)) { wets++; near(z, 100 - up, 0.13, `the water at ${x}, ${y}`); }
+      if (of === nameOf(WATER_MAT)) { wets++; near(z, 100 - Math.max(up, 0.5), 0.13, `the water at ${x}, ${y}`); }
     }
     assert.ok(wets > 1000, `${wets} places of water`);
   }
