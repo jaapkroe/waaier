@@ -311,6 +311,7 @@ export class World3D {
     this.actors.add(k, m.life);
     this.letters.add(k, m.life);
     this.nears = null;
+    this.fields = m.fields; // the colours of the crops now
     this.light.far = m.fog;
     this.built = m.stats;
   }

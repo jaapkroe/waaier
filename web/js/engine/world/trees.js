@@ -3,11 +3,12 @@ import { LUMA } from '../sky.js';
 import { CROP, CROPS, KIND, LOW, beltAt, pickOf } from './kinds.js';
 import { growStreams } from './streams.js';
 import {
-  CEMETERY, FARM, FOREST, GRASS, HEATH, MEADOW, ORCHARD, PARK, PAVED, PITCH, ROCK, SAND, SCRUB, SEA, SHEETS, TOWN, VINEYARD, WATERS, WET, fieldAt, paint, summer,
+  CEMETERY, FARM, FOREST, GRASS, HEATH, MAT, MEADOW, ORCHARD, PARK, PAVED, PITCH, ROCK, SAND, SCRUB, SEA, SHEETS, TOWN, VINEYARD, WATERS, WET, fieldAt, paint, summer,
 } from './land.js';
-import { EX, ROAD_STEP, TILE } from './levels.js';
+import { DECO, EX, ROAD_STEP, TILE } from './levels.js';
+import { LEVEL } from './mesh.js';
 import { LAST, PAVEMENT, TOP } from './sides.js';
-import { blend, cellKey, hash, hash2, noise } from './maths.js';
+import { blend, cellKey, hash, hash2, noise, smooth } from './maths.js';
 
 // How many trees stand on a hectare of each land, near our road; further off
 // fewer and larger ones, as many as it takes to look like a wood. Bushes and
@@ -229,33 +230,38 @@ export function plantTrees(W) {
   });
 }
 
+// A number of a kind's own, so that no two kinds drift alike.
+const seedOf = kind => kind.length * 61 + kind.charCodeAt(0) * 17 + kind.charCodeAt(1) * 5;
 // The plants along our road.
 export function growPlants(W) {
   const {
     detail, ours, mine, S, now, own, snowAt, cls, road, deck, G, plantAt, colour, twice, onRoad, mouth, across, bankOf, beside, inHouse, onYard, offRoad, offWays, decks,
-    inTown, quayAt,
+    inTown, quayAt, blockAt, meshOf, grow,
   } = W, onQuay = (x, y) => { const q = quayAt?.(x, y); return !!q && q[0] > 0 && q[0] < q[3]; };
   if (detail > 0) {
     // What grows along our road, as its land has it: the sward, long grass from
     // the edge of the asphalt on, how high (of SWARD), but on what is mown in town; and of
-    // each other kind so many a metre of road on each side, the more the nearer. Not in a
+    // each other kind so many a metre of road on each side, the more the nearer, in drifts with
+    // little between them (DRIFT). Not in a
     // junction's mouth, on a bridge, a bank or a stretch ridden again, on another road,
     // in a house, on water, on a steep cut, nor where snow lies; flowers
     // only where they are out.
-    const wet = { fern: 1.3, grass: 0.5 }, spring = now.season === 'spring', summer3 = now.season === 'summer', F = now.flowers ? 1 : 0;
-    const heath = S.hill ? { sward: 0.8, grass: 1, flowers: 0.8 * F } : { sward: 0.6, grass: 1.6, heather: 5 };
+    const wet = { fern: 1.3, grass: 0.5, brush: 0.9, weeds: 0.2 }, spring = now.season === 'spring', summer3 = now.season === 'summer', F = now.flowers ? 1 : 0;
+    const heath = S.hill ? { sward: 0.8, grass: 1, flowers: 0.8 * F, brush: 0.8 } : { sward: 0.6, grass: 1.6, heather: 5, brush: 0.4 };
     const GROWS = {
-      [GRASS]: { sward: 1, grass: 1.4, flowers: 0.7 * F, umbels: (spring ? 0.7 : 0.25) * F }, [MEADOW]: { sward: 1, grass: 1, flowers: 0.8 * F, umbels: (spring ? 0.7 : 0.2) * F },
-      [FARM]: { sward: 0.95, grass: 0.8, flowers: 0.25 * F, poppies: summer3 ? 0.4 : 0, umbels: 0.2 * F }, [ORCHARD]: { sward: 0.7, grass: 1, flowers: 0.4 * F },
-      [FOREST]: S.dry ? { sward: 0.5, grass: 0.6 } : { sward: 0.55, ...wet }, [SCRUB]: S.dry ? { sward: 0.8, grass: 1.4 } : { sward: 0.9, fern: 0.6, grass: 1 },
+      [GRASS]: { sward: 1, grass: 1.4, flowers: 0.7 * F, umbels: (spring ? 0.7 : 0.25) * F, weeds: 0.35 },
+      [MEADOW]: { sward: 1, grass: 1, flowers: 0.8 * F, umbels: (spring ? 0.7 : 0.2) * F, weeds: 0.2 },
+      [FARM]: { sward: 0.95, grass: 0.8, flowers: 0.25 * F, poppies: summer3 ? 0.4 : 0, umbels: 0.2 * F, weeds: 0.4 }, [ORCHARD]: { sward: 0.7, grass: 1, flowers: 0.4 * F },
+      [FOREST]: S.dry ? { sward: 0.5, grass: 0.6, brush: 0.5 } : { sward: 0.55, ...wet },
+      [SCRUB]: S.dry ? { sward: 0.8, grass: 1.4, brush: 0.5 } : { sward: 0.9, fern: 0.6, grass: 1, brush: 0.7, weeds: 0.3 },
       [HEATH]: heath, [WET]: { sward: 1.1, reed: 1.8, grass: 0.6 }, [VINEYARD]: { sward: 0.6, grass: 0.8, flowers: 0.2 * F }, [ROCK]: { grass: 0.5 }, [SAND]: { grass: 0.8 },
       [PARK]: { sward: 0.45, grass: 0.4 }, [TOWN]: { sward: 0.4, grass: 0.4 }, [CEMETERY]: { sward: 0.35, grass: 0.4 }, [PITCH]: { grass: 0.2 },
     };
-    const TALL = { grass: 0.45, flowers: 0.55, umbels: 0.95, poppies: 0.6, heather: 0.42, fern: 0.75, reed: 1.7 }, SWARD = 0.46;
+    const TALL = { grass: 0.45, flowers: 0.55, umbels: 0.95, poppies: 0.6, heather: 0.42, fern: 0.75, reed: 1.7, weeds: 1.05, brush: 0.42 }, SWARD = 0.46;
     // How far from the verge they grow, m, and how much nearer than evenly spread.
     // So far from our road a shore has its reeds, m, and so many a m.
     const SHORES = 16, REEDS = 1.6;
-    const OUT = { heather: [11, 1.1], fern: [4.5, 1.2] }, PLANT_OUT = [3.4, 1.5], SHADE = 0.97;
+    const OUT = { heather: [11, 1.1], fern: [6, 1.1], brush: [5.5, 1], weeds: [2.6, 1.4], flowers: [6, 1.3], grass: [5, 1.5] }, PLANT_OUT = [3.4, 1.5], SHADE = 0.97;
     // Grass and flowers half in the colour of the ground they stand in, half in
     // that of grass there, so that none is as brown as a wood's floor, a little
     // darker in their own shade (SHADE). Ferns and reeds in their plain one,
@@ -271,6 +277,17 @@ export function growPlants(W) {
     }));
     tint.heather = summer3 ? [126, 100, 104] : [104, 88, 70];
     const clear = offWays(0.3), offRails = offWays(0.5, decks), clearOfRoad = offRoad(0.08);
+    // How far across a drift of a kind is, m, and what part of the ground is in one: there it stands so much closer, elsewhere hardly
+    // any. Reeds, which stand along a shore, and the sward, which only grows higher and lower, have none.
+    const DRIFT = { grass: [7, 0.55], flowers: [9, 0.4], umbels: [13, 0.35], poppies: [15, 0.35], heather: [10, 0.6], fern: [12, 0.45], weeds: [16, 0.25], brush: [8, 0.45] };
+    const STRAY = 0.12; // of those outside a drift, so many stand there all the same
+    // How thick a kind stands at (x, y), for its many a metre.
+    const thick = (kind, x, y) => {
+      const [wide, part] = DRIFT[kind] || [];
+      if (!wide) return 1;
+      const of = seedOf(kind), n = 0.65 * noise(x + of, y - of, wide) + 0.35 * noise(x - of, y + 2 * of, wide * 3.1);
+      return Math.max(STRAY, smooth(0.62 - 0.35 * part, 0.68 - 0.35 * part, n)) / part;
+    };
     // One of a kind at (x, y), size m high. seed: its own.
     const put = (kind, x, y, size, turn, seed) => {
       if (!mine(x, y) || !clear(x, y) || !offRails(x, y) || !clearOfRoad(x, y) || inHouse(x, y, 0.3) || onYard(x, y) || WATERS.includes(cls.nearest(x, y)) || onQuay(x, y)) return;
@@ -280,6 +297,31 @@ export function growPlants(W) {
       paint(green, GRASS, noise(x, y, 25), 1, own, now.fields);
       const c = tint[kind] || blend(colour(x, y, z, 1, 1, 0).slice(0, 3), green, 0.55).map(u => u * SHADE), v = 0.88 + 0.24 * hash(seed + 3);
       plantAt(kind, x, y, z - 0.03, size, [c[0] * v, c[1] * v, c[2] * v * (0.94 + 0.1 * hash(seed + 7))], turn);
+    };
+    // Loose stones, in drifts too: so many a metre of road on each side, most in the hills, and in the south.
+    const STONES = S.hill ? { [ROCK]: 1.1, [SCRUB]: 0.45, [FOREST]: 0.4, [HEATH]: 0.4, [MEADOW]: 0.28, [GRASS]: 0.22 } : S.dry ? { [ROCK]: 0.8, [SCRUB]: 0.3, [GRASS]: 0.15 } : {};
+    // One of r m, half in the ground: six sides and a top, none like another, with moss on some.
+    const stone = (x, y, r, seed) => {
+      if (!mine(x, y) || inHouse(x, y, r + 0.3) || onYard(x, y) || WATERS.includes(cls.nearest(x, y)) || onQuay(x, y)) return;
+      // Nor where it would roll down, or at a brink.
+      for (const o of [1, 3]) if (Math.abs(G.at(x + o, y) - G.at(x - o, y)) + Math.abs(G.at(x, y + o) - G.at(x, y - o)) > 1.2 * o) return;
+      // All of it clear of every road, not just its middle.
+      for (let i = 0; i < 8; i++) {
+        const u = x + Math.cos(i * 0.785) * r * 1.3, v = y + Math.sin(i * 0.785) * r * 1.3;
+        if (!clear(u, v) || !offRails(u, v) || !clearOfRoad(u, v)) return;
+      }
+      const z = G.at(x, y), b = blockAt(x, y, DECO, 3), m = meshOf(b, 'deco'), tall = r * (0.5 + 0.5 * hash(seed + 1)), turn = hash(seed + 2) * 6, ids = [];
+      const [ra, rb] = own[ROCK], tone = 0.8 + 0.35 * hash(seed + 3), moss = 0.45 * smooth(0.5, 0.9, hash(seed + 4));
+      const c = blend(blend(ra, rb, hash(seed + 5)).map(v => v * tone), [92, 104, 60], moss);
+      for (const [out, up, open] of [[1, -0.25, 0.55], [0.86, 0.5, 0.9]]) for (let i = 0; i < 6; i++) {
+        const a = turn + ((i + 0.5 * hash(seed + i * 3.1 + up)) / 6) * Math.PI * 2, o = r * out * (0.72 + 0.5 * hash(seed + i * 7.7 + out));
+        const h = tall * (up + 0.25 * hash(seed + i * 5.3));
+        ids.push(m.v(x + Math.cos(a) * o, y + Math.sin(a) * o, z + h, [Math.cos(a), Math.sin(a), 0.25 + up], c, MAT.rock, open));
+      }
+      ids.push(m.v(x, y, z + tall * (0.85 + 0.3 * hash(seed + 6)), LEVEL, c, MAT.rock, 1));
+      for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; m.quad(ids[i], ids[j], ids[6 + j], ids[6 + i]); m.tri(ids[6 + i], ids[6 + j], ids[12]); }
+      grow(b, x - r * 1.3, y - r * 1.3, z - tall);
+      grow(b, x + r * 1.3, y + r * 1.3, z + tall * 1.3);
     };
     const low = now.season === 'winter' ? 0.6 : now.season === 'spring' ? 0.8 : 1;
     for (let n = 0; n + 1 < road.length; n++) {
@@ -298,7 +340,7 @@ export function growPlants(W) {
           const seed = p.no * 97 + (e > 0 ? 53 : 0) + j * 5.3 + 0.4, [x, y] = place(hash(seed + 1) * ROAD_STEP, p.q.w / 2 + shore - 0.4 - 1.5 * hash(seed + 2));
           if (noise(x, y, 34) > 0.42 && cls.nearest(x, y) !== PAVED) put('reed', x, y, TALL.reed * (0.8 + 0.5 * hash(seed + 4)), hash(seed + 5) * Math.PI * 2, seed);
         }
-        const at = across(p, e * (from + 1.3)), grows = GROWS[cls.nearest(at[0], at[1])];
+        const at = across(p, e * (from + 1.3)), land = cls.nearest(at[0], at[1]), grows = GROWS[land];
         if (!grows) continue;
         // Not on a bank that begins at the road.
         const falls = o => bank.drop >= 0.7 && o < bank.o1, foot = side?.h > 0;
@@ -308,17 +350,29 @@ export function growPlants(W) {
           const t = ((row ? j - 4 : j) + 0.2 + 0.6 * hash(seed)) * (row ? ROAD_STEP / 3 : ROAD_STEP / 4);
           const o = from + (row ? 0.62 + 0.4 * hash(seed + 2) : 0.2 + 0.16 * hash(seed + 2)), [x, y] = place(t, o);
           if (falls(o) && (row || !foot)) continue; // but at the foot of what rises
-          put('sward', x, y, 0.06 + SWARD * grows.sward * low * (0.62 + 0.62 * noise(x, y, 24)) * (row ? 1.25 : 0.72) * (0.85 + 0.3 * hash(seed + 4)),
+          // Here and there it is worn away, or a tuft stands out of it.
+          const lush = noise(x + 31, y, 6);
+          if (lush < 0.2 + 0.12 * row) continue;
+          put('sward', x, y, 0.06 + SWARD * grows.sward * low * (0.4 + 0.75 * noise(x, y, 24) + 0.5 * lush) * (row ? 1.2 : 0.68) * (0.75 + 0.5 * hash(seed + 4)),
             way + (hash(seed + 5) - 0.5) * 0.3 + (e > 0 ? Math.PI : 0), seed);
+        }
+        const stones = (STONES[land] || 0) * ROAD_STEP * 2.2 * smooth(0.45, 0.62, noise(at[0] - 71, at[1], 19));
+        for (let j = 0; j < stones && !inTown[n]; j++) {
+          const seed = p.no * 97 + (e > 0 ? 53 : 0) + j * 13.7 + 0.2, far = hash(seed + 8), o = from + 0.5 + 9 * far ** 1.4;
+          // The larger the further from the road, and few large ones.
+          if (hash(seed) < stones - j && !falls(o)) stone(...place(hash(seed + 9) * ROAD_STEP, o), 0.07 + (0.16 + 0.7 * far) * hash(seed + 10) ** 3, seed);
         }
         let i = 0;
         for (const kind in grows) {
           if (kind === 'sward') continue;
-          const many = grows[kind] * ROAD_STEP, [out, near1] = OUT[kind] || PLANT_OUT;
+          const [out, near1] = OUT[kind] || PLANT_OUT, many = grows[kind] * ROAD_STEP * thick(kind, ...place(ROAD_STEP / 2, from + 1.5));
+          if (!many) continue;
           for (let j = 0; j < many; j++, i++) {
             const seed = p.no * 97 + (e > 0 ? 53 : 0) + i * 7.1;
             if (j + 1 > many && hash(seed) > many - j) break;
             const o = from + 0.5 + out * hash(seed + 2) ** near1, [x, y] = place(hash(seed + 1) * ROAD_STEP, o);
+            // Further out than the verge only on the same land, and not in a field.
+            if (o > from + 3.9 && (land === FARM || cls.nearest(x, y) !== land)) continue;
             if (!falls(o)) put(kind, x, y, TALL[kind] * (kind === 'reed' ? 1 : low) * (0.7 + 0.6 * hash(seed + 4)), hash(seed + 5) * Math.PI * 2, seed);
           }
         }

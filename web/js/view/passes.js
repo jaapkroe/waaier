@@ -45,6 +45,7 @@ export class Frame {
       gl.uniform1f(u.uPhotos, made.maps.ground && !plain ? 1 : 0);
       gl.uniform1fv(u['uMatAt[0]'], made.at.ground);
       gl.uniform1fv(u['uFrontAt[0]'], plain ? NONE : made.at.fronts);
+      gl.uniform3fv(u['uFields[0]'], world.fields);
       gl.uniform2f(u.uOrigin, Math.floor(cam.x / ORIGIN) * ORIGIN, Math.floor(cam.y / ORIGIN) * ORIGIN);
     }
     if (u.uGlass) gl.uniform4f(u.uGlass, ...(this.glass || [0, 0, 0, 0]));

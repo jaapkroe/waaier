@@ -1,6 +1,6 @@
 // The ground, the roads and the houses: all of the 3D world (world3d.js)
 // that is not a tree, a rider or a sign. docs/world3d.md, "A corner" and "Materials".
-import { ALONG, EX, MATERIALS, ORIGIN, PAINT_MAT, WATER_MAT, liftOf } from '../../engine/seen.js';
+import { ALONG, EX, MATERIALS, ORIGIN, PAINT_MAT, PARCEL, WATER_MAT, liftOf } from '../../engine/seen.js';
 import { FRONTS, FRONT_AT } from '../../engine/things.js';
 import { GROUNDS } from '../paintings.js';
 import { OPEN, SUNLIT } from '../shadows.js';
@@ -91,10 +91,12 @@ const WAVES = [[61, 40, 1702, 0.02], [-131, 101, 2563, 0.026], [83, -217, 3050, 
 // FAR_FS is the same for what lies far off (scenery.js's FAR_AT): without the
 // pictures' detail, whose means it has, and without shadows, as there are
 // none there; so it costs a fraction.
-const ROCK_AT = MATERIALS.findIndex(m => m.name === 'rock');
+const ROCK_AT = MATERIALS.findIndex(m => m.name === 'rock'), FIELD_AT = MATERIALS.findIndex(m => m.name === 'field');
 const PHOTO_FAR = 300, FINE_FAR = 70, CELL = 8;
 // Of each material how much of the road's wear (its cracks and seals) it shows, and of the land's.
 const WORN = { asphalt: [1, 0], setts: [0, 0.5], clinkers: [0, 0.5], slabs: [0, 0.5], gravel: [0, 0.6], dirt: [0, 0.8], verge: [0, 0.8], snow: [0, 0.2], sand: [0, 0.5] };
+// How much the patches of lusher and drier ground show in it.
+const PATCHY = { grass: 1, meadow: 1, forest: 0.8, heath: 0.7, soil: 0.5, marsh: 0.7, field: 0.35, verge: 0.6 };
 // What is laid in rows across the road, a whole number of its pictures to LAID m.
 const ROWS = ['setts', 'clinkers', 'slabs'];
 const v2 = (x, y) => `vec2(${f3(x)}, ${f3(y)})`;
@@ -130,6 +132,7 @@ ${SKY_AT}
 ${CLOUDS}
 ${TINT}
 ${list('bool', 'LAND', MATERIALS.map(m => !!m.lands && m.name !== 'slabs'))}
+${list('float', 'GREEN', MATERIALS.map(m => f3(PATCHY[m.name] || 0)))}
 ${list('vec3', 'PLAIN', MATERIALS.map(m => `vec3(${m.plain.map(v => f3(v / 255))})`))}
 // 0 for a material that lies under what stands over it (MATERIALS), that is its plain colour as light as the corner's, else 1; from
 // 200 to 500 m off that goes over into the corner's own: of a wood one sees the crowns there, not its floor.
@@ -217,6 +220,33 @@ float paint(float near) {
 // 1 is, in heights; 0: none), smeared up and down by the waves too small to see, else the sky.
 // A ditch between its banks (it sees less than the whole sky: vAo) lies still, and mirrors those too.
 ${CURVE}
+uniform vec3 uFields[${PARCEL.SHARE.length}]; // the colours of the crops (land.js's FIELDS)
+// 0..1 for a pair of whole numbers, as maths.js's hash2.
+highp float pair(highp int a, highp int b) {
+  highp uint h = uint(a) * 374761393u + uint(b) * 668265263u;
+  h = (h ^ (h >> 13)) * 1274126177u;
+  return float(h ^ (h >> 16)) / 4294967296.0;
+}
+// The parcel of farmland at a place, m (land.js's fieldAt): how its rows run (way: the cosine and the sine), its colour, and how far
+// (x across it, y along it) from its middle, m, of half its size (all).
+vec3 parcel(highp vec2 at, out highp vec2 way, out highp vec2 off, out highp vec2 all) {
+  highp vec2 t = mat2(${f3(Math.cos(PARCEL.TURNED))}, ${f3(-Math.sin(PARCEL.TURNED))}, ${f3(Math.sin(PARCEL.TURNED))}, ${f3(Math.cos(PARCEL.TURNED))}) * at;
+  highp ivec2 k = ivec2(floor(t / ${f3(PARCEL.TRACT)}));
+  highp float a = pair(k.x, k.y) * 3.14159265;
+  way = vec2(cos(a), sin(a));
+  highp vec2 q = vec2(t.x * way.x + t.y * way.y, t.y * way.x - t.x * way.y);
+  all = vec2(${f3(PARCEL.WIDE[0])} + ${f3(PARCEL.WIDE[1])} * pair(k.x + 911, k.y), ${f3(PARCEL.LONG[0])} + ${f3(PARCEL.LONG[1])} * pair(k.x, k.y + 577));
+  highp int strip = int(floor(q.x / all.x));
+  highp float along = q.y / all.y + pair(strip, k.x * 31 + k.y);
+  off = (vec2(fract(q.x / all.x), fract(along)) - 0.5) * all;
+  // A tract ends where its square does, whatever lies there: a field's side too.
+  highp vec2 rim = (0.5 - abs(fract(t / ${f3(PARCEL.TRACT)}) - 0.5)) * ${f3(PARCEL.TRACT)};
+  all = vec2(min(0.5 * all.x - abs(off.x), min(rim.x, rim.y)), 0.5 * all.y - abs(off.y));
+  way = vec2(way.x * ${f3(Math.cos(PARCEL.TURNED))} - way.y * ${f3(Math.sin(PARCEL.TURNED))}, way.y * ${f3(Math.cos(PARCEL.TURNED))} + way.x * ${f3(Math.sin(PARCEL.TURNED))});
+  highp float n = pair(strip * 7 + k.x * 131, int(floor(along)) * 13 + k.y * 197);
+  vec3 c = ${PARCEL.SHARE.slice(0, -1).map((to, i) => `n < ${f3(to)} ? uFields[${i}] : `).join('')}uFields[${PARCEL.SHARE.length - 1}];
+  return c * (0.93 + 0.14 * pair(strip, int(floor(along)) + 7 * k.x));
+}
 uniform highp sampler2DArray uRelief;
 uniform highp vec4 uReliefAt[3]; // of the near ground's, the far ground's and the far view's: its corner, m, and one over its sides
 uniform vec3 uRock[2];
@@ -366,6 +396,9 @@ void main() {
     // On a slope from the side, or it would be drawn out down it.
     float lean = road ? 0.0 : smoothstep(0.92, 0.78, n.z);
     if (lean > 0.0) wide = mix(wide, over(vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), ex, ey, sides(n), ${f3(ORIGIN / 4)}), lean);
+    // In patches of some metres the land is lusher and darker, or drier and thin.
+    vec4 mid = near > 0.0 && !road ? texture(uWide, vec3(dot(t, vec2(17.0, 9.0)), dot(t, vec2(-9.0, 17.0)), 0.0)) : vec4(0.5);
+    vec3 patchy = mix(vec3(1.0), mix(vec3(1.13, 1.04, 1.02), vec3(0.79, 0.87, 0.88), smoothstep(0.4, 0.62, 0.7 * mid.g + 0.3 * worn.b)), near);
     float old = smoothstep(0.42, 0.6, wide.g); // a road is cracked and mended here and there, not all along
     // Water ends at a shore, not in a mix with the land: where it is half of what is here, a little more or less by turns, and at the foot of a steep one.
     vec3 sea = vec3(equal(vOf.xyz, ivec3(${WATER_MAT - 1})));
@@ -377,6 +410,17 @@ void main() {
       w *= (1.0 - sea) / max(1.0 - half2, 1e-4);
       shore = 1.0 - 0.4 * smoothstep(0.2, 0.5, at); // the land dark where it is wet
     }
+    // Farmland: the crop of its parcel, its rows along it, tracks of wheels between them, and grass round it.
+    highp vec2 row = vec2(1.0, 0.0), off, rim;
+    vec3 crop = vec3(0.0);
+    float edge = 0.0, track = 0.0;
+    if (any(equal(vOf.xyz, ivec3(${FIELD_AT})))) {
+      crop = parcel(vW + uOrigin, row, off, rim);
+      float px = max(length(dx), length(dy));
+      edge = (1.0 - smoothstep(0.5, 1.1 + px, min(rim.x, rim.y) + 0.5 * noise(vW * 0.6) - 0.25)) * min(1.0, 1.6 / max(px, 0.01));
+      highp float lane = abs(mod(off.x, 18.0) - 9.0);
+      track = (1.0 - smoothstep(0.18, 0.3 + px, abs(lane - 0.9))) * (1.0 - smoothstep(0.3, 1.2, px));
+    }
     vec3 g = vec3(0.0);
     vec2 slope = vec2(0.0);
     high = 0.0;
@@ -386,8 +430,13 @@ void main() {
       vec3 own = of3[i];
       vec4 p = vec4(own, 0.5);
       vec2 steep = vec2(0.0);
+      bool field = m == ${FIELD_AT};
+      // Not where snow lies on it.
+      if (field) own = mix(mix(mix(crop, crop * vec3(0.72, 0.7, 0.66), track), vec3(0.42, 0.47, 0.26), 0.75 * edge), own, smoothstep(0.7, 0.85, dot(own, LUMA)));
       if (m >= 0 && m < ${N} && uMatAt[m] >= 0.0) {
-        if (near > 0.0) p = photo(m, on, k, ax, ay, fine, steep);
+        highp mat2 lay = field && !face ? mat2(row.x, -row.y, row.y, row.x) : mat2(1.0);
+        if (near > 0.0) p = photo(m, lay * on, k, lay * ax, lay * ay, fine, steep);
+        steep = steep * lay;
         if (near < 1.0) p = mix(textureLod(uMats, vec3(0.5, 0.5, uMatAt[m]), 16.0), p, near);
         // What is lighter than the picture, as snow, hides it (kept): as many times lighter too, its own hues would be pink and
         // blue in the white.
@@ -396,7 +445,7 @@ void main() {
         vec2 of = WORN[m];
         float dry = (wide.b + 0.5 * worn.b - 0.75) * of.y;
         p.rgb *= (1.0 + of.x * (0.55 * old * (2.0 * worn.r - 1.0) + 0.5 * (2.0 * wide.g - 1.0))) * (1.0 + of.y * (0.7 * (2.0 * worn.g - 1.0) + 1.1 * (2.0 * wide.g - 1.0)))
-          * (1.0 + dry * vec3(0.22, 0.02, -0.3)) * shore;
+          * (1.0 + dry * vec3(0.22, 0.02, -0.3)) * mix(vec3(1.0), patchy, GREEN[m]) * shore;
       }
       // Where two meet, the higher of them.
       float at = w[i] * exp2(6.0 * near * (p.a - 0.5));

@@ -3,7 +3,7 @@
 import { BASE } from '../looks.js';
 import { seasonal } from '../sky.js';
 import { BARE, leavesOf } from './kinds.js';
-import { blend, hex, noise } from './maths.js';
+import { blend, hash2, hex } from './maths.js';
 
 export const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] = [...Array(19).keys()];
 // That of a pavement, a footway and a yard, of slabs.
@@ -70,8 +70,18 @@ export const GROUND = {
 };
 for (const k in GROUND) GROUND[k] = [hex(GROUND[k][0]), hex(GROUND[k][1]), GROUND[k][2]];
 export const FIELDS = ['#93795b', '#5f7c3f', '#858c46', '#6f8040', '#a08763'].map(hex);
+// How the farmland lies in parcels with straight sides: in tracts TRACT m to a side, turned by TURNED (rad), each of whose parcels lie
+// their own way, are WIDE[0] to WIDE[0] + WIDE[1] m across and LONG[0] to LONG[0] + LONG[1] m long, and shift from one strip to the
+// next. SHARE: up to where, of a number 0..1, each of FIELDS goes. The shader works out the same (view/shaders/ground.js).
+export const PARCEL = { TRACT: 620, TURNED: 0.35, WIDE: [55, 90], LONG: [150, 170], SHARE: [0.16, 0.4, 0.6, 0.84, 1] };
 // Which of the fields lies at (x, y).
-export const fieldAt = (x, y) => Math.min(4, Math.floor(noise(x, y, 70) * 5));
+export function fieldAt(x, y) {
+  const { TRACT, TURNED, WIDE, LONG, SHARE } = PARCEL, c = Math.cos(TURNED), s = Math.sin(TURNED), tx = x * c + y * s, ty = y * c - x * s;
+  const i = Math.floor(tx / TRACT), j = Math.floor(ty / TRACT), a = hash2(i, j) * Math.PI, u = tx * Math.cos(a) + ty * Math.sin(a), v = ty * Math.cos(a) - tx * Math.sin(a);
+  const strip = Math.floor(u / (WIDE[0] + WIDE[1] * hash2(i + 911, j))), row = Math.floor(v / (LONG[0] + LONG[1] * hash2(i, j + 577)) + hash2(strip, i * 31 + j));
+  const k = hash2(strip * 7 + i * 131, row * 13 + j * 197);
+  return SHARE.findIndex(to => k < to);
+}
 // Adds the colour of ground of class k, times wt, to acc: of own (the
 // season's and the place's colours), else summer's.
 export function paint(acc, k, n, wt, own = GROUND, fields = FIELDS) {
@@ -113,7 +123,7 @@ export const SEASON = {
 for (const s of Object.values(SEASON)) for (const k in s.ground) s.ground[k] = [hex(s.ground[k][0]), hex(s.ground[k][1]), s.ground[k][2]];
 
 // The plants along the road, by the land they grow on (build), and the blooms of a tub (things.js).
-export const PLANTS = ['sward', 'grass', 'flowers', 'umbels', 'poppies', 'heather', 'fern', 'reed', 'blooms'];
+export const PLANTS = ['sward', 'grass', 'flowers', 'umbels', 'poppies', 'heather', 'fern', 'reed', 'blooms', 'weeds', 'brush'];
 // The pictures of the trees and the plants (generate/plants.py makes them;
 // docs/world3d.md, "Trees and plants"): sprays of leaves, needles or bare
 // twigs, of which each kind of tree has one (view/trees3d.js), and the plants, cut
@@ -127,6 +137,7 @@ export const SHEETS = [
   { name: 'reed', plain: [112, 123, 82] }, { name: 'twigs', plain: [116, 101, 85] }, { name: 'frond', plain: [104, 136, 70] },
   { name: 'sward', plain: [120, 134, 70] }, { name: 'heather', plain: [124, 98, 100] }, { name: 'umbels', plain: [138, 148, 104] }, { name: 'poppies', plain: [138, 106, 58] },
   { name: 'wheat', plain: [178, 148, 88] }, { name: 'maize', plain: [92, 126, 58] }, { name: 'blooms', plain: [138, 92, 58] },
+  { name: 'weeds', plain: [92, 120, 62] }, { name: 'brush', plain: [84, 112, 60] },
 ];
 export const sheetPicture = s => `plants/${s.name}.webp`;
 

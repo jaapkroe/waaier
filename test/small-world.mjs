@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import * as S from '../web/js/engine/scenery.js';
+import { MAT } from '../web/js/engine/world/land.js';
 import { STRETCHES } from '../web/js/engine/stretches.js';
 
 // Small worlds of the 3D world, made here for the tests, and what lies in
@@ -38,6 +39,14 @@ export const fitted = (W, ...kinds) => [...W.blocks.values()].flatMap(b => kinds
   const { n, f, s } = b.fits[k] || { n: 0 };
   return Array.from({ length: n }, (_, i) => ({ x: f[i * 8], y: f[i * 8 + 1], z: f[i * 8 + 2], l: s[i * 16 + 6] / 200, w: s[i * 16 + 7] / 200, h: s[i * 16 + 8] / 200, turn: (s[i * 16 + 9] * 2 * Math.PI) / 65536 }));
 }));
+// The corners of what is drawn only near (deco), [x, y, z] each, three to a triangle, without the loose stones beside the road.
+export function small(s) {
+  const out = [];
+  for (let r = s.runs.deco, i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n++) {
+    if (s.mat[s.idx[n] * 4] !== MAT.rock) out.push([...s.pos.subarray(s.idx[n] * 3, s.idx[n] * 3 + 3)]);
+  }
+  return out;
+}
 // The triangles over (x, y), topmost first: [its height there, what it is of].
 export function over(s, x, y, kinds = ['close', 'road', 'near']) {
   const out = [];

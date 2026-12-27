@@ -278,6 +278,45 @@ export const LEAVES = {
     }
     return s.canvas;
   } },
+  // What stands up out of the grass where nobody mows: nettles, their leaves in pairs up the stem, and dock, with its large
+  // leaves at the foot and a brown spike of seed.
+  weeds: { draw: (n, c) => {
+    const s = new Sheet(n, c, 191), RUST = [86, 68, 48];
+    clump(s, 46, c, [0.25, 0.55]);
+    for (let i = 0; i < 13; i++) {
+      const x = 0.5 + s.span(-0.3, 0.3), lean = (x - 0.5) * s.span(0.1, 0.6), tall = s.span(0.55, 0.95) * (1 - 0.9 * (x - 0.5) ** 2), k = 0.58 + (0.5 * i) / 13, dock = i % 4 === 1;
+      const at = t => [x + lean * t * t, 1 - tall * t];
+      s.line([at(0), at(0.5), at(1)], 0.0085, dock ? mix(lit(c, k), RUST, 0.45) : lit(c, k * 0.85));
+      if (dock) {
+        for (let j = 0; j < 5; j++) s.leaf(...at(0.04 + 0.07 * j), UP + (j % 2 ? 1 : -1) * s.span(0.5, 1.05), 0.27 - 0.03 * j, 0.075, 'drop', k * s.span(0.9, 1.2));
+        for (let j = 0; j < 60; j++) {
+          const t = 0.5 + (0.5 * j) / 60;
+          s.leaf(...at(t), UP + (j % 2 ? 1 : -1) * s.span(0.3, 1.2), 0.03 * (1.25 - t), 0.014, 'oval', s.span(0.7, 1.15), RUST);
+        }
+        continue;
+      }
+      for (let j = 0; j < 11; j++) {
+        const t = 0.2 + (0.8 * j) / 11, [px, py] = at(t), l = 0.12 * (1.15 - 0.75 * t) * s.span(0.9, 1.1);
+        for (const e of [-1, 1]) s.leaf(px, py, UP + e * (1.35 - 0.45 * t) + s.span(-0.12, 0.12), l, l * 0.42, 'drop', k * s.span(0.85, 1.18) * (e > 0 ? 1.08 : 0.92));
+      }
+    }
+    return s.canvas;
+  } },
+  // Low undergrowth, as bilberry and bramble: a wide mound of twigs full of small leaves.
+  brush: { draw: (n, c) => {
+    const s = new Sheet(n, c, 197), stem = [96, 76, 52];
+    for (let i = 0; i < 88; i++) {
+      const x = 0.5 + s.span(-0.42, 0.42), lean = (x - 0.5) * s.span(0.1, 0.45) + s.span(-0.05, 0.05), k = 0.5 + (0.6 * i) / 88;
+      const tall = s.span(0.35, 0.95) * (1 - 2.4 * (x - 0.5) ** 2);
+      const at = t => [x + lean * t * t, 1 - tall * t];
+      s.line([at(0), at(0.5), at(1)], 0.005, stem.map(v => v * k));
+      for (let j = 0; j < 15; j++) {
+        const t = 0.2 + (0.8 * j) / 15, l = s.span(0.034, 0.052);
+        s.leaf(...at(t), UP + (j % 2 ? 1 : -1) * s.span(0.3, 1.4), l, l * 0.6, 'oval', k * s.span(0.8, 1.25), s.rnd() < 0.06 ? mix(c, [150, 96, 52], 0.6) : c);
+      }
+    }
+    return s.canvas;
+  } },
   // A tub's flowers: round leaves, and blooms of five petals over them. The petals are red here, and in the world of
   // the tub's own colour (shaders/trees.js, BLOOMS).
   blooms: { draw: n => {

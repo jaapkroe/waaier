@@ -9,7 +9,7 @@ import { EX } from '../web/js/engine/world/levels.js';
 import { drawOvers } from '../web/js/engine/world/over.js';
 import { STRETCHES } from '../web/js/engine/stretches.js';
 import { goUnder } from '../routes/under.mjs';
-import { LAT, LON, LONG, M, corners, fitted, having, nameOf, near, over, top, world } from './small-world.mjs';
+import { LAT, LON, LONG, M, corners, fitted, having, nameOf, near, over, small, top, world } from './small-world.mjs';
 
 // The road's cross-section (web/js/engine/world/sides.js) on small worlds.
 
@@ -95,7 +95,7 @@ test("where the route's heights are not the map's the land comes along with the 
 test('a wall of the map along our road is what holds the land beside it, not one more before that', () => {
   const lines = [['retaining_wall', [[-5, 200], [-5, 400]]], ['wall', [[5, 200], [5, 400]]]], slope = x => 800 + 0.3 * x;
   // How many triangles what stands there takes; and of how many metres along the face on the uphill side is of stone.
-  const all = w => w.s.runs.deco.reduce((t, v, i) => t + (i % 3 === 2 ? v / 3 : 0), 0);
+  const all = w => small(w.s).length / 3;
   const stone = w => { let n = 0; for (let y = 210; y < 390; y += 4) if ([4.2, 4.5, 4.8, 5.1, 5.4].some(x => over(w.s, x, y)[0][1] === 'front')) n += 4; return n; };
   const as = z => [undefined, lines].map(l => world({ z, lines: l })), [bare, walled] = as(slope), [field, fenced] = as(() => 800);
   assert.equal(all(walled), all(bare), 'on a slope none stands before the face');
@@ -993,10 +993,7 @@ test("a bridge of the map's away from ours is a deck with a rail on columns, and
 test('the wires of a line hang clear of the land: on a rise between two poles of the map others stand', () => {
   const rise = (x, y) => 100 + 14 * Math.max(0, 1 - Math.hypot(x + 60, y - 300) / 90), high = [];
   const { s } = world({ z: rise, land: 4, lines: [['minor_line', [[-200, 300], [80, 300]]]] });
-  for (let r = s.runs.deco, i = 0; i < r.length; i += 3) for (let n = r[i + 1]; n < r[i + 1] + r[i + 2]; n++) {
-    const [x, y, z] = s.pos.subarray(s.idx[n] * 3, s.idx[n] * 3 + 3);
-    if (Math.abs(x) > 6 && Math.abs(y - 300) < 1) high.push((z - rise(x, y)) * EX);
-  }
+  for (const [x, y, z] of small(s)) if (Math.abs(x) > 6 && Math.abs(y - 300) < 1) high.push((z - rise(x, y)) * EX);
   assert.ok(high.length > 50 && Math.min(...high) > 5, `${high.length} corners of wires, ${Math.min(...high)} m over the land and more`);
 });
 

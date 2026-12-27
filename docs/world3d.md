@@ -389,8 +389,11 @@ or a plant comes between the camera and you is left out, and what hangs within s
 out of the picture.
 
 Along the road grow the plants of its land: grass, cow parsley in spring,
-poppies by the corn, ferns, heather, reeds. Vines and corn stand on their fields
-in rows, and flowers in the tubs along a town's street. Leaves and grass lean and
+poppies by the corn, nettles and dock, ferns, bilberry, heather, reeds. Each kind
+grows in drifts of its own with little between them (`DRIFT` in `trees.js`), and
+the long grass beside the road is high here, low there and worn away in places.
+In the hills and in the south stones lie about. Vines and corn stand on their
+fields in rows, and flowers in the tubs along a town's street. Leaves and grass lean and
 sway the way the ride's [wind](physics.md#wind) blows, more the harder it does, or
 in a breeze without one (`blow` in `web/js/engine/sky.js`), unless you asked your
 device for less motion.
@@ -509,11 +512,13 @@ Zeeland and Tuscany.
 
 To keep it from looking like wallpaper, each picture is laid twice, shifted,
 with wide patches of wear over it: cracks and repairs in the asphalt, lush and
-dry spots in the grass. Setts lie in rows across their road, and asphalt is worn
-where the wheels go. Where two meet, the grass stands over the gravel instead of
-fading into it. On a steep face the picture lies against it, so that it is not
-drawn out. Far off it is only its mean colour. A wet road mirrors the sky, a
-little.
+dry spots in the grass, some metres wide and some hundreds. Farmland lies in
+parcels with straight sides, each with its own crop, its rows along it, tracks
+of wheels and grass round it (`fieldAt` in `land.js`, `parcel` in the shader).
+Setts lie in rows across their road, and asphalt is worn where the wheels go.
+Where two meet, the grass stands over the gravel instead of fading into it. On a
+steep face the picture lies against it, so that it is not drawn out. Far off it
+is only its mean colour. A wet road mirrors the sky, a little.
 
 ### The mountains far off
 

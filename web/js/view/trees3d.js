@@ -331,7 +331,8 @@ const SHAPES = {
 };
 
 // Of each plant how many cards round its foot, and how wide; of the sward along a road none.
-const TUFTS = { sward: [0], grass: [3, 1.3], flowers: [3, 1.3], fern: [5, 1.1], reed: [2, 0.9], umbels: [3, 1.1], poppies: [3, 1.2], heather: [4, 1.7] };
+const TUFTS = { sward: [0], grass: [3, 1.3], flowers: [3, 1.3], fern: [5, 1.1], reed: [2, 0.9], umbels: [3, 1.1], poppies: [3, 1.2], heather: [4, 1.7],
+  weeds: [3, 1.05], brush: [4, 2.1] };
 
 // A tub's flowers, a low mound 1.2 m across from its rim up: a ring of cards that hang over that, one
 // round it that lies on, some on top, and a few that stand, so that from the side too its outline is of leaves.

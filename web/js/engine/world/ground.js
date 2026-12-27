@@ -1,6 +1,6 @@
 // The ground of the 3D world (scenery.js): its colours, its tiles near the
 // road, the far ground and the far view.
-import { CLASS, FARM, FOREST, GRASS, HEATH, LAND_MAT, MEADOW, paint, ROCK, SCRUB, SEA, SNOW, WATER, WATER_MAT } from './land.js';
+import { CLASS, FARM, FOREST, GRASS, HEATH, LAND_MAT, MEADOW, paint, ROCK, SCRUB, SEA, SNOW, WATER, WATER_MAT, fieldAt } from './land.js';
 import { EX, FAR_BLOCK, TILE, VIEW_BLOCK } from './levels.js';
 import { noise, smooth } from './maths.js';
 import { WALL } from './quays.js';
@@ -87,7 +87,8 @@ export function mixColours(W) {
     acc[0] = acc[1] = acc[2] = 0;
     const wx = (noise(x, y, 14) - 0.5) * 6, wy = (noise(y + 50, x, 14) - 0.5) * 6;
     let wild = 0, water = 0, outside = 0, n = 0;
-    const n25 = noise(x, y, 25), n70 = noise(x, y, 70);
+    const n25 = noise(x, y, 25);
+    let field = -1;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
       const u = x + a * foot + wx, v = y + b * foot + wy;
       let k = cls.nearest(u, v);
@@ -119,7 +120,7 @@ export function mixColours(W) {
     const land = ks[4], sea = wet(land) || water > 4, mat = sea ? 0 : LAND_MAT[land];
     n = 0;
     for (const k of ks) if (LAND_MAT[k] === mat) n++;
-    for (const k of ks) if (LAND_MAT[k] === mat) paint(acc, k, k === FARM ? n70 : n25, 1 / n, own, now.fields);
+    for (const k of ks) if (LAND_MAT[k] === mat) paint(acc, k, k === FARM ? ((field = field < 0 ? fieldAt(x, y) : field) + 0.5) / 5 : n25, 1 / n, own, now.fields);
     const steep = 1 - nz;
     let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : 0;
     // Nothing grows on a face: beside a road in the hills too it is rock.

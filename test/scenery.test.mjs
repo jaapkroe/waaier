@@ -12,6 +12,7 @@ import { ALPE, CAUBERG, GLOCKNER, GOLDEN, HILLS, KWAREMONT, NIJMEGEN, POSBANK, R
 import { BELOW, bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
 import { KIT } from '../web/js/view/body3d.js';
+import { MAT } from '../web/js/engine/world/land.js';
 import { SURFACES } from '../web/js/view/signs3d.js';
 import { layersOf, model } from '../web/js/view/trees3d.js';
 import { FIT, STUFF } from '../web/js/engine/fittings.js';
@@ -373,6 +374,8 @@ function noHoles(s, { route }, id) {
     }
   }
   for (const kind of ['road', 'near', 'deco']) for (const [, n] of triangles(s, kind)) {
+    // Rock in what is drawn only near is a loose stone, no land.
+    if (kind === 'deco' && s.mat[s.idx[n] * 4] === MAT.rock) continue;
     const [A, B, C] = [0, 1, 2].map(k => s.idx[n + k] * 3), P = s.pos, ax = P[A], ay = P[A + 1], bx = P[B], by = P[B + 1], cx = P[C], cy = P[C + 1];
     const area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
     if (Math.abs(area) < 1e-7) continue;
