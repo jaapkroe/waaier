@@ -34,14 +34,14 @@ book and for whoever's plan names it: it stays while its road does.
 - `smooth`: over how many metres its heights are smoothed;
 - `way`: how `route.py` finds its road ([below](#over-overtures-roads)); a route without it has its road from elsewhere;
 - `world`: how its 3D world is baked. `margin`: how far round the route, m;
-  `zoom`: of its heights; `far`: whether it has the mountains round it
+  `far`: whether it has the mountains round it
   (`ROUND` in `web/js/engine/bake.js`); `style`: its region (`REGIONS` in
   `web/js/engine/looks.js`); `fog`: how far one sees, m; `signs`: `bends` (the
   Alpe's numbered hairpins), `km` (a post every kilometre of a climb).
 
 ## Making a route and its world
 
-    python3 -m venv /tmp/v && /tmp/v/bin/pip install pyarrow shapely numpy pillow
+    python3 -m venv /tmp/v && /tmp/v/bin/pip install pyarrow shapely numpy
     /tmp/v/bin/python routes/route.py freiburg # → routes/freiburg.gpx, for a route over Overture's roads
     node routes/routes.mjs freiburg            # → web/roads/freiburg.json and its line in web/routes.json; without a name all of them
     make worlds IDS=freiburg                   # → web/worlds/freiburg.bin
@@ -49,9 +49,9 @@ book and for whoever's plan names it: it stays while its road does.
 
 The worlds are not in git (`.gitignore`): a checkout has none until they are
 made. `make worlds` bakes them all with Node, `IDS="huez ronde"` some. It
-reads Overture Maps from S3 and the heights as Terrarium tiles, and keeps
+reads Overture Maps from S3 and the heights from Mapterhorn, and keeps
 what it read in `ROUTES_DATA` (`routes/data/` when not set): the map's
-parts in `parts/`, the tiles in `tiles/`. A world takes 10 to 25 s, all
+parts in `parts/`, the heights in `heights/`. A world takes 10 to 25 s, all
 of them some 15 minutes; again, with what was read kept, less. A test of a
 world not made skips it and says so; `routes.mjs` without a world keeps
 what its `roads/<id>.json` has of it; `make image` stops where a route has
@@ -105,25 +105,29 @@ route changes, bake its world again.
 
 An entry's `way` is what `route.py` needs: `bbox`, the box of roads it reads
 (west, south, east, north), `via`, the points it goes through (north, east),
-the `zoom` of its heights, and which roads it may take and what a metre of
-each costs: `roads` names one of its tables (`bike`; `road`, of those only the
-paved ones, cycle paths and quiet roads first; `pass`, the main road over a
-pass), `costs` changes some of them, or says all without `roads`.
+and which roads it may take and what a metre of each costs: `roads` names one
+of its tables (`bike`; `road`, of those only the paved ones, cycle paths and
+quiet roads first; `pass`, the main road over a pass), `costs` changes some of
+them, or says all without `roads`.
 
 It takes cycle paths before busy roads, and of a road in two halves the one
 that goes its way (a metre against a one-way street costs `AGAINST` times
 as much, or what `against` in its costs says), skips tunnels (a route may
 pass under one up to `tunnels` m long), and gives a bridge its height:
 straight from bank to bank, with a slight rise; a tunnel its own, straight.
+What else it passes over or under, and the map does not tell of, is a step in
+the ground, up and down again in a few metres: over that it goes straight too
+(`steady` in `web/js/engine/profile.js`).
 Each point goes to the nearest crossing of roads (of the biggest network,
 not of a lane that only joins tracks), so a point need not lie exactly on
 its road. A climb that ends at its top (`top`) stops at the highest point.
-On a road cut into a cliff the heights take in the slope above and the sea
-below: `median` keeps the road's, the median over so many metres, all along
-it or between two places (`[700, place, place]`). Where the map has a
-bridge only in part, `over` names its two ends, and how many m it rises
-between them where that is not the slight rise of the others; there and back,
-where a route rides it twice. So too for a street between towers, which the
+On a road cut into a cliff, and between trees and houses where no laser
+measured the ground, the heights take in what is beside the road: `median`
+keeps the road's, the median over so many metres, all along it or between two
+places (`[700, place, place]`). Where the map has a bridge only in part,
+`over` names its two ends, and how many m it rises between them where that is
+not the slight rise of the others; there and back, where a route rides it
+twice. So too for a street between towers, which the
 heights have on top: straight, with a rise of 0, as all of the lap in Singapore.
 
 `bake.js` keeps all that the world's box holds: the route and its margin
@@ -160,5 +164,7 @@ goes; `--cache <dir>` keeps the parts it reads there, `--cache-mb` MB at
 most (1024). Without `--out` one of our routes goes to `web/worlds/`.
 
 Data: Overture Maps Foundation, release 2026-11-18 (© OpenStreetMap
-contributors, ODbL; ESA WorldCover, CC BY 4.0). Heights: Terrarium tiles
-(Mapzen, AWS Open Data; among others SRTM, GMTED and EU-DEM).
+contributors, ODbL; ESA WorldCover, CC BY 4.0). Heights: [Mapterhorn](https://mapterhorn.com),
+the national surveys of many countries, most by laser, and elsewhere
+Copernicus GLO-30, which has the treetops and the roofs too; [whose they
+are](https://mapterhorn.com/attribution).

@@ -31,7 +31,6 @@ const ENTRY = {
 const WAY = {
   bbox: [v => Array.isArray(v) && v.length === 4 && v[0] < v[2] && v[1] < v[3], '[west, south, east, north]'],
   via: [(v, { bbox }) => Array.isArray(v) && v.length > 1 && v.every(p => Array.isArray(p) && (!bbox || inBox(bbox, p))), 'two places [north, east] or more, in its bbox'],
-  zoom: [v => more(v) && v <= 15, 'at most 15'],
   'roads?': [v => ['bike', 'road', 'pass'].includes(v), 'bike, road or pass'],
   'costs?': [v => Object(v) === v && Object.values(v).every(more), 'a number for each class of road'],
   'tunnels?': [more, 'a number of m'],
@@ -41,7 +40,6 @@ const WAY = {
 };
 const WORLD = {
   margin: [more, 'a number of m'],
-  zoom: [v => more(v) && v <= 15, 'at most 15'],
   far: [v => typeof v === 'boolean', 'true or false'],
   style: [v => Object.hasOwn(REGIONS, v), 'a region of REGIONS in web/js/engine/looks.js'],
   fog: [more, 'a number of m'],

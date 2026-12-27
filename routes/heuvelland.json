@@ -14,7 +14,6 @@
   "smooth": 120,
   "way": {
     "bbox": [5.806, 50.794, 5.963, 50.873],
-    "zoom": 14,
     "roads": "road",
     "costs": { "cycleway": 1.2, "secondary": 1.1, "primary": 3 },
     "via": [
@@ -29,5 +28,5 @@
       [50.85231, 5.85967], [50.8519, 5.8724]
     ]
   },
-  "world": { "margin": 900, "zoom": 14, "far": false, "style": "marl", "fog": 3500 }
+  "world": { "margin": 900, "far": false, "style": "marl", "fog": 3500 }
 }

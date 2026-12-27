@@ -257,12 +257,12 @@ as the square beside it. Squares wait in the queue of the routes; an address has
 an allowance of its own for them, two at a time, and one that is there or in the
 queue costs nothing of it.
 
-The bake reads Overture Maps and a height map from Amazon's S3. Amazon sees the
-server and the area, not who asked. For that the server keeps an index of
+The bake reads Overture Maps from Amazon's S3 and the heights from Mapterhorn.
+They see the server and the area, not who asked. For that the server keeps an index of
 Overture's files (made once, 850 MB to read, 34 MB kept in `TILE_DIR/overture`),
 and answers two addresses for the bake alone, with a token, from this machine
 only: `GET /api/overture/plan`, which row groups of a type meet a box, and `GET
-/api/dem/{z}/{x}/{y}.png`, the heights. `overture.go` has what a plan says,
+/api/dem/{z}/{x}/{y}.webp`, the heights. `overture.go` has what a plan says,
 `web/js/engine/parquet.js` reads it.
 
 Worlds stay in `TILE_DIR/worlds` until nobody fetched them for 56 days

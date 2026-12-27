@@ -14,10 +14,8 @@
   "smooth": 250,
   "way": {
     "bbox": [2.288, 48.853, 2.353, 48.896],
-    "zoom": 14,
     "costs": {"residential": 1.15, "living_street": 1.3, "unclassified": 1.1, "tertiary": 1.0, "secondary": 1.0, "primary": 1.0, "trunk": 1.3, "pedestrian": 1.6, "service": 2.5, "cycleway": 1.8},
     "tunnels": 60,
-    "median": 200,
     "over": [[[48.88125, 2.32518], [48.8774, 2.3221]]],
     "via": [
       [48.86613, 2.31907], [48.86447, 2.32007], [48.86105, 2.34059], [48.87435, 2.2964], [48.8792, 2.30336], [48.88159, 2.31884],
@@ -26,5 +24,5 @@
       [48.87062, 2.32289], [48.86613, 2.31907]
     ]
   },
-  "world": { "margin": 700, "zoom": 14, "far": false, "style": "paris", "fog": 4000 }
+  "world": { "margin": 700, "far": false, "style": "paris", "fog": 4000 }
 }

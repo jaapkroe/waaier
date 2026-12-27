@@ -5,63 +5,23 @@
 #
 #   python routes/route.py freiburg groesbeek
 #
-# Heights from Terrarium tiles, as the worlds have. A bridge's heights are
+# Heights from heights.mjs, as the worlds have. A bridge's heights are
 # drawn straight from one end to the other, with a gentle rise over a long
 # one: the height map has the river under it, not the deck. A tunnel's are
 # straight too: there it has the hill on top.
-import json, math, os, subprocess, sys, heapq, urllib.request
+import json, math, os, subprocess, sys, heapq
 import numpy as np
 import pyarrow.dataset as ds
 import pyarrow.compute as pc
 from pyarrow import fs
-from PIL import Image
 from xml.sax.saxutils import escape
 import shapely
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DATA = os.environ.get('ROUTES_DATA', os.path.join(HERE, 'data'))
-# Overture's release and the height tiles: routes/bake.mjs's RELEASE and TERRARIUM.
+# Overture's release: routes/bake.mjs's RELEASE.
 OVERTURE = 'overturemaps-us-west-2/release/2026-11-18.0/'
-TILES = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png'
 M = 111195.08
 
-
-def tile_xy(lat, lon, z):
-    n = 2 ** z
-    x = (lon + 180) / 360 * n
-    y = (1 - np.arcsinh(np.tan(np.radians(lat))) / np.pi) / 2 * n
-    return x, y
-
-
-def fetch_tile(z, x, y, cache=os.environ.get('TILE_CACHE', os.path.join(DATA, 'tiles'))):
-    os.makedirs(cache, exist_ok=True)
-    p = f'{cache}/{z}-{x}-{y}.png'
-    if not os.path.exists(p):
-        # Read all of it first: a download cut off leaves no tile behind.
-        with urllib.request.urlopen(TILES.format(z=z, x=x, y=y), timeout=60) as r:
-            data = r.read()
-        open(p + '.part', 'wb').write(data)
-        os.replace(p + '.part', p)
-    a = np.asarray(Image.open(p).convert('RGB')).astype(np.float64)
-    return a[:, :, 0] * 256 + a[:, :, 1] + a[:, :, 2] / 256 - 32768
-
-
-def heights(lat, lon, z):
-    """Heights at arrays of lat/lon, bilinear from Terrarium tiles at zoom z."""
-    x, y = tile_xy(lat, lon, z)
-    x0, y0 = int(np.floor(x.min())), int(np.floor(y.min()))
-    x1, y1 = int(np.floor(x.max())), int(np.floor(y.max()))
-    big = np.zeros(((y1 - y0 + 1) * 256, (x1 - x0 + 1) * 256))
-    for ty in range(y0, y1 + 1):
-        for tx in range(x0, x1 + 1):
-            big[(ty - y0) * 256:(ty - y0 + 1) * 256, (tx - x0) * 256:(tx - x0 + 1) * 256] = fetch_tile(z, tx, ty)
-    px = (x - x0) * 256 - 0.5
-    py = (y - y0) * 256 - 0.5
-    i = np.clip(np.floor(px).astype(int), 0, big.shape[1] - 2)
-    j = np.clip(np.floor(py).astype(int), 0, big.shape[0] - 2)
-    fx = np.clip(px - i, 0, 1)
-    fy = np.clip(py - j, 0, 1)
-    return (big[j, i] * (1 - fx) * (1 - fy) + big[j, i + 1] * fx * (1 - fy) + big[j + 1, i] * (1 - fx) * fy + big[j + 1, i + 1] * fx * fy)
 
 # How much a metre of each class of road costs a cyclist; missing: not taken.
 BIKE = {'cycleway': 1.0, 'residential': 1.15, 'living_street': 1.2, 'unclassified': 1.2, 'tertiary': 1.3, 'service': 1.6,
@@ -85,6 +45,13 @@ def entry(rid):
     if out.returncode:
         sys.exit(1)
     return json.loads(out.stdout)
+
+
+def heights(lat, lon):
+    out = subprocess.run(['node', os.path.join(HERE, 'heights.mjs')], input=json.dumps({'lat': list(lat), 'lon': list(lon)}), stdout=subprocess.PIPE, text=True)
+    if out.returncode:
+        sys.exit(1)
+    return np.array(json.loads(out.stdout))
 
 
 def against(rules, way, a, b):
@@ -214,7 +181,7 @@ def main(rid):
             br.append(b)
     lon = np.array([p[0] / kx for p in pts])
     lat = np.array([p[1] / M for p in pts])
-    ele = heights(lat, lon, cfg['zoom'])
+    ele = heights(lat, lon)
     # The point of the road nearest to a place.
     nearest = lambda a, o: int(np.argmin((lat - a) ** 2 + ((lon - o) * kx / M) ** 2))
     # On a road cut into a cliff the heights of the slope above and the sea
@@ -268,7 +235,7 @@ def main(rid):
     out = os.path.join(HERE, rid + '.gpx')
     with open(out, 'w', encoding='utf-8') as f:
         f.write("<?xml version='1.0' encoding='UTF-8'?>\n")
-        f.write('<gpx version="1.1" creator="routes/route.py, from Overture Maps (© OpenStreetMap) and Terrarium heights" xmlns="http://www.topografix.com/GPX/1/1">\n')
+        f.write('<gpx version="1.1" creator="routes/route.py, from Overture Maps (© OpenStreetMap) and Mapterhorn heights" xmlns="http://www.topografix.com/GPX/1/1">\n')
         f.write(f'  <trk>\n    <name>{escape(route["name"])}</name>\n    <trkseg>\n')
         for a, o, e in zip(lat, lon, ele):
             f.write(f'      <trkpt lat="{a:.6f}" lon="{o:.6f}"><ele>{e:.1f}</ele></trkpt>\n')

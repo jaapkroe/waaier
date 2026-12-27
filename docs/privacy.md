@@ -143,8 +143,8 @@ ze vroeg.
 Open je een eigen GPX-route, dan stuurt je browser de punten en de naam naar
 onze server. Die maakt er een 3D-wereld van uit de kaartgegevens van dat gebied
 (Overture Maps) en de hoogtes, en stuurt je de hoogtes als je bestand er geen
-heeft. Hij vraagt ze bij Amazon S3 (in de VS). Amazon ziet welk gebied, niet van
-wie.
+heeft. De kaartgegevens vraagt hij bij Amazon S3 (in de VS), de hoogtes bij
+Mapterhorn (via Cloudflare). Die zien welk gebied, niet van wie.
 
 De server bewaart de wereld, en daaraan is te zien waar de route loopt. De naam
 van de route en wie erom vroeg bewaart hij niet. De wereld heet naar een
@@ -161,7 +161,7 @@ hoogtes vier weken, zonder wie ze vroeg.
 Verken je, dan vraagt je browser onze server vanaf het begin om het land binnen
 3 km van je dat niet in de 3D-wereld van de route zit, steeds een vierkant van
 4 km. De server maakt daar op dezelfde manier een 3D-wereld van. Hij krijgt dus
-te zien waar je verkent, en Amazon ziet welk gebied, niet van wie.
+te zien waar je verkent, en Amazon en Mapterhorn zien welk gebied, niet van wie.
 
 De server bewaart het vierkant voor iedereen die daar verkent, zonder wie erom
 vroeg. Het verdwijnt zoals de wereld van een eigen route.
@@ -344,7 +344,8 @@ keeps them for four weeks, without who asked.
 When you open a GPX route of your own, your browser sends its points and its
 name to our server. That makes a 3D world of it from the map data of that area
 (Overture Maps) and the heights, and sends you the heights if your file has
-none. It asks Amazon S3 (in the US) for them. Amazon sees which area, not whose.
+none. It asks Amazon S3 (in the US) for the map data and Mapterhorn (through
+Cloudflare) for the heights. They see which area, not whose.
 
 The server keeps the world, and that shows where the route goes. It does not
 keep the route's name or who asked. The world is named after a fingerprint of
@@ -361,7 +362,7 @@ asked.
 When you explore, your browser asks our server from the start on for the land
 within 3 km of you that is not in the 3D world of the route, a square of 4 km at
 a time. The server makes a 3D world of that in the same way. So it gets to see
-where you explore, and Amazon sees which area, not whose.
+where you explore, and Amazon and Mapterhorn see which area, not whose.
 
 The server keeps the square for everyone who explores there, without who asked.
 It goes as the world of a route of your own does.

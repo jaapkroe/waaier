@@ -394,3 +394,36 @@ func TestTilesConfig(t *testing.T) {
 		t.Errorf("CyclOSM's host: %v", about)
 	}
 }
+
+// The heights of a bake: Mapterhorn's tiles as they are, .webp here too, at
+// its zooms only, and 404 where it has none, by which a bake knows to take
+// what Mapterhorn has of all the earth. No address has an allowance of them.
+func TestHeights(t *testing.T) {
+	tl := newHeights(config{TileDir: t.TempDir(), TileMB: 16})
+	if tl == nil {
+		t.Fatal("no heights")
+	}
+	host := newTileHost(t)
+	tl.src = host.URL + "/h/{z}/{x}/{y}.webp"
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/dem/{z}/{x}/{y}", tl.serve)
+	s := httptest.NewServer(mux)
+	t.Cleanup(s.Close)
+	for path, want := range map[string]int{"/api/dem/14/8459/5410.webp": 200, "/api/dem/9/264/170.webp": 200, "/api/dem/14/8459/5410.png": 404,
+		"/api/dem/8/132/85.webp": 404, "/api/dem/15/16918/10820.webp": 404} {
+		if status, _, _ := getTile(t, s, path); status != want {
+			t.Errorf("%s: %d, want %d", path, status, want)
+		}
+	}
+	tl.src = host.URL + "/h/16/{z}/{x}/{y}.webp" // the host's "none here"
+	if status, _, _ := getTile(t, s, "/api/dem/14/8460/5410.webp"); status != 404 {
+		t.Errorf("no such tile: %d", status)
+	}
+	for range tileBurst + 5 {
+		tl.take("127.0.0.1")
+	}
+	tl.src = host.URL + "/h/{z}/{x}/{y}.webp"
+	if status, _, _ := getTile(t, s, "/api/dem/14/8461/5410.webp"); status != 200 {
+		t.Errorf("past an address's allowance: %d", status)
+	}
+}

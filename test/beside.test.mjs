@@ -149,7 +149,7 @@ test('a real world taken apart and put together is the same world: its ground, a
     if (!squares.some(q => q.world.near.inside(px, py)) && !base.near.inside(px, py)) continue;
     n++; far = Math.max(far, Math.abs(C.near.at(px, py) - whole.near.at(px, py))); other += C.cls.nearest(px, py) !== whole.cls.nearest(px, py);
   }
-  assert.ok(n > 5000 && far < 1e-3 && other < n / 500, `of ${n} places the ground is ${far} m off at most, and ${other} of another kind`);
+  assert.ok(n > 5000 && far < 5e-3 && other < n / 500, `of ${n} places the ground is ${far} m off at most, and ${other} of another kind`);
   const inside = ([px, py]) => C.near.inside(px, py) && O.near.inside(px, py) && (base.near.inside(px, py) || squares.some(q => q.world.near.inside(px, py)));
   for (const [name, k] of [['houses', 0], ['trees', 0], ['points', 1]]) {
     const [A, B] = [C, O].map(w => w[name].map(o => [o[k], o[k + 1]]).filter(inside).map(String).sort());

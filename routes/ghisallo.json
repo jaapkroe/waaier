@@ -14,7 +14,6 @@
   "smooth": 300,
   "way": {
     "bbox": [9.241, 45.841, 9.318, 46.006],
-    "zoom": 14,
     "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 1.5, "residential": 1.5, "cycleway": 1.2, "living_street": 2},
     "tunnels": 60,
     "via": [
@@ -23,5 +22,5 @@
       [45.95848, 9.2694]
     ]
   },
-  "world": { "margin": 1300, "zoom": 13, "far": true, "style": "vosges", "fog": 12000, "signs": "km" }
+  "world": { "margin": 1300, "far": true, "style": "vosges", "fog": 12000, "signs": "km" }
 }

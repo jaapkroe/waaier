@@ -3,8 +3,8 @@
 // under Node (routes/bake.mjs --profile). No DOM.
 //
 // heightsAlong(route, dem): the height map's height at each point, from
-// Terrarium tiles of zoom 14, bilinear between the pixels' centres, to
-// 0.1 m. dem(z, x, y) gives a Promise of a tile's PNG, as bake.js's.
+// Mapterhorn's tiles (heights.js), to 0.1 m. dem(z, x, y) gives a Promise
+// of a tile, or null, as bake.js's.
 // crossings(route, sources): where the route rides a bridge or goes through
 // a tunnel of Overture's roads (onRoads): a Uint8Array, BRIDGE or TUNNEL at
 // each such point. sources as bake.js's: plan(type, box), bytes(file,
@@ -17,7 +17,7 @@
 
 import { fromPlan, readRows } from './parquet.js';
 import { wkb } from './wkb.js';
-import { png } from './png.js';
+import { along } from './heights.js';
 import { local, length, segDist2, substring } from './geom.js';
 import { meters } from './route.js';
 
@@ -33,36 +33,32 @@ const NEAR = 10, PARALLEL = 0.9, STRETCH = 5000, AT_ONCE = 4;
 
 // ---------- the height map ----------
 
-export async function heightsAlong(route, dem) {
-  const Z = 14, SIDE = 256 * 2 ** Z, N = route.lat.length;
-  // Of each point the pixel up and left of it and how far on; of each
-  // tile the corners (point·4 + k) in it.
-  const c0 = new Int32Array(N), r0 = new Int32Array(N), fx = new Float64Array(N), fy = new Float64Array(N), need = new Map();
-  for (let i = 0; i < N; i++) {
-    const lat = Math.max(-85.05, Math.min(85.05, route.lat[i])) * RAD;
-    const x = ((route.lon[i] + 180) / 360) * SIDE - 0.5, y = ((1 - Math.asinh(Math.tan(lat)) / Math.PI) / 2) * SIDE - 0.5;
-    const c = Math.min(Math.max(Math.floor(x), 0), SIDE - 2), r = Math.min(Math.max(Math.floor(y), 0), SIDE - 2);
-    [c0[i], r0[i], fx[i], fy[i]] = [c, r, Math.min(Math.max(x - c, 0), 1), Math.min(Math.max(y - r, 0), 1)];
-    for (let k = 0; k < 4; k++) {
-      const key = ((c + (k % 2)) >> 8) * 65536 + ((r + (k >> 1)) >> 8);
-      (need.get(key) ?? need.set(key, []).get(key)).push(i * 4 + k);
+export const heightsAlong = async (route, dem) => steady(route, await along(route.lat, route.lon, dem, AT_ONCE)).map(tenth);
+
+// The heights of the ground without what the road passes over or under: a motorway below a bridge the map does not tell of, or a
+// bridge for deer above it. There the ground goes steeper than STEP, up or down, and comes back as steeply within SHORT m, as no road
+// does: from the one to the other the road goes straight, and from its foot, FOOT m at most, where that is steeper than SLOPE.
+const STEP = 0.25, SHORT = 120, SLOPE = 0.08, FOOT = 25;
+export function steady(route, ele) {
+  const out = Float64Array.from(ele), N = out.length, d = new Float64Array(N);
+  for (let i = 1; i < N; i++) d[i] = d[i - 1] + meters(route.lat[i - 1], route.lon[i - 1], route.lat[i], route.lon[i]);
+  const steep = i => (ele[i + 1] - ele[i]) / Math.max(1, d[i + 1] - d[i]);
+  for (let i = 0, last = 0; i < N - 1; i++) {
+    const way = Math.sign(steep(i));
+    let a = i, b = 0;
+    if (steep(i) * way <= STEP) continue;
+    for (let j = i + 1; j < N - 1 && d[j + 1] - d[i] <= SHORT; j++) if (steep(j) * -way > STEP) b = j + 1;
+    if (!b) continue;
+    for (const [from, to] = [d[i] - FOOT, d[b] + FOOT]; ;) {
+      if (a > last && d[a - 1] >= from && steep(a - 1) * way > SLOPE) a--;
+      else if (b < N - 1 && d[b + 1] <= to && steep(b) * -way > SLOPE) b++;
+      else break;
     }
+    for (let k = a + 1; k < b; k++) out[k] = ele[a] + ((ele[b] - ele[a]) * (d[k] - d[a])) / (d[b] - d[a]);
+    last = b;
+    i = b - 1;
   }
-  const px = new Float64Array(4 * N);
-  await many([...need], AT_ONCE, async ([key, corners]) => {
-    const x = Math.floor(key / 65536), y = key % 65536, im = await png(await dem(Z, x, y)), ch = im.channels;
-    if (im.width !== 256 || im.height !== 256 || ch < 3) throw new Error(`profile: tile ${Z}/${x}/${y} is no Terrarium tile`);
-    for (const at of corners) {
-      const i = at >> 2, k = at & 3, p = ((((r0[i] + (k >> 1)) & 255) * 256) + ((c0[i] + (k % 2)) & 255)) * ch;
-      px[at] = im.data[p] * 256 + im.data[p + 1] + im.data[p + 2] / 256 - 32768;
-    }
-  });
-  const ele = new Float64Array(N);
-  for (let i = 0; i < N; i++) {
-    const p = 4 * i, h = px[p] * (1 - fx[i]) * (1 - fy[i]) + px[p + 1] * fx[i] * (1 - fy[i]) + px[p + 2] * (1 - fx[i]) * fy[i] + px[p + 3] * fx[i] * fy[i];
-    ele[i] = tenth(h);
-  }
-  return ele;
+  return out;
 }
 
 // To 0.1 m, a half away from zero (as Go's math.Round).

@@ -6,7 +6,6 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
-import { png } from '../web/js/engine/png.js';
 import { fill } from '../web/js/engine/geom.js';
 import { bake, blunt, defaults, dig, house, level, SIDE, stretches, surfacesOf, withParts, worldBox } from '../web/js/engine/bake.js';
 import { piecesOf } from '../routes/bake.mjs';
@@ -14,15 +13,7 @@ import * as S from '../web/js/engine/scenery.js';
 import { M } from '../web/js/engine/world/levels.js';
 import { BEYOND, boxOf, SQUARE } from '../web/js/engine/world/squares.js';
 import { lineString, overture, point, polygon } from './parquet.mjs';
-import { rgb, terrarium } from './png.mjs';
-
-test('a PNG decodes to its pixels, through each of the five filters', async () => {
-  const pixel = (x, y) => terrarium(-30 + x * 97.25 + y * 1301.5);
-  const im = await png(rgb(7, 5, pixel, [0, 1, 2, 3, 4]));
-  assert.deepEqual([im.width, im.height, im.channels], [7, 5, 3]);
-  for (let y = 0; y < 5; y++) for (let x = 0; x < 7; x++) assert.deepEqual([...im.data.subarray((y * 7 + x) * 3, (y * 7 + x) * 3 + 3)], pixel(x, y), `(${x}, ${y})`);
-  await assert.rejects(png(new Uint8Array(20)), /not a PNG/);
-});
+import { tile } from './webp.mjs';
 
 // Each mask as Pillow 13's ImageDraw.polygon fills it, made with it: the
 // corners cut to whole pixels, and its own rules at corners and edges.
@@ -73,10 +64,10 @@ test('a road is cut where its surface changes, and a bit of a few metres goes wi
 // margin take, its region from its country and height.
 test('a route on an empty map bakes to a world of flat grass', async () => {
   const route = { lat: Array.from({ length: 60 }, (_, i) => 51.9 + i * 9e-5), lon: Array.from({ length: 60 }, () => 5.8) };
-  const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] }, flat = rgb(256, 256, () => terrarium(12.5), [0]);
+  const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] }, flat = tile(() => 12.5);
   const steps = [];
   const sources = { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem: async () => flat };
-  const packed = await bake(route, { margin: 100, zoom: 15, far: false, land: 'NL' }, sources, p => steps.push(p.stage));
+  const packed = await bake(route, { margin: 100, far: false, land: 'NL' }, sources, p => steps.push(p.stage));
   const b = gunzipSync(Buffer.from(packed)), w = S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
   assert.deepEqual([w.land, w.style, w.fog, w.signs, w.far], ['NL', 'nl', 3500, '', null]);
   assert.deepEqual([w.cls.w, w.cls.h, w.near.w, w.near.h], [40, 159, 20, 79], 'the route, 590 m, and 100 m round it, in cells of 5 and 10 m');
@@ -133,10 +124,10 @@ test('a canal in a town lies a quay under its streets', () => {
 // same places.
 test('the pieces of a route share the lattices of their grids', async () => {
   const lat = Array.from({ length: 120 }, (_, i) => 51.9 + i * 9e-5), lon = lat.map((_, i) => 5.8 + i * 4e-5);
-  const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] }, flat = rgb(256, 256, () => terrarium(12.5), [0]);
+  const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] }, flat = tile(() => 12.5);
   const sources = { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem: async () => flat };
   const piece = async (a, b) => {
-    const options = { margin: 100, zoom: 15, far: true, land: 'NL', origin: [lat[0], lon[0]], piece: { from: a * 10, to: b * 10, at: a } };
+    const options = { margin: 100, far: true, land: 'NL', origin: [lat[0], lon[0]], piece: { from: a * 10, to: b * 10, at: a } };
     const z = gunzipSync(Buffer.from(await bake({ lat: lat.slice(a, b), lon: lon.slice(a, b) }, options, sources)));
     return S.decode(z.buffer.slice(z.byteOffset, z.byteOffset + z.length));
   };
@@ -189,7 +180,7 @@ test('a route is baked whole where its world fits in one, else in pieces', () =>
 // the same: also the shore of an island whose corners lie off the edge of one.
 const LAT = 45.09275, LON = 6.01089, KX = M * Math.cos((LAT * Math.PI) / 180), at = ([x, y]) => [LON + x / KX, LAT + y / M];
 const unzip = world => { const b = gunzipSync(Buffer.from(world)); return S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
-const rough = rgb(256, 256, (x, y) => terrarium(300 + 40 * Math.sin(x / 9) + 25 * Math.cos(y / 7)), [0]);
+const rough = tile((x, y) => 300 + 40 * Math.sin(x / 9) + 25 * Math.cos(y / 7));
 test('two squares of land beside each other are the same where both lie', async () => {
   const shore = [[1003.3, -5011.7], [9377.1, -3002.9], [8001.8, 4403.6], [5203.2, 4902.4], [-2203.7, 1507.9]], block = (x, y) => [[x, y], [x + 31, y + 4], [x + 29, y + 19], [x - 2, y + 15], [x, y]];
   const { plan, bytes } = overture({
@@ -200,7 +191,7 @@ test('two squares of land beside each other are the same where both lie', async 
     building: [1000, 3690, 4000, 4280, 6000].map((x, k) => ({ class: 'house', ...polygon(block(x, 1300 + 60 * k).map(at)) })),
     division: [{ country: 'FR', subtype: 'locality', ...point(at([4050, 1400])) }],
   });
-  assert.deepEqual([true, false].map(far => defaults(null, { square: [0, 0], far })).map(({ zoom, far, coarse }) => [zoom, far, coarse]), [[14, true, false], [15, false, false]]);
+  assert.deepEqual([true, false].map(far => defaults(null, { square: [0, 0], far })).map(({ far, coarse }) => [far, coarse]), [[true, false], [false, false]]);
   const square = async (i, j) => unzip(await bake(null, { origin: [LAT, LON], square: [i, j], far: true }, { plan, bytes, dem: async () => rough }));
   const [a, b] = await Promise.all([square(0, 0), square(1, 0)]);
   for (const [w, i] of [[a, 0], [b, 1]]) {

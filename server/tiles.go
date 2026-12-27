@@ -30,6 +30,7 @@ import (
 type tiles struct {
 	what   string // what they are, for the log
 	lo, hi int    // the zooms that may be asked for
+	end    string // how a tile's address here ends
 	src    string // TILE_URL: {z}, {x}, {y}, and {s} for a, b or c
 	credit string // TILE_CREDIT: the source's name, after OpenStreetMap's
 	root   string // TILE_DIR
@@ -127,7 +128,7 @@ func newTiles(c config, who func(*http.Request) string) *tiles {
 // map's, and the heights the server bakes a world with (newHeights).
 func openTiles(what, src, credit, root string, mb int64, lo, hi int, who func(*http.Request) string) *tiles {
 	sum := sha256.Sum256([]byte(src))
-	t := &tiles{what: what, lo: lo, hi: hi, src: src, credit: credit, root: root, dir: filepath.Join(root, hex.EncodeToString(sum[:6])),
+	t := &tiles{what: what, lo: lo, hi: hi, end: ".png", src: src, credit: credit, root: root, dir: filepath.Join(root, hex.EncodeToString(sum[:6])),
 		most: mb << 20, get: &http.Client{Timeout: 20 * time.Second}, who: who, slots: make(chan struct{}, tileFetches), left: map[string]allowance{}}
 	if t.who == nil {
 		t.who = peer
@@ -168,11 +169,11 @@ func (t *tiles) about() any {
 	return map[string]string{"credit": t.credit, "host": host}
 }
 
-// tileOf: z, x and y of a tile that may be asked for: numbers, the zoom
-// from lo to hi, x and y within the world at that zoom.
-func tileOf(zs, xs, ys string, lo, hi int) (z, x, y int, ok bool) {
-	ys, png := strings.CutSuffix(ys, ".png")
-	if !png || !tileNum.MatchString(zs) || !tileNum.MatchString(xs) || !tileNum.MatchString(ys) {
+// tileOf: z, x and y of a tile that may be asked for: numbers, y with end
+// after it, the zoom from lo to hi, x and y within the world at that zoom.
+func tileOf(zs, xs, ys, end string, lo, hi int) (z, x, y int, ok bool) {
+	ys, ends := strings.CutSuffix(ys, end)
+	if !ends || !tileNum.MatchString(zs) || !tileNum.MatchString(xs) || !tileNum.MatchString(ys) {
 		return
 	}
 	z, _ = strconv.Atoi(zs)
@@ -183,7 +184,7 @@ func tileOf(zs, xs, ys string, lo, hi int) (z, x, y int, ok bool) {
 }
 
 func (t *tiles) serve(w http.ResponseWriter, r *http.Request) {
-	z, x, y, ok := tileOf(r.PathValue("z"), r.PathValue("x"), r.PathValue("y"), t.lo, t.hi)
+	z, x, y, ok := tileOf(r.PathValue("z"), r.PathValue("x"), r.PathValue("y"), t.end, t.lo, t.hi)
 	if !ok {
 		http.NotFound(w, r)
 		return

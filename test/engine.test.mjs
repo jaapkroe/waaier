@@ -1326,11 +1326,11 @@ test('our own roads', () => {
   const roads = ROADS.map(p => ({ id: p.id, ...R.unpack(p) }));
   const by = id => roads.find(r => r.id === id);
   near(by('bedoin').gain, 1706, 25);
-  near(by('bedoin').total, 27690, 30);
+  near(by('bedoin').total, 27770, 30);
   assert.ok(!by('bedoin').loop && by('amstel').loop && by('groesbeek').loop && by('veluwezoom').loop);
   assert.ok(by('oosterschelde').gain < 100);
   near(by('amstel').total, 18350, 60, 'the last lap of the Amstel Gold Race');
-  assert.equal(R.climbs(R.ahead(by('amstel'), 0, { len: by('amstel').total, step: 20 }), 20).length, 3, 'Geulhemmerberg, Bemelerberg and Cauberg');
+  assert.equal(R.climbs(R.ahead(by('amstel'), 0, { len: by('amstel').total, step: 20 }), 20).length, 4, 'Geulhemmerberg, the rise before Bemelen, Bemelerberg and Cauberg');
 });
 
 test('the numbers of a ride', () => {

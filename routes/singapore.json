@@ -14,7 +14,6 @@
   "smooth": 300,
   "way": {
     "bbox": [103.832, 1.267, 103.881, 1.313],
-    "zoom": 11,
     "costs": { "trunk": 1, "primary": 1, "secondary": 1, "tertiary": 1, "residential": 1, "footway": 2.5, "service": 3, "against": 1 },
     "tunnels": 100,
     "over": [
@@ -26,5 +25,5 @@
       [1.29145, 103.85487], [1.29272, 103.85345], [1.29108, 103.85253]
     ]
   },
-  "world": { "margin": 900, "zoom": 11, "far": false, "style": "subtropic", "fog": 5000 }
+  "world": { "margin": 900, "far": false, "style": "subtropic", "fog": 5000 }
 }

@@ -42,7 +42,7 @@
 // 64 KB of each (GeoParquet's box of the file, some 60 MB of all ten
 // types), kept in ROUTES_DATA/overture/ (routes/data/ unless set); then it
 // reads the footers of only the files round the route. Height tiles are
-// then kept in tiles/ there (TILE_CACHE).
+// then kept in heights/ there (TILE_CACHE).
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -56,14 +56,15 @@ const HERE = new URL('.', import.meta.url).pathname;
 const DATA = process.env.ROUTES_DATA || join(HERE, 'data');
 const S3 = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/';
 // Overture Maps' release, as server/overture.go's overtureRelease and route.py's, and the
-// heights: Terrarium tiles (Mapzen, AWS Open Data), as its terrarium.
+// heights: Mapterhorn's tiles, as its mapterhorn.
 const RELEASE = '2026-11-18.0';
-const TERRARIUM = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+const MAPTERHORN = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
 const FETCHES = 16, PART = 1 << 20, PIECE = 5000;
 // The index's version: the server bakes again a world of an older one (server/worlds.go's worldV).
 // 2: a route that fits is one piece; 3: its files named by their bytes; 4: the route's own roads among the roads;
-// 5: the kind of road the route rides, found by following it (follow.js); 6: the far view round the far ground.
-const WORLD_V = 6;
+// 5: the kind of road the route rides, found by following it (follow.js); 6: the far view round the far ground;
+// 7: heights by Mapterhorn.
+const WORLD_V = 7;
 // Fetching, again after a while when it fails.
 async function get(url, init, ok = [200]) {
   for (let k = 0; ; k++) {
@@ -98,15 +99,19 @@ function limiter(n) {
   return fn => new Promise((ok, no) => { waiting.push([fn, ok, no]); next(); });
 }
 
-// Height tiles kept on disk.
+// What came, or null where there is no such thing.
+const whole = async r => (r.status === 404 ? null : new Uint8Array(await r.arrayBuffer()));
+// Height tiles kept on disk; one there is none of as an empty file.
 async function tile(url, z, x, y) {
-  const dir = process.env.TILE_CACHE || join(DATA, 'tiles'), p = join(dir, `${z}-${x}-${y}.png`);
-  if (existsSync(p)) return new Uint8Array(readFileSync(p));
-  const b = new Uint8Array(await (await get(url)).arrayBuffer());
-  mkdirSync(dir, { recursive: true });
-  writeFileSync(p + '.part', b);
-  renameSync(p + '.part', p);
-  return b;
+  const dir = process.env.TILE_CACHE || join(DATA, 'heights'), p = join(dir, `${z}-${x}-${y}.webp`);
+  if (!existsSync(p)) {
+    const b = await whole(await get(url, undefined, [200, 404]));
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(p + '.part', b || '');
+    renameSync(p + '.part', p);
+  }
+  const b = new Uint8Array(readFileSync(p));
+  return b.length ? b : null;
 }
 
 // ---------- Overture's bytes: from S3, kept on disk ----------
@@ -205,11 +210,11 @@ export const viaServer = (base, bytes) => {
       return p;
     },
     bytes,
-    dem: async (z, x, y) => new Uint8Array(await (await get(`${base}/api/dem/${z}/${x}/${y}.png`, { headers })).arrayBuffer()),
+    dem: async (z, x, y) => whole(await get(`${base}/api/dem/${z}/${x}/${y}.webp`, { headers }, [200, 404])),
   };
 };
 
-// ---------- the sources: S3 and Terrarium, and plans made here ----------
+// ---------- the sources: S3 and Mapterhorn, and plans made here ----------
 
 // The files of a type and the box of each, from the last 64 KB of each
 // file, where GeoParquet's metadata says it; null where it does not.
@@ -302,7 +307,7 @@ export const direct = bytes => ({
     return plan;
   },
   bytes,
-  dem: (z, x, y) => tile(TERRARIUM.replace('{z}', z).replace('{x}', x).replace('{y}', y), z, x, y),
+  dem: (z, x, y) => tile(MAPTERHORN.replace('{z}', z).replace('{x}', x).replace('{y}', y), z, x, y),
 });
 
 // ---------- pieces ----------

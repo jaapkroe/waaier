@@ -14,7 +14,6 @@
   "smooth": 900,
   "way": {
     "bbox": [18.744, 42.379, 18.816, 42.476],
-    "zoom": 14,
     "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 5, "residential": 6},
     "tunnels": 60,
     "median": 400,
@@ -23,5 +22,5 @@
       [42.42047, 18.79445]
     ]
   },
-  "world": { "margin": 1800, "zoom": 13, "far": true, "style": "mallorca", "fog": 12000, "signs": "km" }
+  "world": { "margin": 1800, "far": true, "style": "mallorca", "fog": 12000, "signs": "km" }
 }

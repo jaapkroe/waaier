@@ -12,7 +12,8 @@ Open Database License 1.0: https://opendatacommons.org/licenses/odbl/1-0/ . You 
 them, also commercially, if you name the source and share a changed database under the same licence.
 The ground's cover is from ESA WorldCover 2021, © ESA WorldCover project, CC BY 4.0:
 https://creativecommons.org/licenses/by/4.0/
-Heights: Terrarium tiles by Mapzen, from open data of others: https://github.com/tilezen/joerd/blob/master/docs/attribution.md
+Heights: Mapterhorn (https://mapterhorn.com), from the open data of national surveys and Copernicus GLO-30,
+whose names and licences are at https://mapterhorn.com/attribution
 The countries on the globe of the route choice (countries.json): Natural Earth, in the public domain.
 The map after a ride and in the corner: CyclOSM (https://www.cyclosm.org), © OpenStreetMap contributors.
 

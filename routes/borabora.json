@@ -14,7 +14,6 @@
   "smooth": 600,
   "way": {
     "bbox": [-151.775, -16.556, -151.706, -16.455],
-    "zoom": 13,
     "costs": { "primary": 1, "secondary": 1, "tertiary": 1, "trunk": 1, "cycleway": 1.3, "unclassified": 1.3, "residential": 1.8, "service": 3 },
     "median": 1000,
     "via": [
@@ -23,5 +22,5 @@
       [-16.50663, -151.75146]
     ]
   },
-  "world": { "margin": 1500, "zoom": 13, "far": true, "style": "rio", "fog": 9000 }
+  "world": { "margin": 1500, "far": true, "style": "rio", "fog": 9000 }
 }

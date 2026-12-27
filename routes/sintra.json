@@ -14,7 +14,6 @@
   "smooth": 400,
   "way": {
     "bbox": [-9.496, 38.677, -9.36, 38.812],
-    "zoom": 14,
     "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 2.5, "residential": 2},
     "tunnels": 60,
     "via": [
@@ -23,5 +22,5 @@
       [38.69684, -9.42034]
     ]
   },
-  "world": { "margin": 1000, "zoom": 14, "far": true, "style": "med", "fog": 9000 }
+  "world": { "margin": 1000, "far": true, "style": "med", "fog": 9000 }
 }

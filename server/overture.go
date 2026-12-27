@@ -93,17 +93,17 @@ func newOverture(c config) *overture {
 		get: &http.Client{Transport: tr}, slots: make(chan struct{}, overtureFetches), themes: map[string]*oState{}}
 }
 
-// The heights of a bake: Terrarium tiles (TERRARIUM in routes/bake.mjs),
-// at zoom 10 (its far land) to 15, through a tile proxy of their own, kept
-// in TILE_DIR/dem: GET /api/dem/{z}/{x}/{y}.png. Only the runner asks, a
-// bake or a profile, as much as it needs: no allowance per
-// address.
-const terrarium = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png"
+// The heights of a bake: Mapterhorn's tiles (MAPTERHORN in routes/bake.mjs),
+// at zoom 9 (its far land) to 14, through a tile proxy of their own, kept
+// in TILE_DIR/dem: GET /api/dem/{z}/{x}/{y}.webp, 404 where Mapterhorn has
+// none. Only the runner asks, a bake or a profile, as much as it needs: no
+// allowance per address.
+const mapterhorn = "https://tiles.mapterhorn.com/{z}/{x}/{y}.webp"
 
 func newHeights(c config) *tiles {
-	t := openTiles("heights", terrarium, "", filepath.Join(c.TileDir, "dem"), c.TileMB, 10, 15, peer)
+	t := openTiles("heights", mapterhorn, "", filepath.Join(c.TileDir, "dem"), c.TileMB, 9, 14, peer)
 	if t != nil {
-		t.free = true
+		t.end, t.free = ".webp", true
 	}
 	return t
 }

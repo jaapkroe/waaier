@@ -14,7 +14,6 @@
   "smooth": 500,
   "way": {
     "bbox": [-16.752, 28.037, -16.609, 28.243],
-    "zoom": 14,
     "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 3, "residential": 3},
     "via": [
       [28.07804, -16.73246], [28.05685, -16.72163], [28.07384, -16.69051], [28.09901, -16.68213], [28.11831, -16.67566], [28.13443, -16.651],
@@ -22,5 +21,5 @@
       [28.22319, -16.62858]
     ]
   },
-  "world": { "margin": 1300, "zoom": 13, "far": true, "style": "lava", "fog": 14000, "signs": "km" }
+  "world": { "margin": 1300, "far": true, "style": "lava", "fog": 14000, "signs": "km" }
 }

@@ -13,7 +13,6 @@
   "smooth": 150,
   "way": {
     "bbox": [5.734, 52.136, 5.9, 52.226],
-    "zoom": 14,
     "roads": "bike",
     "costs": { "cycleway": 1.3, "residential": 1.4, "unclassified": 1.4, "tertiary": 1.6, "service": 2, "path": 1.4, "track": 0.9, "footway": 9 },
     "via": [
@@ -24,5 +23,5 @@
       [52.19306, 5.80168], [52.19224, 5.79841], [52.18962, 5.79328], [52.19209, 5.78095], [52.19137, 5.77944]
     ]
   },
-  "world": { "margin": 900, "zoom": 14, "far": false, "style": "nl", "fog": 3500 }
+  "world": { "margin": 900, "far": false, "style": "nl", "fog": 3500 }
 }

@@ -13,7 +13,6 @@
   "smooth": 200,
   "way": {
     "bbox": [4.836, 52.284, 4.94, 52.395],
-    "zoom": 11,
     "roads": "road",
     "costs": { "secondary": 1.5, "primary": 4, "pedestrian": 1.5 },
     "tunnels": 130,
@@ -28,5 +27,5 @@
       [52.337, 4.8895], [52.34482, 4.85805]
     ]
   },
-  "world": { "margin": 900, "zoom": 11, "far": false, "style": "nl", "fog": 3000 }
+  "world": { "margin": 900, "far": false, "style": "nl", "fog": 3000 }
 }

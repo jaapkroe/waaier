@@ -14,9 +14,7 @@
   "smooth": 400,
   "way": {
     "bbox": [12.793, 47.101, 12.851, 47.307],
-    "zoom": 14,
     "costs": {"primary": 1.0, "secondary": 1.0, "tertiary": 1.0, "trunk": 1.2, "unclassified": 1.5, "residential": 1.5, "cycleway": 1.0, "service": 3, "living_street": 2},
-    "median": 200,
     "top": true,
     "tunnels": 60,
     "via": [
@@ -25,5 +23,5 @@
       [47.12138, 12.82987], [47.12358, 12.83078]
     ]
   },
-  "world": { "margin": 2200, "zoom": 13, "far": true, "style": "tyrol", "fog": 14000, "signs": "km" }
+  "world": { "margin": 2200, "far": true, "style": "tyrol", "fog": 14000, "signs": "km" }
 }

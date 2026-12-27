@@ -10,7 +10,7 @@ import { LANDS, RED_PATH, REGIONS, region } from '../web/js/engine/looks.js';
 import { NEAR, heavy, odd } from './odd.mjs';
 import { ALPE, CAUBERG, GLOCKNER, GOLDEN, HILLS, KWAREMONT, NIJMEGEN, POSBANK, ROADS, SCHAUINSLAND, leg, metreAt, upAndDown } from './roads.mjs';
 import { BELOW, bake } from '../web/js/engine/bake.js';
-import { rgb, terrarium } from './png.mjs';
+import { tile } from './webp.mjs';
 import { KIT } from '../web/js/view/body3d.js';
 import { MAT } from '../web/js/engine/world/land.js';
 import { SURFACES } from '../web/js/view/signs3d.js';
@@ -123,8 +123,8 @@ test('the tiles of the ground meet without a crack', async () => {
   const lat = Array.from({ length: 200 }, (_, i) => 45.1 + i * 9e-5), lon = lat.map(() => 6.1), side = 2 ** 16;
   const hill = (u, v) => 700 + 60 * Math.sin(u * side * 5) * Math.cos(v * side * 6);
   const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] };
-  const dem = async (z, x, y) => rgb(256, 256, (i, j) => terrarium(hill((x + i / 256) / 2 ** z, (y + j / 256) / 2 ** z)), [0]);
-  const z = gunzipSync(Buffer.from(await bake({ lat, lon }, { margin: 1500, zoom: 14, far: false, land: 'FR' }, { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem })));
+  const dem = async (z, x, y) => tile((i, j) => hill((x + i / 512) / 2 ** z, (y + j / 512) / 2 ** z));
+  const z = gunzipSync(Buffer.from(await bake({ lat, lon }, { margin: 1500, far: false, land: 'FR' }, { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem })));
   const w = S.decode(z.buffer.slice(z.byteOffset, z.byteOffset + z.length));
   const s = S.build(w, R.build('near', lat.map((la, i) => ({ lat: la, lon: lon[i], ele: 700 })), { smooth: 0 }), { detail: 1 });
   // The corners of the grid as drawn, each as high as it lies on top; and the longest side of a triangle from each to the next along x and y.
@@ -166,9 +166,9 @@ test('the far view reaches round the far ground, without a gap or a crack', asyn
   const lat = Array.from({ length: 60 }, (_, i) => 45.1 + i * 9e-5), lon = lat.map(() => 6.1);
   const hill = (u, v) => 1050 + 1000 * Math.sin(u * 2 ** 14) * Math.cos(v * 2 ** 14);
   const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] };
-  const dem = async (z, x, y) => rgb(256, 256, (i, j) => terrarium(hill((x + i / 256) / 2 ** z, (y + j / 256) / 2 ** z)), [0]);
+  const dem = async (z, x, y) => tile((i, j) => hill((x + i / 512) / 2 ** z, (y + j / 512) / 2 ** z));
   const sources = { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem };
-  const z = gunzipSync(Buffer.from(await bake({ lat, lon }, { margin: 100, zoom: 15, far: true, land: 'FR' }, sources)));
+  const z = gunzipSync(Buffer.from(await bake({ lat, lon }, { margin: 100, far: true, land: 'FR' }, sources)));
   const w = S.decode(z.buffer.slice(z.byteOffset, z.byteOffset + z.length));
   const r = R.build('far', lat.map((la, i) => ({ lat: la, lon: lon[i], ele: 1500 })), { smooth: 0 });
   const s = S.build(w, r, { detail: 0 });

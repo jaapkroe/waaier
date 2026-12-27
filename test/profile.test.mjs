@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { BRIDGE, TUNNEL, heightsAlong, onRoads, straighten } from '../web/js/engine/profile.js';
-import { rgb, terrarium } from './png.mjs';
+import { BRIDGE, TUNNEL, heightsAlong, onRoads, steady, straighten } from '../web/js/engine/profile.js';
+import { tile } from './webp.mjs';
 
 const M = 111195.08;
 // A route north from (52, 5), a point every 10 m.
@@ -12,22 +12,35 @@ const north = n => ({ lat: Array.from({ length: n }, (_, i) => 52 + (i * 10) / M
 // height rises evenly with the pixel, also across the tiles' edges (the
 // third point lies on one), to 0.1 m. Each tile is asked for once.
 test('the heights along a route are the height map’s, bilinear between the pixels’ centres', async () => {
-  const height = (px, py) => 0.5 * (px - 2165760) + 0.25 * (py - 1385000) + 100;
+  const height = (px, py) => 0.1 * (px - 4331520) + 0.05 * (py - 2770000) + 100;
   const asked = [];
   const dem = async (z, x, y) => {
     asked.push(`${z}/${x}/${y}`);
-    return rgb(256, 256, (i, j) => terrarium(height(x * 256 + i, y * 256 + j)), [0, 1]);
+    return tile((i, j) => height(x * 512 + i, y * 512 + j));
   };
   const route = { lat: [52, 52.0001, 52.0002], lon: [5.9, 5.90002, (8461 * 360) / 16384 - 180] };
   const ele = await heightsAlong(route, dem);
   route.lat.forEach((lat, i) => {
-    const side = 256 * 2 ** 14, l = (lat * Math.PI) / 180;
+    const side = 512 * 2 ** 14, l = (lat * Math.PI) / 180;
     const want = height(((route.lon[i] + 180) / 360) * side - 0.5, ((1 - Math.asinh(Math.tan(l)) / Math.PI) / 2) * side - 0.5);
     assert.ok(Math.abs(ele[i] - want) <= 0.05 + 1e-9, `point ${i}: ${ele[i]} m, want ${want.toFixed(2)}`);
     assert.equal(Math.round(ele[i] * 10), ele[i] * 10);
   });
   assert.equal(new Set(asked).size, asked.length);
   assert.ok(asked.length >= 2, 'the third point takes the tile beside');
+});
+
+// What a road passes over or under and the map does not tell of, laser shows as a step in the ground: the motorway 6 m below a bridge,
+// the bridge for deer 5 m above. Over it the road goes straight. A steep climb, a wall it goes up once and a dip of 20 % stay.
+test('a road does not step down or up and back within 120 m', () => {
+  const r = north(61), ele = r.lat.map((_, i) => 20 + i / 10), was = [...ele];
+  for (const i of [10, 11, 12, 13]) ele[i] -= 6;
+  for (const i of [30, 31]) ele[i] += 5;
+  steady(r, ele).forEach((h, i) => assert.ok(Math.abs(h - was[i]) < 1e-9, `point ${i}: ${h}, want ${was[i]}`));
+  for (const shape of [i => Math.min(i, 30) * 2.2, i => (i < 30 ? 0 : 4), i => 2 * Math.abs(i - 30), i => (i > 20 && i < 45 ? 9 : 0)]) {
+    const own = r.lat.map((_, i) => shape(i));
+    assert.deepEqual([...steady(r, own)], own);
+  }
 });
 
 // A point is on a bridge or in a tunnel where a road flagged so runs within

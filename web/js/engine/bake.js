@@ -1,4 +1,4 @@
-// A route's world from Overture Maps and Terrarium heights: the worlds of
+// A route's world from Overture Maps and Mapterhorn's heights: the worlds of
 // the app's own routes (make worlds), and of a rider's own, which the
 // server bakes in pieces along the route, as a Node process (routes/bake.mjs;
 // a prototype: docs/world3d.md, "A route of one's own"). No DOM.
@@ -7,7 +7,7 @@
 // web/worlds/<id>.bin has it (gzipped), for scenery.js as it is.
 //   route: { lat, lon }, in degrees, a point every 10 m or so (route.js's);
 //     ele where known, for defaults.
-//   options: defaults(route)'s (margin, zoom, far, coarse), and id, land
+//   options: defaults(route)'s (margin, far, coarse), and id, land
 //     (the country), style, fog and signs, as routes/<id>.json has them
 //     for the app's routes; else the country from Overture's divisions,
 //     the style from looks.js.
@@ -22,7 +22,7 @@
 //     /api/overture/plan (docs/server.md) of one of Overture's types (THEMES)
 //     for box ([w, s, e, n], degrees); bytes(file, start, length) → a
 //     Promise of those bytes of a file of a plan; dem(z, x, y) → a Promise
-//     of that Terrarium tile's PNG.
+//     of that tile of heights, or null (heights.js).
 //   progress({ stage, bytes }): as each stage begins, and the bytes fetched
 //     (Overture's and the tiles').
 // Of Overture it reads each theme once, a row group at a time, some fetched
@@ -34,9 +34,9 @@
 
 import { fromPlan, readRows } from './parquet.js';
 import { wkb } from './wkb.js';
-import { png } from './png.js';
 import { follow, NEAR } from './follow.js';
 import { Lines, local, polygonal, area, areaOf, largest, centroid, inPolygon, polygonDist, rectangle, simplify, length, along, substring, fill } from './geom.js';
+import { DETAIL, grid as heights } from './heights.js';
 import { readable } from './latin.js';
 import { styleOf } from './looks.js';
 import { TILE } from './scenery.js';
@@ -52,8 +52,8 @@ const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, W
   Array.from({ length: 19 }, (_, i) => i);
 const LANDS = 25000; // m: how far from the box a place still says which country it is
 // Round a route in the mountains: the far ground, and beyond it the far view; samples to a side, m apart,
-// and the zoom of their heights (50 and 200 km a side; 10 the least the server's heights have).
-const ROUND = { far: { n: 250, cell: 200, zoom: 10 }, view: { n: 400, cell: 500, zoom: 10 } };
+// and the zoom of their heights (50 and 200 km a side; 9 the least the server's heights have).
+const ROUND = { far: { n: 250, cell: 200, zoom: 9 }, view: { n: 400, cell: 500, zoom: 9 } };
 // Row groups read ahead: AHEAD at most, BUDGET bytes of them at most (a
 // group's chunks, compressed; once decoded some three times that). Requests
 // at once, for Overture's bytes and the heights.
@@ -90,14 +90,14 @@ const RANK = { church: 5, hotel: 4, cafe: 3, museum: 2, shop: 1, monument: 0 };
 // and end, and each road and street it crosses, lie in a town or a land and
 // not at the edge of one; one whose highest point (its ele) lies 300 m or
 // more above its lowest also gets the mountains round it (far: ROUND), and
-// then 1500 m round it with heights of zoom 14, as Calobra and Lavaux have.
+// then 1500 m round it, as Calobra and Lavaux have.
 // The grids coarse away from the route, as every world's; a square of land,
 // which has none, in full, with the mountains of the world it lies beside.
 export function defaults(route, { square, far } = {}) {
   let lo = Infinity, hi = -Infinity;
   for (const e of route?.ele ?? []) if (Number.isFinite(e)) { lo = Math.min(lo, e); hi = Math.max(hi, e); }
   if (!square) far = hi - lo >= 300;
-  return { margin: far ? 1500 : 1000, zoom: far ? 14 : 15, far, coarse: !square };
+  return { margin: far ? 1500 : 1000, far, coarse: !square };
 }
 
 const r1 = x => Math.round(x * 10) / 10;
@@ -143,7 +143,7 @@ export async function bake(route, options, sources, progress = () => {}) {
   const queue = limiter(FETCHES);
   const counted = async p => {
     const b = await p;
-    fetched += b.length;
+    fetched += b?.length || 0;
     return b;
   };
   const bytes = (file, start, len) => queue(() => counted(sources.bytes(file, start, len)));
@@ -339,7 +339,7 @@ export async function bake(route, options, sources, progress = () => {}) {
   tell('heights');
   const lons = Float64Array.from({ length: W }, (_, i) => lon0 + (x0 + (i + 0.5) * CELL) / kx);
   const lats = Float64Array.from({ length: H }, (_, j) => lat0 + (y1 - (j + 0.5) * CELL) / M);
-  const grid = await heights(lats, lons, o.zoom, dem, queue);
+  const grid = await heights(lats, lons, DETAIL, dem, queue);
   const round = {};
   if (o.far) {
     tell('far');
@@ -574,40 +574,6 @@ function countryOf(places, xs, ys) {
   return [...votes].sort((a, b) => b[1] - a[1])[0][0];
 }
 
-// ---------- heights ----------
-
-// The heights at every (lats[j], lons[i]), bilinear from Terrarium tiles
-// of zoom z, to 1/256 m: a Float32Array, row by row.
-async function heights(lats, lons, z, dem, queue) {
-  const n = 2 ** z, tx = lons.map(lon => ((lon + 180) / 360) * n), ty = lats.map(lat => ((1 - Math.asinh(Math.tan(lat * RAD)) / Math.PI) / 2) * n);
-  const X0 = Math.floor(Math.min(...tx)), X1 = Math.floor(Math.max(...tx)), Y0 = Math.floor(Math.min(...ty)), Y1 = Math.floor(Math.max(...ty));
-  const bw = (X1 - X0 + 1) * 256, bh = (Y1 - Y0 + 1) * 256, big = new Float32Array(bw * bh), tiles = [];
-  for (let y = Y0; y <= Y1; y++) for (let x = X0; x <= X1; x++) tiles.push([x, y]);
-  await Promise.all(tiles.map(([x, y]) => queue(async () => {
-    const im = await png(await dem(z, x, y)), c = im.channels;
-    if (im.width !== 256 || im.height !== 256 || c < 3) throw new Error(`bake: tile ${z}/${x}/${y} is no Terrarium tile`);
-    for (let j = 0; j < 256; j++) {
-      const at = ((y - Y0) * 256 + j) * bw + (x - X0) * 256;
-      for (let i = 0; i < 256; i++) {
-        const k = (j * 256 + i) * c;
-        big[at + i] = im.data[k] * 256 + im.data[k + 1] + im.data[k + 2] / 256 - 32768;
-      }
-    }
-  })));
-  const out = new Float32Array(lats.length * lons.length);
-  for (let j = 0; j < lats.length; j++) {
-    const py = (ty[j] - Y0) * 256 - 0.5, r = Math.min(Math.max(Math.floor(py), 0), bh - 2), fy = Math.min(Math.max(py - r, 0), 1);
-    for (let i = 0; i < lons.length; i++) {
-      const px = (tx[i] - X0) * 256 - 0.5, c = Math.min(Math.max(Math.floor(px), 0), bw - 2), fx = Math.min(Math.max(px - c, 0), 1), k = r * bw + c;
-      const h = big[k] * (1 - fx) * (1 - fy) + big[k + 1] * fx * (1 - fy) + big[k + bw] * (1 - fx) * fy + big[k + bw + 1] * fx * fy;
-      // As the PNG keeps it: red, green and blue of 8 bits.
-      const v = Math.min(Math.max(h + 32768, 0), 65535.99), R = Math.floor(v / 256), G = Math.floor(v - R * 256), B = Math.floor((v - R * 256 - G) * 256);
-      out[j * lons.length + i] = R * 256 + G + B / 256 - 32768;
-    }
-  }
-  return out;
-}
-
 // ---------- packing ----------
 
 // From how far off the route the heights are kept every 20, 40 and 80 m
@@ -783,7 +749,7 @@ function pack(o) {
   const grids = [['near', new Uint8Array(steps(near, w2, h2, base).buffer)], ['cls', grid]];
   const head = {
     v: 1, id: o.id, lat0: o.lat0, lon0: o.lon0, land: o.land || '', style: o.style, fog: o.fog, signs: o.signs,
-    by: '© OpenStreetMap, Overture Maps, ESA WorldCover, Mapzen',
+    by: '© OpenStreetMap, Overture Maps, ESA WorldCover, Mapterhorn',
     near: { x0, y1, cell: 2 * CELL, w: w2, h: h2, base },
     cls: { x0, y1, cell: CELL, w: W, h: H },
     far: null,
