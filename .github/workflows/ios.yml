@@ -86,10 +86,22 @@ jobs:
               sys.exit("::error::no iPhone simulator for iOS %s among %s" % (os.environ["SDK"], ", ".join(d)))
           print(udid)')
           set -o pipefail
-          xcodebuild test -project ios/Waaier.xcodeproj -scheme Waaier \
-            -resultBundlePath probe.xcresult \
-            -destination "id=$udid" CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | tail -40 || {
-            grep -E 'error:|failed|XCTAssert|Fatal' test.log | head -20 | sed 's/^/::error::/'; exit 1; }
+          # Booted all the way first, so that the test does not wait for that
+          # too. Where the simulator still does not start the app in time, once
+          # more on one booted anew; a probe that fails is a failure.
+          for try in 1 2; do
+            xcrun simctl bootstatus "$udid" -b || true
+            rm -rf probe.xcresult
+            xcodebuild test -project ios/Waaier.xcodeproj -scheme Waaier \
+              -resultBundlePath probe.xcresult \
+              -destination "id=$udid" CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | tail -40 && break
+            if [ $try = 1 ] && grep -q 'Failed to launch' test.log; then
+              echo "::warning::the simulator did not start the app: once more"
+              xcrun simctl shutdown "$udid" || true
+              continue
+            fi
+            grep -E 'error:|failed|XCTAssert|Fatal' test.log | head -20 | sed 's/^/::error::/'; exit 1
+          done
           grep -m1 'probe: ok' test.log | sed 's/^/::notice::/' || true
       # The simulator cannot draw it here (ProbeTests.swift); the Mac's own WebKit
       # draws with Metal as an iPhone's does, on the Mac's GPU.
