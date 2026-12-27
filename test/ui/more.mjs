@@ -6,8 +6,7 @@ import { readFileSync } from 'node:fs';
 import { crc } from '../../web/js/engine/fit.js';
 import { asReal, demo, drag, launch, legs, peek, rider, serve, settings, sleep } from './lib.mjs';
 
-// BAKE=off: the GPX route's world is no bake from S3 beside the check (worlds.mjs plays those).
-const stop = await serve({ BAKE: 'off' });
+const stop = await serve();
 const b = await launch();
 const all = [];
 const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };

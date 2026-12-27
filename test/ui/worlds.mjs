@@ -17,8 +17,7 @@ import { bakery, demo, gpxFile as gpx, launch, pieces as index, rider, serve, sl
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
 const shot = async (page, name) => { if (out) await page.screenshot({ path: `${out}/${name}.png` }); };
-// BAKE=off: nothing reaches the server's own bakes; the browsers' bakery answers.
-const stop = await serve({ BAKE: 'off' });
+const stop = await serve();
 const b = await launch();
 const all = [];
 const until = async (what, fn, ms = 15000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };

@@ -108,7 +108,7 @@ const top = (o, by, n = 8) => Object.entries(o).filter(([k]) => !/profile\.mjs|\
 const costs = p => ({ garbage: MB((p.bytes / p.again) * FPS * 60), functions: top(p.ms, p.got), makes: top(p.made, p.again * 1024) });
 
 const all = { loads: {}, rides: {}, worlds: {}, hour: {} };
-const stop = await serve({ BAKE: 'off' });
+const stop = await serve();
 let b;
 try {
   // The app in a browser of its own, for a rider with this route planned, with ten; files: what it fetched, [url, bytes over

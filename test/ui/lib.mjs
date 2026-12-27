@@ -17,12 +17,12 @@ export const URL = `http://localhost:${PORT}/`;
 
 // env: more settings for the server, as in waaier.env; flags: its flags, as
 // -games DIR. The map's tiles only from a tile host of the check's own
-// (tileHost), kept in a folder of this run alone: the server reaches no
-// other host.
+// (tileHost), kept in a folder of this run alone, and no world is baked
+// (bakery plays that): the server reaches no other host.
 export async function serve(env = {}, flags = []) {
   const dir = env.TILE_URL && mkdtempSync(join(tmpdir(), 'waaier-tiles-'));
   const tiles = env.TILE_URL ? { TILES: 'on', TILE_DIR: dir } : { TILES: 'off' };
-  const s = spawn('go', ['run', './server', '-addr', `127.0.0.1:${PORT}`, '-web', 'web', ...flags], { stdio: 'inherit', detached: true, env: { ...process.env, ...tiles, ...env } });
+  const s = spawn('go', ['run', './server', '-addr', `127.0.0.1:${PORT}`, '-web', 'web', ...flags], { stdio: 'inherit', detached: true, env: { ...process.env, BAKE: 'off', ...tiles, ...env } });
   for (let i = 0; i < 100; i++) { try { if ((await fetch(URL + 'api/health')).ok) break; } catch { await new Promise(r => setTimeout(r, 300)); } }
   return () => { try { process.kill(-s.pid); } catch { /* gone */ } if (dir) rmSync(dir, { recursive: true, force: true }); };
 }
@@ -115,18 +115,19 @@ export async function rider(browser, name, me = {}, { width = 390, height = 844,
 // it is refused, and asked again after Retry-After. A route posted without
 // heights gets heights(points) with the answer. A POST waits for hold
 // while there is one. posts: what was posted, by key; asked: the keys asked.
+// A square of land for who explores the same, of the world in the file `land`.
 export const worldKey = points => createHash('sha256').update(JSON.stringify(points.map(p => [p[0], p[1]]))).digest('hex');
 export function bakery() {
   const w = {
-    said: new Map(), next: { state: 'queued', queue: 1 }, hold: null, posts: [], asked: [],
+    said: new Map(), next: { state: 'queued', queue: 1 }, hold: null, posts: [], asked: [], land: '',
     heights: points => points.map((_, i) => 20 + 40 * Math.sin((Math.PI * i) / (points.length - 1))),
     serve: async ctx => {
       await ctx.route('**/api/config', async r => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), worlds: true } }); });
       await ctx.route(/\/api\/worlds(\/[0-9a-f]{64})?$/, async r => {
         const q = r.request();
         if (q.method() === 'POST') {
-          const { points } = q.postDataJSON(), key = worldKey(points), flat = points.every(p => p.length === 2);
-          w.posts.push({ key, flat });
+          const { points, ...of } = q.postDataJSON(), key = worldKey(points || [of.origin, of.square]), flat = !!points && points.every(p => p.length === 2);
+          w.posts.push({ key, flat, ...of });
           await w.hold;
           if (!w.said.has(key)) w.said.set(key, w.next);
           const { status = 200, ...s } = w.said.get(key);
@@ -137,6 +138,7 @@ export function bakery() {
         w.asked.push(key);
         await (s && !s.status ? r.fulfill({ json: { key, ...s } }) : r.fulfill({ status: 404, body: 'no such world' }));
       });
+      if (w.land) await ctx.route(/\/api\/worlds\/[0-9a-f]{64}\/.*\.bin$/, r => r.fulfill({ path: w.land }));
     },
   };
   return w;
