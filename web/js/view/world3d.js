@@ -32,6 +32,7 @@ import { Letters } from './letters3d.js';
 import { Light } from './light.js';
 import { indexed } from './indexed.js';
 import { Frame, PASSES } from './passes.js';
+import { MIRROR_UNIT, Mirror } from './mirror.js';
 import { Pictures, UNITS } from './pictures.js';
 import { linked, pause, program } from './programs.js';
 import { RIDER_CORNER, riderModel } from './body3d.js';
@@ -59,7 +60,7 @@ const NEED = 400; // m: the next window of who explores (engine/explore.js) is b
 const PAINT_WAIT = 3000;
 // The texture units of the shaders' samplers of pictures.js.
 const SAMPLERS = { uLeaves: UNITS.sheets, uMats: UNITS.ground, uMatSlopes: UNITS.groundSlopes, uKit: UNITS.kit, uFronts: UNITS.fronts,
-  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide, ...FOREST_UNITS };
+  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide, uMirror: MIRROR_UNIT, ...FOREST_UNITS };
 const ALIVE = 15; // pictures a second of who is along the road, while nothing else moves
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
@@ -262,6 +263,7 @@ export class World3D {
       this.forest?.close();
       this.letters?.close();
       this.guide?.close();
+      this.mirror?.close();
       this.light.close();
       this.made?.close();
       gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -359,6 +361,7 @@ export class World3D {
     if (this.detail > 0) this.shadows = new Shadows(gl);
     // Of what takes shadows two: in the open, and with them.
     const both = (vs, fs) => [make(vs, fs.replace(SUNLIT, OPEN)), ...(this.shadows ? [make(vs, fs)] : [])];
+    if (LEVELS[this.detail].mirror) this.mirror = new Mirror(gl);
     this.mesh = both(MESH_VS, GROUND_FS);
     this.far = make(MESH_VS, FAR_FS);
     this.rider = both(RIDER_VS, RIDER_FS);
@@ -451,7 +454,7 @@ export class World3D {
     const { gl } = this, { buffers, arrays } = part;
     const buffer = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); buffers.push(b); return b; };
     const array = () => { const v = gl.createVertexArray(); arrays.push(v); gl.bindVertexArray(v); return v; };
-    Object.assign(part, { vao: array(), trees: m.trees, runs: m.runs, boxes: m.boxes, groves: m.groves, decos: m.decos,
+    Object.assign(part, { vao: array(), trees: m.trees, runs: m.runs, waters: m.waters, boxes: m.boxes, groves: m.groves, decos: m.decos,
       ground: new Ground(m.ground, m.ground.data), signs: m.signs, heard: m.life.near });
     // The ground, the road, the houses: all in one, a corner's numbers each in a buffer of its own.
     const corners = (at, data, n, type, whole = false) => () => {

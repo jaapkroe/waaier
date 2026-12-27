@@ -28,6 +28,7 @@ uniform mat4 uM;
 uniform vec3 uCam;
 uniform float uBase;
 uniform float uLift;
+uniform float uSink; // m: how much lower water is drawn: under its own mirror (view/passes.js's mirror)
 uniform highp vec2 uOrigin;
 out float vAo;
 out highp vec3 vN;
@@ -51,17 +52,17 @@ void main() {
   vFog = haze(p);
   p.z -= fall(p.xy);
   float d = length(p);
-  p.z += uLift * ${liftOf('d')};
+  ivec4 of = ivec4(aMat);
+  int m = of.w == 1 ? of.y : of.w == 2 ? of.z : of.x;
+  vWet = vec3(WET[m], m == ${WATER_MAT} ? 1.0 : 0.0);
+  p.z += uLift * ${liftOf('d')} - uSink * vWet.z;
   gl_Position = uM * vec4(p, 1.0);
   vP = p;
   vW = aPos.xy - uOrigin;
   vAo = aCol.a;
   vN = aN.w > 0.5 && dot(aN.xyz, p) > 0.0 ? -aN.xyz : aN.xyz;
-  ivec4 of = ivec4(aMat);
-  int m = of.w == 1 ? of.y : of.w == 2 ? of.z : of.x;
   if (of.w >= 3) { vOf = ivec4(m - 1, -1, of.w == 4 ? -2 : -1, m - ${FRONT_AT}); vPart = vec3(1.0, 0.0, 0.0); vOwn = vec2(aMat.yz) / 255.0; }
   else { vOf = ivec4(of.xyz - 1, -1); vPart = vec3(equal(ivec3(0, 1, 2), ivec3(of.w))); vOwn = vec2(0.0); }
-  vWet = vec3(WET[m], m == ${WATER_MAT} ? 1.0 : 0.0);
   vCols = outerProduct(aCol.rgb, vPart);
 }`;
 
@@ -70,7 +71,8 @@ void main() {
 const WATER_SHADOW = 0.35;
 // Its waves: how many times each goes over ORIGIN m to x and to y, and in the hour uTime goes round in (as fast as
 // waves of that length go on deep water), and how steep it is.
-const WAVES = [[61, 40, 1702, 0.055], [-131, 101, 2563, 0.06], [331, 223, 3990, 0.06], [-541, 640, 5790, 0.05]];
+const WAVES = [[61, 40, 1702, 0.02], [-131, 101, 2563, 0.026], [83, -217, 3050, 0.028], [331, 223, 3990, 0.034],
+  [-541, 640, 5790, 0.036], [1187, -463, 7140, 0.036], [-790, -1630, 8510, 0.036]];
 
 // The ground in its materials (docs/world3d.md, "Materials"): the pictures
 // of those of the triangle's corners, each changed as its corners' colours
@@ -208,25 +210,50 @@ float paint(float near) {
 // Water of the colour c in the light l, as far in the sun as s: its waves, warped by the wear's noise, mirror the sky,
 // the more the flatter one looks along it, and the sun. Those too small to see from here turn the mirror still, this
 // way and that (rough: how much): so far off it shows the sky higher up, and a wide path towards a low sun.
+// The wind ruffles it here and leaves it still there. What it mirrors: the picture made for that (view/mirror.js), where the
+// water lies as high as that (uGlass: one over the picture's size; how high its level is over the eye; how large a way of
+// 1 is, in heights; 0: none), smeared up and down by the waves too small to see, else the sky.
 // A ditch between its banks (it sees less than the whole sky: vAo) lies still, and mirrors those too.
+${CURVE}
+uniform sampler2D uMirror;
+uniform highp vec4 uGlass;
+vec3 mirrored(highp vec3 v, highp vec3 r, highp vec2 slope, float rough) {
+  vec3 c = skyAt(r, 3.0);
+  // How much higher it lies here than the mirror: far off, where the land is drawn coarsely, more of that is still the same water.
+  highp float away = length(vP), off = vP.z + fall(vP.xy) - uGlass.z;
+  float same = uGlass.w > 0.0 ? 1.0 - smoothstep(1.5, 3.0, abs(off) / (1.0 + away / 500.0)) : 0.0;
+  if (same <= 0.0) return c;
+  highp vec2 way = normalize(v.xy), tall = vec2(uGlass.x / uGlass.y, 1.0) * uGlass.w;
+  highp float smear = min(1.6 * sqrt(rough), 0.11), up = 2.0 * (dot(slope, way) + max(off, 0.0) / away) + min(0.5 * rough / max(-v.z, 0.02), 0.03);
+  highp vec2 at = gl_FragCoord.xy * uGlass.xy + tall * vec2(-2.0 * v.z * (way.x * slope.y - way.y * slope.x), -up);
+  float lod = log2(max(1.0, 0.35 * smear * uGlass.w * float(textureSize(uMirror, 0).y)));
+  vec3 all = vec3(0.0);
+  for (int i = -2; i < 3; i++) all += textureLod(uMirror, at + vec2(0.0, float(i) * 0.5 * smear * tall.y), lod).rgb * (i == 0 ? 0.3 : abs(i) == 1 ? 0.23 : 0.12);
+  return mix(c, all, same);
+}
 const highp vec4 WAVES[${WAVES.length}] = vec4[](${WAVES.map(w => `vec4(${w.map(f3)})`)});
 vec3 waves(vec3 c, vec3 l, float s, highp vec2 dx, highp vec2 dy) {
   highp vec3 v = normalize(vP);
   highp vec2 t = vW / ${f3(ORIGIN)}, slope = vec2(0.0);
   vec4 warp = textureGrad(uWide, vec3(t * 7.0, 0.0), dx * ${f6(7 / ORIGIN)}, dy * ${f6(7 / ORIGIN)});
-  float pixel = max(length(dx), length(dy)) / ${f3(ORIGIN)}, rough = 0.0015 + 0.004 * uRain, open = smoothstep(0.85, 1.0, vAo);
+  float pixel = max(length(dx), length(dy)) / ${f3(ORIGIN)}, rough = 0.0004 + 0.004 * uRain, open = smoothstep(0.85, 1.0, vAo);
+  vec4 gust = textureGrad(uWide, vec3(t.x - t.y, t.y + t.x, 0.0) + vec3(vec2(uTime * 0.0015), 0.0), dx * ${f6(1 / ORIGIN)}, dy * ${f6(1 / ORIGIN)});
+  // Each wave comes and goes by itself, in a warp of its own, so that none runs on in rows.
+  vec4 fine = textureGrad(uWide, vec3(vec2(t.x - 0.6 * t.y, t.y + 0.6 * t.x) * 25.0, 0.0), dx * ${f6(29 / ORIGIN)}, dy * ${f6(29 / ORIGIN)});
+  vec3 own = 0.25 + 1.9 * smoothstep(0.3, 0.7, 0.5 * (warp.rgb + fine.gbr));
+  float wind = mix(0.2, 1.2, smoothstep(0.4, 0.62, gust.g + 0.25 * (warp.r - 0.5)));
   for (int i = 0; i < ${WAVES.length}; i++) {
     highp vec4 w = WAVES[i];
-    float seen = 1.0 - smoothstep(0.15, 0.5, pixel * length(w.xy)), a = w.w * (0.5 + warp.b) * (0.1 + 0.9 * open);
-    slope += normalize(w.xy) * a * seen * cos(6.2831853 * fract(dot(t, w.xy) - uTime / 3600.0 * w.z + 2.0 * warp.g));
+    float seen = 1.0 - smoothstep(0.15, 0.5, pixel * length(w.xy)), a = w.w * wind * own[i % 3] * (0.1 + 0.9 * open);
+    slope += normalize(w.xy) * a * seen * cos(6.2831853 * fract(dot(t, w.xy) - uTime / 3600.0 * w.z + 3.0 * warp.g + (i < 2 ? 0.6 : 1.6) * fine.r));
     rough += 0.5 * a * a * (1.0 - seen * seen);
   }
   highp vec3 n = normalize(vec3(-slope, 1.0)), r = reflect(v, n), h = normalize(uToSun - v);
   r = normalize(vec3(r.xy, abs(r.z) + 1.2 * rough / max(abs(v.z), 0.05)));
-  float f = 0.02 + 0.98 * pow(1.0 - max(-dot(v, n), 0.02), 5.0) * (1.0 - min(25.0 * rough, 0.5)) * (0.55 + 0.45 * open);
+  float f = 0.02 + 0.98 * pow(1.0 - max(-dot(v, n), 0.02), 5.0) * (1.0 - min(25.0 * rough, 0.35)) * (0.55 + 0.45 * open);
   // How much steeper a wave has to stand here to show the sun.
   highp vec2 tilt = h.xy / max(h.z, 0.05) + slope;
-  return min(mix(graded(c * l), skyAt(r, 3.0), f) + uSun * uShine * s * min(0.007 / rough, 1.6) * exp(-dot(tilt, tilt) / (2.0 * rough)) * (0.15 + f), 1.0);
+  return min(mix(graded(c * l), mirrored(v, r, slope, rough), f) + uSun * uShine * s * min(0.007 / rough, 1.6) * exp(-dot(tilt, tilt) / (2.0 * rough)) * (0.15 + f), 1.0);
 }
 void main() {
   highp vec2 dx = dFdx(vW), dy = dFdy(vW);
@@ -329,6 +356,8 @@ void main() {
   }
   if (vOf.w >= 0 && uFrontAt[vOf.w] >= 0.0) c = front(vOf.w, c, lit, ex, ey, fine);
   float s = sunlit(n, 1.0) * shaded(vW + uOrigin);
+  // Shallow at the shore, one sees the wet bottom through it, less and less.
+  if (water > 0.0 && vWet.z < 1.0) deep = mix(deep, mix(c, vec3(dot(c, LUMA)), 0.4) * vec3(0.66, 0.74, 0.66), exp(-9.0 * max(vWet.z - 0.5, 0.0)));
   vec3 wave = water > 0.0 ? waves(deep, light(n, mix(s, 1.0, ${f3(1 - WATER_SHADOW)}), vAo), s, dx, dy) : vec3(0.0);
   // Wet by the rain, and drying first where it lies high.
   float damp = smoothstep(0.0, 0.1, uWet) * smoothstep(0.0, 0.35, uWet * 1.35 - 0.5 + 2.5 * low);

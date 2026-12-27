@@ -2,7 +2,7 @@
 import { FIT, FITS } from '../fittings.js';
 import { leewayOf } from './camera.js';
 import { TREES } from './kinds.js';
-import { PLANTS } from './land.js';
+import { PLANTS, WATER_MAT } from './land.js';
 import { KINDS } from './levels.js';
 import { Packed } from './mesh.js';
 
@@ -18,6 +18,27 @@ export function usesOf({ blocks, now }) {
 }
 
 // All in a few arrays for the GPU.
+// The water of the blocks: [block, how high it lies, m²] after each other, of each the height most of it lies at. Not the far
+// ground's under the near, where it lies out of sight, lower (ground.js's drawFarGround).
+function watersOf({ pos, mat, idx }, runs, { near, piece, covered, edge }) {
+  const under = (x, y) => (piece ? covered(x, y, edge) < Infinity : near.inside(x, y));
+  const out = [];
+  for (const kind of ['near', 'far']) for (let r = 0; r < runs[kind].length; r += 3) {
+    const at = new Map();
+    for (let i = runs[kind][r + 1], end = i + runs[kind][r + 2]; i < end; i += 3) {
+      const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3];
+      if ([a, b, c].some(v => mat[(v / 3) * 4] !== WATER_MAT || mat[(v / 3) * 4 + 3] < 3)) continue;
+      if (kind === 'far' && under((pos[a] + pos[b] + pos[c]) / 3, (pos[a + 1] + pos[b + 1] + pos[c + 1]) / 3)) continue;
+      const z = (pos[a + 2] + pos[b + 2] + pos[c + 2]) / 3, m2 = Math.abs((pos[b] - pos[a]) * (pos[c + 1] - pos[a + 1]) - (pos[c] - pos[a]) * (pos[b + 1] - pos[a + 1])) / 2;
+      const one = at.get(Math.round(z * 2)) || [0, 0];
+      at.set(Math.round(z * 2), [one[0] + m2, one[1] + m2 * z]);
+    }
+    const [m2, sum] = [...at.values()].reduce((a, b) => (b[0] > a[0] ? b : a), [0, 0]);
+    if (m2) out.push(runs[kind][r], sum / m2, m2);
+  }
+  return Float32Array.from(out);
+}
+
 export function packWorld(W) {
   const {
     world, route, detail, t0, phase, style, riding, near, road, between, ground, blocks, bridges, partsOf, houses, signs, life,
@@ -54,6 +75,7 @@ export function packWorld(W) {
     }
     runs[kind] = Int32Array.from(r);
   }
+  const waters = watersOf(all, runs, W);
   for (const kind of [...TREES, ...PLANTS]) {
     const r = [];
     let t0 = 0;
@@ -86,6 +108,7 @@ export function packWorld(W) {
   const mid = list => { const w = (list.length ? list : road).map(p => p.q.w).sort((a, b) => a - b); return w[w.length >> 1]; };
   return {
     pos: all.pos, nrm: all.nrm, col: all.col, mat: all.mat, idx: all.idx, trees, fits, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, life,
+    waters,
     ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
     lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '', uses: usesOf(W),
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge

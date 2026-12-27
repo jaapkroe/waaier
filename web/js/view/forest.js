@@ -253,6 +253,18 @@ export class Forest {
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   }
 
+  // Upside down in the water: all of them as their pictures, that need no more there.
+  mirrored(f) {
+    const { gl, level } = this, far = this.far[0];
+    f.use(far);
+    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.uniform2f(far.u.uReach, 0, 0);
+    gl.uniform1f(far.u.uFar, level.trees);
+    gl.uniform4f(far.u.uToward, 0, 0, 0, 0);
+    this.#all(f, far, level.trees);
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  }
+
   // Into the sun's maps, layer k: those near by, or all of them as their pictures, turned to the sun.
   cast(f, k, sun) {
     const { gl } = this, prog = k === 1 ? this.casts.tree : this.casts.far;

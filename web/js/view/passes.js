@@ -20,7 +20,8 @@ export class Frame {
     this.eye = [cam.x, cam.y, cam.z - cam.ground * (1 - EX)];
     this.from = { view, cam }; // who looks: in the sun's maps the sun
     this.sun = false;
-    // Triangles and draws: of the picture (tris), and into the sun's maps (shade).
+    this.glass = null; // what the water mirrors, once it is drawn: uGlass (shaders/ground.js)
+    // Triangles and draws: of the picture (tris), and into the sun's maps and the water's mirror (shade).
     this.tris = this.shade = this.draws = 0;
     for (const p of this.parts) look(p, view, cam);
   }
@@ -46,16 +47,18 @@ export class Frame {
       gl.uniform1fv(u['uFrontAt[0]'], plain ? NONE : made.at.fronts);
       gl.uniform2f(u.uOrigin, Math.floor(cam.x / ORIGIN) * ORIGIN, Math.floor(cam.y / ORIGIN) * ORIGIN);
     }
+    if (u.uGlass) gl.uniform4f(u.uGlass, ...(this.glass || [0, 0, 0, 0]));
     if (u.uKit) gl.uniform1f(u.uKits, made.maps.kit && !plain ? 1 : 0);
     if (u.uEye) gl.uniform2f(u.uEye, this.cam.x, this.cam.y);
     if (u.uLeaves) gl.uniform1fv(u['uSheetAt[0]'], made.at.sheets);
   }
 
-  // As the sun sees it from cam: what draws in there is of its maps; still: also what stands still. Then as before.
-  asSun(view, cam, still, draw) {
+  // As the sun sees it from cam, or the water (who: 'mirror'): what draws in there is of its maps; still: also what stands still.
+  // Then as before.
+  asSun(view, cam, still, draw, who = 'sun') {
     this.from = { view, cam };
     this.sun = true;
-    if (still) for (const p of this.parts) look(p, view, cam, 'sun');
+    if (still) for (const p of this.parts) look(p, view, cam, who);
     draw();
     this.from = { view: this.view, cam: this.cam };
     this.sun = false;
@@ -145,6 +148,24 @@ function sunMaps(f) {
   }), !f.shaded);
 }
 
+// What the water mirrors, where one sees some and there is time for it: the land without its pictures, the trees and the sky.
+function mirror(f) {
+  const { gl, world, plain, level, view, cam, W, H } = f, { mirror: m, far } = world, z = m && !plain ? m.height(f.parts, view, cam) : null;
+  if (z === null) return;
+  const under = m.view(view, z);
+  m.draw(Math.round(W * level.mirror), Math.round(H * level.mirror), () => f.asSun(under, cam, true, () => {
+    f.use(far);
+    gl.uniform1f(far.u.uLift, 0);
+    gl.uniform1f(far.u.uSink, 4);
+    // The houses as they are far off, and no roads, which lie flat.
+    for (const kind of ['plain', 'near', 'far']) f.meshes(kind);
+    gl.uniform1f(far.u.uSink, 0);
+    world.forest.mirrored(f);
+    sky(f);
+  }, 'mirror'));
+  f.glass = [1 / W, 1 / H, under.h, view.F / world.c.clientHeight];
+}
+
 function clear({ gl, W, H, world }) {
   gl.viewport(0, 0, W, H);
   gl.clearColor(...world.light.haze, 1);
@@ -209,10 +230,11 @@ function banners(f) {
 
 // Only where nothing is in front of it.
 function sky(f) {
-  const { gl, world: { skyP: { p, u }, skyVao }, view, cam } = f;
+  const { gl, sun, world: { skyP: { p, u }, skyVao }, from: { view, cam } } = f;
   gl.useProgram(p);
   gl.bindVertexArray(skyVao);
-  gl.uniform1f(u.uHorizon, 1 - (2 * view.horizon) / f.world.c.clientHeight);
+  // In the water there is nothing but sky where no land is.
+  gl.uniform1f(u.uHorizon, sun ? -2 : 1 - (2 * view.horizon) / f.world.c.clientHeight);
   gl.uniformMatrix3fv(u.uRay, false, rays(view.m));
   gl.uniform2f(u.uEye, cam.x, cam.y);
   gl.drawArrays(gl.TRIANGLES, 0, 3);
@@ -240,4 +262,4 @@ function signs(f) {
 }
 
 // In this order: what is whole from near to far, then the sky where nothing is, then what one sees through.
-export const PASSES = [sunMaps, clear, land, fittings, onRoad, riders, life, banners, sky, forest, signs];
+export const PASSES = [sunMaps, mirror, clear, land, fittings, onRoad, riders, life, banners, sky, forest, signs];

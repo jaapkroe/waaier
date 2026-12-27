@@ -152,6 +152,7 @@ const FILES = [
   '/js/view/loading.js',
   '/js/view/meter.js',
   '/js/view/models3d.js',
+  '/js/view/mirror.js',
   '/js/view/paint.js',
   '/js/view/paintings.js',
   '/js/view/passes.js',

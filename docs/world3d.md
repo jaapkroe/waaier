@@ -482,11 +482,12 @@ page stays light (`choice3d.js`). The shaders are in `web/js/view/shaders/`.
 ### A picture, pass by pass
 
 `PASSES` in `web/js/view/passes.js` is the order: the sun's maps for the
-shadows, then the land, the roads and houses, their fittings, what lies flat on
-the road, the riders, who is along it, the sky, and last what you can see
-through, the leaves and the plants. What is solid goes first, so the GPU can
-skip what is hidden. What is in sight is decided in one place (`inSight` in
-`drawn.js`), for the page and for the test that counts triangles.
+shadows and what the water mirrors, then the land, the roads and houses, their
+fittings, what lies flat on the road, the riders, who is along it, the sky, and
+last what you can see through, the leaves and the plants. What is solid goes
+first, so the GPU can skip what is hidden. What is in sight is decided in one
+place (`inSight` in `drawn.js`), for the page and for the test that counts
+triangles.
 
 ### Pictures
 
@@ -511,8 +512,19 @@ with wide patches of wear over it: cracks and repairs in the asphalt, lush and
 dry spots in the grass. Setts lie in rows across their road, and asphalt is worn
 where the wheels go. Where two meet, the grass stands over the gravel instead of
 fading into it. On a steep face the picture lies against it, so that it is not
-drawn out. Far off it is only its mean colour. Water mirrors the sky on waves
-(`waves` in `shaders/ground.js`), and so does a wet road, a little.
+drawn out. Far off it is only its mean colour. A wet road mirrors the sky, a
+little.
+
+### Water
+
+Water mirrors the land and the sky on its waves (`waves` in
+`shaders/ground.js`), the more the flatter one looks along it. For that the land,
+its houses and trees are drawn once more as they stand on their heads in it,
+smaller (`mirror.js`): only where water is in sight, at the height of the one
+you see most of, and not at the low detail or while frames are slow. Any other
+water mirrors the sky alone. The wind ruffles it in patches and leaves it still
+between them, and waves too small to see from afar smear what it mirrors up and
+down. At the shore you look through it at the wet bottom.
 
 ### Shadows
 
