@@ -103,7 +103,7 @@ export function raise(world, route, { detail = 1, step, sky, span, beside, held 
   const { near, cls, far, view } = world;
   const kx = M * Math.cos((world.lat0 * Math.PI) / 180);
   const W = {
-    world, route, rides, detail, ...share, lines, season, t0, DET, phase, style, S, C, hill, now, own, snowAt, signsOf, riding, near, cls, far,
+    world, route, rides, detail, ...share, lines, season, t0, DET, phase, style, S, C, hill, now, own, snowAt, snowy, signsOf, riding, near, cls, far,
     view, kx,
   };
   sampleRoad(W);

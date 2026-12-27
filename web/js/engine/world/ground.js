@@ -82,7 +82,8 @@ export function mixColours(W) {
     }
     return bare;
   };
-  const colour = (x, y, z, foot, nz, dRoad, over = Infinity) => {
+  // bare: without its rock and snow, which the shader adds (view/relief.js).
+  const colour = (x, y, z, foot, nz, dRoad, over = Infinity, bareOf = false) => {
     acc[0] = acc[1] = acc[2] = 0;
     const wx = (noise(x, y, 14) - 0.5) * 6, wy = (noise(y + 50, x, 14) - 0.5) * 6;
     let wild = 0, water = 0, outside = 0, n = 0;
@@ -123,9 +124,10 @@ export function mixColours(W) {
     let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : 0;
     // Nothing grows on a face: beside a road in the hills too it is rock.
     if (hill && !sea && dRoad <= 45) rock = Math.max(rock, smooth(0.32, 0.5, steep));
-    if (outside) rock = Math.max(rock, Math.min(1, smooth(2250, 2500, z) + smooth(0.35, 0.6, steep)) * (outside / 9));
+    if (bareOf) rock = 0;
+    else if (outside) rock = Math.max(rock, Math.min(1, smooth(2250, 2500, z) + smooth(0.35, 0.6, steep)) * (outside / 9));
     // No snow on the water.
-    const snow = sea ? 0 : snowAt(z, steep);
+    const snow = sea || bareOf ? 0 : snowAt(z, steep);
     // The place's own rock, in its two tones.
     const [ra, rb] = own[ROCK];
     for (let i = 0; i < 3; i++) {
@@ -265,7 +267,7 @@ export function drawFarGround(W) {
       let nx = -((gz(i + 1, j) - gz(i - 1, j)) * EX) / (2 * e), ny = ((gz(i, j + 1) - gz(i, j - 1)) * EX) / (2 * e), nz = 1;
       const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
       // Of the land as high as it is, lowered or not.
-      const c = colour(x, y, gz(i, j), e / 2, nz, 1e9);
+      const c = colour(x, y, gz(i, j), e / 2, nz, 1e9, Infinity, DET.relief > 0);
       const n = m.v(x, y, z, [nx, ny, nz], c, c[3]);
       grow(b, x, y, z);
       ids.set(key, n);

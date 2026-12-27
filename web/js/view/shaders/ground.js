@@ -91,6 +91,7 @@ const WAVES = [[61, 40, 1702, 0.02], [-131, 101, 2563, 0.026], [83, -217, 3050, 
 // FAR_FS is the same for what lies far off (scenery.js's FAR_AT): without the
 // pictures' detail, whose means it has, and without shadows, as there are
 // none there; so it costs a fraction.
+const ROCK_AT = MATERIALS.findIndex(m => m.name === 'rock');
 const PHOTO_FAR = 300, FINE_FAR = 70, CELL = 8;
 // Of each material how much of the road's wear (its cracks and seals) it shows, and of the land's.
 const WORN = { asphalt: [1, 0], setts: [0, 0.5], clinkers: [0, 0.5], slabs: [0, 0.5], gravel: [0, 0.6], dirt: [0, 0.8], verge: [0, 0.8], snow: [0, 0.2], sand: [0, 0.5] };
@@ -128,6 +129,7 @@ ${GRADED}
 ${SKY_AT}
 ${CLOUDS}
 ${TINT}
+${list('bool', 'LAND', MATERIALS.map(m => !!m.lands && m.name !== 'slabs'))}
 ${list('vec3', 'PLAIN', MATERIALS.map(m => `vec3(${m.plain.map(v => f3(v / 255))})`))}
 // 0 for a material that lies under what stands over it (MATERIALS), that is its plain colour as light as the corner's, else 1; from
 // 200 to 500 m off that goes over into the corner's own: of a wood one sees the crowns there, not its floor.
@@ -215,6 +217,65 @@ float paint(float near) {
 // 1 is, in heights; 0: none), smeared up and down by the waves too small to see, else the sky.
 // A ditch between its banks (it sees less than the whole sky: vAo) lies still, and mirrors those too.
 ${CURVE}
+uniform highp sampler2DArray uRelief;
+uniform highp vec4 uReliefAt[3]; // of the near ground's, the far ground's and the far view's: its corner, m, and one over its sides
+uniform vec3 uRock[2];
+uniform float uSnow; // m: the height it begins at; below 0: of the near ground; 0: this is of neither
+// A picture over the land at a place at, m, that goes ex and ey on to the next pixels, so many m wide: laid from above, and on a
+// face from the side it looks to, by how much of each (side). over: the wear's noise; stone: how light the rock is there.
+${[['over', 'uWide', '0.0'], ['stone', 'uMats', `uMatAt[${ROCK_AT}]`]].map(([name, map, layer]) => {
+    const at = (xy, w) => `textureGrad(${map}, vec3(p.${xy}, ${layer}), dx.${xy}, dy.${xy}) * side.${w}`;
+    return `vec4 ${name}(highp vec3 at, highp vec3 ex, highp vec3 ey, vec3 side, float wide) {
+  highp vec3 p = at / wide, dx = ex / wide, dy = ey / wide;
+  vec4 a = ${at('xy', 'z')};
+  if (side.x > 0.03) a += ${at('yz', 'x')};
+  if (side.y > 0.03) a += ${at('xz', 'y')};
+  return a / (side.z + (side.x > 0.03 ? side.x : 0.0) + (side.y > 0.03 ? side.y : 0.0));
+}`;
+  }).join('\n')}
+vec3 sides(highp vec3 n) { vec3 s = vec3(n * n); s *= s; return s / (s.x + s.y + s.z); }
+// The mountains, of the colour c, from where the pictures of what they are made of end: their rock where they are steep, in bands
+// as it was laid down; grass and wood in the gullies, thinner on the ribs between them; snow from its line up, first in the
+// gullies, and never on a face too steep for it. n: the way it faces; s: how much of the sun reaches it; bare: how much of it
+// is rock as the map has it.
+vec3 mountain(vec3 c, inout highp vec3 n, inout float s, float water, float away, float bare, highp vec3 ex, highp vec3 ey) {
+  highp vec2 at = vW + uOrigin, a = (at - uReliefAt[0].xy) * uReliefAt[0].zw, b = (at - uReliefAt[1].xy) * uReliefAt[1].zw, e = min(b, 1.0 - b);
+  bool close = uSnow < 0.0;
+  float much = close ? smoothstep(${f3(PHOTO_FAR * 0.3)}, ${f3(PHOTO_FAR)}, away) : 1.0;
+  if (much <= 0.0) return c;
+  vec4 r = texture(uRelief, close ? vec3(a, 0.0) : vec3(b, 1.0));
+  if (!close) r = mix(texture(uRelief, vec3((at - uReliefAt[2].xy) * uReliefAt[2].zw, 2.0)), r, smoothstep(0.0, 0.03, min(e.x, e.y)));
+  highp vec2 xy = r.xy * 2.0 - 1.0;
+  s *= mix(1.0, r.a, close ? smoothstep(400.0, 1300.0, away) : 1.0);
+  if (water > 0.5) return c;
+  n = normalize(mix(n, vec3(xy, sqrt(max(1.0 - dot(xy, xy), 0.05))), much));
+  highp float z = vZ / ${f3(EX)} + uBase, line = abs(uSnow), size = close ? 0.2 : 1.0;
+  vec3 side = sides(n);
+  highp vec3 p = vec3(at, z);
+  ex.z /= ${f3(EX)};
+  ey.z /= ${f3(EX)};
+  vec4 wide = over(p, ex, ey, side, 3100.0 * size), fine = over(p.yxz, ex.yxz, ey.yxz, side.yxz, 610.0 * size);
+  float steep = 1.0 - n.z, rough = 0.6 * wide.g + 0.4 * fine.g - 0.5, rib = 0.5 - r.b;
+  vec3 d = c * (1.0 + 0.5 * rough + 0.35 * rib);
+  // Low down grass and scrub hold on to a slope that is bare rock up high.
+  float rock = smoothstep(0.42, 0.58, steep + 0.25 * rib + 0.35 * rough + 0.17 * smoothstep(700.0, 2100.0, z));
+  float bed = texture(uWide, vec3(at.x / (9000.0 * size) + 0.1 * wide.r, z / (260.0 * size) + 0.6 * wide.g, 0.0)).g;
+  float thin = texture(uWide, vec3(at.y / (5000.0 * size), z / (70.0 * size) + 0.8 * wide.b, 0.0)).r;
+  rock = max(rock, bare);
+  // The picture of the rock itself, larger the further off it is.
+  if (rock > 0.0 && uMatAt[${ROCK_AT}] >= 0.0) {
+    float grow = close ? smoothstep(250.0, 900.0, away) : 1.0, tone = 0.0;
+    if (grow < 1.0) tone += dot(stone(p, ex, ey, side, 23.0).rgb, LUMA) * (1.0 - grow);
+    // Two of it, turned and not as wide, so that neither is seen to repeat.
+    float large = close ? 110.0 : 700.0;
+    if (grow > 0.0) tone += dot(stone(p, ex, ey, side, large).rgb + stone(-p.yxz, -ex.yxz, -ey.yxz, side.yxz, 0.62 * large).rgb, LUMA) * 0.5 * grow;
+    bed *= pow(tone / max(dot(PLAIN[${ROCK_AT}], LUMA), 0.02), 1.6);
+  }
+  d = mix(d, mix(uRock[0], uRock[1], smoothstep(0.35, 0.65, wide.b)) * (0.42 + 0.95 * bed + 0.3 * thin), rock);
+  float lies = smoothstep(-150.0, 250.0, z - line + 700.0 * (r.b - 0.62) + 500.0 * rough), deep = smoothstep(300.0, 1100.0, z - line);
+  d = mix(d, vec3(0.95), lies * (1.0 - smoothstep(mix(0.24, 0.42, deep), mix(0.4, 0.62, deep), steep + 0.2 * rough)));
+  return mix(c, d, much);
+}
 uniform sampler2D uMirror;
 uniform highp vec4 uGlass;
 vec3 mirrored(highp vec3 v, highp vec3 r, highp vec2 slope, float rough) {
@@ -302,6 +363,9 @@ void main() {
     float gone = smoothstep(120.0, 500.0, away);
     vec4 worn = ${far ? 'vec4(0.5)' : 'mix(texture(uWide, vec3(dot(t, vec2(39.0, 8.0)), dot(t, vec2(-8.0, 39.0)), 0.0)), vec4(0.5), gone)'};
     vec4 wide = mix(texture(uWide, vec3(dot(t, vec2(5.0, 3.0)), dot(t, vec2(-3.0, 5.0)), 0.0)), texture(uWide, vec3(t.x + t.y, t.y - t.x, 0.0)), 0.75 * gone);
+    // On a slope from the side, or it would be drawn out down it.
+    float lean = road ? 0.0 : smoothstep(0.92, 0.78, n.z);
+    if (lean > 0.0) wide = mix(wide, over(vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), ex, ey, sides(n), ${f3(ORIGIN / 4)}), lean);
     float old = smoothstep(0.42, 0.6, wide.g); // a road is cracked and mended here and there, not all along
     // Water ends at a shore, not in a mix with the land: where it is half of what is here, a little more or less by turns, and at the foot of a steep one.
     vec3 sea = vec3(equal(vOf.xyz, ivec3(${WATER_MAT - 1})));
@@ -356,6 +420,9 @@ void main() {
   }
   if (vOf.w >= 0 && uFrontAt[vOf.w] >= 0.0) c = front(vOf.w, c, lit, ex, ey, fine);
   float s = sunlit(n, 1.0) * shaded(vW + uOrigin);
+  if (uSnow != 0.0 && vOf.z != -2 && vOf.w < 0 && (vOf.x == ${WATER_MAT - 1} || (vOf.x >= 0 && LAND[vOf.x]))) {
+    c = mountain(c, lit, s, water, away, dot(vPart, vec3(equal(vOf.xyz, ivec3(${ROCK_AT})))), ex, ey);
+  }
   // Shallow at the shore, one sees the wet bottom through it, less and less.
   if (water > 0.0 && vWet.z < 1.0) deep = mix(deep, mix(c, vec3(dot(c, LUMA)), 0.4) * vec3(0.66, 0.74, 0.66), exp(-9.0 * max(vWet.z - 0.5, 0.0)));
   vec3 wave = water > 0.0 ? waves(deep, light(n, mix(s, 1.0, ${f3(1 - WATER_SHADOW)}), vAo), s, dx, dy) : vec3(0.0);

@@ -515,6 +515,20 @@ fading into it. On a steep face the picture lies against it, so that it is not
 drawn out. Far off it is only its mean colour. A wet road mirrors the sky, a
 little.
 
+### The mountains far off
+
+Beyond 100 m or so, where the pictures of what the land is made of end, a
+mountain gets its shape and its colour from a relief: painted once on the GPU
+from the heights the world has (`relief.js`, `shaders/relief.js`), one of the
+near ground, one of the far ground and one of the far view. It adds what those
+heights are too coarse for: gullies that run down a slope, the deeper the
+steeper it is, and smaller ones into those, with sharp ridges between them. It
+also has the shade that one mountain throws on another, and is painted again when
+the sun has moved. The ground's shader (`mountain` in `shaders/ground.js`) then
+puts rock where it is steep, in bands, grass and wood in the gullies, and snow
+from its line up, first in the gullies and never on a face too steep for it. The
+low detail has none of this, nor has a world without mountains.
+
 ### Water
 
 Water mirrors the land and the sky on its waves (`waves` in

@@ -68,8 +68,10 @@ export class Frame {
   // The blocks in sight of a kind of mesh, from lo to hi m ahead. The far
   // ground of the piece under the rider alone: each piece's is all of it round
   // it (engine/scenery.js's build).
-  meshes(kind, lo = 0, hi = Infinity) {
+  meshes(kind, lo = 0, hi = Infinity, prog = null) {
     const { gl, world } = this;
+    const relief = kind !== 'mark' && kind !== 'deco' && prog && world.parts.get(world.at)?.relief && world.relief;
+    if (relief) relief.tell(prog, kind);
     for (const p of kind === 'far' ? [world.parts.get(world.at)] : this.parts) {
       gl.bindVertexArray(p.vao);
       for (const [first, count] of inSight(p, kind, lo, hi)) {
@@ -77,6 +79,7 @@ export class Frame {
         this.count([count / 3], kind);
       }
     }
+    if (relief) relief.tell(prog, null);
   }
 
   // The riders, from `eye`; coarse: as the sun sees them, whose map has no room for more.
@@ -158,12 +161,18 @@ function mirror(f) {
     gl.uniform1f(far.u.uLift, 0);
     gl.uniform1f(far.u.uSink, 4);
     // The houses as they are far off, and no roads, which lie flat.
-    for (const kind of ['plain', 'near', 'far']) f.meshes(kind);
+    for (const kind of ['plain', 'near', 'far']) f.meshes(kind, 0, Infinity, far);
     gl.uniform1f(far.u.uSink, 0);
     world.forest.mirrored(f);
     sky(f);
   }, 'mirror'));
   f.glass = [1 / W, 1 / H, under.h, view.F / world.c.clientHeight];
+}
+
+// The relief of the mountains, of the piece whose far ground is drawn.
+function relief({ world }) {
+  const of = world.parts.get(world.at)?.relief;
+  if (of && world.relief) world.relief.paint(of, world.light.L.sun, world.skyVao);
 }
 
 function clear({ gl, W, H, world }) {
@@ -179,7 +188,8 @@ function land(f) {
   for (const [prog, lo, hi] of [[world.mesh[shaded], 0, FAR_AT], [world.far, FAR_AT, Infinity]]) {
     f.use(prog);
     for (const kind of [...KINDS, 'deco']) {
-      const [from, to] = reachOf(kind, detail), least = Math.max(lo, from), most = Math.min(hi, to);
+      // The far ground, which begins beyond the near, always as what is far off.
+      const [from, to] = reachOf(kind, detail), least = kind === 'far' && lo ? 0 : Math.max(lo, from), most = kind === 'far' && !lo ? 0 : Math.min(hi, to);
       if (most <= least) continue;
       // The road over the ground and its lines over the road, the more the further off (liftOf); the lines are paint, that
       // the road shows through where it is worn; what is small a little in front of what it lies on (windows on their walls).
@@ -187,7 +197,7 @@ function land(f) {
       gl.uniform1f(prog.u.uLift, lift ? 0.07 + lift * 0.03 : 0);
       if (kind === 'deco') f.nearer(1, 3); else f.nearer(lift && lift + 1, 3 * lift);
       if (kind === 'mark') f.over(true, false);
-      f.meshes(kind, least, most);
+      f.meshes(kind, least, most, prog);
       if (kind === 'mark') f.over(false);
     }
   }
@@ -262,4 +272,4 @@ function signs(f) {
 }
 
 // In this order: what is whole from near to far, then the sky where nothing is, then what one sees through.
-export const PASSES = [sunMaps, mirror, clear, land, fittings, onRoad, riders, life, banners, sky, forest, signs];
+export const PASSES = [sunMaps, relief, mirror, clear, land, fittings, onRoad, riders, life, banners, sky, forest, signs];

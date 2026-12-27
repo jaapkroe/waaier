@@ -2,7 +2,7 @@
 import { FIT, FITS } from '../fittings.js';
 import { leewayOf } from './camera.js';
 import { TREES } from './kinds.js';
-import { PLANTS, WATER_MAT } from './land.js';
+import { PLANTS, ROCK, WATER_MAT } from './land.js';
 import { KINDS } from './levels.js';
 import { Packed } from './mesh.js';
 
@@ -37,6 +37,15 @@ function watersOf({ pos, mat, idx }, runs, { near, piece, covered, edge }) {
     if (m2) out.push(runs[kind][r], sum / m2, m2);
   }
   return Float32Array.from(out);
+}
+
+// What the relief of the mountains is painted from (view/relief.js): the heights of the near ground, of the far ground and of the
+// far view, the height the snow begins at (m), and the two tones of the rock, 0..1; none at a level without, nor in a world
+// without mountains.
+function reliefOf({ DET, near, ground, far, view, own, snowy }) {
+  if (!DET.relief || !far) return null;
+  const grids = [{ ...near, data: ground }, far, view].filter(Boolean).map(({ x0, y1, cell, w, h, data }) => ({ x0, y1, cell, w, h, data: Float32Array.from(data) }));
+  return { grids, snow: Math.max(1, snowy), rock: own[ROCK].slice(0, 2).flatMap(c => c.slice(0, 3).map(v => v / 255)) };
 }
 
 export function packWorld(W) {
@@ -108,7 +117,7 @@ export function packWorld(W) {
   const mid = list => { const w = (list.length ? list : road).map(p => p.q.w).sort((a, b) => a - b); return w[w.length >> 1]; };
   return {
     pos: all.pos, nrm: all.nrm, col: all.col, mat: all.mat, idx: all.idx, trees, fits, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, life,
-    waters,
+    waters, relief: reliefOf(W),
     ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
     lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '', uses: usesOf(W),
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge
