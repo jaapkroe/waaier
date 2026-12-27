@@ -76,6 +76,9 @@ class Bluetooth(private val context: Context, private val shell: Shell) {
         manager?.adapter?.takeIf { context.packageManager.hasSystemFeature(PackageManager.FEATURE_BLUETOOTH_LE) }
     private val known = HashMap<String, BluetoothDevice>()
     private val links = HashMap<String, Link>()
+    private val heard = HashSet<String>() // the devices Android has heard since the app started
+    private val sought = HashMap<String, Link>() // those to connect to as soon as it does (seek)
+    private val store = context.getSharedPreferences("bluetooth", Context.MODE_PRIVATE)
 
     // The open list: whom to answer, and what fits.
     private var picking: Reply? = null
@@ -104,6 +107,11 @@ class Bluetooth(private val context: Context, private val shell: Shell) {
         when (op) {
             "available" -> return if (adapter == null) reply(null, NONE) else reply(!shell.refused(PERMISSIONS), null)
             "request" -> return request(m, reply)
+            "devices" -> return reply(devices(), null)
+            "forget" -> {
+                keep(kept().filter { it.optString("id") != m.optString("id") })
+                return reply(null, null)
+            }
         }
         val id = m.optString("id")
         val device = known[id] ?: return reply(null, "NotFoundError: " + Words.t("Dat apparaat is onbekend.", "That device is not known."))
@@ -195,6 +203,7 @@ class Bluetooth(private val context: Context, private val shell: Shell) {
         override fun onScanResult(type: Int, r: ScanResult) {
             val name = r.scanRecord?.deviceName ?: r.device.name
             val said = r.scanRecord?.serviceUuids.orEmpty().map { it.uuid.toString() }.toSet()
+            heard.add(r.device.address)
             if (fits(name, said)) saw(r.device, name, r.rssi)
         }
 
@@ -211,7 +220,19 @@ class Bluetooth(private val context: Context, private val shell: Shell) {
 
     private fun chose(id: String) {
         val name = choices?.name(id)
-        endPick(null, JSONObject().put("id", id).apply { if (name != null) put("name", name) })
+        val device = JSONObject().put("id", id).apply { if (name != null) put("name", name) }
+        keep((listOf(device) + kept().filter { it.optString("id") != id }).take(8))
+        endPick(null, device)
+    }
+
+    /** The devices chosen last, the latest first, also of before the app was closed: {id, name}. */
+    private fun kept(): List<JSONObject> = JSONArray(store.getString("devices", "[]")).objects()
+    private fun keep(devices: List<JSONObject>) = store.edit().putString("devices", JSONArray(devices).toString()).apply()
+
+    /** None while Bluetooth is off, or the page would have Android ask for it as the app opens. */
+    private fun devices(): JSONArray {
+        val adapter = adapter?.takeIf { it.isEnabled } ?: return JSONArray()
+        return JSONArray(kept().onEach { d -> known.getOrPut(d.optString("id")) { adapter.getRemoteDevice(d.optString("id")) } })
     }
 
     /** The list closes: with the device chosen, or with why there is none. */
@@ -226,14 +247,40 @@ class Bluetooth(private val context: Context, private val shell: Shell) {
 
     // ---------- connecting ----------
 
-    private fun connect(d: BluetoothDevice, reply: Reply) = ready(reply) {
+    private fun connect(d: BluetoothDevice, reply: Reply) = ready(reply) { adapter ->
         val old = links[d.address]
         if (old?.on == true) return@ready reply(null, null)
         if (old != null) gone(old, "AbortError: Connection attempt was aborted.", told = false)
         val link = Link(d, Queue { ms, then -> main.postDelayed(then, ms) })
         link.connecting = reply
         links[d.address] = link
-        open(link)
+        if (d.address in heard || manager.getConnectedDevices(BluetoothProfile.GATT).any { it.address == d.address }) open(link) else seek(adapter, link)
+    }
+
+    /**
+     * Android connects well only to a device it has heard since it started: one of before that is listened for first. One search for
+     * all of them, as Android allows five in half a minute.
+     */
+    private fun seek(adapter: BluetoothAdapter, link: Link) {
+        val scanner = adapter.bluetoothLeScanner ?: return gone(link, off())
+        val first = sought.isEmpty()
+        sought[link.device.address] = link
+        if (first) scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_BALANCED).build(), ear)
+    }
+
+    private val ear = object : ScanCallback() {
+        override fun onScanResult(type: Int, r: ScanResult) {
+            heard.add(r.device.address)
+            val link = found(r.device.address) ?: return
+            if (links[link.device.address] === link && link.gatt == null) open(link)
+        }
+    }
+
+    /** Sought no more; the search ends with the last of them. */
+    private fun found(address: String): Link? {
+        val link = sought.remove(address) ?: return null
+        if (sought.isEmpty() && adapter?.isEnabled == true) adapter.bluetoothLeScanner?.stopScan(ear)
+        return link
     }
 
     private fun open(link: Link) {
@@ -245,6 +292,7 @@ class Bluetooth(private val context: Context, private val shell: Shell) {
     private fun gone(link: Link, error: String, told: Boolean = true) {
         if (links[link.device.address] !== link) return
         links.remove(link.device.address)
+        found(link.device.address)
         link.gatt?.run { disconnect(); close() }
         link.gatt = null
         val was = link.on

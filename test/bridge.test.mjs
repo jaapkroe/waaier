@@ -32,8 +32,10 @@ const drop = () => { st.connected = false; st.notifying.clear(); clearInterval(s
 const ops = {
   available: () => true,
   request: () => { if (st.refuse) throw new Error(st.refuse); return { id: 'T1', name: 'Tacx Neo 2T' }; },
+  devices: () => [{ id: 'T1', name: 'Tacx Neo 2T' }, { id: 'H2', name: 'HRM' }],
+  forget: m => { st.forgot = m.id; },
   connect: () => { st.connected = true; },
-  disconnect: drop,
+  disconnect: m => { if (m.id === 'T1') drop(); },
   services: () => { need(); return Object.keys(SERVICES); },
   characteristics: m => {
     need();
@@ -114,6 +116,19 @@ test('a trainer that drops off is lost, and found again with fresh characteristi
   assert.equal(notes.length, 4, 'both characteristics asked again after the reconnect');
   sensors.live = {};
   await until(() => sensors.live.power?.[0] === 215);
+});
+
+test('the devices of before the app was closed are there without a tap; one is the same object as the one chosen', async () => {
+  const [d, h] = await navigator.bluetooth.getDevices();
+  assert.deepEqual([d.id, d.name, h.id, h.name], ['T1', 'Tacx Neo 2T', 'H2', 'HRM']);
+  assert.equal(d, await navigator.bluetooth.requestDevice({ acceptAllDevices: true }));
+  await h.forget();
+  assert.equal(st.forgot, 'H2');
+  // A shell from before it kept them says it does not know the question.
+  const { devices } = ops;
+  ops.devices = () => { throw new Error('NotSupportedError: devices'); };
+  assert.deepEqual((await navigator.bluetooth.getDevices()).map(x => x.id), ['T1']);
+  ops.devices = devices;
 });
 
 test('one object per characteristic while connected, a new one after', async () => {

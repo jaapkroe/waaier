@@ -123,6 +123,56 @@ test('a trainer is paired, read, driven, lost and found again', async t => {
   assert.equal(sensors.slots.trainer.state, 'on');
 });
 
+// The next time the app opens it finds the trainer of last time by itself, where the browser still knows it: asleep it is 'away', which
+// counts for no trainer, and tried again until it is pedalled. One that was let go is not looked for, nor any without getDevices.
+test('the trainer of last time comes back by itself', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const kept = new Map();
+  Object.defineProperty(globalThis, 'localStorage', { value: { getItem: k => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: k => kept.delete(k) }, configurable: true });
+  const char = () => Object.assign(new EventTarget(), { properties: { write: true }, startNotifications: async () => {}, writeValueWithResponse: async () => {} });
+  const chars = { [U.bikeData]: char(), [U.control]: char() }, ftms = { uuid: '00001826-0000-1000-8000-00805f9b34fb', getCharacteristic: async id => chars[id] };
+  let asleep = false, tries = 0;
+  const device = Object.assign(new EventTarget(), { id: 'T1', name: 'KICKR', gatt: { disconnect() {}, connect: async () => {
+    tries++;
+    if (asleep) throw new DOMException('out of range', 'NetworkError');
+    return { getPrimaryServices: async () => [ftms] };
+  } } });
+  const bluetooth = { requestDevice: async () => device };
+  Object.defineProperty(globalThis, 'navigator', { value: { bluetooth }, configurable: true });
+  const settle = async () => { for (let i = 0; i < 5; i++) await new Promise(r => setImmediate(r)); };
+  // Each time the app opens is a module of its own.
+  const { sensors: first } = await import('../web/js/ble/sensors.js?resume=1');
+  await first.pair('trainer');
+  assert.deepEqual(JSON.parse(kept.get('waaier.sensors')), { trainer: 'T1' });
+
+  const { sensors: none } = await import('../web/js/ble/sensors.js?resume=2');
+  await none.resume();
+  assert.deepEqual(none.slots, {}, 'a browser that remembers none');
+
+  bluetooth.getDevices = async () => [device];
+  asleep = true;
+  const { sensors } = await import('../web/js/ble/sensors.js?resume=3');
+  await sensors.resume();
+  await settle();
+  assert.deepEqual([sensors.slots.trainer.state, sensors.paired, sensors.ready], ['away', false, false]);
+  const was = tries;
+  t.mock.timers.tick(3001);
+  await settle();
+  assert.deepEqual([tries, sensors.slots.trainer.state], [was + 1, 'away'], 'tried again');
+  asleep = false;
+  t.mock.timers.tick(3001);
+  await settle();
+  assert.deepEqual([sensors.slots.trainer.state, sensors.controls, sensors.paired], ['on', true, true]);
+  device.dispatchEvent(new Event('gattserverdisconnected'));
+  assert.equal(sensors.slots.trainer.state, 'lost', 'from then on as any other');
+
+  sensors.forget('trainer');
+  const { sensors: last } = await import('../web/js/ble/sensors.js?resume=4');
+  await last.resume();
+  assert.deepEqual([kept.get('waaier.sensors'), last.slots], ['{}', {}], 'let go is let go');
+  delete globalThis.localStorage;
+});
+
 // A Tacx with only FE-C: it is told the rider's weight once, and again when
 // it changes; a virtual gear makes the road lighter. Then a power meter of
 // one's own beside it: its watts count, the trainer's are kept apart.

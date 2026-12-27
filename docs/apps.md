@@ -46,7 +46,8 @@ message to the shell and the answer back, so the rest of `web/js` does not know
 it is in an app. The calls are at their code in `app/bridge.js`.
 
 - **Bluetooth**: the shell shows its own list of devices, named ones first, with
-  their signal.
+  their signal. It keeps the last eight that were chosen, so that the page finds
+  its trainer back by itself the next time (`resume` in `web/js/ble/sensors.js`).
 - **A ride** keeps the screen on and hides the system's bars.
 - **Heat**: when the phone says it is hot, the 3D world draws fewer pixels.
 - **Sharing**: a ride's FIT file under its own name. On Android, what the page

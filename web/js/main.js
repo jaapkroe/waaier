@@ -287,6 +287,7 @@ function onRoad() {
 
 // What the others see of my kit: ready, and whether it is a power meter only.
 let kit = '[false,false]';
+sensors.resume();
 sensors.watch(() => {
   const now = JSON.stringify([sensors.ready, !!profile().meter]);
   if (onRoad() || now !== kit) {

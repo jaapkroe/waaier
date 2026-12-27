@@ -322,14 +322,15 @@ function devices() {
         'Connected: its watts count, the trainer follows them') : T('Verbonden: zijn watts tellen', 'Connected: its watts count'))
         : T('Verbonden', 'Connected');
     const state = s && { connecting: T('Verbinden…', 'Connecting…'), on,
+      away: T('Van de vorige keer. Trap even, dan verbindt hij vanzelf.', 'From last time. Pedal, and it connects by itself.'),
       lost: T('Geen verbinding, we proberen het steeds opnieuw. Trap even, dan wordt hij wakker.',
         'No connection, we keep trying. Pedal to wake it up.') }[s.state];
     return h('div', { class: 'field' + (s?.state === 'lost' ? ' lost' : '') }, h('i', { class: 'lamp ' + (s?.state || '') }),
       h('span', { class: 'grow' }, h('b', {}, s ? s.name : name), h('small', {}, state || hint)),
-      s?.state === 'lost' && btn(T('Opnieuw', 'Retry'), () => pair(kind), { cls: 'go', 'aria-label': T(`${name}: opnieuw`, `${name}: retry`) }),
+      (s?.state === 'lost' || s?.state === 'away') && btn(T('Opnieuw', 'Retry'), () => pair(kind), { cls: 'go', 'aria-label': T(`${name}: opnieuw`, `${name}: retry`) }),
       s ? btn(T('Loskoppelen', 'Disconnect'), () => sensors.forget(kind)) : btn(T('Verbinden', 'Connect'), () => pair(kind), { cls: kind === 'trainer' ? 'go' : '' }));
   }),
-  !sensors.slots.trainer && btn(T('Trainer niet in de lijst? Toon alles', 'Trainer not listed? Show all'), () => pair('trainer', true), { cls: 'wide' })];
+  !sensors.has('trainer') && btn(T('Trainer niet in de lijst? Toon alles', 'Trainer not listed? Show all'), () => pair('trainer', true), { cls: 'wide' })];
 }
 
 export function sensorSheet(app) {

@@ -155,6 +155,7 @@
     async forget() {
       this.gatt.disconnect();
       devices.delete(this.id);
+      await call('forget', { id: this.id });
     }
   }
 
@@ -197,7 +198,11 @@
   const bluetooth = new EventTarget();
   Object.assign(bluetooth, {
     getAvailability: () => call('available'),
-    getDevices: async () => [...devices.values()],
+    // Those chosen before, also before the app was closed: the shell keeps them. A shell from before it did knows only this page's.
+    getDevices: async () => {
+      for (const d of await call('devices').catch(() => [])) if (!devices.has(d.id)) devices.set(d.id, new Device(d.id, d.name));
+      return [...devices.values()];
+    },
     // The shell shows the devices in reach that fit, and the person picks one.
     async requestDevice(o = {}) {
       if (!!o.acceptAllDevices === !!o.filters) throw new TypeError("Either 'filters' should be present or 'acceptAllDevices' should be true, but not both.");

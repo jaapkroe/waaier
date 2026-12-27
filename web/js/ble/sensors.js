@@ -1,6 +1,7 @@
 // The trainer, the heart rate strap, the cadence sensor and a power meter,
 // over Web Bluetooth, and a pretend trainer to look around without one.
 import { BIKE_KG, CRR, RHO, cda } from '../engine/physics.js';
+import { store } from '../store.js';
 import { Crank, FEEL, U, bikeData, cyclingPower, fecData, heartRate, speedCadence, tell } from './parse.js';
 
 const FRESH = 3500; // ms: an older value is no value
@@ -43,7 +44,7 @@ export function refusal(e) {
 
 class Sensors {
   constructor() {
-    this.slots = {};  // kind → {name, state: 'connecting' | 'on' | 'lost', control: 'ftms' | 'fec' | null, device}
+    this.slots = {};  // kind → {name, state: 'connecting' | 'on' | 'lost' | 'away', control: 'ftms' | 'fec' | null, device}; away: resume()
     this.live = {};   // field → [value, when, from]
     this.by = {};     // kind → its latest values and when, a trainer's watts beside a meter's
     this.want = null; // what the trainer should do: {watts} or {grade, crr, cw, surface}
@@ -89,7 +90,8 @@ class Sensors {
   // A trainer or power meter chosen here, ready or on its way: still
   // connecting, or tried again after it dropped out, as one asleep is until
   // pedalled.
-  get paired() { return this.ready || !!this.slots.trainer || !!this.slots.meter; }
+  get paired() { return this.ready || this.has('trainer') || this.has('meter'); }
+  has(kind) { return !!this.slots[kind] && this.slots[kind].state !== 'away'; }
   get controls() { return !!this.demo || !!this.slots.trainer?.control; }
 
   // Asks the browser for a device; must follow a tap. False when the
@@ -112,11 +114,31 @@ class Sensors {
     this.none = '';
     this.forget(kind);
     if (kind === 'trainer') this.stopDemo();
-    const slot = (this.slots[kind] = { name: device.name || '?', state: 'connecting', control: null, device });
-    this.say(`${kind}: chose "${slot.name}"`);
-    device.addEventListener('gattserverdisconnected', () => { this.say(`${kind}: disconnected`); this.#lost(kind, slot); });
-    await this.#connect(kind, slot);
+    store.set('sensors', { ...store.get('sensors'), [kind]: device.id });
+    this.say(`${kind}: chose "${device.name || '?'}"`);
+    await this.#take(kind, device);
     return true;
+  }
+
+  // The devices of last time, where the browser still knows them (in the phone apps; in Chrome behind a switch): each is tried until it
+  // answers, as one that dropped out is. Until it has it is 'away' and counts for nothing: who coaches today has no trainer on.
+  async resume() {
+    const was = Object.entries(store.get('sensors') || {}), known = (was.length && await navigator.bluetooth?.getDevices?.().catch(() => [])) || [];
+    for (const [kind, id] of was) {
+      const device = known.find(d => d.id === id);
+      if (!device || !FILTERS[kind] || this.slots[kind]) continue;
+      this.say(`${kind}: "${device.name || '?'}" of last time`);
+      // Chrome connects to a device only once it has heard it.
+      device.watchAdvertisements?.().catch(() => {});
+      this.#take(kind, device, true);
+    }
+  }
+
+  #take(kind, device, away = false) {
+    const slot = (this.slots[kind] = { name: device.name || '?', state: away ? 'away' : 'connecting', away, control: null, device });
+    device.addEventListener('gattserverdisconnected', () => { this.say(`${kind}: disconnected`); this.#lost(kind, slot); });
+    if (away) this.changed();
+    return this.#connect(kind, slot);
   }
 
   // Whether Bluetooth can be used here; off counts as yes. A no says too
@@ -133,8 +155,10 @@ class Sensors {
     this.changed();
   }
 
+  // Let go, also for the next time.
   forget(kind) {
-    const slot = this.slots[kind];
+    const slot = this.slots[kind], { [kind]: gone, ...rest } = store.get('sensors') || {};
+    if (gone) store.set('sensors', rest);
     delete this.slots[kind];
     for (const [k, v] of Object.entries(this.live)) if (v[2] === kind) delete this.live[k];
     delete this.by[kind];
@@ -143,12 +167,12 @@ class Sensors {
   }
 
   async #connect(kind, slot) {
-    slot.state = 'connecting';
+    if (!slot.away) slot.state = 'connecting';
     slot.busy = false;
     slot.control = slot.write = null;
     slot.kg = 0;
     slot.feel = 0; // the road a NEO makes one feel: a smooth one, at first
-    this.changed();
+    if (!slot.away) this.changed();
     try {
       const gatt = await within(CONNECT_MS, 'connect', slot.device.gatt.connect());
       const found = new Map((await within(CONNECT_MS, 'services', gatt.getPrimaryServices())).map(s => [s.uuid, s]));
@@ -202,12 +226,14 @@ class Sensors {
       }
       if (this.slots[kind] !== slot) return;
       slot.state = 'on';
+      slot.away = false;
       slot.error = '';
+      if (kind === 'trainer') this.stopDemo();
       this.sent = '';
       this.say(`${kind}: connected, control ${slot.control || 'none'}`);
       this.changed();
     } catch (e) {
-      this.say(`${kind}: ${e.name} ${e.message}`);
+      if (!slot.away) this.say(`${kind}: ${e.name} ${e.message}`);
       slot.error = e.message;
       slot.device.gatt.disconnect(); // what hangs is let go, or the next try hangs too
       this.#lost(kind, slot);
@@ -233,11 +259,10 @@ class Sensors {
   // Out of reach or asleep: try again for as long as the app is open.
   #lost(kind, slot) {
     if (this.slots[kind] !== slot || slot.timer) return;
-    slot.state = 'lost';
-    this.changed();
+    if (!slot.away) { slot.state = 'lost'; this.changed(); }
     slot.timer = setTimeout(() => {
       slot.timer = 0;
-      if (this.slots[kind] === slot && slot.state === 'lost') this.#connect(kind, slot);
+      if (this.slots[kind] === slot && (slot.away || slot.state === 'lost')) this.#connect(kind, slot);
     }, 3000);
   }
 

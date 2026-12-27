@@ -3,7 +3,7 @@
 // FE-C, and one that never answers; a Tacx NEO that feels the road; one that
 // drops out during a ride (window.down: out of reach until chosen again);
 // one asleep as who leads starts a group's ride, and one connected while
-// they coach from the side.
+// they coach from the side; and that of last time, back without a tap.
 // About a minute.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -29,7 +29,7 @@ const fake = kind => {
   // Power pedals: Cycling Power only, 230 W.
   const power = service(0x1818, { [0x2a63]: char(0, [0, 0, 230, 0], 250) });
   // A trainer that only sends its power: it controls nothing.
-  const device = Object.assign(new EventTarget(), { name: { meter: 'Assioma', power: 'Elite Qubo Power', ftms: 'KICKR CORE 5A1B' }[kind] || 'Tacx Neo 2T' });
+  const device = Object.assign(new EventTarget(), { id: 'T1', name: { meter: 'Assioma', power: 'Elite Qubo Power', ftms: 'KICKR CORE 5A1B' }[kind] || 'Tacx Neo 2T' });
   const services = kind === 'meter' || kind === 'power' ? [power] : kind === 'ftms' ? [ftms] : [ftms, fec];
   device.gatt = { connected: false, disconnect() { this.connected = false; },
     connect: async () => {
@@ -39,7 +39,7 @@ const fake = kind => {
       return { getPrimaryServices: async () => services };
     } };
   window.device = device;
-  Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async o => { window.asked = o; window.down = false; return device; } } });
+  Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async o => { window.asked = o; window.down = false; return device; }, getDevices: async () => [device] } });
 };
 
 const APP = 'https://testflight.apple.com/join/Waaier01';
@@ -332,6 +332,22 @@ try {
   assert.deepEqual(z.errors, []);
   await z.ctx.close();
   console.log('ok  who leads without a trainer coaches from the side, no player; with one connected during that ride, on the road and in the next ride\'s match record');
+  // The app opened again, the trainer of last time asleep: the sheet says so, one leads as without a trainer, and as it is pedalled it is there.
+  const v = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false, sensors: { trainer: 'T1' } } });
+  await v.page.addInitScript(fake, 'ftms');
+  await v.page.addInitScript(() => { window.down = true; });
+  await v.page.reload();
+  await v.page.getByRole('button', { name: /Samen rijden/ }).click();
+  await v.page.getByText(/^Zonder trainer coach je vanaf de kant/).waitFor({ timeout: 5000 });
+  await v.page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
+  await v.page.getByText(/^Van de vorige keer/).waitFor({ timeout: 3000 });
+  await v.page.evaluate(() => { window.down = false; });
+  await v.page.getByRole('dialog', { name: 'Trainer en sensoren' }).getByText('Verbonden', { exact: true }).waitFor({ timeout: 6000 });
+  await v.page.getByRole('button', { name: 'Loskoppelen' }).click();
+  assert.deepEqual(await v.page.evaluate(() => localStorage.getItem('waaier.sensors')), '{}', 'let go: not looked for again');
+  assert.deepEqual(v.errors, []);
+  await v.ctx.close();
+  console.log('ok  the trainer of last time comes back without a tap once it is pedalled; until then it is no trainer');
   // Power pedals on a bike without a smart trainer: enough to ride.
   const m = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false } });
   await m.page.evaluate(fake, 'meter');

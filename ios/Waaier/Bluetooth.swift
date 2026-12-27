@@ -40,6 +40,11 @@ final class Bluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     func handle(_ op: String, _ m: [String: Any], _ reply: @escaping Reply) {
         if op == "available" { return reply(available, nil) }
         if op == "request" { return request(m, reply) }
+        if op == "devices" { return devices(reply) }
+        if op == "forget" {
+            Self.kept.removeAll { $0["id"] == m["id"] as? String }
+            return reply(nil, nil)
+        }
         guard let s = m["id"] as? String, let id = UUID(uuidString: s), let p = known[id] else {
             return reply(nil, "NotFoundError: " + Shell.t("Dat apparaat is onbekend.", "That device is not known."))
         }
@@ -169,9 +174,26 @@ final class Bluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         choices = nil
         central?.stopScan()
         hideList()
-        var answer: [String: Any] = ["id": id.uuidString]
+        var answer = ["id": id.uuidString]
         if let name { answer["name"] = name }
+        Self.kept = Array(([answer] + Self.kept.filter { $0["id"] != id.uuidString }).prefix(8))
         reply(answer, nil)
+    }
+
+    // The devices chosen last, the latest first, also of before the app was closed: {id, name}. iOS finds them back by their number.
+    private static var kept: [[String: String]] {
+        get { UserDefaults.standard.array(forKey: "devices") as? [[String: String]] ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "devices") }
+    }
+
+    private func devices(_ reply: @escaping Reply) {
+        let kept = Self.kept
+        if kept.isEmpty { return reply([[String: String]](), nil) }
+        ready(reply) { [self] in
+            let ids = kept.compactMap { UUID(uuidString: $0["id"] ?? "") }
+            for p in central?.retrievePeripherals(withIdentifiers: ids) ?? [] where known[p.identifier] == nil { known[p.identifier] = p }
+            reply(kept.filter { d in UUID(uuidString: d["id"] ?? "").map { known[$0] != nil } ?? false }, nil)
+        }
     }
 
     // Closed without a choice: the error a browser gives then.

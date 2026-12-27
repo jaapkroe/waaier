@@ -569,7 +569,7 @@ export function rideScreen(app) {
     const gone = Object.values(sensors.slots).some(x => x.state === 'lost');
     fill(acts,
       boardOn && play, // under the workout there
-      !sensors.ready && supported() && !sensors.slots.trainer && btn(T('Trainer verbinden', 'Connect trainer'), app.sensors, { cls: 'undo' }),
+      !sensors.ready && supported() && !sensors.has('trainer') && btn(T('Trainer verbinden', 'Connect trainer'), app.sensors, { cls: 'undo' }),
       gone && btn(T('Opnieuw verbinden', 'Reconnect'), app.sensors, { cls: 'undo' }),
       // On a test's stairs, who cannot go on ends it.
       climbing && btn(T('Ik kan niet meer', 'I cannot go on'), () => { s.done(); note(T('De test is klaar. Rij rustig uit.', 'The test is over. Spin easy.')); }, { cls: 'go' }),

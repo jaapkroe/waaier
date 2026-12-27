@@ -90,7 +90,8 @@ The ? on the home screen explains the rest, in plain words.
 A trainer with Bluetooth. Waaier controls the ones that speak FTMS, which is
 most of them since about 2019, and Tacx's own FE-C. One that only sends its
 power works too, but then you shift yourself. ANT+ does not work: no browser
-can talk to it.
+can talk to it. In the phone apps your trainer and sensors come back by
+themselves the next time.
 
 | | To ride | To join, call or coach |
 |---|---|---|
