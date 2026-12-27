@@ -22,6 +22,9 @@ const stairs = n => Array.from({ length: n }, (_, i) => ({ s: STAIR, p: round2(F
 
 // Each with what it is for and how it feels, in one plain sentence.
 export const WORKOUTS = [
+  { id: 'recover', name: ['Herstelrit', 'Recovery ride'], steps: [{ s: 300, p: [0.4, 0.5] }, { s: 1200, p: 0.5, rpm: 90 }, { s: 300, p: [0.5, 0.4] }],
+    about: ['Een half uur heel licht rondtrappen, de dag na een zware rit: je benen komen los, en moe word je er niet van.',
+      'Half an hour of very light spinning, the day after a hard ride: it loosens your legs and does not tire them.'] },
   { id: 'easy', name: ['Rustig rijden', 'Easy ride'], steps: [warm(300), { s: 1800, p: 0.65, rpm: 88 }, cool()],
     about: ['Veertig minuten rustig doortrappen: goed voor je basis, en je kunt er makkelijk bij praten.',
       'Forty minutes of easy pedalling: good for your base, and easy enough to talk.'] },
@@ -31,6 +34,9 @@ export const WORKOUTS = [
   { id: 'long120', name: ['Duurrit 2 uur', 'Endurance 2 h'], steps: [warm(600), ...rep(5, { s: 1080, p: 0.68 }, { s: 180, p: 0.68, rpm: 100 }), cool()],
     about: ['Twee uur rustig, voor een lange tocht of je basis in de winter: het gaat om de tijd, niet om de watts.',
       'Two hours easy, for a long ride or your winter base: it is about the time, not the watts.'] },
+  { id: 'tempo', name: ['Tempo 2×20', 'Tempo 2×20'], steps: [warm(600), ...last(2, { s: 1200, p: 0.82 }, { s: 300, p: 0.55 }), cool()],
+    about: ['Twee keer twintig minuten stevig doorrijden, het tempo van een vlotte groepsrit: praten gaat nog in korte zinnen.',
+      'Twice twenty minutes at a firm pace, that of a brisk group ride: you can still talk in short sentences.'] },
   { id: 'sweet', name: ['Sweetspot 3×10', 'Sweet spot 3×10'], steps: [warm(), ...last(3, { s: 600, p: 0.9 }, { s: 240, p: 0.55 }), cool()],
     about: ['Drie keer tien minuten net onder je grens: stevig maar vol te houden, en je wordt sterker op lange klimmen.',
       'Three times ten minutes just under your limit: firm but doable, and you get stronger on long climbs.'] },
@@ -50,6 +56,12 @@ export const WORKOUTS = [
   { id: 'cadence', name: ['Souplesse', 'High cadence'], steps: [warm(300), ...last(5, { s: 180, p: 0.7, rpm: 105 }, { s: 120, p: 0.6, rpm: 85 }), cool()],
     about: ['Licht trappen met snelle benen: niet zwaar, wel goed voor een soepele, ronde trap.',
       'Light gears and quick legs: not hard, but good for a smooth, round pedal stroke.'] },
+  { id: 'force', name: ['Klimkracht 5×5', 'Climbing strength 5×5'], steps: [warm(600), ...last(5, { s: 300, p: 0.86, rpm: 60 }, { s: 180, p: 0.55, rpm: 90 }), cool()],
+    about: ['Vijf keer vijf minuten zwaar trappen met trage benen, als op een steile klim: goed voor je kracht. Doen je knieën pijn, trap dan lichter.',
+      'Five times five minutes of heavy pedalling with slow legs, as on a steep climb: good for your strength. If your knees hurt, use a lighter gear.'] },
+  { id: 'sprint', name: ['Sprints 8×12 s', 'Sprints 8×12 s'], steps: [warm(900), ...last(8, { s: 12, p: 1.5, max: true }, { s: 228, p: 0.55 }), cool(480)],
+    about: ['Acht keer twaalf tellen alles wat je hebt, met bijna vier minuten rust: zo word je sneller in de laatste meters.',
+      'Eight times twelve seconds of all you have, with almost four minutes of rest: this makes you faster in the final metres.'] },
   { id: 'openers', name: ['Openers', 'Openers'],
     steps: [warm(600), ...rep(3, { s: 60, p: 1.1, rpm: 100 }, { s: 120, p: 0.5 }), ...rep(3, { s: 15, p: 1.5 }, { s: 105, p: 0.5 }), cool()],
     about: ['De dag voor een wedstrijd of tocht: kort, met een paar felle stukjes, zodat je benen wakker zijn maar niet moe.',

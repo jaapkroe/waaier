@@ -1364,6 +1364,11 @@ test('our workouts: each says what it is for; long rides, and openers', () => {
   assert.ok(W.load(by('long120')) > W.load(by('long90')));
   assert.equal(W.intervals(by('long90')).length, 0, 'steady: nothing to count');
   assert.equal(W.intervals(by('openers')).length, 6, 'three of a minute, three sprints');
+  // The four that were missing: easier than easy, a steady hour, strength with slow legs, and sprints the trainer lets go for.
+  assert.ok(W.load(by('recover')) < W.load(by('easy')) / 1.5 && by('recover').steps.every(s => W.zone(Math.max(...[s.p].flat())) === 1));
+  assert.deepEqual([W.length(by('tempo')) / 60, W.intervals(by('tempo')).length, W.zone(0.82)], [60, 2, 3]);
+  assert.ok(by('force').steps.filter(s => s.p === 0.86).every(s => s.rpm === 60) && W.intervals(by('force')).length === 5);
+  assert.equal(by('sprint').steps.filter(s => W.loose(s) && s.s === 12).length, 8);
 });
 
 // What a workout says of its length is its length: Rustig rijden said half
@@ -1380,7 +1385,7 @@ test('a workout that says how long it is lasts that long', () => {
       assert.equal(W.length(w) / 60, min, w.id);
     }
   }
-  assert.equal(n, 3, 'Rustig rijden and the two long rides');
+  assert.equal(n, 4, 'Rustig rijden, the recovery ride and the two long rides');
 });
 
 test('training plans: the next one, and on after riding it', () => {
