@@ -9,7 +9,7 @@ import { Bunch } from '../web/js/engine/bunch.js';
 import { Explorer, graphOf } from '../web/js/engine/explore.js';
 import { at, outlook, place, startOf, unpack } from '../web/js/engine/route.js';
 import { crop, decode, raise } from '../web/js/engine/scenery.js';
-import { LEVELS, PLANTS, camera, lens, look, pathAt, placer, trianglesOf } from '../web/js/engine/seen.js';
+import { BACK, LEVELS, PLANTS, camera, half, lens, look, pathAt, placer, room, trianglesOf } from '../web/js/engine/seen.js';
 import { Grid } from '../web/js/engine/world/grids.js';
 import { TREES } from '../web/js/engine/world/kinds.js';
 import { packWorld } from '../web/js/engine/world/pack.js';
@@ -253,6 +253,35 @@ test('the way lit lies where I ride, past a junction and round at the end, and t
   }
 });
 
+// The last finished road of a window ends 30 m past the start, and the way goes on over the land: where the two met there was no number,
+// so no place for me or the camera from there on: a white picture.
+test('past the last road that is finished one rides on over the land, everywhere on a place', () => {
+  const x = new Explorer(graphOf(worldOf(TOWN)), where(0, -200, 0)), many = 153, roads = new Float32Array(many * 4);
+  for (let k = 0; k < many; k++) roads.set([0, -350 + k * 2.5, 10, 0], k * 4);
+  const made = { lat0: 52, lon0: 6, roads, leeway: new Float32Array(many).fill(2), falls: new Float32Array(many * 2) }, c = x.course(150, made, worldOf(TOWN).near, () => 3);
+  for (let m = 100; m < 700; m++) { const off = pathAt({ ...c.path, lane: 0 }, c.route, m, 1.1), p = c.place.ride(m, off); assert.ok([off, p.x, p.y, p.z].every(Number.isFinite), `no place ${m} m along`); }
+});
+
+// The last few metres of a street, with none of the rest: rounded to where they begin they lay past its end, a road of no length, on which
+// the build stopped, and with it the world.
+test('every road that is finished has a length, however few of them there may be', () => {
+  // A street of 68 m that ends on another, with a path off it 2 m before that.
+  const g = graphOf(worldOf([['tertiary', 'paved', [[-3000, 68], [0, 68], [3000, 68]]], ['residential', 'paved', [[0, 0], [0, 66], [0, 68]]], ['service', 'paved', [[0, 66], [-90, 60]]]]));
+  for (let roam = 5; roam < 700; roam += 5) for (const { from, to, route } of new Explorer(g, where(-60, 68, 90)).window(150, roam).rides) assert.ok(from < to && to <= route.total, `${from} to ${to} of ${route.total}, ${roam} m in all`);
+});
+
+// Round a corner as tight as two junctions side by side make one: the camera turns after the road softly, and there I rode out of the picture.
+test('I stay in the picture through the tightest turn', () => {
+  const x = new Explorer(graphOf(worldOf([['tertiary', 'paved', [[0, -3000], [0, 100], [5, 100], [5, -3000]]]])), where(0, 0, 0)), picture = { x: 0, y: 0, w: 1032, h: 700 };
+  const route = { ...x.route, exact: true }, there = placer(route, 52, 6), path = { lane: 0, leeway: new Float32Array(9999).fill(2) };
+  for (let d = 160, was = null; d < 400; d += 0.3) {
+    const off = pathAt(path, route, d, 1.1), p = there.ride(d, off);
+    was = camera(there, d, off, was, 1 / 30, room(1032, 700), BACK, half(picture));
+    const q = lens(was, 1032, 700, picture).project(p.x, p.y, p.z + 1);
+    assert.ok(q && q[0] > 0 && q[0] < 1032 && q[1] > 0 && q[1] < 700, `${d.toFixed(0)} m along I am at ${q}`);
+  }
+});
+
 // A real world: its roads, from the start of its route on.
 const file = new URL('../web/worlds/groesbeek.bin', import.meta.url), none = { skip: !existsSync(file) && 'no world of groesbeek here (make worlds)' };
 function real() {
@@ -325,4 +354,19 @@ test('left, straight on or right at a junction, the world round it is the same, 
     const many = Object.values(trianglesOf(p, 1, cam, models, Math.atan2(1280, 2 * view.F), true)).reduce((s, v) => s + v, 0);
     assert.ok(many < LEVELS[1].tris, `${Math.round(many)} triangles ${e} m on`);
   }
+});
+
+// The nearest road was one up to 50 m off, whatever was asked: so rails crossed the line on which a road ended 30 m before them, and laying
+// the slabs of that level crossing the build stopped, and with it the world.
+test('the nearest road is one as near as is asked for, or none; and rails cross ours only where it is', none, () => {
+  const { world } = real(), x = new Explorer(graphOf(world), { lat: world.lat0 + 1666 / M, lon: world.lon0 - 854 / (M * Math.cos((world.lat0 * Math.PI) / 180)), dir: -92 });
+  const { rides } = x.window(150, 500), W = raise(crop(world, null, undefined, rides), null, { detail: 1, sky: { season: 'summer', time: 'day', weather: 'clear', lat: 52 }, rides });
+  let none = 0, one = 0;
+  for (let i = -30; i < 30; i++) for (let j = -30; j < 30; j++) {
+    const [px, py] = [W.road[0].x + i * 5, W.road[0].y + j * 5], { n, d } = W.nearRoad(px, py, 12), by = Math.min(...W.road.filter((_, k) => !W.between[k]).map(p => Math.hypot(p.x - px, p.y - py)));
+    if (n < 0) none++; else one++;
+    assert.ok(n < 0 ? by > 12 : d <= 12 && Math.abs(d - by) < 1e-6, `${d} m for ${by} m`);
+  }
+  assert.ok(none > 100 && one > 100);
+  for (const { x: a, y: b } of W.crossings) assert.ok(W.nearRoad(a, b, 12).n >= 0);
 });

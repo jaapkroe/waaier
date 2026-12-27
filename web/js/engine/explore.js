@@ -436,7 +436,8 @@ export class Explorer {
     const route = { ...this.route, exact: true, grows: 0, n, total: (n - 1) * STEP, lat: cut(this.route.lat), lon: cut(this.route.lon), ele: cut(this.route.ele) };
     const there = placer(route, lat0, lon0), many = Math.ceil(route.total / ROAD_STEP) + 2;
     const z = new Float64Array(many), half = new Float32Array(many), sides = new Float32Array(2 * many);
-    const SQUARE = 8, by = new Map(), key = (x, y) => cellKey(Math.floor(x / SQUARE), Math.floor(y / SQUARE)), is = k => roads[k * 4] === roads[k * 4];
+    const SQUARE = 8, by = new Map(), key = (x, y) => cellKey(Math.floor(x / SQUARE), Math.floor(y / SQUARE));
+    const is = k => Number.isFinite(roads[k * 4]); // no road lies there between two, nor past the last
     for (let k = 0; k * 4 < roads.length; k++) if (is(k)) { const at = key(roads[k * 4], roads[k * 4 + 1]); (by.get(at) || by.set(at, []).get(at)).push(k); }
     const others = [];
     for (let q = 0, was = -1; q < many; q++) {
@@ -497,11 +498,13 @@ function ridesOf(graph, has) {
     (parts.get(k) || parts.set(k, []).get(k)).push([from, from + l]);
   }
   return [...parts].flatMap(([k, list]) => {
-    const { route, own } = (streets[k].laid ||= streetOf(graph, streets[k])), whole = [];
-    for (const [a, b] of list.sort((p, q) => p[0] - q[0])) if (a < whole.at(-1)?.[1] + 1) whole.at(-1)[1] = b; else whole.push([a, b]);
-    const even = v => Math.round(v / STEP) * STEP;
+    const { route, own } = (streets[k].laid ||= streetOf(graph, streets[k])), { total } = route, whole = [];
+    // From one STEP to another, all of each piece in it: a street's own places, whichever pieces of it there are.
+    for (const [a, b] of list.map(([a, b]) => [Math.floor(a / STEP) * STEP, b > total - 1 ? total : Math.min(total, Math.ceil(b / STEP) * STEP)]).sort((p, q) => p[0] - q[0])) {
+      if (a <= whole.at(-1)?.[1]) whole.at(-1)[1] = Math.max(b, whole.at(-1)[1]); else whole.push([a, b]);
+    }
     // By a number of its own, so that not all begin with the same things beside them.
-    return whole.map(([a, b]) => ({ route, own, from: even(a), to: b > route.total - 1 ? route.total : even(b), seed: ((k * 37) % 997) * STEP }));
+    return whole.map(([from, to]) => ({ route, own, from, to, seed: ((k * 37) % 997) * STEP }));
   });
 }
 

@@ -32,21 +32,21 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
   // is where it stood; when it may stand behind me again, a cut.
   const end = Math.floor(d / place.total) * place.total;
   const turned = !place.loop && back > BACK && d - back >= 0 && d - back < end;
-  // Where the road turns back on itself the camera rides that half circle
-  // too, behind me: all as seen from my side of the road (on). It swings out
+  // All as seen from my side of the road (on). Where the road turns back on
+  // itself the camera rides that half circle too, behind me. It swings out
   // to EYE m from the middle at the least, so I do not ride through it.
   const turn = back <= BACK + 1 ? place.turn?.(d - back / 2, 25) ?? null : null, round = turn !== null;
-  const wide = round ? eye + (place.keep * Math.max(EYE, place.keep * eye) - eye) * smooth(25, 10, Math.abs(turn - d + back / 2)) : 0;
-  const on = round ? (x, off = eye) => place.ride(x, off) : place;
-  const c = turned ? place(end + Math.max(d - end, Math.abs(d - tailOf(back) - end)) + WIDE.spare) : on(d - back, wide);
+  const wide = round ? eye + (place.keep * Math.max(EYE, place.keep * eye) - eye) * smooth(25, 10, Math.abs(turn - d + back / 2)) : eye;
+  const on = (x, off = eye) => { if (round) return place.ride(x, off); const p = place(x); return { ...p, x: p.x + Math.cos(p.dir) * off, y: p.y - Math.sin(p.dir) * off }; };
+  const c = turned ? on(end + Math.max(d - end, Math.abs(d - tailOf(back) - end)) + WIDE.spare) : on(d - back, wide);
   const t = on(d + LOOK), me = on(d);
   const tail = tailOf(back), k = Math.min(1, tail / 10);
-  const last = k > 0 ? place(d - tail) : null;
+  const last = k > 0 ? on(d - tail) : null;
   // Who it frames: the last of us, me, and the one on my wheel ahead; and
   // the road between the last and me, every 8 m: round a hairpin who rides
   // in the bend lies outside the three.
-  const us = last ? [me, last, ...(WIDE.ahead ? [place(d + WIDE.ahead)] : [])] : [];
-  for (let x = d - tail + 8; last && x < d - 4; x += 8) us.push(place(x));
+  const us = last ? [me, last, ...(WIDE.ahead ? [on(d + WIDE.ahead)] : [])] : [];
+  for (let x = d - tail + 8; last && x < d - 4; x += 8) us.push(on(x));
   // Which way, and how far up, a point is from the camera (z m over the
   // road there; the camera at.. m over its own).
   const dirTo = p => Math.atan2(p.x - c.x, p.y - c.y);
@@ -79,24 +79,27 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
   const upTo = (p, z) => Math.atan2((p.z - c.z) * EX - high + z, Math.max(1, (p.x - c.x) * Math.sin(yaw) + (p.y - c.y) * Math.cos(yaw)));
   // The middle of us, from the lowest feet to the highest head.
   if (last) up += ((Math.min(...us.map(p => upTo(p, 0))) + Math.max(...us.map(p => upTo(p, 2)))) / 2 - up) * k;
-  const pitch = was ? was.pitch + (up - was.pitch) * Math.min(1, dt * 2) : up;
+  let pitch = was ? was.pitch + (up - was.pitch) * Math.min(1, dt * 2) : up;
   let zoom = 1;
+  const width = p => 1 / Math.max(1, Math.hypot(p.x - c.x, p.y - c.y)); // a rider's, as the camera sees it
   if (last && half) {
     // All of us in, with a rider's width and height to spare: no narrower
     // a lens than lets the furthest aside in.
-    const width = p => 1 / Math.max(1, Math.hypot(p.x - c.x, p.y - c.y));
     for (const p of us) {
       const aside = Math.abs(wrap(dirTo(p) - yaw)) + width(p), high2 = Math.max(Math.abs(upTo(p, 0) - pitch), Math.abs(upTo(p, 2) - pitch));
       zoom = Math.min(zoom, half.w / Math.tan(Math.min(1.4, aside)), (0.95 * half.h) / Math.tan(Math.min(1.4, high2)));
     }
     zoom = Math.max(WIDE.least, zoom);
     if (was?.zoom) zoom = was.zoom + (zoom - was.zoom) * Math.min(1, dt * 2);
-    // Where even the widest is not enough (a hairpin): I stay in it.
-    const most = Math.atan(half.w / zoom) - width(me), off = wrap(toMe - yaw);
-    if (Math.abs(off) > most) yaw = toMe - Math.sign(off) * most;
   }
-  const side = round ? 0 : eye;
-  return { x: c.x + Math.cos(c.dir) * side, y: c.y - Math.sin(c.dir) * side, ground: c.z, z: c.z + high, yaw: wrap(yaw), pitch, zoom };
+  // Where it turns too softly for a sharp turn, or even the widest lens is not enough (a hairpin): I stay in it, aside and up or down.
+  if (half) {
+    const off = wrap(toMe - yaw), aside = Math.max(0, Math.atan(half.w / zoom) - width(me)), high1 = 0.8 * Math.atan(half.h / zoom);
+    yaw = toMe - Math.max(-aside, Math.min(aside, off));
+    const mine = upTo(me, 1);
+    pitch = Math.max(mine - high1, Math.min(mine + high1, pitch));
+  }
+  return { x: c.x, y: c.y, ground: c.z, z: c.z + high, yaw: wrap(yaw), pitch, zoom };
 }
 
 // How wide and high a picture made for fr is from its middle, at the usual

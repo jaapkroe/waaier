@@ -117,7 +117,7 @@ export function sampleRoad(W) {
     p.ca = Math.cos(p.dir);
     p.sa = Math.sin(p.dir);
   });
-  // The nearest, in the buckets round it, further and further out: what lies
+  // The nearest within R m, {d: m, n: its number, -1 where there is none}: in the buckets round it, further and further out: what lies
   // k buckets off is k - 1 of them away or more.
   const nearRoad = (x, y, R) => {
     const r = Math.ceil(R / BUCKET), bx = Math.floor(x / BUCKET), by = Math.floor(y / BUCKET);
@@ -126,7 +126,7 @@ export function sampleRoad(W) {
       const all = buckets.get(cellKey(i, j));
       if (all) for (const n of all) { const u = road[n].x - x, v = road[n].y - y, d = Math.sqrt(u * u + v * v); if (d < best) { best = d; at2 = n; } }
     }
-    return { d: best, n: at2 };
+    return best <= R ? { d: best, n: at2 } : { d: Infinity, n: -1 };
   };
   // Of a piece of a world, what of it lies beyond its ground: not its to draw.
   const beyond = p => piece && !near.inside(p.x, p.y);
