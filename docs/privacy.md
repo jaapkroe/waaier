@@ -154,6 +154,18 @@ niemand hem [acht weken] ophaalde, of eerder als de ruimte op is. De
 kaartgegevens die de server las, bewaart hij een tijd (hooguit 1 GB) en de
 hoogtes vier weken, zonder wie ze vroeg.
 
+### Verkennen voorbij de rand van een route
+
+[Als deze server het aanbiedt. Zo niet, laat dit dan weg.]
+
+Verken je, dan vraagt je browser onze server vanaf het begin om het land binnen
+3 km van je dat niet in de 3D-wereld van de route zit, steeds een vierkant van
+4 km. De server maakt daar op dezelfde manier een 3D-wereld van. Hij krijgt dus
+te zien waar je verkent, en Amazon ziet welk gebied, niet van wie.
+
+De server bewaart het vierkant voor iedereen die daar verkent, zonder wie erom
+vroeg. Het verdwijnt zoals de wereld van een eigen route.
+
 ### Straatbeeld
 
 Straatbeeld is een keuze, en Mapillary en Panoramax tonen nooit foto's bij een
@@ -341,6 +353,18 @@ and whoever does not have it cannot guess it. It goes when nobody fetched it for
 [eight weeks], or sooner when room runs out. The map data the server read it
 keeps for a while (1 GB at most) and the heights for four weeks, without who
 asked.
+
+### Exploring past the edge of a route
+
+[If this server offers it. If not, leave this out.]
+
+When you explore, your browser asks our server from the start on for the land
+within 3 km of you that is not in the 3D world of the route, a square of 4 km at
+a time. The server makes a 3D world of that in the same way. So it gets to see
+where you explore, and Amazon sees which area, not whose.
+
+The server keeps the square for everyone who explores there, without who asked.
+It goes as the world of a route of your own does.
 
 ### Street view
 

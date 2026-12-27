@@ -91,6 +91,118 @@ func TestWorldQueue(t *testing.T) {
 	}
 }
 
+// A square of land beside a route's world: the hex here came from sha256sum
+// of what is asked as JSON writes it, so a route's list of points is never
+// the same text. The noise a browser's sums leave in the 15th decimal is no
+// other square; another frame, square or far is.
+func TestSquareKey(t *testing.T) {
+	const want = "0fb9f23211cc03d6da779c7369bb4fa59faf138290941f407e03d4ef649ab2cb"
+	_, mux := squaresAsked(t)
+	_, got := postWorld(mux, "192.0.2.1", `{"origin":[45.09275,6.01089],"square":[-1,2],"far":true}`)
+	_, noise := postWorld(mux, "192.0.2.1", `{"far":true,"square":[-1,2],"origin":[45.092750000000002,6.0108900000000007]}`)
+	if got.Key != want || noise.Key != want {
+		t.Errorf("keys %s and %s, want %s", got.Key, noise.Key, want)
+	}
+	for i, other := range []string{`{"origin":[45.09275,6.01088],"square":[-1,2],"far":true}`, `{"origin":[45.09275,6.01089],"square":[2,-1],"far":true}`,
+		`{"origin":[45.09275,6.01089],"square":[-1,2],"far":false}`} {
+		if code, p := postWorld(mux, fmt.Sprintf("192.0.2.%d", 2+i), other); code != 200 || p.Key == want || len(p.Key) != 64 {
+			t.Errorf("%s: %d, key %s", other, code, p.Key)
+		}
+	}
+}
+
+// Of the squares, without Node: what is no square, or a route too, is a 400.
+// An address may ask 24, then none for a minute, but still a route, and
+// another address its own; one that is being baked or there costs nothing.
+// Two of an address wait or are baked at a time, so that it never has the
+// whole queue.
+func TestSquareAsks(t *testing.T) {
+	w, mux := squaresAsked(t)
+	for _, bad := range []string{`{}`, `{"origin":[45,6],"square":[0,0]}`, `{"origin":[45,6],"far":true}`, `{"square":[0,0],"far":true}`,
+		`{"origin":[45,6],"square":[0,0],"far":null}`, `{"origin":[45,6],"square":[0,0],"far":1}`,
+		`{"origin":[80.1,6],"square":[0,0],"far":true}`, `{"origin":[45,-180.1],"square":[0,0],"far":true}`, `{"origin":[45,null],"square":[0,0],"far":true}`,
+		`{"origin":[45],"square":[0,0],"far":true}`, `{"origin":[45,6,0],"square":[0,0],"far":true}`, `{"origin":[45.1234567,6],"square":[0,0],"far":true}`,
+		`{"origin":[45,1e999],"square":[0,0],"far":true}`, `{"origin":["45",6],"square":[0,0],"far":true}`,
+		`{"origin":[45,6],"square":[51,0],"far":true}`, `{"origin":[45,6],"square":[0,-51],"far":true}`, `{"origin":[45,6],"square":[0.5,0],"far":true}`,
+		`{"origin":[45,6],"square":[0],"far":true}`, `{"origin":[45,6],"square":[0,0,0],"far":true}`, `{"origin":[45,6],"square":[null,0],"far":true}`,
+		`{"origin":[45,6],"square":[0,0],"far":true,"zoom":15}`, `{"name":"r","origin":[45,6],"square":[0,0],"far":true}`,
+		`{"origin":[45,6],"square":[0,0],"far":true,"points":[[45,6],[45.01,6]]}`} {
+		if code, _ := postWorld(mux, "192.0.2.1", bad); code != http.StatusBadRequest {
+			t.Errorf("%s: %d, not 400", bad, code)
+		}
+	}
+	square := func(i int) string { return fmt.Sprintf(`{"origin":[45,6],"square":[%d,-50],"far":false}`, i) }
+	for i := range squareAsks {
+		_, first := postWorld(mux, "192.0.2.1", square(i))
+		if code, p := postWorld(mux, "192.0.2.1", square(i)); code != 200 || p.State != "baking" || p.Key != first.Key {
+			t.Fatalf("square %d: %d %+v", i, code, p)
+		}
+		// Its bake ends: it is there at once, with its file.
+		os.MkdirAll(filepath.Join(w.dir, first.Key), 0o755)
+		os.WriteFile(filepath.Join(w.dir, first.Key, "index.json"), fmt.Appendf(nil, `{"v":%d,"pieces":[{"from":0,"to":0,"at":0,"file":"0-0123456789ab.bin"}]}`, worldV), 0o644)
+		w.mu.Lock()
+		w.busy = 0
+		w.jobs[first.Key].over()
+		delete(w.jobs, first.Key)
+		w.mu.Unlock()
+		if code, p := postWorld(mux, "192.0.2.1", square(i)); code != 200 || p.State != "done" || len(p.Index) != 1 || p.Index[0].File != "0-0123456789ab.bin" {
+			t.Fatalf("square %d, there: %d %+v", i, code, p)
+		}
+	}
+	rec := httptest.NewRecorder()
+	r := httptest.NewRequest("POST", "/api/worlds", strings.NewReader(square(40)))
+	r.RemoteAddr = "192.0.2.1:1234"
+	mux.ServeHTTP(rec, r)
+	if rec.Code != http.StatusTooManyRequests || rec.Header().Get("Retry-After") != "60" || !strings.Contains(rec.Body.String(), `"state":"refused"`) {
+		t.Errorf("one more: %d, Retry-After %s, %s", rec.Code, rec.Header().Get("Retry-After"), rec.Body.String())
+	}
+	for i, want := range []int{200, 200, 429} {
+		if code, _ := postWorld(mux, "198.51.100.1", square(40+i)); code != want {
+			t.Errorf("another address, %d at a time: %d, not %d", i+1, code, want)
+		}
+	}
+	if code, _ := postRoute(mux, "192.0.2.1", `[[52,5,1],[52.01,5,1]]`); code != 200 {
+		t.Errorf("a route after so many squares: %d", code)
+	}
+}
+
+// A square goes to the runner as it was asked, with its key, in the queue
+// of the routes; its one piece is served as theirs. A shell in Node's place.
+func TestSquareBake(t *testing.T) {
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh")
+	}
+	dir := t.TempDir()
+	node, runner := filepath.Join(dir, "node"), filepath.Join(dir, "bake.mjs")
+	os.WriteFile(node, []byte("#!"+sh+"\nshift\nexec "+sh+" \"$@\"\n"), 0o755) // as Node, but the heap's flag left out
+	os.WriteFile(runner, fmt.Appendf(nil, `mkdir "$2"; cat > "$2/0-0123456789ab.bin"
+echo '{"v":%d,"pieces":[{"from":0,"to":0,"at":0,"file":"0-0123456789ab.bin"}]}' > "$2/index.json"
+echo '{"done":true}'
+`, worldV), 0o644)
+	w := &worlds{cfg: bakeConf{Jobs: 1, Node: node, MB: 1024, Secs: 60, CacheMB: 1, Days: 1}, runner: runner, dir: dir, who: peer, jobs: map[string]*bakeJob{},
+		asks: bakeAsks(), squares: squareAsksOf()}
+	ended := make(chan struct{})
+	w.start = func(j *bakeJob) { w.run(j); close(ended) }
+	mux := http.NewServeMux()
+	w.routes(mux)
+	_, got := postWorld(mux, "192.0.2.1", `{"origin":[-45.5,6],"square":[-3,0],"far":false}`)
+	<-ended
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/worlds/"+got.Key+"/0-0123456789ab.bin", nil))
+	if want := `{"key":"` + got.Key + `","origin":[-45.5,6],"square":[-3,0],"far":false}`; rec.Code != 200 || rec.Body.String() != want {
+		t.Errorf("the runner got %d %s, want %s", rec.Code, rec.Body.String(), want)
+	}
+}
+
+// squaresAsked: a server of worlds whose bakes never end.
+func squaresAsked(t *testing.T) (*worlds, *http.ServeMux) {
+	w := &worlds{cfg: bakeConf{Jobs: 1}, dir: t.TempDir(), who: peer, jobs: map[string]*bakeJob{}, asks: bakeAsks(), squares: squareAsksOf(), start: func(*bakeJob) {}}
+	mux := http.NewServeMux()
+	w.routes(mux)
+	return w, mux
+}
+
 // A route posted without heights gets them from the profile (a test's here,
 // without Node), for the bake and in the answer, also when the bake is
 // refused; a route with heights is left as it is, and asks none.
@@ -113,7 +225,7 @@ func TestWorldHeights(t *testing.T) {
 		t.Fatalf("%d %+v: not the profile's heights", code, got)
 	}
 	w.mu.Lock()
-	if baked := w.jobs[got.Key].points; fmt.Sprint(baked) != "[[52 5.9 0] [52.0001 5.90002 1] [52.0002 5.9 2]]" {
+	if baked := w.jobs[got.Key].ask.Points; fmt.Sprint(baked) != "[[52 5.9 0] [52.0001 5.90002 1] [52.0002 5.9 2]]" {
 		t.Errorf("to the bake: %v", baked)
 	}
 	w.mu.Unlock()
@@ -214,9 +326,14 @@ func TestWorldProfileRunner(t *testing.T) {
 	}
 }
 
-// postRoute posts the points from an address: the status and the answer.
+// postRoute posts the points from an address, postWorld a body: the status
+// and the answer.
 func postRoute(mux *http.ServeMux, from, points string) (int, posted) {
-	r := httptest.NewRequest("POST", "/api/worlds", strings.NewReader(`{"points":`+points+`}`))
+	return postWorld(mux, from, `{"points":`+points+`}`)
+}
+
+func postWorld(mux *http.ServeMux, from, body string) (int, posted) {
+	r := httptest.NewRequest("POST", "/api/worlds", strings.NewReader(body))
 	r.RemoteAddr = from + ":1234"
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, r)

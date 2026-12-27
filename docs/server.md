@@ -6,9 +6,9 @@ fetch itself. The riding happens on the phones: each moves its own rider
 ([physics](physics.md)) and says where it is.
 
 Rooms live in memory. There are no accounts and there is no database. On disk it
-keeps map tiles, the 3D worlds it made for riders' own routes, with `CLUBS_FILE`
-the [clubs](#clubs) made in the app, and with `-games` a
-[log of the rides](#game-log).
+keeps map tiles, the 3D worlds it made for riders' own routes and for who
+explores, with `CLUBS_FILE` the [clubs](#clubs) made in the app, and with
+`-games` a [log of the rides](#game-log).
 
 Browser and server talk JSON over a websocket at `/ws`. `t` says what a message
 is. The code of a message is in `room.go` and `hub.go`, on the app's side in
@@ -241,6 +241,22 @@ nobody can guess it without the route. A route that fits in one box of 20 km is
 one world; a longer one comes in pieces of some 5 km, and the ride goes 3D as
 they arrive.
 
+Who explores past the edge of a route's world gets the land beside it the same
+way: a square of 4 km at a time, of the grid in
+`web/js/engine/world/squares.js`.
+
+- `POST /api/worlds` with `{origin: [lat, lon], square: [i, j], far}` asks for
+  one. `origin` is the frame of the route's world, its `lat0` and `lon0`; `far`
+  says whether that world has mountains round it. The answer is as for a route:
+  the key, how far it is and the `index`, of one piece.
+
+Everyone who explores there gets the same square, so it is baked once. Its file
+is a world like any other, but without a route: its heights are in full all
+over. It has 320 m more on every side, and there the same land, roads and houses
+as the square beside it. Squares wait in the queue of the routes; an address has
+an allowance of its own for them, two at a time, and one that is there or in the
+queue costs nothing of it.
+
 The bake reads Overture Maps and a height map from Amazon's S3. Amazon sees the
 server and the area, not who asked. For that the server keeps an index of
 Overture's files (made once, 850 MB to read, 34 MB kept in `TILE_DIR/overture`),
@@ -254,7 +270,11 @@ Worlds stay in `TILE_DIR/worlds` until nobody fetched them for 56 days
 away, as does a server without Node.
 
 As measured near S3, on 4 cores: a lap of 9 km through Nijmegen in 8 s and 234
-MB of memory, 203 km through the Randstad in 143 s and 365 MB.
+MB of memory, 203 km through the Randstad in 143 s and 365 MB. A square of land
+in Singapore or by Alpe d'Huez takes 7 to 9 s and 100 to 120 MB from S3 the
+first time, 2 to 5 s and 10 MB at most once the one beside it is there, and 210
+to 340 MB of memory; its file is 0.6 to 0.9 MB. The 16 round the start in
+Singapore took 41 s, one after the other.
 
 ## Strava, intervals.icu and Endurain
 

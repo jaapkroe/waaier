@@ -30,20 +30,22 @@ import (
 
 // worlds bakes the 3D world of a rider's own route on this server, and
 // keeps it for everyone who rides that route (a prototype: docs/server.md,
-// "Worlds of one's own"). POST /api/worlds takes the route's points and
-// queues a bake; GET /api/worlds/{key} says how it goes and which pieces
-// there are; GET /api/worlds/{key}/{file} is a piece, once baked. A bake
-// is routes/bake.mjs under Node, the code of web/js/engine: the whole
-// route as one world where it fits in one, else in pieces of some 5 km
-// along it, so that what it holds does not grow with the route's length;
-// and with hard limits from outside: a heap for Node, the child's memory
-// watched and it killed past BAKE_MB, a time limit, one bake at a time
-// (BAKE_JOBS), a queue of a few, and a few bakes an hour per address. It
-// reads Overture's bytes from S3 itself; its plans (overture.go) and
-// heights (newHeights) it asks of this server over loopback, which lets
-// only it in, by a token made at the start. The heights of a route posted
-// without them are the runner's too (its --profile), a child beside the
-// bakes and not in their queue, with limits of its own (profileJobs).
+// "Worlds of one's own"); and in the same way a square of the land beside a
+// route's world, for who explores past its edge. POST /api/worlds takes the
+// route's points, or which square, and queues a bake; GET /api/worlds/{key}
+// says how it goes and which pieces there are; GET /api/worlds/{key}/{file}
+// is a piece, once baked. A bake is routes/bake.mjs under Node, the code of
+// web/js/engine: the whole route as one world where it fits in one, else in
+// pieces of some 5 km along it, so that what it holds does not grow with
+// the route's length; and with hard limits from outside: a heap for Node,
+// the child's memory watched and it killed past BAKE_MB, a time limit, one
+// bake at a time (BAKE_JOBS), a queue of a few, and a few bakes an hour per
+// address. It reads Overture's bytes from S3 itself; its plans
+// (overture.go) and heights (newHeights) it asks of this server over
+// loopback, which lets only it in, by a token made at the start. The
+// heights of a route posted without them are the runner's too (its
+// --profile), a child beside the bakes and not in their queue, with limits
+// of its own (profileJobs).
 type worlds struct {
 	cfg    bakeConf
 	dir    string // TILE_DIR/worlds: <key>/<i>-<hash>.bin and index.json
@@ -52,7 +54,7 @@ type worlds struct {
 	base   string // this server over loopback, for the runner
 	token  string // what the runner shows to be let in
 	who    func(*http.Request) string
-	asks   *limit         // bakes an address may start
+	asks   *limit         // bakes of a route's world an address may start
 	start  func(*bakeJob) // run, or a test's
 	ov     *overture      // the plans
 	dem    *tiles         // the heights
@@ -60,6 +62,8 @@ type worlds struct {
 	turns  chan struct{}  // profiles under way
 	// profile: the heights of points (runProfile, or a test's); nil without.
 	profile func(context.Context, [][]float64) []float64
+	// squares: the bakes of a square of land an address may start.
+	squares *limit
 
 	mu    sync.Mutex
 	jobs  map[string]*bakeJob // queued, baking, or failed of late, by key
@@ -78,9 +82,14 @@ type bakeConf struct {
 
 // A route may be 400 km long and have 40,000 points; its JSON 4 MB. Eight
 // wait at most. An address may start 3 bakes at once and one more each
-// 20 minutes, an IPv6 /56 twice that. A failed bake is told for an hour.
-// The runner keeps 1 GB of Overture's bytes at most, and a bake's index
-// and status say when a world was last fetched once an hour at most.
+// 20 minutes, an IPv6 /56 twice that; of squares of land, some seconds'
+// work each, 24 and one more a minute, of which 2 wait or are baked at a
+// time: who explores asks one after the other, some 4 at the start and then
+// one every minute or two. A square is the 50th from
+// its frame's middle at most (200 km), which lies 80° north or south at
+// most. A failed bake is told for an hour. The runner keeps 1 GB of
+// Overture's bytes at most, and a bake's index and status say when a world
+// was last fetched once an hour at most.
 const (
 	worldMostKm     = 400
 	worldMostPts    = 40000
@@ -88,6 +97,11 @@ const (
 	worldQueue      = 8
 	worldAsks       = 3
 	worldAskEvery   = 20 * time.Minute
+	squareAsks      = 24
+	squareBusy      = 2
+	squareAskEvery  = time.Minute
+	squareMost      = 50
+	squareMostLat   = 80
 	worldFailed     = time.Hour
 	worldChunksMB   = 1024
 	worldTouch      = time.Hour
@@ -198,7 +212,7 @@ func newWorlds(c config, who func(*http.Request) string) *worlds {
 	rand.Read(tok)
 	ov := newOverture(c)
 	w := &worlds{cfg: b, dir: dir, chunks: filepath.Join(ov.dir, "chunks"), runner: runner, base: base, token: hex.EncodeToString(tok),
-		who: who, ov: ov, dem: dem, jobs: map[string]*bakeJob{}, asks: bakeAsks(), shapes: profileAsksOf(), turns: make(chan struct{}, profileJobs)}
+		who: who, ov: ov, dem: dem, jobs: map[string]*bakeJob{}, asks: bakeAsks(), shapes: profileAsksOf(), turns: make(chan struct{}, profileJobs), squares: squareAsksOf()}
 	w.cfg.Node = node
 	w.start, w.profile = w.run, w.runProfile
 	if w.who == nil {
@@ -219,6 +233,11 @@ func newWorlds(c config, who func(*http.Request) string) *worlds {
 // bakeAsks: the bakes an address may start; none is long under way.
 func bakeAsks() *limit {
 	return &limit{burst: worldAsks, every: worldAskEvery, busy: math.MaxInt32, busyIP: math.MaxInt32}
+}
+
+// squareAsksOf: the same of squares of land, each under way until it is baked.
+func squareAsksOf() *limit {
+	return &limit{burst: squareAsks, every: squareAskEvery, busy: math.MaxInt32, busyIP: squareBusy}
 }
 
 // profileAsksOf: the profiles an address may ask, one at a time; how many
@@ -267,8 +286,7 @@ func worldKey(points [][]float64) string {
 		b.WriteString("[" + jsNumber(round6(p[0])) + "," + jsNumber(round6(p[1])) + "]")
 	}
 	b.WriteByte(']')
-	sum := sha256.Sum256([]byte(b.String()))
-	return hex.EncodeToString(sum[:])
+	return sha(b.String())
 }
 
 // round6 as JavaScript's Math.round(v * 1e6) / 1e6: a half up.
@@ -320,13 +338,59 @@ func haversine(aLat, aLon, bLat, bLon float64) float64 {
 	return 2 * r * math.Asin(math.Min(1, math.Sqrt(x)))
 }
 
+// worldAsk: what POST /api/worlds takes, and the runner on its stdin with the
+// key: a route, its name and points; or a square of land beside a route's
+// world (web/js/engine/world/squares.js), which it is, the frame of that
+// world (origin, its lat0 and lon0) and whether that has mountains round it.
+type worldAsk struct {
+	Name   *string     `json:"name,omitempty"`
+	Points [][]float64 `json:"points,omitempty"`
+	Origin []*float64  `json:"origin,omitempty"`
+	Square []*int      `json:"square,omitempty"`
+	Far    *bool       `json:"far,omitempty"`
+}
+
+// isSquare: whether it asks for a square of land.
+func (a worldAsk) isSquare() bool { return a.Origin != nil || a.Square != nil || a.Far != nil }
+
+// wrong: why it will not do, or "".
+func (a worldAsk) wrong() string {
+	switch {
+	case !a.isSquare():
+		return routeOK(a.Points)
+	case a.Name != nil || a.Points != nil:
+		return "a route or a square of land, not both"
+	case a.Far == nil:
+		return "far: true or false"
+	case len(a.Origin) != 2 || slices.ContainsFunc(a.Origin, func(v *float64) bool { return v == nil || math.Abs(*v-round6(*v)) > 1e-9 }) ||
+		math.Abs(*a.Origin[0]) > squareMostLat || math.Abs(*a.Origin[1]) > 180:
+		return fmt.Sprintf("origin: [lat, lon] in degrees, 6 decimals at most, lat to %d", squareMostLat)
+	case len(a.Square) != 2 || slices.ContainsFunc(a.Square, func(v *int) bool { return v == nil || *v < -squareMost || *v > squareMost }):
+		return fmt.Sprintf("square: [i, j], whole, -%d to %d", squareMost, squareMost)
+	}
+	return ""
+}
+
+// squareKey: the key of a square of land, the hex SHA-256 of what is asked as
+// JSON: a route's text (worldKey) is a list, so no route has the same.
+func (a worldAsk) squareKey() string {
+	return sha(fmt.Sprintf(`{"origin":[%s,%s],"square":[%d,%d],"far":%t}`,
+		jsNumber(*a.Origin[0]), jsNumber(*a.Origin[1]), *a.Square[0], *a.Square[1], *a.Far))
+}
+
+func sha(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:])
+}
+
 // bakeJob: a bake asked for, until it is done (then its folder is all) or
 // has failed a while.
 type bakeJob struct {
 	key    string
-	points [][]float64 // until it starts
-	state  string      // queued, baking, failed
-	piece  int         // being baked, of pieces
+	ask    worldAsk // until it starts
+	over   func()   // once it is baked, or failed; or nil
+	state  string   // queued, baking, failed
+	piece  int      // being baked, of pieces
 	pieces int
 	index  []worldPiece // while baking: all its pieces, those baked with their file
 	err    string
@@ -380,26 +444,32 @@ type posted struct {
 	Ele []float64 `json:"ele,omitempty"`
 }
 
-// post answers POST /api/worlds: the route's key and how its world is,
-// and a bake queued unless the world is there or being made. A route
-// without heights gets them (heights), for the bake and in the answer,
-// also when the bake is refused.
+// post answers POST /api/worlds: the key of the route or the square of land
+// and how its world is, and a bake queued unless the world is there or
+// being made. A route without heights gets them (heights), for the bake and
+// in the answer, also when the bake is refused.
 func (w *worlds) post(rw http.ResponseWriter, r *http.Request) {
-	var in struct {
-		Name   string      `json:"name"`
-		Points [][]float64 `json:"points"`
-	}
-	if err := json.NewDecoder(http.MaxBytesReader(rw, r.Body, worldBody)).Decode(&in); err != nil {
-		http.Error(rw, "a route: {name, points: [[lat, lon, ele?], ...]}", http.StatusBadRequest)
+	var in worldAsk
+	body := json.NewDecoder(http.MaxBytesReader(rw, r.Body, worldBody))
+	body.DisallowUnknownFields()
+	if body.Decode(&in) != nil {
+		http.Error(rw, "a route: {name, points: [[lat, lon, ele?], ...]}, or a square of land: {origin: [lat, lon], square: [i, j], far}", http.StatusBadRequest)
 		return
 	}
-	if why := routeOK(in.Points); why != "" {
+	if why := in.wrong(); why != "" {
 		http.Error(rw, why, http.StatusBadRequest)
 		return
 	}
-	key := worldKey(in.Points)
+	in.Name = nil // not kept
+	var key string
 	var ele []float64
-	if !slices.ContainsFunc(in.Points, func(p []float64) bool { return len(p) > 2 }) {
+	asks := w.asks
+	if in.isSquare() {
+		for _, v := range in.Origin {
+			*v = round6(*v)
+		}
+		key, asks = in.squareKey(), w.squares
+	} else if key = worldKey(in.Points); !slices.ContainsFunc(in.Points, func(p []float64) bool { return len(p) > 2 }) {
 		if ele = w.heights(r, in.Points); ele != nil {
 			for i, p := range in.Points {
 				in.Points[i] = []float64{p[0], p[1], ele[i]}
@@ -431,13 +501,17 @@ func (w *worlds) post(rw http.ResponseWriter, r *http.Request) {
 		return
 	}
 	ip := w.who(r)
-	if !w.asks.take(ip) {
+	if !asks.take(ip) {
 		w.mu.Unlock()
-		refuse(http.StatusTooManyRequests, worldAskEvery, "too many worlds of late")
+		refuse(http.StatusTooManyRequests, asks.every, "too many worlds of late")
 		return
 	}
-	w.asks.done(ip)
-	j := &bakeJob{key: key, points: in.Points, state: "queued"}
+	j := &bakeJob{key: key, ask: in, state: "queued"}
+	if in.isSquare() {
+		j.over = func() { asks.done(ip) }
+	} else {
+		asks.done(ip)
+	}
 	w.jobs[key] = j
 	w.queue = append(w.queue, j)
 	w.next()
@@ -634,6 +708,9 @@ func (w *worlds) run(j *bakeJob) {
 	err := w.bake(j)
 	w.mu.Lock()
 	w.busy--
+	if j.over != nil {
+		j.over()
+	}
 	if err != nil {
 		j.state, j.err, j.ended, j.index = "failed", err.Error(), time.Now(), nil
 		log.Printf("worlds: %s… failed: %v", j.key[:12], err)
@@ -647,7 +724,7 @@ func (w *worlds) run(j *bakeJob) {
 	}
 }
 
-// bake runs the runner for a job: the route on its stdin, its progress on
+// bake runs the runner for a job: what was asked on its stdin, its progress on
 // its stdout (the pieces it will bake, the piece and stage it is at, each
 // piece once written), its error the last line on its stderr; killed past
 // BAKE_MB, or after BAKE_SECS. What it leaves half made goes.
@@ -655,8 +732,11 @@ func (w *worlds) bake(j *bakeJob) error {
 	out := filepath.Join(w.dir, j.key)
 	defer os.RemoveAll(out + ".part")
 	w.mu.Lock()
-	in, _ := json.Marshal(map[string]any{"key": j.key, "points": j.points})
-	j.points = nil
+	in, _ := json.Marshal(struct {
+		Key string `json:"key"`
+		worldAsk
+	}{j.key, j.ask})
+	j.ask = worldAsk{}
 	w.mu.Unlock()
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(w.cfg.Secs)*time.Second)
 	defer cancel()
@@ -874,9 +954,10 @@ func (t *tail) last() string {
 // tidy, once a minute (hub.tidy): the allowances, the failed bakes of more
 // than an hour ago, and once an hour the disk.
 func (w *worlds) tidy(now time.Time) {
-	w.asks.tidy(now)
-	if w.shapes != nil {
-		w.shapes.tidy(now)
+	for _, l := range []*limit{w.asks, w.squares, w.shapes} {
+		if l != nil {
+			l.tidy(now)
+		}
 	}
 	w.mu.Lock()
 	for k, j := range w.jobs {

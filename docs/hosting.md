@@ -105,7 +105,7 @@ says what each one does. The ones you are likely to want:
 | `CLUBS` | fixed club links that never go, with a key for the host |
 | `CLUBS_FILE` | where the clubs made in the app are kept over a restart; the unit and the compose file set it already |
 | `IOS_APP_URL`, `ANDROID_APP_URL` | where your riders get the apps ([apps.md](apps.md)) |
-| `BAKE=off` | no 3D worlds for riders' own routes, on a small machine: a bake takes up to 4 GB of memory |
+| `BAKE=off` | no 3D worlds for riders' own routes, nor past the edge of ours for who explores, on a small machine: a bake takes up to 4 GB of memory |
 
 Strava, intervals.icu and Endurain need nothing here. Each rider links their own
 account in the app.
