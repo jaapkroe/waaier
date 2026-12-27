@@ -110,6 +110,7 @@ export class Actors {
     // moves, for each picture; and what throws a shadow though it is out of sight.
     this.still = this.#batch();
     this.moving = this.#batch();
+    this.movers = []; // where each is who moves now, for the sun's map (shadows.js's closest)
     this.near = this.#batch();
   }
 
@@ -283,7 +284,9 @@ export class Actors {
       const x0 = cam.x + ahead[0] * 48, y0 = cam.y + ahead[1] * 48;
       if (s.shaded) this.#fill(this.near, all, (x, y) => (Math.abs(x - x0) > 78 || Math.abs(y - y0) > 78 ? -1 : Math.hypot(x - cam.x, y - cam.y) < 26 ? 1 : 2));
     }
-    this.#fill(this.moving, [this.#movers(cam, s)], level);
+    const move = this.#movers(cam, s);
+    this.movers = Array.from(move.kinds, (_, i) => [move.rows[i * ROW], move.rows[i * ROW + 1]]);
+    this.#fill(this.moving, [move], level);
     while (this.ahead.length) { const [k, l] = this.ahead.pop(); if (!this.models.has(k * LEVELS + l)) { this.#model(k, l); break; } }
   }
 

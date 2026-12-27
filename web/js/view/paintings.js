@@ -392,11 +392,12 @@ export const BARKS = {
   // An oak's: deep long furrows between ridges that part and join, moss on some.
   bark: { glsl: `
 vec4 paint(vec2 u) {
-  vec2 w = u + vec2(0.05, 0.0) * fbm(u, ivec2(5, 3), 1) + vec2(0.012, 0.0) * fbm(u, ivec2(12, 9), 2);
-  // Furrows of two depths, that run up the trunk and fork.
-  float a = abs(fbm(w, ivec2(11, 2), 5)), b = abs(fbm(w, ivec2(20, 4), 6)), n = fbm(u, ivec2(20, 9), 7), fine = fbm(u, ivec2(60, 24), 11);
-  float ridge = smoothstep(0.0, 0.34, a) * (0.55 + 0.45 * smoothstep(0.0, 0.3, b));
-  vec3 c = P * (0.5 + 0.66 * ridge) * (1.0 + 0.2 * n + 0.14 * fine) * mix(vec3(1.06, 1.0, 0.92), vec3(0.95, 1.0, 1.04), ridge);
+  vec2 w = u + vec2(0.07, 0.05) * fbm(u, ivec2(4, 3), 1) + vec2(0.02, 0.03) * fbm(u, ivec2(12, 6), 2);
+  // Long ridges up the trunk, cut across here and there, with deep furrows between them and shallow ones in them.
+  vec4 a = cells(w, ivec2(8, 2), 5, 1.0), b = cells(w, ivec2(17, 5), 6, 1.0);
+  float n = fbm(u, ivec2(8, 5), 7), fine = fbm(u, ivec2(48, 12), 11);
+  float ridge = smoothstep(0.0, 0.24, a.y + 0.05 * n) * mix(0.72, 1.0, smoothstep(0.0, 0.16, b.y + 0.04 * n));
+  vec3 c = P * (0.42 + 0.72 * ridge) * (0.9 + 0.2 * b.w) * (1.0 + 0.14 * n + 0.1 * fine) * mix(vec3(1.06, 1.0, 0.92), vec3(0.95, 1.0, 1.04), ridge);
   c = mix(c, vec3(0.38, 0.41, 0.24) * (0.7 + 0.5 * ridge), smoothstep(0.1, 0.6, fbm(u, 3, 21)) * 0.4 * ridge);
   return vec4(c, 1.0);
 }` },
@@ -415,11 +416,11 @@ vec4 paint(vec2 u) {
   // A Scots pine's: long plates that flake, grey-brown, orange where they have, seams that run up the trunk.
   'pine-bark': { glsl: `
 vec4 paint(vec2 u) {
-  vec2 w = u + 0.035 * vec2(fbm(u, 7, 1), fbm(u, 7, 2)) + 0.014 * vec2(fbm(u, 24, 3), fbm(u, 24, 4));
-  vec4 a = cells(w, ivec2(8, 3), 3, 1.0), b = cells(w, ivec2(17, 9), 5, 1.0);
+  vec2 w = u + 0.05 * vec2(fbm(u, 7, 1), fbm(u, 7, 2)) + 0.022 * vec2(fbm(u, 24, 3), fbm(u, 24, 4));
+  vec4 a = cells(w, ivec2(9, 3), 3, 1.0), b = cells(w, ivec2(19, 8), 5, 1.0);
   float n = fbm(u, 12, 7), fine = fbm(u, ivec2(40, 24), 9), bare = smoothstep(0.1, 0.55, fbm(u, ivec2(5, 3), 13) + 0.7 * (b.z - 0.5));
   vec3 c = mix(P * vec3(0.93, 0.98, 1.04), P * vec3(1.3, 1.02, 0.78), bare) * (0.88 + 0.22 * b.w) * (1.0 + 0.2 * n + 0.14 * fine);
-  c *= mix(0.6, 1.0, smoothstep(0.0, 0.16, a.y + 0.04 * n)) * mix(0.88, 1.0, smoothstep(0.0, 0.12, b.y));
+  c *= mix(0.72, 1.0, smoothstep(0.0, 0.2, a.y + 0.07 * n)) * mix(0.8, 1.0, smoothstep(0.0, 0.16, b.y + 0.05 * n));
   return vec4(c, 1.0);
 }` },
 };

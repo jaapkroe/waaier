@@ -149,7 +149,7 @@ function sunMaps(f) {
     world.forest.cast(f, k, world.light.L.sun);
     if (k > 1) return;
     actors('near');
-  }), !f.shaded);
+  }), !f.shaded, [...f.riders.map(r => r.at), ...world.actors.movers]);
 }
 
 // What the water mirrors, where one sees some and there is time for it: the land without its pictures, the trees and the sky.

@@ -30,8 +30,9 @@ const GOLDEN = 2.39996;
 // leaves. full: how many cards for the usual (the high detail has more).
 // bare: its cards are twigs, one sees through it to all its boughs.
 class Grower {
-  constructor(seed, level, leaf, full = 1, bare = false) {
-    Object.assign(this, { out: [], rnd: dice(seed), level, leaf, full, bare, cards: 0 });
+  // fine: how often its leaves' picture lies on a card, each way: a tall tree's card is some 3 m wide, and a leaf on it no larger than a hand.
+  constructor(seed, level, leaf, full = 1, bare = false, fine = 1) {
+    Object.assign(this, { out: [], rnd: dice(seed), level, leaf, full, bare, fine: bare ? 1 : fine, cards: 0 });
   }
   span(a, b) { return a + (b - a) * this.rnd(); }
   // Of the next card when it goes as its tree goes over into the next level, 0 to 1, spread evenly: the `what` of all four of its
@@ -39,18 +40,20 @@ class Grower {
   one() { return (++this.cards * 0.7549) % 1; }
 
   // A limb along points, r[i] thick at each, dark at its foot and in the shade of the leaves; how it bends in the wind grows with its height.
-  limb(pts, r, bark, sides = this.level ? 3 : 7) {
+  // root: of each point how far its foot goes out there into roots, 0 to 1.
+  limb(pts, r, bark, sides = this.level ? 3 : 7, root = []) {
     this.wood ??= bark;
     if (this.level) sides = Math.min(sides, 3);
     const rings = pts.map((p, i) => {
       const d = unit([0, 1, 2].map(k => pts[Math.min(i + 1, pts.length - 1)][k] - pts[Math.max(i - 1, 0)][k]));
       const u = unit(Math.abs(d[2]) > 0.95 ? cross([0, 1, 0], d) : cross([0, 0, 1], d)), v = cross(d, u);
       const long = i ? Math.hypot(...p.map((c, k) => c - pts[i - 1][k])) : 0;
-      return { p, u, v, r: r[i], long };
+      return { p, u, v, r: r[i], long, root: root[i] || 0 };
     });
     let along = 0;
     const at = (g, a, l) => {
-      const n = [0, 1, 2].map(k => g.u[k] * Math.cos(a) + g.v[k] * Math.sin(a)), q = g.p.map((c, k) => c + n[k] * g.r);
+      const n = [0, 1, 2].map(k => g.u[k] * Math.cos(a) + g.v[k] * Math.sin(a)), out = g.r * (1 + g.root * (0.35 + 0.65 * Math.cos(4 * a + 1)));
+      const q = g.p.map((c, k) => c + n[k] * out);
       return [...q, bark + 1, ...n, (0.62 + 0.38 * smooth(0, 0.12, q[2])) * (this.bare ? 1 : 1 - 0.38 * smooth(0.3, 0.6, q[2])), 0, l, 0, 0.1 * q[2] * q[2]];
     };
     // Its bark as often round it as it is thick.
@@ -67,12 +70,21 @@ class Grower {
     }
   }
 
+  // A trunk: a limb that widens at its foot, and there parts into four roots.
+  trunk(pts, r, bark) {
+    if (this.level) { this.limb(pts, r, bark); return; }
+    const [a, b] = pts, at = z => { const t = (z - a[2]) / (b[2] - a[2]); return [a.map((v, k) => v + (b[k] - v) * t), r[0] + (r[1] - r[0]) * t]; };
+    const feet = [[a[2], 1], [0.004, 0.62], [0.016, 0.24], [0.04, 0]].filter(([z]) => z < b[2] * 0.7).map(([z, root]) => [...at(z), root]);
+    this.limb([...feet.map(f => f[0]), ...pts.slice(1)], [...feet.map(f => f[1]), ...r.slice(1)], bark, 12, feet.map(f => f[2]));
+  }
+
   // A card of leaves: its middle, the way its spot of the crown faces, which way the card does and along it is up, half its width and height.
   card(at, out, flat, up, w, h, tone, layer = this.leaf, sway = 0.25 + at[2] * at[2]) {
     const k = dot(up, flat), v = unit(up.map((c, i) => c - flat[i] * k)), u = cross(v, flat), big = Math.max(w, h), one = this.one(), q = [];
     for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const o = [0, 1, 2].map(i => u[i] * s * w + v[i] * t * h);
-      q.push([...at.map((c, i) => c + o[i]), one, ...unit(out.map((c, i) => c + (o[i] / big) * 0.5)), tone, s > 0 ? 0.996 : 0.004, t > 0 ? 0.004 : 0.996, layer, sway]);
+      const [x, y] = [s, -t].map(e => (e > 0 ? this.fine - 0.004 : 0.004)); // where on the picture
+      q.push([...at.map((c, i) => c + o[i]), one, ...unit(out.map((c, i) => c + (o[i] / big) * 0.5)), tone, x, y, layer + this.fine / 10, sway]);
     }
     for (const j of [0, 1, 2, 0, 2, 3]) this.out.push(...q[j]);
   }
@@ -104,7 +116,7 @@ class Grower {
         if (lumps.some((q, m) => m !== j && Math.hypot((at[0] - q[0]) / q[3], (at[1] - q[1]) / q[3], (at[2] - q[2]) / q[4]) < 0.6)) continue;
         const out = unit([0, 1, 2].map(m => 0.75 * ((at[m] - C[m]) / R[m]) + 0.6 * o[m]));
         const flat = unit(o.map(c => c + (this.rnd() - 0.5) * wild));
-        this.card(at, out, flat, [(this.rnd() - 0.5) * 1.2, (this.rnd() - 0.5) * 1.2, up], w, w, toneAt(at, o) * this.span(0.92, 1.08));
+        this.card(at, out, flat, [(this.rnd() - 0.5) * 1.2, (this.rnd() - 0.5) * 1.2, up], w, w, toneAt(at, o) * this.span(0.88, 1.12));
       }
     });
     const deep = Math.round(lumps.length * n * inside * (level ? 0.6 : 1));
@@ -118,11 +130,12 @@ class Grower {
     }
   }
 
-  // A card that stands on its foot at (x, y), along `way`, half as wide as `half`, dark at its foot.
-  stand([x, y], way, half, tall, dark) {
+  // A card that stands on its foot at (x, y), along `way`, half as wide as `half`, dark at its foot; lean: how far its top is from over its foot.
+  stand([x, y], way, half, tall, dark, lean = [0, 0]) {
     const one = this.one(), q = [];
     for (const [s, t] of [[-1, 0], [1, 0], [1, 1], [-1, 1]]) {
-      q.push([x + way[0] * s * half, y + way[1] * s * half, t * tall - 0.03, one, ...unit([way[0] * s * 0.4 - way[1] * 0.3, way[1] * s * 0.4 + way[0] * 0.3, 1]),
+      const to = [x, y].map((v, i) => v + way[i] * s * half + lean[i] * t);
+      q.push([...to, t * tall - 0.03, one, ...unit([way[0] * s * 0.4 - way[1] * 0.3, way[1] * s * 0.4 + way[0] * 0.3, 1]),
         dark + (1 - dark) * t,
         s > 0 ? 0.996 : 0.004, 0.996 - 0.992 * t, this.leaf, t * 0.8]);
     }
@@ -196,99 +209,99 @@ class Grower {
   }
 }
 
-// Of each kind of tree its picture (SHEETS), if not its own name's, and how it grows.
+// Of each kind of tree its picture (SHEETS), if not its own name's, how fine that lies on it (Grower's), and how it grows.
 const SHAPES = {
-  broad: { grow: g => {
-    g.limb([[0, 0, -0.02], [0.004, 0, 0.1], [-0.006, 0.006, 0.34], [0.01, 0, 0.62]], [0.026, 0.018, 0.015, 0.007], OAK);
+  broad: { fine: 3, grow: g => {
+    g.trunk([[0, 0, -0.02], [0.004, 0, 0.1], [-0.006, 0.006, 0.34], [0.01, 0, 0.62]], [0.022, 0.0165, 0.014, 0.007], OAK);
     g.crown(g.egg(11, 0.62, 0.34, 0.375, 0.42, [0.24, 0.42], OAK, 0.011, 7), 17, 0.088);
   } },
-  oak: { leaf: 'broad', grow: g => {
-    g.limb([[0, 0, -0.02], [0.006, 0, 0.09], [-0.012, 0.01, 0.26], [0.02, -0.01, 0.55]], [0.031, 0.02, 0.0165, 0.007], OAK);
+  oak: { leaf: 'broad', fine: 3, grow: g => {
+    g.trunk([[0, 0, -0.02], [0.006, 0, 0.09], [-0.012, 0.01, 0.26], [0.02, -0.01, 0.55]], [0.027, 0.019, 0.016, 0.007], OAK);
     const lumps = [[0.2, 0.06, 0.56], [-0.19, 0.12, 0.6], [0.02, -0.22, 0.57], [-0.1, -0.12, 0.74], [0.13, 0.14, 0.76], [0.06, -0.07, 0.86], [-0.24, -0.1, 0.48], [0.26,
       -0.13, 0.47],
       [-0.04, 0.26, 0.5]].map(([x, y, z], i) => [x, y, z, 0.155 + 0.02 * (i % 3), 0.115 + 0.012 * (i % 2)]);
     g.boughs(lumps.slice(0, 8), [0.2, 0.32], OAK, 0.0135);
     g.crown(lumps, 19, 0.088, { dark: 0.42 });
   } },
-  beech: { leaf: 'broad', grow: g => {
-    g.limb([[0, 0, -0.02], [0, 0.003, 0.08], [0.004, 0, 0.4], [-0.004, 0, 0.8]], [0.021, 0.0135, 0.0115, 0.004], GREY);
+  beech: { leaf: 'broad', fine: 3, grow: g => {
+    g.trunk([[0, 0, -0.02], [0, 0.003, 0.08], [0.004, 0, 0.4], [-0.004, 0, 0.8]], [0.021, 0.0135, 0.0115, 0.004], GREY);
     g.crown(g.egg(12, 0.65, 0.3, 0.35, 0.4, [0.32, 0.6], GREY, 0.009, 8), 16, 0.08, { up: 0.6, wild: 1.0 });
   } },
-  birch: { grow: g => {
-    g.limb([[0, 0, -0.02], [0.006, 0, 0.3], [-0.004, 0.004, 0.62], [0.012, 0, 0.94]], [0.0125, 0.0095, 0.007, 0.002], BIRCH);
+  birch: { fine: 2, grow: g => {
+    g.trunk([[0, 0, -0.02], [0.006, 0, 0.3], [-0.004, 0.004, 0.62], [0.012, 0, 0.94]], [0.0125, 0.0095, 0.007, 0.002], BIRCH);
     g.crown(g.egg(10, 0.65, 0.2, 0.345, 0.4, [0.34, 0.7], BIRCH, 0.0042, 6), 21, 0.052, { inside: 0.12, dark: 0.55, wild: 1.5 });
   } },
-  poplar: { grow: g => {
-    g.limb([[0, 0, -0.01], [0, 0, 0.12], [0, 0, 0.8]], [0.02, 0.014, 0.004], OAK);
+  poplar: { fine: 2, grow: g => {
+    g.trunk([[0, 0, -0.01], [0, 0, 0.12], [0, 0, 0.8]], [0.02, 0.014, 0.004], OAK);
     g.column(0.1, 0.96, 15, t => 0.105 * Math.min(1, 0.55 + t * 2.2) * Math.sqrt(Math.max(0.05, 1 - t ** 3.2)), 10, 0.062);
   } },
-  willow: { grow: g => {
-    g.limb([[0, 0, -0.02], [0.02, 0, 0.18], [-0.01, 0.01, 0.4], [0, 0, 0.47]], [0.085, 0.066, 0.074, 0.05], OAK);
+  willow: { fine: 2, grow: g => {
+    g.trunk([[0, 0, -0.02], [0.02, 0, 0.18], [-0.01, 0.01, 0.4], [0, 0, 0.47]], [0.085, 0.066, 0.074, 0.05], OAK);
     const lumps = g.egg(9, 0.69, 0.42, 0.31, 0.46, [0.42, 0.46], OAK, 0.013, 9);
     g.crown(lumps, 13, 0.15, { wild: 1.3, inside: 0.14, dark: 0.5 });
   } },
-  fruit: { grow: g => {
-    g.limb([[0, 0, -0.02], [0.02, 0.01, 0.16], [0, 0.01, 0.38]], [0.036, 0.028, 0.022], OAK);
+  fruit: { fine: 2, grow: g => {
+    g.trunk([[0, 0, -0.02], [0.02, 0.01, 0.16], [0, 0.01, 0.38]], [0.036, 0.028, 0.022], OAK);
     g.crown(g.egg(9, 0.64, 0.46, 0.33, 0.44, [0.28, 0.38], OAK, 0.017, 8), 14, 0.125, { dark: 0.5 });
   } },
-  bush: { grow: g => {
+  bush: { fine: 2, grow: g => {
     const lumps = [[0, 0, 0.58, 0.36, 0.38], [0.3, 0.1, 0.38, 0.27, 0.34], [-0.26, 0.17, 0.4, 0.28, 0.36], [0.03, -0.3, 0.36, 0.28, 0.33], [-0.2, -0.2, 0.52, 0.24, 0.32],
       [0.2, 0.28, 0.3, 0.24, 0.3]];
     if (!g.level) for (const [x, y] of [[0.2, 0.05], [-0.18, 0.1], [0.02, -0.2]]) g.limb([[x * 0.2, y * 0.2, -0.02], [x, y, 0.5]], [0.009, 0.003], OAK, 3);
     g.crown(lumps, 12, 0.19, { up: 1.3, wild: 1.0, dark: 0.5, middle: [0, 0, 0.18] });
   } },
-  pine: { grow: g => {
-    g.limb([[0, 0, -0.02], [0.012, 0, 0.3], [-0.01, 0.008, 0.62], [0.015, 0, 0.9]], [0.0175, 0.012, 0.0095, 0.003], PINE);
+  pine: { fine: 2, grow: g => {
+    g.trunk([[0, 0, -0.02], [0.012, 0, 0.3], [-0.01, 0.008, 0.62], [0.015, 0, 0.9]], [0.0175, 0.012, 0.0095, 0.003], PINE);
     const lumps = [[0.03, 0, 0.91, 0.12, 0.07], [0.15, 0.05, 0.8, 0.11, 0.055], [-0.13, 0.08, 0.83, 0.12, 0.06], [-0.02, -0.15, 0.79, 0.12, 0.055], [0.11, -0.12, 0.68, 0.1, 0.045],
       [-0.16, -0.06, 0.66, 0.1, 0.05], [0.04, 0.17, 0.7, 0.11, 0.05], [0.17, 0.02, 0.59, 0.08, 0.035], [-0.1, 0.13, 0.56, 0.075, 0.035]];
     for (const l of g.level ? [] : lumps.slice(1)) g.limb([[0, 0, l[2] - 0.06], [l[0] * 0.6, l[1] * 0.6, l[2] - 0.025], [l[0], l[1], l[2]]], [0.0085, 0.006, 0.002], PINE, 4);
     g.crown(lumps, 14, 0.064, { inside: 0.16, dark: 0.55, wild: 1.5 });
   } },
   fir: { grow: g => {
-    g.limb([[0, 0, -0.02], [0, 0, 0.3]], [0.018, 0.012], PINE);
+    g.trunk([[0, 0, -0.02], [0, 0, 0.3]], [0.018, 0.012], PINE);
     g.tiers(0.09, 0.985, 20, t => 0.185 * (1 - t) ** 0.82 + 0.014);
   } },
   spruce: { leaf: 'fir', grow: g => {
-    g.limb([[0, 0, -0.02], [0.003, 0, 0.35], [0, 0, 0.8]], [0.0105, 0.0075, 0.003], PINE);
+    g.trunk([[0, 0, -0.02], [0.003, 0, 0.35], [0, 0, 0.8]], [0.0105, 0.0075, 0.003], PINE);
     // The dead boughs the shade has left.
     if (!g.level) for (let i = 0; i < 9; i++) { const a = i * GOLDEN, z = 0.12 + i * 0.024, l = 0.05 + 0.03 * g.rnd(); g.limb([[0, 0, z], [Math.cos(a) * l, Math.sin(a) * l,
       z - 0.008]], [0.0022, 0.0006], PINE, 3); }
     g.tiers(0.36, 0.99, 18, t => 0.125 * Math.min(1, 0.55 + 2.4 * t) * (1 - t) ** 0.72 + 0.011, { gap: 66 });
   } },
   larch: { leaf: 'fir', grow: g => {
-    g.limb([[0, 0, -0.02], [0.004, 0, 0.4], [0, 0, 0.95]], [0.0135, 0.009, 0.002], PINE);
+    g.trunk([[0, 0, -0.02], [0.004, 0, 0.4], [0, 0, 0.95]], [0.0135, 0.009, 0.002], PINE);
     g.tiers(0.26, 0.98, 14, t => 0.165 * Math.min(1, 0.5 + 2.2 * t) * (1 - t) ** 0.7 + 0.012, { gap: 48, droop: 0.24, dark: 0.62, wide: 0.36 });
   } },
   cedar: { leaf: 'fir', grow: g => {
-    g.limb([[0, 0, -0.02], [0, 0, 0.5], [0, 0, 0.9]], [0.0125, 0.009, 0.003], RED);
+    g.trunk([[0, 0, -0.02], [0, 0, 0.5], [0, 0, 0.9]], [0.0125, 0.009, 0.003], RED);
     g.tiers(0.52, 0.99, 13, t => 0.108 * Math.min(1, 0.5 + 2.6 * t) * (1 - t) ** 0.55 + 0.014, { gap: 66, droop: 0.2, wide: 0.55 });
   } },
   cypress: { leaf: 'fir', grow: g => {
-    g.limb([[0, 0, -0.01], [0, 0, 0.12]], [0.012, 0.01], OAK);
+    g.trunk([[0, 0, -0.01], [0, 0, 0.12]], [0.012, 0.01], OAK);
     g.column(0.045, 0.95, 16, t => 0.066 * Math.min(1, 0.6 + t * 1.8) * Math.sqrt(Math.max(0.03, 1 - t ** 1.7)), 9, 0.055);
   } },
-  olive: { leaf: 'willow', grow: g => {
-    g.limb([[0, 0, -0.02], [0.03, 0.01, 0.12], [-0.02, 0.02, 0.27], [0, 0, 0.5]], [0.06, 0.044, 0.04, 0.016], GREY);
+  olive: { leaf: 'willow', fine: 3, grow: g => {
+    g.trunk([[0, 0, -0.02], [0.03, 0.01, 0.12], [-0.02, 0.02, 0.27], [0, 0, 0.5]], [0.06, 0.044, 0.04, 0.016], GREY);
     const lumps = [[0.2, 0.06, 0.6, 0.23, 0.2], [-0.2, 0.12, 0.62, 0.22, 0.2], [0.0, -0.22, 0.57, 0.22, 0.19], [0.04, 0.05, 0.79, 0.23, 0.18], [-0.13, -0.12, 0.72, 0.19,
       0.17], [0.2, -0.16, 0.45, 0.17, 0.14]];
     g.boughs(lumps, [0.2, 0.28], GREY, 0.024);
     g.crown(lumps, 15, 0.14, { wild: 1.7, inside: 0.12, dark: 0.55 });
   } },
-  holm: { leaf: 'bush', grow: g => {
-    g.limb([[0, 0, -0.02], [0.02, 0, 0.12], [-0.01, 0.01, 0.3]], [0.042, 0.03, 0.026], OAK);
+  holm: { leaf: 'bush', fine: 3, grow: g => {
+    g.trunk([[0, 0, -0.02], [0.02, 0, 0.12], [-0.01, 0.01, 0.3]], [0.042, 0.03, 0.026], OAK);
     g.crown(g.egg(10, 0.58, 0.44, 0.4, 0.42, [0.16, 0.3], OAK, 0.017, 7), 16, 0.115, { dark: 0.42 });
   } },
-  gum: { leaf: 'willow', grow: g => {
+  gum: { leaf: 'willow', fine: 2, grow: g => {
     const lumps = [[0.03, 0.02, 0.89, 0.15, 0.1], [0.18, 0.05, 0.78, 0.15, 0.1], [-0.17, 0.08, 0.8, 0.15, 0.1], [0.04, -0.19, 0.73, 0.15, 0.1], [0.2, -0.1, 0.63, 0.13, 0.08],
       [-0.2, -0.08, 0.64, 0.14, 0.085], [0.02, 0.18, 0.66, 0.15, 0.09], [-0.03, -0.03, 0.62, 0.13, 0.07]];
-    g.limb([[0, 0, -0.02], [0.015, 0, 0.2], [0.06, 0.01, 0.5], [0.03, 0.02, 0.88]], [0.021, 0.015, 0.01, 0.003], PALE);
+    g.trunk([[0, 0, -0.02], [0.015, 0, 0.2], [0.06, 0.01, 0.5], [0.03, 0.02, 0.88]], [0.021, 0.015, 0.01, 0.003], PALE);
     if (!g.level) for (const l of lumps.slice(1, 7)) { const z = 0.2 + 0.4 * l[2] * g.span(0.5, 1), b = 0.3; g.limb([[0.03, 0, z], [l[0] * 0.5 + 0.02, l[1] * 0.5,
       z + (l[2] - z) * (0.5 + b * 0.3)], [l[0], l[1], l[2]]], [0.0075, 0.005, 0.002], PALE, 5); }
     else g.limb([[0.03, 0, 0.3], [-0.19, 0.08, 0.8]], [0.008, 0.002], PALE);
     g.crown(lumps, 21, 0.054, { inside: 0.06, dark: 0.62, wild: 1.6 });
   } },
   palm: { leaf: 'frond', grow: g => {
-    g.limb([[0, 0, -0.02], [0.02, 0, 0.3], [0.05, 0.01, 0.62], [0.06, 0.01, 0.84]], [0.022, 0.0135, 0.012, 0.011], PALM);
+    g.trunk([[0, 0, -0.02], [0.02, 0, 0.3], [0.05, 0.01, 0.62], [0.06, 0.01, 0.84]], [0.022, 0.0135, 0.012, 0.011], PALM);
     const n = g.level ? 9 : 17;
     for (let i = 0; i < n; i++) {
       // A frond in two halves: up and out, then over and down.
@@ -323,16 +336,17 @@ const SHAPES = {
       g.stand([-o[1] * off, o[0] * off], o, half * 1.15, g.span(0.9, 1.04), 0.45);
     }
   } },
-  dwarf: { leaf: 'pine', grow: g => {
+  dwarf: { leaf: 'pine', fine: 2, grow: g => {
     const lumps = [[0, 0, 0.55, 0.34, 0.36], [0.42, 0.12, 0.42, 0.3, 0.32], [-0.38, 0.22, 0.45, 0.31, 0.34], [0.08, -0.42, 0.4, 0.3, 0.32], [-0.3, -0.3, 0.42, 0.28, 0.32],
       [0.26, 0.4, 0.36, 0.27, 0.3]];
     g.crown(lumps, 12, 0.2, { up: 1.6, wild: 1.1, dark: 0.5, middle: [0, 0, 0.12] });
   } },
 };
 
-// Of each plant how many cards round its foot, and how wide; of the sward along a road none.
-const TUFTS = { sward: [0], grass: [3, 1.3], flowers: [3, 1.3], fern: [5, 1.1], reed: [2, 0.9], umbels: [3, 1.1], poppies: [3, 1.2], heather: [4, 1.7],
-  weeds: [3, 1.05], brush: [4, 2.1] };
+// Of each plant how many cards round its foot, how wide, and how far they lean out from its middle, so that from the saddle one looks
+// into it and not on their edges; of the sward along a road none.
+const TUFTS = { sward: [0], grass: [4, 1.2, 0.3], flowers: [4, 1.2, 0.22], fern: [5, 1.1, 0.25], reed: [3, 0.9, 0.08], umbels: [3, 1.1, 0.12], poppies: [4, 1.1, 0.18],
+  heather: [7, 1.5, 0.55], weeds: [3, 1.05, 0.1], brush: [7, 1.5, 0.5] };
 
 // A tub's flowers, a low mound 1.2 m across from its rim up: a ring of cards that hang over that, one
 // round it that lies on, some on top, and a few that stand, so that from the side too its outline is of leaves.
@@ -355,22 +369,30 @@ const seedOf = kind => kind.length * 977 + kind.charCodeAt(0) * 31 + kind.charCo
 export function model(kind, level = 0, detail = 1, bare = false) {
   if (kind === 'blooms') { const g = new Grower(seedOf(kind), 0, LAYER[kind]); mound(g); return new Float32Array(g.out); }
   if (TUFTS[kind]) {
-    const g = new Grower(seedOf(kind), 0, LAYER[kind]), [n, wide] = TUFTS[kind];
-    for (let i = 0; i < n; i++) { const a = ((i + g.rnd() * 0.5) / n) * Math.PI; g.stand([0, 0], [Math.cos(a), Math.sin(a)], wide / 2, 1, 0.68); }
+    const g = new Grower(seedOf(kind), 0, LAYER[kind]), [n, wide, lean] = TUFTS[kind];
+    for (let i = 0; i < n; i++) {
+      // Round the middle, each with its back to it; of a cushion (many of them) two stand up in it.
+      const a = (i + g.rnd() * 0.4) * (n > 5 ? (2 * Math.PI) / (n - 2) : GOLDEN), o = [Math.cos(a), Math.sin(a)], up = n > 5 && i >= n - 2 ? 0 : 1;
+      g.stand(o.map(v => v * up * lean * wide * 0.45), [-o[1], o[0]], (wide / 2) * (n > 5 ? 0.72 : 1), i % 2 ? 0.88 : 1, 0.74, o.map(v => v * up * lean));
+    }
     // Along the road, one behind the other, and one across.
     if (!n) for (const [y, a, half] of [[-0.35, 0.12, 1.5], [0.3, -0.16, 1.4], [0, 1.3, 0.9]]) g.stand([0, y], [Math.cos(a), Math.sin(a)], half, 1, 0.7);
     return new Float32Array(g.out);
   }
-  const { leaf = kind, grow } = SHAPES[kind], g = new Grower(seedOf(kind), level, LAYER[bare ? 'twigs' : leaf], detail > 1 ? 1.6 : 1, bare);
+  const { leaf = kind, fine, grow } = SHAPES[kind], g = new Grower(seedOf(kind), level, LAYER[bare ? 'twigs' : leaf], detail > 1 ? 1.6 : 1, bare, fine);
   grow(g);
   return new Float32Array(g.out);
 }
 // Of each kind of tree the layer of its leaves: that of their picture, whose plain colour theirs changes.
 export const leafLayer = (kind, bare) => LAYER[bare ? 'twigs' : SHAPES[kind].leaf || kind];
 
+// How much each tree of a kind differs from its model, 0 to 1 (shaders/trees.js's grown): a fir or a cypress grows straight, corn alike.
+const STRAIGHT = { fir: 0.25, spruce: 0.25, larch: 0.4, cedar: 0.2, cypress: 0.2, poplar: 0.35, palm: 0.6, vine: 0, wheat: 0, maize: 0 };
+export const ownOf = kind => (KIND[kind] ? STRAIGHT[kind] ?? 1 : 0);
+
 // The layers of the pictures a model's corners have, its leaves' and its bark's, into a set.
 export function layersOf(corners, into) {
-  for (let i = 0; i < corners.length; i += CORNER) into.add(corners[i + 3] >= 1 ? LAYER[BARKS[corners[i + 3] - 1][0]] : corners[i + 10]);
+  for (let i = 0; i < corners.length; i += CORNER) into.add(corners[i + 3] >= 1 ? LAYER[BARKS[corners[i + 3] - 1][0]] : Math.floor(corners[i + 10]));
 }
 
 // How wide a kind's model is, from its middle, and from where to where it is high: the picture of it far off is of that box.

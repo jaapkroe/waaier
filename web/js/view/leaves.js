@@ -237,14 +237,15 @@ export const LEAVES = {
   } },
   // Heather: woody stems full of small bells, brown between them.
   heather: { draw: (n, c) => {
-    const s = new Sheet(n, c, 157), stem = [104, 84, 62];
-    for (let i = 0; i < 74; i++) {
-      const x = 0.5 + s.span(-0.4, 0.4), lean = (x - 0.5) * s.span(0.1, 0.5), tall = s.span(0.4, 0.95) * (1 - 0.9 * (x - 0.5) ** 2), at = t => [x + lean * t * t,
-        1 - tall * t], k = 0.6 + (0.5 * i) / 74;
-      s.line([at(0), at(0.5), at(1)], 0.0065, mix(stem, c, 0.2).map(v => v * k));
-      for (let j = 0; j < 26; j++) {
-        const t = 0.25 + (0.75 * j) / 26, [px, py] = at(t);
-        s.leaf(px, py, UP + (j % 2 ? 1 : -1) * s.span(0.3, 1.1), s.span(0.02, 0.034), 0.014, 'drop', k * s.span(0.8, 1.2), t > 0.55 && i % 3 ? c : [98, 106, 62]);
+    const s = new Sheet(n, c, 157), stem = [104, 84, 62], many = 150;
+    for (let i = 0; i < many; i++) {
+      // The ones behind stand high in the middle, those in front lower and further out: a cushion, not a sheaf.
+      const front = i / many, x = 0.5 + s.span(-0.44, 0.44), lean = (x - 0.5) * s.span(0.05, 0.4) + s.span(-0.05, 0.05), k = 0.62 + 0.5 * front;
+      const tall = s.span(0.72, 1) * (0.95 - 0.5 * front) * (1 - 2.6 * (x - 0.5) ** 2), at = t => [x + lean * t * t, 1 - tall * t];
+      s.line([at(0), at(0.5), at(1)], 0.005, mix(stem, c, 0.2).map(v => v * k));
+      for (let j = 0; j < 17; j++) {
+        const t = 0.3 + (0.7 * j) / 17, bloom = t > 0.62 && i % 4;
+        s.leaf(...at(t), UP + (j % 2 ? 1 : -1) * s.span(0.3, 1.2), s.span(0.014, 0.024), 0.012, 'drop', k * s.span(0.8, 1.2) * (bloom ? 1.08 : 1), bloom ? c : [98, 106, 62]);
       }
     }
     return s.canvas;

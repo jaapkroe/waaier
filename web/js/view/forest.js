@@ -10,7 +10,7 @@ import { indexed } from './indexed.js';
 import { pause } from './programs.js';
 import { FAR_DEPTH_FS, FAR_FS, FAR_VS, SHOT_FS, SHOT_VS, TREE_DEPTH_FS, TREE_FS, TREE_VS, VIEWS } from './shaders/trees.js';
 import { OPEN, SUNLIT } from './shadows.js';
-import { CORNER, boxOf, layersOf, leafLayer, model } from './trees3d.js';
+import { CORNER, boxOf, layersOf, leafLayer, model, ownOf } from './trees3d.js';
 
 const CAST = 112; // m: so far off a tree still throws a shadow into the nearer of the sun's maps (shadows.js's LAYERS)
 const SHOT = 192; // px: the picture of a kind far off, from one side
@@ -153,8 +153,11 @@ export class Forest {
   #shoot(layers) {
     const { gl } = this, kinds = TREES.filter(kind => [...this.parts.values()].some(({ p }) => p.trees[kind].length));
     this.uKind = new Float32Array(TREES.length * 4).fill(-1);
-    this.uPlain = new Float32Array(TREES.length);
-    TREES.forEach((kind, k) => { if (this.boxes[kind]) this.uKind.set([...this.boxes[kind], kinds.indexOf(kind)], k * 4); this.uPlain[k] = leafLayer(kind, this.bare.has(kind)); });
+    this.uPlain = new Float32Array(TREES.length * 2);
+    TREES.forEach((kind, k) => {
+      if (this.boxes[kind]) this.uKind.set([...this.boxes[kind], kinds.indexOf(kind)], k * 4);
+      this.uPlain.set([leafLayer(kind, this.bare.has(kind)), ownOf(kind)], k * 2);
+    });
     const W = SHOT * 4, H = (SHOT * VIEWS) / 4, maps = [SHOTS, WAYS].map(unit => {
       const t = gl.createTexture();
       gl.activeTexture(gl.TEXTURE0 + unit);
@@ -204,13 +207,14 @@ export class Forest {
   }
 
   // Of those near one level (this.near's), with the program in use: each kind's one draw.
-  #some(f, l) {
+  #some(f, l, { u }) {
     const { gl } = this;
     for (const kind of l.kinds) {
       const { vao, first, count } = l.of[kind] || {};
       if (!count) continue;
       gl.bindVertexArray(vao);
       this.#each(l.inst, first);
+      gl.uniform1f(u.uOwn, ownOf(kind));
       gl.drawElementsInstanced(gl.TRIANGLES, vao.n, vao.type, 0, count);
       f.count([(count * vao.n) / 3], kind);
     }
@@ -219,7 +223,7 @@ export class Forest {
   #all(f, { u }, hi) {
     const { gl } = this;
     gl.uniform4fv(u['uKind[0]'], this.uKind);
-    if (u['uPlain[0]']) gl.uniform1fv(u['uPlain[0]'], this.uPlain);
+    if (u['uPlain[0]']) gl.uniform2fv(u['uPlain[0]'], this.uPlain);
     for (const { p, inst, vao } of this.parts.values()) {
       gl.bindVertexArray(vao);
       for (const [first, count] of inSight(p, 'trees', 0, hi)) {
@@ -241,10 +245,10 @@ export class Forest {
     gl.uniform2f(tree.u.uWind, ...(this.still || f.plain ? [0, 0] : f.world.light.blow));
     gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     gl.uniform1f(tree.u.uGrow, 0);
-    if (N) { gl.uniform2f(tree.u.uReach, 0, N); this.#some(f, near); }
+    if (N) { gl.uniform2f(tree.u.uReach, 0, N); this.#some(f, near, tree); }
     gl.uniform2f(tree.u.uReach, N, M);
-    this.#some(f, mid);
-    if (level.plants && !f.fewer) { gl.uniform1f(tree.u.uGrow, 1); gl.uniform2f(tree.u.uReach, 0, level.plants); this.#some(f, plants); }
+    this.#some(f, mid, tree);
+    if (level.plants && !f.fewer) { gl.uniform1f(tree.u.uGrow, 1); gl.uniform2f(tree.u.uReach, 0, level.plants); this.#some(f, plants, tree); }
     f.use(far);
     gl.uniform2f(far.u.uReach, M, 0);
     gl.uniform1f(far.u.uFar, level.trees);
@@ -274,7 +278,7 @@ export class Forest {
       gl.uniform1f(prog.u.uGrow, 0);
       gl.uniform2f(prog.u.uWind, 0, 0);
       gl.uniform3f(prog.u.uMe, 0, 0, 0);
-      this.#some(f, this.near[3]);
+      this.#some(f, this.near[3], prog);
       return;
     }
     gl.uniform2f(prog.u.uReach, 0, 0);

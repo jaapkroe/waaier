@@ -30,10 +30,10 @@ export const SCENE = `layout(std140) uniform Scene {
 // The light on what faces n (of length 1), to be multiplied by its colour (a
 // sum of light, so its root for a colour as a screen has it, near enough 2.2):
 // s of the sun reaches it (sunlit), and it lies open to the sky and the ground for ao;
-// through: how much of the sun on its other side comes through it, as through a leaf: yellower and greener than it is.
+// through: how much of the sun on its other side comes through it, as through a leaf: yellower than it is.
 export const LIGHT = `vec3 light(highp vec3 n, float s, float ao, float through) {
   highp float f = dot(n, uToSun);
-  return sqrt(uSun * s * (max(f, 0.0) + through * max(-f, 0.0) * vec3(1.0, 1.08, 0.5)) + mix(uGround, uSky, n.z * 0.5 + 0.5) * ao);
+  return sqrt(uSun * s * (max(f, 0.0) + through * max(-f, 0.0) * vec3(1.0, 1.0, 0.5)) + mix(uGround, uSky, n.z * 0.5 + 0.5) * ao);
 }
 vec3 light(highp vec3 n, float s, float ao) { return light(n, s, ao, 0.0); }`;
 

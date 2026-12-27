@@ -16,11 +16,18 @@ const OFF = 'vec4(0.0, 0.0, -2.0, 1.0)'; // nowhere in the picture
 const ONE = `layout(location = 2) in vec4 aAt;
 layout(location = 3) in vec4 aLeaf;`;
 
-// How wide one of them is, of its model's: no two alike. And how far off it
+// How wide one of them is, of its model's: no two alike. How it has grown (grown, of a place in the model, by its kind's own, uOwn,
+// 0 to 1): it bows a little, and its crown is fuller here and thinner there, never wider than the model's. And how far off it
 // goes over from one level to the next, of the usual, so that they do not all
 // along one line: from OVER of that to all of it (over: 0 to 1).
 const OWN = `
 float girth(float turn) { return 0.86 + 0.28 * fract(turn * 5.31); }
+vec2 bow(float turn) { return (fract(turn * vec2(3.17, 7.31)) - 0.5) * 0.2; }
+vec3 grown(vec3 q, float turn, float own) {
+  vec3 r = fract(turn * vec3(12.7, 23.3, 41.9)) * 6.2832;
+  float full = 0.9 + 0.1 * sin(6.0 * q.z + r.x) + 0.1 * sin(5.0 * q.x + 4.0 * q.z + r.y) + 0.1 * sin(5.0 * q.y - 3.0 * q.z + r.z);
+  return vec3(q.xy * mix(1.0, min(full, 1.08), own) + bow(turn) * own * q.z * q.z, q.z);
+}
 float over(float d, float at, float turn) { return smoothstep(${OVER.toFixed(2)}, 1.0, d / at * (1.0 + 0.16 * fract(turn * 2.77))); }`;
 
 // What shows in part (a, 0 to 1), as so many of a pixel's samples: with a
@@ -44,7 +51,7 @@ export const TREE_VS = `#version 300 es
 ${SCENE}
 layout(location = 0) in vec4 aPos;  // the place, and what it is of: WOOD's number + 1, or below 1 a leaf, and when its card goes (trees3d.js's one)
 layout(location = 1) in vec4 aN;    // the way it faces, and how light its spot of the crown is
-layout(location = 4) in vec4 aCard; // where on its picture it is, that picture's layer, and how far it goes with the wind
+layout(location = 4) in vec4 aCard; // where on its picture it is, that picture's layer and a tenth of how fine it lies there, and how far it goes with the wind
 ${ONE}
 ${SHEET}
 uniform mat4 uM;
@@ -53,6 +60,7 @@ uniform vec2 uEye; // where the camera is
 uniform float uBase;
 uniform vec2 uReach; // from how far off on it is there, and to how far, m: there its cards go one by one, as those of the next come
 uniform float uGrow; // 1: it comes out of the ground (a plant)
+uniform float uOwn; // how much each differs from its kind's model
 uniform vec3 uMe;    // where I ride, from the camera: nothing hides me; 0: who looks is the sun
 out vec3 vCol;
 out float vTone;
@@ -61,7 +69,9 @@ out vec3 vP;
 out vec3 vN;
 out vec2 vAt;
 out float vShow; // how much of it is there
+out float vMoss; // of a trunk, how near its foot
 flat out vec2 vOf; // its picture's layer; 1 a leaf, 0 wood
+flat out vec2 vLies; // of a leaf's card how fine its picture lies on it (Grower's), and a number of its own
 flat out float vSunny; // how much of the sun the clouds let through
 ${HAZE}
 ${CURVE}
@@ -79,7 +89,7 @@ void main() {
   else vShow = float(gone < 0.7 && come > 0.3);
   if (vShow <= 0.0) { gl_Position = ${OFF}; return; }
   float c = cos(turn), s = sin(turn);
-  vec3 q = aPos.xyz * vec3(vec2(uGrow > 0.5 ? 1.0 : girth(turn)), 1.0), n = aN.xyz;
+  vec3 q = grown(aPos.xyz, turn, uOwn) * vec3(vec2(uGrow > 0.5 ? 1.0 : girth(turn)), 1.0), n = aN.xyz;
   q = vec3(c * q.x - s * q.y, s * q.x + c * q.y, q.z) * size;
   n = vec3(c * n.x - s * n.y, s * n.x + c * n.y, n.z);
   if (uWind != vec2(0.0)) q += blown(aAt.xy, q, aCard.w * (uGrow > 0.5 ? 0.34 * size : 0.05 * sqrt(size * 8.0)) * (1.0 - smoothstep(45.0, 75.0, d)));
@@ -92,16 +102,33 @@ void main() {
   }
   gl_Position = uM * vec4(vP, 1.0);
   vN = n;
-  vCol = leaf > 0.5 ? aLeaf.rgb : WOOD[int(aPos.w) - 1].rgb;
+  // No two sprays of quite the same green.
+  float each = fract(own * 13.7);
+  vCol = leaf > 0.5 ? aLeaf.rgb * mix(vec3(0.9, 0.95, 1.04), vec3(1.1, 1.05, 0.9), each) : WOOD[int(aPos.w) - 1].rgb;
+  vMoss = (1.0 - leaf) * (1.0 - smoothstep(0.1, 2.2, q.z)) * step(5.0, size);
   vTone = aN.w;
   vAt = leaf > 0.5 ? aCard.xy : vec2(aCard.x, aCard.y * size / ${BARK.toFixed(1)});
-  vOf = vec2(leaf > 0.5 ? aCard.z : WOOD[int(aPos.w) - 1].w, leaf);
+  vOf = vec2(leaf > 0.5 ? floor(aCard.z) : WOOD[int(aPos.w) - 1].w, leaf);
+  vLies = vec2(leaf * round(fract(aCard.z) * 10.0), own);
   vSunny = shaded(aAt.xy);
 }`;
 
 // The pictures of SHEETS, and the layer each has there; -1: none (pictures.js).
 const LEAVES = `uniform mediump sampler2DArray uLeaves;
-uniform float uSheetAt[${LAYERS}];`;
+uniform float uSheetAt[${LAYERS}];
+flat in vec2 vLies;
+// What a card has at a place on its picture. Where that lies on it more than once, the leaves go on over all of it, laid twice, half
+// a picture aside and the lower ones darker, so that no row of them shows; and the card has a ragged edge and holes of its own.
+vec4 spray(highp vec2 at, float layer) {
+  if (vLies.x < 1.5) return texture(uLeaves, vec3(at, layer));
+  highp vec2 u = at / vLies.x, v = at + vLies.y * vec2(7.3, 3.9);
+  vec4 t = texture(uLeaves, vec3(v, layer)), under = texture(uLeaves, vec3(v + 0.5, layer)) * vec4(vec3(0.8), 1.0);
+  t = mix(under, t, clamp(t.a * 3.0 - 0.8, 0.0, 1.0));
+  float s = vLies.y * 43.0, n = sin(13.0 * u.x + 2.5 * sin(8.0 * u.y + s) + s) * sin(12.0 * u.y + 2.5 * sin(9.0 * u.x + 1.7 * s));
+  n += 0.35 * sin(31.0 * u.x + s) * sin(29.0 * u.y + s);
+  t.a *= smoothstep(1.0, 0.85, 2.0 * length(u - 0.5) + 0.3 * n) * smoothstep(-0.62, -0.42, n);
+  return t;
+}`;
 
 // A card has the colours of its picture (SHEETS, tint), its tree's as that is
 // from the plain one; what the picture leaves open is open, alpha saying
@@ -120,8 +147,8 @@ vec4 leafy() {
   vec3 plain = SHEET[int(vOf.x + 0.5)];
   vec4 to = toward(vCol, plain);
   float layer = uSheetAt[int(vOf.x + 0.5)];
-  if (layer < 0.0) { float r = length(vAt - 0.5); return vec4(vCol, vOf.y < 0.5 ? 1.0 : smoothstep(0.5, 0.42, r)); }
-  vec4 t = texture(uLeaves, vec3(vAt, layer));
+  if (layer < 0.0) { float r = length(fract(vAt) - 0.5); return vec4(vCol, vOf.y < 0.5 ? 1.0 : smoothstep(0.5, 0.42, r)); }
+  vec4 t = spray(vAt, layer);
   if (vOf.y < 0.5) return vec4(tint(t.rgb, to), 1.0);
   highp vec2 at = vAt * vec2(textureSize(uLeaves, 0).xy), x = dFdx(at), y = dFdy(at);
   float a = t.a * (1.0 + 0.25 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
@@ -148,6 +175,7 @@ ${SCENE}
 in float vFog;
 in vec3 vN;
 in float vShow;
+in float vMoss;
 flat in float vSunny;
 ${HAZED}
 out vec4 o;
@@ -164,23 +192,33 @@ void main() {
   if (c.a < 0.2) discard;
   highp vec3 n = normalize(vN);
   float leaf = vOf.y;
-  c.rgb *= crown(vTone) * light(n, vSunny * sunlit(n, leaf > 0.5 ? 4.0 : 1.0), 1.0, leaf * 0.4);
+  // Moss at the foot of a trunk, in patches, most on its north side.
+  if (vMoss > 0.0) {
+    float patchy = sin(vAt.x * 7.0 + 2.0 * sin(vAt.y * 3.1)) * 0.3 + sin(vAt.y * 5.3 + vAt.x * 3.0) * 0.2;
+    c.rgb = mix(c.rgb, vec3(0.42, 0.47, 0.24) * (0.35 + 1.7 * dot(c.rgb, vec3(0.33))), 0.75 * smoothstep(0.35, 0.85, vMoss * (0.75 + 0.3 * n.y) + patchy));
+  }
+  // Leaves hang all ways: a crown takes less of the sun it faces than a wall does, and lets some through.
+  c.rgb *= crown(vTone) * light(n, vSunny * sunlit(n, leaf > 0.5 ? 4.0 : 1.0) * (1.0 - 0.18 * leaf), 1.0, leaf * 0.6);
   o = vec4(hazed(graded(c.rgb), vFog, vP), c.a);
 }`;
 
 // For the sun's maps (shadows.js). Between the leaves it finds its way to the
-// ground in flecks, some `size` m wide: where, goes by the ray, so that it
-// comes through all the crowns there.
+// ground in flecks, some `size` m wide and smaller ones: where, goes by the
+// ray, so that it comes through all the crowns there.
 const FLECK = `
 in highp vec3 vP;
 uniform highp mat4 uM;
 uniform highp vec3 uCam;
 highp float rand(highp vec2 i) { return fract(sin(dot(mod(i, 289.0), vec2(12.9898, 78.233))) * 4375.85); }
+highp float spots(highp vec2 q) {
+  highp vec2 i = floor(q), f = q - i;
+  f *= f * (3.0 - 2.0 * f);
+  return mix(mix(rand(i), rand(i + vec2(1.0, 0.0)), f.x), mix(rand(i + vec2(0.0, 1.0)), rand(i + 1.0), f.x), f.y);
+}
 bool fleck(highp float size) {
   highp vec3 p = vP + uCam, a = normalize(vec3(uM[0].x, uM[1].x, uM[2].x)), b = normalize(vec3(uM[0].y, uM[1].y, uM[2].y));
-  highp vec2 q = vec2(dot(a, p), dot(b, p)) / size, i = floor(q), f = q - i;
-  f *= f * (3.0 - 2.0 * f);
-  return mix(mix(rand(i), rand(i + vec2(1.0, 0.0)), f.x), mix(rand(i + vec2(0.0, 1.0)), rand(i + 1.0), f.x), f.y) > 0.68;
+  highp vec2 q = vec2(dot(a, p), dot(b, p)) / size;
+  return 0.55 * spots(q) + 0.45 * spots(q * 2.6 + 7.0) > 0.62;
 }`;
 export const TREE_DEPTH_FS = `#version 300 es
 precision mediump float;
@@ -190,7 +228,7 @@ flat in vec2 vOf;
 ${LEAVES}
 void main() {
   float layer = uSheetAt[int(vOf.x + 0.5)];
-  if (vOf.y > 0.5 && (fleck(1.0) || (layer >= 0.0 ? texture(uLeaves, vec3(vAt, layer)).a < 0.5 : length(vAt - 0.5) > 0.45))) discard;
+  if (vOf.y > 0.5 && (fleck(0.8) || (layer >= 0.0 ? spray(vAt, layer).a < 0.5 : length(fract(vAt) - 0.5) > 0.45))) discard;
 }`;
 
 // The picture of a kind, from one of VIEWS sides (uSide: towards who looks,
@@ -212,12 +250,14 @@ out vec3 vN;
 out highp vec3 vP;
 out vec2 vAt;
 flat out vec2 vOf;
+flat out vec2 vLies;
 void main() {
   float leaf = float(aPos.w < 1.0);
   vP = aPos.xyz;
   gl_Position = vec4(dot(aPos.xy, vec2(-uSide.y, uSide.x)) / uBox.x, 2.0 * (aPos.z - uBox.y) / (uBox.z - uBox.y) - 1.0, -0.5 * dot(aPos.xy, uSide) / uBox.x, 1.0);
-  vOf = vec2(leaf > 0.5 ? aCard.z : WOOD[int(aPos.w) - 1].w, leaf);
-  vCol = leaf > 0.5 ? SHEET[int(aCard.z + 0.5)] : WOOD[int(aPos.w) - 1].rgb;
+  vOf = vec2(leaf > 0.5 ? floor(aCard.z) : WOOD[int(aPos.w) - 1].w, leaf);
+  vLies = vec2(leaf * round(fract(aCard.z) * 10.0), aPos.w);
+  vCol = leaf > 0.5 ? SHEET[int(aCard.z)] : WOOD[int(aPos.w) - 1].rgb;
   vTone = aN.w;
   vN = aN.xyz;
   vAt = leaf > 0.5 ? aCard.xy : vec2(aCard.x, aCard.y * uTall / ${BARK.toFixed(1)});
@@ -258,7 +298,7 @@ uniform float uFar;   // where the last of them ends, m
 uniform vec2 uReach;  // from how far off on it is there
 uniform vec4 uToward; // 0: towards who looks; 1: this way
 uniform vec4 uKind[${kinds}]; // of each kind its box, and its picture's layer, −1: none
-uniform float uPlain[${kinds}]; // and the layer of its leaves
+uniform vec2 uPlain[${kinds}]; // and the layer of its leaves, and how much each differs from its model (uOwn)
 out vec3 vCol;
 out float vFog;
 out vec3 vP;
@@ -287,11 +327,13 @@ void main() {
   // Seen from above it leans back, towards who looks.
   vec3 right = vec3(-way.y, way.x, 0.0), up = normalize(vec3(-way * to.z * 0.7, 1.0));
   float wide = box.x * girth(turn) * size;
-  vP = b + right * aPos.x * wide + up * mix(box.y, box.z, aPos.y) * size;
+  vec2 lean = bow(turn) * uPlain[kind].y * aPos.y * aPos.y;
+  lean = vec2(cos(turn) * lean.x - sin(turn) * lean.y, sin(turn) * lean.x + cos(turn) * lean.y) * size;
+  vP = b + right * (aPos.x * wide + dot(right.xy, lean)) + up * mix(box.y, box.z, aPos.y) * size;
   gl_Position = uM * vec4(vP, 1.0);
   float side = mod((atan(way.y, way.x) - turn) / 6.2831853 + 2.0, 1.0) * ${VIEWS.toFixed(1)}, one = floor(side);
   vSide = smoothstep(0.3, 0.7, side - one);
-  vOf = vec4(one, mod(one + 1.0, ${VIEWS.toFixed(1)}), uPlain[kind], wide);
+  vOf = vec4(one, mod(one + 1.0, ${VIEWS.toFixed(1)}), uPlain[kind].x, wide);
   vAt = vec3(aPos.x * 0.5 + 0.5, aPos.y, box.w);
   vTurn = vec2(cos(turn), sin(turn));
   vCol = aLeaf.rgb;
@@ -339,7 +381,7 @@ void main() {
   if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0);
   n = normalize(vec3(vTurn.x * n.x - vTurn.y * n.y, vTurn.y * n.x + vTurn.x * n.y, n.z));
   c = mix(c, tint(c, toward(vCol, SHEET[int(vOf.z + 0.5)])), w.z);
-  c *= light(n, vSunny * sunlit(n, 6.0), 1.0, 0.4 * w.z);
+  c *= light(n, vSunny * sunlit(n, 6.0) * (1.0 - 0.18 * w.z), 1.0, 0.6 * w.z);
   o = vec4(hazed(graded(c), vFog, vP), a);
 }`;
 export const FAR_DEPTH_FS = `#version 300 es

@@ -7,12 +7,20 @@ import { EX } from '../engine/seen.js';
 
 const SIZE = 2048; // pixels to a side of each layer
 const DEEP = 700;  // m towards the sun and away from it
-// r: m from the middle to each side; ahead: m from the camera to the middle;
+// r: m from the middle to each side, the first's at most (closest); ahead: m from the camera to the middle;
 // parts: in how many goes what stands still is drawn in it; slope: how much
 // further off than it is that is kept, times how steep it lies to the sun.
 export const LAYERS = [{ r: 26, ahead: 24, slope: 1.5 }, { r: 60, ahead: 48, parts: 3, slope: 1.5 }, { r: 360, ahead: 300, parts: 3, slope: 3 }];
 const MOVES = 0.12; // of r: how far the middle goes before what stands still is drawn again
 const LEAPS = 0.5;  // of r: how far it is before that is drawn at once, not in parts
+// The map of the riders and who moves (LAYERS' first) is the smallest of these, r in m, that has all of them in it that the
+// first would have: so the shadow of who rides alone has spokes. who: [x, y] of each.
+const CLOSE = [9, 15];
+export function closest(cam, who) {
+  const has = r => { const a = r - 2, x = cam.x + Math.sin(cam.yaw) * a, y = cam.y + Math.cos(cam.yaw) * a; return ([u, v]) => Math.hypot(u - x, v - y) < r - 0.8; };
+  const all = who.filter(has(LAYERS[0].r));
+  return CLOSE.find(r => all.every(has(r))) ?? LAYERS[0].r;
+}
 
 // For the shaders (after shaders/scene.js's SCENE). In the vertex shader vP
 // is the place from the camera, m, as drawn. sunlit(n, k): how much of the
@@ -102,8 +110,10 @@ export class Shadows {
   // is; draw(k, view, at, part): draws that part of what throws shadows in
   // layer k, as seen by view (scenery.js's lens, as far as its `sight` reads
   // it) from `at`. late: no hurry: also a first time in parts, as no shadow
-  // shows yet. True: every layer has been drawn.
-  frame(cam, key, draw, late = false) {
+  // shows yet. who: [x, y] of the riders and who else moves. True: every layer has been drawn.
+  frame(cam, key, draw, late = false, who = []) {
+    const r = closest(cam, who);
+    Object.assign(this.layers[0], { r, ahead: r - 2 });
     // The camera as drawn: heights EX times as big, above the sea.
     const eye = [cam.x, cam.y, cam.z - cam.ground * (1 - EX)], foot = cam.ground * EX;
     this.layers.forEach((l, k) => {

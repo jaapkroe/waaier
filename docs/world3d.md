@@ -379,19 +379,27 @@ the job. None grows in a road, a house or a railway. One that the map has stands
 where the map has it, at the kerb and on the edge of a quay too. Elms stand along
 the canals of an old Dutch town, and palms by a warm sea.
 
-A tree is a few branches and many cards, each with a [picture](#pictures) of a
-spray of leaves (`trees3d.js`). `forest.js` draws it in three ways: all its
-leaves near by, fewer and larger ones further off, and then a flat picture of
-the tree, which the app takes itself from the near one. It changes over leaf by
-leaf, so nothing pops. In winter they are bare. Nothing hides you: what of a tree
-or a plant comes between the camera and you is left out, and what hangs within some
-2.5 m of the lens (`shownAt` in `world/camera.js`). What you pass stays till it is
-out of the picture.
+A tree is a trunk that parts into roots at its foot, a few branches and many
+cards, each with a [picture](#pictures) of a spray of leaves (`trees3d.js`). On a
+tall tree's card that picture lies several times, so that a leaf is no larger than
+it is, and the card has a ragged edge and holes of its own (`spray` in
+`shaders/trees.js`). There is one model of each kind, and no two trees of it are
+alike: each bows its own way, is fuller here and thinner there (`grown`), and has
+sprays of its own greens; a fir or a cypress grows straight. The foot of a trunk
+has moss. `forest.js` draws a tree in three ways: all its leaves near by, fewer
+and larger ones further off, and then a flat picture of the tree, which the app
+takes itself from the near one. It changes over leaf by leaf, so nothing pops. In
+winter they are bare. Nothing hides you: what of a tree or a plant comes between
+the camera and you is left out, and what hangs within some 2.5 m of the lens
+(`shownAt` in `world/camera.js`). What you pass stays till it is out of the
+picture.
 
 Along the road grow the plants of its land: grass, cow parsley in spring,
 poppies by the corn, nettles and dock, ferns, bilberry, heather, reeds. Each kind
 grows in drifts of its own with little between them (`DRIFT` in `trees.js`), and
 the long grass beside the road is high here, low there and worn away in places.
+Their cards lean out from the middle, and heather and bilberry are cushions, so
+that from the saddle one looks into them and not on their edges.
 In the hills and in the south stones lie about. Vines and corn stand on their
 fields in rows, and flowers in the tubs along a town's street. Leaves and grass lean and
 sway the way the ride's [wind](physics.md#wind) blows, more the harder it does, or
@@ -549,8 +557,10 @@ down. At the shore you look through it at the wet bottom.
 ### Shadows
 
 The world is drawn once more as the sun sees it, and what the sun does not see
-is in the shade (`shadows.js`). There are three such maps: the riders, fine and
-new in every picture; what is near; and all of it further off. The last two are
+is in the shade (`shadows.js`). There are three such maps: the riders, new in
+every picture and as fine as who is there allows, so that the shadow of who rides
+alone has spokes; what is near; and all of it further off. Through the leaves the
+sun comes in flecks. The last two are
 only drawn again when the camera has come some way, a part each picture, so
 nothing hitches. No sun, no shadows, but there is always a dim patch under your
 wheels.

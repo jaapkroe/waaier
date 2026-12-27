@@ -9,7 +9,7 @@ import { nearestFirst } from '../web/js/engine/seen.js';
 import { lightOf } from '../web/js/engine/sky.js';
 import { DRESS, PARTS, RIDER_CORNER, riderModel } from '../web/js/view/body3d.js';
 import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, lookFor, lookOf, pose, riding } from '../web/js/view/rider3d.js';
-import { LAYERS, Shadows } from '../web/js/view/shadows.js';
+import { LAYERS, Shadows, closest } from '../web/js/view/shadows.js';
 import { CORNER, model } from '../web/js/view/trees3d.js';
 
 const bone = (m, k) => ({ x: m.slice(k * 16, k * 16 + 3), y: m.slice(k * 16 + 4, k * 16 + 7), z: m.slice(k * 16 + 8, k * 16 + 11), at: m.slice(k * 16 + 12, k * 16 + 15) });
@@ -312,6 +312,22 @@ test('a card of leaves comes and goes whole', () => {
   }
 });
 
+// A trunk stands on roots, not like a pipe: at the ground it is wider than higher up, not as far every way. And each leaf's card says
+// how fine its picture lies on it, in the tenths of its layer, from which the layer still comes whole.
+test('a tree stands on its roots, and its leaves are as fine as their kind has them', () => {
+  for (const [kind, fine] of [['broad', 3], ['oak', 3], ['birch', 2], ['fir', 1], ['bush', 2]]) {
+    const m = model(kind, 0, 1), near = [], up = [];
+    for (let i = 0; i < m.length; i += CORNER) {
+      if (m[i + 3] < 1) { assert.equal(Math.round((m[i + 10] % 1) * 10), fine, kind); assert.ok(Math.max(m[i + 8], m[i + 9]) <= fine); continue; }
+      const r = Math.hypot(m[i], m[i + 1]);
+      if (m[i + 2] < 0) near.push(r); else if (m[i + 2] > 0.035 && m[i + 2] < 0.1) up.push(r);
+    }
+    if (kind === 'bush') continue;
+    assert.ok(Math.max(...near) > 1.5 * Math.max(...up), `${kind}: ${Math.max(...near).toFixed(3)} at its foot, ${Math.max(...up).toFixed(3)} above it`);
+    assert.ok(Math.min(...near) < 0.75 * Math.max(...near), `${kind}: roots, not a cone`);
+  }
+});
+
 // What lies behind each other for the sun is at one spot of its map, the
 // nearer to the sun the less deep; and what stands still is drawn again only
 // when the camera has come some way or the sun has gone round, a part each picture and shown when all of it is there,
@@ -353,6 +369,9 @@ test('the sun’s maps', () => {
     assert.ok(a.every(v => v > 0 && v < 1), `in layer ${k}`);
   }
   assert.ok(EX > 1);
+  // Alone, the riders' map is a third as wide, and as wide as it was with a group ahead or a car coming; who is out of it all does not count.
+  const here = { x: 100, y: 50, yaw: 0 };
+  assert.deepEqual([[[100, 57]], [[100, 57], [101, 70]], [[100, 57], [103, 85]], [[100, 57], [100, 300]]].map(who => closest(here, who)), [9, 15, LAYERS[0].r, 9]);
 });
 
 // The leaves in front are painted first, so that those behind them need no painting: some 3 to 10% of a picture.

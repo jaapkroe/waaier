@@ -141,7 +141,7 @@ const TIME = {
   day: { drawn: ['#8fc4e8', '#dcecf4', '#dfe9ee'], top: '#4c93d2', low: '#b4d6ef', haze: '#d3e2ec', tint: [1, 1, 1], high: null, from: 212.5,
     sun: 1, light: [1.03, 1, 0.94], sky: 1, shade: [0.88, 1, 1.18] },
   evening: { top: '#7d9fcf', low: '#f7cf9f', haze: '#efd6bb', tint: [1.06, 0.95, 0.82], high: 11, from: 252,
-    sun: 0.66, light: [1.3, 0.95, 0.6], sky: 0.6, shade: [0.98, 0.98, 1.12] },
+    sun: 0.66, light: [1.38, 0.9, 0.5], sky: 0.55, shade: [0.93, 0.98, 1.17] },
 };
 // How strong the sun of TIME's by day is on what faces it, and the sky above:
 // the two add up to about 1 on flat ground, which so has its own colour.
