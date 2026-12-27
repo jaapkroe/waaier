@@ -38,7 +38,9 @@ try {
     return s.others.filter(o => Math.abs(o.d - d) < 20).map(o => { const r = at.get(o.id); return !!r && r.x > 0 && r.x < c.clientWidth && r.y > 0 && r.y < c.clientHeight; }); }`);
   await until('all of the echelon in the picture', async () => { const all = await drawn(); return all.length >= 4 && all.every(Boolean); });
   // An arrow over the profile, in words for who cannot see it; and the line over the road says where I ride, with a ? for what that is.
-  assert.match(await page.locator('.course').getAttribute('aria-label'), new RegExp(` windkracht 6, .*van ${x.air.side > 0 ? 'links' : 'rechts'}, `));
+  // (Of where I ride by now, which may be past a bend.)
+  await until('the wind in words, from the side it comes from', () => peek(page, `app => { const s = app.session, from = s.roadAt(s.ride.d).air.side > 0 ? 'links' : 'rechts';
+    return new RegExp(' windkracht 6, .*van ' + from + ', ').test(document.querySelector('.course').getAttribute('aria-label')); }`));
   const arrow = page.locator('.course .c-wind .icon'), inPlan = page.locator('.race .c-wind');
   assert.match(await arrow.evaluate(e => e.style.transform), /^rotate\(-?\d+deg\)$/);
   assert.equal(await inPlan.isVisible(), false, 'one arrow');
