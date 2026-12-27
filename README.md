@@ -43,9 +43,10 @@ drawn flat in 2D for an older phone, or as street photos.
 | <img src="docs/screenshots/stelvio.webp" width="410" alt="The climb to the Stelvio in the rain"><br>The Stelvio. You asked for rain | <img src="docs/screenshots/flat.webp" width="410" alt="A hill in South Limburg drawn flat, with cows"><br>The same world in 2D, cows included |
 
 **Explore.** Alone, you need no route: start where one of ours does and choose
-your own turns, left, right or straight on, for kilometres around. At a
-junction the way you take lies on the road in colour, with a white arrow for each
-other one, and where the road ends you turn round.
+your own turns, left, right or straight on, for as long as you like: the server
+makes the land ahead of you as you ride. At a junction the way you take lies on
+the road in colour, with a white arrow for each other one, and where a road ends
+you turn round.
 
 <img src="docs/screenshots/explore.webp" width="840" alt="Before a junction in Amsterdam, with the way to the left on the road in colour and a white arrow for each other one">
 

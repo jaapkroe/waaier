@@ -1,36 +1,64 @@
 // Exploring on the screen (engine/explore.js): fetching the roads of a
-// route's world as a ride alone begins, and the three buttons, or keys, one
-// chooses one's turns with.
+// route's world as a ride alone begins, and on the way those of the land
+// beside it, and the three buttons, or keys, one chooses one's turns with.
 import { at, startOf } from '../engine/route.js';
+import { BEYOND, boxOf } from '../engine/world/squares.js';
+import { app } from '../main.js';
 import { T, btn, fmt, h, icon } from '../ui.js';
 import { worldUrl } from '../view/choice3d.js';
+import { square } from '../worlds.js';
+
+// The roads of the world in a file; of a square of land beside it with land, box and roads (view/scenery-worker.js). Rejects where a file
+// does not come.
+const roadsIn = (url, of = { roads: {} }) => new Promise((done, fail) => {
+  const worker = new Worker(new URL('../view/scenery-worker.js', import.meta.url), { type: 'module' });
+  const end = fn => x => { worker.terminate(); fn(x); };
+  worker.onmessage = ({ data }) => {
+    if (data.graph) end(done)(data.graph);
+    else if (data.error) end(fail)(new Error(data.error));
+  };
+  worker.onerror = e => end(fail)(new Error(e.message || 'worker'));
+  worker.postMessage({ url, ...of });
+});
 
 // Who explores the world of our route id, from its start on. Rejects where that world does not come.
 export async function explorerOf(id, route) {
-  const graph = await new Promise((done, fail) => {
-    const worker = new Worker(new URL('../view/scenery-worker.js', import.meta.url), { type: 'module' });
-    const end = fn => x => { worker.terminate(); fn(x); };
-    worker.onmessage = ({ data }) => {
-      if (data.graph) end(done)(data.graph);
-      else if (data.error) end(fail)(new Error(data.error));
-    };
-    worker.onerror = e => end(fail)(new Error(e.message || 'worker'));
-    worker.postMessage({ url: worldUrl(id), roads: true });
-  });
-  const { Explorer } = await import('../engine/explore.js');
+  const graph = await roadsIn(worldUrl(id)), { Explorer } = await import('../engine/explore.js');
   return new Explorer(graph, { ...at(route, startOf(route)), name: route.name });
+}
+
+// Fetches the land beside that world while one explores, the nearest first, a square at a time: the server makes it. So the road goes on;
+// where the server makes no worlds, or not in time, it ends at the edge of what there is. One that does not come, whyever, waits AGAIN ms
+// while the next is fetched. session: that of who explores. Returns how to stop.
+const LOOK = 4000, AGAIN = 60000; // ms: until it is looked again whether more is wanted
+function fetchLand(session) {
+  let on = !!app.config.worlds, timer = 0;
+  const { explorer, plan } = session, { graph } = explorer, d = () => session.ride.d || 0, off = new Map(); // [i, j] as text → until when it waits
+  const next = async () => {
+    const at = explorer.wanted(d(), q => off.get(q.join()) > Date.now());
+    if (at) try {
+      const url = await square(graph, at, () => on), box = boxOf(at, BEYOND);
+      const roads = url && await roadsIn(worldUrl(plan.route), { land: [...explorer.files(box), url], box, roads: { box: boxOf(at), hole: graph.box, rides: graph.rides } });
+      if (on && roads) explorer.add(at, roads, url, d());
+    } catch { /* not now */ }
+    if (at && !explorer.land.has(at.join())) off.set(at.join(), Date.now() + AGAIN);
+    if (on) timer = setTimeout(next, at ? 0 : LOOK);
+  };
+  if (on) next();
+  return () => { on = false; clearTimeout(timer); };
 }
 
 const KEYS = { ArrowLeft: 'left', ArrowUp: 'on', ArrowRight: 'right' };
 const far = m => (m < 195 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : m < 975 ? `${Math.round(m / 50) * 50} m` : `${fmt.km(m, 1)} km`);
 
 // Left, straight on and right: always there, each turn with how far it is, and which of them where the junction has more on that side
-// (pressed again: the next); the one that is taken is lit. session: that of who explores; turned(): another road lies ahead.
+// (pressed again: the next); the one that is taken is lit. While they are there, the land beside is fetched. session: that of who explores; turned(): another road lies ahead.
 export class Turns {
   constructor(session, turned) {
     this.s = session;
     this.turned = turned;
     this.parted = session.explorer.parted;
+    this.stop = fetchLand(session);
     const make = (to, name) => {
       const small = h('small', {}), el = btn('', () => this.take(to), { cls: to === 'on' ? 'ahead' : to, 'aria-pressed': 'false' });
       el.append(icon('up'), h('span', {}, name, small));
@@ -70,5 +98,5 @@ export class Turns {
     return back < 300 ? T(`De weg houdt op: over ${far(back)} keer je om`, `The road ends: you turn round in ${far(back)}`) : '';
   }
 
-  close() { removeEventListener('keydown', this.key); }
+  close() { this.stop(); removeEventListener('keydown', this.key); }
 }

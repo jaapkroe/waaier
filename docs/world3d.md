@@ -121,6 +121,18 @@ without those no bicycle may ride (a motorway, a footpath, steps), and stops
 short of the edge of the world. Each road has heights of its own, so it is as
 high wherever you come from.
 
+Past that edge lies more land, in squares of 4 km in the frame of that world
+(`world/squares.js`). While you ride the app asks the server for the nearest one
+that is missing within 3 km, one at a time (`fetchLand` in
+`screens/explore.js`), and the server [makes it](server.md#worlds-of-ones-own).
+A square's file has the land round it too, so it lies over its neighbours, and
+the files that come in a place are made into one world, in which the one goes
+over into the other (`joined` in `world/crop.js`). A square's roads are read from
+that, so they are as high as the ground that is drawn; they are cut at its edge
+and joined to those that are there (`join`). Nothing that was there changes, so
+nobody moves, and what stands beside a street stays where it is. Where no land
+comes in time, or the server makes none, the road ends as at any dead end.
+
 `Explorer` lays a route over them that grows ahead of the rider. So speed, slope,
 trainer, profile and recording know nothing of it.
 
@@ -129,7 +141,7 @@ roundabout, two roads and their cycle paths. Its ways on are the roads that leav
 that (`#ways`), of two side by side the likelier, and none that soon ends. You go
 straight on, the same kind of road first, then the larger. Left and right take
 the others, the squarest first and pressed again the next, until 15 m before it.
-Where the road or the world ends, you turn round.
+Where the road ends, or the land there is, you turn round.
 
 From 20 m before a junction the way you take lies on the road, a band that turns
 with it until it is clear of the others; at the junction a white arrow points

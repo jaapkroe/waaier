@@ -59,21 +59,35 @@ export async function make(route) {
 async function post(route, mine) {
   const points = route.lat.map((lat, i) => (route.flat ? [r6(lat), r6(route.lon[i])] : [r6(lat), r6(route.lon[i]), Math.round(route.ele[i] * 10) / 10]));
   try {
-    const res = await fetch(api('/api/worlds'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: route.name, points }) });
-    const text = await res.text();
-    let s = null;
-    try { s = JSON.parse(text); } catch { /* a refusal of another kind */ }
-    if (!s?.key) throw new Error(text.trim() || String(res.status));
+    const s = await send({ name: route.name, points });
     // Not the key worked out here: no one else in the group would find this world.
     if (s.key !== mine) console.warn('worlds: the server’s key is not ours', s.key, mine);
-    const { ele, ...state } = s;
-    const retry = state.state === 'refused' ? Date.now() + 1000 * (+res.headers.get('retry-after') || 60) : 0;
-    states.set(s.key, { ...states.get(s.key), ...state, why: res.status, retry, at: Date.now() });
     return s;
   } catch (e) {
     // Not again by itself: loading the route again asks again.
     states.set(mine, { state: 'failed', error: e.message, retry: Infinity, at: Date.now() });
     throw e;
+  }
+}
+// Asks for a world, and keeps what the server says of it.
+async function send(body) {
+  const res = await fetch(api('/api/worlds'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }), text = await res.text();
+  let s = null;
+  try { s = JSON.parse(text); } catch { /* a refusal of another kind */ }
+  if (!s?.key) throw new Error(text.trim() || String(res.status));
+  const { ele, ...state } = s, retry = state.state === 'refused' ? Date.now() + 1000 * (+res.headers.get('retry-after') || 60) : 0;
+  states.set(s.key, { ...states.get(s.key), ...state, why: res.status, retry, at: Date.now() });
+  return s;
+}
+
+// The square of land [i, j] (engine/world/squares.js) beside a world of ours, for who explores: the address of its file, once the server has
+// made it; undefined where it does not, or nobody waits for it any more (still()). Throws where it cannot be asked.
+export async function square({ lat0, lon0, far }, [i, j], still) {
+  const { key } = await send({ origin: [r6(lat0), r6(lon0)], square: [i, j], far });
+  for (let s = states.get(key); still(); s = await ask(key)) {
+    if (s.state === 'done') return api(`/api/worlds/${key}/${s.index[0].file}`);
+    if (s.state !== 'queued' && s.state !== 'baking') return undefined;
+    await new Promise(r => setTimeout(r, BAKING));
   }
 }
 

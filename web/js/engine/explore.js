@@ -1,19 +1,23 @@
 // Exploring: riding alone through a route's world and choosing one's turns
 // (docs/world3d.md, "Exploring"). graphOf(world): the roads one can ride in it,
-// joined where the map joins them, with their heights. Explorer: the road that
-// grows as one rides it, a route as any other (route.js) that always lies
-// some way ahead of the rider, and the turns off it.
+// joined where the map joins them, with their heights; also those of a square
+// of land beside it (world/squares.js), and join puts the two together.
+// Explorer: the road that grows as one rides it, a route as any other (route.js)
+// that always lies some way ahead of the rider, the turns off it, and which
+// land is wanted next.
 import { mainOf, rankOf, wayOut } from './junction.js';
 import { leewayOf } from './world/camera.js';
 import { surfaces } from './world/classes.js';
 import { M, ROAD_STEP } from './world/levels.js';
 import { placer } from './world/line.js';
 import { cellKey, spot, wrap } from './world/maths.js';
+import { MARGIN, round } from './world/crop.js';
+import { BEYOND, SQUARE, boxOf } from './world/squares.js';
 
 const STEP = 10;     // m between the points of the route, and between the heights of a road at most
 // Not for a bicycle; and what one rides only where the picked route itself does.
 const NEVER = /^(motorway|steps|footway|pedestrian|bridleway|unknown)$/, SELDOM = /^(trunk|path)$/;
-const EDGE = 300;    // m inside the edge of the world the roads end
+const EDGE = 300;    // m inside the edge of the world the roads end: the heights along them come of what lies on both sides
 const SMOOTH = 48;   // rounds of smoothing the heights: as much as a route's over 120 m (route.js's withHeights)
 const STEEP = 0.2, FAR = 100; // a road that climbs more than this over so many m is no road to ride
 const STEP_MOST = 0.18; // and between two of its heights no more than this
@@ -21,14 +25,17 @@ const BESIDE = 12;   // m between the middles of two roads side by side, at most
 
 // {lat0, lon0, nodes: [[x, y]], edges: [{a, b, k, on, bridge, len, p, m, z}], at}: roads from node a to node b, of class k and surface on,
 // through the points p, m[i] along it; z: its heights at even distances, both ends too. at: of each node its roads, [edge, 1 from a or -1
-// from b]; streets, on: streetsOf's. In m east and north of (lat0, lon0).
-export function graphOf(world) {
-  const rides = new Set((world.own || []).map(o => o?.[0])), { near } = world;
-  const [x0, x1, y0, y1] = [near.x0 + EDGE, near.x0 + near.w * near.cell - EDGE, near.y1 - near.h * near.cell + EDGE, near.y1 - EDGE];
-  const lines = [];
+// from b]; streets, on: streetsOf's. In m east and north of (lat0, lon0). box: [x0, x1, y0, y1], where they end, EDGE inside the edge of the
+// world; rides: the kinds of road the route itself rides; far: whether it has mountains round it. Of a square, joined to the land it lies
+// beside (world/crop.js), the box is given, and the rides and the box (hole) of the first of that: what lies in the hole is not the square's.
+export function graphOf(world, { box = edgeOf(world), hole = null, rides = [...new Set((world.own || []).map(o => o?.[0]))] } = {}) {
+  const { near } = world, seen = edgeOf(world, 0), lines = [], inside = ([a, b, c, d], x, y) => x >= a && x < b && y >= c && y < d;
+  // 2: its own; 1: not, but in the world; 0: beyond that, where no height is known.
+  const kind = (x, y) => (!inside(seen, x, y) ? 0 : inside(box, x, y) && !(hole && inside(hole, x, y)) ? 2 : 1);
+  const boxes = [box, seen, ...(hole ? [hole] : [])], xs = boxes.flatMap(b => b.slice(0, 2)), ys = boxes.flatMap(b => b.slice(2));
   for (const [k, on, pts, bridge, walk] of world.roads || []) {
-    if (NEVER.test(k) || (SELDOM.test(k) && !rides.has(k)) || walk) continue;
-    for (const p of within(pts, x0, x1, y0, y1)) lines.push({ k, on: on || '', bridge: bridge === 1, p });
+    if (NEVER.test(k) || (SELDOM.test(k) && !rides.includes(k)) || walk) continue;
+    for (const [mine, p] of cut(pts, xs, ys, kind)) if (mine) lines.push({ k, on: on || '', bridge: bridge === 1, mine: mine === 2, p });
   }
   // Cut where another begins, ends or crosses at a point of its own.
   const ways = new Map();
@@ -43,10 +50,31 @@ export function graphOf(world) {
     if (m.at(-1) > 0.05) edges.push({ ...of, line, a: node(q[0]), b: node(q.at(-1)), len: m.at(-1), p: q, m });
   }
   heights(near, nodes, edges);
-  const good = edges.filter(e => !tooSteep(e)), at = nodes.map(() => []);
-  good.forEach((e, i) => { at[e.a].push([i, 1]); at[e.b].push([i, -1]); });
-  const graph = { lat0: world.lat0, lon0: world.lon0, nodes, edges: good, at };
-  return { ...graph, ...streetsOf(graph) };
+  // Of those beside its own no more than their share in the heights.
+  const good = edges.filter(e => e.mine && !tooSteep(e)), { lat0, lon0, far } = world;
+  const graph = { lat0, lon0, far: !!far, box, rides, nodes: [], edges: [], at: [], streets: [], on: [] };
+  const to = new Map(), id = n => { if (!to.has(n)) { to.set(n, graph.nodes.length); graph.nodes.push(nodes[n]); graph.at.push([]); } return to.get(n); };
+  good.forEach(({ mine, ...e }, i) => { e.a = id(e.a); e.b = id(e.b); graph.edges.push(e); graph.at[e.a].push([i, 1]); graph.at[e.b].push([i, -1]); });
+  return Object.assign(graph, streetsOf(graph));
+}
+const edgeOf = ({ near }, in_ = EDGE) => [near.x0 + in_, near.x0 + near.w * near.cell - in_, near.y1 - near.h * near.cell + in_, near.y1 - in_];
+
+// Puts the roads of the land beside it, more, into graph: a road cut at the edge between the two goes on there. Nothing that was in it
+// changes, nor its number: not the roads, nor the streets, and so not what stands beside them.
+export function join(graph, more) {
+  const { nodes, edges, at, streets, on } = graph, there = new Map(nodes.map((q, i) => [spot(q), i])), e0 = edges.length, s0 = streets.length, known = nodes.length;
+  const id = more.nodes.map(q => there.get(spot(q)) ?? (at.push([]), nodes.push(q) - 1));
+  // Where they meet as high as the road that is there already: both have their heights of the same ground (joined, world/crop.js).
+  const high = n => { const [[e, s]] = at[n]; return edges[e].z.at(s > 0 ? 0 : -1); }, was = new Map(id.filter(n => n < known).map(n => [n, high(n)]));
+  more.edges.forEach((e, i) => {
+    const [a, b] = [id[e.a], id[e.b]], z = Float32Array.from(e.z);
+    if (was.has(a)) z[0] = was.get(a);
+    if (was.has(b)) z[z.length - 1] = was.get(b);
+    edges.push({ ...e, a, b, z });
+    at[a].push([e0 + i, 1]); at[b].push([e0 + i, -1]);
+  });
+  for (const street of more.streets) streets.push(street.map(([e, s]) => [e + e0, s]));
+  for (const [k, m, s] of more.on) on.push([k + s0, m, s]);
 }
 
 // All of them as streets, each going on at a junction by its main road (junction.js's mainOf). streets: of each its roads, [road, 1 along it or
@@ -75,23 +103,21 @@ function streetsOf({ edges, at }) {
   return { streets, on };
 }
 
-// The parts of a line in the box, cut off at its edge.
-function within(pts, x0, x1, y0, y1) {
-  const inside = ([x, y]) => x > x0 && x < x1 && y > y0 && y < y1, out = [];
-  if (pts.every(inside)) return [pts];
-  // Where from a, in it, to b it leaves it.
-  const cut = (a, b) => {
-    const t = Math.min(...[[a[0], b[0], x0], [a[0], b[0], x1], [a[1], b[1], y0], [a[1], b[1], y1]].map(([u, v, w]) => (u !== v && (w - u) / (v - u) >= 0 ? (w - u) / (v - u) : 1)));
-    return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
-  };
-  let on = null;
-  pts.forEach((q, i) => {
-    const now = inside(q);
-    if (now && !on) out.push(on = i ? [cut(q, pts[i - 1])] : []);
-    if (now) on.push(q);
-    else if (on) { on.push(cut(pts[i - 1], q)); on = null; }
-  });
-  return out.filter(p => p.length > 1);
+// A line in parts, cut where it comes from one kind of land on another (kind(x, y)), whose edges lie at xs and ys: [[kind, points]].
+function cut(pts, xs, ys, kind) {
+  const out = [];
+  let now = null;
+  for (let i = 1; i < pts.length; i++) {
+    const [a, b] = [pts[i - 1], pts[i]], over = (list, k) => list.map(v => (v - a[k]) / (b[k] - a[k])).filter(t => t > 0 && t < 1);
+    let from = a;
+    for (const t of [...over(xs, 0), ...over(ys, 1), 1].sort((p, q) => p - q)) {
+      const to = t === 1 ? b : [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], k = kind((from[0] + to[0]) / 2, (from[1] + to[1]) / 2);
+      if (now?.[0] !== k) { if (now && now[1].at(-1) !== from) now[1].push(from); out.push(now = [k, [from]]); }
+      from = to;
+    }
+    now[1].push(b);
+  }
+  return out;
 }
 
 // Each road's heights: the ground's, straight over the bridges, smoothed along the roads and over their junctions, and with those that run
@@ -177,6 +203,7 @@ const LEADS = 30;     // m on from where a way leaves a junction: the way to the
 const LEAST = 15;     // m before a junction one chooses at the latest
 const ON = 400, SHORT = 80; // m a way must go on without turning back: of a drive or a track, and of a road
 const LATELY = 1500;  // m: a road ridden within so many is one just come from
+const WANTED = 3000;  // m round the rider that there should be land: what one sees there, and some minutes' riding
 const PIECE = 100;    // m: a road is finished in the 3D world in pieces of at most this
 const REACH = 1000;   // m of riding from the rider: no road further off is; the way ahead counts AWAY of its metres
 const AWAY = 1 / 5;
@@ -199,6 +226,7 @@ export class Explorer {
     this.built = Infinity; // m along: up to where the world is built, while more of it is waited for (view/world3d.js)
     this.parted = 0;       // how often another road came ahead: by a choice, or where one turned round for want of a world
     this.deep = new Map();
+    this.land = new Map(); // the squares of land beside the world one began in, by [i, j] as text: {square, url: its file}, in the order they came
     const [x, y] = this.#xy(lat, lon), first = nearest(graph, x, y, dir * rad);
     // The road behind the start: as if one rode off the other way, turned round.
     this.steps = this.#take([], [[first.e, -first.s]], first.s > 0 ? first.d - graph.edges[first.e].len : -first.d);
@@ -268,6 +296,35 @@ export class Explorer {
     this.#on(m);
   }
 
+  // The land that is wanted next, for who rides d m along: the nearest square that is not there yet, [i, j], or null where there is none
+  // within WANTED m. not([i, j]): which not to name now.
+  wanted(d, not = () => false) {
+    const [x, y] = this.#spot(this.steps, d), at = v => [Math.floor((v - WANTED) / SQUARE), Math.floor((v + WANTED) / SQUARE)], [[i0, i1], [j0, j1]] = [at(x), at(y)];
+    let least = WANTED, best = null;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const m = this.land.has([i, j].join()) || not([i, j]) ? Infinity : offBeside(boxOf([i, j]), this.graph.box, x, y);
+      if (m < least) { least = m; best = [i, j]; }
+    }
+    return best;
+  }
+
+  // That square, as it came, for who rides d m along: its roads (graphOf's) and its file. What lies ahead goes by the roads there are now,
+  // and a road that ended goes on; what one rides on and the turn that is chosen stay.
+  add(square, roads, url, d) {
+    this.land.set(square.join(), { square, url });
+    join(this.graph, roads);
+    this.deep.clear();
+    const { steps } = this, plain = this.#plain(d), { choice } = this, c = choice ? plain.indexOf(choice.step) : -1;
+    const again = (list, keep) => {
+      const out = list.slice(0, Math.max(keep, list.findIndex(q => !q.inner && q.end >= d + LEAST)) + 1);
+      out.forEach((q, i) => { if (!q.inner && q.end >= d) { q.ways = null; this.#ways(out, i); } });
+      return this.#lay(out, Math.max(this.route.total, d + AHEAD + MORE));
+    };
+    if (choice) choice.plain = again(plain, c);
+    const now = again(steps, choice ? steps.findIndex((q, i) => i > c && !q.inner) : -1);
+    if (parting(now, steps) < this.route.total) this.#follow(now, d); else this.steps = now;
+  }
+
   // Where d m along steps is, east and north.
   #spot(steps, d) {
     const step = steps.find(q => q.end >= d) || steps.at(-1);
@@ -314,6 +371,11 @@ export class Explorer {
     return (step.ways = on ? { on, left: side(-1), right: side(1), all } : { ...none, on: back });
   }
 
+  // The files of the squares that come in a box.
+  files([a, b, c, d]) {
+    return [...this.land.values()].filter(o => { const [x0, x1, y0, y1] = boxOf(o.square, BEYOND); return x0 < b && x1 > a && y0 < d && y1 > c; }).map(o => o.url);
+  }
+
   // The class of the road ridden: the one of most of the last 150 m before the end of step i.
   #kind(steps, i) {
     const { edges } = this.graph, m = {}, end = steps[i].end;
@@ -352,11 +414,12 @@ export class Explorer {
   // is chosen}, chosen: the side that is, 'left', 'right' or '', back: in how many m the road ends and one turns round}. One is chosen at
   // a time: left and right are the next of each on the road without it, at least LEAST m ahead and as far as it is laid.
   turns(d) {
-    const steps = this.#plain(d), { to = '', nth = 0 } = this.choice || {}, out = { left: null, right: null, chosen: to, back: this.end(d) - d };
+    const steps = this.#plain(d), { to = '', nth = 0, step } = this.choice || {}, out = { left: null, right: null, chosen: to, back: this.end(d) - d };
     steps.forEach((q, i) => {
       if (q.inner || q.end < d + LEAST || q.end > d + AHEAD) return;
       const ways = this.#ways(steps, i);
-      for (const e of ['left', 'right']) if (ways[e].length) out[e] ||= { in: q.end - d, of: ways[e].length, nth: e === to ? nth : 0 };
+      // (Of the side that is chosen that one, also where land that came since has another before it.)
+      for (const e of ['left', 'right']) if (e === to ? q === step : ways[e].length) out[e] ||= { in: q.end - d, of: ways[e].length, nth: e === to ? nth : 0 };
     });
     return out;
   }
@@ -368,8 +431,8 @@ export class Explorer {
     if (to === 'on') { this.choice = null; if (choice) this.#follow(plain, d); return !!choice; }
     const i = plain.findIndex((q, k) => !q.inner && q.end >= d + LEAST && q.end <= d + AHEAD && this.#ways(plain, k)[to].length);
     if (i < 0) return false;
-    const ways = plain[i].ways[to], nth = choice?.to === to ? (choice.nth + 1) % ways.length : 0;
-    if (choice?.to === to && choice.nth === nth) return true;
+    const ways = plain[i].ways[to], again = choice?.to === to && choice.step === plain[i], nth = again ? (choice.nth + 1) % ways.length : 0;
+    if (again && choice.nth === nth) return true;
     this.choice = { to, nth, step: plain[i], plain };
     this.#follow(this.#take(plain.slice(0, i + 1), ways[nth].way), d);
     return true;
@@ -386,7 +449,8 @@ export class Explorer {
   }
 
   // What of the roads round d is finished in the 3D world, roam m of them at most, those nearest by bicycle first: {rides: scenery.js's, has: the
-  // pieces of road in them}. Of each road its street has a part, which is the same whichever way one rides: so is what is built of it.
+  // pieces of road in them, box: MARGIN m round them, land: the files of the squares that come in that}. Of each road its street has a part,
+  // which is the same whichever way one rides: so is what is built of it.
   window(d, roam) {
     const { graph: { edges, at }, steps } = this, k = steps.findIndex(q => q.end >= d), far = new Map(), todo = [], pieces = new Map();
     const come = (n, m) => { if (m < Math.min(REACH, far.get(n) ?? Infinity)) { far.set(n, m); todo.push([m, n]); } };
@@ -409,7 +473,8 @@ export class Explorer {
       if ((sum += edges[e].len / manyOf(edges[e].len)) > roam) break;
       has.add(key);
     }
-    return { rides: ridesOf(this.graph, has), has };
+    const rides = ridesOf(this.graph, has), box = round(this.graph, rides, MARGIN);
+    return { rides, has, box, land: this.files(box) };
   }
 
   // The piece of road m along the ride, by its key, and its road.
@@ -541,6 +606,12 @@ function parting(a, b) {
 }
 
 const beside = (a, b) => Math.abs(a.turn - b.turn) < FORK && Math.hypot(a.mouth[0] - b.mouth[0], a.mouth[1] - b.mouth[1]) < BESIDE;
+
+// How far (x, y) lies from what of a box is not in another, m: Infinity where all of it is.
+function offBeside([a, b, c, d], [p, q, r, s], x, y) {
+  const left = [[a, Math.min(b, p), c, d], [Math.max(a, q), b, c, d], [a, b, c, Math.min(d, r)], [a, b, Math.max(c, s), d]].filter(([u, v, w, z]) => v - u > 1 && z - w > 1);
+  return Math.min(Infinity, ...left.map(([u, v, w, z]) => Math.hypot(Math.max(0, u - x, x - v), Math.max(0, w - y, y - z))));
+}
 
 // How many m along a road, 1 from its beginning or -1 back, it gets out of a junction with its middle at (x, y); null where it does not.
 function leaves({ p, m, len }, s, x, y) {

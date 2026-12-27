@@ -225,7 +225,7 @@ export class World3D {
     worker.onerror = e => { if (this.job === job) this.failed = e.message || 'worker'; };
     const { route, detail, sky, lines } = this;
     const packed = this.file?.url === p.url ? this.file.packed : null;
-    worker.postMessage(win ? { url: p.url, packed, rides: win.rides, detail, sky }
+    worker.postMessage(win ? { url: p.url, packed, rides: win.rides, land: win.land, box: win.box, detail, sky }
       : { url: p.url, packed, cut: p.cut, route, detail, sky, lines, ...this.held.share(k) });
   }
 

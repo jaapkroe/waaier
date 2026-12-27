@@ -141,21 +141,25 @@ export function sampleRoad(W) {
 }
 
 // Of our roads, [{ all: samples }], each that ends on another begins CLEAR m beside that one's asphalt: from there on it is as the map's other roads
-// are (ways.js). The narrowest first, so that of two on one line the wider stays.
+// are (ways.js). The narrowest first, so that of two on one line the wider stays. Not beside one it goes on in, end to end, as where it was cut
+// between two lands (explore.js's join): they are one road.
 const CLEAR = 1;
 function trim(laid) {
   const SQUARE = 16, by = new Map(), key = (x, y) => cellKey(Math.floor(x / SQUARE), Math.floor(y / SQUARE));
   for (const l of laid) for (const p of l.all) { const k = key(p.x, p.y); (by.get(k) || by.set(k, []).get(k)).push([p, l]); }
-  const on = (p, l) => {
+  const tips = laid.flatMap(l => (l.all.length ? [[l, l.all[0], Math.PI], [l, l.all.at(-1), 0]] : [])).map(([l, p, turn]) => ({ l, p, out: p.dir + turn }));
+  const next = tips.map(({ l, p, out }) => tips.find(t => t.l !== l && Math.hypot(t.p.x - p.x, t.p.y - p.y) < 0.5 && Math.cos(t.out - out) < -0.9)?.l);
+  const on = (p, l, but) => {
     for (const i of [-SQUARE, 0, SQUARE]) for (const j of [-SQUARE, 0, SQUARE]) for (const [q, o] of by.get(key(p.x + i, p.y + j)) || []) {
-      if (o !== l && !q.out && Math.abs(q.z - p.z) < OVER_SELF && Math.hypot(q.x - p.x, q.y - p.y) < q.q.w / 2 + CLEAR) return true;
+      if (o !== l && o !== but && !q.out && Math.abs(q.z - p.z) < OVER_SELF && Math.hypot(q.x - p.x, q.y - p.y) < q.q.w / 2 + CLEAR) return true;
     }
     return false;
   };
   for (const l of [...laid].sort((a, b) => a.all[0].q.w - b.all[0].q.w)) {
     let { all } = l;
-    while (all.length && on(all[0], l)) { all[0].out = true; all = all.slice(1); }
-    while (all.length && on(all.at(-1), l)) { all.at(-1).out = true; all = all.slice(0, -1); }
+    const [first, last] = [0, 1].map(k => next[tips.findIndex(t => t.l === l) + k]);
+    while (all.length && on(all[0], l, first)) { all[0].out = true; all = all.slice(1); }
+    while (all.length && on(all.at(-1), l, last)) { all.at(-1).out = true; all = all.slice(0, -1); }
     l.all = all;
   }
 }

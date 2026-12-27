@@ -47,7 +47,7 @@ export * from './seen.js';
 export { DETAIL } from './things.js';
 export { cutBlocks } from './world/blocks.js';
 export { isTrail, steady, waters, SURFACES, surfaces, widths } from './world/classes.js';
-export { crop } from './world/crop.js';
+export { crop, joined } from './world/crop.js';
 export { decode } from './world/grids.js';
 export { shareOf } from './world/pieces.js';
 export { STAGES } from './world/levels.js';

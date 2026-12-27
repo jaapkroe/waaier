@@ -4,15 +4,16 @@
 // In: {url, packed, cut, route, detail, sky, span, beside, held, lines}
 // (packed: what the file has, where it was fetched before; cut: whether it is
 // of a longer stretch than span; what the others are, build says). For who
-// explores rides, the roads of a window, in place of the route; and at first
-// {url, roads: true} for the roads of that world: {graph} (engine/explore.js's
-// graphOf).
+// explores rides, the roads of a window, in place of the route, and land, the
+// files of the squares beside that world that come in the box round them; and
+// {url, roads} for the roads of that world, or with land and box too of such a
+// square beside it: {graph} (engine/explore.js's graphOf; roads: its options).
 // Out: {progress: {stage, at, to}, uses} as it goes (at and to: how far of
 // all, 0..1, as the stage begins and once it is done; uses: what is built
 // needs a picture of, engine/world/pack.js's usesOf), then the meshes, their
 // buffers handed over (and packed, for the next stretch), or {error}.
 import { graphOf } from '../engine/explore.js';
-import { STAGES, build, crop, decode } from '../engine/scenery.js';
+import { STAGES, build, crop, decode, joined } from '../engine/scenery.js';
 
 // How far of all: the download up to FETCH, unpacking it up to BUILD, the
 // build by the shares of its stages up to UPLOAD, then onto the GPU.
@@ -46,19 +47,29 @@ async function download(url) {
   return all.buffer;
 }
 
-self.onmessage = async ({ data: { url, packed, cut, route, rides, roads, detail, sky, span, beside, held, lines } }) => {
+const unpacked = async packed => decode(await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer());
+async function square(url) {
+  const res = await fetch(url);
+  if (!res.ok) throw new Error(`${url}: ${res.status}`);
+  return unpacked(await res.arrayBuffer());
+}
+
+self.onmessage = async ({ data: { url, packed, cut, route, rides, land, box, roads, detail, sky, span, beside, held, lines } }) => {
   try {
     const t0 = performance.now();
     packed ||= await download(url);
     tell('unpack', FETCH, BUILD);
-    const raw = await new Response(new Blob([packed]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    let world = await unpacked(packed);
+    // All that is asked for its roads; to draw, what comes: where a square does not the ground is held at the edge of the others.
+    if (land?.length) world = joined(world, (await Promise.all(land.map(u => square(u).catch(e => { if (roads) throw e; })))).filter(Boolean), box);
+    if (roads) { postMessage({ graph: graphOf(world, roads) }); return; }
     const t1 = performance.now();
-    let world = decode(raw);
-    if (roads) { postMessage({ graph: graphOf(world) }); return; }
     // A route of the same name elsewhere is not this one.
-    const line = route || rides[0].route, kx = 111195.08 * Math.cos((world.lat0 * Math.PI) / 180), i = Math.min(line.n - 1, Math.round(Math.max(0, span?.[0] || 0) / line.step));
-    const x = (line.lon[i] - world.lon0) * kx, y = (line.lat[i] - world.lat0) * 111195.08;
-    if (!world.near.inside(x, y)) throw new Error('the route is not in this world');
+    if (route) {
+      const kx = 111195.08 * Math.cos((world.lat0 * Math.PI) / 180), i = Math.min(route.n - 1, Math.round(Math.max(0, span?.[0] || 0) / route.step));
+      const x = (route.lon[i] - world.lon0) * kx, y = (route.lat[i] - world.lat0) * 111195.08;
+      if (!world.near.inside(x, y)) throw new Error('the route is not in this world');
+    }
     if (cut || rides) world = crop(world, route, span || [0, route?.total], rides);
     const out = build(world, route, { detail, sky, span, beside, held, lines, rides, step: (k, uses) => tell(k, ...SPANS[k], uses) });
     tell('upload', UPLOAD, 1);

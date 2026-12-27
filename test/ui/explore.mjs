@@ -3,11 +3,12 @@
 // the next turn left and right, and take it back; the ride goes that way, on a
 // world built anew along it, in which the rider does not jump, and it is kept
 // as any other; where the next world does not come in time one turns round.
-// First, over streets made here, without a world: one turn takes the place of
-// the other. Three minutes: node test/ui/explore.mjs [folder for screenshots]
+// First past the edge of the world, on land the server makes; and over streets
+// made here, without a world: one turn takes the place of the other. Four
+// minutes: node test/ui/explore.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
+import { bakery, demo, launch, peek, rider, serve, skip, sleep, world } from './lib.mjs';
 
 const ROUTE = 'groesbeek', KEYS = { left: 'ArrowLeft', on: 'ArrowUp', right: 'ArrowRight' }, out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -41,6 +42,40 @@ async function streets({ page }) {
     await peek(page, 'app => app.finish({ drop: true })');
   }
   console.log('ok  right and then left goes left, left and then right goes right, by key and by button, whichever comes first');
+}
+
+// Past the edge of the world: the server (one that is played) is asked for the land beside it, the nearest square first and one at a time, and
+// where the road ended one rides on, in 3D, and does not jump.
+async function beyond({ page }, baker) {
+  await peek(page, `async app => { const [{ explorerOf }, { unpack }] = await Promise.all([import('/js/screens/explore.js'), import('/js/engine/route.js')]);
+    const { graph: g, constructor: Explorer } = await explorerOf('${ROUTE}', unpack(await (await fetch('/roads/${ROUTE}.json')).json())), kx = 111195.08 * Math.cos(g.lat0 * Math.PI / 180);
+    // A road that ends at the edge, straight for its last 150 m.
+    const far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]), [a, b] = g.nodes.flatMap((p, i) => (g.at[i].length === 1 && Math.min(...p.map((v, k) => Math.min(Math.abs(v - g.box[2 * k]), Math.abs(v - g.box[2 * k + 1])))) < 0.2 ? [g.at[i][0]] : []))
+      .flatMap(([e, s]) => { const { k, p } = g.edges[e], q = s > 0 ? p : [...p].reverse(); return /residential|unclassified|tertiary|secondary|primary/.test(k) && far(q[0], q[1]) > 155 ? [q] : []; })[0], t = 150 / far(a, b);
+    const x = new Explorer(g, { lat: g.lat0 + (a[1] + (b[1] - a[1]) * t) / 111195.08, lon: g.lon0 + (a[0] + (b[0] - a[0]) * t) / kx, dir: Math.atan2(a[0] - b[0], a[1] - b[1]) * 180 / Math.PI, name: 'Rand' });
+    window.edge = 300; window.box = g.box; window.asked = null; const ask = x.window; x.window = (...v) => (window.asked = ask.apply(x, v));
+    window.out = d => { const r = x.route, i = Math.floor(d / 10), X = (r.lon[i] - g.lon0) * kx, Y = (r.lat[i] - g.lat0) * 111195.08; return Math.max(g.box[0] - X, X - g.box[1], g.box[2] - Y, Y - g.box[3]); };
+    app.start(true, { mode: 'explore', route: '${ROUTE}', sky: {} }, x.route, x); }`);
+  await until('the land is asked for', async () => baker.posts.length > 0);
+  const { square, origin, far } = baker.posts[0];
+  assert.ok(square.every(Number.isInteger) && origin.every(v => Math.abs(v * 1e6 - Math.round(v * 1e6)) < 1e-3) && far === false, JSON.stringify(baker.posts[0]));
+  assert.ok(await page.evaluate(() => window.out(window.edge + 100) < 0), 'round at the edge as long as there is none');
+  await sleep(2500);
+  assert.equal(baker.posts.length, 1, 'one at a time');
+  const there = { state: 'done', index: [{ from: 0, to: 1, at: 0, file: '0-0123456789ab.bin' }] };
+  baker.next = there;
+  for (const key of baker.said.keys()) baker.said.set(key, there);
+  await until('the road goes on', () => page.evaluate(() => window.out(window.edge + 100) > 60));
+  await until('its world', () => page.evaluate(() => !document.querySelector('.world3d')?.hidden), 90000);
+  await peek(page, `async app => { const s = app.session; while (s.ride.d < window.edge + 60) { s.ride.d += 10; s.explorer.go(s.ride.d); await new Promise(r => setTimeout(r, 60)); } }`);
+  await until('built with that land', () => page.evaluate(() => window.asked?.land.length), 90000);
+  await until('and drawn', () => peek(page, 'app => { const { explorer: x, ride: { d } } = app.session; return window.asked?.roads && window.asked.land.length && x.until(window.asked, d) > d + 50; }'), 90000);
+  await shot('beyond');
+  assert.ok(await page.evaluate(() => !document.querySelector('.world3d').hidden && window.out(300) > -30));
+  const all = baker.posts.map(p => String(p.square));
+  assert.equal(new Set(all).size, all.length, `each square once: ${all}`);
+  await peek(page, 'app => app.finish({ drop: true })');
+  console.log('ok  past the edge of the world, on land the server makes: the nearest square first, one at a time, and the road goes on in it');
 }
 
 async function tour({ page }) {
@@ -140,7 +175,16 @@ async function tour({ page }) {
 }
 
 try {
-  a = await rider(b, 'Jaap', { ftp: 260, color: 0, kg: 75 }, { set: { solo: { plan: { mode: 'ride', route: ROUTE, even: false, together: false, bots: 2 }, road: null, v: 2 }, detail3d: 0, scale3d: 0.5 } });
+  const set = { solo: { plan: { mode: 'ride', route: ROUTE, even: false, together: false, bots: 2 }, road: null, v: 2 }, detail3d: 0, scale3d: 0.5 };
+  if (world(ROUTE)) {
+    const baker = Object.assign(bakery(), { land: `web/worlds/${ROUTE}.bin`, next: { state: 'baking' } });
+    a = await rider(b, 'Rand', { ftp: 260 }, { set, before: baker.serve });
+    await demo(a.page);
+    await beyond(a, baker);
+    assert.deepEqual(a.errors, []);
+    await a.ctx.close();
+  }
+  a = await rider(b, 'Jaap', { ftp: 260, color: 0, kg: 75 }, { set });
   await demo(a.page);
   await streets(a);
   if (world(ROUTE)) await tour(a); else skip(ROUTE, 'exploring its world');
