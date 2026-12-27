@@ -238,6 +238,10 @@ const crossOf = (p, detail) => {
 };
 const like = (p, q) => p.has === q.has && ['w', 'colour', 'mat', 'edge', 'mid'].every(k => p.q[k] === q.q[k]);
 
+// In how many pieces the road goes from one sample to another, by how much it turns there.
+const KINK = 0.11;
+export const bendsIn = (p, q, detail) => Math.min(detail ? 5 : 2, Math.ceil(Math.abs(wrap(q.dir - p.dir)) / KINK));
+
 // The stops along it at which its cross-section is drawn: every 2.5 m in a
 // bend, and more in a sharp one (KINK), further apart where it runs straight
 // and even and its sides do, as long as no point between strays more than
@@ -247,7 +251,7 @@ const like = (p, q) => p.has === q.has && ['w', 'colour', 'mat', 'edge', 'mid'].
 // number; n, the sample it is at or after; p, that sample, or one like it
 // between two; o, its two sides (sides.js)}.
 export function cutRoad(W) {
-  const { detail, route, road, place, onRoad, zebra, mouth, bare, beside, rails, surface, deck, rimAt } = W, STRAY = 0.05, KINK = 0.11, every = Math.round(LAID / ROAD_STEP);
+  const { detail, route, road, place, onRoad, zebra, mouth, bare, beside, rails, surface, deck, rimAt } = W, STRAY = 0.05, every = Math.round(LAID / ROAD_STEP);
   const across = (p, off) => [p.x + p.ca * off, p.y - p.sa * off];
   Object.assign(W, { across });
   const side = roadside(W), points = [...Array(LAST).keys()];
@@ -301,8 +305,7 @@ export function cutRoad(W) {
   for (let k = 0; k < keep.length; k++) {
     const a = keep[k], c = keep[k + 1];
     stop(a, road[a], beside[a]);
-    const turn = c === undefined || c - a > 2 || road[a].q.w !== road[c].q.w ? 0 : Math.abs(wrap(road[c].dir - road[a].dir));
-    const many = Math.min(detail ? 5 : 2, Math.ceil(turn / KINK));
+    const many = c === undefined || c - a > 2 || road[a].q.w !== road[c].q.w ? 0 : bendsIn(road[a], road[c], detail);
     for (let i = 1; i < many; i++) stop(a, ...between(a, c, i / many));
   }
   // The road as it is drawn, d m along and off m right of its middle: [x, y, z], flat from one stop to the next.

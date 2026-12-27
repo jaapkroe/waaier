@@ -12,7 +12,7 @@ import { LEVEL } from './mesh.js';
 import { deckAt, runOf } from './over.js';
 import { WALL } from './quays.js';
 import { BENT, HELD } from './ridden.js';
-import { LANE, LINE, RED, laneOf } from './road.js';
+import { LANE, LINE, RED, bendsIn, laneOf } from './road.js';
 import { PAVEMENT } from './sides.js';
 
 const WALKED = /footway|path|bridleway|steps|track|pedestrian/, FOOT = /^(footway|sidewalk|path)$/;
@@ -166,7 +166,7 @@ export function planSides(W) {
 
 // Those as ways, and the junctions where they meet.
 export function joinWays(W) {
-  const { road, inOwn, parts, between, around, nearRoad, deck, onRoad, twice, sides, decked, overs, G, cls, wet, rides, ride, origin, passes } = W;
+  const { road, place, detail, inOwn, parts, between, around, nearRoad, deck, onRoad, twice, sides, decked, overs, G, cls, wet, rides, ride, origin, passes } = W;
   // Each run a way (paving.js): its line widened to its width, square across
   // where the run was cut off (the water, the edge of the world), round where
   // its road ends. Two ways of the same road end to end are one; where more
@@ -380,12 +380,17 @@ export function joinWays(W) {
     const [p, q] = [road[i], road[j]], [x, y] = [q.x - p.x, q.y - p.y];
     return HEM + (Math.abs((x * p.ca - y * p.sa) / (x * p.sa + y * p.ca || 1)) * p.q.w) / 2;
   };
+  // Our line from sample i to j, in a sharp bend with the points between two of them that it is drawn by.
+  const lineOf = (i, j) => road.slice(i, j + 1).flatMap((p, k, all) => {
+    const q = all[k + 1], many = q ? bendsIn(p, q, detail) : 0;
+    return Array.from({ length: Math.max(1, many) }, (_, t) => { const { x, y } = t ? place(p.d + ((q.d - p.d) * t) / many) : p; return [x, y]; });
+  });
   for (let a = 0, b; a < road.length; a = b + 1) {
     b = a;
     const same = n => road[n].q.w === road[a].q.w && decked(n) === decked(a) && bare[n] === bare[a] && twice[n] === twice[a] && !between[n];
     while (b + 1 < road.length && same(b + 1)) b++;
     if (decked(a) || between[a]) continue;
-    const { q } = road[a], on = !bare[a], pts = road.slice(on ? a : Math.max(0, a - 1), b + (on ? 1 : 2)).map(p => [p.x, p.y]);
+    const { q } = road[a], on = !bare[a], pts = on ? road.slice(a, b + 1).map(p => [p.x, p.y]) : lineOf(Math.max(0, a - 1), b + 1);
     const ends = [a - 1, b + 1].map(n => !!road[n] && !between[n] && bare[n] === bare[a]);
     if (pts.length < 2) continue;
     // Round at its ends: where ours changes in a bend, no wedge between the two; but not where it stops, and the map's goes on.
@@ -508,8 +513,9 @@ export function drawWays(W) {
       // From ours' edge on, just under which it begins, thicker over half a metre; as far as our own side lies under it, whose points
       // are not its own, twice as thick.
       const aside = p ? (x - p.x) * p.ca - (y - p.y) * p.sa : 0, off = p ? Math.abs(aside) - p.q.w / 2 : 0;
-      // Where ours is not finished it lies as high as that would be, up to where that begins, as on a deck.
-      if (p && off < 0.05 && (bare[n] || bare[n - 1] || bare[n + 1])) {
+      // Where ours is not finished it lies as high as that would be, up to where that begins, as on a deck; there also over the verge of that,
+      // beside which the land lies lower at once.
+      if (p && off < (decked(n) ? 0.45 : 0.05) && (bare[n] || bare[n - 1] || bare[n + 1])) {
         const d = p.d + (x - p.x) * p.sa + (y - p.y) * p.ca;
         return onTop(Math.min(road.at(-1).d, Math.max(0, d)), aside)[2] - 0.01 + (top ? 0.004 : 0);
       }

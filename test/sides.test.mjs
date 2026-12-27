@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as S from '../web/js/engine/scenery.js';
 import { VEHICLES } from '../web/js/engine/actors.js';
 import { REGIONS } from '../web/js/engine/looks.js';
+import { covers } from '../web/js/engine/paving.js';
 import { CLASS, SEA, WATER, WATER_MAT } from '../web/js/engine/world/land.js';
 import { EX } from '../web/js/engine/world/levels.js';
 import { drawOvers } from '../web/js/engine/world/over.js';
@@ -905,6 +906,27 @@ test('a road that meets ours at the end of a bridge has its corners there, and n
   for (const f of [round, box]) for (let i = 0, v = new DataView(f.buffer, f.byteOffset); i < f.length / 32; i++) {
     const [x, y] = [v.getFloat32(i * 32, true), v.getFloat32(i * 32 + 4, true)];
     assert.ok(Math.abs(y - 232) > 2.9 || Math.abs(x) > 8, `something stands on it at ${x}, ${y}`);
+  }
+});
+
+// Drenthe: where we turn left at a junction and onto a bridge at once, the paving of that lay down on the land under the deck at the edge of it, and
+// left a hole as wide as half the road.
+test('no hole opens in the asphalt between a junction and the bridge right behind it', () => {
+  const [sa, ca] = [Math.sin(0.17), Math.cos(0.17)], go = d => [d * sa, d * ca], pts = [...Array.from({ length: 21 }, (_, i) => [i * 5 - 100, 0]), ...Array.from({ length: 40 }, (_, i) => go(5 * (i + 1)))];
+  const wet = (x, y) => { const d = x * sa + y * ca; return d > 6 && d < 20 && Math.abs(x) < 60; }, path = (...line) => ['cycleway', 'asphalt', line];
+  const { W, s } = world({ z: (x, y) => (wet(x, y) ? 97.5 : 100), runs: () => 100, land: (x, y) => (wet(x, y) ? 8 : 1), k: 'cycleway', style: 'nl', country: 'NL', pts,
+    roads: [path([-100, 0], [0, 0]), path([0, 0], [100, 0]), path([0, 0], go(6)), [...path(go(6), go(20)), 1], path(go(20), go(200))] });
+  const from = W.deck.indexOf(1);
+  assert.ok(W.bare[from - 1] && !W.bare[from], 'paved with the junction up to the bridge');
+  for (const p of W.road.slice(from - 4, from + 3)) for (let t = 0; t < 2.5; t += 0.25) for (let o = -1.4; o <= 1.4; o += 0.2) {
+    const [z, of] = top(s, p.x + p.sa * t + p.ca * o, p.y + p.ca * t - p.sa * o);
+    assert.ok(z > p.z - 0.08, `${of} at ${z.toFixed(2)} m, ${o.toFixed(1)} m from the middle at ${(p.d + t).toFixed(1)} m`);
+  }
+  // Nor a slit along it on the outside of the bend: what is paved with the junction reaches to our edge between two samples too.
+  const paved = W.low.map(l => l.shape), bend = W.stops.filter(({ n }) => n > from - 5 && n < from && W.bare[n]);
+  assert.ok(bend.length > 6, `${bend.length} stops in it`);
+  for (const { p } of bend) for (const e of [-1, 1]) {
+    assert.ok(covers(paved, ...W.across(p, e * (p.q.w / 2 - 0.05))), `to our edge at ${p.d.toFixed(1)} m`);
   }
 });
 
