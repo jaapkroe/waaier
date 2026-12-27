@@ -1,7 +1,7 @@
 // The goals on the ride (session.js, goals): the sheet to choose them, and
 // their graph in the box over the profile.
 import { asked, held, rode } from '../engine/goals.js';
-import { Trace, length, loose } from '../engine/workout.js';
+import { Trace, length, loose, zone } from '../engine/workout.js';
 import { myFtp } from '../session.js';
 import { T, choice, fmt, h, sheet, stepper } from '../ui.js';
 import { ask } from '../words.js';
@@ -56,6 +56,7 @@ export const goalSheet = (s, then) => sheet(T('Doelen', 'Goals'), draw => {
 // second goal, or its steps' own; outside one the last LATELY s and what
 // comes, with my goals from when they were set. tick: once a second.
 const LATELY = 480, SPAN = 600; // s
+const mean = p => (Array.isArray(p) ? (p[0] + p[1]) / 2 : p);
 const COLUMN = { w: 1, rpm: 2, hr: 3 }; // of a sample (recorder.js)
 export class GoalPlot {
   constructor(s) {
@@ -92,13 +93,16 @@ export class GoalPlot {
     if (s.workout) {
       const w = s.workout, own = kindOf(s.goals[1]), k = own || (w.steps.some(x => x.rpm) ? 'rpm' : w.steps.some(x => x.hr || x.lt) ? 'hr' : '');
       const of = own ? () => t[k] : x => (k === 'rpm' ? x.rpm : s.beats(x));
-      this.graph.draw(0, length(w), [{ k: 'w', ask: asked(w, x => !loose(x) && x.p), runs: this.traces.w.runs() },
+      // Riding free is grey, as in the lists: no target.
+      this.graph.draw(0, length(w), [{ k: 'w', ask: asked(w, x => x.p), runs: this.traces.w.runs(), zones: w.steps.filter(x => x.p).map(x => (x.free ? 1 : zone(mean(x.p)))) },
         k && { k, ask: asked(w, of), runs: this.traces[k].runs() }]);
       return;
     }
     const from = Math.max(0, sec - LATELY), to = from + SPAN;
-    this.graph.draw(from, to, sets.filter(o => o.k).map(({ k, list }) => ({ k, ask: held(list, to).filter(x => x[1] > from),
-      runs: rode(s.rec.samples, COLUMN[k], from, { zero: k === 'w' }) })));
+    this.graph.draw(from, to, sets.filter(o => o.k).map(({ k, list }) => {
+      const ask = held(list, to).filter(x => x[1] > from);
+      return { k, ask, runs: rode(s.rec.samples, COLUMN[k], from, { zero: k === 'w' }), zones: k === 'w' && ask.map(([, , x]) => zone(x / s.ride.ftp)) };
+    }));
     this.head.style.left = `${((sec - from) / SPAN) * 100}%`;
   }
 }

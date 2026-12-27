@@ -24,8 +24,8 @@
   --hard-0: var(--z2); --hard-1: var(--z3); --hard-2: var(--z4); --hard-3: var(--z5); --hard-4: var(--z6);
   --globe-night: #131c40; --globe-sea: #3d6f9c; --globe-deep: #1d3a63; --globe-air: rgba(150, 205, 255, .45); --globe-line: rgba(255, 255, 255, .1);
   --globe-land: #5f7a72; --globe-home: #93b387; --globe-rode: #d9c46a; --globe-edge: rgba(20, 32, 60, .55); --globe-faint: rgba(255, 255, 255, .4);
-  /* The ride's graph of the goals: the main one, the second. */
-  --main: #2a5fa8; --second: #2f7d4a;
+  /* The ride's graph of the goals: a main one that is no power. */
+  --main: #2a5fa8;
   /* What the drawing of the ride in the settings is painted with. */
   --draw-sky: #bfe0ee; --draw-land: #93b981; --draw-hill: #d9b45c;
   --l: env(safe-area-inset-left); --r: env(safe-area-inset-right); --t: env(safe-area-inset-top); --b: env(safe-area-inset-bottom);
@@ -37,7 +37,7 @@
    black behind it (test/hud.test.mjs), where small words are in the ink too. */
 .ride[data-look=dark]:not(.boarded) > :not(.scene, .moment) {
   --ink: #fbf6ea; --soft: #d3ccbd; --line: #5b6078; --sky: #43485f; --paper: #2b2e42; --mute: #8f94ab;
-  --glass: rgba(27, 29, 46, .84); --go: #24807a; --go-text: #9fe3db; --bad: #ff9d8a; --focus: #a9cbff; --main: #86b8f5; --second: #7fd39a;
+  --glass: rgba(27, 29, 46, .84); --go: #24807a; --go-text: #9fe3db; --bad: #ff9d8a; --focus: #a9cbff; --main: #86b8f5;
   --good-bg: #1c4a30; --good: #62c98a; --near-bg: #5a4310; --near: #f2c230; --far-bg: #64281c; --far: #ff9d8a;
   color: var(--ink); color-scheme: dark;
 }
@@ -971,14 +971,19 @@ button.metric { min-height: 44px; }
 @container plan (max-width: 340px) { .then .togo { display: none; } }
 .graph-box { position: relative; }
 .graph-box .graph { height: 48px; }
-/* What is asked, a line in the goal's colour, over a pale field of the main
-   one; and what I rode, a thicker one in a rim of the look's paper. */
+/* What is asked: watts as bars in the colours of their zones, another main
+   goal a line over a pale field, the second a broken line without a colour;
+   and what I rode, a line in a rim of the look's paper, thinner for the second. */
 .goals path { stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; fill: none; stroke: var(--at); stroke-width: 2; }
 .goals .main { --at: var(--main); }
-.goals .second { --at: var(--second); }
+.goals .bar { stroke: none; }
+.goals .second { --at: var(--ink); }
+.goals .second.ask { stroke-dasharray: 5 5; stroke-width: 2; }
 .goals .field { fill: var(--at); stroke: none; opacity: .22; }
-.goals .rode { stroke-width: 3; }
+.goals .rode { stroke: var(--ink); stroke-width: 3; }
+.goals .second.rode { stroke-width: 1.5; }
 .goals .rode.rim { stroke: var(--paper); stroke-width: 7; opacity: .8; }
+.goals .second.rode.rim { stroke-width: 5; }
 .playhead { position: absolute; top: -3px; bottom: -3px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--ink); box-shadow: 0 0 0 2px var(--paper); }
 .acts { display: flex; align-items: center; gap: 8px; padding: 4px 12px; flex-wrap: wrap; }
 .controls { grid-area: controls; min-width: 0; }

@@ -360,13 +360,19 @@ try {
   await until('normal numbers', () => s.page.evaluate(() => !document.querySelector('.ride').classList.contains('big')));
   console.log('ok  what lies over the ride: each part off and on, in the settings\' drawing too, large numbers, a dark look, a number of the cycle computer from the list');
   // What I ride over the highest step shows as well: the graph makes room. The second goal lower down.
-  const [asks, rides, rpm] = await s.page.evaluate(async () => {
+  const [asks, rides, rpm, bars, plain] = await s.page.evaluate(async () => {
     const { GoalGraph } = await import('/js/screens/graphs.js'), g = new GoalGraph(), ys = cls => [...g.el.querySelector(cls).getAttribute('d').matchAll(/[ML][\d.]+ ([\d.]+)/g)].map(m => +m[1]);
     g.draw(0, 120, [{ k: 'w', ask: [[0, 60, 0.5, 0.5], [60, 120, 1.2, 1.2]], runs: [[[2.5, 0.5], [62.5, 1.8], [67.5, 1.7]]] }, { k: 'rpm', ask: [[0, 120, 90, 90]], runs: [[[2.5, 80], [62.5, 95]]] }]);
-    return [ys('.main.ask'), ys('.main.rode:not(.rim)'), ys('.second.rode:not(.rim)')];
+    const asks = ys('.main.ask'), rides = ys('.main.rode:not(.rim)'), rpm = ys('.second.rode:not(.rim)');
+    // Watts are bars in the colours of their zones; what is no power has none, nor has the second goal.
+    g.draw(0, 120, [{ k: 'w', ask: [[0, 60, 0.5, 0.5], [60, 120, 1.2, 1.2]], zones: [1, 6] }]);
+    const bars = [...g.el.querySelectorAll('.bar')].flatMap(e => (e.getAttribute('d') ? [e.style.fill] : [])), plain = g.el.querySelector('.field').getAttribute('d') + g.el.querySelector('.main.ask').getAttribute('d');
+    return [asks, rides, rpm, bars, plain];
   });
   assert.ok(rides[0] === asks[0] && rides[1] >= 4 && rides[1] < rides[2] && rides[2] < asks[2], `150% of the highest step: ${rides} by ${asks}`);
   assert.ok(rpm[0] > rpm[1] && rpm[1] > 38, `the cadence in the lower part: ${rpm}`);
+  assert.deepEqual([bars, plain], [['var(--z1)', 'var(--z6)'], ''], 'a bar in the colour of each zone');
+  assert.ok(await s.page.locator('.goals .bar').evaluateAll(es => es.filter(e => e.getAttribute('d')).length) > 1, 'and so in the ride');
   // The bar keeps its size and its graph its place as the steps go by, from
   // the rest into the interval and into the rest after it, on a phone either way and on a tablet.
   const secs0 = await peek(s.page, '(app) => app.session.elapsed');

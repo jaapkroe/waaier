@@ -34,27 +34,37 @@ export function bars(w, { small = false, hot = null } = {}) {
 const topOf = w => Math.max(1.1, ...w.steps.map(s => Math.max(...[s.p].flat())));
 
 // The goals of a ride on one time (engine/goals.js): the main one over the
-// whole height, on a pale field; the second, where there is one, lower
-// down, on a height of its own; and over each what I rode. Its colours: app.css.
+// whole height, watts as bars in the colours of their zones, another on a pale
+// field; the second, where there is one, lower down, on a height of its own,
+// without a colour; and over each what I rode. The lines' colours: app.css.
 const HIGH = [96, 62]; // % of the height each takes
+const GAP = 4;         // of the 1000 across, between two bars
 export class GoalGraph {
   constructor() {
     this.el = svg('svg', { class: 'graph goals', viewBox: '0 0 1000 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' });
     const line = cls => svg('path', { class: cls });
     this.field = line('main field');
+    this.bars = ZONES.map(fill => svg('path', { class: 'bar', style: `fill: ${fill || 'none'}` }));
     this.lines = ['main', 'second'].map(k => ({ ask: line(`${k} ask`), rode: [line(`${k} rode rim`), line(`${k} rode`)] }));
-    this.el.append(this.field, ...this.lines.map(l => l.ask), ...this.lines.flatMap(l => l.rode));
+    this.el.append(this.field, ...this.bars, ...this.lines.map(l => l.ask), ...this.lines.flatMap(l => l.rode));
   }
 
-  // From and to, in seconds; plots: [{k, ask, runs}], the main one first.
+  // From and to, in seconds; plots: [{k, ask, runs, zones}], the main one first; zones: of watts, the zone of each of ask.
   draw(from, to, plots) {
     const x = t => (((Math.min(to, Math.max(from, t)) - from) / (to - from)) * 1000).toFixed(1);
     this.lines.forEach((l, i) => {
-      const { k, ask = [], runs = [] } = plots[i] || {}, [lo, hi] = k ? reach(k, ask, runs) : [0, 1];
+      const { k, ask = [], runs = [], zones } = plots[i] || {}, [lo, hi] = k ? reach(k, ask, runs) : [0, 1];
       const y = v => (100 - Math.min(HIGH[i], Math.max(2, ((v - lo) / (hi - lo)) * HIGH[i]))).toFixed(1);
-      if (!i) this.field.setAttribute('d', ask.map(([a, b, p, q]) => `M${x(a)} 100V${y(p)}L${x(b)} ${y(q)}V100Z`).join(''));
-      // One line as long as each step begins where the one before ended.
-      l.ask.setAttribute('d', ask.map(([a, b, p, q], j) => `${a === ask[j - 1]?.[1] ? 'L' : 'M'}${x(a)} ${y(p)}L${x(b)} ${y(q)}`).join(''));
+      if (!i) {
+        const bar = ([a, b, p, q], gap = 0) => {
+          const from = x(a), end = (x(b) - Math.min(gap, (x(b) - from) * 0.12)).toFixed(1);
+          return `M${from} 100V${y(p)}L${end} ${y(q)}V100Z`;
+        };
+        this.field.setAttribute('d', zones ? '' : ask.map(o => bar(o)).join(''));
+        this.bars.forEach((e, z) => e.setAttribute('d', ask.filter((_, j) => zones?.[j] === z).map(o => bar(o, GAP)).join('')));
+      }
+      // One line as long as each step begins where the one before ended; the bars say it themselves.
+      l.ask.setAttribute('d', zones ? '' : ask.map(([a, b, p, q], j) => `${a === ask[j - 1]?.[1] ? 'L' : 'M'}${x(a)} ${y(p)}L${x(b)} ${y(q)}`).join(''));
       const d = runs.map(r => r.map(([t, v], j) => `${j ? 'L' : 'M'}${x(t)} ${y(v)}`).join('') + (r.length === 1 ? 'l0 0' : '')).join('');
       for (const e of l.rode) e.setAttribute('d', d);
     });
