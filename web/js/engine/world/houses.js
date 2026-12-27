@@ -455,7 +455,7 @@ export function drawHouses(W) {
   }
   // A pier of a storm barrier, square to our road and as high over it as it is, and the gate from it to the next.
   function barrier(one, next) {
-    const { x, y, ang, len, wid, near: off } = one.of, { n } = nearRoad(x, y, 80), p = road[n];
+    const { x, y, ang, len, wid, near: off } = one.of, { n } = nearRoad(x, y, off + 12), p = road[n];
     const a = Math.atan2(Math.cos(p.dir), Math.sin(p.dir)), z0 = G.at(x, y) - 0.4, along = Math.abs(Math.cos(ang - a)) > 0.7;
     pier({ P: penAt(x, y, 'near', z0), F: off < DET.glass ? fitAt(x, y, z0) : null }, { x, y, l: along ? len : wid, w: along ? wid : len, ang: a, z0,
       zr: z0 + (p.z - z0) * EX, side: (x - p.x) * Math.cos(p.dir) - (y - p.y) * Math.sin(p.dir) > 0 ? 1 : -1, next });

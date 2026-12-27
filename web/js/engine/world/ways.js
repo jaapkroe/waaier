@@ -423,7 +423,8 @@ export function joinWays(W) {
 export function fileWays(W) {
   const { road, nearRoad, sides, ways, knots, boxOf, rides } = W;
   const allKerbs = knots.flatMap(J => J.K.kerbs);
-  const offRoad = pad => (x, y) => { const h2 = nearRoad(x, y, 12); return h2.n < 0 || h2.d > road[h2.n].q.w / 2 + pad; };
+  // Whether (x, y) lies pad m or more off our road, of which half is no wider than 12 m.
+  const offRoad = pad => (x, y) => { const h2 = nearRoad(x, y, 12 + pad); return h2.n < 0 || h2.d > road[h2.n].q.w / 2 + pad; };
   // Whether (x, y) lies pad m or more off the map's other roads: their
   // bands and the kerbs of their junctions, filed in squares of BIN m.
   // Of each square the lines, five numbers each (its ends, half its width), as these are asked some millions of times, and the kerbs.
