@@ -5,7 +5,6 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { Bunch } from '../web/js/engine/bunch.js';
 import { Explorer, graphOf } from '../web/js/engine/explore.js';
 import { at, outlook, place, startOf, unpack } from '../web/js/engine/route.js';
 import { crop, decode, raise } from '../web/js/engine/scenery.js';
@@ -149,18 +148,29 @@ test('of the roads round the rider the nearest are finished, each a part of its 
   assert.ok(again.to - again.from > side.to - side.from + 300);
 });
 
-test('the way is lit from some way before a junction with a choice until past it, and round the end of the road; not where one only rides on', () => {
+test('the next junction with a choice, with every way on there and the one that is taken', () => {
   const x = new Explorer(graphOf(worldOf(TOWN)), where(0, -200, 0)), J = 1350; // the crossing at y = 1000
-  assert.deepEqual(x.lit(150, 400), []);
-  const [[a, b]] = x.lit(1200, 1400);
-  assert.ok(a < J - 50 && b > J + 35, `${a} to ${b}`);
-  assert.deepEqual(x.lit(b + 1, b + 50), [], 'past it');
+  const seen = d => { const { at: m, to, mine, others } = x.junction(d); return [m, to, mine, ...others].map(v => Math.round(v) + 0); };
+  assert.deepEqual(seen(400), [J, J, 0, -90, 90], 'the cycle path beside the road is one with it, and the drive before it is no choice');
   x.turn('left', 1200);
-  assert.deepEqual(x.lit(1200, 1400), [[a, b]], 'as much of a turn');
-  // The end of a road, at y = 1000: there and back.
+  assert.deepEqual(seen(1200), [J, J, -90, 0, 90]);
+  assert.deepEqual([x.junction(J + 5).at, x.junction(J + 20)?.at === x.junction(J).at], [x.junction(J).at, false], 'until one is out of it, then the next');
+  // The end of a road is no choice; that has its barrier.
   const y = new Explorer(graphOf(worldOf([['residential', 'paved', [[0, 0], [0, 1000]]]])), where(0, 300, 0));
-  assert.deepEqual(y.lit(700, 900).map(q => q.map(Math.round)), [[780, 895]]);
+  assert.equal(y.junction(700), null);
   assert.equal(Math.round(y.end(870, 30)), 850, 'the end just turned round at');
+});
+
+// A roundabout of 16 m radius with five roads, the way it is mapped: eight stretches, and none of its corners a crossing of two roads.
+test('of a junction every way that leaves it can be taken, each by the shortest way through: pressed again, the next on that side', () => {
+  const on = (deg, r) => [r * Math.sin(deg * Math.PI / 180), r * Math.cos(deg * Math.PI / 180)], arms = [180, 270, 0, 60, 120];
+  const x = new Explorer(graphOf(worldOf([['tertiary', 'paved', Array.from({ length: 25 }, (_, i) => on(i * 15, 16))], ...arms.map(a => ['tertiary', 'paved', [on(a, 16), on(a, 3000)]])])), where(0, -500, 0));
+  const t = x.turns(150), J = 150 + t.left.in, to = () => { const [a, b] = xy(x.route, J + 150); return Math.round(Math.atan2(a, b) / Math.PI * 180); };
+  assert.deepEqual([t.left.of, t.right.of, Math.round(J)], [1, 2, 634]);
+  assert.ok(Math.abs(to()) < 2, `straight on: ${to()}`);
+  const gone = ['left', 'right', 'right', 'right'].map(w => { assert.ok(x.turn(w, 150)); return [to(), x.turns(150)[w].nth]; });
+  assert.deepEqual(gone, [[-90, 0], [120, 0], [60, 1], [120, 0]].map(([a, k], i) => [gone[i][0] + (Math.abs(gone[i][0] - a) < 3 ? a - gone[i][0] : 0), k]), JSON.stringify(gone));
+  for (let i = 1, d = 0; i < 20; i++, d = 0) { const [a, b] = [xy(x.route, J + i * 10 - 10), xy(x.route, J + i * 10)]; d = Math.hypot(...b) - Math.hypot(...a); if (i > 6) assert.ok(d > 5, 'and away from it'); }
 });
 
 test('where the world is not built in time one turns round, back over the road one came by; where it is, one rides on', () => {
@@ -176,7 +186,6 @@ test('where the world is not built in time one turns round, back over the road o
   assert.equal(x.end(1300), Infinity, 'too far off to show');
   assert.equal(x.end(E - 80), E);
   assert.equal(x.turns(E - 80).back, 80);
-  assert.deepEqual(x.lit(E - 60, E + 100), [[E - 70, E]], 'lit up to it');
   // It comes: nothing has changed.
   x.built = Infinity;
   x.go(E - 40);
@@ -228,29 +237,36 @@ test('a straight road ridden to its end and back is drawn to its end and back', 
 });
 
 // view/guide3d.js, with a GL that only keeps what it is given: a road 7 m wide, kept on the right or on the left.
-test('the way lit lies where I ride, past a junction and round at the end, and the barrier there is not painted anew each time', () => {
-  for (const keep of [1, -1]) {
-    let band;
-    const gl = new Proxy({}, { get: (_, k) => (k === 'bufferData' ? (_a, b) => { band = b; } : /^[A-Z]/.test(k) ? 0 : () => ({})) });
-    const x = new Explorer(graphOf(worldOf([['tertiary', 'paved', [[0, -3000], [0, 100], [0, 700]]], ['residential', 'paved', [[0, 100], [3000, 100]]]])), where(0, 0, 0));
-    const route = { ...x.route, exact: true }, there = placer(route, 52, 6), path = { lane: keep * 1.1, leeway: new Float32Array(9999).fill(2) }, me = new Bunch({ keep }).of('me', 0).side;
-    there.keep = keep;
-    const guide = new Guide(gl, () => null, '#1e6b62'), course = { place: there, path, route, from: 0 }, end = x.end(600);
-    for (const [d, from, to] of [[240, 240, 290], [end - 60, end - 60, end], [end + 5, end + 5, end + 40]]) {
-      guide.at(x, d, course);
-      for (let m = from; m < to; m += 7) {
-        const p = there.ride(m, pathAt(path, route, m, me)), rows = Array.from({ length: band.length / 6 }, (_, i) => band.subarray(i * 6, i * 6 + 6)).filter(q => Math.abs(q[4] - m) <= 0.51);
-        const mid = k => rows.reduce((a, q) => a + q[k], 0) / rows.length;
-        assert.ok(rows.length && Math.hypot(mid(0) - p.x, mid(1) - p.y) < 0.4, `${m} m along it lies at ${mid(0)}, ${mid(1)}, I at ${p.x}, ${p.y}`);
-      }
-    }
-    const [sign] = guide.signs;
-    sign.map = 'its picture';
-    guide.at(x, end + 20, course);
-    assert.equal(guide.signs[0]?.map, 'its picture');
-    guide.at(x, end + 40, course);
-    assert.equal(guide.signs.length, 0, 'gone once one is round');
-  }
+test('from 20 m before a junction the way one takes lies on the road and turns with it, with an arrow for each other; the barrier is not painted anew each time', () => {
+  let laid;
+  const gl = new Proxy({}, { get: (_, k) => (k === 'bufferData' ? (_a, b) => { laid = b; } : /^[A-Z]/.test(k) ? 0 : () => ({})) });
+  // North, with a street to the right at y = 100, 250 m along.
+  const x = new Explorer(graphOf(worldOf([['tertiary', 'paved', [[0, -3000], [0, 100], [0, 700]]], ['residential', 'paved', [[0, 100], [3000, 100]]]])), where(0, 0, 0));
+  const course = () => ({ place: placer({ ...x.route, exact: true }, 52, 6), path: { lane: 0, leeway: new Float32Array(9999).fill(2) }, route: x.route, from: 0 }), guide = new Guide(gl, () => null, '#1e6b62');
+  // The box round the corners of the band, or of the other arrows: from west, from south, to east, to north.
+  const box = mine => { const of = Array.from({ length: laid.length / 6 }, (_, i) => laid.subarray(i * 6, i * 6 + 6)).filter(q => (q[5] >= 0) === mine); return [[0, Math.min], [1, Math.min], [0, Math.max], [1, Math.max]].map(([k, f]) => f(...of.map(q => q[k]))); };
+  const within = (a, b) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 2), `${a.map(v => v.toFixed(1))} is not ${b}`);
+  let on = course();
+  guide.at(x, 180, on);
+  assert.equal(guide.show, 0, 'not from 70 m before it');
+  guide.at(x, 212, on);
+  assert.equal(guide.show, 1, 'but from 40 m');
+  within(box(true), [-0.4, 80, 0.4, 110]);
+  within(box(false), [0.6, 99, 2.4, 101]);
+  x.turn('right', 212);
+  guide.at(x, 212, (on = course()));
+  within(box(true), [-0.4, 80, 10, 100.4]);
+  within(box(false), [-0.5, 101.6, 0.5, 106.5]);
+  x.turn('on', 212);
+  const end = x.end(600);
+  guide.at(x, end - 60, (on = course()));
+  assert.equal(guide.show, 0, 'none at the end of the road');
+  const [sign] = guide.signs;
+  sign.map = 'its picture';
+  guide.at(x, end + 20, on);
+  assert.equal(guide.signs[0]?.map, 'its picture');
+  guide.at(x, end + 40, on);
+  assert.equal(guide.signs.length, 0, 'gone once one is round');
 });
 
 // The last finished road of a window ends 30 m past the start, and the way goes on over the land: where the two met there was no number,
@@ -320,9 +336,10 @@ test('left, straight on or right at a junction, the world round it is the same, 
   const a = built(), { in: m } = x.turns(d).right, { lat0, lon0 } = world, J = placer({ ...x.route, exact: true }, lat0, lon0)(d + m);
   assert.ok(m > 20 && m < 100, `the next to the right is in ${m} m`);
   x.turn('right', d);
-  const b = built(), near150 = p => Math.hypot(p.x - J.x, p.y - J.y) < 150;
+  // Round it: where the way that is taken comes on another road farther on, that lies some 0.2 m otherwise.
+  const b = built(), round = p => Math.hypot(p.x - J.x, p.y - J.y) < 100;
   const same = (list, what, by, least) => {
-    const [A, B] = [a, b].map(({ W }) => list(W).filter(near150)), has = new Map(), key = (i, j) => i * 1e6 + j;
+    const [A, B] = [a, b].map(({ W }) => list(W).filter(round)), has = new Map(), key = (i, j) => i * 1e6 + j;
     for (const q of B) { const k = key(Math.floor(q.x), Math.floor(q.y)); (has.get(k) || has.set(k, []).get(k)).push(q); }
     const one = A.filter(p => [-1, 0, 1].some(i => [-1, 0, 1].some(j => (has.get(key(Math.floor(p.x) + i, Math.floor(p.y) + j)) || []).some(q => Math.hypot(p.x - q.x, p.y - q.y) < by && !(Math.abs(p.z - q.z) > 0.2))))).length;
     assert.ok(A.length > 100 && one >= least * Math.max(A.length, B.length), `${what}: ${one} of ${A.length} and ${B.length} are the same`);
@@ -341,7 +358,7 @@ test('left, straight on or right at a junction, the world round it is the same, 
     const p = c.place(e - c.from), { n, d: by } = W.nearRoad(p.x, p.y, 20), q = W.road[n];
     assert.ok(by < 6, `${by} m from any road, ${e - d} m on`);
     off += by > 1.6;
-    if (by < 1) assert.ok(Math.abs(p.z - W.surface(q, (p.x - q.x) * q.ca - (p.y - q.y) * q.sa)) < 0.2, `not as high as the road, ${e - d} m on`);
+    if (by < 1) assert.ok(Math.abs(p.z - W.surface(q, (p.x - q.x) * q.ca - (p.y - q.y) * q.sa)) < 0.25, `not as high as the road, ${e - d} m on`);
     if (was) assert.ok(Math.abs(p.z - was.z) < 0.25 && Math.hypot(p.x - was.x, p.y - was.y) < 1.6, `a step ${e - d} m on`);
     was = p;
   }

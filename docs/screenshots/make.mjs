@@ -189,7 +189,7 @@ async function ride(name) {
 }
 
 // Alone at a junction, with a turn chosen: where one begins and the way one looks there, the m along from which it is the next turn, which way, and how far before it.
-const TURN = { route: 'amsterdam', lat: 52.37405, lon: 4.88390, dir: 0, from: 400, way: 'left', before: 16 };
+const TURN = { route: 'amsterdam', lat: 52.37405, lon: 4.88390, dir: 0, from: 400, way: 'left', before: 9 };
 async function explore() {
   const { page, ctx } = await open({ ...LAPTOP, height: 640 });
   await patient(page);

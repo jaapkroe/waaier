@@ -24,8 +24,8 @@ export async function explorerOf(id, route) {
 const KEYS = { ArrowLeft: 'left', ArrowUp: 'on', ArrowRight: 'right' };
 const far = m => (m < 195 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : m < 975 ? `${Math.round(m / 50) * 50} m` : `${fmt.km(m, 1)} km`);
 
-// Left, straight on and right: always there, each turn with how far it is; the one that is taken is lit. session: that of who
-// explores; turned(): another road lies ahead.
+// Left, straight on and right: always there, each turn with how far it is, and which of them where the junction has more on that side
+// (pressed again: the next); the one that is taken is lit. session: that of who explores; turned(): another road lies ahead.
 export class Turns {
   constructor(session, turned) {
     this.s = session;
@@ -55,7 +55,7 @@ export class Turns {
     const { explorer } = this.s, o = (this.now = explorer.turns(this.s.ride.d || 0));
     if (explorer.parted !== this.parted) { this.parted = explorer.parted; this.turned(); }
     for (const { to, name, el, small } of this.all) {
-      const x = o[to], text = x ? far(x.in) : '';
+      const x = o[to], text = !x ? '' : x.of > 1 ? `${far(x.in)} · ${x.nth + 1}/${x.of}` : far(x.in);
       if (small.textContent !== text) small.textContent = text;
       el.disabled = to !== 'on' && !x;
       el.setAttribute('aria-pressed', String((o.chosen || 'on') === to));

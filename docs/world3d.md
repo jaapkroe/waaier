@@ -122,15 +122,21 @@ short of the edge of the world. Each road has heights of its own, so it is as
 high wherever you come from.
 
 `Explorer` lays a route over them that grows ahead of the rider. So speed, slope,
-trainer, profile and recording know nothing of it. At a junction it goes straight
-on, the same kind of road first, then the larger. Another turn can be chosen
-until 15 m before it, one at a time. Junctions close together are one, or every
-cycle path beside a road would ask for a choice, and a way that soon ends is not
-offered. Where the road or the world ends, you turn round.
+trainer, profile and recording know nothing of it.
 
-Round a junction the way you will ride is lit on the road, and where you turn
-round there is a barrier (`view/guide3d.js`). Both are drawn over the world and
-no part of it: that looks the same whichever turn you take.
+A junction is everything within 30 m of where you come on it: a crossing, a
+roundabout, two roads and their cycle paths. Its ways on are the roads that leave
+that (`#ways`), of two side by side the likelier, and none that soon ends. You go
+straight on, the same kind of road first, then the larger. Left and right take
+the others, the squarest first and pressed again the next, until 15 m before it.
+Where the road or the world ends, you turn round.
+
+From 20 m before a junction the way you take lies on the road, a band that turns
+with it until it is clear of the others; at the junction a white arrow points
+along each of those. You see them from some 50 m before it, and nothing on the
+road between two junctions. Where you turn round there is a barrier. All this
+(`view/guide3d.js`) is drawn over the world and is no part of it: that looks the
+same whichever turn you take.
 
 The roads round the rider are finished as a route's own road is, with their
 sides, lamps, trees and cars (`Explorer.window`): the nearest ones, and the way

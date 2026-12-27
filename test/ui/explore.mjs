@@ -96,7 +96,7 @@ async function tour({ page }) {
     const { lines } = await page.evaluate(() => window.seen);
     assert.ok(lines.includes(word), `the line over the road said so: ${lines}`);
     await shot(`past-${way}`);
-    assert.ok(await peek(page, `app => { const x = app.session.explorer, way = x.steps[${step}].ways.${way}; return way.every(([e, s], i) => x.steps[${step} + 1 + i].e === e && x.steps[${step} + 1 + i].s === s); }`),
+    assert.ok(await peek(page, `app => { const x = app.session.explorer, { way } = x.steps[${step}].ways.${way}[0]; return way.every(([e, s], i) => x.steps[${step} + 1 + i].e === e && x.steps[${step} + 1 + i].s === s); }`),
       `it went ${way}`);
     await until('the way ahead is finished', () => peek(page, 'app => { const { explorer: x, ride: { d } } = app.session; return window.asked?.roads && x.until(window.asked, d) > d + 390; }'), 90000);
     await shot(`built-${way}`);

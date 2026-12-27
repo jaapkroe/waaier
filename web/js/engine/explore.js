@@ -170,16 +170,19 @@ function pointOf({ p, m }, d) {
 
 const AHEAD = 1500, MORE = 100; // m the road lies ahead of the rider at least; and is laid on at a time
 const START = 150;    // m of it behind the start, as startOf (route.js) has the line of a road that is no lap
-const CLUSTER = 25;   // m: the junctions within this of one are one with it (a cycle path beside each road)
+const JUNCTION = [16, 28]; // m: a junction's middle lies so far on from where one comes on it, and reaches so far: a roundabout of 22 m radius
+const ABOUT = 75;     // m through one at most, half round that; farther is no turn but a way about
+const PASSED = 15;    // m past where the ways part that one is out of it
+const LEADS = 30;     // m on from where a way leaves a junction: the way to there is the turn one makes
 const LEAST = 15;     // m before a junction one chooses at the latest
-const ON = 400;       // m a way must go on without turning back
-const LIT = [70, 45]; // m before and after a junction, or where one turns round, that the way is lit
+const ON = 400, SHORT = 80; // m a way must go on without turning back: of a drive or a track, and of a road
+const LATELY = 1500;  // m: a road ridden within so many is one just come from
 const PIECE = 100;    // m: a road is finished in the 3D world in pieces of at most this
 const REACH = 1000;   // m of riding from the rider: no road further off is; the way ahead counts AWAY of its metres
 const AWAY = 1 / 5;
-const SOON = 100, ROUND = 30; // m before the end of what is built one sees it, and turns round there if there is still no more
+const SOON = 100, TURNS = 30; // m before the end of what is built one sees it, and turns round there if there is still no more
 const CAME = 80;      // m at least that one then rides back as one came
-const LEFT = 35, BACK = 150, FORK = 20; // degrees: from LEFT to BACK is a turn; of two ways on that differ by FORK the other is one too
+const STRAIGHT = 35, BACK = 150, FORK = 22; // degrees: up to STRAIGHT is straight on, past BACK back; ways on side by side differ less than FORK
 const rad = Math.PI / 180;
 // The larger road first; bicycles, tracks and paths are kinds of their own.
 const RANK = ['service', 'living_street', 'residential', 'unclassified', 'tertiary', 'secondary', 'primary', 'trunk'];
@@ -209,7 +212,7 @@ export class Explorer {
 
   // The rider is d m along: the road goes on AHEAD m from there. Where the world is not built in time one turns round.
   go(d) {
-    if (this.built > d && this.built < d + ROUND) this.#back(this.built, d);
+    if (this.built > d && this.built < d + TURNS) this.#back(this.built, d);
     if (this.route.total < d + AHEAD) this.#on(d + AHEAD + MORE);
   }
 
@@ -229,7 +232,7 @@ export class Explorer {
 
   // Lays steps on to m along, by the ways one rides without a choice.
   #lay(steps, m) {
-    while (steps.at(-1).end < m) this.#take(steps, this.#ways(steps, steps.length - 1).on);
+    while (steps.at(-1).end < m) this.#take(steps, this.#ways(steps, steps.length - 1).on.way);
     return steps;
   }
 
@@ -271,39 +274,44 @@ export class Explorer {
     return pointOf(this.graph.edges[step.e], along(step, d));
   }
 
-  // The ways on at the end of step i of steps, each the roads it takes: {on, left, right}: on what one rides without a choice, there always (back,
-  // where there is no other), left and right where there is one.
+  // The ways on at the end of step i of steps: {on: the roads of what one rides without a choice, there always (back, where there is no other);
+  // left, right: of what else leaves the junction, on each side of that, the one nearest to square first; all: every one of these}, each
+  // {way: its roads, turn: degrees to the right of straight on, mouth: where it leaves the junction, from: m to where it parts from
+  // the others, cost: the less the likelier}.
   #ways(steps, i) {
     const step = steps[i];
     if (step.ways) return step.ways;
     const { nodes, edges, at } = this.graph, to = ([e, s]) => (s > 0 ? edges[e].b : edges[e].a), J = to([step.e, step.s]);
-    const back = [[step.e, -step.s]];
+    const back = { way: [[step.e, -step.s]] }, none = { left: [], right: [], all: [] };
     if (at[J].length === 2) { // it only goes on
       const next = at[J].find(([e, s]) => e !== step.e || s === step.s);
-      return (step.ways = { on: next ? [next] : back });
+      return (step.ways = { ...none, on: next ? { way: [next] } : back });
     }
-    // Out of what lies within CLUSTER m of it, the nearest first.
-    const seen = new Set([J]), out = [], heap = [{ n: J, way: [], far: 0 }];
+    // The junction is all that lies round its middle, a roundabout or two roads and their cycle paths; what leaves that is a way on.
+    const [x0, y0] = nodes[J], [ax, ay] = this.#spot(steps, Math.max(0, step.end - 20)), dir = Math.atan2(x0 - ax, y0 - ay), now = this.#kind(steps, i);
+    const mid = [x0 + Math.sin(dir) * JUNCTION[0], y0 + Math.cos(dir) * JUNCTION[0]];
+    const seen = new Set([J]), out = [], heap = [{ n: J, way: [], far: 0 }], lately = new Set();
+    for (let k = i; k >= 0 && steps[k].end > step.end - LATELY; k--) lately.add(steps[k].e);
     for (let q; (q = heap.sort((a, b) => a.far - b.far).shift());) for (const r of at[q.n]) {
       if (r[0] === step.e || q.way.some(([e]) => e === r[0])) continue;
-      const far = q.far + edges[r[0]].len, n = to(r);
-      if (far > CLUSTER) out.push({ way: [...q.way, r], far: q.far });
-      else if (!seen.has(n)) { seen.add(n); heap.push({ n, way: [...q.way, r], far }); }
+      const way = [...q.way, r], { k, len } = edges[r[0]], m = leaves(edges[r[0]], r[1], ...mid), n = to(r);
+      if (m === null) { if (!seen.has(n)) { seen.add(n); heap.push({ n, way, far: q.far + len }); } continue; }
+      const far = q.far + m;
+      if (far > ABOUT) continue;
+      const [mouth, [x, y]] = [m, Math.min(len, m + LEADS)].map(v => pointOf(edges[r[0]], r[1] > 0 ? v : len - v)), goes = this.#goes(r, new Set([J]));
+      // The likelier one: the same kind of road as now, the larger, the shorter way there; no dead end, nor where one just came from.
+      const cost = (kindOf(k) !== kindOf(now) ? 4 : 0) + (k !== now ? 1.5 : 0) - 0.5 * RANK.indexOf(k) + far / 25 + (goes < ON ? 6 : 0) + (lately.has(r[0]) ? 3 : 0);
+      if (goes < (RANK.indexOf(k) > 0 || k === 'cycleway' ? SHORT : ON)) continue;
+      out.push({ way, turn: wrap(Math.atan2(x - x0, y - y0) - dir) / rad, mouth, from: q.far, cost });
     }
-    const [ax, ay] = this.#spot(steps, Math.max(0, step.end - 20)), [bx, by] = nodes[J], dir = Math.atan2(bx - ax, by - ay), now = this.#kind(steps, i);
-    const all = out.filter(o => this.#goesOn(o.way.at(-1), ON, new Set([J]))).map(o => {
-      const [e, s] = o.way.at(-1), q = edges[e], [px, py] = pointOf(q, s > 0 ? 0 : q.len), [qx, qy] = pointOf(q, s > 0 ? Math.min(30, q.len) : Math.max(0, q.len - 30));
-      const turn = wrap(Math.atan2(qx - px, qy - py) - dir) / rad;
-      return { ...o, turn, k: q.k, cost: (kindOf(q.k) !== kindOf(now) ? 4 : 0) + (q.k !== now ? 1.5 : 0) - 0.5 * RANK.indexOf(q.k) + o.far / 25 };
-    }).filter(o => Math.abs(o.turn) <= BACK);
-    // The likeliest of each: the same kind of road as now, the larger, the one that turns the least from where it should go.
-    const best = (list, ideal) => list.reduce((a, b) => (!a || b.cost + Math.abs(b.turn - ideal) / 30 < a.cost + Math.abs(a.turn - ideal) / 30 ? b : a), null);
-    const on = best(all.filter(o => Math.abs(o.turn) < LEFT), 0), side = e => {
-      const turns = all.filter(o => o.turn * e >= LEFT);
-      return best(turns.length || !on ? turns : all.filter(o => (o.turn - on.turn) * e >= FORK), 90 * e);
-    };
-    const [left, right] = [side(-1), side(1)], next = on || best([left, right].filter(Boolean), 0);
-    return (step.ways = { on: next?.way || back, left: left?.way, right: right?.way });
+    // Of two that leave it side by side, as a road and its cycle path, the likelier.
+    const all = [];
+    for (const o of out.sort((a, b) => a.cost - b.cost)) if (Math.abs(o.turn) <= BACK && !all.some(q => beside(q, o))) all.push(o);
+    const ahead = all.filter(o => Math.abs(o.turn) < STRAIGHT), like = o => o.cost + Math.abs(o.turn) / 30;
+    const on = (ahead.length ? ahead : all).reduce((a, b) => (!a || like(b) < like(a) ? b : a), null);
+    // Where nothing goes straight on, what one rides without a choice is a turn as well.
+    const straight = ahead.length ? on.turn : 0, side = e => all.filter(o => (o.turn - straight) * e > 0).sort((a, b) => Math.abs(a.turn * e - 90) - Math.abs(b.turn * e - 90));
+    return (step.ways = on ? { on, left: side(-1), right: side(1), all } : { ...none, on: back });
   }
 
   // The class of the road ridden: the one of most of the last 150 m before the end of step i.
@@ -316,15 +324,15 @@ export class Explorer {
     return Object.keys(m).reduce((a, b) => (m[b] > m[a] ? b : a));
   }
 
-  // Whether one can ride m on from a road, itself too, without turning back.
-  #goesOn([e, s], m, seen) {
-    const key = e * 2 + (s > 0), { edges, at } = this.graph;
+  // How many m one can ride on from a road, itself too, without turning back: ON at most.
+  #goes([e, s], seen, m = ON) {
+    const { edges, at } = this.graph, key = e * 2 + (s > 0), q = edges[e], n = s > 0 ? q.b : q.a;
     if (m === ON && this.deep.has(key)) return this.deep.get(key);
-    const q = edges[e], n = s > 0 ? q.b : q.a;
-    let yes = q.len >= m;
-    if (!yes && !seen.has(n)) { seen.add(n); yes = at[n].some(r => r[0] !== e && this.#goesOn(r, m - q.len, seen)); }
-    if (m === ON) this.deep.set(key, yes);
-    return yes;
+    let most = 0;
+    if (q.len < m && !seen.has(n)) { seen.add(n); for (const r of at[n]) if (most < m - q.len && r[0] !== e) most = Math.max(most, this.#goes(r, seen, m - q.len)); }
+    const goes = Math.min(m, q.len + most);
+    if (m === ON) this.deep.set(key, goes);
+    return goes;
   }
 
   // The road without the turn that is chosen, up to LEAST m before that: from there on it is the road.
@@ -340,49 +348,41 @@ export class Explorer {
     return built < Math.min(end, d + SOON) ? built : end;
   }
 
-  // The turns there are, for who rides d m along: {left, right: {in: m from here}, chosen: the one that is, 'left', 'right' or '', back: in
-  // how many m the road ends and one turns round}. One is chosen at a time: left and right are the next of each on the road without it, at
-  // least LEAST m ahead and as far as it is laid.
+  // The turns there are, for who rides d m along: {left, right: {in: m from here, of: how many there are on that side, nth: which of them
+  // is chosen}, chosen: the side that is, 'left', 'right' or '', back: in how many m the road ends and one turns round}. One is chosen at
+  // a time: left and right are the next of each on the road without it, at least LEAST m ahead and as far as it is laid.
   turns(d) {
-    const steps = this.#plain(d), out = { left: null, right: null, chosen: this.choice?.to || '', back: this.end(d) - d };
+    const steps = this.#plain(d), { to = '', nth = 0 } = this.choice || {}, out = { left: null, right: null, chosen: to, back: this.end(d) - d };
     steps.forEach((q, i) => {
       if (q.inner || q.end < d + LEAST || q.end > d + AHEAD) return;
       const ways = this.#ways(steps, i);
-      for (const to of ['left', 'right']) if (ways[to]) out[to] ||= { in: q.end - d };
+      for (const e of ['left', 'right']) if (ways[e].length) out[e] ||= { in: q.end - d, of: ways[e].length, nth: e === to ? nth : 0 };
     });
     return out;
   }
 
-  // Takes the next turn that way, 'left' or 'right', in place of the one that was chosen; 'on': only takes that back. Whether there was one.
+  // Takes the next turn that way, 'left' or 'right', in place of the one that was chosen; asked for again, the next one on that side of the
+  // junction, if there are more. 'on': only takes that back. Whether there is one.
   turn(to, d) {
     const plain = this.#plain(d), { choice } = this;
-    if (to === (choice?.to || 'on')) return !!choice;
-    if (to === 'on') { this.choice = null; this.#follow(plain, d); return true; }
-    const i = plain.findIndex((q, k) => !q.inner && q.end >= d + LEAST && q.end <= d + AHEAD && this.#ways(plain, k)[to]);
+    if (to === 'on') { this.choice = null; if (choice) this.#follow(plain, d); return !!choice; }
+    const i = plain.findIndex((q, k) => !q.inner && q.end >= d + LEAST && q.end <= d + AHEAD && this.#ways(plain, k)[to].length);
     if (i < 0) return false;
-    this.choice = { to, step: plain[i], plain };
-    this.#follow(this.#take(plain.slice(0, i + 1), plain[i].ways[to]), d);
+    const ways = plain[i].ways[to], nth = choice?.to === to ? (choice.nth + 1) % ways.length : 0;
+    if (choice?.to === to && choice.nth === nth) return true;
+    this.choice = { to, nth, step: plain[i], plain };
+    this.#follow(this.#take(plain.slice(0, i + 1), ways[nth].way), d);
     return true;
   }
 
-  // Where the way is lit, from d m along up to `to`: [[from, to]], round each junction with a choice, and round the end of the road.
-  lit(d, to) {
-    const { steps, built } = this, end = this.end(d, LIT[1]), out = [];
-    const add = (m, last) => { if (last + LIT[1] > d && m - LIT[0] < to) out.push([m - LIT[0], last + LIT[1]]); };
-    steps.forEach((q, i) => {
-      if (q.end === end) add(end, end);
-      if (q.inner || q.end < d - LIT[1] - CLUSTER || q.end > to + LIT[0]) return;
-      const { left, right } = this.#ways(steps, i);
-      while (steps[i + 1]?.inner) i++; // through all of it
-      if (left || right) add(q.end, steps[i].end);
-    });
-    if (end === built) add(end, end);
-    // Those that meet are one; and nothing past the end of what is built.
-    return out.sort((a, b) => a[0] - b[0]).reduce((all, [a, b]) => {
-      const last = all.at(-1);
-      if (a <= last?.[1]) last[1] = Math.max(last[1], b); else all.push([a, b]);
-      return all;
-    }, []).filter(([a]) => a < built).map(([a, b]) => [a, end === built ? Math.min(b, built) : b]);
+  // The next junction with a choice, for who rides d m along, up to where one is out of it: {at, to: m along where it begins and where the way
+  // one takes parts from all others, mine: that one's turn, degrees to the right of straight on, others: those of the other ways on}; or null.
+  junction(d) {
+    const { steps } = this, mine = ({ ways: { all, on } }, i) => all.find(({ way }) => way.every(([e, s], k) => steps[i + 1 + k]?.e === e && steps[i + 1 + k].s === s)) || on;
+    const i = steps.findIndex((q, k) => !q.inner && q.ways?.all.length > 1 && q.end + mine(q, k).from + PASSED > d);
+    if (i < 0) return null;
+    const { end, ways } = steps[i], my = mine(steps[i], i);
+    return { at: end, to: end + my.from, mine: my.turn, others: ways.all.filter(o => o !== my).map(o => o.turn) };
   }
 
   // What of the roads round d is finished in the 3D world, roam m of them at most, those nearest by bicycle first: {rides: scenery.js's, has: the
@@ -540,6 +540,21 @@ function parting(a, b) {
   return (a[i - 1] || a.at(-1)).end;
 }
 
+const beside = (a, b) => Math.abs(a.turn - b.turn) < FORK && Math.hypot(a.mouth[0] - b.mouth[0], a.mouth[1] - b.mouth[1]) < BESIDE;
+
+// How many m along a road, 1 from its beginning or -1 back, it gets out of a junction with its middle at (x, y); null where it does not.
+function leaves({ p, m, len }, s, x, y) {
+  const n = p.length, at = i => (s > 0 ? i : n - 1 - i), R = JUNCTION[1];
+  for (let i = 1; i < n; i++) {
+    const [a, b] = [p[at(i - 1)], p[at(i)]], [ux, uy, vx, vy] = [a[0] - x, a[1] - y, b[0] - a[0], b[1] - a[1]];
+    if (Math.hypot(b[0] - x, b[1] - y) <= R) continue;
+    // Where on this piece, 0 to 1, it is R from the middle.
+    const vv = vx * vx + vy * vy, uv = ux * vx + uy * vy, t = (Math.sqrt(Math.max(0, uv * uv - vv * (ux * ux + uy * uy - R * R))) - uv) / vv;
+    const [from, to] = [i - 1, i].map(k => (s > 0 ? m[at(k)] : len - m[at(k)]));
+    return from + (to - from) * Math.min(1, Math.max(0, t));
+  }
+  return null;
+}
 // The road nearest (x, y) that runs along dir (rad), and where on it: {e, s: 1 along it, -1 against, d: m along it}.
 function nearest({ edges }, x, y, dir) {
   let best = null;

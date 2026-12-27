@@ -118,7 +118,9 @@ function rideSheet() {
       [T('Tik op het hoogteprofiel', 'Tap the height profile'), T('voor de hele route, of weer alleen de weg om je heen.',
         'for the whole route, or just the road around you again.')],
       [T('Links, rechtdoor, rechts', 'Left, straight on, right'), T('kies je als je op verkenning bent: Alleen rijden, dan Verkennen. De pijltjestoetsen doen hetzelfde. '
-        + 'Op de weg licht op waar je heen gaat.', 'is for when you explore: Ride alone, then Explore. The arrow keys do the same. The way you will go is lit on the road.')],
+        + 'Zijn er aan een kant meer wegen, druk dan nog eens. Bij een kruising ligt jouw weg in kleur op de grond, met een witte pijl voor elke andere.',
+        'is for when you explore: Ride alone, then Explore. The arrow keys do the same. Where there are more roads on one side, press again. '
+        + 'At a junction your way lies on the ground in colour, with a white arrow for each other one.')],
       [T('Een pijl met een getal', 'An arrow with a number'), T('is de wind, als je die koos: omlaag is tegen, omhoog is mee.',
         'is the wind, if you picked one: down is against you, up is with you.')],
       [T('Sleep je bolletje', 'Drag your dot'), T('over het hoogteprofiel als je alleen rijdt, en je gaat daar verder.',
