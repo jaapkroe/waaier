@@ -189,27 +189,32 @@ function dryClasses(W) {
   W.cls = new Grid(cls, data);
 }
 
-// Under a low bridge of ours the water lies UNDER_DECK m under the road too, and so that nobody sees it go down to that, all of it round there:
-// in full within REACH[1] m of the bridge, to nothing at REACH[0].
-const REACH = [160, 40];
-function lowerWater({ near, road, deck, isWet }, land) {
-  const { w, h, cell } = near, at = p => [Math.floor((p.x - near.x0) / cell), Math.floor((near.y1 - p.y) / cell)];
+// The height map has land and water in one, so a water can come out as high as our road beside it, or too high for a low bridge of ours: it lies
+// UNDER_ROAD m under a road within BESIDE m of it, UNDER_DECK m under a bridge. So that nobody sees it go down to that, the rest of that water
+// does too, less and less: beside a road over SLOPE m for each m down, at a bridge in full within REACH[1] m, to nothing at REACH[0].
+// What lies more than MOST m too high is another water, up a slope or behind a dike.
+const UNDER_ROAD = 0.5, BESIDE = 15, MOST = 2.5, SLOPE = 48, REACH = [160, 40]; // m
+function lowerWater({ near, road, deck, isWet, body }, land, { dist, at, zn }) {
+  const { w, h, cell } = near, here = p => [Math.floor((p.x - near.x0) / cell), Math.floor((near.y1 - p.y) / cell)], low = new Map();
   const over = (i, j) => i >= 0 && j >= 0 && i < w && j < h && isWet[j * w + i];
+  const lower = (p, down, none, full) => {
+    const [ci, cj] = here(p), r = Math.ceil(none / cell), its = body[cj * w + ci];
+    for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) if (over(i, j) && body[j * w + i] === its) {
+      low.set(j * w + i, Math.max(low.get(j * w + i) || 0, down * smooth(none, full, Math.hypot(near.x(i) - p.x, near.y(j) - p.y))));
+    }
+  };
+  for (let k = 0; k < land.length; k++) if (isWet[k] && dist[k] < 1e8 && !deck[at[k]] && dist[k] < road[at[k]].q.w / 2 + BESIDE) {
+    const down = land[k] + UNDER_ROAD - zn[k];
+    if (down > 0 && down < MOST) lower({ x: near.x(k % w), y: near.y(Math.floor(k / w)) }, down, cell + SLOPE * down, cell);
+  }
   for (let a = 0, b; a < road.length; a = b + 1) {
     for (b = a; deck[a] === 1 && deck[b + 1] === 1;) b++;
     if (deck[a] !== 1) continue;
-    const its = road.slice(a, b + 1).filter(p => over(...at(p)));
-    const down = Math.min(2.5, Math.max(0, ...its.map(p => { const [i, j] = at(p); return land[j * w + i] + UNDER_DECK + 0.1 - p.z; })));
-    if (!down) continue;
-    const low = new Map();
-    for (const p of its.filter((_, n) => n % 4 === 0)) {
-      const [ci, cj] = at(p), r = Math.ceil(REACH[0] / cell);
-      for (let j = cj - r; j <= cj + r; j++) for (let i = ci - r; i <= ci + r; i++) if (over(i, j)) {
-        low.set(j * w + i, Math.max(low.get(j * w + i) || 0, down * smooth(...REACH, Math.hypot(near.x(i) - p.x, near.y(j) - p.y))));
-      }
-    }
-    for (const [k, by] of low) land[k] -= by;
+    const its = road.slice(a, b + 1).filter(p => over(...here(p)));
+    const down = Math.min(MOST, Math.max(0, ...its.map(p => { const [i, j] = here(p); return land[j * w + i] + UNDER_DECK + 0.1 - p.z; })));
+    if (down) for (const p of its.filter((_, n) => n % 4 === 0)) lower(p, down, ...REACH);
   }
+  for (const [k, by] of low) land[k] -= by;
 }
 
 // How high the ground is drawn: the map's, brought to our road's.
@@ -327,7 +332,7 @@ export function shapeLand(W) {
     const up = Math.min(sum / all, its.length < LARGE ? Infinity : Math.max(0, quay - UNDER_QUAY - flat[its[0]]));
     for (const k of its) land[k] = flat[k] + up;
   }
-  lowerWater(W, land);
+  lowerWater(W, land, { dist, at, zn });
   let drained = false;
   if (over.length) for (let k = 0; k < N; k++) if (isWet[k]) {
     const x = near.x(k % near.w), y = near.y(Math.floor(k / near.w));

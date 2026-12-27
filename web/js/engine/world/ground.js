@@ -70,6 +70,7 @@ export function mixColours(W) {
   // classes of the material of the one at (x, y) (so the colour is that
   // material's, for its picture: docs/world3d.md, "Materials"), a slope too
   // steep for grass, and snow up high.
+  // What stands more than `over` m over the water is its bank.
   // Beyond the classes the ground at 0 m is the sea (the bake lifts its
   // floor to it), the rest wood, or meadow up high.
   const acc = [0, 0, 0], ks = new Int8Array(9);
@@ -81,7 +82,7 @@ export function mixColours(W) {
     }
     return bare;
   };
-  const colour = (x, y, z, foot, nz, dRoad) => {
+  const colour = (x, y, z, foot, nz, dRoad, over = Infinity) => {
     acc[0] = acc[1] = acc[2] = 0;
     const wx = (noise(x, y, 14) - 0.5) * 6, wy = (noise(y + 50, x, 14) - 0.5) * 6;
     let wild = 0, water = 0, outside = 0, n = 0;
@@ -107,7 +108,7 @@ export function mixColours(W) {
     // Water lies level: what is higher or lower than it is its bank, of the land round it; out on it by more than a hand.
     if (water && near.inside(x, y)) {
       const up = z - (waterAt(x, y) ?? levelBy(x, y) ?? -Infinity);
-      const dry = Math.abs(up) < 0.06 * foot || (water === 9 && up > -0.4 && up < 0.12) ? null : ks.find(k => !wet(k)) ?? (hill ? bare : shoreOf(x, y));
+      const dry = up < over && (Math.abs(up) < 0.06 * foot || (water === 9 && up > -0.4 && up < 0.12)) ? null : ks.find(k => !wet(k)) ?? (hill ? bare : shoreOf(x, y));
       if (dry !== null) {
         ks.forEach((k, i) => { if (wet(k)) ks[i] = dry; });
         water = 0;

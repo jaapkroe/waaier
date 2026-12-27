@@ -63,7 +63,7 @@ export function roadside(W) {
     if (j === SHOULDER || j <= o.strip) return [snowed(verge, z), MAT.verge, 1];
     if (o.ditch > DRY && j === TOP + 1) return [GROUND[WATER][0], WATER_MAT, 0.8];
     const [a, b] = [Math.max(1, j - 1), Math.min(LAST - 1, j + 1)], g = ((o.Z[b] - o.Z[a]) * EX) / Math.max(0.2, o.E[b] - o.E[a]);
-    const c = colour(x, y, z, 1.6, 1 / Math.hypot(1, g), 0);
+    const c = colour(x, y, z, 1.6, 1 / Math.hypot(1, g), 0, 0.03);
     return [c, c[3], (j === o.face && o.h > 0) || (o.ditch > 0 && (j === TOP || j === TOP + 2)) ? 0.7 : 1];
   };
   // Corner i of a stop's side e, of the strip from point j to the next; town: with its kerb, whose edges are sharp, so each strip has its own.
@@ -76,7 +76,7 @@ export function roadside(W) {
     const z = o.Z[i] - (i > EDGE && (o.low >> i) & 1 ? 0.22 : 0), l = look(o, p, i, i > j, town);
     const g = Math.max(-8, Math.min(8, ((o.Z[i1] - o.Z[i0]) * EX) / Math.max(0.01, o.E[i1] - o.E[i0]))) * o.s;
     grow(b, o.X[i], o.Y[i], z);
-    shared.set(key, (v = m.v(o.X[i], o.Y[i], z, [p.up[0] - g * p.ca, p.up[1] + g * p.sa, 1], l[0], l[1], l[2])));
+    shared.set(key, (v = m.v(o.X[i], o.Y[i], z, l[1] === WATER_MAT ? [0, 0, 1] : [p.up[0] - g * p.ca, p.up[1] + g * p.sa, 1], l[0], l[1], l[2])));
     return v;
   };
   // A kerb painted in turns, from its point j to i: a piece of STRIPE m in each colour.

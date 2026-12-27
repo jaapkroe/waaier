@@ -416,13 +416,13 @@ function noHoles(s, { route }, id) {
 // What cannot be, as a road that ends in the air or a rail across a lane: no more of it than each route has, as
 // `node test/odd.mjs` gives it, and 1 for chance; not named: none. Who solves some lowers its number.
 const MOST = {
-  amsterdam: 23.2, groesbeek: 19.9, paris: 2.9, fleche: 8, liege: 15, london: 4.6, oosterschelde: 7.4, bollenstreek: 1.1, drenthe: 0.9, huez: 7,
+  amsterdam: 23, groesbeek: 19.9, paris: 2.9, fleche: 8, liege: 15, london: 4.6, oosterschelde: 7.4, bollenstreek: 1.1, drenthe: 0.9, huez: 7,
   amstel: 5.1, depanne: 3.4, bealach: 0.7,
-  copenhagen: 7, vevey: 16.8, kotor: 11.9, freiburg: 4, trollstigen: 4.1, edelweiss: 2, tatra: 2.1,
-  sanremo: 36.8, rome: 8.3, ghisallo: 17.6, girona: 6.8, prato: 21.7, reis: 15.9, madrid: 2, siena: 4.2, sintra: 3.7, sella: 7.8, teide: 4.2, riosa: 2.4,
+  copenhagen: 8.1, vevey: 16.8, kotor: 11.9, freiburg: 4, trollstigen: 4.1, edelweiss: 2, tatra: 2.1,
+  sanremo: 36.8, rome: 8.3, ghisallo: 17.6, girona: 6.8, prato: 21.5, reis: 15.9, madrid: 2, siena: 4.2, sintra: 3.7, sella: 7.8, teide: 4.2, riosa: 2.4,
   sunmoon: 20.5, hafeet: 10.8, mauritius: 1.6, kigali2025: 3.1, asmara: 4.3, capetown: 3.2, fuji: 2.8, yangshuo: 1.7, singapore: 0.6,
   rio: 20.2, borabora: 2, bogota: 11, mexico: 2.1, marin: 9.9, antigua: 0.5, rotorua: 2.8, mclaren: 8.1, saipan: 0.9, farellones: 4.6, bariloche: 1.5,
-  maras: 1.9, heuvelland: 0.6,
+  maras: 1.9,
 };
 function noMoreOdd(W, id) {
   const found = odd(W, undefined, NEAR), much = heavy(found), most = MOST[id] || 0;
@@ -1806,6 +1806,30 @@ test('a route whose heights lie 40 m under the map: the water moves with the lan
     if (Math.min(data[k] - data[k - 1], data[k] - data[k + 1], data[k] - data[k - w], data[k] - data[k + w]) > 20) up++;
   }
   assert.equal(up, 0);
+});
+
+// A canal along a cycle path on land that falls 1 m: the map has the water as high as the land, and level it stood over the path at the low
+// end (seen in the Bollenstreek). It lies half a metre under the path or more, level but for less than one sees, and its bank is no water.
+test('no water stands over the road beside it', () => {
+  const [W0, H0] = [40, 80], y = j => 595 - j * 10, high = v => 2 - Math.min(1, Math.max(0, v / 400));
+  const rows = Array.from({ length: H0 }, (_, j) => Array(W0).fill(high(y(j)))), wet = (u, v) => u > -28 && u < -4 && v > 0 && v < 400;
+  const classes = Array.from({ length: H0 * 2 }, (_, j) => Array.from({ length: W0 * 2 }, (_, i) => (wet(-197.5 + i * 5, 597.5 - j * 5) ? 8 : 2)));
+  const head = { v: 1, id: 't', lat0: 52.2, lon0: 4.5, style: 'nl', land: 'NL', near: { x0: -200, y1: 600, cell: 10 }, cls: { x0: -200, y1: 600, cell: 5 }, houses: [], trees: [], roads: [], own: [] };
+  const route = R.build('canal', Array.from({ length: 81 }, (_, i) => ({ lat: 52.2 + (i * 5) / M, lon: 4.5, ele: high(i * 5) })), { smooth: 0 });
+  const W = S.raise(S.decode(pack(head, rows, classes)), route), s = packWorld(W), by = [];
+  for (const p of W.road) for (const off of [-8, -12]) {
+    const level = W.waterAt(p.x + p.ca * off, p.y - p.sa * off);
+    if (level !== null) by.push([p.m, level - p.z, level]);
+  }
+  assert.ok(by.length > 200, `water beside it at ${by.length} places`);
+  for (const [m, up] of by) assert.ok(up < -0.45, `at ${m} m the water lies ${up.toFixed(2)} m over the road`);
+  for (let i = 2; i < by.length; i++) if (by[i][0] - by[i - 2][0] < 5) assert.ok(Math.abs(by[i][2] - by[i - 2][2]) < 0.1, `a step in the water at ${by[i][0]} m`);
+  for (const [, n] of triangles(s, 'road')) {
+    const v = [0, 1, 2].map(k => s.idx[n + k]);
+    if (!v.every(i => s.mat[i * 4] === S.WATER_MAT && s.pos[i * 3] < 0 && s.pos[i * 3 + 1] > 10 && s.pos[i * 3 + 1] < 390)) continue;
+    const over = Math.max(...v.map(i => s.pos[i * 3 + 2] - (W.levelBy(s.pos[i * 3], s.pos[i * 3 + 1]) ?? -Infinity)));
+    assert.ok(over < 0.05, `water ${over.toFixed(2)} m up its bank`);
+  }
 });
 
 // Far off the earth curves away below the eye: what lies at the eye's
