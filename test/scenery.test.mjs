@@ -65,7 +65,7 @@ const alpe = has('huez') ? leg(load('huez'), ...ALPE) : null;
 // Of the lap in Flanders the Kwaremont and the Paterberg.
 const flanders = () => leg(load('ronde'), ...KWAREMONT);
 // Places on the Alpe's road: where it is straight with nothing near, on the straight after its second bend, on a quiet stretch near the top, and in its bends.
-const FREE = [45.06722, 6.0395], STRAIGHT = [45.06816, 6.04471], QUIET = [45.09136, 6.06079];
+const FREE = [45.08899, 6.05913], STRAIGHT = [45.06816, 6.04471], QUIET = [45.09136, 6.06079];
 const BENDS = [[45.07172, 6.03929], [45.0666, 6.04221], [45.0678, 6.04202], [45.06614, 6.04329], [45.06871, 6.04287], [45.07193, 6.0479], [45.07109, 6.04439], [45.07264, 6.05112]];
 let raised = null, built = null;
 const alpeRaised = () => (raised ||= S.raise(alpe.world, alpe.route)), alpeBuilt = () => (built ||= packWorld(alpeRaised()));
@@ -786,7 +786,7 @@ test('a road that comes onto itself goes onto its first line over some metres, n
 
 test('where our road passes over itself it is on a deck, and nothing of it stands on the road below nor on the one above: Sa Calobra', need('reis'), () => {
   const { world, route } = load('reis'), s = S.build(world, route), place = S.placer(route, s.lat0, s.lon0);
-  assert.equal(s.stats.bridges.decks, 2, 'on the way down and on the way up');
+  assert.equal(s.stats.bridges.decks, 3, 'over a gully before the pass, and over itself on the way down and on the way up');
   // Under it, on the way up and over the whole lane, there is 4 m of air; and over it, where it climbs in a bend.
   let over = 0;
   for (const [from, to] of [[[39.83192, 2.81586], [39.83213, 2.81607]], [[39.83216, 2.81579], [39.83188, 2.81616]]].map(two => two.map(p => metreAt(route, p, 20000)))) for (let d = from; d <= to; d++) for (const off of [-2.5, 0, 2.5]) {
