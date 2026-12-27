@@ -206,11 +206,39 @@ vec3 front(int k, vec3 c, inout highp vec3 n, highp vec3 dx, highp vec3 dy, floa
   return 2.0 * w.r * mix(c, mix(y, 0.72, 0.5) * vec3(1.03, 1.0, 0.95), 0.75 * w.g);
 }
 // How much of a road's paint is left here: worn at its edges (vOwn.x, across a line where vOwn.y is 1) and where the stones stand out;
-// not where the line is but a few pixels wide, or it would be worn away whole.
+// more on some stretches than on others; not where the line is but a few pixels wide, or it would be worn away whole.
 float paint(float near) {
-  float n = noise(vW * 9.0) * 0.6 + noise(vW * 2.3) * 0.4, side = vOwn.y > 0.5 ? min(vOwn.x, 1.0 - vOwn.x) * 2.0 : 1.0, px = fwidth(side);
-  float left = smoothstep(0.32 * n - 0.02, 0.32 * n + max(0.12, px * 1.5), side) * (1.0 - 0.5 * smoothstep(0.6, 0.85, n));
+  float n = noise(vW * 9.0) * 0.5 + noise(vW * 2.3) * 0.3 + noise(vW * 0.11) * 0.2, side = vOwn.y > 0.5 ? min(vOwn.x, 1.0 - vOwn.x) * 2.0 : 1.0, px = fwidth(side);
+  float left = smoothstep(0.32 * n - 0.02, 0.32 * n + max(0.12, px * 1.5), side) * (1.0 - 0.75 * smoothstep(0.52, 0.76, n));
   return mix(0.85, left, near * (1.0 - smoothstep(0.12, 0.4, px)));
+}
+// A picture over the land at a place at, m, that goes ex and ey on to the next pixels, so many m wide: laid from above, and on a
+// face from the side it looks to, by how much of each (side). over: the wear's noise; stone: how light the rock is there.
+${[['over', 'uWide', '0.0'], ['stone', 'uMats', `uMatAt[${ROCK_AT}]`]].map(([name, map, layer]) => {
+    const at = (xy, w) => `textureGrad(${map}, vec3(p.${xy}, ${layer}), dx.${xy}, dy.${xy}) * side.${w}`;
+    return `vec4 ${name}(highp vec3 at, highp vec3 ex, highp vec3 ey, vec3 side, float wide) {
+  highp vec3 p = at / wide, dx = ex / wide, dy = ey / wide;
+  vec4 a = ${at('xy', 'z')};
+  if (side.x > 0.03) a += ${at('yz', 'x')};
+  if (side.y > 0.03) a += ${at('xz', 'y')};
+  return a / (side.z + (side.x > 0.03 ? side.x : 0.0) + (side.y > 0.03 ? side.y : 0.0));
+}`;
+  }).join('\n')}
+vec3 sides(highp vec3 n) { vec3 s = vec3(n * n); s *= s; return s / (s.x + s.y + s.z); }
+// A face of rock at a place at, m, that goes ex and ey on to the next pixels, of its picture's colour c:
+// ledges, the edge of each in the light and what lies under it in the shade, with green on some; cracks, longer than the
+// picture is wide; and dark streaks where water runs down. All laid from the same two sides whatever way the face looks:
+// it looks another way on the next triangle, and they run on over it. steep: how it leans, as photo gives it; much: how much of it shows here.
+vec3 ledges(vec3 c, highp vec3 at, highp vec3 ex, highp vec3 ey, inout vec2 steep, float much) {
+  const highp vec3 DOWN = vec3(1.0, 1.0, 0.125);
+  const vec3 side = vec3(0.5, 0.5, 0.0);
+  vec4 broad = over(at, ex, ey, side, ${f3(ORIGIN / 8)}), small = over(at, ex, ey, side, ${f3(ORIGIN / 32)}), run = over(at * DOWN, ex * DOWN, ey * DOWN, side, ${f3(ORIGIN / 32)});
+  float lie = fract(at.z * ${f6(150 / ORIGIN)} + 3.2 * broad.g + 0.7 * small.g), some = much * smoothstep(0.42, 0.58, 0.6 * broad.b + 0.4 * small.b);
+  float edge = smoothstep(0.7, 0.93, lie) * (1.0 - smoothstep(0.965, 1.0, lie)) * some, under = (1.0 - smoothstep(0.0, 0.3, lie)) * some;
+  steep.y -= 0.8 * edge;
+  c *= (1.0 - 0.42 * under) * (1.0 + 0.12 * edge) * (1.0 - 0.45 * much * smoothstep(0.475, 0.4, small.r)) * (1.0 - 0.3 * much * smoothstep(0.51, 0.58, run.a));
+  float green = smoothstep(0.5, 0.64, 0.5 * run.g + 0.5 * broad.r) * edge + 0.25 * much * smoothstep(0.56, 0.7, small.g);
+  return mix(c, vec3(0.36, 0.42, 0.2) * (0.5 + dot(c, LUMA)), 0.7 * min(green, 1.0));
 }
 // Water of the colour c in the light l, as far in the sun as s: its waves, warped by the wear's noise, mirror the sky,
 // the more the flatter one looks along it, and the sun. Those too small to see from here turn the mirror still, this
@@ -251,19 +279,6 @@ uniform highp sampler2DArray uRelief;
 uniform highp vec4 uReliefAt[3]; // of the near ground's, the far ground's and the far view's: its corner, m, and one over its sides
 uniform vec3 uRock[2];
 uniform float uSnow; // m: the height it begins at; below 0: of the near ground; 0: this is of neither
-// A picture over the land at a place at, m, that goes ex and ey on to the next pixels, so many m wide: laid from above, and on a
-// face from the side it looks to, by how much of each (side). over: the wear's noise; stone: how light the rock is there.
-${[['over', 'uWide', '0.0'], ['stone', 'uMats', `uMatAt[${ROCK_AT}]`]].map(([name, map, layer]) => {
-    const at = (xy, w) => `textureGrad(${map}, vec3(p.${xy}, ${layer}), dx.${xy}, dy.${xy}) * side.${w}`;
-    return `vec4 ${name}(highp vec3 at, highp vec3 ex, highp vec3 ey, vec3 side, float wide) {
-  highp vec3 p = at / wide, dx = ex / wide, dy = ey / wide;
-  vec4 a = ${at('xy', 'z')};
-  if (side.x > 0.03) a += ${at('yz', 'x')};
-  if (side.y > 0.03) a += ${at('xz', 'y')};
-  return a / (side.z + (side.x > 0.03 ? side.x : 0.0) + (side.y > 0.03 ? side.y : 0.0));
-}`;
-  }).join('\n')}
-vec3 sides(highp vec3 n) { vec3 s = vec3(n * n); s *= s; return s / (s.x + s.y + s.z); }
 // The mountains, of the colour c, from where the pictures of what they are made of end: their rock where they are steep, in bands
 // as it was laid down; grass and wood in the gullies, thinner on the ribs between them; snow from its line up, first in the
 // gullies, and never on a face too steep for it. n: the way it faces; s: how much of the sun reaches it; bare: how much of it
@@ -399,7 +414,7 @@ void main() {
     // In patches of some metres the land is lusher and darker, or drier and thin.
     vec4 mid = near > 0.0 && !road ? texture(uWide, vec3(dot(t, vec2(17.0, 9.0)), dot(t, vec2(-9.0, 17.0)), 0.0)) : vec4(0.5);
     vec3 patchy = mix(vec3(1.0), mix(vec3(1.13, 1.04, 1.02), vec3(0.79, 0.87, 0.88), smoothstep(0.4, 0.62, 0.7 * mid.g + 0.3 * worn.b)), near);
-    float old = smoothstep(0.42, 0.6, wide.g); // a road is cracked and mended here and there, not all along
+    float old = smoothstep(0.36, 0.56, wide.g); // a road is cracked and mended here and there, not all along
     // Water ends at a shore, not in a mix with the land: where it is half of what is here, a little more or less by turns, and at the foot of a steep one.
     vec3 sea = vec3(equal(vOf.xyz, ivec3(${WATER_MAT - 1})));
     float half2 = dot(w, sea);
@@ -444,9 +459,10 @@ void main() {
         p.rgb = tint(p.rgb, toward(mix(PLAIN[m] * s, own, max(HUE[m], max(1.0 - kept, smoothstep(200.0, 500.0, away)))), PLAIN[m], s * kept));
         vec2 of = WORN[m];
         float dry = (wide.b + 0.5 * worn.b - 0.75) * of.y;
-        p.rgb *= (1.0 + of.x * (0.55 * old * (2.0 * worn.r - 1.0) + 0.5 * (2.0 * wide.g - 1.0))) * (1.0 + of.y * (0.7 * (2.0 * worn.g - 1.0) + 1.1 * (2.0 * wide.g - 1.0)))
+        p.rgb *= (1.0 + of.x * (0.95 * old * (2.0 * worn.r - 1.0) + 0.5 * (2.0 * wide.g - 1.0))) * (1.0 + of.y * (0.7 * (2.0 * worn.g - 1.0) + 1.1 * (2.0 * wide.g - 1.0)))
           * (1.0 + dry * vec3(0.22, 0.02, -0.3)) * mix(vec3(1.0), patchy, GREEN[m]) * shore;
       }
+      if (m == ${ROCK_AT} && face) p.rgb = ledges(p.rgb, vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), ex, ey, steep, near);
       // Where two meet, the higher of them.
       float at = w[i] * exp2(6.0 * near * (p.a - 0.5));
       g += at * p.rgb;
