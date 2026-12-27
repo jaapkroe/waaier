@@ -517,6 +517,41 @@ test('a canal between two streets is water, between two straight quays', () => {
   for (const run of quays) for (const p of run.filter(p => p.y > 50 && p.y < 550)) near(p.x, run[70].x, 0.3, 'its wall, straight');
 });
 
+// Valkenburg: the Geul, ten metres wide through the town, ran between heaps of paving. So narrow it was taken for an inlet, that has no quay, and a
+// quay all round a water, that ends where it begins, for a stump. Nor does one stand higher than our road beside it.
+test('a river of ten metres through a town runs between quays; at the mouth of an inlet the quay goes on', () => {
+  const geul = of => world({ z: (x, y) => 100 - 0.01 * y, land: (x, y) => (x > 10 && x < 20 && y > 100 && y < 500 ? 8 : of), style: 'nl', country: 'NL' }), { W, s } = geul(CLASS.paved);
+  for (let y = 120; y < 480; y += 10) {
+    assert.equal(top(s, 15, y)[1], nameOf(WATER_MAT), `the water at ${y} m`);
+    for (const x of [8, 22]) { const [up, of] = top(s, x, y); assert.equal(of, 'slabs', `its quay at ${x}, ${y}`); near(up, (x === 8 ? 99.9 : 100) - 0.01 * y, x === 8 ? 0.25 : 0.45, `its height at ${x}, ${y}`); }
+  }
+  const long = W.quays.reduce((sum, run) => sum + run.length, 0);
+  assert.ok(long > 150, `${long} points of it`);
+  assert.equal(geul(CLASS.town).W.quays.length, 0, 'among gardens it has a bank');
+  // With a quay on its other bank alone the land on ours stays as it is, up to the water.
+  const far = world({ z: x => (x > 10 && x < 20 ? 98 : 100), land: (x, y) => (x > 10 && x < 20 && y > 100 && y < 500 ? 8 : x > 15 ? CLASS.paved : 1), style: 'nl', country: 'NL' });
+  const its = far.W.quays.flat().filter(p => p.y > 130 && p.y < 470);
+  assert.ok(its.length > 60 && its.every(p => p.x > 15), 'a quay there, and none here');
+  for (let y = 130; y < 470; y += 10) assert.ok(top(far.s, 6, y)[0] > 99.5, `our bank at ${y} m lies at ${top(far.s, 6, y)[0].toFixed(2)}`);
+  const wet = (x, y) => x > 60 || (x > 35 && y > 285 && y < 295), houses = Array.from({ length: 12 }, (_, i) => [28, 40 + i * 45, 14, 10, 0, 7, '', 'house', {}]);
+  const lake = world({ z: (x, y) => (wet(x, y) ? 97 : 100), land: (x, y) => (wet(x, y) ? 8 : CLASS.town), houses, style: 'nl', country: 'NL' }).W.quays;
+  assert.equal(lake.length, 1, 'one quay along the lake');
+  assert.ok(lake[0].every(p => Math.abs(p.x - 60) < 4), 'straight on past the mouth of its inlet');
+});
+
+// Amsterdam: at the end of a pavement the ground under it came up through the edge of the asphalt, a slab here and there.
+test('under a pavement the ground beside the kerb lies lower than the road', () => {
+  const { W } = world({ z: () => 100, k: 'residential', land: CLASS.paved, style: 'nl', country: 'NL', bend: () => -1 }), { small, near: g } = W, e = g.cell / 4, x0 = g.x0 + g.cell / 2;
+  let n = 0;
+  for (const p of W.road.filter(p => p.d > 60 && p.d < 540)) for (let I = Math.floor((p.x - 6 - x0) / e); I * e + x0 < p.x + 6; I++) {
+    const v = small.id(I, Math.round((g.y1 - g.cell / 2 - p.y) / e)), o = I * e + x0 - p.x, m = Math.abs(o) - p.q.w / 2;
+    if (v < 0 || m < 0 || m > 2) continue;
+    assert.ok(small.drawn[v] < W.surface(p, Math.sign(o) * p.q.w / 2) - 0.05, `${(small.drawn[v] - p.z).toFixed(2)} m, ${m.toFixed(1)} m from the kerb at ${p.d} m`);
+    n++;
+  }
+  assert.ok(n > 100, `${n} points`);
+});
+
 // Its short bridges were dams, and the land under a houseboat an island of paving.
 test('a road goes over a canal of ten metres on a bridge, and a speck of land in the water is none', () => {
   const canal = (x, y) => y > 295 && y < 308, speck = (x, y) => x > 60 && x < 70 && y > 295 && y < 305, wide = (x, y) => canal(x, y) || (x > 45 && y > 200 && y < 400);

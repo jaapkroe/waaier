@@ -193,8 +193,10 @@ export function layGround(W) {
         const v = id(I, J);
         if (v < 0) continue;
         // (A pavement is level but for its kerb: a hand under it is enough, and more would show beside it as a hole in the paving of an island;
-        // up a steep street a hand under where it is there, not at the sample beside it.)
-        const level = o.town && !o.meets, l = level ? 0.7 : o.meets || m < 4 ? EDGE : EDGE * Math.max(0, (to - m) / Math.max(0.5, to - 4));
+        // up a steep street a hand under where it is there, not at the sample beside it. But within a cell of the kerb, where the pavement goes on
+        // over it, as low as the road: from there to a point under the asphalt the ground would come up through the edge of that.)
+        const level = o.town && !o.meets, kerb = m < Math.min(EDGE, to - 0.7) ? Math.max(0.7, m + 0.01) : 0.7;
+        const l = level ? kerb : o.meets || m < 4 ? EDGE : EDGE * Math.max(0, (to - m) / Math.max(0.5, to - 4));
         let z = Math.min(at(Math.min(to, m)), at(Math.min(to, m + l)), at(m - l));
         for (let q = Math.max(0, Math.ceil((m - l) * 2)), end = Math.min(last, Math.floor((m + l) * 2)); q <= end; q++) z = Math.min(z, step[q]);
         // Of a shore only just: it comes down to the water, and lies nowhere under it.

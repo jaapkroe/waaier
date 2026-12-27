@@ -260,7 +260,9 @@ as its valley does (`layWater`). It gives way to a road beside it, but no furthe
 than its bank, and one too small for the land's cells, or on a slope, is left
 out. In a town the shore of a canal, a harbour or a large water is a quay
 (`quays.js`): a straight wall from bridge to bridge, that stands out round a
-street on its edge; elsewhere it is a bank, with reeds in the Low Countries.
+street on its edge, and beside our road is no higher than that; so is a narrow
+river's where the town is paved up to it. Elsewhere it is a bank, with reeds in
+the Low Countries.
 Where the map has the water as high as our road beside it, or too high for a low
 bridge of ours, it lies lower there, under both (`lowerWater`). A stream or a
 ditch goes down, never up, near our road in a bed of its own (`streams.js`), and
