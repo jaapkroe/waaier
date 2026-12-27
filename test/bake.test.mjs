@@ -1,11 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { png } from '../web/js/engine/png.js';
 import { fill } from '../web/js/engine/geom.js';
 import { bake, blunt, defaults, dig, house, level, SIDE, stretches, surfacesOf, withParts, worldBox } from '../web/js/engine/bake.js';
 import { piecesOf } from '../routes/bake.mjs';
 import * as S from '../web/js/engine/scenery.js';
+import { M } from '../web/js/engine/world/levels.js';
+import { BEYOND, boxOf, SQUARE } from '../web/js/engine/world/squares.js';
+import { lineString, overture, point, polygon } from './parquet.mjs';
 import { rgb, terrarium } from './png.mjs';
 
 test('a PNG decodes to its pixels, through each of the five filters', async () => {
@@ -171,6 +179,80 @@ test('a route is baked whole where its world fits in one, else in pieces', () =>
     const pieces = of(far);
     assert.equal(pieces.length, 12);
     assert.ok(pieces.every(p => Math.abs(p.to - p.from - 5000) < 50), pieces.map(p => p.to - p.from).join());
+  }
+});
+
+// A square of land beside a route's world (world/squares.js): its box in the
+// frame of that world, no route in it, and its heights in full all over.
+// Where two beside each other overlap, their heights (but the outermost
+// sample, the mean of what it has round it), the land, roads and houses are
+// the same: also the shore of an island whose corners lie off the edge of one.
+const LAT = 45.09275, LON = 6.01089, KX = M * Math.cos((LAT * Math.PI) / 180), at = ([x, y]) => [LON + x / KX, LAT + y / M];
+const unzip = world => { const b = gunzipSync(Buffer.from(world)); return S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length)); };
+const rough = rgb(256, 256, (x, y) => terrarium(300 + 40 * Math.sin(x / 9) + 25 * Math.cos(y / 7)), [0]);
+test('two squares of land beside each other are the same where both lie', async () => {
+  const shore = [[1003.3, -5011.7], [9377.1, -3002.9], [8001.8, 4403.6], [5203.2, 4902.4], [-2203.7, 1507.9]], block = (x, y) => [[x, y], [x + 31, y + 4], [x + 29, y + 19], [x - 2, y + 15], [x, y]];
+  const { plan, bytes } = overture({
+    land: [{ subtype: 'land', class: 'land', ...polygon([...shore, shore[0]].map(at)) }],
+    land_use: [{ subtype: 'agriculture', class: 'vineyard', ...polygon([[2511.3, 700.2], [6904.4, 1503.8], [3703.9, 3604.1], [2511.3, 700.2]].map(at)) }],
+    segment: [{ subtype: 'road', class: 'secondary', ...lineString([[-300, 900], [4100, 1510], [9000, 2100]].map(at)) },
+      { subtype: 'road', class: 'residential', ...lineString([[3900, 800], [4000, 1200]].map(at)) }],
+    building: [1000, 3690, 4000, 4280, 6000].map((x, k) => ({ class: 'house', ...polygon(block(x, 1300 + 60 * k).map(at)) })),
+    division: [{ country: 'FR', subtype: 'locality', ...point(at([4050, 1400])) }],
+  });
+  assert.deepEqual([true, false].map(far => defaults(null, { square: [0, 0], far })).map(({ zoom, far, coarse }) => [zoom, far, coarse]), [[14, true, false], [15, false, false]]);
+  const square = async (i, j) => unzip(await bake(null, { origin: [LAT, LON], square: [i, j], far: true }, { plan, bytes, dem: async () => rough }));
+  const [a, b] = await Promise.all([square(0, 0), square(1, 0)]);
+  for (const [w, i] of [[a, 0], [b, 1]]) {
+    const { near: g, cls: c } = w;
+    assert.deepEqual([g.x0, g.x0 + g.w * g.cell, g.y1 - g.h * g.cell, g.y1], boxOf([i, 0], BEYOND));
+    assert.deepEqual([g.cell, c.x0, c.y1, c.w * c.cell, c.h * c.cell], [10, g.x0, g.y1, g.w * g.cell, g.h * g.cell]);
+    assert.deepEqual([w.lat0, w.lon0, w.land, w.own, w.piece], [LAT, LON, 'FR', [], undefined]);
+    // Round the middle of the square, on the lattices of the frame.
+    assert.deepEqual([w.far.x(w.far.w / 2), w.far.y(w.far.h / 2), w.view.x(w.view.w / 2), w.view.y(w.view.h / 2)], [(i + 0.5) * SQUARE, SQUARE / 2, (i + 0.5) * SQUARE, SQUARE / 2]);
+  }
+  // Each sample of a that b has too, `skip` from the edge of either: how many, and how many differ.
+  const both = (p, q, skip) => {
+    let n = 0, differ = 0;
+    for (let j = skip; j < p.h - skip; j++) for (let x = q.x0 + skip * q.cell; x < p.x0 + (p.w - skip) * p.cell; x += p.cell) {
+      n++;
+      differ += Math.abs(p.data[j * p.w + (x - p.x0) / p.cell] - q.data[j * q.w + (x - q.x0) / q.cell]) > 0.001;
+    }
+    return [n, differ];
+  };
+  assert.deepEqual(both(a.near, b.near, 1), [62 * 462, 0], 'the heights');
+  assert.deepEqual(both(a.cls, b.cls, 0), [128 * 928, 0], 'the land');
+  assert.deepEqual([...new Set(a.cls.data)].sort((p, q) => p - q), [0, 9, 18], 'grass, the sea and a vineyard');
+  assert.deepEqual([a.roads.length, a.roads], [2, b.roads], 'the roads that cross the edge');
+  const houses = w => w.houses.filter(([x]) => x > SQUARE - BEYOND && x < SQUARE + BEYOND);
+  assert.deepEqual([houses(a).length, houses(a)], [3, houses(b)], 'the houses');
+});
+
+// The runner as the server runs it: what is asked on its stdin, plans and
+// heights over HTTP. A square where the map has no land at all is sea, and
+// flat, as the sea of the square beside it, whatever the height map has there.
+test('a square of the sea is baked from what the server posts, as one piece', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'waaier-square-')), empty = JSON.stringify({ schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] });
+  const server = createServer((req, res) => res.end(req.url.startsWith('/api/overture/plan') ? empty : Buffer.from(rough)));
+  try {
+    await new Promise(ok => server.listen(0, '127.0.0.1', ok));
+    const run = spawn(process.execPath, [new URL('../routes/bake.mjs', import.meta.url).pathname, '--pieces', join(dir, 'out'), '--server', `http://127.0.0.1:${server.address().port}`, '-'],
+      { stdio: ['pipe', 'pipe', 'inherit'] });
+    run.stdin.end(JSON.stringify({ key: 'k', origin: [LAT, LON], square: [-1, 2], far: false }));
+    let said = '';
+    run.stdout.on('data', b => { said += b; });
+    assert.equal(await new Promise(ok => run.on('close', ok)), 0);
+    const lines = said.trim().split('\n').map(l => JSON.parse(l)), index = JSON.parse(readFileSync(join(dir, 'out', 'index.json'), 'utf8'));
+    assert.deepEqual(lines[0], { plan: [{ from: 0, to: 0, at: 0 }] });
+    assert.ok(lines.at(-1).done);
+    assert.equal(index.pieces.length, 1);
+    assert.deepEqual(readdirSync(join(dir, 'out')).sort(), [index.pieces[0].file, 'index.json']);
+    const w = unzip(readFileSync(join(dir, 'out', index.pieces[0].file)));
+    assert.deepEqual([w.id, w.near.x0, w.near.y1, w.near.w, w.near.h, w.far], ['k', -4320, 12320, 464, 464, null]);
+    assert.ok(w.cls.data.every(c => c === 9) && w.near.data.every(h => h === 0), 'the sea at 0 m');
+  } finally {
+    server.close();
+    rmSync(dir, { recursive: true, force: true });
   }
 });
 

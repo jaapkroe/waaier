@@ -15,6 +15,9 @@
 //     all its pieces (the route's first point), and piece, { from, to, at },
 //     which its header keeps, with the margin: the metres along the route it
 //     covers, and the number of its first point in the route (own's first).
+//     A square of land beside a route's world (world/squares.js) has no
+//     route: null, and options has square, [i, j], origin, the frame of
+//     that world, and far, whether that has mountains round it.
 //   sources: plan(type, box) → a Promise of the plan of GET
 //     /api/overture/plan (docs/server.md) of one of Overture's types (THEMES)
 //     for box ([w, s, e, n], degrees); bytes(file, start, length) → a
@@ -37,6 +40,7 @@ import { Lines, local, polygonal, area, areaOf, largest, centroid, inPolygon, po
 import { readable } from './latin.js';
 import { styleOf } from './looks.js';
 import { TILE } from './scenery.js';
+import { BEYOND, boxOf as squareBox } from './world/squares.js';
 
 const M = 111195.08; // m per degree of latitude, as route.js
 const RAD = Math.PI / 180;
@@ -87,12 +91,13 @@ const RANK = { church: 5, hotel: 4, cafe: 3, museum: 2, shop: 1, monument: 0 };
 // not at the edge of one; one whose highest point (its ele) lies 300 m or
 // more above its lowest also gets the mountains round it (far: ROUND), and
 // then 1500 m round it with heights of zoom 14, as Calobra and Lavaux have.
-// The grids coarse away from the route, as every world's.
-export function defaults(route) {
+// The grids coarse away from the route, as every world's; a square of land,
+// which has none, in full, with the mountains of the world it lies beside.
+export function defaults(route, { square, far } = {}) {
   let lo = Infinity, hi = -Infinity;
-  for (const e of route.ele ?? []) if (Number.isFinite(e)) { lo = Math.min(lo, e); hi = Math.max(hi, e); }
-  const far = hi - lo >= 300;
-  return { margin: far ? 1500 : 1000, zoom: far ? 14 : 15, far, coarse: true };
+  for (const e of route?.ele ?? []) if (Number.isFinite(e)) { lo = Math.min(lo, e); hi = Math.max(hi, e); }
+  if (!square) far = hi - lo >= 300;
+  return { margin: far ? 1500 : 1000, zoom: far ? 14 : 15, far, coarse: !square };
 }
 
 const r1 = x => Math.round(x * 10) / 10;
@@ -103,9 +108,15 @@ const lo = a => a.reduce((m, v) => Math.min(m, v), Infinity), hi = a => a.reduce
 
 // The box of a route's world, options as bake's: the route in metres in the
 // frame of origin (else its first point), xs, ys and xy; its box round it
-// with the margin, x0 to x1 and y0 to y1; W × H cells of CELL m.
+// with the margin, x0 to x1 and y0 to y1; W × H cells of CELL m. Of a square
+// of land its own box, and for a route the one point in its middle.
 export function worldBox(route, o) {
-  const [lat0, lon0] = o.origin ?? [route.lat[0], route.lon[0]], kx = M * Math.cos(lat0 * RAD), N = route.lat.length;
+  const [lat0, lon0] = o.origin ?? [route.lat[0], route.lon[0]], kx = M * Math.cos(lat0 * RAD);
+  if (o.square) {
+    const [x0, x1, y0, y1] = squareBox(o.square, BEYOND), xy = [(x0 + x1) / 2, (y0 + y1) / 2];
+    return { lat0, lon0, kx, xs: [xy[0]], ys: [xy[1]], xy, x0, x1, y0, y1, W: (x1 - x0) / CELL, H: (y1 - y0) / CELL };
+  }
+  const N = route.lat.length;
   const xs = new Float64Array(N), ys = new Float64Array(N), xy = new Float64Array(2 * N);
   for (let i = 0; i < N; i++) {
     xs[i] = xy[2 * i] = (route.lon[i] - lon0) * kx;
@@ -120,8 +131,8 @@ export function worldBox(route, o) {
 }
 
 export async function bake(route, options, sources, progress = () => {}) {
-  const o = { ...defaults(route), ...options };
-  const { lat0, lon0, kx, xs, ys, xy, x0, x1, y0, y1, W, H } = worldBox(route, o), N = route.lat.length;
+  const o = { ...defaults(route, options), ...options };
+  const { lat0, lon0, kx, xs, ys, xy, x0, x1, y0, y1, W, H } = worldBox(route, o), N = xs.length;
   if (W * H > MOST) throw new Error(`bake: ${W} × ${H} cells, more than ${MOST / 1e6} million: the route lies too far apart`);
   const [w, s, e, n] = [lon0 + x0 / kx, lat0 + y0 / M, lon0 + x1 / kx, lat0 + y1 / M];
   const line = new Lines([xy]);
@@ -176,6 +187,10 @@ export async function bake(route, options, sources, progress = () => {}) {
   // (least), as painting them biggest first leaves it. The land's own come
   // after land_cover and land_use: held apart (mine, mineLeast) till then.
   const cls = new Uint8Array(W * H), scratch = new Uint8Array(W * H), least = new Float64Array(W * H);
+  // An area's corners cut to whole cells: towards 0, as Pillow has it (geom.js's
+  // fill); in a square of land down, so that a corner off its edge lies where
+  // the square beside it has it.
+  const whole = o.square ? Math.floor : Math.trunc;
   const cover = (g, fn) => {
     for (const rings of g.polys) {
       let a = Infinity, b = Infinity, cx = -Infinity, cy = -Infinity;
@@ -185,7 +200,7 @@ export async function bake(route, options, sources, progress = () => {}) {
       const j0 = Math.max(0, Math.trunc((y1 - cy) / CELL)), j1 = Math.min(H, Math.trunc((y1 - b) / CELL) + 1);
       if (i1 <= i0 || j1 <= j0) continue;
       const sw = i1 - i0, sh = j1 - j0, mask = scratch.subarray(0, sw * sh).fill(0);
-      const px = q => q.map((v, k) => (k % 2 ? (y1 - v) / CELL - j0 : (v - x0) / CELL - i0));
+      const px = q => q.map((v, k) => whole(k % 2 ? (y1 - v) / CELL - j0 : (v - x0) / CELL - i0));
       rings.forEach((q, k) => fill(mask, sw, sh, px(q), k ? 0 : 1));
       for (let j = 0; j < sh; j++) for (let i = 0; i < sw; i++) if (mask[j * sw + i]) fn((j0 + j) * W + i0 + i);
     }
@@ -196,7 +211,7 @@ export async function bake(route, options, sources, progress = () => {}) {
   };
   const trees = [], streams = [];
   const mine = new Uint8Array(W * H).fill(255), mineLeast = new Float64Array(W * H).fill(Infinity);
-  let coast = null;
+  let coast = o.square ? new Uint8Array(W * H) : null; // a square without land is sea, as that of the one beside it
   for await (const row of rows('land')) {
     const g = row.g;
     if (row.subtype === 'land') {
@@ -346,7 +361,7 @@ export async function bake(route, options, sources, progress = () => {}) {
   }
   const world = { id: o.id ?? '', lat0, lon0, land, style: o.style ?? styleOf(land, top), fog: o.fog ?? (o.far ? 9000 : 3500), signs: o.signs ?? (o.far ? 'km' : ''),
     x0, y1, W, H, dem: grid, cls, far: round.far ?? null, view: round.view ?? null, coarse: o.coarse, line, piece: o.piece ? { ...o.piece, margin: o.margin } : null,
-    houses, trees, roads, own, parts, pois, points, lines, streams, rails, towns };
+    houses, trees, roads, own: o.square ? [] : own, parts, pois, points, lines, streams, rails, towns };
   return gzip(pack(world));
 }
 

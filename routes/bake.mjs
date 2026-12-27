@@ -1,9 +1,10 @@
 // A route's world baked (web/js/engine/bake.js): the worlds of the app's own
 // routes (make worlds), and how the server bakes a route of one's own,
-// whole or in pieces (docs/server.md, "Worlds of one's own").
+// whole or in pieces, and a square of land beside a route's world
+// (docs/server.md, "Worlds of one's own").
 //
 //   node routes/bake.mjs <id | file.gpx> [--out file.bin] [--server URL] [--cache <dir> --cache-mb <n>]
-//   node routes/bake.mjs --pieces <dir> [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->
+//   node routes/bake.mjs --pieces <dir> [--server URL] [--cache <dir> --cache-mb <n>] <route.json | square.json | file.gpx | ->
 //   node routes/bake.mjs --profile [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->
 //
 // One of the app's routes (web/roads/<id>.json) is baked whole with its
@@ -22,7 +23,9 @@
 // whole; on a failure nothing is left. On stdout a line of JSON: first the
 // pieces it will bake ({plan: [{from, to, at}, ...]}), then as each stage
 // begins {piece, pieces, stage, mb}, once piece k is written there {made:
-// k, file}, and at the end {done, ...the numbers}.
+// k, file}, and at the end {done, ...the numbers}. A square of land,
+// {"origin", "square", "far"} as POST /api/worlds takes it, goes the same
+// way: one piece, of no length along a route.
 //
 // --profile gives the heights of a route taken as --pieces takes it, for
 // one posted without them (profile.js): on stdout a line {ele: [...]} of
@@ -333,23 +336,26 @@ function fits(r, o) {
   return W <= SIDE && H <= SIDE;
 }
 
-// The route of --pieces: a JSON file (or stdin) as POST /api/worlds takes
-// it, or a GPX file. Its id: the key it gives, else the file's name.
+// What --pieces bakes: a JSON file (or stdin) as POST /api/worlds takes it,
+// a route or a square of land ({ origin, square, far }), or a route's GPX
+// file. Its id: the key it gives, else the file's name.
 function routeOf(what) {
   if (what.endsWith('.gpx')) {
     const g = parseGpx(readFileSync(what, 'utf8')), r = build(g.name || basename(what, '.gpx'), g.points);
     if (!r) throw new Error(`${what}: no route in it`);
     return { id: basename(what, '.gpx'), route: { lat: r.lat, lon: r.lon, ele: r.ele } };
   }
-  const j = JSON.parse(readFileSync(what === '-' ? 0 : what, 'utf8')), p = j.points;
+  const { key, points: p, origin, square, far } = JSON.parse(readFileSync(what === '-' ? 0 : what, 'utf8')), id = String(key ?? basename(what, '.json'));
+  if (square) return { id, land: { origin, square, far } };
   if (!Array.isArray(p) || p.length < 2) throw new Error('no points');
-  return { id: String(j.key ?? basename(what, '.json')), route: { lat: p.map(q => q[0]), lon: p.map(q => q[1]), ele: p.map(q => q[2] ?? NaN) } };
+  return { id, route: { lat: p.map(q => q[0]), lon: p.map(q => q[1]), ele: p.map(q => q[2] ?? NaN) } };
 }
 
 async function inPieces(what, dir, sources, counts) {
-  const { id, route } = routeOf(what), t0 = performance.now(), c0 = process.cpuUsage();
-  const o = { ...defaults(route), id, origin: [route.lat[0], route.lon[0]] }, pieces = piecesOf(route, o);
-  for (const [k, p] of pieces.entries()) if (!fits(p.route, o)) throw new Error(`piece ${k + 1}: its points lie too far apart`);
+  const { id, route, land } = routeOf(what), t0 = performance.now(), c0 = process.cpuUsage();
+  const o = route ? { ...defaults(route), id, origin: [route.lat[0], route.lon[0]] } : { ...land, id };
+  const pieces = route ? piecesOf(route, o) : [{ from: 0, to: 0, at: 0, route: null }];
+  for (const [k, p] of pieces.entries()) if (route && !fits(p.route, o)) throw new Error(`piece ${k + 1}: its points lie too far apart`);
   const part = `${dir}.part`, say = x => process.stdout.write(JSON.stringify(x) + '\n');
   rmSync(part, { recursive: true, force: true });
   mkdirSync(part, { recursive: true });
@@ -358,7 +364,7 @@ async function inPieces(what, dir, sources, counts) {
     const index = [];
     let size = 0, largest = 0;
     for (const [k, p] of pieces.entries()) {
-      const world = await bake(p.route, { ...o, piece: { from: p.from, to: p.to, at: p.at } }, sources,
+      const world = await bake(p.route, { ...o, piece: route && { from: p.from, to: p.to, at: p.at } }, sources,
         ({ stage }) => say({ piece: k + 1, pieces: pieces.length, stage, mb: Math.round(counts.s3 / 1e5) / 10 }));
       // Named by its bytes: a browser keeps it a year, and a world baked again is another file.
       const file = `${k}-${createHash('sha256').update(new Uint8Array(world)).digest('hex').slice(0, 12)}.bin`;
