@@ -3,12 +3,15 @@
 // screen, and buttons with names. node test/ui/audit.mjs [folder] keeps a
 // picture of each screen there.
 import { mkdirSync } from 'node:fs';
-import { URL as HOME, bakery, demo, gpxFile, launch, pastRides, pieces, rider, serve, settings, sleep, tileHost } from './lib.mjs';
+import { URL as HOME, bakery, demo, gpxFile, launch, pastRides, pieces, rider as anyone, serve, settings, sleep, tileHost } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
 const SIZES = { small: [320, 568], phone: [390, 780], sideways: [740, 360], tablet: [1280, 800], ipad: [1024, 768], ipadAir: [1180, 820] };
 const found = new Map();
+// All ride the drawn road, also where the 3D worlds are made (make worlds): so it measures the same on every machine, and one without a GPU
+// has not a group's worlds to draw meanwhile.
+const rider = (b, name, me, o = {}) => anyone(b, name, me, { ...o, before: async ctx => { await ctx.route('**/worlds/*.bin', r => r.fulfill({ status: 404 })); await o.before?.(ctx); } });
 
 const check = () => {
   const bad = [];
@@ -309,7 +312,11 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await page.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (!samples.length) await new Promise(r => setTimeout(r, 200)); while (samples.length < 40) samples.push([...samples.at(-1)]); });
   await tap('Stop', { exact: true }); await tap('Stop de rit voor iedereen');
   await tap('De groep na de rit'); await page.locator('dialog .gsum').first().waitFor(); await see('group-after'); await page.keyboard.press('Escape');
-  await jo.waitForSelector('.lobby'); await jo.getByRole('button', { name: /Geen coach/ }).click(); await look(jo, 'lead');
+  // (Who rode for half a minute by then, on a slow machine, has a ride of their own to see first.)
+  const lobby = jo.locator('.lobby'), back = jo.getByRole('button', { name: 'Terug', exact: true });
+  await lobby.or(back).first().waitFor();
+  if (!(await lobby.count())) await back.click();
+  await lobby.waitFor(); await jo.getByRole('button', { name: /Geen coach/ }).click(); await look(jo, 'lead');
   // One put out, and who may come back.
   await tap('Terug'); await page.waitForSelector('.lobby');
   await page.locator('.rider', { hasText: 'Christiaan' }).click(); await tap('Uit de groep zetten'); await tap('Ja, zet Christiaan eruit');
