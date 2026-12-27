@@ -61,11 +61,12 @@ void main() {
     return;
   }
   int kit;
-  float two;
-  int c = dress(vPart, vOn, normalize(vOnN), kit, two);
-  vec3 n = normalize(vN), col = pow(mix(uPaint[c], uPaint[L_ACCENT], two), vec3(2.2));
-  float sun = max(0.0, dot(n, vec3(-0.46, -0.6, 0.65)));
+  float two, dim;
+  int c = dress(vPart, vOn, normalize(vOnN), kit, two, dim);
+  vec3 n = normalize(vN), col = pow(mix(uPaint[c], uPaint[L_ACCENT], two) * dim, vec3(2.2)), toSun = vec3(-0.46, -0.6, 0.65);
+  float sun = max(0.0, dot(n, toSun));
   col *= 0.42 + 0.2 * n.z + 0.72 * sun + 0.12 * max(0.0, n.x);
+  col += shine(c, n, vec3(0.0, -${Math.cos(UP).toFixed(5)}, ${Math.sin(UP).toFixed(5)}), toSun, vec3(0.8), vec3(0.6, 0.68, 0.75)) * min(dim, 1.0);
   o = vec4(pow(min(col, 1.0), vec3(1.0 / 2.2)), 1.0);
 }`;
 

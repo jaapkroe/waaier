@@ -29,9 +29,9 @@ const MODED = { relaxed: {}, racing: { racing: 1 }, sprinting: { racing: 1, spri
 // than relaxed; the wheels stand on the road. Each part hangs on
 // its bones: the bike's on the bike, the clothes and the skin on the body,
 // the shoes on the feet. Near by it is finer. The bike's frame, the helmet,
-// the shoes and the clothes are their paint alone (no folds drawn on the
-// cloth); the face is of skin. Every normal is whole, also where a skin
-// closes in a point (the torso's bottom).
+// the shoes and the clothes have no picture of what they are made of; the
+// face is of skin. Every normal is whole, also where a skin closes in a point
+// (the torso's bottom).
 for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bike, relaxed, racing and sprinting`, () => {
   const where = k => (['bike', 'front', 'rear', 'cranks'].includes(BONES[k]) ? 'bike' : BONES[k] === 'head' ? 'head' : BONES[k].startsWith('foot') ? 'feet' : 'body');
   const coarse = riderModel(woman), fine = riderModel(woman, true), look = lookOf('Anna', '#1f6feb', { woman });
@@ -44,7 +44,7 @@ for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bik
       (parts[where(m[i + 6])] ||= new Set()).add(PARTS[m[i + 7]].name);
     }
     assert.deepEqual(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, [...v].sort().join(' ')])), {
-      bike: 'dark frame steel tyre', head: 'face hair helmet lens stripe', body: 'hand jersey shin sleeve thigh', feet: 'shoe' });
+      bike: 'bottle dark frame steel tyre', head: 'face hair helmet lens stripe', body: 'hand jersey shin sleeve thigh', feet: 'shoe' });
   }
   assert.ok(fine.length > coarse.length * 2.5, 'finer near by');
   const made = Object.fromEntries(PARTS.map(p => [p.name, p.kit || 'paint']));
@@ -62,6 +62,21 @@ for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bik
     assert.ok(Math.max(...all.map(p => Math.abs(p[0]))) < 0.4 && Math.max(...all.map(p => Math.abs(p[1]))) < 1.05);
   }
   assert.ok(high(MODED.relaxed) > 1.5 && high(MODED.relaxed) < 1.8 && high(MODED.racing) < high(MODED.relaxed) - 0.1);
+});
+
+// All of a rider and its bike faces outward, so its light falls right on it, and it is made of
+// no more triangles than a group of them near by, or a bunch far off, has room for.
+test('a rider is whole from every side, of so many triangles', () => {
+  for (const woman of [false, true]) for (const fine of [false, true]) {
+    const m = riderModel(woman, fine), volume = {};
+    for (let i = 0; i < m.length; i += 3 * RIDER_CORNER) {
+      const [a, b, c] = [0, 1, 2].map(j => m.subarray(i + j * RIDER_CORNER, i + j * RIDER_CORNER + 3)), k = `${BONES[m[i + 6]]} ${PARTS[m[i + 7]].name}`;
+      volume[k] = (volume[k] || 0) + a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    }
+    for (const [k, v] of Object.entries(volume)) assert.ok(v > 0, `${k} is inside out`);
+    const n = m.length / RIDER_CORNER / 3;
+    assert.ok(n <= (fine ? 19500 : 5800), `${n} triangles`);
+  }
 });
 
 // Relaxed, the back leans some 45° ahead and the hands are on the hoods;

@@ -41,7 +41,7 @@ void main() {
 }`;
 
 // A rider (rider3d.js), lit here for each pixel: dressed by its part, in the
-// rider's colours (uPaint, by LOOKS), with the picture of what it is made of.
+// rider's colours (uPaint, by LOOKS), with the picture of what it is made of, and its gloss.
 export const RIDER_FS = `#version 300 es
 precision mediump float;
 ${SCENE}
@@ -73,10 +73,14 @@ float worn(int kit) {
 }
 void main() {
   int kit;
-  float two;
-  int c = dress(vPart, vOn, normalize(vOnN), kit, two);
-  vec3 n = normalize(vN), col = mix(uPaint[c], uPaint[L_ACCENT], two);
+  float two, dim;
+  int c = dress(vPart, vOn, normalize(vOnN), kit, two, dim);
+  vec3 n = normalize(vN), col = mix(uPaint[c], uPaint[L_ACCENT], two) * dim;
   if (uKits > 0.5 && kit < ${KIT.length}) col *= worn(kit);
-  o = vec4(hazed(graded(col * light(n, sunlit(n, 1.0) * vSunny, 1.0)), vFog, vP), 1.0);
+  float s = sunlit(n, 1.0) * vSunny;
+  // In the shade too the side towards the sun has the brighter part of the sky.
+  col *= light(n, s, 1.0 + 0.3 * dot(n, uToSun) - 0.12 * max(-n.z, 0.0));
+  col = sqrt(col * col + shine(c, n, normalize(-vP), uToSun, uSun * s, uSky) * min(dim, 1.0));
+  o = vec4(hazed(graded(col), vFog, vP), 1.0);
 }`;
 
