@@ -16,8 +16,8 @@ const check = () => {
   const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const rgb = s => { const m = s.match(/[\d.]+/g)?.map(Number) || [0, 0, 0, 0]; return { c: m.slice(0, 3), a: m[3] ?? 1 }; };
   const name = e => `${e.tagName.toLowerCase()}.${e.className || ''} "${(e.getAttribute('aria-label') || e.textContent).trim().slice(0, 30)}"`;
-  // The coach's screen scrolls: what lies beyond its edges is not there.
-  const box = e => { const r = e.getBoundingClientRect(); const c = e.closest('.cboard')?.getBoundingClientRect(); return c ? { left: r.left, right: r.right, top: Math.max(r.top, c.top), bottom: Math.min(r.bottom, c.bottom), width: r.width } : r; };
+  // The coach's screen scrolls, and so does the list of routes: what lies beyond its edges is not there.
+  const box = e => { const r = e.getBoundingClientRect(); const c = e.closest('.cboard, .routes-list')?.getBoundingClientRect(); return c ? { left: r.left, right: r.right, top: Math.max(r.top, c.top), bottom: Math.min(r.bottom, c.bottom), width: r.width } : r; };
   if (document.documentElement.scrollWidth > innerWidth + 1) bad.push('the page is wider than the screen');
   for (const e of top.querySelectorAll('button, a, input:not([hidden]), [role=switch]')) {
     const r = e.getBoundingClientRect();
