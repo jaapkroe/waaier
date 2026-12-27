@@ -18,13 +18,20 @@ export const URL = `http://localhost:${PORT}/`;
 // env: more settings for the server, as in waaier.env; flags: its flags, as
 // -games DIR. The map's tiles only from a tile host of the check's own
 // (tileHost), kept in a folder of this run alone, and no world is baked
-// (bakery plays that): the server reaches no other host.
+// (bakery plays that): the server reaches no other host. It goes with the
+// check, also with one that fails; and where another is on this port, left by
+// one before, that would be the one that is checked: then this says so.
 export async function serve(env = {}, flags = []) {
+  const answers = () => fetch(URL + 'api/health').then(r => r.ok, () => false);
+  for (let i = 0; await answers(); i++) { if (i > 20) throw new Error(`there is a server on port ${PORT} already`); await new Promise(r => setTimeout(r, 100)); }
   const dir = env.TILE_URL && mkdtempSync(join(tmpdir(), 'waaier-tiles-'));
   const tiles = env.TILE_URL ? { TILES: 'on', TILE_DIR: dir } : { TILES: 'off' };
   const s = spawn('go', ['run', './server', '-addr', `127.0.0.1:${PORT}`, '-web', 'web', ...flags], { stdio: 'inherit', detached: true, env: { ...process.env, BAKE: 'off', ...tiles, ...env } });
-  for (let i = 0; i < 100; i++) { try { if ((await fetch(URL + 'api/health')).ok) break; } catch { await new Promise(r => setTimeout(r, 300)); } }
-  return () => { try { process.kill(-s.pid); } catch { /* gone */ } if (dir) rmSync(dir, { recursive: true, force: true }); };
+  const stop = () => { try { process.kill(-s.pid); } catch { /* gone */ } if (dir) rmSync(dir, { recursive: true, force: true }); };
+  process.on('exit', stop);
+  for (const how of ['SIGINT', 'SIGTERM']) process.once(how, () => process.exit(1));
+  for (let i = 0; i < 100 && !(await answers()); i++) await new Promise(r => setTimeout(r, 300));
+  return stop;
 }
 
 // A tile host on this machine, for TILE_URL: for each tile a picture as a
