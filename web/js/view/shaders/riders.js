@@ -1,5 +1,6 @@
-// The riders of the 3D world (world3d.js): rider3d.js's models.
-import { BONES_N, BUILT, DRESS, KIT, LOOKS, PARTS } from '../rider3d.js';
+// The riders of the 3D world (world3d.js): body3d.js's models.
+import { DRESS, KIT, PARTS } from '../body3d.js';
+import { BONES_N, BUILT, LOOKS } from '../rider3d.js';
 import { SUNLIT } from '../shadows.js';
 import { CLOUDS, GRADED, HAZE, HAZED, LIGHT, SCENE } from './scene.js';
 

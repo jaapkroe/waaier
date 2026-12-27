@@ -7,7 +7,8 @@ import { RIDERS } from '../web/js/engine/company.js';
 import { COLOURS, DESIGNS, NAMED, outfit, seeded } from '../web/js/engine/kit.js';
 import { nearestFirst } from '../web/js/engine/seen.js';
 import { lightOf } from '../web/js/engine/sky.js';
-import { BONES, BONES_N, DRESS, HAIRS, LOOKS, MODES, PARTS, RIDER_CORNER, SKINS, lookFor, lookOf, pose, riderModel, riding } from '../web/js/view/rider3d.js';
+import { DRESS, PARTS, RIDER_CORNER, riderModel } from '../web/js/view/body3d.js';
+import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, lookFor, lookOf, pose, riding } from '../web/js/view/rider3d.js';
 import { LAYERS, Shadows } from '../web/js/view/shadows.js';
 import { CORNER, model } from '../web/js/view/trees3d.js';
 

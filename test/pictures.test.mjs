@@ -9,7 +9,7 @@ import { FRONTS } from '../web/js/engine/things.js';
 import { LEAVES } from '../web/js/view/leaves.js';
 import { BARKS, GROUNDS, KITS, WALLS, WIDE } from '../web/js/view/paintings.js';
 import { UNITS } from '../web/js/view/pictures.js';
-import { KIT } from '../web/js/view/rider3d.js';
+import { KIT } from '../web/js/view/body3d.js';
 import { GROUND_FS } from '../web/js/view/shaders/ground.js';
 import { SURFACES, weather } from '../web/js/view/signs3d.js';
 

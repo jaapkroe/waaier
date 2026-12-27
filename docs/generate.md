@@ -49,7 +49,7 @@ RTX 5070 Ti.
 In `generate/textures.py`: photos straight from above, or straight at a wall,
 that go on in every direction. The lists of what there is are in the app:
 `MATERIALS` in `engine/scenery.js` (ground and roads), `KIT` in
-`view/rider3d.js` (skin, hair, tyres), `SURFACES` in `view/signs3d.js` and
+`view/body3d.js` (skin, hair, tyres), `SURFACES` in `view/signs3d.js` and
 `FRONTS` in `engine/things.js` (walls and roofs). Large patches of light and
 dark are evened out, or a field of them shows a pattern. Ten seconds each.
 

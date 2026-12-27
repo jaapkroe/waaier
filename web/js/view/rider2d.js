@@ -5,7 +5,7 @@
 import { DESIGNS } from '../engine/kit.js';
 
 // A design (of DESIGNS) in its second colour over a jersey from the hem to
-// the collar, in the box (x, y, w, h); as DRESS in rider3d.js has it on the
+// the collar, in the box (x, y, w, h); as DRESS in body3d.js has it on the
 // torso, where the box is 0.34 m wide and 0.505 m high.
 function design(ctx, name, second, x, y, w, h) {
   const box = (x0, z0, x1, z1) => ctx.fillRect(x + x0 * w, y + (1 - z1) * h, (x1 - x0) * w, (z1 - z0) * h);

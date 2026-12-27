@@ -2,7 +2,7 @@
 // docs/world3d.md, "Pictures"): of each material of the ground and the roads
 // (engine/scenery.js's MATERIALS), of the houses' walls and roofs
 // (engine/things.js's FRONTS), of the riders' skin, hair and tyres
-// (rider3d.js's KIT), and of the trees' barks (SHEETS), by name. Each repeats
+// (body3d.js's KIT), and of the trees' barks (SHEETS), by name. Each repeats
 // over its own width.
 //
 // glsl: `vec4 paint(vec2 u)`, of a place u (0..1, on a wall u.y downward) its

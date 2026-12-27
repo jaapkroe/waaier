@@ -6,7 +6,7 @@ import { FITS } from '../web/js/engine/fittings.js';
 import * as S from '../web/js/engine/scenery.js';
 import * as R from '../web/js/engine/route.js';
 import { indexed } from '../web/js/view/indexed.js';
-import { RIDER_CORNER, riderModel } from '../web/js/view/rider3d.js';
+import { RIDER_CORNER, riderModel } from '../web/js/view/body3d.js';
 import { CORNER, model } from '../web/js/view/trees3d.js';
 import { ALPE, NIJMEGEN, ROADS, SCHAUINSLAND, WOODS, leg } from './roads.mjs';
 

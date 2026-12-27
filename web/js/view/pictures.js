@@ -11,7 +11,7 @@ import { FRONTS } from '../engine/things.js';
 import { LEAVES } from './leaves.js';
 import { Painter } from './paint.js';
 import { BARKS, GROUNDS, KITS, WALLS, WIDE } from './paintings.js';
-import { KIT } from './rider3d.js';
+import { KIT } from './body3d.js';
 
 // Of each kind its pictures (list), what paints them, by name (of), the unit of its array and that of its slopes,
 // how large its layers are at most, and where the server has a model's.

@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { lapsOf } from '../../web/js/engine/race.js';
 import { MATERIALS, SHEETS, materialPicture, sheetPicture } from '../../web/js/engine/scenery.js';
 import { skyPicture } from '../../web/js/engine/sky.js';
-import { KIT } from '../../web/js/view/rider3d.js';
+import { KIT } from '../../web/js/view/body3d.js';
 import { SURFACES } from '../../web/js/view/signs3d.js';
 import { FRONTS } from '../../web/js/engine/things.js';
 import { layersOf, model } from '../../web/js/view/trees3d.js';

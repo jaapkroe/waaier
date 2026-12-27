@@ -17,7 +17,7 @@ try {
   await page.goto(APP);
   const got = await page.evaluate(async () => {
     const [{ Pictures }, { wholeOf }, { GROUNDS, WALLS, KITS, BARKS }, { MATERIALS, SHEETS }, { FRONTS }, { KIT }] = await Promise.all(['/js/view/pictures.js', '/js/view/paint.js', '/js/view/paintings.js',
-      '/js/engine/scenery.js', '/js/engine/things.js', '/js/view/rider3d.js'].map(m => import(m)));
+      '/js/engine/scenery.js', '/js/engine/things.js', '/js/view/body3d.js'].map(m => import(m)));
     const gl = new OffscreenCanvas(8, 8).getContext('webgl2'), f = gl.createFramebuffer(), real = window.fetch;
     // A model's picture of asphalt, all of one colour, and of nothing else.
     const flat = new OffscreenCanvas(16, 16), g = flat.getContext('2d');

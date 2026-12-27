@@ -11,7 +11,7 @@ import { NEAR, heavy, odd } from './odd.mjs';
 import { ALPE, CAUBERG, GLOCKNER, GOLDEN, HILLS, KWAREMONT, NIJMEGEN, POSBANK, ROADS, SCHAUINSLAND, leg, metreAt, upAndDown } from './roads.mjs';
 import { BELOW, bake } from '../web/js/engine/bake.js';
 import { rgb, terrarium } from './png.mjs';
-import { KIT } from '../web/js/view/rider3d.js';
+import { KIT } from '../web/js/view/body3d.js';
 import { SURFACES } from '../web/js/view/signs3d.js';
 import { layersOf, model } from '../web/js/view/trees3d.js';
 import { FIT, STUFF } from '../web/js/engine/fittings.js';
