@@ -3,6 +3,7 @@
 import { FRONTS } from '../things.js';
 import { EX, ROAD_STEP } from './levels.js';
 import { hash2, hex, noise, wrap } from './maths.js';
+import { CONCRETE_MAT, STEEL_MAT, runAt } from './land.js';
 import { TOP } from './sides.js';
 
 // How a guard rail of steel is bent, seen along it: [m to the road, m up].
@@ -35,9 +36,13 @@ export function putRails(W) {
     };
     // A way it faces: to the road, up, along; both: seen from both sides.
     const cos = Math.cos(A.dir), sin = Math.sin(A.dir), way = (to, up, along = 0, both = 0) => [-cos * s * to + sin * along, sin * s * to + cos * along, up, both];
-    const quad = (pts, n3, c, mat = 0, ao = [1, 1, 1, 1]) => m.quad(...pts.map(([x, y, z], i) => { grow(b, x, y, z); return m.v(x, y, z, n3, c, mat, ao[i]); }));
+    const quad = (pts, n3, c, mat = 0, ao = [1, 1, 1, 1], run = null) => m.quad(...pts.map(([x, y, z], i) => {
+      grow(b, x, y, z);
+      return m.v(x, y, z, n3, c, mat, ao[i], run ? 1 : 0, run ? run[i] : 0);
+    }));
     // A band from (o0, up0) to (o1, up1) all along, as high as the rail is there.
-    const band = (o0, up0, o1, up1, n3) => quad([pt(0, o0, up0 * high[0]), pt(0, o1, up1 * high[0]), pt(1, o1, up1 * high[1]), pt(1, o0, up0 * high[1])], n3, steel);
+    const band = (o0, up0, o1, up1, n3) => quad([pt(0, o0, up0 * high[0]), pt(0, o1, up1 * high[0]), pt(1, o1, up1 * high[1]), pt(1, o0, up0 * high[1])], n3, steel,
+      of === 'barrier' ? CONCRETE_MAT : of === 'logs' ? 0 : STEEL_MAT, [1, 1, 1, 1], [A.m, A.m, B.m, B.m].map(runAt));
     if (steel) {
       if (round) for (const up of round.up) {
         // Seen from the road, and from over it: four of its six sides.
@@ -58,7 +63,7 @@ export function putRails(W) {
         const t = (m - A.m) / (B.m - A.m), h = 0.7 * mix(high, t), dark = steel.map(v => v * 0.86);
         const w = (round?.post || 0.05) / ROAD_STEP, deep = round ? 2 * round.post : 0.11, o = round ? OUT - round.post : 0.62;
         if (h < 0.3) continue;
-        const side = ([t0, o0], [t1, o1], n3) => quad([pt(t0, o0, -0.3), pt(t1, o1, -0.3), pt(t1, o1, h), pt(t0, o0, h)], n3, dark);
+        const side = ([t0, o0], [t1, o1], n3) => quad([pt(t0, o0, -0.3), pt(t1, o1, -0.3), pt(t1, o1, h), pt(t0, o0, h)], n3, dark, of === 'logs' ? 0 : STEEL_MAT);
         side([t - w, o], [t - w, o + deep], way(0, 0, -1, 1));
         side([t - w, o], [t + w, o], way(1, 0));
         side([t - w, o + deep], [t + w, o + deep], way(-1, 0));

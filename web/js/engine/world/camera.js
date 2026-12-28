@@ -102,6 +102,20 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
   return { x: c.x, y: c.y, ground: c.z, z: c.z + high, yaw: wrap(yaw), pitch, zoom };
 }
 
+// The view from the bike: out of my own eyes, `at` m ahead of the middle of the bike and over the road, on a point so many m ahead (look)
+// and so many rad under it (down), through a lens so much of the usual one (zoom). It turns softly, as a head does. eye, was, dt: as camera's.
+// barsFrom: how far up the lens looks through which my arms and the bars are drawn, down to them: they are (bars: m ahead and up) so many
+// rad (foot) under its middle, at the foot of the picture, where one has to look down for them in life. rise: how the road goes up there, rad.
+export const ONBIKE = { look: 14, down: 0.15, zoom: 0.68, bars: [0.6, 0.97], foot: 0.3 };
+export const barsFrom = (at, rise = 0) => rise + Math.atan2(ONBIKE.bars[1] - at[1], ONBIKE.bars[0] - at[0]) + ONBIKE.foot;
+export function onBike(place, d, eye = 0, at = [0.3, 1.55], was = null, dt = 0) {
+  const c = place.ride(d + at[0], eye), t = place.ride(d + ONBIKE.look, eye), high = at[1];
+  const want = Math.atan2(t.x - c.x, t.y - c.y), up = Math.atan2((t.z - c.z) * EX, Math.hypot(t.x - c.x, t.y - c.y)) - ONBIKE.down;
+  const near = (a, b, k) => a + wrap(b - a) * Math.min(1, dt * k);
+  return { x: c.x, y: c.y, ground: c.z, z: c.z + high, yaw: wrap(was ? near(was.yaw, want, 8) : want),
+    pitch: was ? near(was.pitch, up, 4) : up, zoom: ONBIKE.zoom, rise: up + ONBIKE.down };
+}
+
 // How wide and high a picture made for fr is from its middle, at the usual
 // lens: the tangents of its half angles (lens), for camera.
 export const half = fr => { const F = Math.max(fr.h * 0.95, fr.w * 0.5); return { w: fr.w / 2 / F, h: fr.h / 2 / F }; };
@@ -188,10 +202,11 @@ export function acrossAt(path, route, d) {
 // fr: the part of the screen the picture is made for ({x, y, w, h}), where
 // the numbers over it leave it free; the rest of the screen shows more of
 // the same around it.
-export function lens(cam, w, h, fr = { x: 0, y: 0, w, h }) {
+// near: nothing nearer is drawn, m; far: nor further.
+export function lens(cam, w, h, fr = { x: 0, y: 0, w, h }, near = NEAR, far = FAR) {
   const F = Math.max(fr.h * 0.95, fr.w * 0.5) * (cam.zoom || 1), mx = fr.x + fr.w / 2, my = fr.y + fr.h / 2;
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw), sp = Math.sin(cam.pitch), cp = Math.cos(cam.pitch);
-  const ax = (2 * F) / w, ay = (2 * F) / h, A = (FAR + NEAR) / (FAR - NEAR), B = (-2 * FAR * NEAR) / (FAR - NEAR);
+  const ax = (2 * F) / w, ay = (2 * F) / h, A = (far + near) / (far - near), B = (-2 * far * near) / (far - near);
   // right = cy·dx − sy·dy; up = −sy·sp·dx − cy·sp·dy + cp·dz; ahead = sy·cp·dx + cy·cp·dy + sp·dz
   const m = new Float32Array([
     ax * cy, -ay * sy * sp, A * sy * cp, sy * cp,
@@ -206,7 +221,7 @@ export function lens(cam, w, h, fr = { x: 0, y: 0, w, h }) {
   const project = (x, y, z) => {
     const dx = x - cam.x, dy = y - cam.y, dz = lift(z, dx, dy);
     const f0 = dx * sy + dy * cy, f = f0 * cp + dz * sp;
-    if (f < NEAR) return null;
+    if (f < near) return null;
     return [mx + (F * (dx * cy - dy * sy)) / f, my - (F * (-f0 * sp + dz * cp)) / f, f, F / f];
   };
   return { m, F, project, lift, low, curve, horizon: my + F * Math.tan(cam.pitch) };

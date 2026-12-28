@@ -48,6 +48,11 @@ export const WATERS = [WATER, SEA];
 // The materials (Mesh.v) without a picture: 0 what is but its colour, and
 // between MATERIALS' and things.js's FRONT_AT the paint of a road's lines, and water.
 export const PAINT_MAT = 30, WATER_MAT = 31;
+// Concrete and steel, whose joints, stains and rust the shader makes (shaders/ground.js's weathered): Mesh.v's a: 0.5 kerbstones, 1 a length
+// cast in pieces, 0 as the world lies; b: how far along it that is.
+export const CONCRETE_MAT = 28, STEEL_MAT = 29;
+export const RUN = 20; // m along till it goes back again, so that what is one all along needs no seam
+export const runAt = m => { const u = ((m % (2 * RUN)) + 2 * RUN) % (2 * RUN); return (u > RUN ? 2 * RUN - u : u) / RUN; };
 // Of each material, by name, and of each kind of land: what a corner of it has in its alpha.
 export const MAT = Object.fromEntries(MATERIALS.map((m, i) => [m.name, i + 1]));
 export const LAND_MAT = new Uint8Array(VINEYARD + 1);

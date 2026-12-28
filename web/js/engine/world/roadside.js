@@ -3,7 +3,7 @@
 // the shoulder, or a kerb and a pavement in town; what holds the land
 // (faces.js), and the land to where the rest of it goes on (small.js).
 import { faces } from './faces.js';
-import { GROUND, MAT, PAVED, ROCK, SLABS, SNOWY, WATER, WATER_MAT } from './land.js';
+import { CONCRETE_MAT, GROUND, MAT, PAVED, ROCK, SLABS, SNOWY, WATER, WATER_MAT, runAt } from './land.js';
 import { EX, ROAD_STEP } from './levels.js';
 import { blend, hex } from './maths.js';
 import { EDGE, FOOT, LAST, LIP, SHOULDER, TOP } from './sides.js';
@@ -55,8 +55,8 @@ export function roadside(W) {
   // or outside it: its colour, its material and how open it lies.
   const look = (o, p, j, inside, town) => {
     const x = o.X[j], y = o.Y[j], z = o.Z[j];
-    if (j === EDGE) return town && !inside ? [kerbOf(p), 0, 0.62] : [hex(p.q.colour), MAT[p.q.mat], o.open ? 1 : 0.86];
-    if (town && j <= TOP) return (inside && j <= FOOT) || (detail && j < FOOT) ? [snowed(kerbOf(p), z), 0, 1] : [snowed(SLAB, z), MAT.slabs, 1];
+    if (j === EDGE) return town && !inside ? [kerbOf(p), CONCRETE_MAT, 0.62] : [hex(p.q.colour), MAT[p.q.mat], o.open ? 1 : 0.86];
+    if (town && j <= TOP) return (inside && j <= FOOT) || (detail && j < FOOT) ? [snowed(kerbOf(p), z), CONCRETE_MAT, 1] : [snowed(SLAB, z), MAT.slabs, 1];
     // A path through a town's paving has no verge.
     if ((j === LIP || j === SHOULDER) && cls.nearest(x, y) === PAVED) return [snowed(SLAB, z), MAT.slabs, 1];
     if (j === LIP) return [snowed(GRIT, z), MAT.dirt, 0.8];
@@ -76,7 +76,8 @@ export function roadside(W) {
     const z = o.Z[i] - (i > EDGE && (o.low >> i) & 1 ? 0.22 : 0), l = look(o, p, i, i > j, town);
     const g = Math.max(-8, Math.min(8, ((o.Z[i1] - o.Z[i0]) * EX) / Math.max(0.01, o.E[i1] - o.E[i0]))) * o.s;
     grow(b, o.X[i], o.Y[i], z);
-    shared.set(key, (v = m.v(o.X[i], o.Y[i], z, l[1] === WATER_MAT ? [0, 0, 1] : [p.up[0] - g * p.ca, p.up[1] + g * p.sa, 1], l[0], l[1], l[2])));
+    shared.set(key, (v = m.v(o.X[i], o.Y[i], z, l[1] === WATER_MAT ? [0, 0, 1] : [p.up[0] - g * p.ca, p.up[1] + g * p.sa, 1], l[0], l[1], l[2],
+      ...(l[1] === CONCRETE_MAT ? [0.5, runAt(p.m)] : []))));
     return v;
   };
   // A kerb painted in turns, from its point j to i: a piece of STRIPE m in each colour.

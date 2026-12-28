@@ -1,6 +1,6 @@
 // The ground, the roads and the houses: all of the 3D world (world3d.js)
 // that is not a tree, a rider or a sign. docs/world3d.md, "A corner" and "Materials".
-import { ALONG, EX, MATERIALS, ORIGIN, PAINT_MAT, PARCEL, WATER_MAT, liftOf } from '../../engine/seen.js';
+import { ALONG, EX, MATERIALS, ORIGIN, PAINT_MAT, PARCEL, CONCRETE_MAT, RUN, STEEL_MAT, WATER_MAT, liftOf } from '../../engine/seen.js';
 import { FRONTS, FRONT_AT } from '../../engine/things.js';
 import { GROUNDS } from '../paintings.js';
 import { OPEN, SUNLIT } from '../shadows.js';
@@ -11,7 +11,7 @@ const N = MATERIALS.length;
 const list = (type, name, of) => `const ${type} ${name}[${of.length}] = ${type.split(' ').pop()}[](${of.join(', ')});`;
 // Of every material by its number (Mesh.v): how much darker the rain makes it, and how much of the sky it then shows.
 const WET = Array.from({ length: FRONT_AT + FRONTS.length }, (_, i) => {
-  const m = MATERIALS[i - 1] || (i === PAINT_MAT ? { dark: 0.1 } : {});
+  const m = MATERIALS[i - 1] || (i === PAINT_MAT ? { dark: 0.1 } : i === CONCRETE_MAT ? { dark: 0.25, shine: 0.1 } : {});
   return `vec2(${f3(m.dark || 0)}, ${f3(m.shine || 0)})`;
 });
 
@@ -350,6 +350,30 @@ vec3 mountain(vec3 c, inout highp vec3 n, inout float s, float water, float away
   d = mix(d, vec3(0.95), lies * (1.0 - smoothstep(mix(0.24, 0.42, deep), mix(0.4, 0.62, deep), steep + 0.2 * rough)));
   return mix(c, d, much);
 }
+// Concrete and steel (land.js's CONCRETE_MAT, STEEL_MAT) as the weather leaves them. Concrete: cast in lengths with a joint between them, or
+// kerbstones, each of a tone of its own; mottled, with dirt that ran down its faces and moss where it stays damp. Steel: dull in patches,
+// and rust here and there.
+vec3 weathered(vec3 c, bool concrete, highp vec3 ex, highp vec3 ey, highp vec3 n) {
+  highp vec3 p = vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), f = cross(ex, ey);
+  highp vec2 q = along(f.xy, 8.0);
+  bool laid = vOwn.x > 0.2, up = abs(f.z) > 0.7 * length(f);
+  highp float to = dot(p.xy, q), run = laid ? vOwn.y * ${f3(RUN)} : to, wide = fwidth(run);
+  vec3 side = sides(n);
+  vec4 big = over(p, ex, ey, side, 9.0), small = over(p.yzx, ex.yzx, ey.yzx, side.yzx, 1.7);
+  // What ran down a face: stripes along it, drawn out down it.
+  float ran = up ? 0.0 : textureGrad(uWide, vec3(to / 2.3, p.z / 19.0, 0.0), vec2(dot(ex.xy, q) / 2.3, ex.z / 19.0), vec2(dot(ey.xy, q) / 2.3, ey.z / 19.0)).b;
+  if (concrete) {
+    float len = laid && vOwn.x < 0.75 ? 1.0 : 4.0;
+    highp float at = run / len;
+    float gap = laid || !up ? (1.0 - smoothstep(0.007, 0.011 + wide, abs(fract(at + 0.5) - 0.5) * len)) * min(1.0, 0.02 / max(wide, 0.02)) : 0.0;
+    c *= (0.94 + 0.12 * pair(int(floor(at)), 77)) * (1.0 + 0.5 * (big.g - 0.5) + 0.3 * (small.r - 0.5));
+    c *= 1.0 - 0.28 * smoothstep(0.5, 0.7, ran);
+    c = mix(c, c * vec3(0.66, 0.72, 0.5), 0.55 * smoothstep(0.55, 0.7, big.b + 0.25 * (small.g - 0.5)));
+    return c * (1.0 - 0.6 * gap);
+  }
+  float rust = smoothstep(0.6, 0.72, 0.65 * big.r + 0.35 * small.g) + 0.5 * smoothstep(0.62, 0.78, ran);
+  return mix(c * (1.0 + 0.24 * (small.b - 0.5) + 0.2 * (big.g - 0.5)), vec3(0.4, 0.24, 0.14) * (0.8 + 0.5 * small.r), 0.75 * min(rust, 1.0));
+}
 uniform sampler2D uMirror;
 uniform highp vec4 uGlass;
 vec3 mirrored(highp vec3 v, highp vec3 r, highp vec2 slope, float rough) {
@@ -513,7 +537,9 @@ void main() {
     }
   }
   if (vAt.w >= 0.0) c = front(vOf.w, vAt.w, c, lit, ex, ey, fine);
-  float s = sunlit(n, 1.0) * shaded(vW + uOrigin);
+${far ? '' : `  bool concrete = vOf.x == ${CONCRETE_MAT - 1};
+  if (uPhotos > 0.0 && near > 0.0 && (concrete || vOf.x == ${STEEL_MAT - 1})) c = mix(c, weathered(c, concrete, ex, ey, n), near);
+`}  float s = sunlit(n, 1.0) * shaded(vW + uOrigin);
   if (uSnow != 0.0 && vOf.z != -2 && vOf.w < 0 && (vOf.x == ${WATER_MAT - 1} || (vOf.x >= 0 && vOf.x < ${N} && MADE[vOf.x].z > 0.0))) {
     c = mountain(c, lit, s, water, away, dot(vPart, vec3(equal(vOf.xyz, ivec3(${ROCK_AT})))),
       dot(vPart, vec3(equal(vOf.xyz, ivec3(${WOOD_AT})))), ex, ey);

@@ -5,8 +5,9 @@
 // The piers of the Oosterschelde's barrier are found by how they stand
 // (piersOf). Drawn as house.js draws. No DOM. docs/world3d.md, "Landmarks".
 import { hash, hex, made } from './things.js';
+import { CONCRETE_MAT, STEEL_MAT } from './world/land.js';
 
-const WHITE = hex('#e6e4dc'), RUBBLE = hex('#a89d8a'), OCHRE = hex('#b08f62'), CONCRETE = hex('#8d8370'), PALE = hex('#ccd3d7'), TUBE = hex('#eceeee'), DARK = hex('#3b3f44');
+const WHITE = hex('#e6e4dc'), RUBBLE = hex('#a89d8a'), OCHRE = hex('#b08f62'), CONCRETE = hex('#a29a8a'), PALE = hex('#ccd3d7'), TUBE = hex('#eceeee'), DARK = hex('#3b3f44');
 const RED = hex('#b23a30'), IRON = hex('#4d4a46'), TILES = hex('#8f4a38'), GREEN = hex('#2f5a3e'), CREAM = hex('#e9e2cf'), FIRS = ['#33482a', '#3d5430', '#2c4027'].map(hex);
 const PUDDLED = hex('#7d6a52'), GRANITE = hex('#b08a74'), GOLD = hex('#d9b13c');
 
@@ -106,18 +107,18 @@ export function pier({ P, F }, { x, y, l, w, ang, z0, zr, side, next }) {
   const deep = 2.9, v0 = w / 2 - deep / 2 + 0.2;
   // Its foot, wider, to just over the water: there the stairs begin.
   const foot = z0 + Math.max(0.7, Math.min(1.6, zr - z0 - 1.8));
-  box(P, 0, 0, z0 - 5, l + 0.6, w + 3, 5 + foot - z0, CONCRETE.map(c => c * 0.8), CONCRETE.map(c => c * 0.9), made('plaster'));
+  box(P, 0, 0, z0 - 5, l + 0.6, w + 3, 5 + foot - z0, CONCRETE.map(c => c * 0.8), CONCRETE.map(c => c * 0.9), CONCRETE_MAT);
   for (const s of [-1, 1]) {
     const [px, py] = b2(s * v0);
-    P.box(px, py, z0 + 0.4, l * 0.82, deep, zr + 6 - z0 - 0.4, ang, CONCRETE, CONCRETE, made('plaster'));
+    P.box(px, py, z0 + 0.4, l * 0.82, deep, zr + 6 - z0 - 0.4, ang, CONCRETE, CONCRETE, CONCRETE_MAT);
     // A collar round its head, and where the road passes.
-    P.box(px, py, zr + 5.5, l * 0.88, deep + 0.4, 0.5, ang, CONCRETE.map(c => c * 1.12), null, 0, true);
+    P.box(px, py, zr + 5.5, l * 0.88, deep + 0.4, 0.5, ang, CONCRETE.map(c => c * 1.12), null, CONCRETE_MAT, true);
   }
   // Between them, what carries the machines.
-  box(P, 0, 0, zr - 1.6, l * 0.7, w - 2 * deep + 0.6, 1.2, PALE, PALE, 0);
+  box(P, 0, 0, zr - 1.6, l * 0.7, w - 2 * deep + 0.6, 1.2, PALE, PALE, STEEL_MAT);
   // The steel box, with a ledge under its lid.
   const [bx, by] = b2(0);
-  P.box(bx, by, zr + 6, l, w + 0.5, 2.7, ang, PALE, PALE.map(c => c * 0.94), 0, true);
+  P.box(bx, by, zr + 6, l, w + 0.5, 2.7, ang, PALE, PALE.map(c => c * 0.94), STEEL_MAT, true);
   P.box(bx, by, zr + 8.5, l + 0.5, w + 1, 0.22, ang, TUBE, TUBE, 0, true);
   const lift = l * 0.27;
   for (const s of [-1, 1]) {
@@ -159,7 +160,7 @@ export function pier({ P, F }, { x, y, l, w, ang, z0, zr, side, next }) {
   // The gate, along the line to the next: its head under the road, its foot in the water where that is near.
   const L = Math.hypot(next[0] - x, next[1] - y), ux = (next[0] - x) / L, uy = (next[1] - y) / L, a = l / 2 - 0.6, b = L - l / 2 + 0.6, on = (t, z, o = 0) =>
     [x + ux * t - uy * o, y + uy * t + ux * o, z], hi = zr - 0.9, lo = Math.min(z0 + 1.3, hi - 2.6), turn = Math.atan2(uy, ux), [mx, my] = on((a + b) / 2, 0);
-  P.box(mx, my, lo, b - a, 0.3, hi - lo, turn, PALE.map(c => c * 0.72), PALE.map(c => c * 0.8));
+  P.box(mx, my, lo, b - a, 0.3, hi - lo, turn, PALE.map(c => c * 0.72), PALE.map(c => c * 0.8), STEEL_MAT);
   if (!F) return;
   for (const o of [-1.1, 1.1]) {
     for (const z of [lo + 0.2, hi]) F.pipe(on(a, z, o), on(b, z, o), 0.24, TUBE, { small: false });

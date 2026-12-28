@@ -2,7 +2,7 @@
 import { bridgeAt } from '../landmarks.js';
 import { colourOf, made } from '../things.js';
 import { lookOf } from './classes.js';
-import { WATER } from './land.js';
+import { WATER, CONCRETE_MAT, STEEL_MAT } from './land.js';
 import { EX, JOIN, M, OVER_SELF, ROAD_STEP } from './levels.js';
 import { hex, smooth, spot } from './maths.js';
 import { runOf } from './over.js';
@@ -301,7 +301,7 @@ export function drawBridges(W) {
       const out = [(y1 - y0) / len, -(x1 - x0) / len, 0];
       const v = [[x0, y0, z0], [x1, y1, z0], [x1, y1, z1], [x0, y0, z1]].map(([x, y, z]) => {
         grow(b, x, y, z);
-        return m.v(x, y, z, out, CONCRETE);
+        return m.v(x, y, z, out, CONCRETE, CONCRETE_MAT);
       });
       m.quad(v[0], v[1], v[2], v[3]);
     }
@@ -311,7 +311,7 @@ export function drawBridges(W) {
     const p = road[n], [l, r] = wide.map(v => v - 0.05), u = (-out * ABUT) / 2, v = (r - l) / 2, x = p.x + p.sa * u + p.ca * v, y = p.y + p.ca * u - p.sa * v;
     if (!ours(p.d) || twice[n] || !road[n - 2 * out]) continue;
     const low = Math.min(...[-l, 0, r].flatMap(o => [0, 1].map(k => { const t = -out * ABUT * (1 + k); return G.at(p.x + p.sa * t + p.ca * o, p.y + p.ca * t - p.sa * o); }))) - 1;
-    if (p.z - low > 2) penAt(x, y, 'road').box(x, y, low, l + r, ABUT, Math.min(p.z, road[n - 2 * out].z) - 0.6 - low, Math.atan2(-p.sa, p.ca), CONCRETE);
+    if (p.z - low > 2) penAt(x, y, 'road').box(x, y, low, l + r, ABUT, Math.min(p.z, road[n - 2 * out].z) - 0.6 - low, Math.atan2(-p.sa, p.ca), CONCRETE, CONCRETE, CONCRETE_MAT);
   }
   // The arch over a river: of steel, a sixth as high as it is long; its
   // ribs beside our road and beyond the roadway of the bridge, or each side
@@ -335,7 +335,7 @@ export function drawBridges(W) {
     if (!ours((p.d + q.d) / 2)) return;
     const long = Math.hypot(q.x - p.x, q.y - p.y), ang = Math.atan2(q.y - p.y, q.x - p.x), c = hex(known(p.x, p.y).chains);
     for (const e of [-WALK, WALK]) {
-      penAt(x, y, 'road').box(x - Math.sin(ang) * e, y + Math.cos(ang) * e, (p.z + q.z) / 2 + HIGH_UP, long, 3.2, 4, ang, c, c.map(v => v * 0.8), 0, true);
+      penAt(x, y, 'road').box(x - Math.sin(ang) * e, y + Math.cos(ang) * e, (p.z + q.z) / 2 + HIGH_UP, long, 3.2, 4, ang, c, c.map(v => v * 0.8), STEEL_MAT, true);
     }
   }
   // The cables of a suspension bridge, in colour c, each side 0.6 m beyond
@@ -361,7 +361,7 @@ export function drawBridges(W) {
     };
     const quad = (pts, ...n) => {
       const b2 = blockAt((pts[0][0] + pts[2][0]) / 2, (pts[0][1] + pts[2][1]) / 2), m = meshOf(b2, 'road');
-      const v = pts.map(([x, y, z]) => { grow(b2, x, y, z); return m.v(x, y, z, n, c); });
+      const v = pts.map(([x, y, z]) => { grow(b2, x, y, z); return m.v(x, y, z, n, c, STEEL_MAT); });
       m.quad(v[0], v[1], v[2], v[3]);
     };
     // Of eight sides, each corner facing its own way, so it shades round, also close by.
@@ -371,7 +371,7 @@ export function drawBridges(W) {
         const u = Math.cos((k * Math.PI) / 4), w = Math.sin((k * Math.PI) / 4);
         const x = Q[0] + sx * u * r, y = Q[1] + sy * u * r, z = Q[2] + w * r;
         grow(b2, x, y, z);
-        return m.v(x, y, z, [sx * u, sy * u, w], c);
+        return m.v(x, y, z, [sx * u, sy * u, w], c, STEEL_MAT);
       });
       const ra = ring(A), rb = ring(B);
       for (let k = 0; k < 8; k++) m.quad(ra[k], ra[(k + 1) % 8], rb[(k + 1) % 8], rb[k]);
@@ -379,7 +379,7 @@ export function drawBridges(W) {
     for (const n of [a, b]) for (const e of [-1, 1]) {
       if (!ours(road[n].d)) continue;
       const p = road[n], [x, y] = rimAt(n, e, 1.3), foot = Math.min(p.z - 1.1, G.at(x, y) - 1); // outside the railing
-      penAt(x, y, 'road').box(x, y, foot, 5, 2.4, p.z + LOW + 1.5 - foot, Math.atan2(Math.cos(p.dir), Math.sin(p.dir)), CONCRETE);
+      penAt(x, y, 'road').box(x, y, foot, 5, 2.4, p.z + LOW + 1.5 - foot, Math.atan2(Math.cos(p.dir), Math.sin(p.dir)), CONCRETE, CONCRETE, CONCRETE_MAT);
     }
     for (const [n0, z0, n1, z1, sag] of runs) {
       const zAt = n => { const t = (n - n0) / Math.max(1, n1 - n0); return Math.max(road[n].z + LOW, z0 + (z1 - z0) * t - 4 * sag * t * (1 - t)); };

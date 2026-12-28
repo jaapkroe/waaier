@@ -4,7 +4,7 @@ import { pattern } from '../lines.js';
 import { PATH } from '../looks.js';
 import { hintsOf, stretchesFrom, stretchesOn } from '../stretches.js';
 import { ONE, isThrough, looksOf, sidesOf } from './classes.js';
-import { MAT, PAINT_MAT } from './land.js';
+import { CONCRETE_MAT, MAT, PAINT_MAT, runAt } from './land.js';
 import { ALONG, EX, LAID, OVER_SELF, ROAD_STEP } from './levels.js';
 import { placer } from './line.js';
 import { cellKey, hex, wrap } from './maths.js';
@@ -375,14 +375,14 @@ export function drawRoad(W) {
     const open = e => mouth[e][a] || mouth[e][c]; // where another road leaves ours
     // On a bridge, or over water, the deck's verge and a parapet of
     // concrete each side, at the deck's outer edge; where other roads of the
-    // bridge lie beside ours, the deck between, a hand lower, and before the cars a steel rail.
+    // bridge lie beside ours, the deck between, a hand lower, and before the cars a barrier.
     for (const e of [-1, 1]) {
       const o = P.o[e > 0 ? 1 : 0], q = Q.o[e > 0 ? 1 : 0], off = open(e > 0 ? 1 : 0);
       if (!(o?.deck || q?.deck)) continue;
       const wa = A.q.w / 2, wb = B.q.w / 2, aside = (k, both) => [A.ca * k, -A.sa * k, 0, both];
       // From line [at A, at B] to line, each a place [x, y] and how high over the road.
-      const wall = ([a0, b0], [a1, b1], z0, z1, way, col = CONCRETE, mat = 0) => m.quad(...[[A, a0, z0], [A, a1, z1], [B, b1, z1], [B, b0, z0]]
-        .map(([p, at, z]) => put(m, [...at, p.z + z], way, col, mat)));
+      const wall = ([a0, b0], [a1, b1], z0, z1, way, col = CONCRETE, mat = CONCRETE_MAT) => m.quad(...[[A, a0, z0], [A, a1, z1], [B, b1, z1], [B, b0, z0]]
+        .map(([p, at, z]) => put(m, [...at, p.z + z], way, col, mat, 1, ...(mat === MAT.asphalt ? [] : [1, runAt(p.m)]))));
       const verge = [across(A, e * (wa + 0.45)), across(B, e * (wb + 0.45))];
       if (!off || wideAt(a, e)) wall([across(A, e * wa), across(B, e * wb)], verge, 0, 0, LEVEL, DECK);
       // Over itself it has an arch with a parapet (bridges.js).
@@ -405,7 +405,7 @@ export function drawRoad(W) {
     }
     // And the deck from below.
     if (deck[a] === 1 && deck[c] === 1) {
-      m.quad(...[[A, a, -1], [B, c, -1], [B, c, 1], [A, a, 1]].map(([p, n, e]) => put(m, [...rimAt(n, e, 0.05), p.z - 1.1], [0, 0, -1], CONCRETE, 0, 0.6)));
+      m.quad(...[[A, a, -1], [B, c, -1], [B, c, 1], [A, a, 1]].map(([p, n, e]) => put(m, [...rimAt(n, e, 0.05), p.z - 1.1], [0, 0, -1], CONCRETE, CONCRETE_MAT, 0.6)));
     }
   }
   // The road far off: flat, with its sides plain, its rails a strip, and its deck's edges.
