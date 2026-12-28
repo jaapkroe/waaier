@@ -209,6 +209,14 @@ class Grower {
   }
 }
 
+// What is sown over a whole field, on its square of CROP m: cards in rows, each a little lower than the one before it is high, and dark at their feet.
+const sown = (g, { tall }, dark) => {
+  const n = g.level ? 5 : 13, half = CROP / tall / 2;
+  for (let i = 0; i < n; i++) {
+    const a = (i % 2 ? 1.57 : 0) + g.span(-0.25, 0.25), o = [Math.cos(a), Math.sin(a), 0], off = ((i + 0.5) / n - 0.5) * 2 * half * 0.9;
+    g.stand([-o[1] * off, o[0] * off], o, half * 1.05, g.span(0.92, 1.06), dark);
+  }
+};
 // Of each kind of tree its picture (SHEETS), if not its own name's, how fine that lies on it (Grower's), and how it grows.
 const SHAPES = {
   broad: { fine: 3, grow: g => {
@@ -321,12 +329,15 @@ const SHAPES = {
         0.68 + 0.36 * z);
     }
   } },
-  wheat: { grow: g => {
-    // Cards in rows, each a little lower than the one before it is high, and dark at their feet.
-    const n = g.level ? 5 : 13, half = CROP / 0.9 / 2;
-    for (let i = 0; i < n; i++) {
-      const a = (i % 2 ? 1.57 : 0) + g.span(-0.25, 0.25), o = [Math.cos(a), Math.sin(a), 0], off = ((i + 0.5) / n - 0.5) * 2 * half * 0.9, tall = g.span(0.92, 1.06);
-      g.stand([-o[1] * off, o[0] * off], o, half * 1.05, tall, 0.55);
+  wheat: { grow: g => sown(g, KIND.wheat, 0.55) }, blades: { leaf: 'grass', grow: g => sown(g, KIND.blades, 0.6) }, rape: { leaf: 'wheat', grow: g => sown(g, KIND.rape, 0.4) },
+  // Beets in their rows, a rosette of broad leaves each.
+  beet: { leaf: 'bush', grow: g => {
+    const half = CROP / 0.42 / 2, rows = g.level ? 3 : 5, each = g.level ? 4 : 7;
+    for (let i = 0; i < rows; i++) for (let j = 0; j < each; j++) {
+      const x = ((i + 0.5) / rows - 0.5) * 2 * half, y = ((j + 0.5) / each - 0.5) * 2 * half + g.span(-0.1, 0.1), a = g.span(0, 3.1), size = g.level ? 0.62 : 0.46;
+      for (const b of g.level ? [a] : [a, a + 1.57]) {
+        g.card([x, y, size * 0.95], unit([Math.cos(b) * 0.6, Math.sin(b) * 0.6, 1]), unit([-Math.sin(b), Math.cos(b), 0.35]), [0, 0, 1], size, size, 0.8);
+      }
     }
   } },
   maize: { grow: g => {
@@ -387,7 +398,7 @@ export function model(kind, level = 0, detail = 1, bare = false) {
 export const leafLayer = (kind, bare) => LAYER[bare ? 'twigs' : SHAPES[kind].leaf || kind];
 
 // How much each tree of a kind differs from its model, 0 to 1 (shaders/trees.js's grown): a fir or a cypress grows straight, corn alike.
-const STRAIGHT = { fir: 0.25, spruce: 0.25, larch: 0.4, cedar: 0.2, cypress: 0.2, poplar: 0.35, palm: 0.6, vine: 0, wheat: 0, maize: 0 };
+const STRAIGHT = { fir: 0.25, spruce: 0.25, larch: 0.4, cedar: 0.2, cypress: 0.2, poplar: 0.35, palm: 0.6, vine: 0, wheat: 0, maize: 0, rape: 0, beet: 0, blades: 0 };
 export const ownOf = kind => (KIND[kind] ? STRAIGHT[kind] ?? 1 : 0);
 
 // The layers of the pictures a model's corners have, its leaves' and its bark's, into a set.

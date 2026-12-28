@@ -50,18 +50,21 @@ export const KIND = {
   palm: { tall: 11, low: 0.66, wide: 0.37, like: 'broad', leaf: { summer: ['#5f7638', '#688040', '#566c33'] } },
   // Dwarf pine and juniper, as high as a man, where no tree stands any more.
   dwarf: { tall: 2.1, low: 0, wide: 0.85, like: 'bush', leaf: { summer: ['#46552e', '#4d5c33', '#3f4d29'] } },
-  // What is grown in fields by the road: one vine; and so much wheat and maize as stands on a square of CROP m.
+  // What is grown in fields by the road: one vine; and so much wheat, young (blades) and ripe, maize, rape and beet as stands on a square of CROP m.
   vine: { tall: 1.6, low: 0.1, wide: 0.52, like: 'bush', leaf: { summer: ['#5f7230', '#687b36', '#56692b'], spring: ['#7f9343', '#889c4b'], autumn: ['#b08a36', '#a0702f',
     '#8f7a35'],
     winter: ['#6a5c4d', '#74644f'] }, bare: true },
-  wheat: { tall: 0.9, low: 0, wide: 1.78, like: 'bush', leaf: { summer: ['#a98c5c', '#b29562', '#9f8355'], spring: ['#77893f', '#7f9146'] } },
+  wheat: { tall: 0.9, low: 0, wide: 1.78, like: 'bush', leaf: { summer: ['#a98c5c', '#b29562', '#9f8355'] } },
+  blades: { tall: 0.45, low: 0, wide: 3.56, like: 'bush', leaf: { summer: ['#77893f', '#7f9146', '#6f823a'] } },
   maize: { tall: 2.3, low: 0, wide: 0.73, like: 'bush', leaf: { summer: ['#5a7034', '#62783a', '#52672f'], autumn: ['#a08a58', '#94804f'] } },
+  rape: { tall: 1.25, low: 0, wide: 1.28, like: 'bush', leaf: { summer: ['#c9b93c', '#d4c448', '#bdb038'] } },
+  beet: { tall: 0.42, low: 0, wide: 3.55, like: 'bush', leaf: { summer: ['#5f7a3a', '#688342', '#587236'], autumn: ['#6f7c40', '#667539'] } },
 };
 export const CROP = 2.4;
 export const TREES = Object.keys(KIND);
 export const BARE = TREES.filter(k => KIND[k].bare);
 // What stands low: no trunk one could ride into.
-export const CROPS = ['vine', 'wheat', 'maize'], LOW = ['bush', 'dwarf', ...CROPS];
+export const CROPS = ['vine', 'wheat', 'maize', 'rape', 'beet', 'blades'], LOW = ['bush', 'dwarf', ...CROPS];
 // The kind of tree of the drawn road that is like it.
 export const likeOf = kind => KIND[kind]?.like || kind;
 

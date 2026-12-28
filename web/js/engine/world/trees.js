@@ -219,13 +219,15 @@ export function plantTrees(W) {
       }
     }
   }
-  // Corn and maize on the fields by our road, whole fields of it, where the ground has its colour (land.js's FIELDS).
-  const crops = { spring: ['wheat'], summer: ['wheat', S.dry ? null : 'maize'], autumn: [null, S.dry ? null : 'maize'] }[now.season] || [];
+  // What stands on each of the fields by our road (land.js's FIELDS), whole fields of it: grain, green in spring and ripe in summer, maize,
+  // rape in flower, beets; none of what needs rain where the summers are dry.
+  const crops = ({ spring: ['blades', null, 'rape'], summer: ['wheat', 'maize', 'beet', null, 'wheat'], autumn: [null, 'maize', 'beet'] }[now.season] || [])
+    .map(k => (S.dry && (k === 'maize' || k === 'beet') ? null : k));
   if (crops.length) for (const [lo, hi, cell] of [[0, 45, CROP], [45, DET.crops, CROP * 1.7]]) squares(lo, hi, cell, (x0, y0, i, j) => {
     const x = (i + 0.5 + 0.14 * (hash2(j, i) - 0.5)) * cell, y = (j + 0.5 + 0.14 * (hash2(i + 7, j - 3) - 0.5)) * cell;
     if (cls.nearest(x, y) !== FARM) return;
     const kind = crops[fieldAt(x, y)];
-    if (kind) plant(x, y, kind, KIND[kind].tall * (0.92 + 0.16 * hash2(i, j)) * (now.season === 'spring' ? 0.5 : 1), i * 13 + j, Math.floor(hash2(i,
+    if (kind) plant(x, y, kind, KIND[kind].tall * (0.92 + 0.16 * hash2(i, j)), i * 13 + j, Math.floor(hash2(i,
       j) * 4) * Math.PI / 2 + 0.2 * hash2(j, i));
   });
 }

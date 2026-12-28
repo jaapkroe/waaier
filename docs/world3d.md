@@ -403,8 +403,8 @@ grows in drifts of its own with little between them (`DRIFT` in `trees.js`), and
 the long grass beside the road is high here, low there and worn away in places.
 Their cards lean out from the middle, and heather and bilberry are cushions, so
 that from the saddle one looks into them and not on their edges.
-In the hills and in the south stones lie about. Vines and corn stand on their
-fields in rows, and flowers in the tubs along a town's street. Leaves and grass lean and
+In the hills and in the south stones lie about. On the fields stand vines, grain,
+maize and beets in rows, in spring young grain and rape in flower, and flowers in the tubs along a town's street. Leaves and grass lean and
 sway the way the ride's [wind](physics.md#wind) blows, more the harder it does, or
 in a breeze without one (`blow` in `web/js/engine/sky.js`), unless you asked your
 device for less motion.
