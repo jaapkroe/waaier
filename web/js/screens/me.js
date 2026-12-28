@@ -337,18 +337,23 @@ function devices() {
   !sensors.has('trainer') && btn(T('Trainer niet in de lijst? Toon alles', 'Trainer not listed? Show all'), () => pair('trainer', true), { cls: 'wide' })];
 }
 
+// The app pedals: on in one tap, from the sheet or where a ride asks for a trainer.
+export const demoOn = () => sensors.startDemo({ ftp: myFtp(), maxhr: myMaxHr() });
+
 export function sensorSheet(app) {
   let redraw;
-  const d = sheet(T('Trainer en sensoren', 'Trainer and sensors'), draw => {
+  const d = sheet(T('Trainer en sensoren', 'Trainer and sensors'), (draw, close) => {
     redraw = draw;
     return [
       (!supported() || sensors.none) && noBluetooth(app, supported() ? sensors.none : 'api'),
       supported() && devices(),
+      h('div', { class: 'field' }, h('i', { class: 'lamp ' + (sensors.demo ? 'on' : '') }),
+        h('span', { class: 'grow' }, h('b', {}, T('Proeftrainer', 'Demo trainer')), h('small', {}, sensors.demo ? T('Aan: de app trapt voor je', 'On: the app pedals for you')
+          : T('Rondkijken zonder fiets: de app trapt voor je', 'Look around without a bike: the app pedals for you'))),
+        sensors.demo ? btn(T('Zet uit', 'Turn off'), () => sensors.stopDemo(), { 'aria-label': T('Proeftrainer: zet uit', 'Demo trainer: turn off') })
+          : btn(T('Gebruik', 'Use'), () => { demoOn(); close(); }, { 'aria-label': T('Proeftrainer: gebruik', 'Demo trainer: use') })),
       // How it goes, and what does not work: in the help.
       btn(T('Hulp bij verbinden', 'Help with connecting'), () => helpSheet(app, 'trainer'), { ic: 'ask', cls: 'wide quiet' }),
-      toggle(T('Proeftrainer', 'Demo trainer'), T('Rondkijken zonder fiets: de app trapt voor je',
-        'Look around without a bike: the app pedals for you'), !!sensors.demo,
-        v => (v ? sensors.startDemo({ ftp: myFtp(), maxhr: myMaxHr() }) : sensors.stopDemo())),
       sensors.log.length > 0 && btn(T('Kopieer logboek', 'Copy log'), copyLog, { cls: 'wide' }),
     ];
   });

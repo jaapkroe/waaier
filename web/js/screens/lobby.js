@@ -24,7 +24,7 @@ import { editor } from './editor.js';
 import { explorerOf } from './explore.js';
 import { bars, profileLine, shapeOf } from './graphs.js';
 import { WAYS, codesSheet, groupSheet, leadSheet, ownText, raceText, wayOf, wayText, withWay } from './coach.js';
-import { profileSheet } from './me.js';
+import { demoOn, profileSheet } from './me.js';
 import { picture, skyRow } from './picture.js';
 import { World3D, load3d, worldOf } from '../view/choice3d.js';
 import { bakeBar } from '../view/loading.js';
@@ -321,8 +321,7 @@ export function soloSheet(app, workout) {
       : sensors.ready ? btn(coming ? T('De wegen laden…', 'Loading the roads…') : T('Start', 'Start'), go,
         { cls: 'go wide big', disabled: coming || (roams && (plan.route === 'gpx' || !worldOf(plan.route, route))) })
         : [btn(T('Trainer verbinden', 'Connect your trainer'), app.sensors, { cls: 'go wide big' }),
-          h('p', { class: 'hint' }, T('Nog geen fiets bij de hand? Zet daar de proeftrainer aan.',
-          'No bike at hand? Switch on the demo trainer there.'))],
+          btn(T('Zonder fiets: proeftrainer', 'Without a bike: demo trainer'), demoOn, { cls: 'wide' })],
     ];
   });
   // Kept so, it is said once.

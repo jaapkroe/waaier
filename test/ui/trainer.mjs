@@ -401,16 +401,18 @@ try {
   console.log('ok  power pedals alone: connected as a meter, Start, and their watts on the screen');
   const d = await rider(b, 'Jaap', { ftp: 260 });
   await d.page.getByRole('button', { name: /Trainer verbinden/ }).click();
-  await d.page.getByRole('switch', { name: /Proeftrainer/ }).click({ noWaitAfter: true, timeout: 4000 });
+  await d.page.getByRole('button', { name: 'Proeftrainer: gebruik' }).click({ noWaitAfter: true, timeout: 4000 });
   await answers(d.page, 'demo trainer');
-  console.log('ok  the demo trainer switches on in the sheet');
-  // From the sheet to ride alone: Start is there as soon as the sheet over it closes.
+  assert.equal(await d.page.locator('dialog[open]').count(), 0, 'one tap: on, and back where one was');
+  await d.page.getByRole('button', { name: 'Proeftrainer' }).click();
+  await d.page.getByRole('button', { name: 'Proeftrainer: zet uit' }).click();
+  await d.page.getByRole('button', { name: 'Proeftrainer: gebruik' }).waitFor();
+  console.log('ok  the demo trainer goes on with one tap in the sheet, and off again');
+  // Alone: one tap, and Start is there.
   const e = await rider(b, 'Jaap', { ftp: 260 });
   await e.page.getByRole('button', { name: /^Alleen rijden/ }).click();
   const solo = e.page.getByRole('dialog', { name: 'Alleen rijden' });
-  await solo.getByRole('button', { name: 'Trainer verbinden' }).click();
-  await e.page.getByRole('switch', { name: /Proeftrainer/ }).click({ noWaitAfter: true, timeout: 4000 });
-  await e.page.keyboard.press('Escape');
+  await solo.getByRole('button', { name: 'Zonder fiets: proeftrainer' }).click({ noWaitAfter: true, timeout: 4000 });
   await solo.getByRole('button', { name: 'Start', exact: true }).waitFor({ timeout: 3000 });
   assert.deepEqual(e.errors, []);
   console.log('ok  ride alone: Start shows once the demo trainer is on, without going back');
@@ -454,9 +456,7 @@ try {
     await f.page.evaluate(() => localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'huez', even: true, together: false, bots: 1 }, road: null })));
     await f.page.reload();
     await f.page.getByRole('button', { name: /^Alleen rijden/ }).click();
-    await f.page.getByRole('dialog', { name: 'Alleen rijden' }).getByRole('button', { name: 'Trainer verbinden' }).click();
-    await f.page.getByRole('switch', { name: /Proeftrainer/ }).click({ noWaitAfter: true, timeout: SLOW });
-    await f.page.keyboard.press('Escape');
+    await f.page.getByRole('dialog', { name: 'Alleen rijden' }).getByRole('button', { name: 'Zonder fiets: proeftrainer' }).click({ noWaitAfter: true, timeout: SLOW });
     await f.page.getByRole('button', { name: 'Start', exact: true }).click();
     // While it is first built: dark under its bar, not the drawn road (docs/world3d.md, "While it builds").
     await f.page.waitForFunction(() => document.querySelector('.ride.dark3d') && document.querySelector('.loading'), null, { timeout: SLOW });
@@ -715,7 +715,7 @@ try {
     if (also) await pc.getByText(also).waitFor();
     assert.equal(await pc.locator('dialog .board.alert').count(), 1, `${what}: one box`);
     assert.equal(await pc.getByText(/klaarzetten/).count(), 0, `${what}: not a restart`);
-    assert.equal(await pc.getByRole('switch', { name: /Proeftrainer/ }).count(), 1, `${what}: the demo trainer still`);
+    assert.equal(await pc.getByRole('button', { name: 'Proeftrainer: gebruik' }).count(), 1, `${what}: the demo trainer still`);
     assert.deepEqual(errors, [], what);
     await ctx.close();
   }
