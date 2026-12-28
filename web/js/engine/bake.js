@@ -22,7 +22,9 @@
 //     /api/overture/plan (docs/server.md) of one of Overture's types (THEMES)
 //     for box ([w, s, e, n], degrees); bytes(file, start, length) → a
 //     Promise of those bytes of a file of a plan; dem(z, x, y) → a Promise
-//     of that tile of heights, or null (heights.js).
+//     of that tile of heights, or null (heights.js); cover(file, start,
+//     length) → a Promise of those bytes of a file of what covers the land
+//     far off, or null (cover.js).
 //   progress({ stage, bytes }): as each stage begins, and the bytes fetched
 //     (Overture's and the tiles').
 // Of Overture it reads each theme once, a row group at a time, some fetched
@@ -34,6 +36,7 @@
 
 import { fromPlan, readRows } from './parquet.js';
 import { wkb } from './wkb.js';
+import { cover as coverOf } from './cover.js';
 import { follow, NEAR } from './follow.js';
 import { Lines, local, polygonal, area, areaOf, largest, centroid, inPolygon, polygonDist, rectangle, simplify, length, along, substring, fill } from './geom.js';
 import { DETAIL, grid as heights } from './heights.js';
@@ -52,7 +55,10 @@ const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, W
   Array.from({ length: 19 }, (_, i) => i);
 const LANDS = 25000; // m: how far from the box a place still says which country it is
 // Round a route in the mountains: the far ground, and beyond it the far view; samples to a side, m apart,
-// and the zoom of their heights (50 and 200 km a side; 9 the least the server's heights have).
+// and the zoom of their heights (50 and 200 km a side; 9 the least the server's heights have). What covers them
+// (cover.js) is there in COVERED cells to a side; WorldCover's classes as ours.
+export const COVERED = 500;
+const OURS = { 10: FOREST, 20: SCRUB, 30: MEADOW, 40: FARM, 50: TOWN, 60: ROCK, 70: SNOW, 80: WATER, 90: WET, 95: FOREST, 100: HEATH };
 const ROUND = { far: { n: 250, cell: 200, zoom: 9 }, view: { n: 400, cell: 500, zoom: 9 } };
 // Row groups read ahead: AHEAD at most, BUDGET bytes of them at most (a
 // group's chunks, compressed; once decoded some three times that). Requests
@@ -351,6 +357,10 @@ export async function bake(route, options, sources, progress = () => {}) {
       const fx = Float64Array.from({ length: F }, (_, i) => (i0 + i) * c), fy = Float64Array.from({ length: F }, (_, j) => (j0 - j) * c);
       round[name] = { x0: fx[0], y1: fy[0], cell: c, w: F, h: F,
         data: (await heights(Float64Array.from(fy, y => lat0 + y / M), Float64Array.from(fx, x => lon0 + x / kx), zoom, dem, queue)).map(Math.round) };
+      const side = F * c / COVERED, left = fx[0] - c / 2, top = fy[0] + c / 2;
+      round[name].cls = covering(await coverOf(Float64Array.from({ length: COVERED }, (_, j) => lat0 + (top - (j + 0.5) * side) / M),
+        Float64Array.from({ length: COVERED }, (_, i) => lon0 + (left + (i + 0.5) * side) / kx),
+        (file, at, len) => queue(() => counted(sources.cover(file, at, len)))), round[name]);
     }
   }
   tell('pack');
@@ -363,6 +373,23 @@ export async function bake(route, options, sources, progress = () => {}) {
     x0, y1, W, H, dem: grid, cls, far: round.far ?? null, view: round.view ?? null, coarse: o.coarse, line, piece: o.piece ? { ...o.piece, margin: o.margin } : null,
     houses, trees, roads, own: o.square ? [] : own, parts, pois, points, lines, streams, rails, towns };
   return gzip(pack(world));
+}
+
+// WorldCover's classes of the far ground or the far view g as ours. A river is narrower than a cell, and would lie in it as pools: of
+// water is only what has it on most sides, the rest is of what lies beside it; and at the height of the sea it is sea.
+function covering(raw, g) {
+  const n = COVERED, wet = k => k === 80 || k === 0, by = g.w / n;
+  return Uint8Array.from(raw, (k, at) => {
+    const i = at % n, j = (at - i) / n;
+    let few = 0, land = 30;
+    if (wet(k)) for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) {
+      const q = raw[Math.min(n - 1, Math.max(0, j + b)) * n + Math.min(n - 1, Math.max(0, i + a))];
+      if (!wet(q)) { few++; land = q; }
+    }
+    if (few > 4) k = land;
+    if (!wet(k)) return OURS[k] ?? MEADOW;
+    return g.data[Math.floor(j * by) * g.w + Math.floor(i * by)] < 2 ? SEA : k ? WATER : MEADOW;
+  });
 }
 
 // ---------- the map's rules ----------
@@ -771,6 +798,8 @@ function pack(o) {
     // The samples are centres: the grid's edge lies half a cell out.
     head[name] = { x0: f.x0 - f.cell / 2, y1: f.y1 + f.cell / 2, cell: f.cell, w: f.w, h: f.h, base: fbase };
     grids.push([name, new Uint8Array(steps(fh, f.w, f.h, fbase).buffer)]);
+    head[name + 'Cls'] = { ...head[name], cell: (f.w * f.cell) / COVERED, w: COVERED, h: COVERED };
+    grids.push([name + 'Cls', f.cls]);
   }
   // The offsets go into the header, whose length moves them: until they stay.
   let text;

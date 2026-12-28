@@ -1,9 +1,9 @@
 // The relief of the mountains in the distance: the way each spot of them faces, the gullies and the shade of one mountain on
 // another, painted on the GPU over the world's heights (shaders/relief.js), once a piece and again as the sun has moved.
-// The far ground's shader reads it (shaders/ground.js). docs/world3d.md, "The mountains far off".
+// And what covers that land: its woods, meadows and towns (engine/cover.js). The far ground's shader reads both (shaders/ground.js). docs/world3d.md, "The mountains far off".
 import { RELIEF_FS, RELIEF_VS } from './shaders/relief.js';
 
-export const RELIEF_UNIT = 16;
+export const RELIEF_UNIT = 16, COVER_UNIT = 19;
 const HEIGHTS = 17;
 const MOVED = 0.02; // rad: how far the sun goes before their shade is painted anew
 
@@ -21,6 +21,20 @@ export class Relief {
     const an = gl.getExtension('EXT_texture_filter_anisotropic');
     if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
     gl.activeTexture(gl.TEXTURE0);
+    this.cover = gl.createTexture();
+  }
+
+  // What covers the far ground and the far view of the piece, as pictures as large as each other (pack.js's coverOf).
+  #covers(covers) {
+    const { gl } = this, [{ w, h }] = covers;
+    gl.activeTexture(gl.TEXTURE0 + COVER_UNIT);
+    gl.bindTexture(gl.TEXTURE_2D_ARRAY, this.cover);
+    gl.texImage3D(gl.TEXTURE_2D_ARRAY, 0, gl.RGBA8, w, h, 2, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+    covers.forEach((c, layer) => gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, layer, w, h, 1, gl.RGBA, gl.UNSIGNED_BYTE, c.data));
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D_ARRAY, k, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.generateMipmap(gl.TEXTURE_2D_ARRAY);
+    gl.activeTexture(gl.TEXTURE0);
   }
 
   // That of the piece under the rider (pack.js's relief: its near ground, its far ground and the far view, {x0, y1, cell, w, h,
@@ -28,6 +42,7 @@ export class Relief {
   paint(of, sun, quad) {
     if (of === this.of && this.sun && Math.hypot(...sun.map((v, i) => v - this.sun[i])) < MOVED) return;
     const { gl, n, prog: { p, u } } = this;
+    if (of !== this.of) this.#covers(of.covers);
     Object.assign(this, { of, sun: [...sun] });
     gl.useProgram(p);
     gl.bindVertexArray(quad);
@@ -75,10 +90,14 @@ export class Relief {
     if (!kind) return;
     gl.uniform4fv(u['uReliefAt[0]'], this.at);
     gl.uniform3fv(u['uRock[0]'], of.rock);
+    gl.uniform3fv(u['uWoods[0]'], of.woods);
+    gl.uniform3fv(u.uRoof, of.roof);
+    gl.uniform1f(u.uTrees, of.from);
   }
 
   close() {
     this.gl.deleteTexture(this.map);
+    this.gl.deleteTexture(this.cover);
     this.gl.deleteFramebuffer(this.to);
   }
 }

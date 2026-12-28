@@ -142,8 +142,8 @@ ze vroeg.
 
 Open je een eigen route, een GPX- of FIT-bestand, dan stuurt je browser de
 punten en de naam naar onze server. Die maakt er een 3D-wereld van uit de
-kaartgegevens van dat gebied (Overture Maps) en de hoogtes, en stuurt je de
-hoogtes als je bestand er geen heeft. De kaartgegevens vraagt hij bij Amazon S3 (in de VS), de hoogtes bij
+kaartgegevens van dat gebied (Overture Maps, ESA WorldCover) en de hoogtes, en stuurt je de
+hoogtes als je bestand er geen heeft. De kaartgegevens vraagt hij bij Amazon S3 (in de VS en Duitsland), de hoogtes bij
 Mapterhorn (via Cloudflare). Die zien welk gebied, niet van wie.
 
 De server bewaart de wereld, en daaraan is te zien waar de route loopt. De naam
@@ -343,8 +343,8 @@ keeps them for four weeks, without who asked.
 
 When you open a route of your own, a GPX or FIT file, your browser sends its
 points and its name to our server. That makes a 3D world of it from the map data
-of that area (Overture Maps) and the heights, and sends you the heights if your file has
-none. It asks Amazon S3 (in the US) for the map data and Mapterhorn (through
+of that area (Overture Maps, ESA WorldCover) and the heights, and sends you the heights if your file has
+none. It asks Amazon S3 (in the US and Germany) for the map data and Mapterhorn (through
 Cloudflare) for the heights. They see which area, not whose.
 
 The server keeps the world, and that shows where the route goes. It does not

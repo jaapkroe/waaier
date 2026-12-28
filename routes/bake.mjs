@@ -48,6 +48,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { bake, defaults, SIDE, THEMES, worldBox } from '../web/js/engine/bake.js';
+import { COVER_URL } from '../web/js/engine/cover.js';
 import { openParquet, groupsInBox, readRows } from '../web/js/engine/parquet.js';
 import { crossings, heightsAlong, straighten, BRIDGE, TUNNEL } from '../web/js/engine/profile.js';
 import { build, meters, parseGpx } from '../web/js/engine/route.js';
@@ -63,8 +64,8 @@ const FETCHES = 16, PART = 1 << 20, PIECE = 5000;
 // The index's version: the server bakes again a world of an older one (server/worlds.go's worldV).
 // 2: a route that fits is one piece; 3: its files named by their bytes; 4: the route's own roads among the roads;
 // 5: the kind of road the route rides, found by following it (follow.js); 6: the far view round the far ground;
-// 7: heights by Mapterhorn.
-const WORLD_V = 7;
+// 7: heights by Mapterhorn; 8: what covers the land far off.
+const WORLD_V = 8;
 // Fetching, again after a while when it fails.
 async function get(url, init, ok = [200]) {
   for (let k = 0; ; k++) {
@@ -101,6 +102,18 @@ function limiter(n) {
 
 // What came, or null where there is no such thing.
 const whole = async r => (r.status === 404 ? null : new Uint8Array(await r.arrayBuffer()));
+// A part of a file of what covers the land far off (cover.js), kept beside the height tiles; none of a file at sea.
+async function covering(file, at, length) {
+  const dir = join(DATA, 'cover'), p = join(dir, `${file}-${at}-${length}`);
+  if (!existsSync(p)) {
+    const b = await whole(await get(COVER_URL + file, { headers: { Range: `bytes=${at}-${at + length - 1}` } }, [206, 404]));
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(p + '.part', b || '');
+    renameSync(p + '.part', p);
+  }
+  const b = new Uint8Array(readFileSync(p));
+  return b.length ? b : null;
+}
 // Height tiles kept on disk; one there is none of as an empty file.
 async function tile(url, z, x, y) {
   const dir = process.env.TILE_CACHE || join(DATA, 'heights'), p = join(dir, `${z}-${x}-${y}.webp`);
@@ -211,6 +224,7 @@ export const viaServer = (base, bytes) => {
     },
     bytes,
     dem: async (z, x, y) => whole(await get(`${base}/api/dem/${z}/${x}/${y}.webp`, { headers }, [200, 404])),
+    cover: async (file, at, length) => whole(await get(COVER_URL + file, { headers: { Range: `bytes=${at}-${at + length - 1}` } }, [206, 404])),
   };
 };
 
@@ -308,6 +322,7 @@ export const direct = bytes => ({
   },
   bytes,
   dem: (z, x, y) => tile(MAPTERHORN.replace('{z}', z).replace('{x}', x).replace('{y}', y), z, x, y),
+  cover: covering,
 });
 
 // ---------- pieces ----------

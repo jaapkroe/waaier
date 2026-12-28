@@ -167,7 +167,7 @@ test('the far view reaches round the far ground, without a gap or a crack', asyn
   const hill = (u, v) => 1050 + 1000 * Math.sin(u * 2 ** 14) * Math.cos(v * 2 ** 14);
   const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] };
   const dem = async (z, x, y) => tile((i, j) => hill((x + i / 512) / 2 ** z, (y + j / 512) / 2 ** z));
-  const sources = { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem };
+  const sources = { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem, cover: async () => null };
   const z = gunzipSync(Buffer.from(await bake({ lat, lon }, { margin: 100, far: true, land: 'FR' }, sources)));
   const w = S.decode(z.buffer.slice(z.byteOffset, z.byteOffset + z.length));
   const r = R.build('far', lat.map((la, i) => ({ lat: la, lon: lon[i], ele: 1500 })), { smooth: 0 });

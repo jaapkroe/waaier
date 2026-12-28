@@ -26,7 +26,7 @@ table, `LEVELS` in `web/js/engine/world/levels.js`.
 
     <id>.json   all of a route: its road's points, the settings of its world
     route.py    Overture's roads → routes/<id>.gpx, for a route over them
-    bake.mjs    Overture Maps (OpenStreetMap, ESA WorldCover), Mapterhorn's heights → web/worlds/<id>.bin
+    bake.mjs    Overture Maps (OpenStreetMap), ESA WorldCover, Mapterhorn's heights → web/worlds/<id>.bin
 
 All three are in `routes/` ([how](../routes/README.md)). The worlds are not in
 git: `make worlds` makes them. The bake itself is `web/js/engine/bake.js`, which
@@ -550,6 +550,13 @@ the sun has moved. The ground's shader (`mountain` in `shaders/ground.js`) then
 puts rock where it is steep, in bands, grass and wood in the gullies, and snow
 from its line up, first in the gullies and never on a face too steep for it. The
 low detail has none of this, nor has a world without mountains.
+
+What covers that land, its woods, meadows, fields, towns and lakes, the bake has
+from ESA WorldCover (`engine/cover.js`), a cell every 100 m of the far ground and
+every 400 m of the far view. The shader gives each its colour of the season: a
+wood that of its crowns (`engine/world/crowns.js`), with tongues and clearings
+along its edge, a town walls and roofs. A wood near by, where the trees of it are
+no longer drawn, looks the same.
 
 ### Water
 

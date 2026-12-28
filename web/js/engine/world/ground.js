@@ -1,5 +1,6 @@
 // The ground of the 3D world (scenery.js): its colours, its tiles near the
 // road, the far ground and the far view.
+import { crowns } from './crowns.js';
 import { CLASS, FARM, FOREST, GRASS, HEATH, LAND_MAT, MEADOW, paint, ROCK, SCRUB, SEA, SNOW, WATER, WATER_MAT, fieldAt } from './land.js';
 import { EX, FAR_BLOCK, TILE, VIEW_BLOCK } from './levels.js';
 import { noise, smooth } from './maths.js';
@@ -65,14 +66,15 @@ export function sizeTiles(W) {
 
 // What colour the ground has, and of what it is.
 export function mixColours(W) {
-  const { world, S, hill, now, own, snowAt, near, cls, wet, levelBy, waterAt } = W, bare = CLASS[W.stretches.find(s => s[2].bare)?.[2].bare || S.bare];
+  const { world, S, DET, hill, now, own, snowAt, near, far, view, cls, wet, levelBy, waterAt } = W, crown = crowns(S, now);
+  const bare = CLASS[W.stretches.find(s => s[2].bare)?.[2].bare || S.bare];
   // The colour of the ground round (x, y), over `foot` m each way: its
   // classes of the material of the one at (x, y) (so the colour is that
   // material's, for its picture: docs/world3d.md, "Materials"), a slope too
   // steep for grass, and snow up high.
   // What stands more than `over` m over the water is its bank.
-  // Beyond the classes the ground at 0 m is the sea (the bake lifts its
-  // floor to it), the rest wood, or meadow up high.
+  // Beyond the classes near by it is of what covers the land far off (cover.js); a wood where no trees stand (DET.woods off our
+  // road) has the colour of its crowns (crowns.js).
   const acc = [0, 0, 0], ks = new Int8Array(9);
   // What the land is of that lies nearest to a place in the water: in the hills what stands up out of that is its stony bed.
   const shoreOf = (x, y) => {
@@ -93,7 +95,7 @@ export function mixColours(W) {
       const u = x + a * foot + wx, v = y + b * foot + wy;
       let k = cls.nearest(u, v);
       if (k < 0 && world.wide) k = world.wide.nearest(u, v);
-      if (k < 0) { outside++; k = z <= 0 ? SEA : z > 1950 ? MEADOW : FOREST; }
+      if (k < 0) { outside++; k = far?.cls?.nearest(u, v) ?? -1; if (k < 0) k = view?.cls?.nearest(u, v) ?? -1; if (k < 0) k = MEADOW; }
       // Far out the classes are coarse, and the sea's reach over the foot of a hill on the other shore: what stands over it is land.
       if (k === SEA && z > 4 && !near.inside(x, y)) k = GRASS;
       if (k === ROCK) k = bare;
@@ -120,7 +122,9 @@ export function mixColours(W) {
     const land = ks[4], sea = wet(land) || water > 4, mat = sea ? 0 : LAND_MAT[land];
     n = 0;
     for (const k of ks) if (LAND_MAT[k] === mat) n++;
-    for (const k of ks) if (LAND_MAT[k] === mat) paint(acc, k, k === FARM ? ((field = field < 0 ? fieldAt(x, y) : field) + 0.5) / 5 : n25, 1 / n, own, now.fields);
+    const crowned = land === FOREST && dRoad > DET.woods ? crown(z) : null;
+    if (crowned) for (let i = 0; i < 3; i++) acc[i] = crowned[i] * (0.86 + 0.28 * n25);
+    else for (const k of ks) if (LAND_MAT[k] === mat) paint(acc, k, k === FARM ? ((field = field < 0 ? fieldAt(x, y) : field) + 0.5) / 5 : n25, 1 / n, own, now.fields);
     const steep = 1 - nz;
     let rock = wild === 9 && dRoad > 45 ? smooth(0.5, 0.85, steep) : 0;
     // Nothing grows on a face: beside a road in the hills too it is rock.

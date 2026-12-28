@@ -257,7 +257,8 @@ as the square beside it. Squares wait in the queue of the routes; an address has
 an allowance of its own for them, two at a time, and one that is there or in the
 queue costs nothing of it.
 
-The bake reads Overture Maps from Amazon's S3 and the heights from Mapterhorn.
+The bake reads Overture Maps and ESA WorldCover from Amazon's S3 and the heights
+from Mapterhorn.
 They see the server and the area, not who asked. For that the server keeps an index of
 Overture's files (made once, 850 MB to read, 34 MB kept in `TILE_DIR/overture`),
 and answers two addresses for the bake alone, with a token, from this machine

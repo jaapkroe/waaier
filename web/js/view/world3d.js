@@ -35,7 +35,7 @@ import { Frame, PASSES } from './passes.js';
 import { MIRROR_UNIT, Mirror } from './mirror.js';
 import { Pictures, UNITS } from './pictures.js';
 import { linked, pause, program } from './programs.js';
-import { RELIEF_UNIT, Relief } from './relief.js';
+import { COVER_UNIT, RELIEF_UNIT, Relief } from './relief.js';
 import { RIDER_CORNER, riderModel } from './body3d.js';
 import { lookFor, pose } from './rider3d.js';
 import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
@@ -61,7 +61,7 @@ const NEED = 400; // m: the next window of who explores (engine/explore.js) is b
 const PAINT_WAIT = 3000;
 // The texture units of the shaders' samplers of pictures.js.
 const SAMPLERS = { uLeaves: UNITS.sheets, uMats: UNITS.ground, uMatSlopes: UNITS.groundSlopes, uKit: UNITS.kit, uFronts: UNITS.fronts,
-  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide, uMirror: MIRROR_UNIT, uRelief: RELIEF_UNIT, ...FOREST_UNITS };
+  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide, uMirror: MIRROR_UNIT, uRelief: RELIEF_UNIT, uLand: COVER_UNIT, ...FOREST_UNITS };
 const ALIVE = 15; // pictures a second of who is along the road, while nothing else moves
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 

@@ -66,7 +66,7 @@ test('a route on an empty map bakes to a world of flat grass', async () => {
   const route = { lat: Array.from({ length: 60 }, (_, i) => 51.9 + i * 9e-5), lon: Array.from({ length: 60 }, () => 5.8) };
   const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] }, flat = tile(() => 12.5);
   const steps = [];
-  const sources = { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem: async () => flat };
+  const sources = { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem: async () => flat, cover: async () => null };
   const packed = await bake(route, { margin: 100, far: false, land: 'NL' }, sources, p => steps.push(p.stage));
   const b = gunzipSync(Buffer.from(packed)), w = S.decode(b.buffer.slice(b.byteOffset, b.byteOffset + b.length));
   assert.deepEqual([w.land, w.style, w.fog, w.signs, w.far], ['NL', 'nl', 3500, '', null]);
@@ -125,7 +125,7 @@ test('a canal in a town lies a quay under its streets', () => {
 test('the pieces of a route share the lattices of their grids', async () => {
   const lat = Array.from({ length: 120 }, (_, i) => 51.9 + i * 9e-5), lon = lat.map((_, i) => 5.8 + i * 4e-5);
   const empty = { schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] }, flat = tile(() => 12.5);
-  const sources = { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem: async () => flat };
+  const sources = { plan: async () => empty, bytes: async () => assert.fail('no bytes to fetch'), dem: async () => flat, cover: async () => null };
   const piece = async (a, b) => {
     const options = { margin: 100, far: true, land: 'NL', origin: [lat[0], lon[0]], piece: { from: a * 10, to: b * 10, at: a } };
     const z = gunzipSync(Buffer.from(await bake({ lat: lat.slice(a, b), lon: lon.slice(a, b) }, options, sources)));
@@ -192,7 +192,7 @@ test('two squares of land beside each other are the same where both lie', async 
     division: [{ country: 'FR', subtype: 'locality', ...point(at([4050, 1400])) }],
   });
   assert.deepEqual([true, false].map(far => defaults(null, { square: [0, 0], far })).map(({ far, coarse }) => [far, coarse]), [[true, false], [false, false]]);
-  const square = async (i, j) => unzip(await bake(null, { origin: [LAT, LON], square: [i, j], far: true }, { plan, bytes, dem: async () => rough }));
+  const square = async (i, j) => unzip(await bake(null, { origin: [LAT, LON], square: [i, j], far: true }, { plan, bytes, dem: async () => rough, cover: async () => null }));
   const [a, b] = await Promise.all([square(0, 0), square(1, 0)]);
   for (const [w, i] of [[a, 0], [b, 1]]) {
     const { near: g, cls: c } = w;

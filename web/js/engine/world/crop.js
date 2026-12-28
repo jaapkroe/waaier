@@ -17,7 +17,7 @@ function every(g) {
 }
 // The far ground of a world that has no mountains round it: its own near ground, coarse. It goes no further than that (rim: how far from
 // the edge of the near ground, m, the far ground begins to go on from it).
-export const farOf = world => world.far || Object.assign(every(world.near), { rim: 0 });
+export const farOf = world => world.far || Object.assign(every(world.near), { rim: 0, cls: every(world.cls) });
 
 // A grid's part from cell (i, j) on, w × h.
 function part(g, i, j, w, h) {

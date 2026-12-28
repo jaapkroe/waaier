@@ -2,8 +2,10 @@
 import { FIT, FITS } from '../fittings.js';
 import { leewayOf } from './camera.js';
 import { TREES } from './kinds.js';
-import { PLANTS, ROCK, WATER_MAT } from './land.js';
+import { crowns } from './crowns.js';
+import { FARM, FOREST, MEADOW, PLANTS, ROCK, SEA, SNOW, TOWN, WATER, WATER_MAT, paint } from './land.js';
 import { KINDS } from './levels.js';
+import { hash2, hex } from './maths.js';
 import { Packed } from './mesh.js';
 
 // What is in a world as far as it is built that a picture is made of (view/pictures.js): the materials of its corners, by
@@ -41,12 +43,29 @@ function watersOf({ pos, mat, idx }, runs, { near, piece, covered, edge }) {
 
 // What the relief of the mountains is painted from (view/relief.js): the heights of the near ground, of the far ground and of the
 // far view, the height the snow begins at (m), and the two tones of the rock, 0..1; none at a level without, nor in a world
-// without mountains.
-function reliefOf({ DET, near, ground, far, view, own, snowy }) {
+// without mountains. And what covers the last two (covers: a picture of each), the tones of the crowns of a wood low and high up, and of the roofs.
+function reliefOf({ DET, S, now, near, ground, far, view, own, snowy }) {
   if (!DET.relief || !far) return null;
+  const crown = crowns(S, now), low = crown(WOODS[0]) || crown(0) || own[FOREST][0], high = crown(WOODS[1]) || low, tone = l => l.flatMap(c => c.slice(0, 3).map(v => v / 255));
   const grids = [{ ...near, data: ground }, far, view].filter(Boolean).map(({ x0, y1, cell, w, h, data }) => ({ x0, y1, cell, w, h, data: Float32Array.from(data) }));
-  return { grids, snow: Math.max(1, snowy), rock: own[ROCK].slice(0, 2).flatMap(c => c.slice(0, 3).map(v => v / 255)) };
+  return { grids, snow: Math.max(1, snowy), rock: tone(own[ROCK].slice(0, 2)), covers: [far, view || far].map(g => coverOf(g.cls || BLANK, own, now.fields)),
+    woods: tone([low, high]), roof: tone([hex(S.roofs[0])]), from: DET.trees };
 }
+
+// The colour of each cell of what covers the land far off (cls), and in alpha what stands on it: 0 houses, 0.5 nothing, 1 a wood, so
+// that between a town and a wood it is open. A wood's own colour is that of its clearings.
+function coverOf(cls, own, fields) {
+  const out = new Uint8Array(cls.w * cls.h * 4);
+  cls.data.forEach((k, n) => {
+    const acc = [0, 0, 0], r = hash2(n % cls.w, Math.floor(n / cls.w));
+    if (k === SNOW) acc.fill(243);
+    else paint(acc, k === FOREST || k === WATER || k === SEA ? MEADOW : k, k === FARM ? r : 0.3 + 0.4 * r, 1, own, fields);
+    out.set([...acc, k === TOWN ? 0 : k === FOREST ? 255 : 128], 4 * n);
+  });
+  return { w: cls.w, h: cls.h, data: out };
+}
+const BLANK = { w: 1, h: 1, data: [MEADOW] };
+const WOODS = [500, 1500]; // m: how high the two tones of a wood are of
 
 export function packWorld(W) {
   const {

@@ -22,15 +22,17 @@ export function decode(buf) {
     }
     return out;
   };
+  const kinds = g => new Grid(g, new Uint8Array(buf, g.at, g.w * g.h));
+  // The far ground, and the far view: their heights, and what covers them (cls).
+  const round = name => (head[name] ? Object.assign(new Grid(head[name], heights(head[name])), { cls: kinds(head[name + 'Cls']) }) : null);
   const near = new Grid(head.near, heights(head.near));
   if (region(head.style, head.land).towers) bare(near, head.houses || []);
   return {
     ...head,
     towns: (head.towns || []).map(([x, y, name, ...kind]) => [x, y, readable(name), ...kind]),
     near,
-    cls: new Grid(head.cls, new Uint8Array(buf, head.cls.at, head.cls.w * head.cls.h)),
-    far: head.far ? new Grid(head.far, heights(head.far)) : null,
-    view: head.view ? new Grid(head.view, heights(head.view)) : null,
+    cls: kinds(head.cls),
+    far: round('far'), view: round('view'),
   };
 }
 
