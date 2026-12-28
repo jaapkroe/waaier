@@ -1027,6 +1027,14 @@ test('the wires of a line hang clear of the land: on a rise between two poles of
   assert.ok(high.length > 50 && Math.min(...high) > 5, `${high.length} corners of wires, ${Math.min(...high)} m over the land and more`);
 });
 
+// Up the Alpe d'Huez a cabin hung 1.4 m over our road, which lies on a rise between two masts of the map.
+test('the cabins of a lift hang clear of the land and of our road', () => {
+  const rise = (x, y) => 100 + 7 * Math.max(0, 1 - Math.hypot(x, y - 300) / 90), high = [];
+  const { s } = world({ z: rise, land: 4, detail: 2, lines: [['gondola', [[-150, 300], [150, 300]]]] });
+  for (const [x, y, z] of small(s)) if (Math.abs(y - 300) < 4 && z > rise(x, y) + 1.2) high.push((z - rise(x, y)) * EX);
+  assert.ok(high.length > 50 && Math.min(...high) > 4.5, `${high.length} corners of cables and cabins, ${Math.min(...high)} m over the land and more`);
+});
+
 test('a bridge the map begins on our road lies as high as that there, and nothing of it over us', () => {
   // The road goes down and up again, so that straight on from end to end it would stand 2 m over us.
   const dip = (x, y) => 100 + 0.08 * Math.abs(y - 280), { s } = world({ z: dip, land: 4, roads: [['track', null, [[8, 244], [1, 262], [1, 290], [12, 304], [34, 310]], 1]] });

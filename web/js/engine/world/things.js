@@ -109,7 +109,7 @@ export function drawAlong(W) {
       const free = (x, y) => poleAt(x, y, as, ARMS[as] || LIFT_ARM), tops = at.filter(([x, y]) => free(x, y)).map(([x, y]) => [x, y, G.at(x, y) - 0.1]);
       // The land between two can lie higher than the map's points tell.
       const runs = [tops.slice(0, 1)];
-      for (let i = 1; i < tops.length; i++) if (HANGS[as]) hang(runs, tops[i - 1], tops[i], HANGS[as], free); else runs[0].push(tops[i]);
+      for (let i = 1; i < tops.length; i++) hang(runs, tops[i - 1], tops[i], HANGS[as], free);
       for (const run of runs) if (run.length > 1) along(ctx, as, run, dd);
       continue;
     }

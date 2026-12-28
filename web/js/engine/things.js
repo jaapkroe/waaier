@@ -533,8 +533,11 @@ function posts(Q, pts, every, h, r, c) {
   }
 }
 
-// How high the lowest wire of a line hangs at its pole or pylon, m, and how much lower in the middle of a span: this part of its length.
-export const HANGS = { minor_line: 8.8, power_line: 27.7 }, SAG = 0.03;
+// How high the lowest of a line hangs at its pole, pylon or mast, m: its wire, or of a lift (LIFT) the foot of its cabins (drag: there are none);
+// and how much lower in the middle of a span: this part of its length.
+const LIFT = 9;
+export const HANGS = { minor_line: 8.8, power_line: 27.7, gondola: LIFT, chair_lift: LIFT, cable_car: LIFT, mixed_lift: LIFT,
+  drag_lift: 7.7, platter: 7.7, 't-bar': 7.7, rope_tow: 7.7 }, SAG = 0.03;
 // A high-voltage line: a lattice pylon at each of its points, wires hung
 // between their arms. A minor line: wooden poles.
 function powerLine(ctx, kind, pts) {
@@ -600,11 +603,11 @@ function lift(ctx, pts, near, H = 12) {
   });
   for (let i = 0; i + 1 < tops.length; i++) for (let k = 0; k < 2; k++) {
     const a = tops[i][k], b = tops[i + 1][k], l = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(2, Math.ceil(l / 20)), line = [];
-    for (let j = 0; j <= n; j++) { const t = j / n; line.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - 0.08 * l * t * (1 - t)]); }
+    for (let j = 0; j <= n; j++) { const t = j / n; line.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - 4 * SAG * l * t * (1 - t)]); }
     if (ctx.detail > 0) ctx.pen(a[0], a[1], 'deco').ribbon(line, 0.08, DARK);
     if (ctx.detail > 1 && near < 600) {
       for (let s = 15; s < l; s += 30) {
-        const t = s / l, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - 0.08 * l * t * (1 - t)];
+        const t = s / l, p = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t - 4 * SAG * l * t * (1 - t)];
         ctx.pen(p[0], p[1], 'deco').box(p[0], p[1], p[2] - 2.4, 1.6, 0.7, 0.9, Math.atan2(b[1] - a[1], b[0] - a[0]), hex('#3d5a80'));
       }
     }
