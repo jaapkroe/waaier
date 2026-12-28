@@ -158,11 +158,19 @@ try {
     assert.equal(await page.evaluate(() => localStorage.getItem('waaier.wide')), 'true');
     await wide.focus();
     await page.keyboard.press('Enter');
+    // In the 3D world the next is the view from my own bike, which the drawn road has not; then the usual one.
+    if (three) {
+      const bars = page.getByRole('button', { name: /^Vanaf de fiets/ });
+      await bars.waitFor();
+      assert.deepEqual(await page.evaluate(() => ['wide', 'bars'].map(k => localStorage.getItem('waaier.' + k))), ['false', 'true']);
+      await sleep(1500);
+      await page.keyboard.press('Enter');
+    }
     assert.equal(await wide.getAttribute('aria-pressed'), 'false');
     await sleep(3500);
     assert.equal((await drawn()).behind, false, 'back to the normal view');
     console.log(`ok  ${three ? '3D' : '2D'}: a tap on the picture gives the wide view, the one 40 m behind in sight, in a hairpin the one 8 m behind, `
-      + 'a group 45 to 50 m behind all of it; a tile does not switch; Enter back');
+      + `a group 45 to 50 m behind all of it; a tile does not switch; Enter ${three ? 'the view from my bike, and once more ' : ''}back`);
     if (three) {
       await page.evaluate(() => localStorage.setItem('waaier.world3d', 'false'));
       await until('the drawn road', () => page.evaluate(() => !document.querySelector('canvas.world3d')), 5000);

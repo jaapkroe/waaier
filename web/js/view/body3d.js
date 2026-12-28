@@ -327,6 +327,31 @@ float mark(highp vec2 at, float w) {
   highp float u = (at.x + 0.5 - 0.22 * at.y) * 5.0, i = floor(u), v = at.y - (i - 2.0) * 0.12;
   return i < 0.0 || i > 4.0 ? 0.0 : between(fract(u), 0.2, 0.8, w * 5.0) * between(v, -0.24, 0.24, w);
 }
+// The app's name, as a sponsor's: letters 1 high, WORD long from at.x = 0 on, of strokes, slanted.
+const float WORD = 5.1;
+float stroke(highp vec2 p, vec2 a, vec2 b) { vec2 d = b - a; return length(p - a - d * clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0)); }
+float word(highp vec2 at, float w) {
+  at.x -= 0.2 * (at.y - 0.5);
+  if (at.x < -0.15 || at.x > WORD + 0.15 || at.y < -0.15 || at.y > 1.15) return 0.0;
+  float d;
+  if (at.x < 1.15) d = min(min(stroke(at, vec2(0.0, 1.0), vec2(0.27, 0.0)), stroke(at, vec2(0.27, 0.0), vec2(0.52, 0.72))),
+    min(stroke(at, vec2(0.52, 0.72), vec2(0.77, 0.0)), stroke(at, vec2(0.77, 0.0), vec2(1.04, 1.0))));
+  else if (at.x < 3.05) {
+    highp vec2 a = vec2(at.x < 2.1 ? at.x - 1.2 : at.x - 2.16, at.y);
+    d = min(min(stroke(a, vec2(0.0), vec2(0.4, 1.0)), stroke(a, vec2(0.4, 1.0), vec2(0.8, 0.0))), stroke(a, vec2(0.18, 0.32), vec2(0.62, 0.32)));
+  } else if (at.x < 3.34) d = stroke(at, vec2(3.2, 0.0), vec2(3.2, 1.0));
+  else if (at.x < 4.22) {
+    highp vec2 e = at - vec2(3.5, 0.0);
+    d = min(min(stroke(e, vec2(0.0), vec2(0.0, 1.0)), stroke(e, vec2(0.0, 1.0), vec2(0.58, 1.0))),
+      min(stroke(e, vec2(0.0, 0.5), vec2(0.5, 0.5)), stroke(e, vec2(0.0), vec2(0.58, 0.0))));
+  } else {
+    highp vec2 r = at - vec2(4.38, 0.0);
+    d = min(min(stroke(r, vec2(0.0), vec2(0.0, 1.0)), stroke(r, vec2(0.0, 1.0), vec2(0.45, 1.0))),
+      min(stroke(r, vec2(0.0, 0.48), vec2(0.45, 0.48)), stroke(r, vec2(0.28, 0.48), vec2(0.64, 0.0))));
+    d = min(d, min(stroke(r, vec2(0.45, 1.0), vec2(0.6, 0.74)), stroke(r, vec2(0.6, 0.74), vec2(0.45, 0.48))));
+  }
+  return 1.0 - over(d, 0.095, w);
+}
 // Cloth that folds over a body bent ahead, by how much of it there is (much).
 float folds(highp vec3 p, float much, float w) {
   float f = sin(p.z * 82.0 + 2.6 * sin(p.x * 21.0 + 1.0) + 2.0 * sin(p.y * 24.0)) * clamp(1.6 - w / 0.01, 0.0, 1.0);
@@ -339,6 +364,9 @@ float jersey(highp vec3 p, vec3 n, inout float two, float w) {
   dim *= mix(1.0, seam(p.x, 0.003, 0.4, w), before) * seam(p.z - ${HEM} - 0.012, 0.002, 0.3, w);
   // The mark between the shoulders and on the chest.
   float sign = mark(vec2(p.x * (behind > 0.5 ? -1.0 : 1.0), p.z - 0.475) / 0.075, w / 0.075) * step(0.35, abs(n.y));
+  // And the name: across the chest, and over the pockets on the back.
+  float high = behind > 0.5 ? 0.036 : 0.03;
+  sign = max(sign, word(vec2(p.x * (behind > 0.5 ? 1.0 : -1.0) / high + 0.5 * WORD, (p.z - (behind > 0.5 ? 0.225 : 0.395)) / high), w / high) * step(0.4, abs(n.y)));
   two = mix(two, 1.0 - two, sign);
   // Where the arms come out, and at the waist, it folds; under the arms it is dark.
   dim *= folds(p, max(in_(p.z, 0.06, 0.2, 0.05), 0.8 * in_(p.z, 0.36, 0.5, 0.03) * smoothstep(0.08, 0.14, abs(p.x))), w);
@@ -402,6 +430,8 @@ int dress(int part, highp vec3 p, vec3 n, out int kit, out float two, out float 
     c = p.z < end ? L_SHORTS : L_SKIN;
     // The groove between the muscles before and behind, on both sides.
     dim = mix(1.0, groove(p.y + 0.004 + 0.05 * (p.z - 0.2), 0.01, 0.16), in_(p.z, 0.1, 0.37, 0.05) * smoothstep(0.4, 0.8, abs(n.x)));
+    // The name down its outer side.
+    if (c == L_SHORTS && abs(n.x) > 0.5 && p.x * n.x > 0.0) two = word(vec2((p.z - 0.09) / 0.024, 0.5 - (p.y - 0.008) * sign(p.x) / 0.024), w / 0.024);
     if (c == L_SHORTS) dim *= (1.0 + 0.35 * between(p.z, end - 0.024, end, w)) * seam(p.z - end + 0.024, 0.0012, 0.3, w); // the band that holds them
     else dim *= 1.0 - 0.32 * (1.0 - over(p.z, end + 0.008, max(w, 0.006)));
   } else if (part == P_SHIN) {
@@ -425,7 +455,12 @@ int dress(int part, highp vec3 p, vec3 n, out int kit, out float two, out float 
     // The mark along the tube from the cranks to the head, and the fork's ends in the second colour.
     highp float t = dot(p - BOTTOM, DOWN_TUBE);
     if (p.y > 0.42 && p.z < 0.62) two = 1.0 - over(p.z, 0.52, w);
-    else if (abs(p.x) > 0.008 && p.y > 0.05 && p.z < 0.66) two = between(t, 0.42, 0.52, w) * between(fract((t - 0.42) * 50.0), 0.25, 0.8, w * 50.0);
+    else if (abs(p.x) > 0.008 && p.y > 0.05 && p.z < 0.66) {
+      highp vec3 up = normalize(cross(vec3(1.0, 0.0, 0.0), DOWN_TUBE));
+      // Dark on a light frame, white on a dark one.
+      float name = word(vec2((p.x > 0.0 ? t - 0.27 : 0.27 + 0.022 * WORD - t) / 0.022, 0.5 + dot(p - BOTTOM, up) * sign(p.x) / 0.022), w / 0.022);
+      if (name > 0.5) { if (dot(uPaint[L_FRAME], vec3(0.3, 0.6, 0.1)) > 0.3) c = L_DARK; else dim = 3.0; }
+    }
   } else if (part == P_DARK) {
     highp float r = length(p.yz);
     if (abs(p.x) < 0.0125 && r > 0.27 && r < 0.32) dim = 1.0 + 2.2 * between(r, 0.2895, 0.2925, w); // a line round the rim

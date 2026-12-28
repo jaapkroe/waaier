@@ -539,6 +539,11 @@ steep face the picture lies against it, so that it is not drawn out; rock has
 ledges there, cracks and streaks of water (`ledges` in the shader). Far off it
 is only its mean colour. A wet road mirrors the sky, a little.
 
+Concrete and steel have no picture: the shader weathers them (`weathered`).
+Kerbs, barriers, the edges of bridges and piers are cast in lengths, with a joint
+between them, dirt that ran down and some moss; steel is dull in patches and rusts
+here and there.
+
 ### The mountains far off
 
 Beyond 100 m or so, where the pictures of what the land is made of end, a
@@ -613,6 +618,12 @@ It rides behind you, looks up with a climb and turns softly into a bend, no
 further than keeps you in sight. A tap on the picture takes it back over your
 group and who is chasing it. Heights are drawn a little steeper than they are,
 because on a screen even the Alpe looks flat.
+
+A tap on the picture gives the wide view, the next one the view from your own
+bike: out of the rider's eyes, wherever its position has them (`onBike` in
+`world/camera.js`, `eyesOf` in `rider3d.js`). Your arms and the bars are drawn last,
+over the rest and through a lens that looks further down (`cockpit` in
+`passes.js`); your own head and body are left out.
 
 ## The drawn road
 

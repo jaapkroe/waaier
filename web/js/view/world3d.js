@@ -15,7 +15,7 @@
 import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at, place } from '../engine/route.js';
-import { BACK, EX, Ground, Held, KINDS, MATERIALS, PLANTS, ROAD_STEP, TREES, camera, half, hidden, lens, materialPicture,
+import { BACK, EX, Ground, Held, KINDS, MATERIALS, PLANTS, ROAD_STEP, TREES, barsFrom, camera, half, hidden, lens, onBike, materialPicture,
   acrossAt, LEVELS, liftOf, pathAt, riseAt, placer, room, lookOf, stretched } from '../engine/seen.js';
 import { FITS } from '../engine/fittings.js';
 import { FRONT_AT } from '../engine/things.js';
@@ -37,7 +37,7 @@ import { Pictures, UNITS } from './pictures.js';
 import { linked, pause, program } from './programs.js';
 import { COVER_UNIT, RELIEF_UNIT, Relief } from './relief.js';
 import { RIDER_CORNER, riderModel } from './body3d.js';
-import { lookFor, pose } from './rider3d.js';
+import { eyesOf, lookFor, pose } from './rider3d.js';
 import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
 import { CAST_VS, DEPTH_FS, FAR_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
 import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
@@ -478,7 +478,7 @@ export class World3D {
   // The room across the road at d, for engine/bunch.js: less where a car comes.
   across(d) { d -= this.from; return makeWay(acrossAt(this.path, this.route, d), at(this.route, d).x, this.actors.coming); }
 
-  // s: as World's: {route, d, dt, eye, riders, wider}, and clock: the ride's, s, the same for all in it (engine/actors.js's driving).
+  // s: as World's: {route, d, dt, eye, riders, wider}, bars (seen from my bike, over its bars), and clock: the ride's, s, the same for all in it (engine/actors.js's driving).
   draw(s) {
     if (!this.ready) return;
     const t0 = performance.now();
@@ -492,8 +492,14 @@ export class World3D {
     // The part of the screen the numbers leave free: the picture is made
     // for that, and goes on under them.
     const fr = s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame : { x: 0, y: 0, w, h };
-    this.cam = camera(this.place, s.d, pathAt(this.path, this.route, s.d, s.eye || 0), this.cam, s.dt || 0.03, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr));
+    // From one view to the other at once.
+    const bars = s.bars ? eyesOf(s.riders.find(r => r.me) || {}) : null, dt = s.dt || 0.03, side = pathAt(this.path, this.route, s.d, s.eye || 0),
+      was = !!bars === !!this.own ? this.cam : null;
+    this.cam = bars ? onBike(this.place, s.d, side, bars, was, dt)
+      : camera(this.place, s.d, side, was, dt, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr));
     const view = lens(this.cam, w, h, fr);
+    // Of my own arms and bars, too near for the other.
+    this.own = bars ? lens({ ...this.cam, pitch: barsFrom(bars, this.cam.rise) }, w, h, fr, 0.1, 20) : null;
     const cam = this.cam;
     const scale = this.scale;
     const riders = this.#riders(view, w, s);
@@ -519,7 +525,7 @@ export class World3D {
     const { cam } = this, ground = this.parts.get(this.at).ground, out = [];
     for (const r of s.riders) {
       const off = pathAt(this.path, this.route, r.d, r.side || 0), by = more => this.place.ride(r.d + more, off), p = by(0), { x, y } = p;
-      const q = view.project(x, y, p.z + 0.04);
+      const mine = r.me && this.own, q = mine ? [w / 2, 0, 1, 1e3] : view.project(x, y, p.z + 0.04);
       const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
       this.pedal.set(r.id, turned);
       // Nor one the camera would ride through: the picture would be from inside it.

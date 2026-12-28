@@ -116,6 +116,9 @@ function bend(a, c, l0, l1, to) {
   return add(add(a, z, t), side, h);
 }
 
+// Where a rider's eyes are, by how it rides (pose's modes): m ahead of the middle of the bike, and over the road.
+export const eyesOf = r => { const at = BONES.indexOf('head') * 16 + 13, b = pose(0, 0, r, lookFor(r)); return [b[at] + 0.09, b[at + 1] + 0.1]; };
+
 const PLAIN = lookOf('', '#888888');
 // The bones of a rider, 16 numbers each, column by column. a: the cranks' angle, 0 with the right foot
 // down; rolled: m the wheels have gone; how: its modes (riding()), each 0 to 1; look: lookOf's.

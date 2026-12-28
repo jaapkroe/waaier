@@ -5,10 +5,10 @@ import test from 'node:test';
 import { BARE, EX, KIND, TREES } from '../web/js/engine/scenery.js';
 import { RIDERS } from '../web/js/engine/company.js';
 import { COLOURS, DESIGNS, NAMED, outfit, seeded } from '../web/js/engine/kit.js';
-import { nearestFirst } from '../web/js/engine/seen.js';
+import { NEAR, barsFrom, lens, nearestFirst, onBike } from '../web/js/engine/seen.js';
 import { lightOf } from '../web/js/engine/sky.js';
 import { DRESS, GLOSS, PARTS, RIDER_CORNER, riderModel } from '../web/js/view/body3d.js';
-import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, lookFor, lookOf, pose, riding } from '../web/js/view/rider3d.js';
+import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, eyesOf, lookFor, lookOf, pose, riding } from '../web/js/view/rider3d.js';
 import * as ground from '../web/js/view/shaders/ground.js';
 import * as trees from '../web/js/view/shaders/trees.js';
 import { LAYERS, Shadows, closest } from '../web/js/view/shadows.js';
@@ -26,6 +26,25 @@ const stands = (bones, m) => {
   return out;
 };
 const MODED = { relaxed: {}, racing: { racing: 1 }, sprinting: { racing: 1, sprinting: 1 } };
+
+// From the bike one looks out of the rider's own eyes: over the bars, which are at the foot of the picture, and not into one's own
+// shoulders, however low one rides; the road ahead is in it, nothing of oneself in the usual lens, which begins at NEAR.
+test('from the bike one sees one’s own bars at the foot of the picture, and the road over them', () => {
+  const place = { ride: (y, x) => ({ x, y, z: 0, dir: 0 }) }, [w, h] = [1280, 720];
+  for (const [name, mode] of Object.entries(MODED)) for (const woman of [false, true]) {
+    const who = { who: 'Anna', color: '#1f6feb', woman, ...mode }, at = eyesOf(who), cam = onBike(place, 100, 0, at), own = lens({ ...cam, pitch: barsFrom(at) }, w, h, undefined, 0.1, 20);
+    assert.ok(at[0] > 0.2 && at[0] < 0.75 && at[1] > 1.2 && at[1] < 1.7, `${name}: the eyes at ${at}`);
+    const bones = pose(0.7, 0, who, lookFor(who)), where = k => { const p = bone(bones, BONES.indexOf(k)).at; return own.project(p[0], 100 + p[1], p[2] / EX); };
+    for (const e of [-0.21, 0.21]) {
+      const [x, y] = own.project(e, 100.6, 0.97 / EX); // a brake hood
+      assert.ok(x > 0 && x < w && y > 0.6 * h && y < 1.05 * h, `${name}: a hood at ${x.toFixed(0)}, ${y.toFixed(0)}`);
+    }
+    for (const k of ['armL', 'armR', 'torso', 'head']) { const q = where(k); assert.ok(!q || q[1] > h, `${name}: ${k} in the picture`); }
+    const ahead = lens(cam, w, h).project(0, 120, 0);
+    assert.ok(ahead[1] > 0.3 * h && ahead[1] < 0.6 * h, `the road ahead at ${ahead[1].toFixed(0)}`);
+    assert.ok(Math.hypot(0.6 - at[0], 0.97 - at[1]) < NEAR);
+  }
+});
 
 // A rider, man or woman, coarse or fine, is as big as a person on a bike,
 // whole at every turn of the cranks in each of its modes, and lower racing
