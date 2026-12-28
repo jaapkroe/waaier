@@ -179,6 +179,9 @@ export const named = (label, what) => {
   return what ? h('b', {}, label.slice(0, last), h('span', { class: 'stay' }, label.slice(last), typeof what === 'string' ? info(label, what) : what)) : h('b', {}, label);
 };
 
+// A heading (h2 or h3) with the ? of what is under it beside it.
+export const headed = (tag, name, about) => h('div', { class: 'headed' }, h(tag, {}, name), about);
+
 // A switch, with its name (named) before it. The whole row is its target.
 export const toggle = (label, what, on, set) => h('div', { class: 'toggle' }, named(label, what),
   h('button', { type: 'button', role: 'switch', 'aria-label': label, 'aria-checked': String(!!on), onclick: () => set(!on) }, h('i', {})));

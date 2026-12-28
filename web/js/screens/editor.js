@@ -7,7 +7,7 @@ import { blocksOf, expand, fromMmss, length, load, loose, mmss, nextTime, typedT
 import { changeMe } from '../main.js';
 import { myFtp, myLthr, myMaxHr } from '../session.js';
 import { me, store } from '../store.js';
-import { T, ZONES, btn, choice, fill, fmt, h, info, named, note, saveFile, sheet } from '../ui.js';
+import { T, ZONES, btn, choice, fill, fmt, h, headed, info, named, note, saveFile, sheet } from '../ui.js';
 import { ask } from '../words.js';
 import { bars } from './graphs.js';
 
@@ -188,7 +188,7 @@ export function editor(workout, done, old = false) {
         [['warm', T('Warming-up', 'Warm-up')], ['block', T('Blok', 'Block')], ['interval', T('Interval', 'Intervals')],
         ['cool', T('Uitrijden', 'Cool-down')]].map(([k, text]) => btn(text, () => add(k), { ic: 'plus' }))),
       btn(T('Bewaar training', 'Save workout'), save, { cls: 'go wide big' }),
-      h('h3', {}, T('Bewaar als bestand', 'Save as a file'), info(T('Bewaar als bestand', 'Save as a file'),
+      headed('h3', T('Bewaar als bestand', 'Save as a file'), info(T('Bewaar als bestand', 'Save as a file'),
         T('Een .zwo lezen Zwift en intervals.icu. Een Garmin leest het FIT-bestand: zet het met een kabel in de map Garmin/NewFiles.',
           'Zwift and intervals.icu read a .zwo. A Garmin reads the FIT file: copy it with a cable into the folder Garmin/NewFiles.'))),
       h('div', { class: 'row two' },

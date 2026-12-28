@@ -185,6 +185,10 @@ a.btn { text-decoration: none; }
    line of text it does not push the lines apart. */
 .btn.ask { min-width: 44px; min-height: 44px; margin: -11px -8px -11px -4px; padding: 0; vertical-align: middle; background: none; box-shadow: none; color: var(--go-text); }
 .stay { white-space: nowrap; }
+.headed { display: flex; align-items: center; gap: 4px; }
+.headed:has(h3) { margin-top: 12px; }
+.headed h3 { margin-top: 0; }
+.headed .ask { margin: -11px 0; }
 .btn.ask .icon { width: 22px; height: 22px; }
 .beside { display: flex; align-items: center; gap: 4px; }
 .beside > .btn:not(.ask) { flex: 1; min-width: 0; }

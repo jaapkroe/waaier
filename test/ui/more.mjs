@@ -172,7 +172,6 @@ try {
   assert.match(await v.page.getByRole('button', { name: /^Maximale hartslag \d/ }).innerText(), /^180\s+geschat$/, '208 − 0.7 × 40');
   assert.deepEqual(await v.page.evaluate(async () => { const p = (await import('/js/session.js')).profile(); return [p.maxhr, p.lthr, 'age' in p]; }), [0, 0, false]);
   // The threshold heart rate says what it is, and its ? how to find it.
-  await v.page.getByText(/^Je hartslag als je een uur zo hard rijdt als je kunt/).waitFor();
   await v.page.getByRole('button', { name: 'Uitleg: Drempelhartslag' }).click();
   await v.page.getByRole('dialog', { name: 'Drempelhartslag' }).getByText(/De gemiddelde hartslag van de laatste 20 minuten is je drempel/).waitFor();
   await v.page.keyboard.press('Escape');

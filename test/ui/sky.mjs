@@ -48,7 +48,10 @@ try {
   // Weather that changes: its course beside the sky, with the weather nearest to it, for an app of before.
   await sky.getByRole('radio', { name: 'Wisselend' }).click();
   assert.equal(await sky.getByRole('radio', { name: 'Wisselend' }).getAttribute('aria-checked'), 'true', 'changing');
-  await sky.getByText(/een bui en weer droog/).waitFor();
+  // What that is, is behind the ? beside it.
+  await sky.getByRole('button', { name: 'Uitleg: Het weer van de rit' }).click();
+  await page.getByText(/een bui en weer droog/).waitFor();
+  await page.keyboard.press('Escape');
   assert.deepEqual(await kept(), { season, weather: 'clouds' });
   const changing = () => page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan.changing);
   assert.ok(await changing() > 0);
@@ -308,7 +311,9 @@ void main() { o = vec4(haze(vec3(9000.0, 0.0, float[](0.0, 2000.0, -1000.0)[int(
   const hs = await other(h.page);
   await h.page.getByRole('button', { name: /Seizoen, tijd, weer en wind/ }).click();
   const hsky = h.page.getByRole('dialog', { name: 'Seizoen, tijd, weer en wind' });
-  await hsky.getByText('Iedereen in de groep rijdt erin.', { exact: false }).waitFor();
+  await hsky.getByRole('button', { name: 'Uitleg: Het weer van de rit' }).click();
+  await h.page.getByText('Iedereen in de groep rijdt in hetzelfde weer.').waitFor();
+  await h.page.keyboard.press('Escape');
   await hsky.getByRole('radio', { name: NAMES[hs] }).click();
   await hsky.getByRole('radio', { name: 'Ochtend' }).click();
   await hsky.getByRole('radio', { name: 'Wisselend' }).click();

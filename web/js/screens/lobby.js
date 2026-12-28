@@ -18,7 +18,7 @@ import { FIRST, WENT, fetchRoad, nowOf, roadOf } from '../roads.js';
 import { myFtp, profile } from '../session.js';
 import { me, store } from '../store.js';
 import { dial } from '../dial.js';
-import { T, btn, choice, fill, fmt, h, icon, info, landNames, lang, named, note, sheet, stepper, toggle } from '../ui.js';
+import { T, btn, choice, fill, fmt, h, headed, icon, info, landNames, lang, named, note, sheet, stepper, toggle } from '../ui.js';
 import { ask } from '../words.js';
 import { editor } from './editor.js';
 import { explorerOf } from './explore.js';
@@ -378,7 +378,7 @@ export function workoutSheet(app, done) {
       mine.length > 0 && h('h3', {}, T('Van jou', 'Yours')),
       mine.map((w, i) => row(w, T(`${nameOf(w)} aanpassen`, `Edit ${nameOf(w)}`),
         () => editor(w, x => { store.set('workouts', x ? mine.map((o, k) => (k === i ? x : o)) : mine.filter((_, k) => k !== i)); draw(); }, true))),
-      h('h3', {}, T('Klaar om te rijden', 'Ready to ride'), ask('tss')),
+      headed('h3', T('Klaar om te rijden', 'Ready to ride'), ask('tss')),
       WORKOUTS.map(w => row(w, yours(w), copy(w))),
       h('div', { class: 'beside' }, btn(T('Open een bestand: .zwo, .erg of .mrc', 'Open a file: .zwo, .erg or .mrc'), () => file.click(), { cls: 'wide' }),
         info(T('Trainingen uit een bestand', 'Workouts from a file'),
@@ -956,7 +956,8 @@ function mateSheet() {
       h('p', { class: 'hint' }, T('Wie de link heeft, ziet je getallen en zet je microfoon en camera aan en uit: deel hem alleen met jezelf.',
         'Whoever has the link sees your numbers and switches your microphone and camera: share it only with yourself.')),
       key && h('div', { class: 'beside' }, btn(T('Nieuwe link', 'New link'), () => { key = ''; draw(); net.send({ t: 'mate', new: true }); }, { cls: 'wide quiet' }),
-        info(T('Nieuwe link', 'New link'), T('Een link werkt één keer: de telefoon die hem opent, blijft verbonden, en hier staat dan een nieuwe. Nieuwe link stopt die telefoon.',
+        info(T('Hoe lang hij werkt', 'How long it works'),
+          T('Een link werkt één keer: de telefoon die hem opent, blijft verbonden, en hier staat dan een nieuwe. Nieuwe link stopt die telefoon.',
         'A link works once: the phone that opens it stays connected, and a new one shows here. New link stops that phone.'))),
     ];
   });

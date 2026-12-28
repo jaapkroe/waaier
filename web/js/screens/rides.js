@@ -15,7 +15,7 @@ import * as icu from '../intervals.js';
 import * as strava from '../strava.js';
 import { WENT } from '../roads.js';
 import { auto, endurainSheet, intervalsSheet, linkSheet, stravaSheet } from './links.js';
-import { T, ZONES, btn, choice, fill, fmt, h, info, lang, note, saveFile, sheet, toggle } from '../ui.js';
+import { T, ZONES, btn, choice, fill, fmt, h, headed, info, lang, note, saveFile, sheet, toggle } from '../ui.js';
 import { ftpSteps, heights, loadLines, rideGraphs, zoneBars } from './graphs.js';
 import { track } from './map.js';
 import { ask, meaning } from '../words.js';
@@ -97,7 +97,7 @@ function timesBoard(m) {
   let lap = 0;
   // Counted once, outside T: it takes both words as they are made.
   const next = () => { const n = ++lap; return T(`Ronde ${n}`, `Lap ${n}`); };
-  return h('div', { class: 'board' }, h('h2', {}, T('Jouw tijden', 'Your times'), !m.demo && !m.wind && info(T('Jouw tijden', 'Your times'),
+  return h('div', { class: 'board' }, headed('h2', T('Jouw tijden', 'Your times'), !m.demo && !m.wind && info(T('Jouw tijden', 'Your times'),
     T('Je records staan op dit apparaat. PR: sneller dan ooit hier.', 'Your records stay on this device. PR: faster than ever here.'))),
     h('ul', { class: 'times' }, m.records.map(p => h('li', {},
       h('span', { class: 'grow' }, p.id === 'lap' ? (p.end ? T('De hele route', 'The whole route') : next())
@@ -232,7 +232,7 @@ function effortBoard(ride, before) {
   const kg = ride.meta.kg;
   const list = EFFORTS.filter(d => e[d] > 0);
   if (!list.length) return null;
-  return h('div', { class: 'board' }, h('h2', {}, T('Je beste vermogens', 'Your best powers'), info(T('Je beste vermogens', 'Your best powers'),
+  return h('div', { class: 'board' }, headed('h2', T('Je beste vermogens', 'Your best powers'), info(T('Je beste vermogens', 'Your best powers'),
     T('Het hoogste gemiddelde over zo lang in deze rit. PR: meer dan ooit op dit apparaat.',
       'The highest average over that long in this ride. PR: more than ever on this device.'))),
     h('ul', { class: 'times' }, list.map(d => h('li', {}, h('span', { class: 'grow' }, effortName(d)),
@@ -247,7 +247,7 @@ function repBoard(ride) {
   if (!list.length) return null;
   const how = x => (!x.aim ? T('alles', 'all out') : x.state === 'good' ? T('op doel', 'on target')
     : `${x.watts > x.aim ? '+' : '−'}${Math.abs(x.watts - x.aim)} W`);
-  return h('div', { class: 'board' }, h('h2', {}, T('Intervallen', 'Intervals'), info(T('Intervallen', 'Intervals'),
+  return h('div', { class: 'board' }, headed('h2', T('Intervallen', 'Intervals'), info(T('Intervallen', 'Intervals'),
     T('Je gemiddelde in elk interval, tegen het doel dat je toen had. Op doel: hooguit 5% ernaast, of 8 W als dat meer is.',
       'Your average in each interval, against the target you had then. On target: at most 5% off, or 8 W if that is more.'))),
     h('ol', { class: 'places reps' }, list.map(x => h('li', {}, h('span', { class: 'n' }, x.n),
@@ -536,7 +536,7 @@ function loadBoard(all) {
     : tsb < -10 ? T('Je traint flink door. Wat moe zijn hoort erbij.', 'You are training hard. A little tired is part of it.')
       : tsb <= 5 ? T('In balans: je traint, en je bent niet te moe.', 'In balance: you train, and you are not too tired.')
         : T('Je bent fris en uitgerust.', 'You are fresh and rested.');
-  return h('div', { class: 'board' }, h('h2', {}, T('Fitheid en vorm', 'Fitness and form'), info(T('Fitheid en vorm', 'Fitness and form'), about)),
+  return h('div', { class: 'board' }, headed('h2', T('Fitheid en vorm', 'Fitness and form'), info(T('Fitheid en vorm', 'Fitness and form'), about)),
     h('div', { class: 'stats' }, stat(ctl, '', T('fitheid', 'fitness'), about), stat(atl, '', T('vermoeidheid', 'fatigue'), about),
       stat(signed(tsb), '', T('vorm', 'form'), about)),
     loadLines(days),
@@ -551,7 +551,7 @@ function trendBoard(all) {
   const now = Date.now();
   const pts = ftpTrend(all, { t: now, ftp: myFtp(), est: !me.ftp });
   if (!pts.length) return null;
-  return h('div', { class: 'board' }, h('h2', {}, T('Je FTP', 'Your FTP'),
+  return h('div', { class: 'board' }, headed('h2', T('Je FTP', 'Your FTP'),
     ask('ftp', T('Hier staat de FTP waarmee je reed, en wanneer die veranderde.', 'This is the FTP you rode with, and when it changed.'))), pts.length > 1 && ftpSteps(pts, now),
     h('ul', { class: 'times' }, [...pts].reverse().slice(0, 6).map(p => h('li', {}, h('span', { class: 'grow' }, T(`vanaf ${day(p.t)}`, `from ${day(p.t)}`)),
       h('span', { class: 'nums' }, `${p.ftp} W`), p.est && h('small', {}, T('geschat', 'estimated'))))),
@@ -568,14 +568,14 @@ function recordBoards(app, all) {
   // Of one's own route or one that went it is not known here whether it was a lap.
   const lap = x => (x.gpx != null || WENT[x.road] ? T('De route', 'The route') : ours(x.road)?.loop === false ? T('Hele route', 'Whole route') : T('Ronde', 'Lap'));
   const roads = roadRecords(store.get('records'));
-  return [h('div', { class: 'board' }, h('h2', {}, T('Vermogen', 'Power'), info(T('Je beste vermogens', 'Your best powers'),
+  return [h('div', { class: 'board' }, headed('h2', T('Vermogen', 'Power'), info(T('Je beste vermogens', 'Your best powers'),
     T('Je hoogste gemiddelde over 5 seconden, 1, 5 en 20 minuten. Tik voor de rit.', 'Your highest average over 5 seconds, 1, 5 and 20 minutes. Tap for the ride.'))),
     EFFORTS.some(d => best[d]) ? EFFORTS.filter(d => best[d]).map(d => {
       const r = all.find(x => x.id === best[d].id);
       return h('button', { type: 'button', class: 'pick', onclick: () => app.go('summary', { ride: r }) },
         h('span', { class: 'grow' }, h('b', {}, effortName(d)), h('small', {}, `${r.meta.name}, ${fmt.date(r.id)}`)), h('span', { class: 'nums' }, `${best[d].watts} W`));
     }) : h('p', {}, T('Nog geen.', 'None yet.'))),
-  h('div', { class: 'board' }, h('h2', {}, T('Tijden per route', 'Times per route'), info(T('Tijden per route', 'Times per route'),
+  h('div', { class: 'board' }, headed('h2', T('Tijden per route', 'Times per route'), info(T('Tijden per route', 'Times per route'),
     T('Je records staan op dit apparaat.', 'Your records stay on this device.'))),
     roads.length ? roads.map(x => h('div', { class: 'stretch' }, h('b', {}, roadName(x)), h('ul', { class: 'times' }, x.times.map(t => h('li', {},
       h('span', { class: 'grow' }, t.id === 'lap' ? lap(x) : t.id === 'fin' ? T(`Finish · ${fmt.km(t.line)} km`, `Finish · ${fmt.km(t.line)} km`) : stretchName(t.id)),
@@ -606,7 +606,7 @@ function keepBoard(app, all, done) {
     });
     saveFile(new File([zip(files)], stamp(Date.now(), false) + '-fit.zip', { type: 'application/zip' }));
   };
-  return h('div', { class: 'board' }, h('h2', {}, T('Bewaren en verhuizen', 'Keep and move'), info(T('Bewaren en verhuizen', 'Keep and move'),
+  return h('div', { class: 'board' }, headed('h2', T('Bewaren en verhuizen', 'Keep and move'), info(T('Bewaren en verhuizen', 'Keep and move'),
     T('Bewaar al je ritten in één bestand. Op een ander apparaat zet je dat bestand terug: de ritten komen bij die er al staan, geen twee keer dezelfde.',
       'Keep all your rides in one file. On another device you put that file back: the rides join those already there, never the same one twice.'),
     T('In het bestand staan ook je instellingen en eigen trainingen. Je koppelingen met Strava, intervals.icu en Endurain niet: '
