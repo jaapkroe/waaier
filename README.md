@@ -31,7 +31,8 @@ takes you, how hard it is, a climb, cobbles, gravel, a city or a short lap to ra
 round. No idea? Say how much time you have tonight and get three to pick from. Keep
 the ones you like, or load a GPX or FIT file of your own. You pick the season,
 the hour and the weather, and yes, that includes a shower halfway up the Stelvio.
-See it in 3D, drawn flat in 2D for an older phone, or as street photos.
+See it in 3D, drawn flat in 2D for an older phone, or as street photos. In 3D a tap on
+the picture shows the whole group, and another one the road out of your own eyes.
 
 <img src="docs/screenshots/routes.webp" width="840" alt="Choosing a route on the globe, with the Alpe d’Huez beside it: its picture, its profile and how long it takes you">
 

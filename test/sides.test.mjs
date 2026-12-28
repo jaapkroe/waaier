@@ -666,12 +666,18 @@ test('a path that turns off ours to a bridge beside it goes up to that', () => {
   for (let x = 1; x <= 60; x += 1) assert.equal(top(s, x, 300 + (x * 3) / 7)[1], 'asphalt', `${x} m from ours`);
 });
 
-// The waves of a lake are too big for a ditch: between its banks it sees less of the sky, and by that the ground's shader (`waves`) lays it still.
-test('a ditch sees less of the sky than a lake', () => {
-  const { s } = world({ z: x => (x > 200 ? 90 : 97), land: x => (x > 200 ? 8 : 1), streams: [['ditch', [[60, 100], [60, 400]]]] }), sky = { ditch: new Set(), lake: new Set() };
-  for (let v = 0; v < s.pos.length / 3; v++) if (s.mat[v * 4 + 3] === 3 && s.mat[v * 4] === WATER_MAT) sky[s.pos[v * 3] < 100 ? 'ditch' : 'lake'].add(s.col[v * 4 + 3]);
-  assert.deepEqual([...sky.lake], [255]);
-  assert.ok(sky.ditch.size > 0 && Math.max(...sky.ditch) < 0.85 * 255, `${[...sky.ditch]}`);
+// The waves of the sea are too big for a ditch: between its banks it sees less of the sky, and by that the ground's shader (`waves`) lays it
+// still; a lake lies a little less open than the sea, and has the smaller waves in a storm.
+test('a ditch sees less of the sky than a lake, and a lake less than the sea', () => {
+  const seen = wide => {
+    const { s } = world({ z: x => (x > 200 ? 0 : 7), land: x => (x > 200 ? wide : 1), streams: [['ditch', [[60, 100], [60, 400]]]] }), sky = { ditch: new Set(), wide: new Set() };
+    for (let v = 0; v < s.pos.length / 3; v++) if (s.mat[v * 4 + 3] === 3 && s.mat[v * 4] === WATER_MAT) sky[s.pos[v * 3] < 100 ? 'ditch' : 'wide'].add(s.col[v * 4 + 3]);
+    return sky;
+  };
+  const lake = seen(WATER), sea = seen(SEA);
+  assert.deepEqual([...sea.wide], [255]);
+  assert.ok(lake.wide.size === 1 && [...lake.wide][0] > 0.9 * 255 && [...lake.wide][0] < 0.97 * 255, `${[...lake.wide]}`);
+  for (const { ditch } of [lake, sea]) assert.ok(ditch.size > 0 && Math.max(...ditch) < 0.85 * 255, `${[...ditch]}`);
 });
 
 // How many m what stands within r m of (x, y) reaches over ground at z0; the build draws heights EX times as big.

@@ -475,7 +475,9 @@ try {
       await s.page.mouse.move(canvas.x + x * canvas.width, canvas.y + canvas.height / 2);
       return s.page.locator('.course').evaluate(e => getComputedStyle(e).cursor);
     };
-    assert.deepEqual([await over(await peek(s.page, '(app) => app.session.ride.d / app.session.route.total')), await over(0.95)], ['grab', 'zoom-in']);
+    // (The whole route is drawn a picture after it is asked for.)
+    await until('a hand over my dot', async () => await over(await peek(s.page, '(app) => app.session.ride.d / app.session.route.total')) === 'grab');
+    assert.equal(await over(0.95), 'zoom-in');
     await drag(s.page, half);
     const there = await peek(s.page, '(app) => app.session.ride.d');
     assert.ok(Math.abs(there - half) < 0.02 * half + 60, `at ${there} m, not ${half}`);

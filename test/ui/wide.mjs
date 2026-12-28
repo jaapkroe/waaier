@@ -107,6 +107,21 @@ try {
     const on = x => !!x && x.x > 0 && x.x < c.clientWidth && x.y > 0 && x.y < top;
     return { me: c.riders.find(x => x.id === 'me')?.k, behind: on(c.riders.find(x => x.id === 'bot1')), close: c.riders.some(x => x.id === 'bot2') };
   });
+  // The camera glides: until it stands still, over three pictures that are drawn, however long those take here.
+  const settled = async () => {
+    await sleep(600);
+    await page.evaluate(async () => {
+      const c = document.querySelector('canvas.world');
+      for (let was = c.riders, n = 0, t0 = Date.now(); n < 3 && Date.now() - t0 < 40000;) {
+        await new Promise(res => setTimeout(res, 60));
+        const now = c.riders;
+        if (now === was) continue;
+        const still = now.length === was.length && now.every((x, k) => Math.abs(x.x - was[k].x) < 0.6 && Math.abs(x.y - was[k].y) < 0.6 && Math.abs(x.k / was[k].k - 1) < 0.004);
+        n = still ? n + 1 : 0;
+        was = now;
+      }
+    });
+  };
   const wide = page.getByRole('button', { name: 'Wijd beeld, ook wie achter je rijdt' });
   // A free spot on the picture, with nothing over it.
   const free = () => page.evaluate(() => {
@@ -125,14 +140,14 @@ try {
     assert.equal(near.close, true, 'the one 3 m behind me is drawn, in front of the camera');
     await page.touchscreen.tap(spot.x, spot.y);
     assert.equal(await wide.getAttribute('aria-pressed'), 'true');
-    await sleep(3500);
+    await settled();
     const far = await drawn();
     assert.ok(far.me < near.me / 3, `the camera further back: I am ${far.me.toFixed(1)} px a metre, was ${near.me.toFixed(1)}`);
     assert.equal(far.behind, true, 'the one 40 m behind is in sight');
     // In a hairpin: who rides round it behind me too, and I.
     const at = d => peek(page, `app => { const s = app.session; Object.assign(s.ride, { d: ${d}, v: 0 }); s.others = [{ id: 'bot0', d: ${d + 5}, speed: 0, cadence: 80 }, { id: 'bot1', d: ${d - 8}, speed: 0, cadence: 80 }]; }`);
     await at(HAIRPIN);
-    await sleep(3500);
+    await settled();
     const round = await page.evaluate(() => {
       const c = document.querySelector('canvas.world'), top = document.querySelector('.dash').getBoundingClientRect().top;
       const on = x => !!x && x.x > 0 && x.x < c.clientWidth && x.y > 0 && x.y < top;
@@ -142,14 +157,14 @@ try {
     // A group of three coming up 45 to 50 m behind: all of it in sight, none
     // under the profile or the numbers (Lotte's phone).
     await peek(page, 'app => { const s = app.session; Object.assign(s.ride, { d: 150, v: 0 }); s.others = [5, -45, -46, -50].map((x, i) => ({ id: "bot" + i, d: 150 + x, speed: 0, cadence: 80 })); }');
-    await sleep(3500);
+    await settled();
     const group = await page.evaluate(() => (document.querySelector('canvas.world').riders || []).filter(x => !['me', 'bot0'].includes(x.id)).map(x => {
       const el = document.elementFromPoint(x.x, x.y - (1.85 * x.k) / 2);
       return `${x.id} ${el && !el.closest('.course, .dash, .plan, .controls') ? 'seen' : 'under'}`;
     }).sort());
     assert.deepEqual(group, ['bot1 seen', 'bot2 seen', 'bot3 seen'], 'the group coming up behind');
     await at(150);
-    await sleep(3500);
+    await settled();
     // A tile is a tile: it does not switch.
     await page.locator('.faces button').first().click();
     await page.keyboard.press('Escape');
@@ -167,7 +182,7 @@ try {
       await page.keyboard.press('Enter');
     }
     assert.equal(await wide.getAttribute('aria-pressed'), 'false');
-    await sleep(3500);
+    await settled();
     assert.equal((await drawn()).behind, false, 'back to the normal view');
     console.log(`ok  ${three ? '3D' : '2D'}: a tap on the picture gives the wide view, the one 40 m behind in sight, in a hairpin the one 8 m behind, `
       + `a group 45 to 50 m behind all of it; a tile does not switch; Enter ${three ? 'the view from my bike, and once more ' : ''}back`);
