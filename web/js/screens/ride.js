@@ -931,6 +931,13 @@ export function rideScreen(app) {
     const free = !line && !s.workout && s.others.length > 0, air = free && 1 - r.cf > FELT, among = free && s.lee?.among(s.you);
     if (air) line = (among === 'echelon' ? T('In de waaier: ', 'In the echelon: ') : '') + T(`${saved}% uit de wind`, `${saved}% less wind`);
     else if (among === 'gutter') line = T('Op de kant: de waaier is vol', 'In the gutter: the echelon is full');
+    // My best ride of this road beside me: how it stands.
+    const best = !line && !s.watching && s.haunted();
+    if (best) {
+      const by = Math.abs(best.gap), x = by < 9.95 ? `${fmt.num(by, 1)} s` : secsOf(by);
+      line = by < 0.05 ? T('Gelijk met je beste rit', 'Level with your best ride') : best.gap > 0 ? T(`${x} voor op je beste rit`, `${x} ahead of your best ride`)
+        : T(`${x} achter op je beste rit`, `${x} behind your best ride`);
+    }
     // On the way to the front, or at it: the wind is yours. What that means, once.
     const front = racing(road);
     mo.tick(a, (v.cadence || 0) > 0 || w > 20);
@@ -1093,7 +1100,7 @@ export function rideScreen(app) {
     // Everyone in front of the camera, so one coming up or seen as the camera
     // goes back is drawn as soon as it is in the picture, not only once it is
     // beside me.
-    const line = moved.filter(o => o.d > d - BACK - wider - ALONG);
+    const line = moved.filter(o => o.d > d - BACK - wider - ALONG), ghost = !s.watching && s.haunted(since);
     const front = s.bunch.order[0], mine = s.bunch.of(s.you, d, since);
     // The frame: between the tiles and the profile, as far as the camera has
     // gone back. In zen nothing lies over the picture: no frame, all of it.
@@ -1112,6 +1119,9 @@ export function rideScreen(app) {
             ...mode(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: o.id === front,
             v: o.speed || 0, ...s.bunch.of(o.id, o.d, since) };
         }),
+        // My best ride, on the other side of the lane, so that it does not ride through me.
+        ghost && { id: 'ghost', ghost: true, who: myName(), ...looksOf(me), kg: me.kg, d: ghost.d, color: hexOf(me.color), cadence: 85, v: ghost.v,
+          side: (mine.side || 0) + ((mine.side || 0) > 0 ? -0.9 : 0.9), name: zen ? '' : T('Je beste', 'Your best'), hue: hue.get(s.you) },
       ].filter(Boolean),
     });
     // On the profile: all of us, a dot each; who watches has none. With the
@@ -1119,7 +1129,7 @@ export function rideScreen(app) {
     course?.draw(d, [!s.watching && { d, color: hue.get(s.you), name: me.name, me: true, speed: s.ride.speed, trail: s.trails.get(s.you) }, ...s.others.map(o => {
       const r = s.room?.riders.find(x => x.id === o.id);
       return { d: o.d + (o.speed || 0) * since, color: hue.get(o.id), name: r?.name, speed: o.speed, trail: s.trails.get(o.id) };
-    })].filter(Boolean), s.since);
+    })].filter(Boolean), s.since, ghost ? ghost.d : null);
     meter?.add(performance.now() - t0, three && !bare ? shown : null);
   };
   // Who watches: just behind the middle of the group, gliding along with it.

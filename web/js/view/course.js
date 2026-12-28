@@ -199,7 +199,8 @@ export class Course {
   // The picture, every frame, only when something in it moved.
   // riders: [{d, color, name, me, speed, trail}], me among them; now: the
   // seconds since the start, for the gaps (race.js).
-  draw(d, riders = [], now = null) {
+  // ghost: where my best ride is, an open dot; null without one.
+  draw(d, riders = [], now = null, ghost = null) {
     const c = this.canvas;
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const w = c.clientWidth;
@@ -222,7 +223,7 @@ export class Course {
     }
     // The gaps count on while nobody moves: with any drawn, anew each second.
     const key = [this.zoom, w, hgt, dpr, Math.round(xOf(d) * 2), Math.round((from * w * 2) / wide), this.tags.length && Math.floor(now), r.grows,
-      ...riders.map(o => Math.round(xOf(o.d) * 2)), this.pull && Math.round(xOf(this.pull.d) * 2)].join();
+      ...riders.map(o => Math.round(xOf(o.d) * 2)), this.pull && Math.round(xOf(this.pull.d) * 2), ghost !== null && Math.round(xOf(ghost) * 2)].join();
     if (key === this.drawn) return;
     this.drawn = key;
     if (c.width !== Math.round(w * dpr) || c.height !== Math.round(hgt * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(hgt * dpr); }
@@ -272,6 +273,14 @@ export class Course {
     const front = Math.max(...riders.map(o => o.d));
     this.view = { w, from: z ? from : null, mine: xOf(d) };
     const dots = riders.map(o => ({ ...o, x: xOf(o.me && this.pull ? this.pull.d : o.d), lead: riders.length > 1 && o.d === front })).filter(o => o.x >= -R && o.x <= w + R);
+    const gx = ghost === null ? -1 : xOf(ghost);
+    if (gx >= 0 && gx <= w) {
+      g.strokeStyle = this.ink;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.arc(gx, Math.max(R + 1, height(gx) - R - 1), R - 2, 0, 7);
+      g.stroke();
+    }
     const mine = dots.find(o => o.me);
     if (mine) {
       g.strokeStyle = this.ink;

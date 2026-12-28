@@ -564,6 +564,7 @@ export class World {
     ctx.save();
     ctx.translate(x, y);
     ctx.rotate(lean);
+    if (rider.ghost) ctx.globalAlpha = 0.42;
     cyclist(ctx, 0, 0, k, lookFor(rider), turned, rider.sprinting);
     ctx.restore();
   }
@@ -576,7 +577,7 @@ export class World {
       for (const f of this.flocks.get(n)) {
         const far = Math.hypot(f.x - this.cam.x, f.y - this.cam.y);
         if (far > TO.bird) { if (far > 400) flown.delete(f); continue; }
-        if (!flown.has(f) && !this.still && s.riders.some(r => { const p = land.place(r.d); return startles(f, p.x, p.y); })) flown.set(f, life);
+        if (!flown.has(f) && !this.still && s.riders.some(r => { if (r.ghost) return false; const p = land.place(r.d); return startles(f, p.x, p.y); })) flown.set(f, life);
         const t = flown.has(f) ? life - flown.get(f) : 0;
         if (t > GONE) continue;
         const z = land.ele(f.x, f.y), colour = f.seed < 0.5 ? '#46525a' : f.seed < 0.8 ? '#6b5a48' : '#ffffff';

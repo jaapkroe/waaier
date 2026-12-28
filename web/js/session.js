@@ -7,6 +7,7 @@ import { OnTarget, sumOf } from './engine/group.js';
 import { COLOURS, hues, looksOf, outfit, seeded } from './engine/kit.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, blown, crrOf } from './engine/physics.js';
+import { ghostOf } from './engine/ghost.js';
 import { Splits, Trail, field, finishLine, grid, raceLength, record, result, roadKey, rounds, segments } from './engine/race.js';
 import { Ride } from './engine/ride.js';
 import { heading, roomAt, spot, startOf, surfaceAt } from './engine/route.js';
@@ -139,6 +140,8 @@ export class Session {
     // A test is watched from the start, the countdown too: who comes in
     // past its first stairs missed them.
     if (this.test) this.watch = new W.RampWatch(this.workout, this.clock, this.now(), { joined: !again });
+    this.ghost = null; // my best ride of this road (engine/ghost.js)
+    if (solo && this.route?.lat && !this.workout && !explorer && !this.wind && store.get('ghost') !== false) this.#haunt().catch(() => {});
     if (solo) this.#addBots(Math.min(MOST, plan.bots || 0));
     else if (!again) forgetSpots();
     this.last = performance.now();
@@ -354,6 +357,21 @@ export class Session {
     if (!this.times.fin) this.finish = 0;
     if (this.company) this.company.line = 0;
     this.#clocks();
+  }
+
+  // The ride my best time over this road is of: the last begun before that was set, where it is still kept.
+  async #haunt() {
+    const best = this.book[this.road], id = best && (await rides.ids()).filter(x => x <= best.at).at(-1), ride = id && await rides.get(id);
+    if (ride?.meta?.records?.some(r => r.id === 'lap' && r.secs === best.secs)) this.ghost = ghostOf(ride.samples, this.route, best.secs);
+  }
+
+  // My best ride of this road beside this one, `more` s from now, from the line on: where on the road it is, how fast it goes, and how many
+  // s I am before it (behind: under 0). Null before the line, and once it is over it.
+  haunted(more = 0) {
+    const lap = this.ghost && this.splits?.open.get('lap'), t = lap && this.since + more - lap.t, m = lap ? this.ghost.at(t) : null;
+    if (m === null) return null;
+    const line = lap.base + this.start;
+    return { d: line + m, v: t > 0 ? (m - this.ghost.at(Math.max(0, t - 1))) / Math.min(1, t) : 0, gap: this.ghost.when(this.ride.d - line) - t };
   }
 
   // My records here, to ride against: none in a wind, which sets none.

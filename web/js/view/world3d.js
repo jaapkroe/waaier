@@ -580,7 +580,7 @@ export class World3D {
     light.write(this.time, !!this.made.maps.wide);
     for (const k of [...KINDS, 'deco', 'trees', ...TREES, ...PLANTS, 'riders', 'life', 'fittings']) this.frame[k] = 0;
     const f = new Frame(this, view, W, H, riders);
-    const rides = riders.map(({ at: [x, y], r, off, ahead }) => ({ x, y, ahead, d: place(this.route, r.d).x, off }));
+    const rides = riders.filter(o => !o.r.ghost).map(({ at: [x, y], r, off, ahead }) => ({ x, y, ahead, d: place(this.route, r.d).x, off }));
     this.actors.frame(cam, { clock: this.clock, time: this.time, riders: rides, detail: this.fewer ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,
       rains: light.L.rain > 0.3 });
     this.forest.frame(cam, Math.atan2(w, 2 * view.F), this.made.at.sheets);

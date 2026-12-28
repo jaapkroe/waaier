@@ -71,6 +71,7 @@ heart rate. No idea what your FTP is? There is a test for that, and it hurts.
 **Race.** To a line, on real watts and kilos, against your friends or against
 computer riders who jump along when you attack. There is a crowd on the climbs
 and confetti at the finish, and Waaier remembers your best time up every climb.
+Alone, your best ride of that road rides along, see-through, to beat once more.
 
 <img src="docs/screenshots/finish.webp" width="840" alt="The last metres to the finish at the top of the Mont Ventoux, between the crowd">
 

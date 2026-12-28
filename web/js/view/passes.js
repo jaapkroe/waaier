@@ -84,9 +84,10 @@ export class Frame {
   }
 
   // The riders, from `eye`; coarse: as the sun sees them, whose map has no room for more.
-  cyclists({ u }, eye, coarse) {
+  // ghost: my best ride (session.js's haunted), else all others.
+  cyclists({ u }, eye, coarse, ghost = false) {
     const { gl, world } = this;
-    for (const r of this.riders) {
+    for (const r of this.riders.filter(o => !!o.r.ghost === ghost)) {
       const body = world.riderVaos[r.look.woman ? 1 : 0][r.fine && !coarse ? 1 : 0];
       gl.bindVertexArray(body);
       gl.uniform3f(u.uAt, ...r.at.map((v, i) => v - eye[i]));
@@ -149,7 +150,7 @@ function sunMaps(f) {
     world.forest.cast(f, k, world.light.L.sun);
     if (k > 1) return;
     actors('near');
-  }), !f.shaded, [...f.riders.map(r => r.at), ...world.actors.movers]);
+  }), !f.shaded, [...f.riders.filter(r => !r.r.ghost).map(r => r.at), ...world.actors.movers]);
 }
 
 // What the water mirrors, where one sees some and there is time for it: the land without its pictures, the trees and the sky.
@@ -230,6 +231,21 @@ function riders(f) {
   f.cyclists(prog, f.eye);
 }
 
+// My best ride, which one sees the road through: first how near it is, so that only its outside shows, then its colours over what is there.
+function ghost(f) {
+  if (!f.riders.some(o => o.r.ghost)) return;
+  const { gl } = f, prog = f.world.rider[f.shaded];
+  f.use(prog);
+  gl.colorMask(false, false, false, false);
+  f.cyclists(prog, f.eye, false, true);
+  gl.colorMask(true, true, true, true);
+  f.over(true, false);
+  gl.blendColor(0, 0, 0, 0.42);
+  gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+  f.cyclists(prog, f.eye, false, true);
+  f.over(false);
+}
+
 function life(f) { f.count(f.world.actors.draw(p => f.use(p), f.shaded), 'life'); }
 
 // The word over the finish.
@@ -273,4 +289,4 @@ function signs(f) {
 }
 
 // In this order: what is whole from near to far, then the sky where nothing is, then what one sees through.
-export const PASSES = [sunMaps, relief, mirror, clear, land, fittings, onRoad, riders, life, banners, sky, forest, signs];
+export const PASSES = [sunMaps, relief, mirror, clear, land, fittings, onRoad, riders, life, banners, sky, forest, ghost, signs];

@@ -155,6 +155,8 @@ function waySheet(ctx, train, line) {
       solo && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Computerrijders', 'Computer riders'), ask('company')),
         h('small', {}, T('Een wiel om achter te zitten', 'A wheel to sit behind'))),
       stepper(T('Computerrijders', 'Computer riders'), String(n), x => set({ ...plan, bots: Math.min(MOST, Math.max(0, n + x)) }), { small: true })),
+      solo && !train && toggle(T('Je beste rit rijdt mee', 'Your best ride rides along'), T('Doorzichtig, op een route die je al eens reed. Niet bij wind: dan telt je tijd niet',
+        'See-through, on a route you have ridden before. Not in a wind: then your time does not count'), store.get('ghost') !== false, v => { store.set('ghost', v); draw(); }),
       // With nobody along there is nobody to keep together with.
       h('div', { class: 'field tall' }, h('b', {}, label, ask(wayText(way)[2])),
         choice(label, WAYS.filter(x => !alone || x !== 'together').map(x => [x, ...wayText(x, alone).slice(0, 2)]),

@@ -29,6 +29,7 @@ const FILES = [
   '/js/engine/fittings.js',
   '/js/engine/follow.js',
   '/js/engine/geom.js',
+  '/js/engine/ghost.js',
   '/js/engine/globe.js',
   '/js/engine/goals.js',
   '/js/engine/group.js',

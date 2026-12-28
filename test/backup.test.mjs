@@ -154,7 +154,7 @@ test('the textures off come along, and nothing else for them', () => {
 });
 
 test('the gears, the wide view, zen and the map in the corner come along, each of its kind; the look of an older backup, of when there were three, stays out', () => {
-  for (const k of ['gears', 'wide', 'zen', 'corner']) assert.ok(B.KEPT.includes(k), k);
+  for (const k of ['gears', 'ghost', 'wide', 'zen', 'corner']) assert.ok(B.KEPT.includes(k), k);
   assert.ok(!B.KEPT.includes('theme'));
   const back = B.read({ waaier: 'backup', v: 1, settings: { gears: true, theme: 'dark', wide: true, zen: true, corner: true, lang: 'en' }, rides: [ride(9)] });
   assert.deepEqual(back.settings, { gears: true, wide: true, zen: true, corner: true, lang: 'en' });

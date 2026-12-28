@@ -568,9 +568,9 @@ wheels.
 ### The riders
 
 A person on a racing bike, 1.7 m to the helmet, with bones, so the legs go round
-as fast as yours do (`rider3d.js`, their shape in `body3d.js`). They are as lean as who rides a lot, with
-the thighs and calves of it, and a face; the bike has its chain, brake discs and
-bottles. The shader draws the rest as small as a pixel shows it (`DRESS`): the
+as fast as yours do (`rider3d.js`, their shape in `body3d.js`). They are as lean
+as who rides a lot, with the thighs and calves of it, and a face; the bike has its
+chain, brake discs and bottles. The shader draws the rest as small as a pixel shows it (`DRESS`): the
 pockets, the zip and the folds of the jersey with the app's mark on it, the air
 holes of the helmet, the eyes, and the shade of a hem on the skin under it. What
 is painted, glass or steel shines (`GLOSS`). Far off a rider is a simpler model.
@@ -584,6 +584,11 @@ tile get a lighter or darker shade.
 They keep to their side of the road and go round each other
 ([physics](physics.md#with-others)), and lean into a bend by their speed. In a
 country that drives on the left, everything goes to the left.
+
+Alone, without a workout or a wind, your best ride of the road rides along from
+the line on (`engine/ghost.js`). It comes from the ride itself, which your device
+keeps second by second. One sees through it; it throws no shadow, and no car or
+bird minds it.
 
 ### The camera
 
