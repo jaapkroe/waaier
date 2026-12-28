@@ -41,7 +41,7 @@ import { eyesOf, lookFor, pose } from './rider3d.js';
 import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
 import { CAST_VS, DEPTH_FS, FAR_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
 import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
-import { SKY_FS, SKY_VS } from './shaders/sky.js';
+import { SKY_FS, SKY_LOW_FS, SKY_VS } from './shaders/sky.js';
 import { OPEN, SUNLIT, Shadows } from './shadows.js';
 import { PX, SURFACES, boardOf, surfaceOf, weathered } from './signs3d.js';
 import { aslant, names, rain, spray } from './world.js';
@@ -375,7 +375,7 @@ export class World3D {
     }
     this.patch = make(BOARD_VS, PATCH_FS);
     this.sign = make(BOARD_VS, SIGN_FS);
-    this.skyP = make(SKY_VS, SKY_FS);
+    this.skyP = make(SKY_VS, this.detail ? SKY_FS : SKY_LOW_FS);
     // Who is along the road, and the word over the finish.
     this.actors = new Actors(gl, make, !!this.shadows, this.#cold);
     this.fittings = new Fittings(gl, make, !!this.shadows);

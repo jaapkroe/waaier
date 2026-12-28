@@ -23,8 +23,9 @@ export function decode(buf) {
     return out;
   };
   const kinds = g => new Grid(g, new Uint8Array(buf, g.at, g.w * g.h));
-  // The far ground, and the far view: their heights, and what covers them (cls).
-  const round = name => (head[name] ? Object.assign(new Grid(head[name], heights(head[name])), { cls: kinds(head[name + 'Cls']) }) : null);
+  // The far ground, and the far view: their heights, and what covers them (cls; a world baked before that was asked has none, and is
+  // of meadows there).
+  const round = name => (head[name] ? Object.assign(new Grid(head[name], heights(head[name])), { cls: head[name + 'Cls'] ? kinds(head[name + 'Cls']) : null }) : null);
   const near = new Grid(head.near, heights(head.near));
   if (region(head.style, head.land).towers) bare(near, head.houses || []);
   return {

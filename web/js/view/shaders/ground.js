@@ -298,9 +298,9 @@ vec3 mountain(vec3 c, inout highp vec3 n, inout float s, float water, float away
   float much = close ? smoothstep(${f3(PHOTO_FAR * 0.3)}, ${f3(PHOTO_FAR)}, away) : 1.0;
   if (much <= 0.0) return c;
   vec4 r = texture(uRelief, close ? vec3(a, 0.0) : vec3(b, 1.0));
-  highp vec2 round = (at - uReliefAt[2].xy) * uReliefAt[2].zw;
+  highp vec2 wider = (at - uReliefAt[2].xy) * uReliefAt[2].zw;
   float inner = smoothstep(0.0, 0.03, min(e.x, e.y));
-  if (!close) r = mix(texture(uRelief, vec3(round, 2.0)), r, inner);
+  if (!close) r = mix(texture(uRelief, vec3(wider, 2.0)), r, inner);
   highp vec2 xy = r.xy * 2.0 - 1.0;
   s *= mix(1.0, r.a, close ? smoothstep(400.0, 1300.0, away) : 1.0);
   if (water > 0.5) return c;
@@ -317,7 +317,7 @@ vec3 mountain(vec3 c, inout highp vec3 n, inout float s, float water, float away
   wood *= smoothstep(0.75, 1.0, away / uTrees);
   if (!close) {
     highp vec2 off = (fine.rg - 0.5) * 0.006 + (wide.gb - 0.5) * 0.004;
-    vec4 k = mix(texture(uLand, vec3(round + 0.25 * off, 1.0)), texture(uLand, vec3(b + off, 0.0)), inner);
+    vec4 k = mix(texture(uLand, vec3(wider + 0.25 * off, 1.0)), texture(uLand, vec3(b + off, 0.0)), inner);
     float town = 1.0 - smoothstep(0.18, 0.34, k.a + 0.2 * (crowns - 0.5));
     wood = smoothstep(0.68, 0.8, k.a + 0.3 * (crowns - 0.5));
     c = k.rgb;

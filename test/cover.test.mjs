@@ -63,6 +63,13 @@ test('what covers the land far off goes to the relief as colours, with its woods
   assert.ok(relief.woods.length === 6 && relief.roof.length === 3 && relief.woods[1] > relief.woods[0], 'the crowns are green');
 });
 
+// A world baked before the bake asked for it, still in a browser or on a server: its far land is of meadows, and it draws.
+test('a world without what covers its far land is still drawn', () => {
+  const round = (cell, w) => new S.Grid({ x0: (-w / 2) * cell, y1: (w / 2) * cell, cell, w, h: w }, new Float32Array(w * w).fill(900));
+  const { relief } = world({ z: () => 500, land: MEADOW, far: Object.assign(round(200, 60), { cls: null }), view: Object.assign(round(500, 60), { cls: null }), detail: 1 }).s;
+  assert.deepEqual(relief.covers.map(c => [c.w, c.h, c.data[3]]), [[1, 1, 128], [1, 1, 128]]);
+});
+
 // Where a storm takes spray from (pack.js's wideWater): the sea, less of it water inland, and not a ditch.
 test('the build says where water lies wide', () => {
   const land = kind => world({ z: () => 1, land: kind, detail: 1 }).s.open;

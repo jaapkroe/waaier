@@ -11,6 +11,7 @@ uniform mat3 uRay;
 out float vY;
 out vec3 vWay;
 void main() { gl_Position = vec4(aXY, 1.0, 1.0); vY = aXY.y; vWay = uRay * vec3(aXY, 1.0); }`;
+const STEPS = 8;
 export const SKY_FS = `#version 300 es
 precision highp float;
 ${SCENE}
@@ -27,7 +28,7 @@ out vec4 o;
 // them (CLOUDS' thick) the higher: one looks through them in STEPS, from the near side on, and each spot is lit by how much of them lies
 // between it and the sun. So a heap is white on its sunny side and on top, grey in its own shade and at its foot. Towards the horizon,
 // where a sheet of them would be a line, they lie as if the earth were not as wide.
-const int STEPS = 8;
+const int STEPS = ${STEPS};
 const float TALL = 700.0;
 float dither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
 // How much of a heap there is h of its height up, where t of it lies under and over it.
@@ -76,3 +77,6 @@ void main() {
   else c = min(painted(d), 1.0);
   o = vec4(min(vY < uHorizon ? hazeTo(d) : c, 1.0), 1.0);
 }`;
+
+// The same at the low detail, for a phone that has little to spare: the clouds in half as many steps.
+export const SKY_LOW_FS = SKY_FS.replace(`STEPS = ${STEPS};`, `STEPS = ${STEPS / 2};`);
