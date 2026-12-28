@@ -507,7 +507,9 @@ every direction. The app paints them on the GPU as the world comes: a few lines
 of shader for each (`paintings.js`), the leaves on a canvas (`leaves.js`), and
 `paint.js` puts them on the GPU with how high and how steep each spot is, for
 the light. It paints only what this world has: the build says what that is as it
-goes (`usesOf`), and `pictures.js` keeps where each picture lies. If the server
+goes (`usesOf`), and `pictures.js` keeps in which layer each picture lies. The
+shaders look that up at the corners, not in each pixel, where a phone's GPU read
+the first layer for all of them. If the server
 has a picture by a [model](generate.md), it takes that one's place. *Settings →
 View → Textures* turns them off.
 

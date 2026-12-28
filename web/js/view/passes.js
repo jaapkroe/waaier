@@ -4,6 +4,7 @@
 // programs, and counts. docs/world3d.md, "A picture, pass by pass".
 import { EX, FAR_AT, KINDS, LEVELS, ORIGIN, inSight, look, rays, reachOf } from '../engine/seen.js';
 import { FRONTS, hex } from '../engine/things.js';
+import { ROCK_AT } from './shaders/ground.js';
 
 const NONE = new Float32Array(FRONTS.length).fill(-1); // no picture of any of them
 
@@ -44,6 +45,7 @@ export class Frame {
     if (u.uMats) {
       gl.uniform1f(u.uPhotos, made.maps.ground && !plain ? 1 : 0);
       gl.uniform1fv(u['uMatAt[0]'], made.at.ground);
+      gl.uniform1f(u.uRockAt, made.at.ground[ROCK_AT]);
       gl.uniform1fv(u['uFrontAt[0]'], plain ? NONE : made.at.fronts);
       gl.uniform3fv(u['uFields[0]'], world.fields);
       gl.uniform2f(u.uOrigin, Math.floor(cam.x / ORIGIN) * ORIGIN, Math.floor(cam.y / ORIGIN) * ORIGIN);

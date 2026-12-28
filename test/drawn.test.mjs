@@ -9,6 +9,8 @@ import { nearestFirst } from '../web/js/engine/seen.js';
 import { lightOf } from '../web/js/engine/sky.js';
 import { DRESS, PARTS, RIDER_CORNER, riderModel } from '../web/js/view/body3d.js';
 import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, lookFor, lookOf, pose, riding } from '../web/js/view/rider3d.js';
+import * as ground from '../web/js/view/shaders/ground.js';
+import * as trees from '../web/js/view/shaders/trees.js';
 import { LAYERS, Shadows, closest } from '../web/js/view/shadows.js';
 import { CORNER, model } from '../web/js/view/trees3d.js';
 
@@ -332,6 +334,19 @@ test('a tree stands on its roots, and its leaves are as fine as their kind has t
 // nearer to the sun the less deep; and what stands still is drawn again only
 // when the camera has come some way or the sun has gone round, a part each picture and shown when all of it is there,
 // so that no picture waits for it; the riders every time.
+// A phone's GPU read 0 for every number of such a list, and drew asphalt and grass as the first picture there was, slabs.
+test('the shader of a pixel looks up no layer in a list: that of a corner does', () => {
+  const texts = [ground, trees].flatMap(m => Object.entries(m)).filter(([k, v]) => typeof v === 'string' && /_(FS|VS)$/.test(k));
+  assert.ok(texts.length > 8, texts.map(([k]) => k).join());
+  for (const [k, text] of texts) {
+    if (k.endsWith('_FS')) assert.doesNotMatch(text, /uMatAt|uFrontAt|uSheetAt/, k);
+  }
+  assert.match(ground.MESH_VS, /vAt = vec4\(layerOf/);
+  assert.match(trees.TREE_VS, /vOf = sheet\(/);
+  // And its lists are few: three of the materials, two of the fronts, and the waves.
+  assert.ok(ground.GROUND_FS.match(/^const (highp )?\w+ \w+\[\d+\] =/gm).length <= 6);
+});
+
 test('the sun’s maps', () => {
   const gl = new Proxy({}, { get: (t, k) => (k === k.toUpperCase() ? 1 : () => ({})) });
   const sun = lightOf({ season: 'autumn', time: 'evening', weather: 'clear', lat: 52 }).sun;

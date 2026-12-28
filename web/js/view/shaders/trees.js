@@ -47,6 +47,10 @@ vec3 blown(highp vec2 at, highp vec3 q, float k) {
   return vec3((uWind * a + flutter * hard) * gust, 0.0) * k;
 }`;
 
+// The layer each of SHEETS has among the pictures, -1: none (pictures.js): looked up at the corners, as ground.js's.
+const SHEET_AT = `uniform float uSheetAt[${LAYERS}];
+vec3 sheet(float of, float leaf) { return vec3(of, leaf, uSheetAt[int(of + 0.5)]); }`;
+
 export const TREE_VS = `#version 300 es
 ${SCENE}
 layout(location = 0) in vec4 aPos;  // the place, and what it is of: WOOD's number + 1, or below 1 a leaf, and when its card goes (trees3d.js's one)
@@ -70,7 +74,8 @@ out vec3 vN;
 out vec2 vAt;
 out float vShow; // how much of it is there
 out float vMoss; // of a trunk, how near its foot
-flat out vec2 vOf; // its picture's layer; 1 a leaf, 0 wood
+flat out vec3 vOf; // its picture's number (SHEETS); 1 a leaf, 0 wood; and the layer that has, -1: none (SHEET_AT)
+${SHEET_AT}
 flat out vec2 vLies; // of a leaf's card how fine its picture lies on it (Grower's), and a number of its own
 flat out float vSunny; // how much of the sun the clouds let through
 ${HAZE}
@@ -108,14 +113,13 @@ void main() {
   vMoss = (1.0 - leaf) * (1.0 - smoothstep(0.1, 2.2, q.z)) * step(5.0, size);
   vTone = aN.w;
   vAt = leaf > 0.5 ? aCard.xy : vec2(aCard.x, aCard.y * size / ${BARK.toFixed(1)});
-  vOf = vec2(leaf > 0.5 ? floor(aCard.z) : WOOD[int(aPos.w) - 1].w, leaf);
+  vOf = sheet(leaf > 0.5 ? floor(aCard.z) : WOOD[int(aPos.w) - 1].w, leaf);
   vLies = vec2(leaf * round(fract(aCard.z) * 10.0), own);
   vSunny = shaded(aAt.xy);
 }`;
 
-// The pictures of SHEETS, and the layer each has there; -1: none (pictures.js).
+// The pictures of SHEETS.
 const LEAVES = `uniform mediump sampler2DArray uLeaves;
-uniform float uSheetAt[${LAYERS}];
 flat in vec2 vLies;
 // What a card has at a place on its picture. Where that lies on it more than once, the leaves go on over all of it, laid twice, half
 // a picture aside and the lower ones darker, so that no row of them shows; and the card has a ragged edge and holes of its own.
@@ -138,7 +142,7 @@ const LEAFY = `
 in vec3 vCol;
 in float vTone;
 in vec2 vAt;
-flat in vec2 vOf;
+flat in vec3 vOf;
 ${LEAVES}
 ${SHEET}
 ${TINT}
@@ -146,7 +150,7 @@ float chroma(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));
 vec4 leafy() {
   vec3 plain = SHEET[int(vOf.x + 0.5)];
   vec4 to = toward(vCol, plain);
-  float layer = uSheetAt[int(vOf.x + 0.5)];
+  float layer = vOf.z;
   if (layer < 0.0) { float r = length(fract(vAt) - 0.5); return vec4(vCol, vOf.y < 0.5 ? 1.0 : smoothstep(0.5, 0.42, r)); }
   vec4 t = spray(vAt, layer);
   if (vOf.y < 0.5) return vec4(tint(t.rgb, to), 1.0);
@@ -224,10 +228,10 @@ export const TREE_DEPTH_FS = `#version 300 es
 precision mediump float;
 ${FLECK}
 in vec2 vAt;
-flat in vec2 vOf;
+flat in vec3 vOf;
 ${LEAVES}
 void main() {
-  float layer = uSheetAt[int(vOf.x + 0.5)];
+  float layer = vOf.z;
   if (vOf.y > 0.5 && (fleck(0.8) || (layer >= 0.0 ? spray(vAt, layer).a < 0.5 : length(fract(vAt) - 0.5) > 0.45))) discard;
 }`;
 
@@ -249,13 +253,14 @@ out float vTone;
 out vec3 vN;
 out highp vec3 vP;
 out vec2 vAt;
-flat out vec2 vOf;
+flat out vec3 vOf;
+${SHEET_AT}
 flat out vec2 vLies;
 void main() {
   float leaf = float(aPos.w < 1.0);
   vP = aPos.xyz;
   gl_Position = vec4(dot(aPos.xy, vec2(-uSide.y, uSide.x)) / uBox.x, 2.0 * (aPos.z - uBox.y) / (uBox.z - uBox.y) - 1.0, -0.5 * dot(aPos.xy, uSide) / uBox.x, 1.0);
-  vOf = vec2(leaf > 0.5 ? floor(aCard.z) : WOOD[int(aPos.w) - 1].w, leaf);
+  vOf = sheet(leaf > 0.5 ? floor(aCard.z) : WOOD[int(aPos.w) - 1].w, leaf);
   vLies = vec2(leaf * round(fract(aCard.z) * 10.0), aPos.w);
   vCol = leaf > 0.5 ? SHEET[int(aCard.z)] : WOOD[int(aPos.w) - 1].rgb;
   vTone = aN.w;
