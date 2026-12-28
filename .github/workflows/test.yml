@@ -16,6 +16,7 @@ jobs:
       - uses: actions/setup-node@v6
         with:
           node-version: '24'
+      - run: make lint
       - run: make test
   # The image as make deploy builds it (with the files the Containerfile copies alone), pushed nowhere; without worlds.
   image:
