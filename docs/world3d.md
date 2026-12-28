@@ -276,7 +276,8 @@ legs of a hairpin the land stays below the lower one, and under a bridge clear o
 the deck.
 
 Water lies level, each lake, pond or river at its own height, and a brook falls
-as its valley does (`layWater`). It gives way to a road beside it, but no further
+as its valley does, evenly along its own bends (`layWater`). It gives way to a road
+beside it, but no further
 than its bank, and one too small for the land's cells, or on a slope, is left
 out. In a town the shore of a canal, a harbour or a large water is a quay
 (`quays.js`): a straight wall from bridge to bridge, that stands out round a

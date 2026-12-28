@@ -8,7 +8,7 @@ import { EX, ROAD_STEP } from './levels.js';
 import { cellKey, smooth, spot, toLine } from './maths.js';
 import { crossingOf } from './over.js';
 
-const POND = 300, NEAR_WATER = 150; // m
+const POND = 300, FALLS = 0.01; // m; m a m: how steeply a water that is longer falls, where it falls at once
 const CITY = new Set([TOWN, PAVED, PARK]), LOW = 0.9; // m
 const LEAST = 4, STEEP = 0.05; // cells; m a m: a water of less, or on land that falls more, cannot lie level there and is left out
 const UNDER_DECK = 1.3; // m that the land stays under a deck of ours, at least
@@ -16,8 +16,8 @@ const UNDER_DECK = 1.3; // m that the land stays under a deck of ours, at least
 // How high the water lies: flat, which the map's heights do not know. They can be older than its water (a channel dug since), and a
 // cell on the shore can have the land's: else it stands up its banks in steps, or on a slope. Each water of the map by itself, what
 // of it hangs together (body: of a cell, the first of it): no pond in a park goes down to the river beside it. One less than POND m
-// long and no brook is as low as its lowest cells; of a longer one each cell as low as the lowest within NEAR_WATER m, and of a
-// river or a brook that falls, from there up by as much as it falls. lakes: the cells of each that lies at one height, a lake too.
+// long and no brook is as low as its lowest cells; a longer one goes up from its low cells, along the water however that winds, by no
+// more than FALLS or as steeply as it does as a whole. lakes: the cells of each that lies at one height, a lake too.
 // One too small for the land's cells, or on a slope, would be a puddle with straight edges, a pit or a tongue up the bank: there lies
 // the land that is round it.
 export function layWater(W) {
@@ -33,7 +33,6 @@ export function layWater(W) {
     const at = Math.floor((cls.y1 - near.y(j)) / cls.cell) * cls.w;
     if (at >= 0 && at < cls.data.length) for (let i = 0; i < w; i++) if (column[i] >= 0 && column[i] < cls.w && wet(cls.data[at + column[i]])) isWet[j * w + i] = 1;
   }
-  const r = Math.round(NEAR_WATER / cell);
   // The water that `first` is of.
   const lay = first => {
     const its = [first];
@@ -71,29 +70,22 @@ export function layWater(W) {
       lakes.push(its);
       return;
     }
-    const falls = (1.5 * cell * (share(0.95) - share(0.05))) / long;
-    // Each line of its cells, along the rows and then up and down, by fn(line, i): what cell i becomes.
-    const lines = fn => {
-      for (const [step, a0, a1, across, b0, b1] of [[1, i0, i1, w, j0, j1], [w, j0, j1, 1, i0, i1]]) for (let b = b0; b <= b1; b++) {
-        const at = b * across + a0 * step, line = Float64Array.from({ length: a1 - a0 + 1 }, (_, i) => (body[at + i * step] === first ? flat[at + i * step] : NaN));
-        const z0 = line.find(z => z === z);
-        if (!line.some(z => Math.abs(z - z0) > 0.01)) continue; // the sea, most of the time
-        for (let i = 0; i < line.length; i++) if (line[i] === line[i]) flat[at + i * step] = fn(line, i);
-      }
+    // Its cells lie in order of how far they are from the first: so once on and once back is mostly enough.
+    const falls = cell * Math.max(FALLS, (1.5 * (share(0.95) - share(0.05))) / long);
+    const round = [-1, 0, 1].flatMap(b => [-1, 0, 1].map(a => [a, b * w + a, Math.hypot(a, b) * falls])).filter(([, q]) => q);
+    const lower = k => {
+      let z = flat[k];
+      const i = k % w;
+      for (const [a, q, up] of round) if (i + a >= 0 && i + a < w && body[k + q] === first && flat[k + q] + up < z) z = flat[k + q] + up;
+      const by = flat[k] - z;
+      if (by > 0) flat[k] = z;
+      return by > 0.01;
     };
-    lines((line, i) => {
-      let z = line[i];
-      for (let d = 1; d <= r; d++) for (const q of [line[i - d], line[i + d]]) if (q + falls * d < z) z = q + falls * d;
-      return z;
-    });
-    // That begins at once where a low cell comes within reach, and the map has a river in steps: evened out over as far, or as far as
-    // it falls half a metre.
-    const even = Math.min(r, Math.round(0.5 / falls));
-    lines((line, i) => {
-      let sum = 0, all = 0;
-      for (let k = Math.max(0, i - even); k <= Math.min(line.length - 1, i + even); k++) if (line[k] === line[k]) { sum += line[k]; all++; }
-      return sum / all;
-    });
+    for (let some = map[its.length - 1] - map[0] > 0.01; some;) {
+      some = false;
+      for (let n = 0; n < its.length; n++) some = lower(its[n]) || some;
+      for (let n = its.length - 1; n >= 0; n--) some = lower(its[n]) || some;
+    }
     // A lake that the map has at one height is that high up to its shore, also where the brook leaves it. A river on level land, whose
     // lower half lies level, is so as high as that; and where it was dug since, its bed as high as the land beside it there: not a ditch
     // that comes out in it, nor its reach over a weir, whose banks are higher. Not one that goes on in another piece of the world: that

@@ -262,17 +262,18 @@ test('bare rock among houses is grass, but up where nothing grows it is rock, wi
 });
 
 // A lake's shore 14 m off the road's middle: its bank goes up 7 m within a cell of the map's heights. Out on it all is water,
-// also where the map has it higher from one place on (layWater levels it over 150 m).
+// also where the map has it higher from one place on: it lies level all over.
 test('water does not climb a steep shore', () => {
-  const { s } = world({ z: (x, y) => (x < 14 ? 97 : y < 250 ? 90 : 91.5), land: x => (x > 14 ? 8 : 1), k: 'secondary' });
+  const { s, W } = world({ z: (x, y) => (x < 14 ? 97 : y < 250 ? 90 : 91.5), land: x => (x > 14 ? 8 : 1), k: 'secondary' });
   let high = 0, n = 0, dry = 0;
   for (const kind of ['close', 'near', 'plain']) for (let r = s.runs[kind], i = 0; i < r.length; i += 3) for (let k = r[i + 1]; k < r[i + 1] + r[i + 2]; k++) {
     const v = s.idx[k], own = s.mat.subarray(v * 4, v * 4 + 4); // mesh.js: its material, or the three of its triangle and which is its own
     const [x, y, z] = s.pos.subarray(v * 3, v * 3 + 3);
-    if (own[own[3] < 3 ? own[3] : 0] !== WATER_MAT) { if (x > 30) dry++; } else { n++; if (x < 30) high = Math.max(high, z - (y < 390 ? 90 : 91.5)); }
+    if (own[own[3] < 3 ? own[3] : 0] !== WATER_MAT) { if (x > 30) dry++; } else { n++; if (x < 30) high = Math.max(high, z - W.levelBy(60, y)); }
   }
   assert.ok(n > 500 && high < 0.7, `${n} corners of water, up to ${high} m over it`);
   assert.equal(dry, 0);
+  for (let y = 0; y < 600; y += 10) near(W.levelBy(60, y), W.levelBy(60, 100), 0.01, `the lake at ${y} m`);
 });
 
 // The height map knows no road: where a hairpin was dug into a slope it can have the slope as it was, over both its legs.
@@ -396,6 +397,14 @@ test('a pond by a river lies level at its own height, and a brook runs down with
 test('a river that the map has in steps, or with a hole in it, goes down evenly', () => {
   const { s } = world({ z: (x, y) => 100 - 1.6 * Math.floor(y / 150) - (Math.abs(x - 100) < 10 && Math.abs(y - 400) < 10 ? 5 : 0), runs: () => 103, land: x => (x > 30 ? 8 : 4), style: 'nl', country: 'NL' });
   for (const x of [80, 100, 140]) for (let y = 60; y < 540; y += 10) near(top(s, x, y + 10)[0], top(s, x, y)[0], 0.5, `the river at ${x}, ${y}`);
+});
+
+// A brook that winds was evened out along the rows and the columns of the land's cells, of which it has two or three each: it stood 2 m higher in one
+// cell than in the next (by the VAM hill in Drenthe). The map has its bed only here and there, and its banks elsewhere.
+test('a brook that winds goes down evenly, and lies level from bank to bank', () => {
+  const mid = y => 90 + 35 * Math.sin(y / 45), wet = (x, y) => Math.abs(x - mid(y)) < 9, bed = y => 96 - 0.012 * y;
+  const { W } = world({ z: (x, y) => (wet(x, y) ? bed(y) + (Math.floor(y / 10) % 5 ? 2.4 : 0) : 100), runs: () => 100, land: (x, y) => (wet(x, y) ? 8 : 1), style: 'nl', country: 'NL' });
+  for (let y = 40; y < 560; y += 5) near(W.levelBy(mid(y), y), bed(y) + 0.3, 0.75, `its water at ${y} m`);
 });
 
 // The side of our road was of water from 0.4 m over it, and the ground beside it lay in a groove 0.4 m deep: water on a slope, right beside us.
