@@ -65,7 +65,8 @@ The server bakes the world of a rider's own GPX the same way (`routes/bake.mjs`;
 [the server](server.md#worlds-of-ones-own)). It is a prototype. The settings
 follow from the route: the country from Overture's borders, the region from the
 country and the heights (`styleOf` in `looks.js`), and mountains round it when
-it climbs far.
+it climbs far. A country without looks of its own borrows them ([region and
+country](#region-and-country)).
 
 A route that fits in a box of 20 km a side (`SIDE` in `bake.js`) is baked whole. A
 longer one is baked in pieces of some 5 km that fit together at their edges, so
@@ -174,6 +175,10 @@ names the photos its values rest on.
 - **The country** (`LANDS`): what the rules of its roads make. Lines, guard
   rails, posts, lamps, town signs, bus stops, number plates, and the side you
   keep to.
+
+A country with neither, on a rider's own route, looks like the closest one that
+has them and a climate like its own (`likeOf`, `climates.js`): Ireland like Great
+Britain, Greece like Montenegro. Only the side you keep to is always its own.
 
 What neither says about one stretch of road is in
 `web/js/engine/stretches.js`, by its place on earth: no lines here, a rail on

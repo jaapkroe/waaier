@@ -21,6 +21,7 @@ const FILES = [
   '/js/engine/bake.js',
   '/js/engine/bunch.js',
   '/js/engine/choose.js',
+  '/js/engine/climates.js',
   '/js/engine/club.js',
   '/js/engine/company.js',
   '/js/engine/explore.js',
