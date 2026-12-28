@@ -303,11 +303,7 @@ export function shapeLand(W) {
     return n >= 0 && z > road[n].z + 0.1;
   };
   const land = new Float32Array(N), ground = new Float32Array(N), sunk = banksOf(W);
-  // Under a bridge of ours it does not go up with what lies at its ends: that is how high the ramps are, not the land.
-  const move = (k, x, y) => {
-    const by = isWet[k] ? first.at(x, y) : shift(x, y);
-    land[k] = (isWet[k] ? flat : near.data)[k] + (by > 0 && bridged[k] === 1 ? by * smooth(15, R, dist[k]) : by);
-  };
+  const move = (k, x, y) => { land[k] = isWet[k] ? flat[k] + first.at(x, y) : near.data[k] + shift(x, y); };
   for (let k = 0; k < N; k++) move(k, near.x(k % near.w), near.y(Math.floor(k / near.w)));
   for (const [k, down] of sunk) if (!isWet[k]) land[k] -= down;
   // A lake stays level: moved as a whole, as its part nearest our road is; but not where the land round it moves by APART m more in one place

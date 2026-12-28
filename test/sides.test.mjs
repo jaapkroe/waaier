@@ -753,14 +753,6 @@ test('no house stands in a street: its side is set back, and with a street right
 
 // Sun Moon Lake. The map's line of our own road was a road under our bridge, that cut a level bed 20 m wide into the slope above; and the land
 // went down to a lake below us from beyond our road on.
-// Singapore's expressway: the land under it was moved up with the ramps at its ends, by 2 m, and the roads there lay just under its deck.
-test('under a long bridge of ours the land lies as the height map has it, not moved up with its ramps', () => {
-  const over = (x, y) => 102 + (y > 200 && y < 400 ? 4 * Math.sin((Math.PI * (y - 200)) / 200) : 0);
-  const { W } = world({ z: () => 100, runs: over, land: 4, roads: [['secondary', null, [[0, 200], [0, 400]], 1]] });
-  assert.ok(W.deck.filter(Boolean).length > 70, 'a bridge');
-  for (let y = 230; y <= 370; y += 10) for (const x of [-10, 0, 10]) near(W.G.at(x, y), 100, 0.3, `the land under it at ${x}, ${y}`);
-});
-
 test('beside our bridge along a slope, and above our road over a lake, the land lies as the height map has it', () => {
   const valley = (x, y) => (y > 230 && y < 370 ? 200 : 209.5) - 1.4 * x;
   const { s } = world({ z: valley, runs: () => 210, land: (x, y) => (Math.abs(y - 300) < 12 && x > -8 ? 8 : 1), roads: [['secondary', null, [[0.5, 40], [0.5, 560]]]] });
