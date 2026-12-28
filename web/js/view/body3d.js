@@ -258,9 +258,9 @@ export function riderModel(woman = false, fine = false) {
   return new Float32Array(out);
 }
 
-// How much each of a rider's colours shines: cloth hardly, lacquer and glass a lot.
-const GLOSS = { frame: 0.6, dark: 0.25, steel: 0.9, tyre: 0.03, jersey: 0.05, accent: 0.12, shorts: 0.05,
-  skin: 0.07, socks: 0.03, shoes: 0.4, helmet: 0.5, gloves: 0.08, hair: 0.2, lens: 1 };
+// How much each of a rider's colours shines: lacquer and glass a lot, cloth not at all (on dark shorts the least of it is a gleam).
+export const GLOSS = { frame: 0.6, dark: 0.25, steel: 0.9, tyre: 0.03, jersey: 0, accent: 0, shorts: 0,
+  skin: 0.07, socks: 0, shoes: 0.4, helmet: 0.5, gloves: 0, hair: 0.2, lens: 1 };
 // How the shader dresses a rider: the colour (LOOKS) of a corner of a part
 // (PARTS), at p on its bone, facing n there, by the rider's uDesign (one of
 // engine/kit.js's DESIGNS) and uCut (lookOf); how much of the jersey's second
