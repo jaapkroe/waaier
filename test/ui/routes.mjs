@@ -183,7 +183,7 @@ try {
 
     // One's own: a GPX file, and the open road.
     await view('Eigen');
-    await routes.getByRole('button', { name: 'Open een GPX-bestand' }).waitFor();
+    await routes.getByRole('button', { name: 'Open een GPX- of FIT-bestand' }).waitFor();
     await routes.getByRole('button', { name: /^Open weg/ }).click();
     assert.equal(await chosen(), 'open');
     await solo.getByRole('button', { name: /^Open weg/ }).click();

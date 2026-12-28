@@ -75,8 +75,8 @@ memory for the box and not for the country.
 
 ### Worlds from the server
 
-Load a GPX and the app sends its points to the server, if that bakes. A bar
-under the route says how far the bake is. A world is known by the hash of its
+Load a GPX or FIT file and the app sends its points to the server, if that bakes.
+A bar under the route says how far the bake is. A world is known by the hash of its
 points (`web/js/worlds.js`), so everyone who rides that route in a group gets
 the same one, piece by piece as it comes. Until then they ride the drawn road.
 

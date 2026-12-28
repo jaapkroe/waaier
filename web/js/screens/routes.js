@@ -4,6 +4,7 @@
 // a route, its button chooses it. The numbers are engine/choose.js's.
 import { HARD, MORE, SORTS, TIMES, fitting, known, sorted, tonight } from '../engine/choose.js';
 import { KINDS, MOODS, PARTS, landOf } from '../engine/lands.js';
+import { isFit, parseFit } from '../engine/fitroute.js';
 import { build, pack, parseGpx, unpack, withMapHeights } from '../engine/route.js';
 import { myFtp } from '../session.js';
 import { me, rides, store } from '../store.js';
@@ -238,7 +239,7 @@ export function routeSheet(app, done, chosen) {
     globe.show({ list, lit, on: s.on, rode: been });
   }
 
-  // One's own: a GPX file, those opened before, and the open road.
+  // One's own: a GPX or FIT file, those opened before, and the open road.
   function drawOwn() {
     const mine = store.get('routes') || [];
     const row = (p, i) => {
@@ -253,12 +254,12 @@ export function routeSheet(app, done, chosen) {
       trace?.length >= 4 && mapOf(p, trace),
       btn(T('Verwijderen', 'Delete'), () => { store.set('routes', mine.filter((_, k) => k !== i)); draw(); }, { ic: 'trash', bare: true, cls: 'quiet' }));
     };
-    const file = h('input', { type: 'file', accept: '.gpx,application/gpx+xml', hidden: true, onchange: async () => {
+    const file = h('input', { type: 'file', accept: '.gpx,.fit,application/gpx+xml,application/octet-stream', hidden: true, onchange: async () => {
       const f = file.files[0];
       // A ride of hours, each second a point, is a few MB.
       if (f.size > 20 << 20) { note(T('Dit bestand is te groot voor een route: meer dan 20 MB.', 'This file is too large for a route: over 20 MB.'), { kind: 'bad' }); return; }
-      const g = parseGpx(await f.text());
-      const r = build(g.name || f.name.replace(/\.gpx$/i, ''), g.points);
+      const bytes = new Uint8Array(await f.arrayBuffer()), g = isFit(bytes) ? parseFit(bytes) : parseGpx(new TextDecoder().decode(bytes));
+      const r = build(g.name || f.name.replace(/\.(gpx|fit)$/i, ''), g.points);
       if (!r) { note(T('In dit bestand staat geen route.', 'There is no route in this file.'), { kind: 'bad' }); return; }
       // Where the server builds worlds it starts at once, on the route as it
       // is kept and sent (its key is everyone's).
@@ -270,7 +271,7 @@ export function routeSheet(app, done, chosen) {
       done('gpx', p);
     } });
     const now = chosen === 'open';
-    fill(main, h('div', { class: 'own-routes' }, file, btn(T('Open een GPX-bestand', 'Open a GPX file'), () => file.click(), { ic: 'plus', cls: 'go wide' }),
+    fill(main, h('div', { class: 'own-routes' }, file, btn(T('Open een GPX- of FIT-bestand', 'Open a GPX or FIT file'), () => file.click(), { ic: 'plus', cls: 'go wide' }),
       h('p', { class: 'hint' }, T('In een groep zien de anderen ook waar je route begint. Laat hem niet bij je voordeur starten. '
         + 'Hun ritten bewaren hem zonder plaatsen en zonder naam, en sturen hem zo nergens heen.',
       'In a group the others see where your route starts. Do not start it at your front door. '

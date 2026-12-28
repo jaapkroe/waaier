@@ -62,7 +62,7 @@ Twee dingen kan een slimme meekijker toch uitrekenen:
 - ongeveer je geschatte maximale hartslag, in een training op ERG met een
   plafond voor je hartslag, aan het moment waarop je watts zakken.
 
-De hele groep ziet de route, ook een eigen GPX-bestand. In hun ritten wordt die
+De hele groep ziet de route, ook een eigen bestand. In hun ritten wordt die
 bewaard zonder de plaatsen en zonder de naam.
 
 Na de rit stuurt je telefoon de groep een paar getallen: tijd, afstand, je
@@ -140,10 +140,10 @@ ze vroeg.
 
 [Als deze server het aanbiedt. Zo niet, laat dit dan weg.]
 
-Open je een eigen GPX-route, dan stuurt je browser de punten en de naam naar
-onze server. Die maakt er een 3D-wereld van uit de kaartgegevens van dat gebied
-(Overture Maps) en de hoogtes, en stuurt je de hoogtes als je bestand er geen
-heeft. De kaartgegevens vraagt hij bij Amazon S3 (in de VS), de hoogtes bij
+Open je een eigen route, een GPX- of FIT-bestand, dan stuurt je browser de
+punten en de naam naar onze server. Die maakt er een 3D-wereld van uit de
+kaartgegevens van dat gebied (Overture Maps) en de hoogtes, en stuurt je de
+hoogtes als je bestand er geen heeft. De kaartgegevens vraagt hij bij Amazon S3 (in de VS), de hoogtes bij
 Mapterhorn (via Cloudflare). Die zien welk gebied, niet van wie.
 
 De server bewaart de wereld, en daaraan is te zien waar de route loopt. De naam
@@ -265,7 +265,7 @@ Two things a clever onlooker can still work out:
 - roughly your estimated maximum heart rate, in a workout with a ceiling for your
   heart rate, from the moment your target drops: whoever leads sees that.
 
-The whole group sees the route, a GPX file of your own too. In their rides it is
+The whole group sees the route, a file of your own too. In their rides it is
 kept without its places and without its name.
 
 After the ride your phone sends the group a few numbers: time, distance, your
@@ -341,9 +341,9 @@ keeps them for four weeks, without who asked.
 
 [If this server offers it. If not, leave this out.]
 
-When you open a GPX route of your own, your browser sends its points and its
-name to our server. That makes a 3D world of it from the map data of that area
-(Overture Maps) and the heights, and sends you the heights if your file has
+When you open a route of your own, a GPX or FIT file, your browser sends its
+points and its name to our server. That makes a 3D world of it from the map data
+of that area (Overture Maps) and the heights, and sends you the heights if your file has
 none. It asks Amazon S3 (in the US) for the map data and Mapterhorn (through
 Cloudflare) for the heights. They see which area, not whose.
 

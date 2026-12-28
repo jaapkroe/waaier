@@ -25,6 +25,7 @@ const FILES = [
   '/js/engine/company.js',
   '/js/engine/explore.js',
   '/js/engine/fit.js',
+  '/js/engine/fitroute.js',
   '/js/engine/fittings.js',
   '/js/engine/follow.js',
   '/js/engine/geom.js',
