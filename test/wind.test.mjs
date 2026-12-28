@@ -4,9 +4,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Bunch } from '../web/js/engine/bunch.js';
 import { Company } from '../web/js/engine/company.js';
-import { BIKE_LEN, STILL, blown, drag, saving, speedAt, step } from '../web/js/engine/physics.js';
+import { BIKE_KG, BIKE_LEN, CRR, G, STILL, drag, saving, slopeOf, speedAt, step } from '../web/js/engine/physics.js';
 import { FELT, grid, wheels } from '../web/js/engine/race.js';
 import { Ride } from '../web/js/engine/ride.js';
+import { FORCES } from '../web/js/engine/sky.js';
 import { Lee, airAt, fit, speedOf, windOf } from '../web/js/engine/wind.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
@@ -23,15 +24,34 @@ test('a headwind slows, a tailwind pushes, a side wind slows a little; no wind c
   let v = 0;
   for (let t = 0; t < 600; t += 0.1) v = step(v, 0, 0, 75, 1, 0.1, undefined, 0, { head: -8, side: 0 });
   assert.ok(v > 3 && v < 8, `${v.toFixed(1)} m/s`);
-  // What a trainer is told: as many times the drag of still air, at this speed; never a pull.
-  near(blown(9, { head: 4, side: 0 }) * 81, 169, 1e-9);
-  assert.equal(blown(5, { head: -8, side: 0 }), 0);
-  assert.ok(Number.isFinite(blown(0, { head: 8, side: 0 })));
+});
+
+test('a trainer is told any wind, from 1 to 9 Beaufort, as a slope that holds one back as much', () => {
+  assert.deepEqual(FORCES, [1, 2, 3, 4, 5, 6, 7, 8, 9]);
+  assert.equal(slopeOf(9, 71, 0.63, STILL), 0, 'none without a wind');
+  let was = [Infinity, 0, Infinity];
+  for (const bft of FORCES) {
+    const h = speedOf(bft), now = [{ head: h, side: 0 }, { head: -h, side: 0 }, { head: 0, side: h }].map(air => {
+      for (const v of [0, 1.5, 4, 9, 16]) for (const cf of [1, 0.6]) {
+        const as = slopeOf(v, 71, cf, air);
+        // The slope's own pull, as the trainer adds it: weight times slope.
+        near((71 + BIKE_KG) * G * as + drag(v, 0, 71, cf, 0), drag(v, 0, 71, cf, 0, air), 1e-9, `N at ${v} m/s in ${bft} Beaufort`);
+        assert.ok(Math.abs(as) < 0.25 && (air.side ? as >= 0 : as * air.head > 0), 'against one a climb, from behind a descent');
+      }
+      return speedAt(200, 0, 75, 1, CRR, air);
+    });
+    // Each force slows more against one and from the side, and pushes more from behind.
+    assert.ok(now[0] < was[0] && now[1] > was[1] && now[2] < was[2], `${bft} Beaufort: ${now.map(v => (v * 3.6).toFixed(1))} km/h`);
+    was = now;
+  }
+  near(was[0] * 3.6, 11.3, 0.05, '200 W straight against 9 Beaufort, km/h');
 });
 
 test('the wind of a plan: its force at a rider, and from which side of the road it comes', () => {
   near(speedOf(5), 6, 0.05, 'five Beaufort, m/s');
   near(speedOf(6), 7.9, 0.05);
+  near(speedOf(9), 14.4, 0.05);
+  assert.deepEqual([9, 12].map(bft => windOf({ bft, from: 0 }).bft), [9, 9], 'nine at the most');
   const north = windOf({ bft: 5, from: 0 }), air = dir => { const { head, side } = airAt(north, dir); return [head, side].map(x => Math.round(x) + 0); };
   assert.deepEqual([0, 90, 180, 270].map(air), [[6, 0], [0, 6], [-6, 0], [0, -6]], 'north against it, east from the left, south with it, west from the right');
   for (const none of [undefined, null, {}, { bft: 0, from: 0 }, { bft: 5 }, { bft: 'x', from: 0 }]) assert.equal(windOf(none), null);

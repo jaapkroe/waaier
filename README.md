@@ -52,7 +52,7 @@ you turn round.
 
 **Feel the wind.** Your speed comes from [real physics](docs/physics.md): your
 watts, the slope, the road and the air. Behind a wheel you catch over a third less
-wind, in a long line nearly half. And you can let it blow, up to six Beaufort:
+wind, in a long line nearly half. And you can let it blow, up to nine Beaufort:
 into it you suffer, before it you fly, and with the wind from the side the group
 fans out across the road in a real waaier. No room left in it? Then you ride in
 the gutter. Your trainer feels all of that, follows the slope, and gets heavier on

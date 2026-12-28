@@ -58,6 +58,8 @@ try {
   const wind = () => page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan.wind);
   assert.equal(await sky.getByRole('radio', { name: 'Geen' }).getAttribute('aria-checked'), 'true', 'no wind');
   assert.equal(await sky.getByRole('radio', { name: 'Elke rit anders' }).count(), 0, 'nor a side it comes from');
+  const forces = await sky.getByRole('radiogroup', { name: 'Windkracht' }).getByRole('radio').allTextContents();
+  assert.deepEqual(forces, ['Geen', '1', '2', '3', '4', '5', '6', '7', '8', '9']);
   await sky.getByRole('radio', { name: '5', exact: true }).click();
   await sky.getByText(/Een rit met wind geeft geen records/).waitFor();
   assert.equal(await sky.getByRole('radio', { name: 'Elke rit anders' }).getAttribute('aria-checked'), 'true', 'from any side');
@@ -67,10 +69,12 @@ try {
   await sky.getByRole('radio', { name: 'Zuidwest' }).click();
   await sky.getByRole('radio', { name: '6', exact: true }).click();
   assert.deepEqual(await wind(), { bft: 6, from: 225 }, 'another force, the same side');
+  await sky.getByRole('radio', { name: '9', exact: true }).click();
+  assert.deepEqual(await wind(), { bft: 9, from: 225 }, 'as hard as it goes');
   // The picture is not in it: each rider's own, in the settings, 3D by default.
   assert.equal(await sky.getByRole('radio', { name: '3D' }).count(), 0);
   await page.keyboard.press('Escape');
-  assert.match(await solo.getByRole('button', { name: /Seizoen, tijd, weer en wind/ }).textContent(), new RegExp(`^${NAMES[season]}, overdag, mist, windkracht 6 uit het zuidwesten`));
+  assert.match(await solo.getByRole('button', { name: /Seizoen, tijd, weer en wind/ }).textContent(), new RegExp(`^${NAMES[season]}, overdag, mist, windkracht 9 uit het zuidwesten`));
   await page.keyboard.press('Escape');
   const mine = await settings(page, 'Beeld');
   assert.equal(await mine.getByRole('radio', { name: '3D' }).getAttribute('aria-checked'), 'true');

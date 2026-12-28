@@ -113,10 +113,10 @@ TU Delft, found some shelter still beyond 3 m, outdoors. Zdravkovich et al.
 
 ## Wind
 
-A ride may have a wind, `wind` in its plan: a force in Beaufort and where it
-blows from, the same everywhere and for everyone, all ride long. Without one
-everything is as above, to the digit. The code is `wind.js`; the forces are in
-`physics.js`.
+A ride may have a wind, `wind` in its plan: a force from 1 to 9 Beaufort and
+where it blows from, the same everywhere and for everyone, all ride long.
+Without one everything is as above, to the digit. The code is `wind.js`; the
+forces are in `physics.js`.
 
 **Its force.** The air drags by its own speed past you, h m/s against you and s
 from the side:
@@ -124,7 +124,7 @@ from the side:
     ½·ρ·CdA·CF·(v + h)·√((v + h)² + s²)
 
 That is the wind at your height, 0.64 of the 10 m wind a forecast gives: 6 m/s
-at 5 Beaufort, 8 at 6. A tailwind faster than you ride pushes. CdA stays the
+at 5 Beaufort, 8 at 6, 14 at 9. A tailwind faster than you ride pushes. CdA stays the
 same whatever side the air comes from, which is a simplification. So 200 W and
 75 kg on the flat:
 
@@ -132,6 +132,7 @@ same whatever side the air comes from, which is a simplification. So 200 W and
 |---|---|
 | none | 34.0 km/h |
 | 4 m/s against | 25.7 km/h |
+| 14 m/s against, 9 Beaufort | 11.3 km/h |
 | 4 m/s with you | 43.4 km/h |
 | 6 m/s from the side | 32.0 km/h |
 
@@ -185,9 +186,12 @@ and what others cite of them, not the papers.
 
 A trainer that follows the road gets three things: the slope (times how steep
 you want it to feel), the Crr of the surface, and the wind drag ρ·CdA·CF. So on
-a wheel the pedals get lighter, and on gravel heavier. With a wind the drag is
-the one that gives the same force at your speed. The limits of each
-protocol are in `web/js/ble/`. What the trainer does not get is the band of
+a wheel the pedals get lighter, and on gravel heavier. The drag is that of still
+air. A wind goes with the slope, as so much steeper or less steep as gives the
+same force at your speed (`slopeOf`): straight against 6 Beaufort some 3.5%,
+against 9 some 7%. The drag a trainer can be told of ends at what 6 Beaufort
+asks, and every trainer follows a slope. The limits of each protocol are in
+`web/js/ble/`. What the trainer does not get is the band of
 *Together* or the brake above: those move your rider, not your legs.
 
 A Tacx is driven over its own FE-C, also when it speaks FTMS. It then hears your

@@ -30,6 +30,10 @@ try {
   assert.ok(Math.abs(x.air.side) > 5, `the wind comes from the side: ${JSON.stringify(x.air)}`);
   assert.equal(x.on.length, 10);
   assert.deepEqual(x.wind, plan.wind);
+  // The trainer feels it: it is told the road as steeper than it is, by what the wind holds me back at that moment.
+  const told = await peek(page, async app => { const [{ sensors }, { slopeOf }] = await Promise.all([import('/js/ble/sensors.js'), import('/js/engine/physics.js')]), { drive } = sensors, s = app.session;
+    return new Promise(done => { sensors.drive = want => { sensors.drive = drive; done({ more: want.grade - s.grade, wind: slopeOf(s.ride.v, 75, s.ride.cf, s.ride.air) }); return sensors.drive(want); }; }); });
+  assert.ok(told.more > 0.0005 && Math.abs(told.more - told.wind) < 1e-6, `the trainer is told the wind: ${JSON.stringify(told)}`);
   if (process.argv[2]) { mkdirSync(process.argv[2], { recursive: true }); await page.screenshot({ path: `${process.argv[2]}/wind.png` }); }
   console.log(`ok  ${x.on.filter(o => o.S > 0.25).length} of ten in a lee, over ${(Math.max(...x.side) - Math.min(...x.side)).toFixed(1)} m of a road of ${x.width} m`);
   // The wide view has all of it in the picture, from the one edge of the road to the other: I in its middle, wherever I rode.

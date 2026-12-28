@@ -107,11 +107,11 @@ const ROSE = [315, 0, 45, 270, null, 90, 225, 180, 135];
 function windField(wind, put) {
   const force = T('Windkracht', 'Wind force'), from = T('Waar de wind vandaan komt', 'Where the wind comes from'), names = FROM();
   return [
-    h('div', { class: 'field tall' }, h('b', {}, force),
+    h('div', { class: 'field tall fifths' }, h('b', {}, force),
       choice(force, [[0, T('Geen', 'None')], ...FORCES.map(x => [x, String(x)])], wind?.bft || 0,
         bft => put(bft ? { ...(wind || { from: anyWay(), any: true }), bft } : undefined)),
-      wind && h('p', { class: 'hint' }, T('Tegenwind remt, rugwind duwt, en bij zijwind rijdt een groep vanaf windkracht 5 in waaiers. Een rit met wind geeft geen records.',
-        'A headwind slows you, a tailwind pushes, and in a side wind of force 5 or more a group rides in echelons. A ride with wind sets no records.'))),
+      wind && h('p', { class: 'hint' }, T('Tegenwind remt, rugwind duwt, en bij zijwind rijdt een groep vanaf windkracht 4 in waaiers. Een rit met wind geeft geen records.',
+        'A headwind slows you, a tailwind pushes, and in a side wind of force 4 or more a group rides in echelons. A ride with wind sets no records.'))),
     wind && h('div', { class: 'field tall rose' }, h('b', {}, from),
       choice(from, ROSE.map(x => [x, x === null ? T('Elke rit anders', 'Different each ride') : names[WAYS.indexOf(x)]]), wind.any ? null : wind.from,
         x => put(x === null ? { bft: wind.bft, from: anyWay(), any: true } : { bft: wind.bft, from: x }))),

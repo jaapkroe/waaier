@@ -6,7 +6,7 @@ import { Company, MOST, RIDERS, companyEffort, likeYou, pickRiders } from './eng
 import { OnTarget, sumOf } from './engine/group.js';
 import { COLOURS, hues, looksOf, outfit, seeded } from './engine/kit.js';
 import { Recorder, stats } from './engine/recorder.js';
-import { DRIVE, blown, crrOf } from './engine/physics.js';
+import { DRIVE, crrOf, slopeOf } from './engine/physics.js';
 import { ghostOf } from './engine/ghost.js';
 import { Splits, Trail, field, finishLine, grid, raceLength, record, result, roadKey, rounds, segments } from './engine/race.js';
 import { Ride } from './engine/ride.js';
@@ -580,8 +580,8 @@ export class Session {
     if (!gearsOn()) this.gear = 0;
     if (this.erg) sensors.drive({ watts: meter === false ? aim : this.match.target(aim), kg: me.kg });
     else {
-      const surface = this.surface, cf = r.cf * (this.wind ? blown(r.v, r.air) : 1);
-      sensors.drive({ grade: clamp(this.grade * me.steep, -0.1, 0.2), crr: crrOf(surface), surface, kg: me.kg, cf, gear: gearOf(this.gear) });
+      const surface = this.surface, grade = this.grade * me.steep + slopeOf(r.v, me.kg, r.cf, r.air);
+      sensors.drive({ grade: clamp(grade, -0.1, 0.2), crr: crrOf(surface), surface, kg: me.kg, cf: r.cf, gear: gearOf(this.gear) });
     }
     if (this.others.length && this.others.every(o => o.d < r.d)) this.leadSecs++;
 

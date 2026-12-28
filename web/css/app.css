@@ -161,7 +161,9 @@ a.btn { text-decoration: none; }
 .thirds .choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .thirds .choice button { padding-inline: 4px; }
 @media (max-width: 360px) { .thirds .choice { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-/* Where the wind comes from, as on a compass (screens/picture.js). */
+/* How hard the wind blows, none and 1 to 9; and where it comes from, as on a compass (screens/picture.js). */
+.fifths .choice { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+.fifths .choice button { padding-inline: 2px; }
 .rose .choice { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .rose .choice button { padding-inline: 2px; }
 @media (max-width: 360px) { .rose .choice button { font-size: 14px; } }

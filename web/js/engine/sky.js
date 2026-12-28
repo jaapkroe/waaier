@@ -110,11 +110,11 @@ export const rainOf = sky => sky.rain ?? (sky.weather === 'rain' ? 1 : 0);
 // What a plan has of it (`wind`): {bft: its force in Beaufort, from: the degrees it blows from, 0 the north and 90 the
 // east, any: from another side each ride, drawn as it starts}. FORCES, WAYS: what one may choose. What it does to who
 // rides in it: wind.js.
-export const FORCES = [3, 5, 6];
+export const FORCES = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 export const WAYS = [0, 45, 90, 135, 180, 225, 270, 315];
 export const anyWay = () => WAYS[Math.floor(Math.random() * WAYS.length)];
 const within = (x, lo, hi) => Number.isFinite(x) && x >= lo && x < hi;
-export const validWind = w => w === undefined || (!!w && within(w.bft, 1, 9) && within(w.from, 0, 360) && (w.any === undefined || typeof w.any === 'boolean'));
+export const validWind = w => w === undefined || (!!w && FORCES.includes(w.bft) && within(w.from, 0, 360) && (w.any === undefined || typeof w.any === 'boolean'));
 
 // The wind as the worlds show it: [x, y], the way the air goes, east and north, 1 long at 3 Beaufort and longer by as
 // much as it is harder. Without one a breeze of that blows, or nothing in the world would move.

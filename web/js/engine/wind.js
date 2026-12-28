@@ -4,6 +4,7 @@
 import { MIN, VY, inOrder } from './bunch.js';
 import { BIKE_LEN, HOLD, LEAD, LINE, LINE_N, ZONE, shelter } from './physics.js';
 import { FELT } from './race.js';
+import { FORCES } from './sky.js';
 
 // Beaufort to m/s at 10 m (0.836 · B^1.5), where a forecast has it, and from
 // there to a rider's height, 1.2 m over open grassland (the logarithmic profile).
@@ -12,7 +13,7 @@ export const speedOf = bft => LOW * 0.836 * bft ** 1.5;
 
 // A plan's wind: {bft, from: the degrees it blows from, 0 the north, 90 the
 // east}, the same everywhere, all ride long; null: none.
-export const windOf = w => (w?.bft > 0 && Number.isFinite(w.from) ? { bft: Math.min(8, w.bft), from: w.from } : null);
+export const windOf = w => (w?.bft > 0 && Number.isFinite(w.from) ? { bft: Math.min(FORCES.at(-1), w.bft), from: w.from } : null);
 // The air for who rides `dir` degrees in it.
 export function airAt({ bft, from }, dir) {
   const v = speedOf(bft), a = ((dir - from) * Math.PI) / 180;

@@ -93,9 +93,10 @@ export function drag(v, grade, kg, cf = 1, crr = CRR, air = STILL) {
   const cos = 1 / Math.sqrt(1 + grade * grade);
   return m * G * (grade * cos + crr * cos) + 0.5 * RHO * cda(kg) * cf * (v + air.head) * Math.hypot(v + air.head, air.side);
 }
-// How many times that of still air the air's drag is at v: what a trainer
-// that knows no wind is told. Below 1 m/s as at 1.
-export const blown = (v, air) => Math.max(0, ((v + air.head) * Math.hypot(v + air.head, air.side)) / Math.max(1, v) ** 2);
+// The wind as a slope: how much steeper the road is that holds one back at v
+// as much as the wind does over still air; under 0 a wind that pushes. So a
+// trainer is told it, as how much air drag one can be told of has an end.
+export const slopeOf = (v, kg, cf, air) => (0.5 * RHO * cda(kg) * cf * ((v + air.head) * Math.hypot(v + air.head, air.side) - v * v)) / ((kg + BIKE_KG) * G);
 
 // The power it takes to hold v.
 export const powerAt = (v, grade, kg, cf = 1, crr = CRR, air = STILL) => Math.max(0, drag(v, grade, kg, cf, crr, air) * v);
