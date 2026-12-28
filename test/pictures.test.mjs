@@ -35,7 +35,7 @@ test('each kind of picture has a texture unit of its own', () => {
 // A picture with a bond (setts, slabs) is shifted by whole stones only: by a
 // step of its rows and columns, so the shader has one for each that has it.
 test('a bond is shifted by whole stones', () => {
-  const steps = /const vec2 STEP\[\d+\] = vec2\[\]\((.*)\);/.exec(GROUND_FS)[1].split('vec2').filter(Boolean).map(v => v.match(/[\d.]+/g).map(Number));
+  const steps = /const vec4 LAID\[\d+\] = vec4\[\]\((.*)\);/.exec(GROUND_FS)[1].split('vec4').filter(Boolean).map(v => v.match(/[\d.]+/g).slice(0, 2).map(Number));
   MATERIALS.forEach((m, i) => assert.deepEqual(steps[i], GROUNDS[m.name].step || [512, 512], m.name));
   // Rows in half bond lie the same again after two.
   const { setts, slabs } = GROUNDS;
