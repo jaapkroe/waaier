@@ -66,6 +66,11 @@ const TOPS = ['#b8342c', '#e0b42f', '#2f5f9f', '#e6e4dd', '#4b4f59', '#3f8a5a', 
 const BOTTOMS = ['#3b4658', '#2c2e33', '#5d6268', '#8f7f66', '#4d5d78', '#b5a688', '#3f4a3c'],
   SKIRTS = ['#3b4658', '#7a3040', '#c9b994', '#4f6b5a', '#2c2e33', '#9a5a6a', '#d8d2c2'], HAIR = ['#2a211c', '#45322a', '#75573c', '#a88a5c', '#8e8a84', '#1f1a18', '#5a3a28'];
 const SKIN = ['#e3b697', '#dba884', '#cd9670', '#b07a56', '#7d5238', '#573726'], DARK = { RW: 4, ZA: 2, BR: 1.6, CO: 1.4, IN: 2.4 };
+// The flags people wave: of the land, its three bands from the top, or in one of the race's colours.
+const FLAGS = { NL: ['#ae1c28', '#f2f0ea', '#21468b'], LU: ['#c8313e', '#f2f0ea', '#3f8fc4'], DE: ['#222222', '#b9202c', '#e0b33a'], AT: ['#c8313e', '#f2f0ea', '#c8313e'],
+  ES: ['#a8202a', '#e6b52f', '#a8202a'], CO: ['#e6c12f', '#2a4b8d', '#b9202c'], LT: ['#e0b32f', '#2f6a44', '#a82a2f'], AR: ['#7fb2d9', '#f2f0ea', '#7fb2d9'] };
+const RACES = [['#e0b32f', '#e0b32f', '#e0b32f'], ['#f2f0ea', '#c8313e', '#f2f0ea'], ['#2f5f9f', '#f2f0ea', '#2f5f9f'],
+  ['#c8313e', '#c8313e', '#c8313e'], ['#3f8a5a', '#f2f0ea', '#3f8a5a']];
 const UMBRELLAS = ['#3a4a63', '#45484f', '#8f2f2c', '#3f6f5a', '#2f5f97', '#d0a63a', '#55585e'];
 // The race's colours: the boards on the barriers, and the arch.
 const RACE = ['#3f74ad', '#dcae35'];
@@ -87,6 +92,7 @@ function looks(kind, seed, land, covered) {
       [one(TOPS, u(13)), one(kind === 'skirt' ? SKIRTS : BOTTOMS, u(17)), skin, dark > 2 ? HAIR[5] : one(HAIR, u(19))]];
   }
   if (PAIRS[kind]) { const [a, b] = one(PAIRS[kind], u(3)); return [0, [a, b, kind === 'moto' ? one(['#d6d4cc', '#a8322a', '#3a3c42'], u(5)) : a, b]]; }
+  if (kind === 'flag') { const [a, b, c] = FLAGS[land] && u(5) < 0.7 ? FLAGS[land] : one(RACES, u(7)); return [0, [a, b, c, a]]; }
   if (kind === 'umbrella') return [0, [one(UMBRELLAS, u(23)), '#ffffff', '#ffffff', '#ffffff']];
   if (kind === 'barrier' || kind === 'arch') return [0, [...RACE, ...RACE]];
   const c = COATS[kind];
@@ -140,7 +146,7 @@ export class Actors {
       // Where it touches the ground, half as long and as wide: its patch.
       let foot = [0, 0];
       for (let i = 0; i < m.data.length; i += CORNER) if (m.data[i + 2] < 0.3 * m.tall) foot = [Math.max(foot[0], Math.abs(m.data[i + 1])), Math.max(foot[1], Math.abs(m.data[i]))];
-      if (/^(fly|umbrella|arch|barrier)/.test(SHAPES[k])) foot = null;
+      if (/^(fly|umbrella|flag|arch|barrier)/.test(SHAPES[k])) foot = null;
       this.models.set(key, { ...m, data: null, shape, corners, n: idx.length, k, kind: SHAPES[k], coat: COATS[SHAPES[k]] || {}, foot });
     }
     return this.models.get(key);
@@ -174,8 +180,10 @@ export class Actors {
     const list = [];
     for (const a of life.still) {
       const dry = !wet || a.kind !== 'person' || (a.seed * 531.7) % 1 > 0.55;
-      list.push(dry ? a : { ...a, pose: 'hold' });
-      if (!dry) list.push({ ...a, kind: 'umbrella' });
+      // In the dry some of who cheers has a flag.
+      const flag = dry && a.pose === 'cheer' && a.size > 0.8 && (a.seed * 313.7) % 1 < 0.22;
+      list.push(dry && !flag ? a : { ...a, pose: 'hold' });
+      if (!dry || flag) list.push({ ...a, kind: flag ? 'flag' : 'umbrella' });
     }
     const all = list.length + life.fences.length + life.gates.length, f = new Float32Array(all * ROW), u = new Uint32Array(f.buffer), kinds = new Uint8Array(all),
       big = new Float32Array(all);
@@ -363,7 +371,7 @@ export class Actors {
       gl.uniform1f(u.uFar, sun ? 1e6 : far);
       if (!sun) {
         gl.uniform1i(u.uCoat, coat.coat || 0);
-        gl.uniform1f(u.uShines, coat.coat || coat.of || m.kind === 'umbrella' ? 0 : 0.75);
+        gl.uniform1f(u.uShines, coat.coat || coat.of || m.kind === 'umbrella' || m.kind === 'flag' ? 0 : 0.75);
         gl.uniform1f(u.uThrough, m.kind.startsWith('fly') ? 0.6 : 0);
       }
       gl.drawElementsInstanced(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0, n);

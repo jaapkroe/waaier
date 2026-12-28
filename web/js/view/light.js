@@ -2,7 +2,7 @@
 // have them (shaders/scene.js's SCENE): one block of numbers, written once a
 // frame, so that all of them may change while one rides. docs/world3d.md,
 // "The light".
-import { blow, graded, lightOf, skyPicture } from '../engine/sky.js';
+import { blow, galeOf, graded, lightOf, skyPicture } from '../engine/sky.js';
 import { SKY_WIDE } from './shaders/scene.js';
 
 // The binding every program has its block Scene on.
@@ -15,7 +15,7 @@ export class Light {
     this.gl = gl;
     this.come = come;
     this.far = Infinity;
-    this.data = new Float32Array(40);
+    this.data = new Float32Array(44);
     this.buffer = gl.createBuffer();
     gl.bindBufferBase(gl.UNIFORM_BUFFER, AT, this.buffer);
     gl.bufferData(gl.UNIFORM_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
@@ -30,6 +30,7 @@ export class Light {
     this.key = key;
     this.L = lightOf(sky);
     this.blow = blow(wind);
+    this.gale = galeOf(wind);
     this.url = skyPicture(sky);
     return true;
   }
@@ -74,7 +75,8 @@ export class Light {
     const up = [L.top, L.low, L.haze].map(c => graded([1, span ? L.grade[3] : 0, 1], c));
     this.haze = up[2];
     this.data.set([...L.sunlight, L.shine, ...L.sun, time % 3600, ...L.skylight, L.clouds.grey, ...L.groundlight, L.wet, ...up[2], this.fog, ...L.air, L.rain,
-      ...L.grade, ...up[0], L.clouds.cover, ...up[1], clouds ? 1 : 0, span, Math.atan2(L.sun[0], L.sun[1]), ...back]);
+      ...L.grade, ...up[0], L.clouds.cover, ...up[1], clouds ? 1 : 0, span, Math.atan2(L.sun[0], L.sun[1]), ...back,
+      ...this.blow, this.gale, 0]);
     gl.bindBufferBase(gl.UNIFORM_BUFFER, AT, this.buffer);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.data);
     if (!span) return;

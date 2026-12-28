@@ -64,7 +64,9 @@ export function sizeTiles(W) {
   Object.assign(W, { reach, edge, far2, tw, th, tileFar, tileStep, tileOwn, inOwn });
 }
 
-// What colour the ground has, and of what it is.
+// How open water inland lies to the wind: the sea all.
+const INLAND = 0.94;
+// What colour the ground has, of what it is, and how open it lies.
 export function mixColours(W) {
   const { world, S, DET, hill, now, own, snowAt, near, far, view, cls, wet, levelBy, waterAt } = W, crown = crowns(S, now);
   const bare = CLASS[W.stretches.find(s => s[2].bare)?.[2].bare || S.bare];
@@ -139,7 +141,7 @@ export function mixColours(W) {
       acc[i] += (ra[i] + (rb[i] - ra[i]) * n25 - acc[i]) * rock;
       acc[i] += (243 - acc[i]) * snow;
     }
-    return [acc[0], acc[1], acc[2], sea ? WATER_MAT : LAND_MAT[snow > 0.5 ? SNOW : rock > 0.5 ? ROCK : land]];
+    return [acc[0], acc[1], acc[2], sea ? WATER_MAT : LAND_MAT[snow > 0.5 ? SNOW : rock > 0.5 ? ROCK : land], sea && !ks.includes(SEA) ? INLAND : 1];
   };
   Object.assign(W, { colour });
 }
@@ -180,7 +182,7 @@ export function drawGround(W) {
         let nx = -((gi(i + s, j) - gi(i - s, j)) * EX) / (2 * e), ny = ((gi(i, j + s) - gi(i, j - s)) * EX) / (2 * e), nz = 1;
         const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
         const c = colour(x, y, z, Math.max(2.5, e / 2), nz, dist[j * near.w + i]);
-        row.push(m.v(x, y, z, [nx, ny, nz], c, c[3]));
+        row.push(m.v(x, y, z, [nx, ny, nz], c, c[3], c[4]));
         grow(b, x, y, z);
       }
       ids.push(row);
@@ -198,7 +200,7 @@ export function drawGround(W) {
       };
       const n = [-slope([I - 1, J], [I + 1, J]) * EX, slope([I, J - 1], [I, J + 1]) * EX, 1], l = Math.hypot(...n);
       const c = colour(x, y, z, 1.6, 1 / l, d);
-      v = mesh.v(x, y, z, n, c, c[3]);
+      v = mesh.v(x, y, z, n, c, c[3], c[4]);
       grow(b, x, y, z);
       there.set(key, v);
       return v;
@@ -273,7 +275,7 @@ export function drawFarGround(W) {
       const nn = Math.hypot(nx, ny, nz); nx /= nn; ny /= nn; nz /= nn;
       // Of the land as high as it is, lowered or not.
       const c = colour(x, y, gz(i, j), e / 2, nz, 1e9, Infinity, DET.relief > 0);
-      const n = m.v(x, y, z, [nx, ny, nz], c, c[3]);
+      const n = m.v(x, y, z, [nx, ny, nz], c, c[3], c[4]);
       grow(b, x, y, z);
       ids.set(key, n);
       return n;

@@ -36,6 +36,7 @@ test('the block of the light has each number where the shaders read it', () => {
   same('uTime', [100]); // the clouds go round in an hour
   same('uHaze', l.haze); same('uTop', [...L.top, L.clouds.cover]); same('uLow', [...L.low, 1]);
   same('uSpan', [0, Math.atan2(L.sun[0], L.sun[1])]);
+  same('uGale', [...l.blow, 0]);
 });
 
 // The wind of the ride: the clouds go with it, faster the harder it blows; the leaves too (forest.js has the same).

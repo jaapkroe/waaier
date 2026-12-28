@@ -26,8 +26,9 @@ const PAINT = Object.fromEntries(PAINTS.map((k, i) => [k, i]));
 // tail; legA, legB: a leg, and one that goes the other way; wheel; arm,
 // fore: a person's upper arm and forearm; wing, tip: a bird's, near the body
 // and further out; span: to its side by half the width it
-// is told. hat, long, horns: there or not, by the one's options, of value 1, 2 and 4.
-export const JOINTS = ['none', 'head', 'tail', 'legA', 'legB', 'wheel', 'arm', 'fore', 'wing', 'tip', 'span', 'hat', 'long', 'horns'];
+// is told. hat, long, horns: there or not, by the one's options, of value 1, 2 and 4. cloth: a flag's, how far from its stick (0..1), how
+// long it is and how high the middle of its hem hangs on the stick: the wind lifts it.
+export const JOINTS = ['none', 'head', 'tail', 'legA', 'legB', 'wheel', 'arm', 'fore', 'wing', 'tip', 'span', 'hat', 'long', 'horns', 'cloth'];
 const JOINT = Object.fromEntries(JOINTS.map((k, i) => [k, i]));
 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -491,6 +492,21 @@ function umbrella(level) {
   return { shape: S, head: [0, 0, 0, 0], walks: 0 };
 }
 
+// A flag on a stick, held up beside someone: three bands (a, b, c), a sheet of n by 3 pieces that the shader has waving in the wind.
+function flag(level) {
+  const S = new Shape(), n = [10, 6, 3][level], [x, y] = [0.1, 0.1], long = 0.95, high = 0.63, top = 2.5;
+  S.tube([[0.25, 0.33, 1.08, 0.012], [x, y, top + 0.03, 0.009]], level ? 3 : 5, 'wood', undefined, { ends: [false, true] });
+  for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) {
+    const at = (u, v) => [[x, y + 0.004 + u * long, top - (v * high) / 3], u], q = [at(i / n, j + 1), at((i + 1) / n, j + 1), at((i + 1) / n, j), at(i / n, j)], paint = 'abc'[j];
+    // Both its sides, a hair apart.
+    for (const [o, four] of [[0.002, q], [-0.002, [...q].reverse()]]) {
+      const p = four.map(([[a, b, c], u]) => [[a + o, b, c], u]), n3 = [Math.sign(o), 0, 0];
+      for (const k of [[0, 1, 2], [0, 2, 3]]) S.list.push({ p: k.map(m => p[m][0]), n: n3, of: PAINT[paint] + 32 * JOINT.cloth, ats: k.map(m => [p[m][1], long, top]) });
+    }
+  }
+  return { shape: S, head: [0, 0, 0, 0], walks: 0 };
+}
+
 // ---------- cars ----------
 
 // From the front to the back, m. low: rows of the body [y, top, half wide,
@@ -731,7 +747,7 @@ function arch(level) {
 const KINDS = {
   ...Object.fromEntries(Object.keys(FOUR).map(k => [k, l => four(k, l)])), brown: l => four('cow', l), kangaroo, monkey,
   ...Object.fromEntries(Object.keys(FOWL).map(k => [k, l => fowl(k, l)])), ...Object.fromEntries(Object.keys(FLYING).map(k => [`fly ${k}`, l => flying(k, l)])),
-  ...Object.fromEntries(FOLK.map(k => [k, person(k)])), umbrella, ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper,
+  ...Object.fromEntries(FOLK.map(k => [k, person(k)])), umbrella, flag, ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper,
     tractor, moto, barrier, arch,
 };
 export const SHAPES = Object.keys(KINDS);

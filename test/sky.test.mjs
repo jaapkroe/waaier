@@ -248,3 +248,10 @@ test('a colour grade of each time of day and weather: lightness along an S from 
   near(wet.map((v, i) => v / L.tint[i] / L.dim), [180, 214, 146].map(v => y([180, 214, 146]) + (v - y([180, 214, 146])) * L.sat), 1e-6);
   assert.ok(L.sat < 1 && L.dim < 1 && m < y([180, 214, 146]), `${wet}`);
 });
+
+// The sea has crests from force 6 on, foam from 7, and is white at 9: a breeze, and a ride without a wind, is none of a storm.
+test('a storm begins at force 6 and is whole at 9', () => {
+  const at = bft => K.galeOf({ bft, from: 0 });
+  assert.deepEqual([undefined, { bft: 3, from: 0 }, { bft: 5, from: 0 }].map(w => K.galeOf(w)), [0, 0, 0]);
+  assert.ok(at(6) > 0.05 && at(6) < 0.25 && at(7) > 0.35 && at(8) > at(7) && at(9) === 1, [6, 7, 8, 9].map(at).join());
+});

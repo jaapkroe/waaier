@@ -65,6 +65,18 @@ function coverOf(cls, own, fields) {
   return { w: cls.w, h: cls.h, data: out };
 }
 const BLANK = { w: 1, h: 1, data: [MEADOW] };
+// Where water lies wide enough for a storm to take spray from: squares of WIDE classes, 2 the sea, 1 water inland, 0 land; null without any.
+const WIDE = 8;
+function wideWater(cls) {
+  const w = Math.floor(cls.w / WIDE), h = Math.floor(cls.h / WIDE), data = new Uint8Array(w * h);
+  const at = (i, j) => cls.data[(j * WIDE + (WIDE >> 1)) * cls.w + i * WIDE + (WIDE >> 1)];
+  const wet = (i, j) => (i < 0 || j < 0 || i >= w || j >= h ? -1 : at(i, j) === SEA ? 2 : at(i, j) === WATER ? 1 : 0);
+  for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
+    const k = wet(i, j);
+    if (k > 0 && [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([a, b]) => wet(i + a, j + b))) data[j * w + i] = k;
+  }
+  return data.some(Boolean) ? { x0: cls.x0, y1: cls.y1, cell: cls.cell * WIDE, w, h, data } : null;
+}
 const WOODS = [500, 1500]; // m: how high the two tones of a wood are of
 
 export function packWorld(W) {
@@ -136,7 +148,7 @@ export function packWorld(W) {
   const mid = list => { const w = (list.length ? list : road).map(p => p.q.w).sort((a, b) => a - b); return w[w.length >> 1]; };
   return {
     pos: all.pos, nrm: all.nrm, col: all.col, mat: all.mat, idx: all.idx, trees, fits, runs, boxes, groves: groveBoxes, decos: decoBoxes, signs, detail, life,
-    waters, relief: reliefOf(W), fields: Float32Array.from(W.now.fields.flatMap(c => c.map(v => v / 255))),
+    waters, open: wideWater(world.cls), relief: reliefOf(W), fields: Float32Array.from(W.now.fields.flatMap(c => c.map(v => v / 255))),
     ground: { x0: near.x0, y1: near.y1, cell: near.cell, w: near.w, h: near.h, data: ground },
     lat0: world.lat0, lon0: world.lon0, style, land: world.land || '', fog: world.fog || 3500, by: world.by || '', uses: usesOf(W),
     // m right of the middle of the road (- left), where the riders' path is: on their side, 1.9 m in from its edge

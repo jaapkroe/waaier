@@ -15,7 +15,7 @@
 import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at, place } from '../engine/route.js';
-import { BACK, EX, Ground, Held, KINDS, MATERIALS, PLANTS, ROAD_STEP, TREES, barsFrom, camera, half, hidden, lens, onBike, materialPicture,
+import { BACK, EX, Grid, Ground, Held, KINDS, MATERIALS, PLANTS, ROAD_STEP, TREES, barsFrom, camera, half, hidden, lens, onBike, materialPicture,
   acrossAt, LEVELS, liftOf, pathAt, riseAt, placer, room, lookOf, stretched } from '../engine/seen.js';
 import { FITS } from '../engine/fittings.js';
 import { FRONT_AT } from '../engine/things.js';
@@ -44,7 +44,7 @@ import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
 import { SKY_FS, SKY_VS } from './shaders/sky.js';
 import { OPEN, SUNLIT, Shadows } from './shadows.js';
 import { PX, SURFACES, boardOf, surfaceOf, weathered } from './signs3d.js';
-import { aslant, names, rain } from './world.js';
+import { aslant, names, rain, spray } from './world.js';
 
 // The pieces of a world, [{from, to, url}], a long one of one file in
 // stretches of it; of one the server still bakes, those not baked yet have no
@@ -459,7 +459,8 @@ export class World3D {
     const buffer = (target, data) => { const b = gl.createBuffer(); gl.bindBuffer(target, b); gl.bufferData(target, data, gl.STATIC_DRAW); buffers.push(b); return b; };
     const array = () => { const v = gl.createVertexArray(); arrays.push(v); gl.bindVertexArray(v); return v; };
     Object.assign(part, { vao: array(), trees: m.trees, runs: m.runs, waters: m.waters, relief: m.relief, boxes: m.boxes, groves: m.groves, decos: m.decos,
-      ground: new Ground(m.ground, m.ground.data), signs: m.signs, heard: m.life.near });
+      ground: new Ground(m.ground, m.ground.data), signs: m.signs, heard: m.life.near,
+      open: m.open && new Grid(m.open, m.open.data) });
     // The ground, the road, the houses: all in one, a corner's numbers each in a buffer of its own.
     const corners = (at, data, n, type, whole = false) => () => {
       gl.bindVertexArray(part.vao);
@@ -609,6 +610,17 @@ export class World3D {
   }
 
   // The names and the rain, on the 2D canvas over the GPU's.
+  // How near the sea lies, which the wind takes the spray from, 0..1: by where it blows from, and how high the road is.
+  #bySea() {
+    const { cam } = this, [x, y] = this.light.blow, l = Math.hypot(x, y) || 1, open = this.parts.get(this.at)?.open;
+    if (!open || cam.ground > HIGH) return 0;
+    for (const m of [25, 55, 90]) for (const a of [0, -0.6, 0.6]) {
+      const k = open.nearest(cam.x - (x * Math.cos(a) - y * Math.sin(a)) * (m / l), cam.y - (x * Math.sin(a) + y * Math.cos(a)) * (m / l));
+      if (k > 0) return (k / 2) * (1 - m / 140) * Math.min(1, (HIGH - cam.ground) / 8);
+    }
+    return 0;
+  }
+
   #overlay(riders, w, h, s) {
     const { c, ctx } = this.ov;
     const ratio = Math.min(2, devicePixelRatio || 1);
@@ -619,9 +631,14 @@ export class World3D {
     c.riders = riders.map(({ r, q }) => ({ id: r.id, x: q[0], y: q[1], k: q[3] })); // who was drawn where, for the checks
     names(ctx, riders, w, (s.wider || 0) > 5);
     this.time += s.dt || 0;
-    rain(ctx, w, h, this.L, this.time, aslant(this.sky.wind, this.cam.yaw));
+    const slant = aslant(this.sky.wind, this.cam.yaw);
+    rain(ctx, w, h, this.L, this.time, slant);
+    // By the sea, no more than some metres over it, its spray comes over the road.
+    if (this.light.gale) spray(ctx, w, h, this.light.gale * this.#bySea(), this.time, slant);
   }
 }
+
+const HIGH = 14; // m over the sea: no spray comes higher
 
 // A rider's bones (pose()), as it rides in direction dir (rad from the
 // north), up a slope (rad).

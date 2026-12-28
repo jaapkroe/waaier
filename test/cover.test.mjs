@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { deflateSync } from 'node:zlib';
 import { copies, cover } from '../web/js/engine/cover.js';
 import * as S from '../web/js/engine/scenery.js';
-import { FARM, FOREST, MEADOW, TOWN, WATER } from '../web/js/engine/world/land.js';
+import { FARM, FOREST, MEADOW, SEA, TOWN, WATER } from '../web/js/engine/world/land.js';
 import { world } from './small-world.mjs';
 
 // What covers the land far off (cover.js), read out of a file as WorldCover's, made here: 3 by 3 degrees with a copy of 24 pixels to a
@@ -61,4 +61,11 @@ test('what covers the land far off goes to the relief as colours, with its woods
   const px = k => [...relief.covers[0].data.slice(4 * k, 4 * k + 4)];
   assert.deepEqual([0, 1, 2, 3, 4].map(k => px(k)[3]), [255, 0, 128, 128, 128], 'a wood, houses, and nothing on a meadow, a field and water');
   assert.ok(relief.woods.length === 6 && relief.roof.length === 3 && relief.woods[1] > relief.woods[0], 'the crowns are green');
+});
+
+// Where a storm takes spray from (pack.js's wideWater): the sea, less of it water inland, and not a ditch.
+test('the build says where water lies wide', () => {
+  const land = kind => world({ z: () => 1, land: kind, detail: 1 }).s.open;
+  assert.equal(land(MEADOW), null);
+  assert.deepEqual([SEA, WATER].map(k => Math.max(...land(k).data)), [2, 1]);
 });

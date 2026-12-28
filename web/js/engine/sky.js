@@ -124,6 +124,9 @@ export function blow(wind) {
   return [(-Math.sin(a) * bft) / 3, (-Math.cos(a) * bft) / 3];
 }
 
+// How much of a storm it is, 0..1: from force 6 on the sea gets its crests and foam, and at 9 it is white with them.
+export const galeOf = wind => Math.max(0, Math.min(1, ((wind?.bft || 0) - 5.5) / 3.5));
+
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const hex = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16) / 255);
 const mix = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);

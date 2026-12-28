@@ -132,6 +132,20 @@ void main() {
     roll(p, n, s, e * b);
   }
   if (joint == ${J.wheel}) nod(p, n, at, -aHow.w / at.z);
+  if (joint == ${J.cloth}) {
+    // It streams the way the wind goes, the flatter the harder that blows, and beats with it; without much it hangs by its stick.
+    float hard = length(uGale.xy), lift = atan(0.9 * hard * hard, 1.0), u = at.x, beat = t * (5.0 + 2.5 * hard) + seed * 40.0;
+    vec2 way = normalize(uGale.xy + 1e-4), aside = vec2(-way.y, way.x);
+    float turn = -turned, c2 = cos(turn), s2 = sin(turn); // on its own axes, as all else is turned below
+    float wave = sin(u * 8.0 - beat) * 0.09 * u * min(1.6, 0.5 + 0.5 * hard), slope = cos(u * 8.0 - beat) * 0.7 * u + 0.09 * sin(u * 8.0 - beat);
+    vec3 to = vec3(way * sin(lift), -cos(lift) * 0.92), q = to * u * at.y * (1.0 - 0.08 * u) + vec3(aside * wave, 0.0);
+    // Hanging, its hem folds in under its top.
+    float below = at.z - aPos.z;
+    q.xy += way * below * 0.3 * cos(lift) * u;
+    p = vec3(vec2(c2 * q.x + s2 * q.y, c2 * q.y - s2 * q.x) + vec2(0.1, 0.1), aPos.z + q.z);
+    vec3 face = normalize(vec3(aside - way * slope, 0.15));
+    n = vec3(c2 * face.x + s2 * face.y, c2 * face.y - s2 * face.x, face.z);
+  }
   if (joint == ${J.wing} || joint == ${J.tip}) {
     if (joint == ${J.tip}) roll(p, n, at, e * (aHow.w * 0.55 - 0.08));
     roll(p, n, vec3(0.0), e * (0.14 + aHow.w * 0.7));
@@ -160,6 +174,7 @@ void main() {
   gl_Position = gone || vThere < (uFar > 1e5 ? 0.5 : 0.02) ? vec4(0.0, 0.0, -2.0, 1.0) : uM * vec4(b, 1.0);
   vP = b;
   vN = normalize(n - vec3(aLean.xy * n.z, 0.0));
+  if (joint == ${J.cloth} && dot(vN, b) > 0.0) vN = -vN; // both its sides lie in one: that is lit which one sees
   vAo = mix(0.55, 1.0, smoothstep(0.0, 0.45 * uTall, aPos.z));
   if (paint == ${PAINTS.indexOf('shin')}) paint = (has & ${HAS.shins}) != 0 ? 2 : 1;
   if (paint == ${PAINTS.indexOf('sleeve')}) paint = (has & ${HAS.sleeves}) != 0 ? 2 : 0;

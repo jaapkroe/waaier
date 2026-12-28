@@ -400,19 +400,43 @@ vec3 waves(vec3 c, vec3 l, float s, highp vec2 dx, highp vec2 dy) {
   // Each wave comes and goes by itself, in a warp of its own, so that none runs on in rows.
   vec4 fine = textureGrad(uWide, vec3(vec2(t.x - 0.6 * t.y, t.y + 0.6 * t.x) * 25.0, 0.0), dx * ${f6(29 / ORIGIN)}, dy * ${f6(29 / ORIGIN)});
   vec3 own = 0.25 + 1.9 * smoothstep(0.3, 0.7, 0.5 * (warp.rgb + fine.gbr));
-  float wind = mix(0.2, 1.2, smoothstep(0.4, 0.62, gust.g + 0.25 * (warp.r - 0.5)));
+  // Harder as it blows harder, up to half as much again; a storm makes the waves below.
+  float wind = mix(0.2, 1.2, smoothstep(0.4, 0.62, gust.g + 0.25 * (warp.r - 0.5))) * min(0.35 + 0.65 * length(uGale.xy), 1.5);
   for (int i = 0; i < ${WAVES.length}; i++) {
     highp vec4 w = WAVES[i];
     float seen = 1.0 - smoothstep(0.15, 0.5, pixel * length(w.xy)), a = w.w * wind * own[i % 3] * (0.1 + 0.9 * open);
     slope += normalize(w.xy) * a * seen * cos(6.2831853 * fract(dot(t, w.xy) - uTime / 3600.0 * w.z + 3.0 * warp.g + (i < 2 ? 0.6 : 1.6) * fine.r));
     rough += 0.5 * a * a * (1.0 - seen * seen);
   }
+  // In a storm the sea runs before the wind in long waves, steep ahead of their crests, which break; and foam lies on it in streaks along
+  // the wind. Water inland, which lies less open, has little of it.
+  float foam = 0.0;
+  if (uGale.z > 0.0) {
+    highp vec2 way = normalize(uGale.xy), at = vW + uOrigin, p = vec2(dot(at, way), dot(at, vec2(-way.y, way.x)));
+    highp float w = max(length(dx), length(dy)), bend = 1.3 * (warp.b - 0.5) + 0.16 * sin(p.y * 0.09) + 0.1 * sin(p.y * 0.23 + 1.7);
+    float sea = uGale.z * smoothstep(0.3, 1.0, open);
+    vec2 crest = vec2(0.0);
+    for (int i = 0; i < 2; i++) {
+      highp float long_ = i == 0 ? 31.0 : 13.0, turn = i == 0 ? 0.13 : -0.31;
+      highp float at1 = 6.2831853 * fract((p.x + turn * p.y) / long_ + bend * (i == 0 ? 1.0 : 1.9) - uTime * 1.25 / sqrt(long_));
+      float seen = 1.0 - smoothstep(0.15, 0.5, w / long_), up = 0.5 + 0.5 * cos(at1 + 0.55 * sin(at1));
+      slope -= (way + turn * vec2(-way.y, way.x)) * (i == 0 ? 0.24 : 0.15) * sea * seen * sin(at1 + 0.55 * sin(at1));
+      rough += 0.01 * sea * (1.0 - seen);
+      crest[i] = mix(0.35, up, seen);
+    }
+    float torn = textureGrad(uWide, vec3(p / vec2(11.0, 7.0), 0.0), dx / 9.0, dy / 9.0).g;
+    float along = textureGrad(uWide, vec3(p.y / 5.0, p.x / 85.0, 0.0), dx / 20.0, dy / 20.0).b;
+    foam = sea * max(smoothstep(0.8, 1.0, 0.62 * crest.x + 0.3 * crest.y + 0.9 * (torn - 0.42)),
+      0.6 * uGale.z * smoothstep(0.53, 0.66, along + 0.12 * crest.x));
+  }
   highp vec3 n = normalize(vec3(-slope, 1.0)), r = reflect(v, n), h = normalize(uToSun - v);
   r = normalize(vec3(r.xy, abs(r.z) + 1.2 * rough / max(abs(v.z), 0.05)));
   float f = 0.02 + 0.98 * pow(1.0 - max(-dot(v, n), 0.02), 5.0) * (1.0 - min(25.0 * rough, 0.35)) * (0.55 + 0.45 * open);
   // How much steeper a wave has to stand here to show the sun.
   highp vec2 tilt = h.xy / max(h.z, 0.05) + slope;
-  return min(mix(graded(c * l), mirrored(v, r, slope, rough), f) + uSun * uShine * s * min(0.007 / rough, 1.6) * exp(-dot(tilt, tilt) / (2.0 * rough)) * (0.15 + f), 1.0);
+  vec3 white = graded(vec3(0.88, 0.91, 0.92) * light(n, s, 1.0));
+  return min(mix(mix(graded(c * l), mirrored(v, r, slope, rough), f), white, min(foam, 0.92))
+    + (1.0 - foam) * uSun * uShine * s * min(0.007 / rough, 1.6) * exp(-dot(tilt, tilt) / (2.0 * rough)) * (0.15 + f), 1.0);
 }
 void main() {
   highp vec2 dx = dFdx(vW), dy = dFdy(vW);

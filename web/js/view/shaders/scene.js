@@ -14,6 +14,7 @@ import { LUMA, SOFT } from '../../engine/sky.js';
 // at its top and low; uTop.a: how much of it the clouds cover, 0..1, uLow.a:
 // 1 once they are painted. uSpan: how high the sky's picture reaches (rad; 0: none),
 // where the sun stands (rad from the north), and how far back into the wind the clouds over a place come from (m east and north).
+// uGale: the way the air goes, as long as it is hard (sky.js's blow), and how much of a storm it is, 0..1 (galeOf).
 export const SCENE = `layout(std140) uniform Scene {
   highp vec3 uSun; highp float uShine;
   highp vec3 uToSun; highp float uTime;
@@ -25,6 +26,7 @@ export const SCENE = `layout(std140) uniform Scene {
   highp vec4 uTop;
   highp vec4 uLow;
   highp vec4 uSpan;
+  highp vec4 uGale;
 };`;
 
 // The light on what faces n (of length 1), to be multiplied by its colour (a

@@ -153,7 +153,7 @@ test('stretches cut from one world are together that world', () => {
   assert.ok(under > 100, `${under} corners under near ground, ${beyond} elsewhere`);
   // On a hillside too: where the near ground ends at the land of a piece that is not there, the far ground beside it is not lowered to the
   // lowest of the hill round it: the mountain would end there, as a horn in the air.
-  const steep = new S.Grid(g, Float32Array.from({ length: g.w * g.h }, (_, k) => (k % g.w) * 8)), slope = { ...world, near: steep, far: Object.assign(farOf({ near: steep }), { rim: 100 }), houses: [], trees: [] };
+  const steep = new S.Grid(g, Float32Array.from({ length: g.w * g.h }, (_, k) => (k % g.w) * 8)), slope = { ...world, near: steep, far: Object.assign(farOf({ near: steep, cls: world.cls }), { rim: 100 }), houses: [], trees: [] };
   const one = S.raise(S.crop(slope, route, [held.pieces[0].from, held.pieces[0].to]), route, { detail: 0, ...held.share(0), held: [held.share(0).held[0]] });
   let ends = 0;
   for (const { m: { far } } of one.blocks.values()) for (let v = 0; far && v < far.nv; v++) {

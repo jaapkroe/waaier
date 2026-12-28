@@ -639,6 +639,27 @@ export function rain(ctx, w, h, L, t, slant) {
   ctx.stroke();
 }
 
+// Spray off the sea in a storm: a mist of fine drops that comes over the road with the wind, in gusts. much: 0..1; slant: as rain's, how far
+// it goes to the right for each it falls.
+export function spray(ctx, w, h, much, t, slant) {
+  const gust = much * Math.max(0, 0.45 + 0.55 * Math.sin(t * 0.9) * Math.sin(t * 0.37 + 1));
+  if (gust < 0.02) return;
+  const way = slant < 0 ? -1 : 1, n = Math.round(Math.min(260, (w * h) / 3600) * gust), wide = w + 120;
+  ctx.strokeStyle = `rgba(240,246,250,${0.28 + 0.3 * gust})`;
+  ctx.lineWidth = 1.1;
+  ctx.beginPath();
+  for (let i = 0; i < n; i++) {
+    const fast = (900 + hash(i + 700) * 900) * Math.min(1.4, 0.4 + Math.abs(slant)), len = 6 + hash(i + 600) * 16, drop = 0.12 + 0.2 * hash(i + 900);
+    const x = (hash(i + 500) * wide + t * fast) % wide, y = (hash(i + 800) * h + x * drop + Math.floor((hash(i + 500) * wide + t * fast) / wide) * 97) % h;
+    ctx.moveTo(way > 0 ? x - 60 : w + 60 - x, y);
+    ctx.lineTo(way > 0 ? x - 60 + len : w + 60 - x - len, y + len * drop);
+  }
+  ctx.stroke();
+  // And the haze of it.
+  ctx.fillStyle = `rgba(226,234,240,${0.1 * gust})`;
+  ctx.fillRect(0, 0, w, h);
+}
+
 // Where the names go, over [{x, y, k, w, h}], the ones that come first first:
 // where a rider's wheels are in the picture, k px to the metre, and how large
 // the name is (w none: no name, a head only). Right over its own head, HEAD m
