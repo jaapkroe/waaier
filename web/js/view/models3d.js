@@ -15,7 +15,7 @@ export const CORNER = 10; // numbers to a corner: place, normal, paint + 32 × j
 const FIXED = {
   glass: ['#39454d', 0.9], tyre: ['#2b2c2e', 0.05], rim: ['#a9adb0', 0.5], lamp: ['#f1f0e6', 0.8], tail: ['#a82420', 0.7], trim: ['#2f3234', 0.15],
   hoof: ['#4a423c', 0], beak: ['#d9912f', 0], bill: ['#b4452f', 0], pale: ['#ece8dd', 0], pink: ['#cf9d92', 0], steel: ['#b4b9bb', 0.4],
-  wood: ['#a58c68', 0], eye: ['#1d1a18', 0.3], orange: ['#d9812a', 0.3], horn: ['#cdbfa0', 0.1], black: ['#26282a', 0.1], red: ['#b03a30', 0],
+  wood: ['#a58c68', 0], eye: ['#1d1a18', 0.3], orange: ['#d9812a', 0.3], horn: ['#cdbfa0', 0.1], black: ['#26282a', 0.1], red: ['#b03a30', 0], lip: ['#b0665a', 0],
 };
 export const PAINTS = ['a', 'b', 'c', 'd', ...Object.keys(FIXED), 'shin', 'sleeve'];
 export const FIXED_AT = 4;
@@ -89,7 +89,8 @@ class Shape {
 
   // An egg round [x, y, z] of half sizes r, n round and m up.
   egg([x, y, z], [rx, ry, rz], n, m, paint, joint) {
-    this.tube(Array.from({ length: m + 1 }, (_, i) => { const a = (i / m) * Math.PI; return [x, y, z - Math.cos(a) * rz, Math.sin(a) * rx, Math.sin(a) * ry]; }), n, paint, joint);
+    this.tube(Array.from({ length: m + 1 }, (_, i) => { const a = (i / m) * Math.PI; return [x, y, z - Math.cos(a) * rz, Math.sin(a) * rx, Math.sin(a) * ry]; }),
+      n, paint, joint);
   }
 
   // A box from corner to corner.
@@ -112,7 +113,8 @@ class Shape {
 
   // The dark opening over a wheel r high at (x, y), on the body's side at x, in m pieces.
   mouth(x, y, r, m, by = 0.065) {
-    const R = r + by, arc = Array.from({ length: m + 1 }, (_, i) => { const a = -0.28 + (i / m) * (Math.PI + 0.56); return [x, y + Math.cos(a) * R, r + Math.sin(a) * R]; });
+    const R = r + by, arc = Array.from({ length: m + 1 }, (_, i) => { const a = -0.28 + (i / m) * (Math.PI + 0.56); return [x, y + Math.cos(a) * R,
+      r + Math.sin(a) * R]; });
     for (let i = 0; i < m; i++) this.tri([x, y, r], ...(x > 0 ? [arc[i], arc[i + 1]] : [arc[i + 1], arc[i]]), 'black');
   }
 
@@ -167,12 +169,14 @@ const FOUR = {
     neck: [[0.32, 0.68, 0.13, 0.15], [0.48, 0.79, 0.095, 0.11], [0.56, 0.86, 0.08, 0.09]],
       head: [[0.52, 0.93, 0.05, 0.05], [0.58, 0.91, 0.075, 0.08], [0.68, 0.85, 0.06, 0.065], [0.77, 0.79, 0.038, 0.04]],
     front: [0.12, 0.3], hind: [0.13, -0.33], thick: 0.48, bend: 0.03, ears: [0.11, 0.035, -0.2], tail: [0.24, 0.045, 0], bare: 'b' },
-  goat: { body: [[-0.5, 0.72, 0.05, 0.06], [-0.45, 0.68, 0.13, 0.15], [-0.25, 0.62, 0.17, 0.2], [0.05, 0.6, 0.18, 0.21], [0.3, 0.64, 0.14, 0.19], [0.42, 0.68, 0.08, 0.12]],
+  goat: { body: [[-0.5, 0.72, 0.05, 0.06], [-0.45, 0.68, 0.13, 0.15], [-0.25, 0.62, 0.17, 0.2], [0.05, 0.6, 0.18, 0.21], [0.3, 0.64, 0.14, 0.19],
+    [0.42, 0.68, 0.08, 0.12]],
     neck: [[0.3, 0.7, 0.085, 0.13], [0.46, 0.85, 0.06, 0.09], [0.54, 0.95, 0.055, 0.07]], head: [[0.5, 1.03, 0.045, 0.045], [0.57, 1.01, 0.06, 0.07],
       [0.68, 0.95, 0.045, 0.055], [0.77, 0.9, 0.03, 0.035]],
     front: [0.09, 0.3], hind: [0.1, -0.33], thick: 0.46, bend: 0.05, ears: [0.12, 0.032, -0.1],
       horns: [[0.035, 0.53, 1.07, 0.02], [0.06, 0.47, 1.18, 0.016], [0.09, 0.36, 1.22, 0.004]], tail: [0.1, 0.03, 0], up: 1, beard: true },
-  pig: { body: [[-0.72, 0.56, 0.06, 0.06], [-0.66, 0.52, 0.2, 0.22], [-0.42, 0.48, 0.26, 0.28], [0, 0.46, 0.27, 0.28], [0.36, 0.48, 0.25, 0.26], [0.58, 0.5, 0.18, 0.21]],
+  pig: { body: [[-0.72, 0.56, 0.06, 0.06], [-0.66, 0.52, 0.2, 0.22], [-0.42, 0.48, 0.26, 0.28], [0, 0.46, 0.27, 0.28], [0.36, 0.48, 0.25, 0.26],
+    [0.58, 0.5, 0.18, 0.21]],
     neck: [[0.36, 0.5, 0.21, 0.23], [0.56, 0.49, 0.18, 0.2], [0.7, 0.47, 0.15, 0.16]], head: [[0.62, 0.5, 0.15, 0.15], [0.74, 0.46, 0.13, 0.13],
       [0.86, 0.39, 0.075, 0.075], [0.95, 0.35, 0.06, 0.055]],
     front: [0.15, 0.36], hind: [0.16, -0.46], thick: 0.62, bend: 0.03, ears: [0.13, 0.06, 0.5], tail: [0.12, 0.014, 0], nose: 'pink' },
@@ -183,7 +187,8 @@ const FOUR = {
     front: [0.16, 0.52], hind: [0.17, -0.62], thick: 0.98, bend: 0.13, ears: [0.13, 0.035, 1.3], mane: 'b', tail: [0.85, 0.045, 0.075, 'b'], socks: true },
   donkey: { like: 'horse', scale: 0.74, ears: [0.32, 0.05, 1.2], tail: [0.7, 0.025, 0.05, 'b'], nose: 'pale', socks: false },
   zebra: { like: 'horse', scale: 0.86, ears: [0.17, 0.045, 1.3], tail: [0.7, 0.025, 0.05, 'b'], nose: 'b', socks: false },
-  deer: { body: [[-0.6, 0.93, 0.05, 0.06], [-0.54, 0.88, 0.14, 0.16], [-0.32, 0.84, 0.18, 0.2], [0.05, 0.81, 0.18, 0.21], [0.35, 0.85, 0.15, 0.2], [0.5, 0.9, 0.09, 0.14]],
+  deer: { body: [[-0.6, 0.93, 0.05, 0.06], [-0.54, 0.88, 0.14, 0.16], [-0.32, 0.84, 0.18, 0.2], [0.05, 0.81, 0.18, 0.21], [0.35, 0.85, 0.15, 0.2],
+    [0.5, 0.9, 0.09, 0.14]],
     neck: [[0.34, 0.92, 0.1, 0.15], [0.55, 1.12, 0.06, 0.1], [0.66, 1.3, 0.055, 0.075]], head: [[0.63, 1.41, 0.045, 0.05], [0.7, 1.37, 0.065, 0.075],
       [0.84, 1.29, 0.045, 0.055], [0.94, 1.23, 0.03, 0.035]],
     front: [0.09, 0.36], hind: [0.1, -0.4], thick: 0.5, bend: 0.09, ears: [0.17, 0.05, 0.8], tail: [0.13, 0.04, 0, 'pale'], up: 1,
@@ -286,7 +291,8 @@ const FOWL = {
     bill: [0.06, 0.02, 'beak'], rump: [0.1, 0.03], legs: 'beak' },
   gull: { body: [0.17, 0.065, 0.065], up: 0.19, neck: [[0.11, 0.21, 0.04], [0.15, 0.26, 0.034]], head: 0.042, bill: [0.045, 0.011, 'beak'], rump: [0.1, 0],
     legs: 'beak', back: 'b' },
-  crow: { body: [0.15, 0.06, 0.06], up: 0.14, neck: [[0.09, 0.16, 0.04], [0.13, 0.21, 0.034]], head: 0.04, bill: [0.045, 0.012, 'black'], rump: [0.09, -0.01], legs: 'black' },
+  crow: { body: [0.15, 0.06, 0.06], up: 0.14, neck: [[0.09, 0.16, 0.04], [0.13, 0.21, 0.034]], head: 0.04, bill: [0.045, 0.012, 'black'], rump: [0.09, -0.01],
+    legs: 'black' },
   hen: { body: [0.14, 0.085, 0.09], up: 0.21, neck: [[0.07, 0.25, 0.06], [0.12, 0.33, 0.036]], head: 0.034, bill: [0.026, 0.012, 'beak'], rump: [0.09, 0.13],
     legs: 'beak', comb: true },
   stork: { body: [0.25, 0.115, 0.115], up: 0.66, neck: [[0.17, 0.72, 0.06], [0.28, 0.85, 0.035], [0.29, 0.98, 0.032], [0.33, 1.03, 0.032]], head: 0.058,
@@ -311,7 +317,8 @@ function fowl(name, level) {
   if (level < 2) {
     const [bl, bt, bp] = f.bill;
     S.tube([[0, hy + H * 1.15, hz + H * 0.2, bt, bt], [0, hy + H * 1.2 + bl, hz + H * 0.1 - bl * 0.15, bt * 0.5, bt * 0.25]], 4, bp, J);
-    if (f.comb) { S.egg([0, hy + H * 0.4, hz + H * 1.02], [0.007, 0.028, 0.02], 5, 3, 'red', J); S.egg([0, hy + H * 1.2, hz - H * 0.35], [0.008, 0.012, 0.02], 5, 3, 'red', J); }
+    if (f.comb) { S.egg([0, hy + H * 0.4, hz + H * 1.02], [0.007, 0.028, 0.02], 5, 3, 'red', J); S.egg([0, hy + H * 1.2, hz - H * 0.35], [0.008, 0.012, 0.02],
+      5, 3, 'red', J); }
   }
   if (f.legs) for (const e of SIDES) {
     const x = e * w * 0.42, r = 0.008 + 0.012 * l, J2 = [e > 0 ? 'legA' : 'legB', x, 0, z];
@@ -319,7 +326,8 @@ function fowl(name, level) {
     if (level < 2) S.tube([[x, -0.02, 0.012, 0.01, 0.006], [x, 0.05 + 0.1 * l, 0.006, 0.02 + 0.06 * l, 0.004]], 4, f.legs, J2);
   }
   // As far down as its bill comes at the grass, or in the water.
-  const [ny, nz] = f.neck[0], reach = Math.hypot(hy + H + f.bill[0] - ny, hz - nz), down = Math.asin(Math.min(0.97, (nz - 0.02) / reach)) + Math.atan2(hz - nz, hy + H - ny);
+  const [ny, nz] = f.neck[0], reach = Math.hypot(hy + H + f.bill[0] - ny, hz - nz),
+    down = Math.asin(Math.min(0.97, (nz - 0.02) / reach)) + Math.atan2(hz - nz, hy + H - ny);
   return { shape: S, head: [ny, nz, down, 0], walks: name === 'hen' ? 0.5 : 0.8 };
 }
 
@@ -353,46 +361,124 @@ function flying(name, level) {
 
 // ---------- people ----------
 
-// Someone 1.75 m tall: a top (a), trousers (b), skin (c) and hair (d);
-// bare shins and forearms, a cap and long hair as its options have it. The
-// arms hang; the shader raises them (JOINTS).
-export const SHOULDER = [0.185, 0, 1.4], ELBOW = [0.215, -0.01, 1.13];
-function person(level) {
-  const S = new Shape(), far = level > 1, n = [8, 6, 4][level], limb = [6, 4, 3][level], [N, m] = [[9, 6], [6, 4]][level] || [],
-    few = rows => (far ? [rows[0], rows.at(-1)] : rows);
-  const torso = [[0, 0, 0.82, 0.15, 0.112], [0, 0, 0.95, 0.168, 0.118], [0, 0.005, 1.08, 0.15, 0.1], [0, 0.005, 1.25, 0.18, 0.115], [0, -0.005, 1.37, 0.192, 0.1],
-    [0, -0.01, 1.435, 0.16, 0.08], [0, -0.005, 1.475, 0.085, 0.062], [0, 0, 1.495, 0.052, 0.052]];
-  S.tube([torso, [0, 1, 3, 5, 6].map(i => torso[i]), [0, 3, 5, 7].map(i => torso[i])][level], n, i => (i < 1 && !far ? 'b' : 'a'), undefined,
-    { pow: 2.3, ends: [false, !far] });
-  if (!far) S.tube([[0, 0, 1.44, 0.055], [0, 0.012, 1.56, 0.05]], limb, 'c', undefined, { ends: [false, false] });
-  // The head, and the hair over the skull and down behind; far off one lump, its top and its back hair. A cap with its peak over it; long: to the shoulders.
-  if (far) S.egg([0, 0.01, 1.625], [0.105, 0.115, 0.155], n, 3, (i, k) => (i > 1 || (i && k === 2) ? 'd' : 'c'));
-  else for (const [at, r, paint] of [[[0, 0.02, 1.635], [0.078, 0.098, 0.122], 'c'], [[0, 0.002, 1.665], [0.087, 0.102, 0.108], 'd']]) S.egg(at, r, N, m, paint);
-  if (!far) {
-    S.tube([[0, -0.05, 1.7, 0.08, 0.05], [0, -0.075, 1.6, 0.088, 0.04], [0, -0.085, 1.46, 0.08, 0.03], [0, -0.09, 1.38, 0.04, 0.012]], limb, 'd', ['long', 0, 0, 0]);
-    S.tube([[0, 0, 1.685, 0.095, 0.112], [0, 0, 1.74, 0.088, 0.103], [0, 0, 1.785, 0.04, 0.05]], N, 'pale', ['hat', 0, 0, 0], { ends: [false, true] });
-    S.tube([[0, 0.07, 1.7, 0.08, 0.012], [0, 0.19, 1.685, 0.055, 0.006]], 4, 'pale', ['hat', 0, 0, 0], { ends: [false, true] });
+// Of each build, m: how high it is to the crotch (legs) and the shoulders (back), half as wide at those, the waist and the hips; how
+// thick its limbs are and how large its head is over a man's; bust. A man is 1.77 m, a woman 1.67, a child 1.2, with its large head.
+const BUILDS = {
+  person: { legs: 0.83, back: 1.44, wide: 0.188, waist: 0.15, hips: 0.166, limbs: 1, head: 1, beard: true },
+  woman: { legs: 0.79, back: 1.35, wide: 0.163, waist: 0.124, hips: 0.17, limbs: 0.88, head: 0.96, bust: 0.016 },
+  skirt: { legs: 0.79, back: 1.35, wide: 0.163, waist: 0.124, hips: 0.17, limbs: 0.88, head: 0.96, bust: 0.016, skirt: true },
+  child: { legs: 0.52, back: 0.93, wide: 0.13, waist: 0.112, hips: 0.12, limbs: 0.72, head: 0.88 },
+};
+export const FOLK = Object.keys(BUILDS);
+// A head, m over its chin: [up, half as wide, how far it comes forward and back], and the hair over it, whose front lies in the
+// face where that has none.
+const SKULL = [[0, 0.026, 0.074, 0.01], [0.022, 0.05, 0.087, -0.035], [0.05, 0.062, 0.091, -0.062], [0.078, 0.069, 0.09, -0.076], [0.104, 0.074, 0.088, -0.086],
+  [0.13, 0.075, 0.08, -0.092], [0.154, 0.076, 0.092, -0.094], [0.182, 0.072, 0.086, -0.09], [0.212, 0.052, 0.058, -0.066], [0.232, 0.016, 0.02, -0.024]];
+const HAIR = [[0.062, 0.045, -0.03, -0.088], [0.1, 0.08, -0.02, -0.1], [0.135, 0.084, 0.0, -0.105], [0.165, 0.085, 0.045, -0.106], [0.182, 0.082, 0.094, -0.102],
+  [0.215, 0.064, 0.074, -0.082], [0.244, 0.02, 0.024, -0.03]];
+const LONG = [[0.19, 0.084, 0.03, -0.1], [0.11, 0.094, 0.01, -0.112], [0.02, 0.1, -0.005, -0.112], [-0.07, 0.096, -0.02, -0.112], [-0.13, 0.05, -0.05, -0.1]];
+const BEARD = [[-0.008, 0.03, 0.08, 0.0], [0.012, 0.052, 0.095, -0.02], [0.044, 0.066, 0.097, -0.01], [0.072, 0.0705, 0.074, 0.0]];
+const CAP = [[0.168, 0.085, 0.1, -0.106], [0.2, 0.083, 0.098, -0.1], [0.234, 0.064, 0.07, -0.078], [0.252, 0.016, 0.02, -0.02]];
+const BRIM = [[0.176, 0.18, 0.19, -0.185], [0.184, 0.09, 0.104, -0.108], [0.232, 0.08, 0.09, -0.094], [0.246, 0.03, 0.03, -0.034]];
+
+// Someone: a top (a), trousers or a skirt (b), skin (c) and hair (d); bare shins and forearms, a cap, long hair, and a beard or a tail
+// of hair (horns) as its options have it. The arms hang; the shader raises them and turns the head (JOINTS), about the points `head` has.
+const person = build => level => {
+  const S = new Shape(), B = BUILDS[build], far = level > 1, n = [12, 8, 4][level], limb = [8, 5, 3][level], k = B.limbs, open = { ends: [false, false] };
+  const up = v => B.legs + (B.back - B.legs) * v, few = (rows, keep) => (level ? rows.filter((_, i) => keep.includes(i)) : rows);
+  const w = B.wide, bust = B.bust || 0, chin = B.back + 0.1 * B.head, neck = ['head', 0, 0, chin + 0.02];
+  // The top, with its hem over the hips; far off with the hips in one.
+  const top = [[0, 0, up(0.08), B.hips * 1.06, B.hips * 0.75], [0, 0, up(0.22), B.hips * 1.03, B.hips * 0.72], [0, 0.004, up(0.45), B.waist * 1.03, B.waist * 0.74],
+    [0, 0.01, up(0.62), (B.waist + w) / 2, w * 0.58], [0, 0.012 + bust, up(0.77), w * 0.93, w * 0.63 + bust], [0, 0.002, up(0.92), w * 0.97, w * 0.56],
+      [0, -0.008, up(1), w * 0.84, w * 0.43],
+    [0, -0.01, up(1.055), w * 0.5, w * 0.34], [0, -0.006, up(1.09), 0.066 * B.head, 0.062 * B.head]];
+  if (far) S.tube([[0, 0, up(-0.02), B.hips, B.hips * 0.7], top[2], top[4], top[7]], n, i => (i < 1 && !B.skirt ? 'b' : 'a'),
+    undefined, { pow: 2.3, ends: [false, false] });
+  else {
+    S.tube(few(top, [0, 2, 4, 6, 8]), n, 'a', undefined, { pow: 2.35, ends: [false, false] });
+    // Its hem from below, the collar, and the neck.
+    if (!level) S.tube([[0, 0, up(0.1), B.hips * 0.88, B.hips * 0.6], [0, 0, up(0.08), B.hips * 1.06, B.hips * 0.75]], n, 'a', undefined, { pow: 2.35, ...open });
+    if (!level) S.tube([[0, -0.006, up(1.075), 0.076 * B.head, 0.07 * B.head], [0, -0.004, up(1.075) + 0.018, 0.069 * B.head, 0.066 * B.head],
+      [0, -0.004, up(1.075) + 0.01, 0.05 * B.head, 0.05 * B.head]], n, 'a', undefined, open);
+    S.tube([[0, -0.008, up(1.04), 0.054 * B.head, 0.054 * B.head], [0, 0.004, chin + 0.035, 0.05 * B.head, 0.052 * B.head]], limb, 'c', undefined, open);
+  }
+  if (B.skirt) S.tube(few([[0, 0, B.legs * 0.6, 0.235, 0.205], [0, 0, B.legs * 0.8, 0.205, 0.17], [0, 0, B.legs, 0.18, 0.138], [0, 0, up(0.3),
+    B.waist * 1.1, B.waist * 0.8]], [0, 2, 3]), n, 'b', undefined, open);
+  else if (!far) S.tube(few([[0, 0, B.legs - 0.03, 0.02, 0.05], [0, 0, B.legs - 0.01, B.hips * 0.8, B.hips * 0.6], [0, -0.004, B.legs + 0.05, B.hips, B.hips * 0.71],
+    [0, 0, up(0.18), B.hips * 0.95, B.hips * 0.67]], [0, 2, 3]), n, 'b', undefined, { pow: 2.2, ends: [true, false] });
+
+  // The head: rings of its outline, [up, half as wide, forward, back].
+  const round = (rows, m, paint, joint, ends) => S.skin(rows.map(([z, x, f, b]) => Array.from({ length: m }, (_, i) => {
+    const a = ((i + 0.5) / m) * 2 * Math.PI, y = Math.sin(a), mid = Math.min(0, (f + b) / 2);
+    return [Math.cos(a) * x * B.head, (y > 0 ? mid + (f - mid) * y : mid + (mid - b) * y) * B.head, chin + z * B.head];
+  })), paint, joint, ends);
+  const at = (x, y, z) => [x * B.head, y * B.head, chin + z * B.head], egg = (p, r, m, q, paint) => S.egg(at(...p), r.map(v => v * B.head), m, q, paint, neck);
+  const on = name => [name, ...neck.slice(1)], m = [12, 8, 5][level];
+  if (far) round([0, 4, 7, 9].map(i => SKULL[i]), m, (i, q) => (i > 1 || (i && q > 2) ? 'd' : 'c'), neck);
+  else {
+    round(few(SKULL, [0, 2, 5, 7, 9]), m, 'c', neck);
+    round(few(HAIR, [1, 3, 4, 5, 6]), m, 'd', neck, [false, true]);
+    round(few(LONG, [0, 1, 3, 4]).reverse(), level ? 6 : 10, 'd', on('long'), [true, false]);
+    if (B.beard) round(few(BEARD, [0, 1, 3]), m, 'd', on('horns'), [true, false]);
+    else S.tube(few([[0, -0.085, 0.19, 0.024], [0, -0.135, 0.18, 0.03], [0, -0.158, 0.1, 0.028], [0, -0.14, 0.0, 0.022], [0, -0.13, -0.06, 0.006]],
+      [0, 1, 3, 4]).map(([x, y, z, r]) => [...at(x, y, z), r * B.head]),
+      level ? 4 : 6, 'd', on('horns'));
+    if (B.beard || build === 'child') {
+      round(few(CAP, [0, 1, 3]), m, 'a', on('hat'), [false, true]);
+      S.tube([[...at(0, 0.075, 0.178), 0.078 * B.head, 0.01], [...at(0, 0.185, 0.163), 0.052 * B.head, 0.005]], level ? 4 : 6, 'a', on('hat'), { ends: [false, true] });
+    } else round(BRIM, m, 'pale', on('hat'));
   }
   if (!level) {
-    S.tube([[0, 0.115, 1.655, 0.012, 0.012], [0, 0.128, 1.62, 0.016, 0.012], [0, 0.112, 1.608, 0.01, 0.006]], 4, 'c');
-    for (const e of SIDES) S.egg([e * 0.03, 0.108, 1.65], [0.011, 0.008, 0.008], 4, 2, 'eye');
+    S.tube([[0, 0.084, 0.142, 0.009, 0.01], [0, 0.1, 0.112, 0.0115, 0.012], [0, 0.108, 0.088, 0.0165, 0.013],
+      [0, 0.092, 0.078, 0.012, 0.008]].map(([x, y, z, a, b]) => [...at(x, y, z), a * B.head, b * B.head]), 6, 'c', neck);
+    egg([0, 0.0885, 0.05], [0.025, 0.008, 0.0075], 6, 4, 'lip');
+    for (const e of SIDES) {
+      egg([e * 0.031, 0.0795, 0.127], [0.0125, 0.0075, 0.0055], 6, 3, 'pale');
+      egg([e * 0.0305, 0.0855, 0.1275], [0.0062, 0.0035, 0.0056], 5, 2, 'eye');
+      egg([e * 0.033, 0.0885, 0.149], [0.0175, 0.0055, 0.0038], 5, 2, 'd');
+      egg([e * 0.077, -0.006, 0.112], [0.008, 0.017, 0.029], 5, 4, 'c');
+    }
   }
+
+  const joint = [w + 0.002, up(0.955)], elbow = [w + 0.03, joint[1] - 0.27 * (B.back - B.legs) / 0.61], L = (B.back - B.legs) / 0.61;
   for (const e of SIDES) {
-    const x = e * 0.085, leg = [[x, 0, 0.88, 0.079, 0.09], [x, 0.012, 0.66, 0.071, 0.079], [x * 1.05, 0.015, 0.47, 0.053, 0.06], [x * 1.1, -0.005, 0.3, 0.05, 0.057],
-      [x * 1.12, -0.01, 0.08, 0.036, 0.042]];
-    S.tube(far ? [leg[0], leg[2], [x, 0, 0, 0.04, 0.05]] : leg, limb, i => (i >= (far ? 1 : 2) ? 'shin' : 'b'), undefined, { ends: [false, false] });
-    if (!far) S.tube([[x * 1.14, -0.075, 0.04, 0.034, 0.03], [x * 1.16, 0, 0.05, 0.044, 0.05], [x * 1.25, 0.1, 0.032, 0.046, 0.03],
-      [x * 1.28, 0.165, 0.025, 0.026, 0.02]].filter((_, i) => !level || i % 2), limb, 'pale');
-    const [sx, sy, sz] = SHOULDER, [ex, ey, ez] = ELBOW, J = ['arm', e * sx, sy, sz], K = ['fore', e * ex, ey, ez], open = { ends: [false, false] };
-    S.tube(few([[e * (sx - 0.03), sy, sz + 0.012, far ? 0.05 : 0.03], [e * (sx + 0.002), sy, sz - 0.03, 0.05], [e * (sx + 0.018), sy - 0.004, sz - 0.14, 0.046],
-      [e * ex, ey, ez, 0.04]].filter((_, i) => !level || i !== 2)), limb, 'a', J, open);
-    S.tube(few([[e * ex, ey, ez + 0.012, 0.039], [e * (ex + 0.004), ey + 0.012, ez - 0.12, 0.034], [e * (ex + 0.006), ey + 0.03, ez - (far ? 0.36 : 0.235), 0.025]]),
+    // A leg, to the knee in what one wears, below it as its options have it; and its shoe, on a sole.
+    const x = e * B.hips * 0.52, knee = B.legs * 0.585, foot = 0.045 * k ** 0.5 + 0.03, bare = B.skirt ? 'c' : 'shin';
+    const thigh = [[x, 0, B.legs + 0.03, 0.086 * k, 0.094 * k], [x * 1.03, 0.004, B.legs * 0.87, 0.081 * k, 0.086 * k],
+      [x * 1.08, 0.012, knee + 0.03, 0.067 * k, 0.07 * k]];
+    const shin = [[x * 1.08, 0.012, knee + 0.035, 0.055 * k, 0.058 * k], [x * 1.1, 0.016, knee - 0.03, 0.051 * k, 0.056 * k],
+      [x * 1.12, -0.004, B.legs * 0.43, 0.0545 * k, 0.061 * k],
+      [x * 1.15, -0.012, B.legs * 0.25, 0.043 * k, 0.047 * k], [x * 1.17, -0.012, foot, 0.036 * k, 0.041 * k]];
+    if (far) S.tube([thigh[0], shin[1], [x * 1.17, 0, 0, 0.045 * k, 0.07 * k]], limb, i => (i ? bare : 'b'), undefined, open);
+    else {
+      if (!B.skirt) S.tube(few(thigh, [0, 2]), limb, 'b', undefined, open);
+      S.tube(few(shin, [0, 2, 4]), limb, bare, undefined, open);
+      const shoe = [[x * 1.18, -0.085, 0.045, 0.024, 0.03], [x * 1.18, -0.07, 0.048, 0.035, 0.046], [x * 1.2, 0.0, 0.052, 0.041, 0.05],
+        [x * 1.26, 0.085, 0.036, 0.045, 0.034], [x * 1.3, 0.155, 0.027, 0.037, 0.025],
+        [x * 1.3, 0.185, 0.022, 0.014, 0.014]].map(([a, b, z, u, v]) => [a, b * k ** 0.6, z, u * k ** 0.5, v]);
+      S.tube(few(shoe, [0, 2, 3, 5]), limb, (_, q) => (q < limb / 2 ? 'trim' : 'pale'), undefined, { pow: 2.6 });
+    }
+    // An arm: a round shoulder, a sleeve that ends over the elbow, a forearm, and a hand with its thumb.
+    const [sx, sz] = joint, [ex, ez] = elbow, J = ['arm', e * sx, 0, sz], K = ['fore', e * ex, -0.01, ez];
+    const upper = (z, r, out) => [e * (sx + out), -0.002, sz + z * L, r * k], lower = (z, y, r, r2 = r, out = 0) => [e * (ex + out),
+      -0.01 + y, ez + z * L, r * k, r2 * k];
+    S.tube(far ? [upper(0.03, 0.05, -0.02), [e * ex, -0.01, ez, 0.042 * k]] : few([upper(0.042, 0.02, -0.055), upper(0.034, 0.045, -0.03),
+      upper(-0.005, 0.0525, -0.002), upper(-0.07, 0.0515, 0.012),
+      upper(-0.16, 0.0505, 0.023)], [0, 2, 4]), limb, 'a', J, open);
+    if (!far) S.tube([upper(-0.145, 0.045, 0.022), [e * ex, -0.01, ez, 0.0395 * k], ...(level ? [] : [[e * ex, -0.008, ez - 0.012, 0.03 * k]])],
+      limb, 'sleeve', J, open);
+    S.tube(far ? [lower(0.02, 0, 0.04), lower(-0.39, 0.03, 0.02)] : few([lower(0.02, 0, 0.036), lower(-0.03, 0.003, 0.041), lower(-0.09, 0.008, 0.0405),
+      lower(-0.17, 0.016, 0.032), lower(-0.245, 0.024, 0.0245, 0.028)], [0, 2, 4]),
       limb, 'sleeve', K, open);
-    if (!far) S.tube([[e * (ex + 0.006), ey + 0.028, ez - 0.225, 0.022, 0.028], [e * (ex + 0.002), ey + 0.04, ez - 0.3, 0.02, 0.042],
-      [e * (ex - 0.006), ey + 0.05, ez - 0.385, 0.01, 0.022]].filter((_, i) => !level || i !== 1), 4, 'c', K, { ends: [false, true] });
+    if (far) continue;
+    S.tube(few([lower(-0.235, 0.023, 0.02, 0.026), lower(-0.27, 0.027, 0.0185, 0.037), lower(-0.32, 0.032, 0.0165, 0.042, -0.003),
+      lower(-0.365, 0.034, 0.014, 0.038, -0.008), lower(-0.415, 0.03, 0.009, 0.022, -0.014)],
+      [0, 2, 4]), limb, 'c', K, { ends: [false, true] });
+    if (!level) S.tube([lower(-0.262, 0.045, 0.011, 0.012, -0.004), lower(-0.3, 0.071, 0.0115, 0.0115, -0.012), lower(-0.34, 0.078, 0.007, 0.007, -0.018)],
+      5, 'c', K, { ends: [false, true] });
   }
-  return { shape: S, head: [0, 0, 0, 0], walks: 0 };
-}
+  return { shape: S, head: [...joint, ...elbow], walks: 0 };
+};
 
 // An umbrella, on its stick, held up beside who stands under it.
 function umbrella(level) {
@@ -521,7 +607,8 @@ function bus(level) {
     for (const y of [3.3, -2.9]) { S.wheel(e * 1.13, y, 0.48, 0.28, [14, 9, 6][level]); S.mouth(e * 1.254, y, 0.48, [10, 6, 4][level], 0.09); }
     S.box([e * 0.92 - 0.16, 5.7, 0.66], [e * 0.92 + 0.16, 5.825, 0.82], 'lamp');
     S.box([e * 1.05 - 0.1, -5.83, 0.9], [e * 1.05 + 0.1, -5.7, 1.3], 'tail');
-    if (level < 2) { S.box([e * 1.42 - 0.09, 5.6, 1.9], [e * 1.42 + 0.09, 5.7, 2.35], 'black'); S.box([e * 1.32 - 0.12, 5.62, 2.36], [e * 1.32 + 0.12, 5.66, 2.4], 'black'); }
+    if (level < 2) { S.box([e * 1.42 - 0.09, 5.6, 1.9], [e * 1.42 + 0.09, 5.7, 2.35], 'black'); S.box([e * 1.32 - 0.12, 5.62, 2.36],
+      [e * 1.32 + 0.12, 5.66, 2.4], 'black'); }
   }
   if (level < 2) S.sheet([-0.95, -5.815, 1.6], [0.95, -5.815, 1.6], [0.95, -5.815, 2.6], [-0.95, -5.815, 2.6], 'glass');
   return { shape: S, head: [0, 0, 0, 0], walks: 0 };
@@ -533,12 +620,14 @@ function camper(level) {
   // The bed over the cab.
   hull(S, [2.35, 1.2], 2.14, [2.02, 2.8], level < 2 ? 3 : 2, 'a', { r: 0.14, nose: 0.35 });
   const cab = [[3.1, 0.66, 0.72, 0.34], [3.03, 0.9, 0.88, 0.28], [2.8, 1.06, 0.96, 0.26], [2.42, 1.18, 0.98, 0.26], [1.4, 1.22, 0.98, 0.26]];
-  S.skin(cab.map(([y, t, w, z]) => whole([[0, y, z], [-w * 0.95, y, z], [-w, y, z + Math.min(0.3, (t - z) / 2)], [-w * 0.98, y, t - 0.08], [-w * 0.88, y, t], [0, y, t + 0.02]])),
+  S.skin(cab.map(([y, t, w, z]) => whole([[0, y, z], [-w * 0.95, y, z], [-w, y, z + Math.min(0.3, (t - z) / 2)], [-w * 0.98, y, t - 0.08], [-w * 0.88, y, t],
+    [0, y, t + 0.02]])),
     (i, k) => (k === 0 || k === 9 ? 'trim' : 'a'));
   S.skin([[2.5, 1.17], [1.86, 2.06], [1.35, 2.08]].map(([y, z]) => whole([[0, y, 1.1], [-0.9, y, 1.16], [-(z > 1.5 ? 0.8 : 0.88), y, z], [0, y, z + 0.01]])),
     (i, k) => (k === 0 || k === 5 ? 'trim' : (k === 1 || k === 4) || !i ? 'glass' : 'a'));
   for (const e of SIDES) {
-    for (const [y, x] of [[2.12, 0.98], [-1.75, 1.1]]) { S.wheel(e * (x - 0.09), y, 0.34, 0.22, [14, 9, 6][level]); S.mouth(e * (x + 0.004), y, 0.34, [10, 6, 4][level]); }
+    for (const [y, x] of [[2.12, 0.98], [-1.75, 1.1]]) { S.wheel(e * (x - 0.09), y, 0.34, 0.22, [14, 9, 6][level]); S.mouth(e * (x + 0.004),
+      y, 0.34, [10, 6, 4][level]); }
     S.egg([e * 0.72, 2.95, 0.84], [0.16, 0.12, 0.09], level ? 5 : 8, level ? 3 : 5, 'lamp');
     S.box([e * 0.98 - 0.06, -3.13, 0.75], [e * 0.98 + 0.06, -3, 1.2], 'tail');
     if (level < 2) {
@@ -623,7 +712,8 @@ function arch(level) {
     S.tube(rows, n, i => (i < 1 ? 'b' : i === 2 ? 'a' : 'a'), J, { wide: [0, 1, 0], ends: [false, false] });
   }
   // The beam, as long as the two ends are apart.
-  const row = (e, t) => Array.from({ length: n }, (_, k) => { const a = ((k + 0.5) / n) * 2 * Math.PI * -1; return [e * (r - 1.1), Math.cos(a) * r, beam + Math.sin(a) * r + t]; });
+  const row = (e, t) => Array.from({ length: n }, (_, k) => { const a = ((k + 0.5) / n) * 2 * Math.PI * -1; return [e * (r - 1.1),
+    Math.cos(a) * r, beam + Math.sin(a) * r + t]; });
   const [A, B] = [row(-1, 0), row(1, 0)];
   for (let k = 0; k < n; k++) {
     const l = (k + 1) % n, L = ['span', -1, 0, 0], R = ['span', 1, 0, 0], c = PAINT.a;
@@ -641,18 +731,19 @@ function arch(level) {
 const KINDS = {
   ...Object.fromEntries(Object.keys(FOUR).map(k => [k, l => four(k, l)])), brown: l => four('cow', l), kangaroo, monkey,
   ...Object.fromEntries(Object.keys(FOWL).map(k => [k, l => fowl(k, l)])), ...Object.fromEntries(Object.keys(FLYING).map(k => [`fly ${k}`, l => flying(k, l)])),
-  person, umbrella, ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper,
+  ...Object.fromEntries(FOLK.map(k => [k, person(k)])), umbrella, ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper,
     tractor, moto, barrier, arch,
 };
 export const SHAPES = Object.keys(KINDS);
 
 // The model of a kind at a level: {data: CORNER numbers a corner, three to a
 // triangle; tris; head: [y, z of the point its head turns about, rad down
-// to the grass, how much longer the neck then is]; walks: m it goes at a
+// to the grass, how much longer the neck then is], of someone [x, z of the shoulder, x, z of the elbow]; walks: m it goes at a
 // time; belly: how high that is, m; tall, long, wide: m, the last two half of it}.
 export function modelOf(kind, level) {
   const { shape, head, walks, belly = 0 } = KINDS[kind](level), data = shape.done();
   let [tall, long, wide] = [0, 0, 0];
-  for (let i = 0; i < data.length; i += CORNER) { wide = Math.max(wide, Math.abs(data[i])); long = Math.max(long, Math.abs(data[i + 1])); tall = Math.max(tall, data[i + 2]); }
+  for (let i = 0; i < data.length; i += CORNER) { wide = Math.max(wide, Math.abs(data[i])); long = Math.max(long, Math.abs(data[i + 1])); tall = Math.max(tall,
+    data[i + 2]); }
   return { data, tris: data.length / CORNER / 3, head, walks, belly, tall, long, wide };
 }

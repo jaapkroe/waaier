@@ -427,7 +427,9 @@ follow the ride's clock, so everyone meets the same one.
 
 `actors3d.js` draws them, each kind a small model at its real size
 (`models3d.js`), with joints: cows graze, people clap, and in the rain half of
-them have an umbrella. What is near is also what you [hear](sound.md).
+them have an umbrella. Men, women and children stand there (`buildOf`), each in
+clothes and hair of their own, and they turn their heads to who comes by. What is
+near is also what you [hear](sound.md).
 
 ### A corner
 

@@ -8,7 +8,7 @@ import { GONE, bird, startles } from '../engine/herds.js';
 import { EX } from '../engine/seen.js';
 import { indexed } from './indexed.js';
 import { country } from '../engine/looks.js';
-import { CORNER, LEVELS, SHAPES, modelOf } from './models3d.js';
+import { CORNER, FOLK, LEVELS, SHAPES, modelOf } from './models3d.js';
 import { ACTOR_FS, ACTOR_VS, FOOT_FS, FOOT_VS, HAS, POSES } from './shaders/actors.js';
 import { DEPTH_FS } from './shaders/ground.js';
 import { OPEN, SUNLIT } from './shadows.js';
@@ -30,6 +30,7 @@ const FOOT = 16;      // and to its patch: 12, half as long and as wide as it is
 // Of each kind the colours to choose from, [a, b] of one together; coat:
 // ACTOR_FS's; grazes: how much of the time its nose is in the grass; swims.
 const COATS = {
+  ...Object.fromEntries(FOLK.map(k => [k, { coat: 6 }])),
   cow: { coat: 1, of: [['#d3cdc0', '#45413e'], ['#d3cdc0', '#45413e'], ['#d3cdc0', '#45413e'], ['#d3cbbb', '#7d4730']], grazes: 0.7, lies: 0.22 },
   brown: { of: [['#8b6142', '#4a3426'], ['#a37a54', '#5a4230'], ['#75523a', '#3a2a20'], ['#b39b80', '#6a5a4a']], grazes: 0.7, lies: 0.22 },
   highland: { coat: 3, of: [['#8c5631', '#7a4522'], ['#9c6d43', '#8a5a30'], ['#6a452e', '#4a2e1c'], ['#3d3632', '#221e1c']], grazes: 0.7, lies: 0.15 },
@@ -62,7 +63,8 @@ const PAIRS = { bus: [['#e3e0d6', '#2f6a9a'], ['#e3e0d6', '#b83a2f'], ['#d9b23c'
   camper: [['#e9e7e0', '#7f8c99'], ['#e9e7e0', '#a8653f'], ['#e2ddd0', '#54708a']] };
 // People: their tops, trousers, hair, and skin by land from light to dark.
 const TOPS = ['#b8342c', '#e0b42f', '#2f5f9f', '#e6e4dd', '#4b4f59', '#3f8a5a', '#d9722f', '#7fa8cc', '#8a3f6a', '#c9c3b4', '#5a6a4a', '#f0e6c8', '#4a5a7a', '#c76a7a'];
-const BOTTOMS = ['#3b4658', '#2c2e33', '#5d6268', '#8f7f66', '#4d5d78', '#b5a688', '#3f4a3c'], HAIR = ['#2a211c', '#45322a', '#75573c', '#a88a5c', '#8e8a84', '#1f1a18', '#5a3a28'];
+const BOTTOMS = ['#3b4658', '#2c2e33', '#5d6268', '#8f7f66', '#4d5d78', '#b5a688', '#3f4a3c'],
+  SKIRTS = ['#3b4658', '#7a3040', '#c9b994', '#4f6b5a', '#2c2e33', '#9a5a6a', '#d8d2c2'], HAIR = ['#2a211c', '#45322a', '#75573c', '#a88a5c', '#8e8a84', '#1f1a18', '#5a3a28'];
 const SKIN = ['#e3b697', '#dba884', '#cd9670', '#b07a56', '#7d5238', '#573726'], DARK = { RW: 4, ZA: 2, BR: 1.6, CO: 1.4, IN: 2.4 };
 const UMBRELLAS = ['#3a4a63', '#45484f', '#8f2f2c', '#3f6f5a', '#2f5f97', '#d0a63a', '#55585e'];
 // The race's colours: the boards on the barriers, and the arch.
@@ -77,10 +79,12 @@ const one = (list, u) => list[Math.floor((u % 1) * list.length)];
 // How one looks: [has (HAS), [a, b, c, d]], by its seed; covered: it is cold, or it rains.
 function looks(kind, seed, land, covered) {
   const u = k => (seed * 977.13 * k) % 1;
-  if (kind === 'person') {
-    const dark = DARK[land] || 0, skin = SKIN[Math.min(SKIN.length - 1, Math.floor(dark + u(3) * (dark ? 2 : 2.7)))], long = u(5) < 0.42, warm = u(7);
-    return [(u(11) < 0.3 ? HAS.hat : 0) + (long ? HAS.long : 0) + (covered ? 0 : (warm < 0.55 ? HAS.shins : 0) + (warm < 0.7 ? HAS.sleeves : 0)),
-      [one(TOPS, u(13)), one(BOTTOMS, u(17)), skin, dark > 2 ? HAIR[5] : one(HAIR, u(19))]];
+  if (FOLK.includes(kind)) {
+    const dark = DARK[land] || 0, skin = SKIN[Math.min(SKIN.length - 1, Math.floor(dark + u(3) * (dark ? 2 : 2.7)))],
+      long = u(5) < (kind === 'person' ? 0.05 : kind === 'child' ? 0.4 : 0.6), warm = u(7);
+    return [(u(11) < 0.3 ? HAS.hat : 0) + (long ? HAS.long : 0) + (!long && u(23) < (kind === 'person' ? 0.25 : 0.55) ? HAS.horns : 0)
+      + (covered ? 0 : (warm < 0.55 ? HAS.shins : 0) + (warm < 0.7 ? HAS.sleeves : 0)),
+      [one(TOPS, u(13)), one(kind === 'skirt' ? SKIRTS : BOTTOMS, u(17)), skin, dark > 2 ? HAIR[5] : one(HAIR, u(19))]];
   }
   if (PAIRS[kind]) { const [a, b] = one(PAIRS[kind], u(3)); return [0, [a, b, kind === 'moto' ? one(['#d6d4cc', '#a8322a', '#3a3c42'], u(5)) : a, b]]; }
   if (kind === 'umbrella') return [0, [one(UMBRELLAS, u(23)), '#ffffff', '#ffffff', '#ffffff']];
@@ -89,6 +93,13 @@ function looks(kind, seed, land, covered) {
   if (!c) { const a = one(kind === 'van' ? VANS : PAINT, u(3)); return [0, [a, ...country(land).plates, a]]; }
   const [a, b, d = b] = one(c.of, u(3));
   return [HAS.horns * (kind === 'deer' ? u(5) < 0.4 : true) + (u(7) < (c.lies || 0) ? HAS.lies : 0), [a, b, d, d]];
+}
+
+// Of whom a person along the road (engine/actors.js) has the build, and its size over that: a small one is a child, of the others half
+// are women, some in a skirt while it is warm.
+export function buildOf({ size, seed }, covered) {
+  const u = (seed * 617.31) % 1;
+  return size < 0.8 ? ['child', size / 0.66] : [u < 0.5 ? 'person' : u < 0.8 || covered ? 'woman' : 'skirt', size];
 }
 
 // ---------- drawing them ----------
@@ -149,6 +160,7 @@ export class Actors {
     // The models it will ask for, made one a picture, before they come in sight.
     const kinds = new Set([...life.still.map(a => a.kind), ...life.ways.flatMap(w => Object.keys(w.kinds)), ...life.birds.map(b => `fly ${b.bird}`),
       ...(life.flocks.length ? ['crow', 'fly crow'] : [])]);
+    if (kinds.delete('person')) for (const k of FOLK) kinds.add(k);
     this.ahead = [...kinds].flatMap(k => [0, 1, 2].map(l => [SHAPES.indexOf(k), l]));
   }
 
@@ -177,7 +189,8 @@ export class Actors {
     };
     for (const a of list) {
       const { lean: [lx, ly] = [0, 0] } = a; // a person stands upright
-      put(a.kind, a, a.size, a.pose ? POSES.indexOf(a.pose) : 0, [lx * EX, ly * EX, 1, 0]);
+      const [kind, size] = a.kind === 'person' ? buildOf(a, wet || this.cold) : [a.kind, a.size];
+      put(kind, a, size, a.pose ? POSES.indexOf(a.pose) : 0, [lx * EX, ly * EX, 1, 0]);
     }
     for (const a of life.fences) put('barrier', a, 1, 0, [0, 0, 1, 0]);
     for (const a of life.gates) put('arch', a, 1, a.w / 2, [0, 0, 1, 0]);
@@ -341,7 +354,7 @@ export class Actors {
     // One that comes or goes covers a part of each pixel: it fades, at its full size.
     if (!sun) gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
     for (const b of sun ? [this[what]] : [this.still, this.moving]) for (const { vao, m, n } of b.runs) {
-      const { coat } = m, folk = m.kind === 'person', far = Math.min(FURTHEST, this.#reach(m.k, this.seen.detail)[2]);
+      const { coat } = m, folk = FOLK.includes(m.kind), far = Math.min(FURTHEST, this.#reach(m.k, this.seen.detail)[2]);
       gl.bindVertexArray(vao);
       gl.uniform4f(u.uHead, ...m.head);
       // An animal grazes; -1: a person, 0: what does neither.
@@ -350,7 +363,7 @@ export class Actors {
       gl.uniform1f(u.uFar, sun ? 1e6 : far);
       if (!sun) {
         gl.uniform1i(u.uCoat, coat.coat || 0);
-        gl.uniform1f(u.uShines, folk || coat.of || m.kind === 'umbrella' ? 0 : 0.75);
+        gl.uniform1f(u.uShines, coat.coat || coat.of || m.kind === 'umbrella' ? 0 : 0.75);
         gl.uniform1f(u.uThrough, m.kind.startsWith('fly') ? 0.6 : 0);
       }
       gl.drawElementsInstanced(gl.TRIANGLES, m.n, gl.UNSIGNED_SHORT, 0, n);

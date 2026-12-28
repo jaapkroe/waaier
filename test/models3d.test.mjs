@@ -6,8 +6,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ANIMALS, VEHICLES } from '../web/js/engine/actors.js';
 import { REGIONS } from '../web/js/engine/looks.js';
-import { REACH, bigOf } from '../web/js/view/actors3d.js';
-import { CORNER, JOINTS, PAINTS, SHAPES, modelOf } from '../web/js/view/models3d.js';
+import { REACH, bigOf, buildOf } from '../web/js/view/actors3d.js';
+import { CORNER, FOLK, JOINTS, PAINTS, SHAPES, modelOf } from '../web/js/view/models3d.js';
 
 const models = Object.fromEntries(SHAPES.map(k => [k, [0, 1, 2].map(l => modelOf(k, l))]));
 
@@ -24,16 +24,26 @@ test('each is as big as in the world', () => {
     assert.ok(2 * m.wide >= wide * 0.97 && 2 * m.wide < wide + 0.55, `${k}: ${2 * m.wide} wide`); // with its mirrors
   }
   for (const [k, { h }] of Object.entries(ANIMALS)) assert.ok(models[k][0].tall > h * 0.85 && models[k][0].tall < h * 2, `${k}: ${models[k][0].tall}, its back at ${h}`);
-  assert.ok(Math.abs(models.person[0].tall - 1.77) < 0.03);
+  // Someone along the road: a man, a woman and a child, whose head is large for it, each as tall from close by as from far off.
+  for (const [k, tall] of [['person', 1.79], ['woman', 1.68], ['skirt', 1.68], ['child', 1.24]]) for (const m of models[k]) assert.ok(Math.abs(m.tall - tall) < 0.04, `${k}: ${m.tall}`);
 });
 
 test('each has fewer triangles the further off, and never more than a frame has room for', () => {
   for (const k of SHAPES) {
     const [near, mid, far] = models[k].map(m => m.tris), big = VEHICLES[k] || k === 'arch';
     assert.ok(near >= mid && mid >= far, `${k}: ${near}, ${mid}, ${far}`);
-    assert.ok(near <= (big ? 1700 : 950) && mid <= (big ? 1050 : 600) && far <= (big ? 620 : 210), `${k}: ${near}, ${mid}, ${far}`);
+    const folk = FOLK.includes(k), [a, b, c] = big ? [1700, 1050, 620] : folk ? [2300, 750, 130] : [950, 600, 210]; // a crowd is many of them, few near by
+    assert.ok(near <= a && mid <= b && far <= c, `${k}: ${near}, ${mid}, ${far}`);
   }
-  assert.ok(models.person[2].tris <= 90 && models.person[1].tris <= 400, 'a crowd is many of them');
+});
+
+test('along the road stand men and women, some in a skirt while it is warm, and children', () => {
+  const of = covered => { const n = {}; for (let i = 0; i < 1000; i++) { const [k] = buildOf({ size: i % 10 ? 1 : 0.66, seed: i / 1000 }, covered); n[k] = (n[k] || 0) + 1; } return n; };
+  const warm = of(false), cold = of(true);
+  assert.equal(warm.child, 100);
+  assert.ok(warm.person > 350 && warm.person < 550 && warm.woman > 180 && warm.skirt > 100, JSON.stringify(warm));
+  assert.ok(!cold.skirt && cold.woman === warm.woman + warm.skirt, JSON.stringify(cold));
+  assert.ok(Math.abs(buildOf({ size: 0.66, seed: 0.3 }, false)[1] - 1) < 1e-9, 'a child of its own size');
 });
 
 // A bird of prey circles some 70 m aside and 40 m up, 100 m ahead: there it must be drawn, however short it is from bill to tail.

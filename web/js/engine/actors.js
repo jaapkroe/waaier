@@ -543,13 +543,14 @@ export function crowds(route, id, { lines = [], hairpins = [], views = [], race 
 // to who comes. pose: cheer (both arms up), wave, clap or stand. FULL: the
 // most to a m of road and side.
 const FULL = 1.5;
+const WALLED = [1.25, 2.5]; // m off the road where the wall or the rail beside a pavement or a verge stands, with room for who leans on it
 export function people(land, crowd) {
   const { road, seed, z, near, free, step } = land, out = [];
   for (let n = 1; n + 1 < road.length; n++) {
     const p = road[n], k = crowd(p.d), town = land.town(n);
     if (!land.ours(p.d) || land.again(p.d)) continue;
     for (const side of [-1, 1]) {
-      const r = dice(seed, 12, p.no, side), many = step * (FULL * k ** 1.3 + (town && STREETS.has(p.k) ? 0.012 : 0.0006));
+      const railed = !!land.railed?.(n, side), r = dice(seed, 12, p.no, side), many = step * (FULL * k ** 1.3 + (town && STREETS.has(p.k) ? 0.012 : 0.0006));
       // They stand together: where one stands, others do.
       const lump = 0.35 + 1.3 * dice(seed, 13, Math.floor(p.m / 11), side)(), want = many * (k > 0.5 ? 1 : lump * lump);
       for (let i = 0; i < want; i++) {
@@ -562,7 +563,8 @@ export function people(land, crowd) {
         const [o, x, y] = [row, 0, 1, 2].map(j => {
           const o = front + j * 0.75;
           return [o, p.x + Math.cos(p.dir) * side * o + Math.sin(p.dir) * along, p.y - Math.sin(p.dir) * side * o + Math.cos(p.dir) * along];
-        }).find(([, x, y]) => {
+        }).find(([o, x, y]) => {
+          if (railed && o - p.w / 2 > WALLED[0] && o - p.w / 2 < WALLED[1]) return false;
           const up = feet(z, x, y, p.dir, 0.4, 0.5).map(h => h - p.z);
           return near(x, y).d >= p.w / 2 + 0.55 && free(x, y, 0.3) && Math.max(...up) < 0.9 + 4 * k && Math.min(...up) > -0.9 && Math.max(...up) - Math.min(...up) < 0.45
             && !out.slice(-60).some(q => Math.hypot(q.x - x, q.y - y) < 0.5);

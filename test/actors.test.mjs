@@ -156,6 +156,9 @@ test('where walls stand by the road a crowd finds room before them and on top, a
   assert.ok(race.every(a => (a.z === 0.12 || a.z === 2.5) && Math.abs(Math.abs(a.x) - 4.8) >= 0.24), 'in the wall');
   assert.ok(high.length > 50 && race.length - high.length > 100, `${high.length} of ${race.length} on the wall`);
   assert.ok(folk(QUIET).length > 0 && folk(QUIET).every(a => a.z < 1));
+  // A low wall along the pavement, with level ground behind it: they stand before it or behind it.
+  const low = A.actors(climb, flat({ railed: () => true }), LINES, []).still.filter(a => a.kind === 'person');
+  assert.ok(low.length > 100 && low.every(a => Math.abs(a.x) - 3.2 < 1.26 || Math.abs(a.x) - 3.2 > 2.49), 'in the low wall');
 });
 
 // On land that hangs over to one side, and a road that falls to its edges: all wheels and feet on it.
