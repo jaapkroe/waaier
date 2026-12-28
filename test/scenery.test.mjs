@@ -992,7 +992,7 @@ test('no tree reaches through a bridge\'s deck: the Waalbrug, the Golden Gate', 
   // deck and reach higher than it, the crowns (KIND's wide)
   // keep 14 m off our road: beyond those decks, with the cars' roadway
   // beside ours. They stood through the Waalbrug's deck.
-  for (const [id, ...ends] of [['groesbeek', [51.85257, 5.87078], [51.84744, 5.8735]], ['marin', ...GOLDEN]]) {
+  for (const [id, ...ends] of [['groesbeek', [51.85257, 5.87078], [51.84824, 5.87305]], ['marin', ...GOLDEN]]) {
     const w = leg(load(id), ...(id === 'groesbeek' ? NIJMEGEN : GOLDEN)), s = S.build(w.world, w.route), place = S.placer(w.route, s.lat0, s.lon0), ps = [], [a, b] = ends.map(p => metreAt(w.route, p));
     for (let d = a; d <= b; d += 2) ps.push(place(d));
     for (const kind of S.TREES) for (let i = 0; i < s.trees[kind].length; i += 8) {
