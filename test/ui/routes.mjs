@@ -91,7 +91,7 @@ try {
       + 'with how many there are; favourites; the order kept');
 
     // The globe: the same routes in the list beside it. A part of the world by its button; a dot shows its route,
-    // some close together ask for those alone, and further away lets them go.
+    // some close together bring it closer, until one of them shows; and whatever it turns to, no route is hidden.
     await page.emulateMedia({ reducedMotion: 'reduce' }); // it turns at once
     await view('Wereld');
     const globe = routes.locator('.globe canvas'), box = await globe.boundingBox(), R = Math.min(box.width, box.height) * 0.46;
@@ -105,11 +105,12 @@ try {
     await tap(of('africa'), 'mauritius');
     await until('the route tapped', async () => /^\s*Chamarel/.test(await one.innerText()));
     await routes.getByRole('button', { name: /^Europa/ }).click();
+    const europe = await globe.evaluate(c => c.toDataURL());
     await tap(of('europe'), 'amstel'); // some close together lie where the first of them in the list does
-    await until('those of a place', async () => { const n = await routes.locator('.route-line').count(); return n > 1 && n < 30; });
-    assert.ok((await names()).includes(nameOf('amstel')));
+    await until('closer', async () => await globe.evaluate(c => c.toDataURL()) !== europe);
+    assert.equal(await routes.locator('.route-line').count(), ROADS.length, 'all routes still in the list');
+    assert.match(await one.innerText(), /^\s*Chamarel/, 'and none of them chosen for me');
     await routes.getByRole('button', { name: 'Verder weg' }).click();
-    await until('all again', async () => await routes.locator('.route-line').count() === ROADS.length);
     await card('trollstigen').click();
     assert.match(await one.innerText(), /^\s*Trollstigen/);
     await one.getByRole('button', { name: 'Kies deze route' }).click();

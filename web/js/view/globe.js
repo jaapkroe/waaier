@@ -55,8 +55,13 @@ export class Globe {
     };
     this.frame = requestAnimationFrame(step);
   }
-  // ... to where all of these are in sight, and no closer than `most`.
-  turnTo(list, most = MOST) { if (list.length) { const { at, zoom } = over(list.map(x => x.r.at), most); this.turn(at, zoom); } }
+  // ... to where all of these are in sight, and no closer than `most`. Whether that is another view than this one.
+  turnTo(list, most = MOST) {
+    if (!list.length) return false;
+    const { at, zoom } = over(list.map(x => x.r.at), most), there = zoom < this.zoom * 1.05 && Math.hypot(at[0] - this.at[0], at[1] - this.at[1]) * zoom < 5;
+    this.turn(at, zoom);
+    return !there;
+  }
 
   // ---------- by finger ----------
 

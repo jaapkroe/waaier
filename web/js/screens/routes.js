@@ -187,7 +187,7 @@ export function routeSheet(app, done, chosen) {
   // Nothing fits: the one thing asked for without which most do.
   const none = () => {
     const [k, n] = Object.keys(s.ask).filter(q => s.ask[q] != null).map(q => [q, count({ [q]: null })]).sort((a, b) => b[1] - a[1])[0];
-    const text = { like: T('Favorieten', 'Favourites'), fresh: T('Nog niet gereden', 'Not ridden yet'), here: T('deze plek', 'this place') }[k]
+    const text = { like: T('Favorieten', 'Favourites'), fresh: T('Nog niet gereden', 'Not ridden yet') }[k]
       || MENUS[k][1].find(o => o[0] === s.ask[k])[1];
     return h('div', { class: 'none' }, h('p', {}, h('b', {}, T('Geen route past bij deze keuze.', 'No route fits this choice.'))),
       btn(T(`Zonder ‘${text}’: ${n} routes`, `Without ‘${text}’: ${n} routes`), () => ask({ [k]: null })));
@@ -219,22 +219,18 @@ export function routeSheet(app, done, chosen) {
   }
   function drawWorld() {
     const all = shown(), lit = asks() ? new Set(all.map(x => x.id)) : null, been = new Set(list.filter(x => !x.fresh).map(x => landOf(x.r)));
+    // A dot of more than one brings the globe there; where it is as close as it goes for those, the next of them shows.
     globe ||= new Globe(ids => {
-      if (ids.length === 1) { show(ids[0]); return; }
-      ask({ here: ids });
-      globe.turnTo(ids.map(find));
+      if (ids.length > 1 && globe.turnTo(ids.map(find))) return;
+      show(ids[(ids.indexOf(s.on) + 1) % ids.length]);
     });
-    const zoom = (text, ic, k) => btn(text, () => {
-      if (k < 1 && s.ask.here) ask({ here: null });
-      globe.turn(globe.at, globe.zoom * k);
-    }, { ic, bare: true });
-    const part = p => (s.ask.here ? list : all).filter(x => x.part === p);
+    const zoom = (text, ic, k) => btn(text, () => globe.turn(globe.at, globe.zoom * k), { ic, bare: true }), part = p => all.filter(x => x.part === p);
     fill(scroll, all.length ? all.map(line) : none(), credit(T('Routes: © OpenStreetMap. Landen: Natural Earth', 'Routes: © OpenStreetMap. Countries: Natural Earth')));
     fill(main, h('div', { class: 'globe' }, globe.c, been.size > 0 && h('p', { class: 'been' }, h('i'), T(`Al gereden in ${been.size} ${been.size === 1 ? 'land' : 'landen'}`,
       `Ridden in ${been.size} ${been.size === 1 ? 'country' : 'countries'}`)),
     h('div', { class: 'zoom' }, zoom(T('Dichterbij', 'Closer'), 'plus', 1.8), zoom(T('Verder weg', 'Further away'), 'minus', 1 / 1.8)),
     h('div', { class: 'ask-row' }, PARTS.filter(p => part(p).length).map(p => h('button', { type: 'button', class: 'ask-for',
-      onclick: () => { if (s.ask.here) ask({ here: null }); globe.turnTo(part(p)); } }, names.part[p], h('small', {}, part(p).length))))),
+      onclick: () => globe.turnTo(part(p)) }, names.part[p], h('small', {}, part(p).length))))),
     h('div', { class: 'world-side' }, side, scroll));
     globe.show({ list, lit, on: s.on, rode: been });
   }

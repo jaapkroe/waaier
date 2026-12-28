@@ -33,12 +33,12 @@ export const known = (routes, rider, { likes = [], book = {}, rode = new Set() }
 
 // What can be asked of a route, each with a value or left out: like, fresh:
 // true; time: at most so many minutes, or MORE than the most of TIMES; hard,
-// kind, mood: that one; here: one of these ids.
+// kind, mood: that one.
 export const TIMES = [45, 60, 90, 120];
 export const MORE = 'more';
 const ASKS = {
   like: x => x.like, fresh: x => x.fresh, hard: (x, v) => x.hard === v, kind: (x, v) => x.r.kind === v, mood: (x, v) => !!x.r.mood?.includes(v),
-  time: (x, v) => (v === MORE ? x.min > TIMES.at(-1) : x.min <= v), here: (x, v) => v.includes(x.id),
+  time: (x, v) => (v === MORE ? x.min > TIMES.at(-1) : x.min <= v),
 };
 export const fitting = (list, ask) => list.filter(x => Object.entries(ask).every(([k, v]) => v == null || ASKS[k](x, v)));
 

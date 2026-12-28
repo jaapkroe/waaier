@@ -47,7 +47,6 @@ test('only the routes that fit all that is asked for, in the order asked for', (
   assert.equal(ids({ like: null, hard: null }).length, LIGHT.length, 'cleared: as if not asked');
   assert.deepEqual(ids({ like: true }), ['huez', 'ronde']);
   assert.deepEqual(ids({ like: true, kind: 'cobbles' }), ['ronde']);
-  assert.deepEqual(ids({ here: ['prato', 'huez'], like: true }), ['huez']);
   assert.ok(fitting(list, { mood: 'sea', time: 60 }).every(x => x.r.mood.includes('sea') && x.min <= 60) && ids({ mood: 'sea', time: 60 }).length > 2);
   assert.equal(ids({ time: TIMES.at(-1) }).length + ids({ time: MORE }).length, LIGHT.length, 'longer than the longest: the others');
   for (const [sort, of] of Object.entries({ time: x => x.min, easy: x => x.hard, tough: x => -x.hard, long: x => -x.r.total, up: x => -x.r.gain })) {
