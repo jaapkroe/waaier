@@ -303,7 +303,7 @@ try {
   // The results say that it stopped, with the day under the title: no note
   // lies over them.
   for (const r of [a, c]) {
-    assert.match(await r.page.locator('.when').textContent(), /, met .*\. De rit is gestopt\. Bewaard op dit apparaat\.$/);
+    assert.match(await r.page.locator('.when').textContent(), /, met .*\. De rit is gestopt\. Kies je niets, dan blijft hij op dit apparaat\.$/);
     assert.equal(await r.page.evaluate(() => {
       const n = document.getElementById('note'), [p, q] = [n, document.querySelector('.when')].map(e => e.getBoundingClientRect());
       return n.classList.contains('show') && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 0 && n.textContent;

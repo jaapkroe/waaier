@@ -766,6 +766,38 @@ try {
   await s.ctx.close();
   console.log('ok  a short ride counts in My rides for the time and the distance it was');
 
+  {
+  // A ride that just ended: above and below it whether it stays or goes. It is kept already: Save only leaves the page. Deleted, after a
+  // question, it is gone, with the times it set in the record book.
+  const n = await rider(b, 'Femke', { ftp: 265, kg: 62 });
+  const ended = () => n.page.evaluate(async () => {
+    const { rides, store } = await import('/js/store.js'), { Recorder, stats } = await import('/js/engine/recorder.js'), { unbook } = await import('/js/session.js');
+    const rec = new Recorder({ start: Date.now(), ftp: 265, kg: 62, name: 'Even los' });
+    for (let t = 0; t < 90; t++) { rec.add({ power: 180, cadence: 90, v: 9, d: t * 9 }); rec.samples.at(-1)[0] = t; }
+    const ride = { id: rec.meta.start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, 265) };
+    await rides.put(ride);
+    store.set('records', { amstel: { secs: 100, at: 2 }, 'amstel:k1': { secs: 50, at: 2 }, huez: { secs: 9, at: 1 } });
+    (await import('/js/main.js')).app.go('summary', { ride, fresh: true, undo: () => unbook({ amstel: { secs: 120, at: 1 }, 'amstel:k1': 0 }) });
+  });
+  const kept = () => n.page.evaluate(async () => (await (await import('/js/store.js')).rides.all()).length), book = () => n.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.records')));
+  await ended();
+  for (const name of ['Bewaren', 'Verwijderen']) assert.equal(await n.page.getByRole('button', { name, exact: true }).count(), 2, `${name}: above and below`);
+  await n.page.getByRole('button', { name: 'Bewaren', exact: true }).first().click();
+  await n.page.locator('.home').waitFor();
+  assert.equal(await kept(), 1);
+  await ended();
+  n.page.once('dialog', d => d.dismiss());
+  await n.page.getByRole('button', { name: 'Verwijderen', exact: true }).last().click();
+  assert.equal(await kept(), 2, 'not when the question is answered with no');
+  n.page.once('dialog', d => d.accept());
+  await n.page.getByRole('button', { name: 'Verwijderen', exact: true }).last().click();
+  await n.page.locator('.home').waitFor();
+  assert.deepEqual([await kept(), await book()], [1, { amstel: { secs: 120, at: 1 }, huez: { secs: 9, at: 1 } }]);
+  assert.deepEqual(n.errors, []);
+  await n.ctx.close();
+  console.log('ok  a ride that ended: Save and Delete above and below it; deleted it is gone, and its times out of the record book');
+  }
+
   // All rides in one file, and all as FIT files in a zip; the file back on a
   // device without rides: the rides and the settings; again, none twice.
   await jp.evaluate(async () => (await import('/js/main.js')).app.go('rides'));

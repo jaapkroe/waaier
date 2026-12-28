@@ -70,6 +70,14 @@ export const setOwn = x => {
   net.profile(profile());
 };
 
+// What a ride wrote beside itself, as it was before: its times in the record book (Session's booked), and the step on in my plan.
+export function unbook(booked = {}, planned) {
+  const book = store.get('records') || {};
+  for (const [k, v] of Object.entries(booked)) if (v) book[k] = v; else delete book[k];
+  store.set('records', book);
+  if (planned) store.set('schedule', planned);
+}
+
 export class Session {
   // plan: {workout, route, even, together, bots}; route: unpacked, or null for the open road.
   // explorer: of who explores alone (engine/explore.js): the route is its road, which grows as one rides it.
@@ -622,6 +630,8 @@ export class Session {
     return this.why || this.watch?.off || '';
   }
 
+  unbook() { unbook(this.booked, this.planned); }
+
   // Stops the ride; the saved ride, or null when it was nothing. Deleted
   // (drop): nothing of it kept, its times out of the record book again, no
   // numbers to the group and no step on in the plan.
@@ -631,9 +641,7 @@ export class Session {
     if (this.wait > 0 && !this.solo) this.there(); // off before the start: not waited for
     sensors.drive({ grade: 0, kg: me.kg, cf: 1 });
     if (drop) {
-      const book = store.get('records') || {};
-      for (const [k, v] of Object.entries(this.booked)) if (v) book[k] = v; else delete book[k];
-      store.set('records', book);
+      this.unbook();
       store.set('live', undefined);
       return null;
     }
@@ -655,6 +663,7 @@ export class Session {
     const at = store.get('schedule');
     const then = ride && this.workout && ridden(at, this.workout, this.rec.samples.length, this.testOff);
     if (then && then !== at) {
+      this.planned = at;
       store.set('schedule', then);
       const x = next(then);
       const name = !x.done && T(...W.WORKOUTS.find(w => w.id === x.id).name);

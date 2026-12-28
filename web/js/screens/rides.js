@@ -301,10 +301,23 @@ function feltBoard(ride, redraw) {
       T('Voor jezelf, bewaard bij deze rit.', 'For yourself, kept with this ride.')));
 }
 
-// fresh: just ridden; why: what ended it, said under the title.
-export function summary(app, { ride, fresh, why = '' }) {
+// fresh: just ridden; why: what ended it, said under the title; undo(): what it wrote beside itself out again, for when it is deleted.
+export function summary(app, { ride, fresh, why = '', undo = () => {} }) {
   const el = h('section', { class: 'page' });
   const s = ride.stats;
+  // A ride is kept as it ends, whatever becomes of this page. Above and below what there is to see of a new one: that is good, or away with it.
+  let gone = false;
+  const away = () => app.go(fresh ? (net.room ? 'lobby' : 'home') : 'rides');
+  const ends = () => fresh && h('div', { class: 'row ends' }, btn(T('Verwijderen', 'Delete'), async () => {
+    const there = Object.keys(WAYS).filter(x => ride[x]).map(x => WAYS[x].name);
+    if (!confirm(T('Deze rit voorgoed verwijderen?', 'Delete this ride for good?') + (there.length ? T(` Op ${there.join(' en ')} blijft hij staan.`,
+      ` It stays on ${there.join(' and ')}.`) : ''))) return;
+    gone = true;
+    await rides.drop(ride.id);
+    undo();
+    note(T('De rit is verwijderd.', 'The ride is deleted.'));
+    away();
+  }, { ic: 'trash' }), btn(T('Bewaren', 'Save'), () => { note(T('De rit is bewaard.', 'The ride is saved.')); away(); }, { ic: 'check', cls: 'go grow' }));
   const m = ride.meta;
   // Who comes in after me: the room still has their times, until the next
   // start; who turned to watching, in done. Who is not in yet, as far as
@@ -313,7 +326,7 @@ export function summary(app, { ride, fresh, why = '' }) {
     const r = net.room;
     const x = m.race && r && m.code && m.code === net.code && r.ride === m.race.ride
       && update(m.race, [...r.riders.filter(x => !x.watch), ...(r.done || [])].map(x => ({ ...x, d: got(x.id) })));
-    if (x) { m.race = x; rides.put(ride).catch(() => {}); }
+    if (x && !gone) { m.race = x; rides.put(ride).catch(() => {}); }
   };
   // What this ride earned, the weeks in a row, and the best powers before it.
   let won = [];
@@ -356,6 +369,7 @@ export function summary(app, { ride, fresh, why = '' }) {
     }
     if (ride[x]) {
       note(ride[x] === 'duplicate' ? T(`Deze rit stond al op ${w.name}.`, `This ride was on ${w.name} already.`) : T(`Staat op ${w.name}.`, `It is on ${w.name}.`));
+      if (gone) return;
       await rides.put(ride).catch(() => {});
     }
     busy[x] = false;
@@ -411,10 +425,11 @@ export function summary(app, { ride, fresh, why = '' }) {
     const fx = ftpNews(ride, last);
     const est = m.est ? T('geschatte ', 'estimated ') : '';
     fill(el,
-      h('header', { class: 'bar' }, btn(T('Terug', 'Back'), () => app.go(fresh ? (net.room ? 'lobby' : 'home') : 'rides'),
+      h('header', { class: 'bar' }, btn(T('Terug', 'Back'), away,
         { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, m.name)),
       h('p', { class: 'when' }, fmt.date(ride.id), m.partners?.length ? T(', met ', ', with ') + m.partners.join(', ') : '', '. ',
-        why && why + ' ', fresh && T('Bewaard op dit apparaat.', 'Saved on this device.')),
+        why && why + ' ', fresh && T('Kies je niets, dan blijft hij op dit apparaat.', 'Pick nothing, and it stays on this device.')),
+      ends(),
       // Ridden in a group: everyone's ride beside it, as their numbers come in.
       fresh && !!m.code && m.code === net.code && btn(T('De groep na de rit', 'The group after the ride'), () => groupSheet(),
         { ic: 'bars', cls: 'wide' }),
@@ -437,7 +452,7 @@ export function summary(app, { ride, fresh, why = '' }) {
         s.up > 5 && stat(s.up, 'm', T('geklommen', 'climbed')), m.lead > 0 && stat(fmt.time(m.lead), '', T('op kop', 'in the lead'))),
       h('p', { class: 'hint' }, T('Tik op een woord met puntjes eronder voor wat het betekent.', 'Tap a word with dots under it for what it means.')),
       effortBoard(ride, before), repBoard(ride), zoneBoard(ride, est),
-      sendBoard());
+      sendBoard(), ends());
   }
   // Each way out: sent, or a button; a link to the ride where there is one.
   const way = x => {

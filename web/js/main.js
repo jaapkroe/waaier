@@ -12,7 +12,7 @@ import { profileSheet, sensorSheet } from './screens/me.js';
 import { mateScreen } from './screens/mate.js';
 import { rideScreen } from './screens/ride.js';
 import { list, summary } from './screens/rides.js';
-import { Session, keep, profile } from './session.js';
+import { Session, keep, profile, unbook } from './session.js';
 import { Recorder } from './engine/recorder.js';
 import { me, saveMe, store } from './store.js';
 import { cue } from './sound.js';
@@ -124,7 +124,7 @@ async function finish({ why = '', drop = false } = {}) {
   // My ride in a few numbers, for the group's overview after it.
   if (ride && s.sum && net.room) net.send({ t: 'sum', s: s.sum });
   if (ride && s.solo && app.config.games) s.logSolo(ride);
-  if (ride) go('summary', { ride, fresh: true, why });
+  if (ride) go('summary', { ride, fresh: true, why, undo: () => s.unbook() });
   else if (watched) {
     // Who watched has nothing to save: the group after the ride instead, if it is still there.
     if (why) note(why);
@@ -407,5 +407,5 @@ export function unfinished() {
 }
 export async function saveUnfinished(l) {
   const ride = await keep(Recorder.from(l.rec), { lead: l.lead || 0, partners: [] });
-  if (ride) go('summary', { ride, fresh: true });
+  if (ride) go('summary', { ride, fresh: true, undo: () => unbook(l.booked) });
 }
