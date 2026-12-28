@@ -225,11 +225,12 @@ export const LEAVES = {
   sward: { draw: (n, c) => {
     const s = new Sheet(n, c, 151);
     for (let i = 0; i < 190; i++) {
-      const x = (i * 0.618) % 1, k = i / 190, tall = s.span(0.35, 0.9) * (1 - 0.25 * k) * (1 - 0.6 * Math.abs(2 * x - 1) ** 3);
-      blade(s, x, 1.01, s.span(-0.16, 0.16), tall, s.span(0.01, 0.019), 0.64 + 0.7 * k, s.rnd() < 0.2 ? mix(c, HAY, 0.6) : c);
+      // Nothing of it at its ends, and its foot uneven: it stands before the edge of a road, that would show where it is cut off.
+      const x = (i * 0.618) % 1, k = i / 190, end = 1 - Math.abs(2 * x - 1) ** 2.4, tall = s.span(0.35, 0.9) * (1 - 0.25 * k) * end;
+      if (tall > 0.05) blade(s, x, 1.01 - s.span(0, 0.13) * (1 - 0.5 * end) - 0.1 * (1 - end), s.span(-0.2, 0.2), tall, s.span(0.01, 0.019), 0.64 + 0.7 * k, s.rnd() < 0.2 ? mix(c, HAY, 0.6) : c);
     }
     for (let i = 0; i < 11; i++) {
-      const x = (i + s.rnd()) / 11, lean = s.span(-0.1, 0.1), tall = s.span(0.72, 0.97) * (1 - 0.5 * Math.abs(2 * x - 1) ** 3);
+      const x = 0.12 + (0.76 * (i + s.rnd())) / 11, lean = s.span(-0.1, 0.1), tall = s.span(0.72, 0.97) * (1 - 0.5 * Math.abs(2 * x - 1) ** 3);
       s.line([[x, 1], [x + lean * 0.3, 1 - tall * 0.6], [x + lean, 1 - tall]], 0.005, mix(c, HAY, 0.65));
       for (let k = 0; k < 14; k++) { const t = 1 - k * 0.013; s.leaf(x + lean * t, 1 - tall * t, UP + (k % 2 ? 0.5 : -0.5) + lean, 0.03, 0.009, 'lance', s.span(0.85, 1.15), HAY); }
     }

@@ -348,7 +348,7 @@ export function growPlants(W) {
         if (grows.sward && !inTown[n]) for (let j = 0; j < 7; j++) {
           const seed = p.no * 97 + (e > 0 ? 53 : 0) + j * 11.3 + 0.7, row = j < 4 ? 0 : 1;
           const t = ((row ? j - 4 : j) + 0.2 + 0.6 * hash(seed)) * (row ? ROAD_STEP / 3 : ROAD_STEP / 4);
-          const o = from + (row ? 0.62 + 0.4 * hash(seed + 2) : 0.2 + 0.16 * hash(seed + 2)), [x, y] = place(t, o);
+          const o = from + (row ? 0.75 + 0.45 * hash(seed + 2) : 0.34 + 0.26 * hash(seed + 2)), [x, y] = place(t, o);
           if (falls(o) && (row || !foot)) continue; // but at the foot of what rises
           // Here and there it is worn away, or a tuft stands out of it.
           const lush = noise(x + 31, y, 6);

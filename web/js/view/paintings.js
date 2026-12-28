@@ -437,12 +437,15 @@ vec4 paint(vec2 u) {
   vec4 patch_ = cells(u + 0.004 * vec2(fbm(u, 20, 8), fbm(u, 20, 9)), ivec2(5), 11, 0.7);
   float n = fbm(u, 3, 13), fine = fbm(u, 26, 17);
   float road = 0.5 + 0.085 * n + 0.03 * fine;
-  // Seals, some 4 cm wide, on a few of the long cracks; hairlines on others.
-  float seal = smoothstep(0.0135, 0.0065, a.y + 0.004 * fine) * smoothstep(0.02, 0.12, fbm(u, 3, 19));
-  float hair = smoothstep(0.02, 0.002, b.y) * smoothstep(0.12, 0.35, fbm(u, 4, 23));
+  // Cracks run along some of the cells' edges for a metre or two and stop, wider and thinner on the way; seals of tar on a few of the
+  // widest. Nowhere the whole of a cell's outline, or it is a drawing of one.
+  float gone = fbm(u, 14, 53), lie = smoothstep(0.05, 0.3, fbm(u, 7, 59) + 0.35 * gone);
+  float seal = smoothstep(0.0105, 0.006, a.y + 0.005 * fine) * smoothstep(0.16, 0.26, fbm(u, 6, 19)) * lie;
+  float hair = smoothstep(0.009 + 0.006 * gone, 0.002, b.y + 0.0045 * abs(fbm(u, 40, 61))) * smoothstep(0.02, 0.3, fbm(u, 8, 23)) * (0.55 + 0.45 * lie);
+  float crack = smoothstep(0.0055 + 0.003 * gone, 0.0015, a.y + 0.003 * abs(fbm(u, 44, 67))) * lie * (1.0 - seal);
   float p = step(0.86, patch_.z) * smoothstep(0.02, 0.05, patch_.y), rim = step(0.86, patch_.z) * smoothstep(0.05, 0.03, abs(patch_.y - 0.03));
-  road = mix(road, road * 0.8, p) - 0.07 * rim;
-  road *= 1.0 - 0.36 * seal - 0.3 * hair;
+  road = mix(road, road * 0.86, p) - 0.022 * rim;
+  road *= 1.0 - 0.3 * seal - 0.34 * hair - 0.4 * crack;
   road -= 0.09 * smoothstep(0.25, 0.7, fbm(u, 6, 29));
   float land = 0.5 + 0.15 * fbm(u, 4, 31) + 0.06 * fbm(u, 19, 37), dry = 0.5 + 0.42 * fbm(u, 3, 41);
   float wall = 0.5 + 0.075 * fbm(u, ivec2(4, 3), 43) + 0.07 * fbm(u, ivec2(30, 3), 47);

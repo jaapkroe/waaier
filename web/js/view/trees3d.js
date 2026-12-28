@@ -375,8 +375,8 @@ export function model(kind, level = 0, detail = 1, bare = false) {
       const a = (i + g.rnd() * 0.4) * (n > 5 ? (2 * Math.PI) / (n - 2) : GOLDEN), o = [Math.cos(a), Math.sin(a)], up = n > 5 && i >= n - 2 ? 0 : 1;
       g.stand(o.map(v => v * up * lean * wide * 0.45), [-o[1], o[0]], (wide / 2) * (n > 5 ? 0.72 : 1), i % 2 ? 0.88 : 1, 0.74, o.map(v => v * up * lean));
     }
-    // Along the road, one behind the other, and one across.
-    if (!n) for (const [y, a, half] of [[-0.35, 0.12, 1.5], [0.3, -0.16, 1.4], [0, 1.3, 0.9]]) g.stand([0, y], [Math.cos(a), Math.sin(a)], half, 1, 0.7);
+    // Along the road, one behind the other; none across, which would stand in the road and be cut off by it.
+    if (!n) for (const [y, a, half] of [[-0.3, 0.14, 1.4], [0.25, -0.2, 1.3], [0.7, 0.32, 0.9]]) g.stand([0, y], [Math.cos(a), Math.sin(a)], half, 1, 0.7);
     return new Float32Array(g.out);
   }
   const { leaf = kind, fine, grow } = SHAPES[kind], g = new Grower(seedOf(kind), level, LAYER[bare ? 'twigs' : leaf], detail > 1 ? 1.6 : 1, bare, fine);
