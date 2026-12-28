@@ -1,6 +1,7 @@
 // The profile's riders and scale, and the clock.
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { spans } from '../web/js/engine/lines.js';
 import { Trail } from '../web/js/engine/race.js';
 import { NEAR, apart, blowing, pile, scale, scaleAt, secs, stacks, tags } from '../web/js/view/course.js';
 import { fmt } from '../web/js/ui.js';
@@ -13,6 +14,16 @@ test('every rider at the real place; too close together, one stack there, the fr
   assert.deepEqual(s.map(st => st.more), [0, 0]);
   // Not a chain: 16 px from the first of a stack starts the next.
   assert.deepEqual(stacks([at('a', 100), at('b', 90), at('c', 80), at('d', 70)], 16).map(st => [st.x, st.shown.length]), [[100, 2], [80, 2]]);
+});
+
+// What the profile lights up: a climb in each lap of a loop, also one over its start; on a road there and back only on the way there.
+test('where a stretch lies on the way as ridden', () => {
+  const loop = { loop: true, total: 1000 }, road = { loop: false, total: 1000 }, climb = { from: 200, to: 400 };
+  assert.deepEqual(spans(loop, climb, 0, 1000), [[200, 400]]);
+  assert.deepEqual(spans(loop, climb, 300, 1500), [[300, 400], [1200, 1400]], 'from within it, and the next lap');
+  assert.deepEqual(spans(loop, { from: 900, to: 1100 }, 0, 1000), [[0, 100], [900, 1000]], 'the sprint over the start');
+  assert.deepEqual(spans(road, climb, 0, 3000), [[200, 400], [2200, 2400]], 'not on the way back');
+  assert.deepEqual(spans(road, climb, -500, 100), []);
 });
 
 test('a stack shows three at most, me always among them, and how many more', () => {

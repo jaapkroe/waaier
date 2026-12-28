@@ -19,6 +19,16 @@ export function marks(route, land) {
   return [...segments(route), ...cobbles.map(([from, to], i) => ({ id: 'c' + (i + 1), kind: 'cobbles', from, to }))];
 }
 
+// Where such a stretch lies on the way from a to b, m as ridden: each lap of a loop, and of another road only on the way there, as it is
+// timed: [[from, to], ...].
+export function spans(route, { from, to }, a, b) {
+  const every = route.loop ? route.total : 2 * route.total, out = [];
+  for (let k = Math.max(route.loop ? -Infinity : 0, Math.floor((a - to) / every)); k * every + from < b; k++) {
+    if (k * every + to > a) out.push([Math.max(a, k * every + from), Math.min(b, k * every + to)]);
+  }
+  return out;
+}
+
 // Where they lie, m along the route (as route.js's place), and which:
 // [{at, kind, end}]. The finish is where the ride ends (finish, m as
 // ridden, 0: it does not; race: there is one, so this is a race), else the

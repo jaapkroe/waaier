@@ -2,6 +2,7 @@
 // after a ride its power, heart and legs over the time. The road from
 // above is map.js.
 import { reach } from '../engine/goals.js';
+import { COLOUR } from '../engine/lines.js';
 import { length, zone, zoneOf } from '../engine/workout.js';
 import { T, ZONES, fill, fmt, h } from '../ui.js';
 
@@ -72,7 +73,7 @@ export class GoalGraph {
 }
 
 // One of our routes as the light list has it: its heights at a few points, for profileLine and slopeLine.
-export const shapeOf = p => ({ ele: p.shape, n: p.shape.length });
+export const shapeOf = p => ({ ele: p.shape, n: p.shape.length, segs: p.segs });
 
 export function profileLine(r, { small = false } = {}) {
   const n = small ? 60 : 240;
@@ -85,13 +86,23 @@ export function profileLine(r, { small = false } = {}) {
 }
 
 // The heights of a whole route of total m, each piece in the colour of how
-// steep it is: SLOPES, from a grade on.
+// steep it is: SLOPES, from a grade on. Its climbs, sprint and cobbles stand out as on the ride's profile (course.js): the air over each in
+// the colour of its lines on the road, and a bar on top.
 const SLOPES = [[0.08, 6], [0.05, 5], [0.02, 4], [-0.02, 3], [-Infinity, 1]];
 export function slopeLine(r, total) {
   const n = r.n - 1, lo = Math.min(...r.ele), span = Math.max(60, Math.max(...r.ele) - lo), y = i => (94 - ((r.ele[i] - lo) / span) * 84).toFixed(1);
   const zone = i => SLOPES.find(([g]) => (r.ele[i + 1] - r.ele[i]) / (total / n) >= g)[1];
   const out = svg('svg', { class: 'graph slopes', viewBox: `0 0 ${n} 100`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   for (let i = 0; i < n; i++) out.append(svg('polygon', { points: `${i},100 ${i},${y(i)} ${i + 1.03},${y(i + 1)} ${i + 1.03},100`, style: `fill: ${ZONES[zone(i)]}` }));
+  // That of a loop may run on past its end: over its beginning.
+  for (const [kind, from, to] of r.segs || []) for (const m of to > total ? [0, total] : [0]) {
+    const [a, b] = [Math.max(0, from - m), Math.min(total, to - m)].map(d => (d / total) * n), k = Math.ceil(a), over = [];
+    if (b <= a) continue;
+    const at = x => { const i = Math.min(n - 1, Math.floor(x)); return +y(i) + (y(i + 1) - y(i)) * (x - i); };
+    for (const x of [a, ...Array.from({ length: Math.max(0, Math.ceil(b) - k) }, (_, i) => k + i), b]) over.push(`${x.toFixed(2)},${at(x).toFixed(1)}`);
+    out.append(svg('polygon', { points: `${a.toFixed(2)},0 ${over.join(' ')} ${b.toFixed(2)},0`, style: `fill: ${COLOUR[kind]}; opacity: .2` }),
+      svg('rect', { x: a.toFixed(2), y: 0, width: Math.max(0.4, b - a).toFixed(2), height: 6, style: `fill: ${COLOUR[kind]}` }));
+  }
   out.append(svg('polyline', { points: r.ele.map((_, i) => `${i},${y(i)}`).join(' ') }));
   return out;
 }

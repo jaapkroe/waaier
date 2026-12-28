@@ -468,6 +468,12 @@ try {
     await until('the whole route', async () => await zoomed() === 'all');
     const pedalled = () => peek(s.page, '(app) => app.session.ride.d - app.session.away');
     const rode = await pedalled();
+    // Over my dot, which can be taken up, the mouse is a hand; elsewhere the glass of what a click does there.
+    const canvas = await s.page.locator('.course canvas').boundingBox(), over = async x => {
+      await s.page.mouse.move(canvas.x + x * canvas.width, canvas.y + canvas.height / 2);
+      return s.page.locator('.course').evaluate(e => getComputedStyle(e).cursor);
+    };
+    assert.deepEqual([await over(await peek(s.page, '(app) => app.session.ride.d / app.session.route.total')), await over(0.95)], ['grab', 'zoom-in']);
     await drag(s.page, half);
     const there = await peek(s.page, '(app) => app.session.ride.d');
     assert.ok(Math.abs(there - half) < 0.02 * half + 60, `at ${there} m, not ${half}`);

@@ -4,9 +4,9 @@
 // and what comes: the top, the next climb, or how far round; between them,
 // where it fits, the route's name, or around me where that is: the climb, the
 // sprint or the cobbles, and the street. A scale bar says how far is how wide; between groups apart, how many
-// seconds. Beside the slope, the road's surface where it is no plain road, and
-// in a wind which way it blows as I ride.
-import { marks } from '../engine/lines.js';
+// seconds. The climbs, the sprint and the cobbles stand out, each in the colour of its lines on the road. Beside the slope, the road's
+// surface where it is no plain road, and in a wind which way it blows as I ride.
+import { COLOUR, marks, spans } from '../engine/lines.js';
 import { markAt, streetAt } from '../engine/names.js';
 import { gap } from '../engine/race.js';
 import { ahead, heading, outlook, place, setts, startOf, surfaceAt } from '../engine/route.js';
@@ -104,13 +104,18 @@ export class Course {
     let down = null;
     el.classList.add('drags');
     const at = e => Math.min(1, Math.max(0, (e.clientX - canvas.getBoundingClientRect().left) / canvas.clientWidth));
+    const over = e => !!this.view && Math.abs(at(e) * this.view.w - this.view.mine) <= GRIP;
+    // A hand over it, where a click takes it up, and not the glass of a tap that zooms.
+    const hand = e => { el.classList.toggle('grab', !down && over(e)); el.classList.toggle('grabbing', !!down); };
     el.addEventListener('pointerdown', e => {
       const v = this.view;
-      if (!v || Math.abs(at(e) * v.w - v.mine) > GRIP) return;
+      if (!over(e)) return;
       down = { x: e.clientX, view: v, d: this.last.d };
       el.setPointerCapture(e.pointerId);
+      hand(e);
     });
     el.addEventListener('pointermove', e => {
+      hand(e);
       if (!down || (!this.pull && Math.abs(e.clientX - down.x) < 6)) return;
       this.pull = { from: down.view.from, d: this.#there(at(e), down) };
       this.update(this.last);
@@ -118,6 +123,7 @@ export class Course {
     const drop = e => {
       const to = e.type === 'pointerup' && this.pull?.d;
       down = null;
+      hand(e);
       if (!this.pull) return;
       this.pull = null;
       el.addEventListener('click', stop, { capture: true, once: true });
@@ -254,12 +260,13 @@ export class Course {
       g.lineTo(px(i + 1) + 0.5, hgt);
       g.fill();
     }
+    const height = x => { const f = (x / w) * (e.length - 1); const i = Math.max(0, Math.min(e.length - 2, Math.floor(f))); return yOf(e[i] + (e[i + 1] - e[i]) * (f - i)); };
+    this.#stretches(g, z ? [from, from + wide] : [0, r.total], w, hgt, height);
     g.strokeStyle = this.ink;
     g.lineWidth = 2;
     g.beginPath();
     e.forEach((v, i) => (i ? g.lineTo(px(i), yOf(v)) : g.moveTo(px(i), yOf(v))));
     g.stroke();
-    const height = x => { const f = (x / w) * (e.length - 1); const i = Math.max(0, Math.min(e.length - 2, Math.floor(f))); return yOf(e[i] + (e[i + 1] - e[i]) * (f - i)); };
     // The finish: a chequered post across the road, where it is in view.
     const fx = this.finish > 0 && (z ? xOf(this.finish) : (place(r, this.finish).x / r.total) * w);
     const post = fx !== false && fx >= 0 && fx <= w ? Math.min(w - 4, Math.max(4, fx)) : null;
@@ -320,6 +327,31 @@ export class Course {
         dot(g, st.x, st.ys[i], R, o.color || '#888888', o.me ? this.ink : o.lead ? this.lead : this.paper, ([...(o.name || '').trim()][0] || '').toUpperCase(), o.me);
       }
       if (st.more) more(g, st.at, st.ys[0], st.tw, `+${st.more}`, this.ink, this.paper);
+    }
+  }
+
+  // The stretches from a to b, m as ridden: the air over each in its colour, a bar on top from where it begins to where it ends, and its
+  // name where there is room for that.
+  #stretches(g, [a, b], w, hgt, height) {
+    const x = d => ((d - a) / (b - a)) * w;
+    g.font = TAG;
+    g.textAlign = 'left';
+    g.textBaseline = 'alphabetic';
+    for (const m of this.marks) for (const [p, q] of spans(this.route, m, a, b)) {
+      const [x0, x1] = [x(p), Math.max(x(q), x(p) + 2)], name = stretch(m), wide = g.measureText(name).width;
+      g.fillStyle = COLOUR[m.kind];
+      g.globalAlpha = 0.2;
+      g.beginPath();
+      g.moveTo(x0, 0);
+      for (let i = x0; i < x1; i += 4) g.lineTo(i, height(i));
+      g.lineTo(x1, height(x1));
+      g.lineTo(x1, 0);
+      g.fill();
+      g.globalAlpha = 1;
+      g.fillRect(x0, 0, x1 - x0, 4);
+      if (x1 - x0 < wide + 12) continue;
+      g.fillStyle = this.ink;
+      g.fillText(name, x0 + 5, 16);
     }
   }
 

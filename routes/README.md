@@ -59,8 +59,8 @@ none, and names it.
 
 `web/routes.json` is light, what the route choice shows of each route: its
 name, hint, kind, mood, country, where it starts, whether it has a world, length, climbing,
-steepest 100 m, credit, its heights at 61 points for the small profile and
-its road from above as a small drawing (`sketch` in
+steepest 100 m, credit, its heights at 61 points for the small profile, its
+climbs, sprint and cobbles (`segs`: which, from and to in m) and its road from above as a small drawing (`sketch` in
 `web/js/engine/tiles.js`). It is made, a line for each route by id: where two
 branches both changed it, take either and run `routes.mjs` for the routes of
 the other. Its road (the points every 10 m, water, surface, width and what stands
