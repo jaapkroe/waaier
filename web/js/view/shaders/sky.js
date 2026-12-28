@@ -1,5 +1,5 @@
 // The sky of the 3D world (world3d.js).
-import { CLOUDS, GRADED, HAZED, SCENE, SKY_AT } from './scene.js';
+import { CLOUDS, GRADED, HAZED, SCENE, SKY_AT, SKY_UP, SKY_WIDE } from './scene.js';
 
 // The sky: one triangle over the whole screen, behind all else, drawn last
 // so only what nothing covers is coloured, by the way each pixel looks
@@ -23,26 +23,48 @@ ${HAZED}
 ${SKY_AT}
 ${CLOUDS}
 out vec4 o;
-// The painted sky: its blue, the sun, and over them the clouds. They are
-// flat, but lit as heaps are: a spot by how much of them lies between it and
-// the sun, or the top of the sky, which their upper sides here face too; so
-// each has a bright rim and a grey foot. Towards the horizon they lie closer,
-// but never as flat as a sheet of them would.
+// The painted sky: its blue, the sun, and over them the clouds. They are heaps on a flat foot, TALL m high at most, where there is much of
+// them (CLOUDS' thick) the higher: one looks through them in STEPS, from the near side on, and each spot is lit by how much of them lies
+// between it and the sun. So a heap is white on its sunny side and on top, grey in its own shade and at its foot. Towards the horizon,
+// where a sheet of them would be a line, they lie as if the earth were not as wide.
+const int STEPS = 8;
+const float TALL = 700.0;
+float dither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
+// How much of a heap there is h of its height up, where t of it lies under and over it.
+float heap(float t, float h) { return t - 1.9 * h * h - 0.3 * smoothstep(0.1, 0.0, h); }
+// How much of it frays away: heaps on its heaps, and the more the higher.
+float fray(highp vec2 at, float h) {
+  highp vec2 u = at / ${SKY_WIDE.toFixed(1)};
+  float a = 1.0 - textureLod(uWide, vec3(u * 2.0, 1.0), 0.0).g, b = 1.0 - textureLod(uWide, vec3(u * 5.0, 1.0), 0.0).b;
+  return (0.24 * a + 0.13 * b) * (0.5 + 0.8 * h);
+}
 vec3 painted(vec3 d) {
   float up = max(d.z, 0.0), s = max(dot(d, uToSun), 0.0);
   vec3 c = blue(d);
   c += uShine * uSun * (smoothstep(0.99962, 0.99984, s) + 0.35 * pow(s, 900.0)) * exp2(-2.0 * uTop.a);
   if (uLow.a < 0.5 || uTop.a <= 0.0 || up <= 0.0) return c;
-  highp vec2 q = d.xy / (up + 0.24) * 1200.0, at = uEye + q + uSpan.zw;
-  float far = smoothstep(0.0, 0.16 + 0.3 * uTop.a, up), all = thick(at, 1.0), k = min(all, 1.0);
+  highp vec2 way = d.xy / (up + 0.2), from = uEye + uSpan.zw, to = uToSun.xy / max(uToSun.z, 0.35) * 170.0;
+  float far = smoothstep(0.0, 0.14 + 0.3 * uTop.a, up), all = 0.0, k = 0.0, lit = 0.0, start = 0.32 + 0.36 * dither();
+  for (int i = 0; i < STEPS && k < 0.97; i++) {
+    float h = (float(i) + start) / float(STEPS);
+    highp vec2 at = from + way * (${SKY_UP.toFixed(1)} + h * TALL);
+    float t = thick(at, 0.0);
+    if (heap(t, h) <= -0.2) continue;
+    // Frayed otherwise at every height: so its side is of heaps as well, not of stripes up.
+    t = min(t, thick(at + h * vec2(410.0, -290.0), 0.0) + 0.6) - 1.5 * fray(at + h * vec2(520.0, 370.0), h);
+    all = max(all, t);
+    float here = smoothstep(-0.05, 0.7, heap(t, h)) * 0.6 * (1.0 - k);
+    if (here <= 0.0) continue;
+    float shade = max(heap(thick(at + to, 0.0) - 0.2, h + 170.0 / TALL), 0.0) + 0.45 * max(heap(thick(at + to * 2.4, 0.0), h + 400.0 / TALL), 0.0);
+    lit += here * mix(0.1, 1.08, exp(-1.5 * shade)) * (0.55 + 0.45 * smoothstep(0.0, 0.35, h));
+    k += here;
+  }
   if (k <= 0.0) return c;
-  // Towards the light: the sun, and what is higher in the picture.
-  highp vec2 to = normalize(uToSun.xy * 0.8 * uShine - normalize(d.xy + 1e-4) * (1.1 - up) + 1e-4);
-  float deep = 0.6 * min(thick(at + to * 110.0, 0.6), 1.0) + 0.8 * min(thick(at + to * 300.0, 0.0), 1.0) + 0.5 * k * k;
-  float lit = exp(-1.15 * deep);
-  vec3 sun = mix(vec3(1.0), uSun / max(max(max(uSun.r, uSun.g), uSun.b), 1e-3), 0.9 * smoothstep(0.0, 0.2, uShine)), foot = mix(uTop.rgb, vec3(dot(uTop.rgb, vec3(0.33))), 0.65);
-  // Their feet hang lower here than there, and are the darker for it.
-  foot *= mix(0.94, 0.8, uTop.a * uTop.a) * (1.1 - 0.12 * all - 0.14 * (all - thick(at + to * 200.0, 0.5)));
+  lit /= k;
+  k = min(k * 1.3, 1.0);
+  vec3 sun = mix(vec3(1.0), uSun / max(max(max(uSun.r, uSun.g), uSun.b), 1e-3), 0.72 * smoothstep(0.0, 0.2, uShine)), foot = mix(uTop.rgb, vec3(dot(uTop.rgb, vec3(0.33))), 0.65);
+  // The more of them, the darker their feet.
+  foot *= mix(0.96, 0.8, uTop.a * uTop.a) * (1.08 - 0.1 * all);
   vec3 cloud = mix(foot, mix(uLow.rgb, sun, 0.35 + 0.65 * uShine), lit);
   // Thin edges before the sun shine.
   cloud += uShine * sun * 0.5 * pow(s, 10.0) * (1.0 - k);

@@ -143,9 +143,9 @@ const TIME = {
   evening: { top: '#7d9fcf', low: '#f7cf9f', haze: '#efd6bb', tint: [1.06, 0.95, 0.82], high: 11, from: 252,
     sun: 0.66, light: [1.38, 0.9, 0.5], sky: 0.55, shade: [0.93, 0.98, 1.17] },
 };
-// How strong the sun of TIME's by day is on what faces it, and the sky above:
-// the two add up to about 1 on flat ground, which so has its own colour.
-const SUN = 1.02, SKY = 0.29;
+// How strong the sun of TIME's by day is on what faces it, and the sky above: as on a photo of a clear day, what lies in the shade is some
+// two fifths as light as what lies in the sun. The two add up to OPEN on flat ground: 1 would be its own colour, and the sun is out.
+const SUN = 1.1, SKY = 0.23, OPEN = 1.2;
 // Of the sun's light that the land throws back up at what faces down, and its colour.
 const BACK = 0.32, LAND = [1.04, 1, 0.86];
 // How far the eye goes along with less light: 0 not, 1 all the way, so that flat ground is as light at every hour.
@@ -166,8 +166,8 @@ const TOP = 49;
 // Cloudy is broken cloud: blue between, the sun out most of the time, and the clouds' shadows over the land.
 // Overcast, all of it grey, is no choice of its own: it is on the way to rain. In fog no cloud is seen, but its own light.
 const WEATHER = {
-  clear: { grey: 0, cover: 0.25, n: 8, sky: null, far: Infinity, sun: 1, open: 0, sat: 1, dim: 1 },
-  clouds: { grey: 0.2, cover: 0.43, n: 22, sky: ['#9fb4c6', '#d4dbe0', '#d2d9dd'], far: 30000, sun: 0.95, open: 0.38, sat: 0.98, dim: 0.99 },
+  clear: { grey: 0, cover: 0.34, n: 8, sky: null, far: Infinity, sun: 1, open: 0, sat: 1, dim: 1 },
+  clouds: { grey: 0.2, cover: 0.45, n: 22, sky: ['#9fb4c6', '#d4dbe0', '#d2d9dd'], far: 30000, sun: 0.95, open: 0.38, sat: 0.98, dim: 0.99 },
   overcast: { grey: 0.8, cover: 0.74, n: 24, sky: ['#a9b7c3', '#d4dbe0', '#d2d9dd'], far: 9000, sun: 0.06, open: 0.36, sat: 0.9, dim: 0.93 },
   fog: { grey: 0.92, cover: 0, n: 4, sky: ['#cfd6da', '#e4e8ea', '#e1e5e7'], far: 240, sun: 0, open: 0.42, sat: 0.78, dim: 0.97 },
   rain: { grey: 0.9, cover: 0.95, n: 24, sky: ['#d2d9df', '#b3bec6', '#b1bbc2'], far: 1600, sun: 0, open: 0.26, sat: 0.78, dim: 0.8 },
@@ -268,7 +268,7 @@ function lightIn(sky) {
   // The sun's light as it comes through the air, and the sky's: a clear one's blue, and a grey one's, that of all of both.
   const strong = SUN * t.sun, up = Math.sin(high), all = strong * up + SKY * t.sky;
   const direct = t.light.map(v => v * strong * w.sun), above = mix(t.shade, [1, 1, 1], w.grey).map(v => v * (SKY * t.sky * (1 - w.grey) + all * w.open * 1.6 * w.grey));
-  const flat = direct.map((v, i) => v * up + above[i]), eye = luma(flat) ** -EYE, light = c => c.map(v => v * eye);
+  const flat = direct.map((v, i) => v * up + above[i]), eye = luma(flat) ** -EYE * (1 + (OPEN - 1) * w.sun), light = c => c.map(v => v * eye);
   return {
     top, low, haze, drawn: under(t.drawn || [t.top, t.low, t.haze]), air: mix(AIR, [1, 1, 1], w.grey), sun, shine: w.sun,
     sunlight: light(direct), skylight: light(above), groundlight: light(flat.map((v, i) => v * BACK * LAND[i])),

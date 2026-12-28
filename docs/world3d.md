@@ -467,7 +467,8 @@ to every shader once a picture.
 
 - **The sun** is as high as it is there in that season, low and red in the
   morning and the evening. What faces it is lit, the sky lights the rest from
-  above, and the ground throws a little back.
+  above, and the ground throws a little back. By day the shade is some two
+  fifths as light as the sun, as on a photo.
 - **The eye** gets used to less light, as yours does. An evening is darker than
   noon, but you can still see.
 - **Rain** makes things darker, and the road shines, with puddles where it lies
@@ -481,9 +482,11 @@ to every shader once a picture.
 ### The sky
 
 The app paints it: blue, deeper overhead, the sun, and clouds that drift with
-the wind, as the rain falls aslant in it. How much of the sky the clouds cover
-is one number, so it can change slowly. The same clouds throw their shadows over
-the land and over you. If the server has a photo of such a sky made by [a
+the wind: heaps on a flat foot, white on the side of the sun and grey in their
+own shade. The shader looks through them in a few steps (`painted` in
+`shaders/sky.js`). They go with the wind, as the rain falls aslant in it. How
+much of the sky they cover is one number, so it can change slowly. They throw
+their shadows over the land and over you. If the server has a photo of such a sky made by [a
 model](generate.md), it shows that, except with broken cloud, as a photo stands
 still.
 

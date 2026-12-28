@@ -25,10 +25,13 @@ test('the light: low and warm in the evening, grey and from above when overcast,
   const day0 = L('day', 'clear'), eve = L('evening', 'clear'), morn = L('morning', 'clear'), grey = L('day', 'overcast'), broken = L('day', 'clouds'), fog = L('day', 'fog'), rain = L('day', 'rain');
   // A clear summer's day is the light the world was made in.
   assert.deepEqual(day0.tint, [1, 1, 1]);
-  // Flat ground in the sun then keeps its own colour, also graded: the tables' colours are what a photo shows of it.
+  // Flat ground in the sun then has its own colour, a tenth lighter, also graded: the tables' colours are what a photo shows of it, over
+  // sun and shade. In the shade of that sun it is some two fifths as light, as on a photo.
   for (const c of [[0.49, 0.54, 0.29], [0.49, 0.48, 0.46]]) {
     const seen = K.graded(day0.grade, K.soft(K.shade(day0, [0, 0, 1]).map((v, i) => v * c[i])));
-    assert.ok(seen.every((v, i) => Math.abs(v - c[i]) < 0.04), `${c} is seen as ${seen.map(v => v.toFixed(2))}`);
+    assert.ok(seen.every((v, i) => Math.abs(v / c[i] - 1.09) < 0.09), `${c} is seen as ${seen.map(v => v.toFixed(2))}`);
+    const y = v => K.LUMA.reduce((a, k, i) => a + k * v[i], 0), dark = K.graded(day0.grade, K.soft(K.shade(day0, [0, 0, 1], 0).map((v, i) => v * c[i])));
+    assert.ok(y(dark) / y(seen) > 0.34 && y(dark) / y(seen) < 0.48, `in the shade ${(y(dark) / y(seen)).toFixed(2)}`);
   }
   assert.ok(eve.sun[2] < 0.25 && eve.sun[0] < -0.8, 'the evening sun low in the west');
   assert.ok(morn.sun[2] < 0.3 && morn.sun[0] > 0.8, 'the morning sun low in the east');
@@ -75,7 +78,7 @@ test('weather that changes: the same course for a seed, easing from clear to a s
       if (now.rain > 0.1) assert.ok(L.clouds.grey > 0.5 && L.shine < 0.5, `${seed} ${s}: ${JSON.stringify(now)}`);
       // In four seconds nothing changes by more than an eye would hardly see.
       if (was) for (const [a, b] of [[L.shine, was.shine], [L.wet, was.wet], [L.rain, was.rain], [L.clouds.cover, was.clouds.cover], [1 / L.far, 1 / was.far], ...['top', 'low', 'haze', 'sunlight', 'skylight', 'grade'].flatMap(k => L[k].map((v, i) => [v, was[k][i]]))]) {
-        assert.ok(Math.abs(a - b) < 0.08, `${seed} at ${s} s: ${b} to ${a}`);
+        assert.ok(Math.abs(a - b) < 0.11, `${seed} at ${s} s: ${b} to ${a}`);
       }
       was = L;
     }

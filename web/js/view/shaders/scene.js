@@ -90,7 +90,7 @@ export const CURVE = `highp float fall(highp vec2 p) { return dot(p, p) / ${(2 *
 // those fray.
 // shaded: how much of the sun they let through to a place at (m).
 export const SKY_WIDE = 6144;
-const SKY_UP = 1200;
+export const SKY_UP = 1200;
 export const CLOUDS = `uniform mediump sampler2DArray uWide;
 float thick(highp vec2 at, float fine) {
   highp vec2 u = at / ${SKY_WIDE.toFixed(1)};

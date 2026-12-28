@@ -227,7 +227,8 @@ export const LEAVES = {
     for (let i = 0; i < 190; i++) {
       // Nothing of it at its ends, and its foot uneven: it stands before the edge of a road, that would show where it is cut off.
       const x = (i * 0.618) % 1, k = i / 190, end = 1 - Math.abs(2 * x - 1) ** 2.4, tall = s.span(0.35, 0.9) * (1 - 0.25 * k) * end;
-      if (tall > 0.05) blade(s, x, 1.01 - s.span(0, 0.13) * (1 - 0.5 * end) - 0.1 * (1 - end), s.span(-0.2, 0.2), tall, s.span(0.01, 0.019), 0.64 + 0.7 * k, s.rnd() < 0.2 ? mix(c, HAY, 0.6) : c);
+      const foot = 1.01 - s.span(0, 0.13) * (1 - 0.5 * end) - 0.1 * (1 - end);
+      if (tall > 0.05) blade(s, x, foot, s.span(-0.2, 0.2), tall, s.span(0.01, 0.019), 0.64 + 0.7 * k, s.rnd() < 0.2 ? mix(c, HAY, 0.6) : c);
     }
     for (let i = 0; i < 11; i++) {
       const x = 0.12 + (0.76 * (i + s.rnd())) / 11, lean = s.span(-0.1, 0.1), tall = s.span(0.72, 0.97) * (1 - 0.5 * Math.abs(2 * x - 1) ** 3);
