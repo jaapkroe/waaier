@@ -24,6 +24,7 @@ Go (the version in `go.mod` or newer) and Node 22 or newer.
 
     make dev      # the app from source on http://localhost:8111
     make test     # go vet, the Go tests and the unit tests; a minute or so
+    make lint     # ESLint, for mistakes alone: a key twice in a table, code never reached
     make ui       # the browser checks
     make worlds   # the 3D worlds of our routes, not in git: some 15 minutes (routes/README.md)
     make skies    # a model's skies in place of the app's own, not in git: with a GPU, some 10 minutes (docs/generate.md)

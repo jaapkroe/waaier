@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
-import { LANDS, OWN, REGIONS, SIGNS, country, region, wordsOf } from '../web/js/engine/looks.js';
+import { LEFT, PLACES } from '../web/js/engine/climates.js';
+import { LANDS, OWN, REGIONS, SIGNS, country, likeOf, region, styleOf, wordsOf } from '../web/js/engine/looks.js';
 import { ANIMALS } from '../web/js/engine/actors.js';
 import { KINDS } from '../web/js/engine/herds.js';
 import { CLASSES, KIND } from '../web/js/engine/scenery.js';
@@ -118,4 +119,49 @@ test('a house the map says little of takes its region\'s floors and roofs', () =
   assert.deepEqual(form(region('rwanda'), { ...houses[0], ht: 9, roof: 'gabled', more: { h: 1 } }), { roof: 'gabled', ht: 9 });
   assert.equal(form(region('rwanda'), { ...houses[0], len: 30, wid: 20 }).roof, 'flat', 'a big roof the map does not give: flat');
   for (const kind of ['garage', 'garages', 'carport', 'roof']) assert.ok(houses.every(h => form(region('nl'), { ...h, kind }).roof === 'flat'), kind);
+});
+
+// A country we have no looks of borrows them from the closest with a climate
+// like it, wherever on earth it is; the side one keeps to is its own.
+test('a country without looks has those of the closest with a climate like it', () => {
+  const like = { IE: 'GB', SE: 'NO', IS: 'NO', EE: 'LT', SK: 'PL', LU: 'BE', GR: 'ME', HR: 'IT', MA: 'PT', EG: 'AE', TZ: 'KE', UG: 'RW', IN: 'CN', TH: 'CN', KR: 'JP',
+    EC: 'CO', BO: 'PE', CU: 'CW', FJ: 'NC', WS: 'PF', LS: 'ZA' };
+  for (const [land, of] of Object.entries(like)) assert.equal(likeOf(land), of, land);
+  for (const [land, { of }] of PLACES) {
+    const as = likeOf(land);
+    assert.ok(LANDS[as] && /^[OCNMDSHR]{1,2}$/.test(of), land);
+    assert.ok([...of].some(c => PLACES.get(as).of.includes(c)), `${land} looks like ${as}, of another climate`);
+    assert.equal(as === land, !!LANDS[land], land);
+    assert.ok(REGIONS[styleOf(land, 100)] && REGIONS[styleOf(land, 2000)], `${land}: its region`);
+    assert.deepEqual({ ...country(land), left: false }, { ...LANDS[as], left: false }, land);
+    assert.equal(country(land).left, LEFT.has(land), land);
+  }
+  for (const land of LEFT) assert.ok(PLACES.has(land), land);
+  assert.ok(country('IE').left && country('IN').left && country('TH').left && !country('SE').left);
+  assert.equal(region(styleOf('EC', 100), 'EC'), OWN['andes CO'], 'what its lender has of its own, too');
+  assert.equal(styleOf('GB', 100), 'highland');
+  for (const land of ['', 'QQ']) assert.ok(likeOf(land) === 'NL' && country(land).mid === LANDS.NL.mid && styleOf(land, 100) === 'nl', land);
+});
+
+// Each country the route choice knows a part of the world of has a place and
+// a climate, and that place lies in or by its outline on the globe.
+test('every country has a place and a climate', () => {
+  const read = f => readFileSync(new URL(f, import.meta.url), 'utf8');
+  const [, parts] = /const IN = \{(.*?)\n\};/s.exec(read('../web/js/engine/lands.js')), codes = parts.match(/\b[A-Z]{2}\b/g);
+  assert.deepEqual([...PLACES.keys()].sort(), codes.sort());
+  const off = new Map();
+  for (const [code, steps] of JSON.parse(read('../web/countries.json')).all) {
+    const p = PLACES.get(code);
+    if (!p) continue;
+    let x = 0, y = 0, inside = false, least = Infinity, was = null;
+    for (let i = 0; i < steps.length; i += 2) {
+      x += steps[i] / 100; y += steps[i + 1] / 100;
+      least = Math.min(least, Math.hypot(y - p.lat, (x - p.lon) * Math.cos(y * Math.PI / 180)));
+      if (was && (was[1] > p.lat) !== (y > p.lat) && p.lon < ((was[0] - x) * (p.lat - y)) / (was[1] - y) + x) inside = !inside;
+      was = [x, y];
+    }
+    off.set(code, Math.min(off.get(code) ?? Infinity, inside ? 0 : least));
+  }
+  assert.ok(off.size > 150);
+  assert.deepEqual([...off].filter(([, d]) => d > 2.5), []);
 });

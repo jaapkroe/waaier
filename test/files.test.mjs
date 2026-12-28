@@ -47,7 +47,7 @@ test('the home page and the drawn road load without the 3D world', () => {
   assert.ok(size < 1.25e6, `${Math.round(size / 1000)} kB`);
 });
 
-// No build step and no linter, but at least each line of the app's code can
+// No build step, and a linter for mistakes alone (make lint), but at least each line of the app's code can
 // be read without scrolling sideways.
 test('no line in web/js is longer than 180 characters', () => {
   const js = new URL('js/', web);

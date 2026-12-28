@@ -142,10 +142,9 @@ export const STRETCHES = {
   ],
   hafeet: [
     { at: [24.1255, 55.745], r: 1900, has: { mid: every(3, 12, { c: WHITE }), edge: { c: WHITE } } },
-    { at: [24.0828, 55.7655], r: 3300, has: { rail: { of: 'wall', side: 0 } } },
+    // From the foot of the mountain up: barriers and lamps on both sides.
+    { at: [24.085, 55.766], r: 3150, has: { rail: { of: 'barrier', c: '#f2efe7', side: 0 }, lamps: true } },
   ],
-  // From the foot of the mountain up: barriers and lamps on both sides.
-  hafeet: [{ at: [24.085, 55.766], r: 3150, has: { rail: { of: 'barrier', c: '#f2efe7', side: 0 }, lamps: true } }],
   heuvelland: [
     { from: [50.81882, 5.89139], to: [50.81565, 5.89149], has: RED, via: [[50.81691, 5.89018], [50.81657, 5.89035]] },
     { from: [50.83385, 5.8937], to: [50.84383, 5.8847], has: { red: true, edge: null }, via: [

@@ -15,6 +15,9 @@ test: ## the Go and JS tests
 	go vet ./... && go test ./...
 	node --test test/*.test.mjs
 
+lint: ## mistakes in the JS that no test need meet (eslint.config.js); asks npm for ESLint
+	npx --yes eslint@9.39.1 .
+
 ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/group.mjs
 	node test/ui/start.mjs
@@ -108,4 +111,4 @@ install: image unit ## build, install the unit and start it
 deploy: image unit ## build, renew the unit and restart
 	systemctl --user restart waaier
 
-.PHONY: help dev test ui worlds skies textures plants previews countries pictures views vendor app ios apk image unit install deploy
+.PHONY: help dev test lint ui worlds skies textures plants previews countries pictures views vendor app ios apk image unit install deploy

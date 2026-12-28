@@ -11,6 +11,7 @@
 // comes from here. Each entry says what it rests on: "#n" is photo n of the
 // route in the comparison with Mapillary's (not in git); what no photo
 // shows is said so.
+import { LEFT, closest } from './climates.js';
 
 // Who grazes where, as a rider knows a region by it: the Posbank's Highland
 // cattle and heath sheep graze there (Natuurmonumenten); the rest is general
@@ -874,7 +875,7 @@ for (const R of [REGIONS, OWN].flatMap(t => Object.values(t))) if (R.inner) R.in
 const WHITE = '#dcdcd4', YELLOW = '#d2a13d', STEEL = '#9d9f9d', WOOD = '#7a5a3c', CONCRETE = '#a8a6a0';
 const SIGN = ['#111111', '#ffffff', '#111111'];
 const LAND = { mid: { c: WHITE, dash: [3, 12] }, lesser: null, edge: WHITE, edgeIn: 0.18, rail: STEEL, tubes: false, posts: null, lamp: 'arm', sign: SIGN, kerb: null, wires: null,
-  masts: true, stop: '#e3c23a', plates: ['#e8e7e1', '#e8e7e1'], post: '#d9b02c', left: false };
+  masts: true, stop: '#e3c23a', plates: ['#e8e7e1', '#e8e7e1'], post: '#d9b02c' };
 // The line down a cycle or foot path: white dashes, whatever the roads
 // have (the Golden Gate's footway has no double yellow, Hawk Hill #4 #5).
 export const PATH = LAND.mid;
@@ -917,12 +918,12 @@ export const LANDS = {
   RW: { plates: ['#e8e7e1', '#d9b840'], mid: { c: YELLOW, dash: [3, 12] }, kerb: ['#2a2a2a', '#f0f0ea'], wires: CONCRETE, masts: false },
   // A yellow line along the edges (Chapman #7 #4 #6 #2 #0), stone walls on
   // the sea side (#8 #0 #4).
-  ZA: { edge: YELLOW, rail: 'wall', post: '#b03a30', left: true },
+  ZA: { edge: YELLOW, rail: 'wall', post: '#b03a30' },
   // An orange line, white rails and poles with wires (Mikuni #3 #4 #5 #7 #15);
   // orange and white posts (Azami).
-  JP: { mid: { c: '#c88148' }, rail: '#dfe1dd', posts: ['#f2f2ee', '#e8892e', 1], wires: '#8f8a80', post: '#b03a30', left: true },
+  JP: { mid: { c: '#c88148' }, rail: '#dfe1dd', posts: ['#f2f2ee', '#e8892e', 1], wires: '#8f8a80', post: '#b03a30' },
   // A yellow double line, white along the edges, poles of wood (Hell's Gate).
-  KE: { plates: ['#e8e7e1', '#d9b840'], mid: { c: YELLOW, double: true }, wires: WOOD, masts: false, left: true },
+  KE: { plates: ['#e8e7e1', '#d9b840'], mid: { c: YELLOW, double: true }, wires: WOOD, masts: false },
   // White dashes, lamps over the middle of the street (Copenhagen 0.6, 5.2), red letter boxes.
   DK: { mid: { c: WHITE, dash: [5, 15] }, post: '#b03a30' },
   // Yellow down the middle where the road is wide enough; black posts for the snow (Trollstigen 7.9).
@@ -938,14 +939,14 @@ export const LANDS = {
   // As we know it, no photo: walls of stone along the old Italian road.
   ER: { rail: 'wall', wires: WOOD, masts: false },
   // Broken white down the middle, a steel rail, poles of concrete (Chamarel).
-  MU: { wires: CONCRETE, masts: false, post: '#b03a30', left: true },
+  MU: { wires: CONCRETE, masts: false, post: '#b03a30' },
   // A yellow double line, a rail of tubes (Sun Moon Lake).
   TW: { mid: { c: YELLOW, double: true }, rail: '#87938c', tubes: true, wires: CONCRETE, post: '#3f7f5a' },
   // Up Jebel Hafeet a white double line, yellow along the edges, a wall of
   // concrete where the land falls away.
   AE: { mid: { c: WHITE, double: true }, edge: YELLOW, rail: 'wall', masts: false },
   // Yellow along the edges, kerbs painted black and white (Marina Bay).
-  SG: { plates: ['#232326', '#232326'], edge: YELLOW, kerb: ['#2a2a2a', '#f0f0ea'], masts: false, left: true },
+  SG: { plates: ['#232326', '#232326'], edge: YELLOW, kerb: ['#2a2a2a', '#f0f0ea'], masts: false },
   // Dashes of yellow, kerbs (yangshuo #12420 #16140); blue plates.
   CN: { plates: ['#2d55a0', '#2d55a0'], mid: { c: YELLOW, dash: [4, 10] }, kerb: ['#c9c6be'], masts: false, post: '#3f7f5a' },
   // White dashes between the lanes, kerbs, yellow at the corners (Reforma #5 #8 #15).
@@ -965,35 +966,35 @@ export const LANDS = {
   NC: { masts: false, post: '#d9a92e' },
   MP: { mid: { c: YELLOW, double: true }, wires: CONCRETE, masts: false, post: '#35528a' },
   // White dashes down the middle, no posts along the edge (8 photos of the Bealach, 9 of London), red letter boxes.
-  GB: { plates: ['#e8e7e1', '#d9b840'], mid: { c: WHITE, dash: [4, 6] }, masts: false, post: '#b3202a', left: true },
+  GB: { plates: ['#e8e7e1', '#d9b840'], mid: { c: WHITE, dash: [4, 6] }, masts: false, post: '#b3202a' },
   // White dashes down the middle (Willunga #1 #2 #3 #5 #8 #9; a double line
   // only in a bend, #4), white posts with red reflectors (#4 #2 #3).
-  AU: { posts: ['#f2f2ee', '#c43c32', 1], masts: false, post: '#b03a30', left: true },
+  AU: { posts: ['#f2f2ee', '#c43c32', 1], masts: false, post: '#b03a30' },
   // White dashes down the middle (Crown #0 #2 #5 #7 #8 #9; a yellow line no
   // one may cross beside them only in a bend, #4), white posts with red tops
   // (#0 #4 #5 #9).
-  NZ: { posts: ['#f2f2ee', '#c43c32', 1], masts: false, post: '#b03a30', left: true },
+  NZ: { posts: ['#f2f2ee', '#c43c32', 1], masts: false, post: '#b03a30' },
   // A double yellow line (Hawk Hill #3 #0); wooden poles with wires.
   US: { mid: { c: YELLOW, double: true }, wires: WOOD, masts: false, post: '#35528a' },
   // A double yellow line (Mont Royal #6 #4 #9), high concrete kerbs (#3).
   CA: { mid: { c: YELLOW, double: true }, kerb: ['#c9c6be'], masts: false, post: '#b03a30' },
 };
-for (const k in LANDS) LANDS[k] = { ...LAND, ...LANDS[k] };
+for (const k in LANDS) LANDS[k] = { ...LAND, ...LANDS[k], left: LEFT.has(k) };
 
 // The region of a world the server bakes (bake.js, a prototype), from
 // its country and its route's highest point: the region routes/<id>.json
 // gives a route of that country by hand, the second from MOUNTAIN m
 // up (the Alps' and Tyrol's passes and Schauinsland lie above it, the Ballon
-// d'Alsace and Lavaux below). A country not here: the Netherlands'.
+// d'Alsace and Lavaux below). A country not here: that of the one it is
+// like (likeOf).
 export const MOUNTAIN = 1200;
 const STYLES = { NL: 'nl', BE: 'flemish', LU: 'meuse', FR: ['vosges', 'alps'], CH: ['vosges', 'tyrol'], DE: ['mosel', 'tyrol'], AT: 'tyrol',
   SI: 'tyrol', IT: ['med', 'tyrol'], ES: 'med', PT: 'med', CO: 'andes', BR: 'rio', ZA: 'cape', RW: 'rwanda', JP: 'japan', AU: 'dry', NZ: 'otago',
   US: 'california', CA: 'america', KE: 'savanna', ER: 'savanna', AE: 'desert', TW: 'subtropic', SG: 'subtropic', CN: 'subtropic', MU: 'rio',
-  DK: 'flemish', NO: 'highland', LT: 'coast', CZ: 'tyrol', PL: ['nl', 'tyrol'], ME: 'mallorca',
-
+  DK: 'flemish', NO: 'highland', GB: 'highland', LT: 'coast', CZ: 'tyrol', PL: ['nl', 'tyrol'], ME: 'mallorca',
   MX: 'andes', GT: 'andes', PE: 'andes', CW: 'rio', PF: 'rio', NC: 'rio', MP: 'rio', AR: 'tyrol', CL: 'california' };
 export function styleOf(land, top) {
-  const s = [STYLES[land] ?? 'nl'].flat();
+  const s = [STYLES[land] ?? STYLES[likeOf(land)]].flat();
   return s[top >= MOUNTAIN && s.length > 1 ? 1 : 0];
 }
 
@@ -1026,7 +1027,21 @@ const WORDS = {
 const SPOKEN = { NL: 'nl', BE: 'nl', FR: 'fr', CH: 'fr', DE: 'de', AT: 'de', IT: 'it', SI: 'sl', ES: 'es', PT: 'lu', CO: 'es', BR: 'pt', RW: 'rw', CA: 'fr', MU: 'fr' };
 export const wordsOf = (style, land) => WORDS[(style === 'meuse' && 'fr') || (style === 'tyrol' && land === 'CH' && 'de') || SPOKEN[land] || 'en'];
 
-// The region of a style, the rules of a country: the Netherlands' where
-// it is not known.
-export const region = (style, land = '') => OWN[`${style} ${land}`] || REGIONS[style] || REGIONS.nl;
-export const country = land => LANDS[land] || LANDS.NL;
+// The country of LANDS that `land` looks like: itself, or else the closest
+// with a climate like it (climates.js); the Netherlands for one not known. Not Singapore, all towers.
+const LENDERS = Object.keys(LANDS).filter(k => k !== 'SG'), lent = new Map();
+export function likeOf(land) {
+  if (LANDS[land]) return land;
+  if (!lent.has(land)) lent.set(land, closest(land, LENDERS) || 'NL');
+  return lent.get(land);
+}
+
+// The region of a style, the rules of a country: those of the one it is
+// like where it has none here, but the side one keeps to is its own.
+const ruled = new Map();
+export const region = (style, land = '') => OWN[`${style} ${likeOf(land)}`] || REGIONS[style] || REGIONS.nl;
+export function country(land) {
+  if (LANDS[land]) return LANDS[land];
+  if (!ruled.has(land)) ruled.set(land, { ...LANDS[likeOf(land)], left: LEFT.has(land) });
+  return ruled.get(land);
+}
