@@ -191,7 +191,7 @@ try {
   // Strava not linked: Strava by hand comes first, the file saved, and its
   // upload page opened. And the way to Koppelen.
   assert.deepEqual(await page.locator('.send > button.btn').allInnerTexts(), ['Zet op Strava', 'Zet op Garmin', 'Apps koppelen'], 'Endurain has it already');
-  await page.getByText('Met een tik, of vanzelf, naar Strava, intervals.icu of je Endurain? Dat koppel je bij Koppelen.').waitFor();
+  await page.getByText('Met een tik, of vanzelf, naar Strava, intervals.icu of je Endurain? Dat doe je bij Apps koppelen.').waitFor();
   assert.equal(await page.getByText(/telt bij Garmin niet mee/).count(), 0, 'the line about Garmin is in Koppelen, not after the ride');
   assert.equal(await page.locator('.send button.go').innerText(), 'Zet op Strava');
   await page.getByText('Zelf kan ook: zet het bestand op strava.com/upload, intervals.icu of Garmin Connect.').waitFor();
@@ -246,7 +246,7 @@ try {
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   // Not chosen to go by itself: a tap sends it, with its name and a few lines.
   await page.evaluate(async () => { const { rides } = await import('/js/store.js'); (await import('/js/main.js')).app.go('summary', { ride: (await rides.all())[0], fresh: true }); });
-  await page.getByText('Met een tik, of vanzelf, naar Strava, intervals.icu of je Endurain? Dat koppel je bij Koppelen.').waitFor();
+  await page.getByText('Met een tik, of vanzelf, naar Strava, intervals.icu of je Endurain? Dat doe je bij Apps koppelen.').waitFor();
   assert.equal(await page.locator('.send button.go').innerText(), 'Zet op intervals.icu', 'a linked one first');
   await press('Zet op intervals.icu');
   const atIcu = page.locator('.done', { hasText: 'Op intervals.icu gezet' });

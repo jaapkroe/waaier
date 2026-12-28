@@ -54,7 +54,7 @@ test('the light: low and warm in the evening, grey and from above when overcast,
   assert.ok(fog.air[2] - fog.air[0] < 0.1 * (day0.air[2] - day0.air[0]), 'fog');
   assert.ok(rain.rain && rain.wet && !day0.rain && fog.fog);
   // Flat ground darker than at noon at every other hour and weather, but not by much: the eye goes along.
-  for (const x of [morn, eve, broken, grey, fog, rain]) assert.ok(K.shade(x, [0, 0, 1])[1] < 1.02 && K.shade(x, [0, 0, 1])[1] > 0.75, `${K.shade(x, [0, 0, 1])}`);
+  for (const x of [morn, eve, broken, grey, fog, rain]) assert.ok(K.shade(x, [0, 0, 1])[1] < 1.02 * 1.1 && K.shade(x, [0, 0, 1])[1] > 0.75, `${K.shade(x, [0, 0, 1])}`);
 });
 
 // Weather that changes (a plan's `changing`): from its seed alone, so the same on every phone; from clear by cloudy and

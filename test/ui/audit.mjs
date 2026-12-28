@@ -32,7 +32,7 @@ const check = () => {
     if ((r.right > innerWidth + 1 || r.left < -1) && !e.closest('.faces, .ask-row')) bad.push(`off the screen ${name(e)}`);
     if (!(e.getAttribute('aria-label') || e.textContent.trim() || e.placeholder || e.closest('label'))) bad.push(`no name ${name(e)}`);
     for (const o of top.querySelectorAll('button')) {
-      if (o === e || o.contains(e) || e.contains(o) || o.closest('.faces') || e.closest('.faces') || e.closest('.sheet-head, .lobby-go') || o.closest('.sheet-head, .lobby-go')
+      if (o === e || o.contains(e) || e.contains(o) || o.closest('.faces') || e.closest('.faces') || e.closest('.sheet-head, .lobby-go, .sheet-go') || o.closest('.sheet-head, .lobby-go, .sheet-go')
         || o.closest('[inert], .ask-row') || e.closest('.ask-row')) continue;
       const [p, q] = [box(e), box(o)];
       if (q.width && Math.min(p.right, q.right) - Math.max(p.left, q.left) > 2 && Math.min(p.bottom, q.bottom) - Math.max(p.top, q.top) > 2) bad.push(`${name(e)} overlaps ${name(o)}`);

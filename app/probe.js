@@ -51,8 +51,8 @@
     store.set('solo', { plan: { mode: 'ride', route: globalThis.probeRoute || 'oosterschelde', even: true, together: false, bots: 2 }, road: null, v: 2 });
     // The demo trainer, as a person switches it on.
     document.querySelector('.home .trainer').click();
-    (await until('the demo trainer', () => document.querySelector('dialog[open] [role=switch]'))).click();
-    await press('closing the sheet', /^(Sluiten|Close)?$/, document.querySelector('dialog[open] .sheet-head'));
+    (await until('the demo trainer', () => document.querySelector('dialog[open] :is([aria-label^="Proeftrainer"], [aria-label^="Demo trainer"])'))).click();
+    await until('that closes the sheet', () => !document.querySelector('dialog[open]'));
     await press('riding alone', /^(Alleen rijden|Ride alone)/);
     await press('the start', /^Start$/, await until('the sheet', () => document.querySelector('dialog[open]')));
     const t0 = performance.now();

@@ -101,7 +101,7 @@ try {
   await a.page.getByRole('button', { name: 'Verder' }).click();
   const code = (await a.page.textContent('.code')).trim();
   await demo(a.page);
-  await a.page.getByRole('button', { name: /Wijzig/ }).click();
+  await a.page.getByRole('button', { name: /Wijzig/ }).first().click();
   await a.page.getByRole('radio', { name: 'Eigen' }).click();
   await a.page.locator('input[type=file]').setInputFiles({ name: 'x.gpx', mimeType: 'application/gpx+xml', buffer: Buffer.from(gpx) });
   await until('the route', () => peek(a.page, '(app, net) => net.route?.name === "Mijn rondje" && net.room.plan.route === "gpx"'));
