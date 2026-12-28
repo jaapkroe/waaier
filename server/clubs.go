@@ -58,9 +58,9 @@ func (f *clubFile) touch() {
 	}
 }
 
-// write puts b in the place of the file, whole: a crash on the way leaves the old one.
-func (f *clubFile) write(b []byte) error {
-	tmp := f.path + ".tmp"
+// writeWhole puts b in the place of a file, whole: a crash on the way leaves the old one.
+func writeWhole(path string, b []byte) error {
+	tmp := path + ".tmp"
 	w, err := os.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
 	if err != nil {
 		return err
@@ -73,7 +73,7 @@ func (f *clubFile) write(b []byte) error {
 		err = e
 	}
 	if err == nil {
-		err = os.Rename(tmp, f.path)
+		err = os.Rename(tmp, path)
 	}
 	return err
 }
@@ -161,7 +161,7 @@ func (h *hub) saveClubs() bool {
 	if f.was != nil && bytes.Equal(b, f.was) {
 		return true
 	}
-	if err := f.write(b); err != nil {
+	if err := writeWhole(f.path, b); err != nil {
 		if !f.failed {
 			log.Printf("CLUBS_FILE: %v", err)
 		}

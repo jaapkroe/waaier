@@ -90,6 +90,7 @@ func main() {
 	cfg.Addr = *addr
 	h := newHub(cfg)
 	h.games = newGameLog(*games)
+	h.loadRooms(time.Now())
 	go func() {
 		for now := range time.Tick(time.Minute) {
 			h.tidy(now)
@@ -109,6 +110,7 @@ func main() {
 	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
 		log.Fatal(err)
 	}
+	h.saveRooms(time.Now())
 	h.games.close() // what is queued, written
 	h.saveClubs()
 }
@@ -127,6 +129,7 @@ type config struct {
 	Riders              int            // MAX_RIDERS: riders to a room, see riders
 	Clubs               []clubConf     // CLUBS: club rooms there from the start, see clubs
 	ClubsFile           string         // CLUBS_FILE: where the clubs made in the app are kept (clubs.go), "" for nowhere
+	RoomsFile           string         // ROOMS_FILE: where the groups wait while the server restarts (rooms.go), "" for nowhere
 	NoOpen              bool           // OPEN_RIDES=off: no group is on the list of open rides
 	TileURL             string         // TILE_URL: the map's tiles, CyclOSM's when not set; "" with TILES=off: none
 	TileCredit          string         // TILE_CREDIT: the name of their source, beside OpenStreetMap's
@@ -151,7 +154,7 @@ func fromEnv() config {
 		Mapillary: os.Getenv("MAPILLARY_TOKEN"), Google: os.Getenv("GOOGLE_MAPS_KEY"),
 		TurnURL: os.Getenv("TURN_URL"), TurnSecret: os.Getenv("TURN_SECRET"),
 		IOSApp: address(os.Getenv("IOS_APP_URL")), AndroidApp: address(os.Getenv("ANDROID_APP_URL")),
-		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")), ClubsFile: strings.TrimSpace(os.Getenv("CLUBS_FILE")),
+		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")), ClubsFile: strings.TrimSpace(os.Getenv("CLUBS_FILE")), RoomsFile: strings.TrimSpace(os.Getenv("ROOMS_FILE")),
 		NoOpen:  off(os.Getenv("OPEN_RIDES")),
 		TileURL: tileSource(os.Getenv("TILES"), os.Getenv("TILE_URL")), TileDir: tileDir(os.Getenv("TILE_DIR")), TileMB: tileSize(os.Getenv("TILE_CACHE_MB")),
 		Overture: overtureOf(os.Getenv("OVERTURE_RELEASE")), Bake: bakeOf(os.Getenv),
@@ -320,7 +323,7 @@ func routes(h *hub, web fs.FS) http.Handler {
 		}
 		writeJSON(w, map[string]any{"photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
 			"stun": h.cfg.Stun, "ios": h.cfg.IOSApp, "android": h.cfg.AndroidApp, "app": oldestApp, "version": version,
-			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen, "games": h.games != nil, "clubs": h.kept != nil,
+			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen, "games": h.games != nil, "clubs": h.kept != nil, "rooms": h.cfg.RoomsFile != "",
 			"tiles": tl.about(), "worlds": ws != nil})
 	})
 	// The open rides, for everyone's home screen.

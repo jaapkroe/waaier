@@ -1,7 +1,10 @@
 # Podman quadlet: ~/.config/containers/systemd/waaier.container (`make install`).
 # make install and make deploy copy it afresh: changes of your own go in a
 # drop-in, ~/.config/containers/systemd/waaier.container.d/*.conf (docs/hosting.md).
-# Rooms live in memory: a restart ends the rides in progress. The game log of
+# Rooms live in memory. Stopped, the server writes those with riders in them,
+# with their names, to ROOMS_FILE, and the next one reads and removes it: the
+# rides go on over a restart. To end them instead, a drop-in with
+# `Environment=ROOMS_FILE=`. The game log of
 # the rides, in groups and alone, goes to the named volume waaier-games,
 # owned by the server's user (:U) (docs/server.md, "Game log"): each rider's
 # name, address and browser, the route and how far they rode, kept twelve
@@ -43,6 +46,7 @@ Exec=-games /data
 Volume=waaier-tiles:/cache:U
 Volume=waaier-clubs:/clubs:U
 Environment=CLUBS_FILE=/clubs/clubs.jsonl
+Environment=ROOMS_FILE=/clubs/rooms.json
 ReadOnly=true
 # Rooms and uploads live in memory, and a bake has up to BAKE_MB (4096) of
 # it: past this it restarts, the machine does not swap.

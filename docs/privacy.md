@@ -26,6 +26,12 @@ willekeurig nummer mee. Daaraan herkent de groep je als je terugkomt: je krijgt
 je plek en je rol (host, coach) terug, en wie eruit is gezet blijft eruit. De
 anderen zien dat nummer niet, en het verdwijnt met de groep.
 
+[Stopt de server terwijl jullie in een groep zitten, dan zet hij de groep in een
+bestand, zodat je na de herstart verder rijdt: het plan en de route, en van elke
+rijder de naam, de plek met haar sleutel, de FTP, hoe je rijder eruitziet, de tijden van de rit en
+een code, berekend uit dat nummer. Er staat geen adres of hartslag in. Zodra de
+server weer start, leest hij het en gooit hij het weg.]
+
 Op schijf bewaart de server alleen stukjes kaart, 3D-werelden, de clubs
 (hieronder) [en het spellog].
 Een toegangslog houdt hij niet bij. [Onze reverse proxy bewaart IP-adressen en
@@ -228,6 +234,12 @@ minutes, and when you drop out your place waits for 30. Your browser sends a
 random number along. By that the group knows you when you come back: you get
 your place and your role (host, coach) back, and whoever was put out stays out.
 The others do not see that number, and it goes when the group goes.
+
+[If the server stops while you are in a group, it puts the group in a file, so
+that you ride on after the restart: the plan and the route, and of each rider the
+name, the place with its key, the FTP, how your rider looks, the times of the ride and a code,
+worked out from that number. It has no address or heart rate. As soon as the
+server starts again, it reads the file and throws it away.]
 
 On disk the server keeps only pieces of map, 3D worlds, the clubs (below) [and
 the game log]. It
