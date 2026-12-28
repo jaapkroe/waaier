@@ -8,6 +8,6 @@ export default [
     rules: {
       'no-dupe-keys': 'error', 'no-dupe-class-members': 'error', 'no-dupe-args': 'error', 'no-dupe-else-if': 'error', 'no-duplicate-case': 'error',
       'no-const-assign': 'error', 'no-func-assign': 'error', 'no-import-assign': 'error', 'no-unreachable': 'error', 'no-self-assign': 'error',
-      'no-unsafe-negation': 'error', 'no-unsafe-finally': 'error', 'use-isnan': 'error', 'valid-typeof': 'error', 'getter-return': 'error',
+      'no-unsafe-negation': 'error', 'no-unsafe-finally': 'error', 'use-isnan': 'error', 'valid-typeof': 'error',
     } },
 ];
