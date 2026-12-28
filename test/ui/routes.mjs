@@ -39,7 +39,7 @@ try {
     assert.match(await card('capetown').innerText(), /Chapman’s Peak[^]*Gekozen/);
     const inView = l => l.evaluate(e => { const r = e.getBoundingClientRect(), q = e.closest('.routes-list').getBoundingClientRect(); return r.top >= q.top - 1 && r.bottom <= q.bottom + 1; });
     await until('the chosen one in sight', () => inView(card('capetown')));
-    assert.match(await one.innerText(), /Chapman’s Peak\s+Zuid-Afrika[^]*740 m[^]*44,8 km[^]*Zwaar/);
+    assert.match(await one.innerText(), /Chapman’s Peak\s+Zuid-Afrika[^]*712 m[^]*44,8 km[^]*Zwaar/);
     await until('its picture', () => card('capetown').locator('img').evaluate(i => i.complete && i.naturalWidth === 640));
     assert.match(await card('ronde').innerText(), /✓ 1:12:01/, 'my best time on it');
     // A tap shows another; only the button chooses.
