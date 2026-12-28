@@ -270,7 +270,9 @@ bridges and the banks up to them stand.
 The height map and the route's own heights never quite agree. So the land is
 moved to the road's height, over a wide stretch and then in each bend, and
 further off it is its own again (`heights.js`): you look out over the valley, not
-at a wall of land that is not there. The towers of a city, which the height map
+at a wall of land that is not there. Where a country has measured it closely
+(`measured`, which the bake writes in the world) that is right beside the road;
+elsewhere the map has treetops in it, and the land comes to its own height more slowly. The towers of a city, which the height map
 has as hills under Ipanema and Marina Bay, go first (`bared.js`). Between two
 legs of a hairpin the land stays below the lower one, and under a bridge clear of
 the deck.

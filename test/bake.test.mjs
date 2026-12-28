@@ -77,6 +77,10 @@ test('a route on an empty map bakes to a world of flat grass', async () => {
   assert.deepEqual([w.houses, w.roads, w.towns], [[], [], []]);
   assert.deepEqual(steps.slice(0, 2), ['land', 'land_cover']);
   assert.deepEqual(steps.slice(-2), ['heights', 'pack']);
+  // A world says whether its heights are closely measured, which the land beside its road goes by (heights.js): not where only the map of all the earth has any.
+  assert.equal(w.measured, true);
+  const far = gunzipSync(Buffer.from(await bake(route, { margin: 100, far: false, land: 'NL' }, { ...sources, dem: async z => (z > 12 ? null : flat) })));
+  assert.equal(S.decode(far.buffer.slice(far.byteOffset, far.byteOffset + far.length)).measured, undefined);
 });
 
 // In the lagoon of Bora Bora the tiles have hills of 100 m, and off Applecross

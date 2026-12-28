@@ -213,12 +213,11 @@ function lowerWater({ near, road, deck, isWet, body }, land, { dist, at, zn }) {
 export function shapeLand(W) {
   const { phase, near, hill, wet, road, between, nearRoad, N, flat, isWet, body, lakes, deck, edgeOf, tips, tipAt, past } = W;
   phase('land');
-  // The ground under and beside the road follows the road's height (cut and
-  // fill): flat to 8 m, the land itself from 40 m; from 5 m to 15 m in a hill
-  // land, whose roads are cut into the slope, with a face beside them
-  // (sides.js). Water keeps its own level (moved as the land round it is),
-  // and the land under a bridge.
-  const R = 45, blendTo = d => smooth(hill ? 5 : 8, hill ? 15 : 40, d);
+  // The ground under and beside the road follows the road's height (cut and fill): flat to 5 m, the land itself from 15 m on. Where that is
+  // not closely measured (bake.js: a map of 30 m, with treetops in it) the two do not agree, and it is flat to 8 m and the land itself from 40 m;
+  // but not in a hill land, whose roads are cut into the slope, with a face beside them (sides.js). Water keeps its own level (moved as the land
+  // round it is), and the land under a bridge.
+  const R = 45, close = hill || W.world.measured, blendTo = d => smooth(close ? 5 : 8, close ? 15 : 40, d);
   // Up to a bridge's end it lies as flat as the bridge is wide there, and less and less wide over RAMP m back from it:
   // spare(n, x, y), how much further it does so at sample n, on the side of (x, y).
   const RAMP = 80, broad = [new Float32Array(road.length), new Float32Array(road.length)];
@@ -352,7 +351,7 @@ export function shapeLand(W) {
     // On the bank over a sunken road it lies as that does, but evenly.
     const up = bank(x, y);
     const z = p.z + up - (deck[n] && d < p.q.w / 2 ? 0.4 : 0);
-    return { off: d - p.q.w / 2, verge: hill ? 1.5 : 8, share: up ? 0.3 : 1 - blendTo(d - spare(n, x, y)), z, dir: p.dir, ...under };
+    return { off: d - p.q.w / 2, verge: close ? 1.5 : 8, share: up ? 0.3 : 1 - blendTo(d - spare(n, x, y)), z, dir: p.dir, ...under };
   });
   for (let j = 0; j < near.h; j++) for (let i = 0; i < near.w; i++) {
     const k = j * near.w + i, x = near.x(i), y = near.y(j), dem = land[k];

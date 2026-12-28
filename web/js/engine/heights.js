@@ -13,6 +13,8 @@ const RAD = Math.PI / 180;
 // Where a place lies on the map at zoom z, in pixels from its north-west corner.
 const across = (lon, z) => ((lon + 180) / 360) * SIDE * 2 ** z;
 const down = (lat, z) => ((1 - Math.asinh(Math.tan(Math.max(-85.05, Math.min(85.05, lat)) * RAD)) / Math.PI) / 2) * SIDE * 2 ** z;
+// Which tile of zoom z a place lies on, as `x/y`.
+export const tileOf = (lat, lon, z) => `${Math.floor(across(lon, z) / SIDE)}/${Math.floor(down(lat, z) / SIDE)}`;
 // The pixel whose middle lies before p, and how far p is from there to the next.
 const between = (p, z) => { const i = Math.min(Math.max(Math.floor(p - 0.5), 0), SIDE * 2 ** z - 2); return [i, Math.min(Math.max(p - 0.5 - i, 0), 1)]; };
 

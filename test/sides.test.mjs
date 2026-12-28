@@ -415,6 +415,13 @@ test('a path between our road and a river lies on land, also where the map has w
   for (let y = 100; y < 500; y += 20) near(top(s, -25, y)[0], 96, 0.2, `the river at ${y}`);
 });
 
+// Closely measured land has the road's own bench in it: made level for 40 m more, a slope by the Meuse became a terrace with a cliff at its edge.
+test('beside a road on a slope the land is as the map has it, where that is closely measured', () => {
+  const slope = x => 100 + (Math.abs(x) < 4 ? 0 : -0.45 * (x - 4 * Math.sign(x))), at = measured => world({ z: slope, runs: () => 100, land: 1, style: 'meuse', country: 'BE', measured }).W.G;
+  for (const x of [18, 25, 32]) near(at(true).at(x, 300), slope(x), 0.6, `${x} m off`);
+  assert.ok(at(undefined).at(18, 300) > slope(18) + 2, 'else nearer our road');
+});
+
 // The side of our road was of water from 0.4 m over it, and the ground beside it lay in a groove 0.4 m deep: water on a slope, right beside us.
 // Nor does it lie less than half a metre under the road, however high the map has it.
 test('water beside our road lies level up to its shore', () => {

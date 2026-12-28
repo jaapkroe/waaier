@@ -39,7 +39,7 @@ import { wkb } from './wkb.js';
 import { cover as coverOf } from './cover.js';
 import { follow, NEAR } from './follow.js';
 import { Lines, local, polygonal, area, areaOf, largest, centroid, inPolygon, polygonDist, rectangle, simplify, length, along, substring, fill } from './geom.js';
-import { DETAIL, grid as heights } from './heights.js';
+import { DETAIL, grid as heights, tileOf } from './heights.js';
 import { readable } from './latin.js';
 import { styleOf } from './looks.js';
 import { TILE } from './scenery.js';
@@ -345,7 +345,10 @@ export async function bake(route, options, sources, progress = () => {}) {
   tell('heights');
   const lons = Float64Array.from({ length: W }, (_, i) => lon0 + (x0 + (i + 0.5) * CELL) / kx);
   const lats = Float64Array.from({ length: H }, (_, j) => lat0 + (y1 - (j + 0.5) * CELL) / M);
-  const grid = await heights(lats, lons, DETAIL, dem, queue);
+  const close = new Set();
+  const grid = await heights(lats, lons, DETAIL, async (z, x, y) => { const tile = await dem(z, x, y); if (tile && z === DETAIL) close.add(`${x}/${y}`); return tile; }, queue);
+  // Whether they are closely measured all along the road: the open sea beside it never is.
+  const measured = xs.every((x, i) => close.has(tileOf(lat0 + ys[i] / M, lon0 + x / kx, DETAIL)));
   const round = {};
   if (o.far) {
     tell('far');
@@ -370,7 +373,7 @@ export async function bake(route, options, sources, progress = () => {}) {
     top = Math.max(top, grid[r * W + c]);
   }
   const world = { id: o.id ?? '', lat0, lon0, land, style: o.style ?? styleOf(land, top), fog: o.fog ?? (o.far ? 9000 : 3500), signs: o.signs ?? (o.far ? 'km' : ''),
-    x0, y1, W, H, dem: grid, cls, far: round.far ?? null, view: round.view ?? null, coarse: o.coarse, line, piece: o.piece ? { ...o.piece, margin: o.margin } : null,
+    measured, x0, y1, W, H, dem: grid, cls, far: round.far ?? null, view: round.view ?? null, coarse: o.coarse, line, piece: o.piece ? { ...o.piece, margin: o.margin } : null,
     houses, trees, roads, own: o.square ? [] : own, parts, pois, points, lines, streams, rails, towns };
   return gzip(pack(world));
 }
@@ -784,6 +787,7 @@ function pack(o) {
     houses: o.houses.map(x => [...x.slice(0, 8), ...(Object.keys(x[8]).length ? [x[8]] : [])]), trees: o.trees, roads: o.roads, own: o.own,
     parts: o.parts, pois: o.pois, points: o.points, lines: o.lines, streams: o.streams, rails: o.rails, towns: o.towns,
   };
+  if (o.measured) head.measured = true;
   if (o.piece) head.piece = o.piece;
   for (const name of Object.keys(ROUND)) {
     const f = o[name];
