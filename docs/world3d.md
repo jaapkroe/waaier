@@ -272,7 +272,8 @@ moved to the road's height, over a wide stretch and then in each bend, and
 further off it is its own again (`heights.js`): you look out over the valley, not
 at a wall of land that is not there. Where a country has measured it closely
 (`measured`, which the bake writes in the world) that is right beside the road;
-elsewhere the map has treetops in it, and the land comes to its own height more slowly. The towers of a city, which the height map
+elsewhere the map has treetops in it, and the land comes to its own height more slowly. Under our own bridge it stays
+where the map has it: how high the ramps are says nothing of the ground there. The towers of a city, which the height map
 has as hills under Ipanema and Marina Bay, go first (`bared.js`). Between two
 legs of a hairpin the land stays below the lower one, and under a bridge clear of
 the deck.

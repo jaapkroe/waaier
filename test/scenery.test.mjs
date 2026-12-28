@@ -420,10 +420,10 @@ function noHoles(s, { route }, id) {
 // What cannot be, as a road that ends in the air or a rail across a lane: no more of it than each route has, as
 // `node test/odd.mjs` gives it, and 1 for chance; not named: none. Who solves some lowers its number.
 const MOST = {
-  amsterdam: 24.9, groesbeek: 12.7, paris: 5.5, fleche: 5.1, liege: 14, london: 7.5, oosterschelde: 10.8, bollenstreek: 2.4, drenthe: 0.9, huez: 15.5,
-  amstel: 4.5, depanne: 2.8, copenhagen: 8.9, vevey: 31.2, kotor: 12.1, freiburg: 2.4, trollstigen: 3.1, edelweiss: 2.2, tatra: 1.5, sanremo: 28.9,
+  amsterdam: 24.9, groesbeek: 12.7, paris: 5.5, fleche: 5.1, liege: 14, london: 7.5, oosterschelde: 10.8, bollenstreek: 2.4, drenthe: 0.9, huez: 13.3,
+  amstel: 4.5, depanne: 1.8, copenhagen: 8.9, vevey: 31.2, kotor: 12.1, freiburg: 2.4, trollstigen: 3.1, edelweiss: 2.2, tatra: 1.5, sanremo: 28.9,
   rome: 5.7, ghisallo: 8.7, girona: 2.8, prato: 21.3, reis: 31, madrid: 0.5, siena: 7.1, sintra: 2.7, sella: 3.8, teide: 3, riosa: 1.9, sunmoon: 17.1,
-  hafeet: 7.3, kigali2025: 2, asmara: 4.5, capetown: 2.1, singapore: 6.4, rio: 38.7, borabora: 0.6, bogota: 7.8, mexico: 2.1, marin: 10.7,
+  hafeet: 7.3, kigali2025: 2, asmara: 4.5, capetown: 2.1, rio: 38.7, borabora: 0.6, bogota: 7.8, mexico: 2.1, marin: 10.7,
   antigua: 0.5, rotorua: 1.5, mclaren: 4.6, saipan: 0.9, farellones: 2.7, bariloche: 1.3, maras: 1.9, montreal: 0.8, netcha: 1.4, ronde: 0.6,
   veluwe: 2.7, veluwezoom: 1.2,
 };
