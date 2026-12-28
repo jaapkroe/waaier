@@ -155,6 +155,10 @@ test('the next junction with a choice, with every way on there and the one that 
   x.turn('left', 1200);
   assert.deepEqual(seen(1200), [J, J, -90, 0, 90]);
   assert.deepEqual([x.junction(J + 5).at, x.junction(J + 20)?.at === x.junction(J).at], [x.junction(J).at, false], 'until one is out of it, then the next');
+  // Each says where one was out of the one before it; and a button's arrow goes the way its turn does.
+  assert.equal(x.junction(400).since, 0);
+  if (x.junction(J + 20)) assert.equal(Math.round(x.junction(J + 20).since), J);
+  assert.deepEqual(['left', 'right'].map(e => Math.round(new Explorer(graphOf(worldOf(TOWN)), where(0, -200, 0)).turns(1200)[e].turn)), [-90, 90]);
   // The end of a road is no choice; that has its barrier.
   const y = new Explorer(graphOf(worldOf([['residential', 'paved', [[0, 0], [0, 1000]]]])), where(0, 300, 0));
   assert.equal(y.junction(700), null);
@@ -237,25 +241,27 @@ test('a straight road ridden to its end and back is drawn to its end and back', 
 });
 
 // view/guide3d.js, with a GL that only keeps what it is given: a road 7 m wide, kept on the right or on the left.
-test('from 20 m before a junction the way one takes lies on the road and turns with it, with an arrow for each other; the barrier is not painted anew each time', () => {
+test('50 m before a junction lies a plate with its directions, from there on the way one takes, which turns with it, and there an arrow for each other; the barrier is not painted anew each time', () => {
   let laid;
   const gl = new Proxy({}, { get: (_, k) => (k === 'bufferData' ? (_a, b) => { laid = b; } : /^[A-Z]/.test(k) ? 0 : () => ({})) });
   // North, with a street to the right at y = 100, 250 m along.
   const x = new Explorer(graphOf(worldOf([['tertiary', 'paved', [[0, -3000], [0, 100], [0, 700]]], ['residential', 'paved', [[0, 100], [3000, 100]]]])), where(0, 0, 0));
   const course = () => ({ place: placer({ ...x.route, exact: true }, 52, 6), path: { lane: 0, leeway: new Float32Array(9999).fill(2) }, route: x.route, from: 0 }), guide = new Guide(gl, () => null, '#1e6b62');
   // The box round the corners of the band, or of the other arrows: from west, from south, to east, to north.
-  const box = mine => { const of = Array.from({ length: laid.length / 6 }, (_, i) => laid.subarray(i * 6, i * 6 + 6)).filter(q => (q[5] >= 0) === mine); return [[0, Math.min], [1, Math.min], [0, Math.max], [1, Math.max]].map(([k, f]) => f(...of.map(q => q[k]))); };
+  const box = mine => { const of = Array.from({ length: laid.length / 6 }, (_, i) => laid.subarray(i * 6, i * 6 + 6)).filter(q => (mine === undefined ? q[5] === -2 : mine ? q[5] >= 0 : q[5] === -1)); return [[0, Math.min], [1, Math.min], [0, Math.max], [1, Math.max]].map(([k, f]) => f(...of.map(q => q[k]))); };
   const within = (a, b) => assert.ok(a.every((v, i) => Math.abs(v - b[i]) < 2), `${a.map(v => v.toFixed(1))} is not ${b}`);
   let on = course();
-  guide.at(x, 180, on);
-  assert.equal(guide.show, 0, 'not from 70 m before it');
+  guide.at(x, 150, on);
+  assert.equal(guide.show, 0, 'not from 100 m before it');
+  guide.at(x, 185, on);
+  assert.equal(guide.show, 1, 'but from 65 m');
+  within(box(), [-1.6, 50, 1.6, 63]);
+  within(box(true), [-0.4, 63, 0.4, 110]);
   guide.at(x, 212, on);
-  assert.equal(guide.show, 1, 'but from 40 m');
-  within(box(true), [-0.4, 80, 0.4, 110]);
   within(box(false), [0.6, 99, 2.4, 101]);
   x.turn('right', 212);
   guide.at(x, 212, (on = course()));
-  within(box(true), [-0.4, 80, 10, 100.4]);
+  within(box(true), [-0.4, 63, 10, 100.4]);
   within(box(false), [-0.5, 101.6, 0.5, 106.5]);
   x.turn('on', 212);
   const end = x.end(600);

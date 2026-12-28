@@ -62,7 +62,7 @@ export class Turns {
     const make = (to, name) => {
       const small = h('small', {}), el = btn('', () => this.take(to), { cls: to === 'on' ? 'ahead' : to, 'aria-pressed': 'false' });
       el.append(icon('up'), h('span', {}, name, small));
-      return { to, name, el, small };
+      return { to, name, el, small, arrow: el.querySelector('.icon') };
     };
     this.all = [make('left', T('Links', 'Left')), make('on', T('Rechtdoor', 'Straight on')), make('right', T('Rechts', 'Right'))];
     this.el = h('div', { class: 'turns', role: 'group', 'aria-label': T('Kies je weg', 'Choose your way') }, this.all.map(x => x.el));
@@ -82,7 +82,9 @@ export class Turns {
   update() {
     const { explorer } = this.s, o = (this.now = explorer.turns(this.s.ride.d || 0));
     if (explorer.parted !== this.parted) { this.parted = explorer.parted; this.turned(); }
-    for (const { to, name, el, small } of this.all) {
+    for (const { to, name, el, small, arrow } of this.all) {
+      // Its arrow the way that turn goes, by 15°.
+      if (o[to]) arrow.style.transform = `rotate(${Math.round(o[to].turn / 15) * 15}deg)`;
       const x = o[to], text = !x ? '' : x.of > 1 ? `${far(x.in)} · ${x.nth + 1}/${x.of}` : far(x.in);
       if (small.textContent !== text) small.textContent = text;
       el.disabled = to !== 'on' && !x;

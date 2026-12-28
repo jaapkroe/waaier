@@ -143,10 +143,12 @@ straight on, the same kind of road first, then the larger. Left and right take
 the others, the squarest first and pressed again the next, until 15 m before it.
 Where the road ends, or the land there is, you turn round.
 
-From 20 m before a junction the way you take lies on the road, a band that turns
-with it until it is clear of the others; at the junction a white arrow points
-along each of those. You see them from some 50 m before it, and nothing on the
-road between two junctions. Where you turn round there is a barrier. All this
+50 m before a junction, or as soon as you are past the one before it, a plate
+lies on the road with an arrow for each way on there, yours the clearest. From
+the plate on lies the way you take, a band that turns with it until it is clear
+of the others; at the junction a white arrow points along each of those. You see
+them from some 90 m before it. The arrows on the buttons point the way their
+turn goes. Where you turn round there is a barrier. All this
 (`view/guide3d.js`) is drawn over the world and is no part of it: that looks the
 same whichever turn you take.
 
@@ -359,8 +361,9 @@ for these names; a world made before gets them as it is read.
 
 ### Streets
 
-Around me the title over the profile says where that is: the climb, the sprint or
-the cobbles, and the street; of a road without a name its number, and where the
+The profile has each climb, sprint and stretch of cobbles in the colour of its
+lines on the road (`lines.js`), and so has the route choice. Around me the title
+over it says where that is: the climb, the sprint or the cobbles, and the street; of a road without a name its number, and where the
 map has neither, the route's name (`course.js`, `names.js`). The streets of our
 routes are in `web/roads/<id>.json` (`around.streets`, `[from, name]`), which
 `routes/streets.mjs` finds among Overture's roads as the bake finds the road we

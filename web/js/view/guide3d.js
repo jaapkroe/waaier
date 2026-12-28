@@ -1,20 +1,25 @@
-// What shows who explores (engine/explore.js) the way in the 3D world (world3d.js): from just before a junction the way one takes, a band
-// on the road that turns with it, with small arrows in it; at the junction a white arrow for each other way on; and the barrier across the
+// What shows who explores (engine/explore.js) the way in the 3D world (world3d.js): some way before a junction a plate on the road with an
+// arrow for each way on there, the one taken the clearest; from there on the way one takes, a band on the road that turns with it, with
+// small arrows in it; at the junction a white arrow for each other way on; and the barrier across the
 // road where it ends and one turns round. None of it is part of the world that is built: it goes by the road as it is chosen now.
 import { acrossAt } from '../engine/seen.js';
 import { hex, smooth } from '../engine/world/maths.js';
 import { GUIDE_FS, GUIDE_VS } from './shaders/guide.js';
 
 const WIDE = 0.35;       // m: half of the band
-const BAND = [20, 10];   // m before the junction that it begins, and past where the ways part that it ends
+const BAND = [50, 10];   // m before the junction that it begins, but past the one before that, and past where the ways part that it ends
 const FADE = 4;          // m at either end over which it comes and goes
-const SEEN = [55, 40];   // m before the junction that all of it begins to show, and does
+const SEEN = [95, 70];   // m before the junction that all of it begins to show, and does
 // An arrow for another way on, as if that went straight on, from the middle of the junction: the corners of its triangles, [aside, on],
 // in parts of how far it reaches across the road and along it: long, as any on a road, for who looks along it.
 const REACH = [2.4, 6.5]; // m
 const ARROW = [[-0.06, 0.25], [0.06, 0.25], [0.06, 0.68], [-0.06, 0.25], [0.06, 0.68], [-0.06, 0.68], [-0.22, 0.62], [0.22, 0.62], [0, 1]];
+// The plate: half as wide and as long, m, long as all that is painted on a road to be read from a bike; the rays of its arrows reach so far
+// from its middle aside and along; and how thick a ray is and how long its head and half as wide, in parts of that.
+const PLATE = { wide: 1.6, long: 13, ray: [1.25, 4.9], thick: 0.13, head: [0.42, 0.34] };
+const [PAINT, GREEN, CLEAR, FAINT] = [-1, -2, -3, -4]; // what a corner is of that is no band (shaders/guide.js)
 const PAST = 30;         // m past the barrier that it still stands: one turns round before it
-const NUMBERS = 6;       // to a corner: place; how far aside in the band, -1..1, m along, and how much of it shows, or -1 for another way
+const NUMBERS = 6;       // to a corner: place; how far aside in the band, -1..1, m along, and how much of it shows, or one of PAINT .. FAINT
 
 export class Guide {
   // program: as the world's; colour: of the way one takes, '#rrggbb'.
@@ -33,7 +38,7 @@ export class Guide {
     this.show = J && J.at < end ? smooth(...SEEN, J.at - d) : 0;
     if (key === this.key && on === this.on) return false;
     Object.assign(this, { key, on });
-    const out = J ? [...this.#band(on, J), ...this.#others(on, J)] : [];
+    const out = J ? [...this.#plate(on, J), ...this.#band(on, J), ...this.#others(on, J)] : [];
     this.n = out.length / NUMBERS;
     this.gl.bindBuffer(this.gl.ARRAY_BUFFER, this.buffer);
     this.gl.bufferData(this.gl.ARRAY_BUFFER, new Float32Array(out), this.gl.DYNAMIC_DRAW);
@@ -41,9 +46,36 @@ export class Guide {
     return true;
   }
 
+  // Where the way one takes begins to lie on the road, m along, and whether there is room for the plate before the junction.
+  #begin({ from }, { at, since }) {
+    const a = Math.max(from, at - BAND[0], Math.min(at - FADE, since + BAND[1]));
+    return [a, at - a > PLATE.long + FADE];
+  }
+
+  // The corners of the plate: itself, then an arrow for each way on, all from its middle, up from its foot; the one taken last, over the others.
+  #plate(on, J) {
+    const { place, from } = on, [a, room] = this.#begin(on, J), { wide, long, ray: [rx, ry], thick, head: [deep, half] } = PLATE;
+    if (!room) return [];
+    const [sx, sy, sz] = place.slip, out = [], mid = a + long * 0.46;
+    const put = (corners, what) => { for (const [x, y] of corners) { const p = place.on(mid + y * ry - from, x * rx); out.push(p.x - sx, p.y - sy, p.z - sz, 0, 0, what); } };
+    const quad = (p, q, r, s, what) => put([p, q, r, p, r, s], what), [w, b, t] = [wide / rx, (a - mid) / ry, (a + long - mid) / ry];
+    // In a few pieces, as the road under it may bend.
+    for (let i = 0; i < 6; i++) { const [y0, y1] = [i, i + 1].map(k => b + ((t - b) * k) / 6); quad([-w, y0], [w, y0], [w, y1], [-w, y1], GREEN); }
+    const arm = (turn, what, k) => {
+      const sin = Math.sin((turn / 180) * Math.PI), cos = Math.cos((turn / 180) * Math.PI), at = (u, v) => [u * cos + v * sin, v * cos - u * sin], e = 1 - deep;
+      quad(at(-thick * k, 0), at(thick * k, 0), at(thick * k, e), at(-thick * k, e), what);
+      put([at(-half * k, e), at(half * k, e), at(0, 1)], what);
+    };
+    for (const turn of J.others) arm(turn, FAINT, 0.8);
+    quad([-thick, b * 0.86], [thick, b * 0.86], [thick, thick], [-thick, thick], CLEAR);
+    arm(J.mine, CLEAR, 1);
+    return out;
+  }
+
   // The corners of the band, a quad to a metre, on the middle of the road, where I do not ride before it.
-  #band({ place, from }, { at, to }) {
-    const [sx, sy, sz] = place.slip, a = Math.max(from, at - BAND[0]), b = to + BAND[1], n = Math.ceil(b - a), out = [];
+  #band(on, J) {
+    const { place, from } = on, [sx, sy, sz] = place.slip, [begin, plate] = this.#begin(on, J), a = begin + (plate ? PLATE.long : 0), b = J.to + BAND[1];
+    const n = Math.ceil(b - a), out = [];
     const across = i => {
       const m = a + ((b - a) * i) / n, show = Math.min(1, (m - a) / FADE, (b - m) / FADE);
       return [-1, 1].map(e => { const p = place.on(m - from, e * WIDE); return [p.x - sx, p.y - sy, p.z - sz, e, m, show]; });
@@ -59,7 +91,7 @@ export class Guide {
       const [sin, cos] = [Math.sin, Math.cos].map(f => f((turn / 180) * Math.PI));
       for (const [a, b] of ARROW) {
         const x = (a * cos + b * sin) * REACH[0], y = (b * cos - a * sin) * REACH[1];
-        out.push(o.x + fx * y + fy * x - sx, o.y + fy * y - fx * x - sy, o.z + up * y - sz, 0, 0, -1);
+        out.push(o.x + fx * y + fy * x - sx, o.y + fy * y - fx * x - sy, o.z + up * y - sz, 0, 0, PAINT);
       }
     }
     return out;

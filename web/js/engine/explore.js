@@ -411,15 +411,18 @@ export class Explorer {
   }
 
   // The turns there are, for who rides d m along: {left, right: {in: m from here, of: how many there are on that side, nth: which of them
-  // is chosen}, chosen: the side that is, 'left', 'right' or '', back: in how many m the road ends and one turns round}. One is chosen at
-  // a time: left and right are the next of each on the road without it, at least LEAST m ahead and as far as it is laid.
+  // is chosen, turn: which way that goes, degrees to the right of straight on}, chosen: the side that is, 'left', 'right' or '', back: in
+  // how many m the road ends and one turns round}. One is chosen at a time: left and right are the next of each on the road without it, at least LEAST m ahead and as far as it is laid.
   turns(d) {
     const steps = this.#plain(d), { to = '', nth = 0, step } = this.choice || {}, out = { left: null, right: null, chosen: to, back: this.end(d) - d };
     steps.forEach((q, i) => {
       if (q.inner || q.end < d + LEAST || q.end > d + AHEAD) return;
       const ways = this.#ways(steps, i);
       // (Of the side that is chosen that one, also where land that came since has another before it.)
-      for (const e of ['left', 'right']) if (e === to ? q === step : ways[e].length) out[e] ||= { in: q.end - d, of: ways[e].length, nth: e === to ? nth : 0 };
+      for (const e of ['left', 'right']) if (e === to ? q === step : ways[e].length) {
+        const k = e === to ? nth : 0;
+        out[e] ||= { in: q.end - d, of: ways[e].length, nth: k, turn: ways[e][k].turn };
+      }
     });
     return out;
   }
@@ -439,13 +442,15 @@ export class Explorer {
   }
 
   // The next junction with a choice, for who rides d m along, up to where one is out of it: {at, to: m along where it begins and where the way
-  // one takes parts from all others, mine: that one's turn, degrees to the right of straight on, others: those of the other ways on}; or null.
+  // one takes parts from all others, since: where one was out of the junction before it, mine: that one's turn, degrees to the right of
+  // straight on, others: those of the other ways on}; or null.
   junction(d) {
     const { steps } = this, mine = ({ ways: { all, on } }, i) => all.find(({ way }) => way.every(([e, s], k) => steps[i + 1 + k]?.e === e && steps[i + 1 + k].s === s)) || on;
-    const i = steps.findIndex((q, k) => !q.inner && q.ways?.all.length > 1 && q.end + mine(q, k).from + PASSED > d);
+    const is = q => !q.inner && q.ways?.all.length > 1, i = steps.findIndex((q, k) => is(q) && q.end + mine(q, k).from + PASSED > d);
     if (i < 0) return null;
+    const last = steps.findLastIndex((q, k) => k < i && is(q)), since = last < 0 ? 0 : steps[last].end + mine(steps[last], last).from;
     const { end, ways } = steps[i], my = mine(steps[i], i);
-    return { at: end, to: end + my.from, mine: my.turn, others: ways.all.filter(o => o !== my).map(o => o.turn) };
+    return { at: end, to: end + my.from, since, mine: my.turn, others: ways.all.filter(o => o !== my).map(o => o.turn) };
   }
 
   // What of the roads round d is finished in the 3D world, roam m of them at most, those nearest by bicycle first: {rides: scenery.js's, has: the
