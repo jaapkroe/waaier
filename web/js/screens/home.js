@@ -79,7 +79,7 @@ export function home(app) {
         h('span', {}, t ? t.name : sensors.demo ? T('Proeftrainer', 'Demo trainer') : T('Trainer verbinden', 'Connect your trainer'))),
       // Where rides go: what is linked, or what asks to be linked again.
       h('button', { type: 'button', class: 'board line links', onclick: () => linkSheet(app, refresh) }, icon('link'),
-        h('span', {}, h('b', {}, T('Koppelen', 'Link accounts')), linkAgain() ? h('small', {}, T('Opnieuw koppelen', 'Link again'))
+        h('span', {}, h('b', {}, T('Apps koppelen', 'Link accounts')), linkAgain() ? h('small', {}, T('Opnieuw koppelen', 'Link again'))
           : linked.length > 0 && h('small', {}, linked.length > 1 ? T(`${linked.length} gekoppeld`, `${linked.length} linked`) : linked[0]))),
       h('button', { type: 'button', class: 'board line', onclick: () => workoutSheet(app, w => alone(w)()) }, icon('bars'), h('span', {}, T('Trainingen', 'Workouts'))),
       h('button', { type: 'button', class: 'board line', onclick: () => app.go('rides') }, icon('list'), h('span', {}, T('Mijn ritten', 'My rides'))),

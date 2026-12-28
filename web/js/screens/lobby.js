@@ -119,7 +119,7 @@ function groupRow(ctx, train, line) {
   const text = h('span', { class: 'grow' }, h('b', {}, [name, company].filter(Boolean).join(' · ')),
     h('small', {}, !can ? what : solo ? T('Wie er meerijdt: hoeveel en hoe hard', 'Who rides along: how many, how hard')
       : T('Hoe we samen rijden', 'How we ride together')));
-  return can ? h('button', { type: 'button', class: 'pick', onclick: () => waySheet(ctx, train, line) }, text, h('em', {}, T('Kies', 'Pick')))
+  return can ? h('button', { type: 'button', class: 'pick', onclick: () => waySheet(ctx, train, line) }, text, h('em', {}, T('Wijzig', 'Change')))
     : h('div', { class: 'pick' }, text, ask(word));
 }
 
@@ -317,11 +317,12 @@ export function soloSheet(app, workout) {
     return [
       planBoard(app, { plan, road: route, wait: w.wait, can: true, solo: true, redraw: draw, set: p => { plan = p; save(); },
         setRoad: (id, r) => { plan = { ...plan, route: id }; road = id === 'gpx' ? r : null; save(); } }),
-      w.wait ? h('p', { class: 'wait' }, waitText(w.wait))
+      // In sight whatever there is to choose, as in a group's lobby.
+      h('footer', { class: 'sheet-go' }, w.wait ? h('p', { class: 'wait' }, waitText(w.wait))
       : sensors.ready ? btn(coming ? T('De wegen laden…', 'Loading the roads…') : T('Start', 'Start'), go,
         { cls: 'go wide big', disabled: coming || (roams && (plan.route === 'gpx' || !worldOf(plan.route, route))) })
         : [btn(T('Trainer verbinden', 'Connect your trainer'), app.sensors, { cls: 'go wide big' }),
-          btn(T('Zonder fiets: proeftrainer', 'Without a bike: demo trainer'), demoOn, { cls: 'wide' })],
+          btn(T('Zonder fiets: proeftrainer', 'Without a bike: demo trainer'), demoOn, { cls: 'wide' })]),
     ];
   });
   // Kept so, it is said once.
@@ -543,13 +544,12 @@ export function lobby(app) {
             h('small', {}, r.club ? T('Vaste link van de club', 'The club’s fixed link') : T('Code om mee te doen', 'Code to join')),
             r.club ? h('strong', { class: 'code club' }, r.club) : h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)),
             btn(T('Deel link', 'Share link'), () => share(HOME + net.path()), { ic: 'share', cls: 'go' })),
-          r.club ? clubBoard(r, keeps) : boss && btn(T('Maak er een vaste clublink van', 'Make it a fixed club link'), () => clubSheet(app), { ic: 'link', cls: 'wide quiet' }),
+          r.club && clubBoard(r, keeps),
           boss && !keeps && h('p', { class: 'hint' },
             T('Je neemt het over tot de host van de club er is. De vaste tijd, de open rit, meerijden en wie eruit moet, laat je aan de club zelf.',
               'You stand in until the club’s host is here. The fixed time, the open ride, riding along and who must leave are for the club itself.')),
           // Two groups, one coach: this one rides along with another, or others with this one.
-          r.follows ? followBoard(r, keeps)
-            : keeps && !r.trail?.length && btn(T('Rij mee met een andere groep', 'Ride along with another group'), followSheet, { ic: 'link', cls: 'wide quiet' }),
+          r.follows && followBoard(r, keeps),
           // ... which it may let go, if they are its own.
           (r.trail || []).map(t => h('div', { class: 'field' }, h('p', { class: 'hint' }, trailText(t)),
             keeps && btn(T('Laat los', 'Let go'), () => net.send({ t: 'drop', id: t.id }), { cls: 'quiet', style: { flex: 'none' }, 'aria-label': trailLet(t) }))),
@@ -559,6 +559,12 @@ export function lobby(app) {
             h('div', { class: 'row' }, btn(T('Bel mee met beeld en geluid', 'Join the video call'), () => call.join(), { ic: 'cam', cls: 'go grow' }),
               btn(T('Nu niet', 'Not now'), () => { notNow = ride(r); refresh(); }))),
           h('div', { class: 'echelon' }, r.riders.map((p, i) => riderRow(p, i, r, boss))),
+          // Who has no trainer yet, right under where one rides.
+          !sensors.ready && !mine?.watch && h('button', { type: 'button', class: 'board line', onclick: app.sensors }, h('i', { class: 'lamp' }),
+            h('span', { class: 'grow' }, h('b', {}, T('Trainer verbinden', 'Connect your trainer')),
+            h('small', {}, leads(r) && !r.follows && !sensors.paired ? T('Zonder trainer coach je vanaf de kant: bij de start fiets je niet mee, je ziet ieders getallen.',
+              'Without a trainer you coach from the side: at the start you do not ride, you see everyone’s numbers.')
+              : T('Alleen coachen of kijken kan ook zonder', 'Not needed to coach or watch')))),
           r.riders.filter(p => p.ask).map(p => h('p', { class: 'hint' },
             T(`${p.ask} vraagt om de plek van ${p.name}, op een ander scherm.`, `${p.ask} asks for ${p.name}’s place, on another screen.`))),
           // Who was put out, this time: the host or coach may let them back.
@@ -576,9 +582,7 @@ export function lobby(app) {
           app.config.open && (keeps ? h('div', { class: 'board' }, openToggle(r))
             : r.open && h('p', { class: 'hint' },
               T('Open rit: iedereen op deze server ziet de groep, en kan meedoen.', 'Open ride: everyone on this server sees the group, and can join.'))),
-          callRow(r),
-          // A phone beside the laptop: big numbers, and the call from there.
-          !mine?.watch && btn(T('Telefoon als tweede scherm', 'Phone as a second screen'), mateSheet, { ic: 'link', cls: 'wide quiet' })),
+          callRow(r)),
         h('div', { class: 'col' },
           // The last ride, side by side, as each one's phone sent it.
           !riding && r.sums?.length > 0 && btn(T('De groep na de vorige rit', 'The group after the last ride'), () => groupSheet(!!mine?.watch),
@@ -598,12 +602,13 @@ export function lobby(app) {
           // Watching or coaching from the side takes no place on the road.
           h('div', { class: 'board' }, toggle(T('Ik fiets niet mee', 'I am not riding'),
             T('Kijken of coachen: geen plek op de weg, wel in het gesprek.', 'Watch or coach: no place on the road, but in the call.'), !!mine?.watch,
-            v => watchMe(app, r, v), ask('watch'))),
-          !sensors.ready && !mine?.watch && h('button', { type: 'button', class: 'board line', onclick: app.sensors }, h('i', { class: 'lamp' }),
-            h('span', { class: 'grow' }, h('b', {}, T('Trainer verbinden', 'Connect your trainer')),
-            h('small', {}, leads(r) && !r.follows && !sensors.paired ? T('Zonder trainer coach je vanaf de kant: bij de start fiets je niet mee, je ziet ieders getallen.',
-              'Without a trainer you coach from the side: at the start you do not ride, you see everyone’s numbers.')
-              : T('Alleen coachen of kijken kan ook zonder', 'Not needed to coach or watch')))))),
+            v => watchMe(app, r, v), ask('watch')))),
+        // What one does once, or seldom: below who rides and what.
+        h('div', { class: 'col more' },
+          boss && !r.club && btn(T('Maak er een vaste clublink van', 'Make it a fixed club link'), () => clubSheet(app), { ic: 'link', cls: 'wide quiet' }),
+          !r.follows && keeps && !r.trail?.length && btn(T('Rij mee met een andere groep', 'Ride along with another group'), followSheet, { ic: 'link', cls: 'wide quiet' }),
+          // A phone beside the laptop: big numbers, and the call from there.
+          !mine?.watch && btn(T('Telefoon als tweede scherm', 'Phone as a second screen'), mateSheet, { ic: 'link', cls: 'wide quiet' }))),
       h('footer', { class: 'lobby-go' }, riding ? btn(T('Aansluiten bij de rit', 'Join the ride'), () => app.start(false, r.plan, road), { cls: 'go wide big' })
         : r.follows ? h('p', { class: 'wait' }, T(`Wachten tot groep ${r.follows} start`, `Waiting for group ${r.follows} to start`))
         : boss ? (pending ? h('p', { class: 'wait' }, T('Route laden…', 'Loading the route…'))

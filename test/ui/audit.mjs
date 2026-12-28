@@ -123,7 +123,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // Koppelen: each way out, Endurain, and intervals.icu linked: its rides
   // go by themselves, its workouts are in the list. Strava with an app of
   // one's own.
-  await tap(/^Koppelen/); await see('links');
+  await tap(/^Apps koppelen/); await see('links');
   await tap('Endurain koppelen'); await see('endurain'); await page.keyboard.press('Escape');
   await tap('intervals.icu koppelen'); await see('intervals');
   await page.getByLabel('Atleet-ID').fill('i1'); await page.getByLabel('API-sleutel').fill('k'.repeat(24)); await tap('Koppel intervals.icu');

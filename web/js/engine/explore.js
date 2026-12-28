@@ -412,7 +412,8 @@ export class Explorer {
 
   // The turns there are, for who rides d m along: {left, right: {in: m from here, of: how many there are on that side, nth: which of them
   // is chosen, turn: which way that goes, degrees to the right of straight on}, chosen: the side that is, 'left', 'right' or '', back: in
-  // how many m the road ends and one turns round}. One is chosen at a time: left and right are the next of each on the road without it, at least LEAST m ahead and as far as it is laid.
+  // how many m the road ends and one turns round}. One is chosen at a time: left and right are the next of each on the road without it, at
+  // least LEAST m ahead and as far as it is laid.
   turns(d) {
     const steps = this.#plain(d), { to = '', nth = 0, step } = this.choice || {}, out = { left: null, right: null, chosen: to, back: this.end(d) - d };
     steps.forEach((q, i) => {

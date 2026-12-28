@@ -32,7 +32,7 @@ const whyNot = (code, name) => ({
   scope: T('Deze sleutel mag geen ritten toevoegen. Maak er een met ‘Activiteitsbestanden uploaden’.',
     'This key may not add rides. Make one with ‘Upload activity files’.'),
   invalid_file: T('Endurain kon dit bestand niet lezen.', 'Endurain could not read this file.'),
-  address: T('Je Endurain is op dit adres niet te bereiken. Kijk het na bij Koppelen.', 'Your Endurain cannot be reached at this address. Check it in Link accounts.'),
+  address: T('Je Endurain is op dit adres niet te bereiken. Kijk het na bij Apps koppelen.', 'Your Endurain cannot be reached at this address. Check it in Link accounts.'),
 })[code] || T('Versturen lukt niet. De rit blijft hier bewaard.', 'Sending failed. The ride stays saved here.') + ` (${code})`;
 // a, b or c.
 const or = list => list.flatMap((x, i) => (i ? [i === list.length - 1 ? T(' of ', ' or ') : ', ', x] : [x]));
@@ -485,10 +485,10 @@ export function summary(app, { ride, fresh, why = '', undo = () => {} }) {
         shares && btn(T('Deel', 'Share'), share, { ic: 'share', 'aria-label': T('Deel het FIT-bestand', 'Share the FIT file') })),
       h('p', { class: 'hint' }, T('Zelf kan ook: zet het bestand op ', 'Or yourself: put the file on '), or(yourself), '.'),
       more() && h('p', { class: 'hint' }, all()
-        ? T('Elke rit vanzelf versturen? Dat kies je bij Koppelen.', 'Each ride sent by itself? Choose it in Link accounts.')
-        : T('Met een tik, of vanzelf, naar Strava, intervals.icu of je Endurain? Dat koppel je bij Koppelen.',
+        ? T('Elke rit vanzelf versturen? Dat kies je bij Apps koppelen.', 'Each ride sent by itself? Choose it in Link accounts.')
+        : T('Met een tik, of vanzelf, naar Strava, intervals.icu of je Endurain? Dat doe je bij Apps koppelen.',
           'With a tap, or by itself, to Strava, intervals.icu or your Endurain? Link them in Link accounts.')),
-      more() && btn(T('Koppelen', 'Link accounts'), () => linkSheet(app, refresh), { ic: 'link', cls: 'wide' }),
+      more() && btn(T('Apps koppelen', 'Link accounts'), () => linkSheet(app, refresh), { ic: 'link', cls: 'wide' }),
       m.demo && Object.keys(WAYS).some(x => WAYS[x].on() && WAYS[x].linked() && auto(x) && !ride[x])
         && h('p', { class: 'hint' }, T('Gereden op de proeftrainer: deze rit gaat niet vanzelf. Met een tik gaat hij wel.',
           'Ridden on the demo trainer: this ride does not go by itself. A tap sends it.')));

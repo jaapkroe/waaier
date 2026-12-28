@@ -70,7 +70,7 @@ export function skyRow({ plan, lat, can, solo, set, redraw }) {
   return h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? () => skySheet({ plan, lat, solo, set, redraw }) : null },
     h('span', { class: 'grow' }, h('b', {}, skyText(plan, lat)),
       h('small', {}, can ? NAME() : NAME() + T(', van de host', ', the host’s'))),
-    swatch(plan.sky, lat), can && h('em', {}, T('Kies', 'Pick')));
+    swatch(plan.sky, lat), can && h('em', {}, T('Wijzig', 'Change')));
 }
 
 // The season, the time of day, the weather and the wind.

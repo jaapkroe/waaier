@@ -196,7 +196,7 @@ function ridesSheet(app) {
         'Make a backup in My rides and open it on your other device. Do it now and then to be safe, too.')],
     ]),
     h('div', { class: 'row two' }, btn(T('Mijn ritten', 'My rides'), () => { close(); app.go('rides'); }, { ic: 'list' }),
-      btn(T('Koppelen', 'Link accounts'), () => { close(); linkSheet(app); }, { ic: 'link' })),
+      btn(T('Apps koppelen', 'Link accounts'), () => { close(); linkSheet(app); }, { ic: 'link' })),
   ]);
 }
 

@@ -1,4 +1,4 @@
-// Koppelen: where rides may go from here, each linked by the rider with keys
+// Apps koppelen: where rides may go from here, each linked by the rider with keys
 // of their own, kept on this device. And what does work for Garmin.
 import { store } from '../store.js';
 import * as endurain from '../endurain.js';
@@ -23,7 +23,7 @@ const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' },
 // The one screen of them all: what each does, linked or not, and each ride
 // by itself. changed(): something was linked or unlinked.
 export function linkSheet(app, changed) {
-  return sheet(T('Koppelen', 'Link accounts'), draw => {
+  return sheet(T('Apps koppelen', 'Link accounts'), draw => {
     const redraw = () => { draw(); changed?.(); };
     const service = ({ name, x, what, on, again, connect, off }) => [
       h('h3', {}, name),

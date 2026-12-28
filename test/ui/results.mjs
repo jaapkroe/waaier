@@ -64,8 +64,8 @@ try {
   page.on('request', q => { if (new URL(q.url()).pathname === '/api/solo') solos.push(JSON.parse(q.postData())); });
 
   // Koppelen, on the home screen: each way out, none linked; Garmin said.
-  await page.getByRole('button', { name: /^Koppelen/ }).click();
-  const links = page.getByRole('dialog', { name: 'Koppelen' });
+  await page.getByRole('button', { name: /^Apps koppelen/ }).click();
+  const links = page.getByRole('dialog', { name: 'Apps koppelen' });
   assert.equal(await links.getByText('Niet gekoppeld').count(), 3);
   await links.getByText('Garmin Connect neemt geen ritten aan van andere apps', { exact: false }).waitFor();
   // Connect: an address that will not do, a wrong key, each told; the right one kept.
@@ -190,7 +190,7 @@ try {
   await page.getByText(/^Bewaard als waaier-/).waitFor();
   // Strava not linked: Strava by hand comes first, the file saved, and its
   // upload page opened. And the way to Koppelen.
-  assert.deepEqual(await page.locator('.send > button.btn').allInnerTexts(), ['Zet op Strava', 'Zet op Garmin', 'Koppelen'], 'Endurain has it already');
+  assert.deepEqual(await page.locator('.send > button.btn').allInnerTexts(), ['Zet op Strava', 'Zet op Garmin', 'Apps koppelen'], 'Endurain has it already');
   await page.getByText('Met een tik, of vanzelf, naar Strava, intervals.icu of je Endurain? Dat koppel je bij Koppelen.').waitFor();
   assert.equal(await page.getByText(/telt bij Garmin niet mee/).count(), 0, 'the line about Garmin is in Koppelen, not after the ride');
   assert.equal(await page.locator('.send button.go').innerText(), 'Zet op Strava');
@@ -230,7 +230,7 @@ try {
     return route.fulfill({ status: 200, contentType: 'text/plain', body: '<workout_file><name>Rustig</name></workout_file>' });
   });
   await page.evaluate(async () => (await import('/js/main.js')).app.go('home'));
-  await page.getByRole('button', { name: /^Koppelen/ }).click();
+  await page.getByRole('button', { name: /^Apps koppelen/ }).click();
   await page.getByRole('button', { name: 'intervals.icu koppelen' }).click();
   await page.getByLabel('Atleet-ID').fill(' 12345 ');
   await page.getByLabel('API-sleutel').fill('k'.repeat(24));
@@ -281,7 +281,7 @@ try {
   // fill in at Strava; there and back (Strava played here: the server's
   // part is a Go test), the code made into tokens with the app's secret.
   await page.evaluate(async () => (await import('/js/main.js')).app.go('home'));
-  await page.getByRole('button', { name: /^Koppelen/ }).click();
+  await page.getByRole('button', { name: /^Apps koppelen/ }).click();
   await page.getByRole('button', { name: 'Strava koppelen' }).click();
   const sv = page.getByRole('dialog', { name: 'Strava koppelen' });
   await sv.getByText('localhost', { exact: true }).waitFor();
@@ -316,7 +316,7 @@ try {
   assert.equal(authorize.get('redirect_uri'), `http://localhost:${PORT}/api/strava/back`);
   assert.deepEqual(claimed, { client: '12345', secret: SECRET, code: CODE });
   assert.equal(new URL(page.url()).hash, '', 'the code out of the address bar at once');
-  await page.getByRole('dialog', { name: 'Koppelen' }).getByRole('button', { name: 'Strava ontkoppelen' }).waitFor();
+  await page.getByRole('dialog', { name: 'Apps koppelen' }).getByRole('button', { name: 'Strava ontkoppelen' }).waitFor();
   assert.deepEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('waaier.strava.app'))), { id: '12345', secret: SECRET });
   await page.keyboard.press('Escape');
   // Back with a state this device did not send: nothing is taken.
@@ -363,7 +363,7 @@ try {
   await page.reload();
   await page.locator('.home-foot .links', { hasText: 'Opnieuw koppelen' }).waitFor();
   assert.equal(await page.evaluate(() => localStorage.getItem('waaier.strava')), null, 'the tokens of then are gone');
-  await page.getByRole('button', { name: /^Koppelen/ }).click();
+  await page.getByRole('button', { name: /^Apps koppelen/ }).click();
   await page.getByText('Koppel opnieuw, nu met je eigen Strava-app').waitFor();
   await page.getByText('Vul het adres van je Endurain in; je sleutel is bewaard').waitFor();
   await page.getByRole('button', { name: 'Endurain koppelen' }).click();

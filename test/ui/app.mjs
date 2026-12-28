@@ -84,7 +84,7 @@ async function app() {
 
   // Strava lets a site in by its host: the server's.
   await page.goto(`${HERE}/`);
-  await page.getByRole('button', { name: /^Koppelen/ }).click();
+  await page.getByRole('button', { name: /^Apps koppelen/ }).click();
   await page.getByRole('button', { name: 'Strava koppelen' }).click();
   assert.equal(await page.locator('dialog[open] .copy .literal').innerText(), 'localhost');
   await page.context().close();
