@@ -210,8 +210,8 @@ export function layGround(W) {
   const rest = (x, y) => (pastTip(x, y) ? Math.min(low.at(x, y), land.at(x, y)) : low.at(x, y));
   // How much another road in cell k is one of the small cells, 0..1.
   const fine = (k, x, y) => steep[k] || smooth(DET.small - 1, DET.small - 7, out.at(x, y));
-  // On a quay, and where one has a gap, it lies as low as that does.
-  const quayed = (x, y) => !!quayAt && [[0, 0], [4, 0], [-4, 0], [0, 4], [0, -4]].some(([a, b]) => { const q = quayAt(x + a, y + b); return q && q[0] < q[3] + 3; });
+  // On the paving of a quay it lies as that does; behind it on its own, also where the ground under that paving goes down to the water beside it.
+  const quayed = (x, y) => { const q = quayAt?.(x, y); return !!q && q[0] < q[3]; };
   const onWay = (x, y, k) => {
     const z = fine(k, x, y) === 1 ? roadBy(x, y) : null;
     return z === null || tipAt(x, y) !== null || quayed(x, y) ? null : z;

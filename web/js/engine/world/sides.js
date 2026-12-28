@@ -245,7 +245,7 @@ export function shapeSides(W) {
       if (road[n].has.dike?.[o.s > 0 ? 1 : 0]) return 0; // a slope from its foot on
       if (o.up > 1.1 && banked(n, o)) return Math.min(5.2, o.up * 0.72);
       if (o.up > 1.1 && hill) return Math.min(o.town ? 2.2 : FACE_MOST, o.up * 0.72, Math.max(low(n, o), o.up - LIES * (roomOf(o) - 1)));
-      if (o.up < -1 && o.water) return o.up - 0.2; // down into it
+      if (o.up < -1 && o.water) return o.up; // down to it, and level from there on
       if (o.up < -1) return Math.max(o.town ? -2.2 : -7, o.up * 0.9);
       return 0;
     });

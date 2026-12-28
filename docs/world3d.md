@@ -277,7 +277,7 @@ the deck.
 
 Water lies level, each lake, pond or river at its own height, and a brook falls
 as its valley does, evenly along its own bends (`layWater`). It gives way to a road
-beside it, but no further
+beside it, and lies under none of the map's roads on its shore, but no further
 than its bank, and one too small for the land's cells, or on a slope, is left
 out. In a town the shore of a canal, a harbour or a large water is a quay
 (`quays.js`): a straight wall from bridge to bridge, that stands out round a

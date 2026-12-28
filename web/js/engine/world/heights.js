@@ -396,11 +396,13 @@ export function shapeLand(W) {
     return all ? sum / all : null;
   };
   // The land itself, flat between its samples as the ground is drawn; and how high the water lies at (x, y), null where there is none,
-  // as up the bank of a cutting.
+  // as up the bank of a cutting, or where a road lies over it on the shore, whose land the map's cells have as water.
   const own = new Ground(near, land), waterAt = (x, y) => {
     if (!wet(cls.nearest(x, y)) || !near.inside(x, y)) return null;
     const z = levelBy(x, y);
-    return z === null || G.at(x, y) < z - 0.3 ? null : z;
+    if (z === null || G.at(x, y) < z - 0.3) return null;
+    const line = lineBy(x, y, Infinity);
+    return line?.[0] === 1 && line[1] > z + 0.2 ? null : z;
   };
   Object.assign(W, { dist, from, zn, ground, G, L, land: own, waterAt, levelBy, lies, lineBy, roadBy, lost, afloat, lift, capped, uneven, offOurs, blendTo, spare, upAt });
 }

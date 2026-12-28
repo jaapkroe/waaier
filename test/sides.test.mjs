@@ -407,6 +407,14 @@ test('a brook that winds goes down evenly, and lies level from bank to bank', ()
   for (let y = 40; y < 560; y += 5) near(W.levelBy(mid(y), y), bed(y) + 0.3, 0.75, `its water at ${y} m`);
 });
 
+// On the quay of the Meuse in Huy the map has the river under the path beside our road: our side went down to the water before that, and there the
+// path was off by as much.
+test('a path between our road and a river lies on land, also where the map has water there', () => {
+  const { s } = world({ z: x => (x < -10 ? 96 : 100), runs: () => 100, land: x => (x < -5 ? 8 : 4), style: 'meuse', country: 'BE', roads: [['cycleway', 'paved', [[-7.5, 0], [-7.5, 600]]]] });
+  for (let y = 100; y < 500; y += 5) for (let x = -8.5; x < 0; x += 0.5) near(top(s, x, y)[0], 100, 0.35, `the land at ${x}, ${y}`);
+  for (let y = 100; y < 500; y += 20) near(top(s, -25, y)[0], 96, 0.2, `the river at ${y}`);
+});
+
 // The side of our road was of water from 0.4 m over it, and the ground beside it lay in a groove 0.4 m deep: water on a slope, right beside us.
 // Nor does it lie less than half a metre under the road, however high the map has it.
 test('water beside our road lies level up to its shore', () => {
