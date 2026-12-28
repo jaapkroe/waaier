@@ -173,8 +173,11 @@ export function choice(label, options, value, pick) {
 export const info = (name, ...lines) => btn(T(`Uitleg: ${name}`, `Explained: ${name}`),
   typeof lines[0] === 'function' ? lines[0] : () => sheet(name, () => lines.filter(Boolean).map(l => h('p', {}, l))), { ic: 'ask', bare: true, cls: 'ask' });
 
-// The name of a setting, with what it does behind a ?: a text, or a ? made elsewhere. The joiner keeps the ? on the line of the last word.
-export const named = (label, what) => h('b', {}, label, what && '\u2060', typeof what === 'string' ? info(label, what) : what);
+// The name of a setting, with what it does behind a ?: a text, or a ? made elsewhere, on the line of the last word.
+export const named = (label, what) => {
+  const last = label.lastIndexOf(' ') + 1;
+  return what ? h('b', {}, label.slice(0, last), h('span', { class: 'stay' }, label.slice(last), typeof what === 'string' ? info(label, what) : what)) : h('b', {}, label);
+};
 
 // A switch, with its name (named) before it. The whole row is its target.
 export const toggle = (label, what, on, set) => h('div', { class: 'toggle' }, named(label, what),
