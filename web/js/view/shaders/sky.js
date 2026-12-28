@@ -44,7 +44,8 @@ vec3 painted(vec3 d) {
   if (uLow.a < 0.5 || uTop.a <= 0.0 || up <= 0.0) return c;
   highp vec2 way = d.xy / (up + 0.2), from = uEye + uSpan.zw, to = uToSun.xy / max(uToSun.z, 0.35) * 170.0;
   float far = smoothstep(0.0, 0.14 + 0.3 * uTop.a, up), all = 0.0, k = 0.0, lit = 0.0;
-  for (int i = 0; i < STEPS && k < 0.97; i++) {
+  // Till one sees nothing through them (k below).
+  for (int i = 0; i < STEPS && k < 0.77; i++) {
     float h = (float(i) + 0.5) / float(STEPS);
     highp vec2 at = from + way * (${SKY_UP.toFixed(1)} + h * TALL);
     float t = thick(at, 0.0);
@@ -77,4 +78,4 @@ void main() {
 }`;
 
 // By detail, low, normal and high: with fewer steps the clouds are less work, and their sides show them as fine teeth.
-export const SKY_FS = [6, 10, 14].map(drawn);
+export const SKY_FS = [6, 10, 10].map(drawn);
