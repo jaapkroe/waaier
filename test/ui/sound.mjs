@@ -150,7 +150,7 @@ try {
   // after the finish nothing sounds over its fanfare.
   const plan = { mode: 'ride', route: 'amstel', even: false, bots: 0, finish: { laps: 2 } };
   // The last lap of the Amstel Gold Race, begun at the foot of the Cauberg.
-  const lap = JSON.parse(readFileSync('web/roads/amstel.json', 'utf8')), r0 = unpack(lap), foot = Math.round(metreAt(r0, [50.86226, 5.82977]) / r0.step);
+  const lap = JSON.parse(readFileSync('web/roads/amstel.json', 'utf8')), r0 = unpack(lap), foot = Math.round(metreAt(r0, [50.86241, 5.82931]) / r0.step);
   const from = a => [...a.slice(foot, -1), ...a.slice(0, foot + 1)], road = JSON.stringify(pack({ ...r0, lat: from(r0.lat), lon: from(r0.lon), ele: from(r0.ele) }));
   const q = await rider(b, 'Racer', { ftp: 250, kg: 72 }, { set: { world3d: false, solo: { plan, road: null, v: 2 } }, before: async ctx => {
     await listen(ctx);
@@ -166,7 +166,7 @@ try {
   const sounded = async () => (await q.page.evaluate(() => window.played.splice(0))).filter(x => !x.off).map(x => names[x.nth]).filter(x => !calls.has(x));
   const sign = () => q.page.locator('.moment.show').innerText();
   await near(1);
-  await until('the last lap, and the climb on the same flag', async () => /^Laatste ronde!\nRonde 1: .*\nKlim 1: 1,2 km · 4,5%$/s.test(await sign()));
+  await until('the last lap, and the climb on the same flag', async () => /^Laatste ronde!\nRonde 1: .*\nKlim 1: 1,2 km · 5,4%$/s.test(await sign()));
   assert.deepEqual(await sounded(), ['bell']);
   await near(2);
   await until('the finish', async () => /^Finish! /.test(await sign()));
