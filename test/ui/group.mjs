@@ -406,10 +406,11 @@ try {
   assert.ok(Math.abs(late + 200) < 30, `the place of a late pack as it was: ${Math.round(late)} ms after mine left, not -200`);
   console.log('ok  a pack handled late: the places in it as they were when they left, by my own place in it');
   for (const r of all) await shot(r, 'route-' + r.name);
-  // How much out of the wind, with a ? beside it for what that is.
+  // How much out of the wind, with a ? beside it for what that is. (Nobody held Bram in the wheel while those pictures were made: he has
+  // the time to get back that he had to get there.)
   const why = r => r.page.locator('.shelter').getByRole('button', { name: 'Uitleg: Uit de wind' });
   let sheltered;
-  await until('out of the wind, with its ?', async () => { await sit(); for (const r of all) if (await why(r).count()) return (sheltered = r); }, 10000);
+  await until('out of the wind, with its ?', async () => { await sit(); for (const r of all) if (await why(r).count()) return (sheltered = r); }, 60000);
   assert.match(await sheltered.page.locator('.shelter').innerText(), /^\d+% uit de wind$/);
   await why(sheltered).click();
   await sheltered.page.getByRole('dialog', { name: 'Uit de wind' }).getByText(/vlak achter een ander, in het wiel/).waitFor();
