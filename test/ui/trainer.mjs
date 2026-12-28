@@ -3,7 +3,8 @@
 // FE-C, and one that never answers; a Tacx NEO that feels the road; one that
 // drops out during a ride (window.down: out of reach until chosen again);
 // one asleep as who leads starts a group's ride, and one connected while
-// they coach from the side; and that of last time, back without a tap.
+// they coach from the side; and that of last time, back without a tap. And
+// buttons on the bars beside it: they shift, and in a workout make it harder.
 // About a minute.
 import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
@@ -30,7 +31,8 @@ const fake = kind => {
   const power = service(0x1818, { [0x2a63]: char(0, [0, 0, 230, 0], 250) });
   // A trainer that only sends its power: it controls nothing.
   const device = Object.assign(new EventTarget(), { id: 'T1', name: { meter: 'Assioma', power: 'Elite Qubo Power', ftms: 'KICKR CORE 5A1B' }[kind] || 'Tacx Neo 2T' });
-  const services = kind === 'meter' || kind === 'power' ? [power] : kind === 'ftms' ? [ftms] : [ftms, fec];
+  const obc = service('d273f680-d548-419d-b9d1-fa0472345229', { 'd273f681-d548-419d-b9d1-fa0472345229': char(0), 'd273f683-d548-419d-b9d1-fa0472345229': char(0) });
+  const services = kind === 'buttons' ? [obc] : kind === 'meter' || kind === 'power' ? [power] : kind === 'ftms' ? [ftms] : [ftms, fec];
   device.gatt = { connected: false, disconnect() { this.connected = false; },
     connect: async () => {
       if (kind === 'deaf') await new Promise(() => {});
@@ -39,7 +41,7 @@ const fake = kind => {
       return { getPrimaryServices: async () => services };
     } };
   window.device = device;
-  Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async o => { window.asked = o; window.down = false; return device; }, getDevices: async () => [device] } });
+  Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async o => { window.asked = o; window.down = false; return device; }, getDevices: async () => [device] }, configurable: true });
 };
 
 const APP = 'https://testflight.apple.com/join/Waaier01';
@@ -82,9 +84,9 @@ try {
     if (kind === 'ftms') {
       await page.getByRole('button', { name: 'Hulp bij verbinden' }).click();
       await page.getByRole('dialog', { name: 'Je trainer verbinden' })
-        .getByText(/^Een stuurplaat en de knoppen van een Zwift Ride, Click of Play werken niet in Waaier.*zet Virtuele versnellingen aan/).waitFor({ timeout: 4000 });
+        .getByText(/^Schakelen kan met knoppen die OpenBikeControl spreken.*zet Virtuele versnellingen aan.*Een stuurplaat werkt niet/).waitFor({ timeout: 4000 });
       await page.keyboard.press('Escape');
-      console.log('ok  the trainer sheet has its help a tap away: steering and the Zwift buttons do not work, and how to shift instead');
+      console.log('ok  the trainer sheet has its help a tap away: which buttons shift, and how to without');
     }
     // The FE-C one is found among all devices, the others by what they announce.
     await page.getByRole('button', { name: kind === 'fec' ? /Toon alles/ : /^Verbinden$/ }).first().click({ noWaitAfter: true, timeout: 4000 });
@@ -348,6 +350,39 @@ try {
   assert.deepEqual(v.errors, []);
   await v.ctx.close();
   console.log('ok  the trainer of last time comes back without a tap once it is pedalled; until then it is no trainer');
+  // Buttons beside a trainer: virtual gears without turning them on. In a workout that sets the watts, plus makes it harder.
+  const u = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false } });
+  const connect = async (kind, name) => {
+    await u.page.evaluate(fake, kind);
+    await u.page.evaluate(async () => { (await import('/js/main.js')).app.sensors(); });
+    await u.page.locator('.field', { has: u.page.getByText(name, { exact: true }) }).getByRole('button', { name: 'Verbinden' }).click({ noWaitAfter: true, timeout: 4000 });
+    await u.page.locator('.field', { hasText: name === 'Trainer' ? 'KICKR' : 'Tacx' }).getByText(/^Verbonden/).waitFor({ timeout: 5000 });
+    await u.page.keyboard.press('Escape');
+  };
+  await connect('ftms', 'Trainer');
+  await connect('buttons', 'Schakelknoppen');
+  assert.deepEqual(await u.page.evaluate(() => window.wrote[0].slice(0, 3)), [4, 1, 6], 'the device hears who listens');
+  const push = (...ids) => u.page.evaluate(async list => {
+    const c = await (await window.device.gatt.connect()).getPrimaryServices().then(([x]) => x.getCharacteristic('d273f681-d548-419d-b9d1-fa0472345229'));
+    for (const on of [1, 0]) { c.value = new DataView(Uint8Array.from([1, ...list.flatMap(id => [id, on])]).buffer); c.dispatchEvent(new Event('characteristicvaluechanged')); }
+  }, ids);
+  await u.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  await u.page.getByRole('radio', { name: 'Training' }).click();
+  await u.page.getByRole('button', { name: 'Start', exact: true }).click();
+  await until('the ride', () => peek(u.page, 'app => app.session?.wait === 0'));
+  await push(1, 0x30);
+  await until('harder', () => peek(u.page, 'app => app.session.clock.level === 1.02 && app.session.gear === 0'));
+  await push(0x31);
+  await until('easier', () => peek(u.page, 'app => app.session.clock.level === 1'));
+  await u.page.getByRole('button', { name: /^ERG/ }).click();
+  await push(1, 0x30);
+  await push(1, 0x30);
+  await push(2);
+  await until('a gear up', () => peek(u.page, 'app => app.session.gear === 1 && app.session.clock.level === 1'));
+  await u.page.getByRole('group', { name: 'Versnelling' }).getByText(/7$/).waitFor({ timeout: 3000 });
+  assert.deepEqual(u.errors, []);
+  await u.ctx.close();
+  console.log('ok  buttons on the bars shift, with no setting for it; where the trainer sets the watts they make the workout harder and easier');
   // Power pedals on a bike without a smart trainer: enough to ride.
   const m = await rider(b, 'Jaap', { ftp: 260 }, { set: { world3d: false } });
   await m.page.evaluate(fake, 'meter');

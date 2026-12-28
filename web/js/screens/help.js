@@ -101,10 +101,12 @@ function trainerSheet(app) {
     h('h3', {}, T('Goed om te weten', 'Good to know')),
     h('p', {}, T('Kasseien en grind rollen zwaarder, en dat merk je aan je trainer. Een Tacx NEO laat ze je ook voelen: hij trilt erop.',
       'Cobbles and gravel roll heavier, and your trainer shows it. A Tacx NEO lets you feel them too: it shakes.')),
-    h('p', {}, T('Een stuurplaat en de knoppen van een Zwift Ride, Click of Play werken niet in Waaier. Schakelen op het scherm kan wel: '
-      + 'zet Virtuele versnellingen aan bij Instellingen, onder Rijden.',
-    'A steering plate and the buttons of a Zwift Ride, Click or Play do not work in Waaier. You can shift on the screen: '
-      + 'turn on Virtual gears in Settings, under Riding.')),
+    h('p', {}, T('Schakelen kan met knoppen die OpenBikeControl spreken. Die van een Zwift Ride, Click of Play, of van SRAM of Shimano, geeft de app '
+      + 'BikeControl door, op een ander apparaat dan waarop je rijdt. Zonder knoppen schakel je op het scherm: '
+      + 'zet Virtuele versnellingen aan bij Instellingen, onder Rijden. Een stuurplaat werkt niet.',
+    'You can shift with buttons that speak OpenBikeControl. Those of a Zwift Ride, Click or Play, or of SRAM or Shimano, are passed on by the app '
+      + 'BikeControl, on another device than the one you ride on. Without buttons you shift on the screen: '
+      + 'turn on Virtual gears in Settings, under Riding. A steering plate does not work.')),
   ]);
 }
 

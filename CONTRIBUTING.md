@@ -141,8 +141,9 @@ to this by opening a pull request:
 - Accounts, a database, riders' rides kept on the server: rooms live in
   memory, rides on the rider's device.
 - Fonts, scripts, analytics or ads from elsewhere.
-- ANT+, which no browser reaches; steering and the buttons of Zwift's
-  controllers, whose makers keep how they talk closed.
+- ANT+, which no browser reaches; steering; and the buttons of Zwift's
+  controllers straight from them, whose maker keeps how they talk closed:
+  they come through OpenBikeControl.
 - Sending rides straight to Garmin Connect: Garmin lets only its partners in,
   which a server anyone can run is not.
 - An app beyond the shell round the web app ([docs/apps.md](docs/apps.md)): what

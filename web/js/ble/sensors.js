@@ -1,8 +1,8 @@
-// The trainer, the heart rate strap, the cadence sensor and a power meter,
-// over Web Bluetooth, and a pretend trainer to look around without one.
+// The trainer, the heart rate strap, the cadence sensor, a power meter and
+// buttons to shift with, over Web Bluetooth, and a pretend trainer to look around without one.
 import { BIKE_KG, CRR, RHO, cda } from '../engine/physics.js';
 import { store } from '../store.js';
-import { Crank, FEEL, U, bikeData, cyclingPower, fecData, heartRate, speedCadence, tell } from './parse.js';
+import { Crank, FEEL, U, bikeData, buttons, cyclingPower, fecData, heartRate, speedCadence, tell } from './parse.js';
 
 const FRESH = 3500; // ms: an older value is no value
 const CONNECT_MS = 15000; // Android may leave a connection, or any step after it, without an answer
@@ -15,7 +15,7 @@ function within(ms, what, promise) {
 }
 // Older browsers only know writeValue.
 const send = (c, b) => (c.writeValueWithResponse ? c.writeValueWithResponse(b) : c.writeValue(b));
-const SERVICES = [U.ftms, U.fec, U.power, U.csc, U.hr];
+const SERVICES = [U.ftms, U.fec, U.power, U.csc, U.hr, U.obc];
 const FILTERS = {
   // A Tacx with FE-C may only announce its name, and a prefix minds capitals.
   trainer: [{ services: [U.ftms] }, { services: [U.fec] }, { services: [U.power] }, { services: [U.csc] },
@@ -23,6 +23,7 @@ const FILTERS = {
   hr: [{ services: [U.hr] }],
   cadence: [{ services: [U.csc] }, { services: [U.power] }],
   meter: [{ services: [U.power] }],
+  buttons: [{ services: [U.obc] }],
 };
 
 export const supported = () => !!navigator.bluetooth?.requestDevice;
@@ -50,6 +51,7 @@ class Sensors {
     this.want = null; // what the trainer should do: {watts} or {grade, crr, cw, surface}
     this.sent = '';
     this.watchers = new Set();
+    this.presses = new Set(); // told which buttons are pressed (parse.js's buttons)
     this.demo = null;
     this.log = [];
     this.none = ''; // why Bluetooth cannot be used here, as refusal() and check() say
@@ -210,6 +212,15 @@ class Sensors {
           [U.power, () => on(U.power, U.powerData, v => cyclingPower(v, crank))],
         ],
         meter: [[U.power, () => on(U.power, U.powerData, v => cyclingPower(v, crank))]],
+        buttons: [[U.obc, async () => {
+          const down = new Set();
+          await listen(U.obc, U.obcButtons, v => {
+            const now = buttons(v, down);
+            if (now.length) for (const fn of [...this.presses]) fn(now);
+          });
+          // Which of them do something here, for one that shows it; a device need not want to know.
+          await within(STEP_MS, 'app', service(U.obc).getCharacteristic(U.obcApp).then(c => send(c, tell.app('waaier', globalThis.waaierApp?.version || '1')))).catch(() => {});
+        }]],
       }[kind].filter(([id]) => service(id));
       // A Tacx NEO makes one feel the road only over FE-C (page 252): that
       // before FTMS.

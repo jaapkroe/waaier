@@ -91,7 +91,9 @@ A trainer with Bluetooth. Waaier controls the ones that speak FTMS, which is
 most of them since about 2019, and Tacx's own FE-C. One that only sends its
 power works too, but then you shift yourself. ANT+ does not work: no browser
 can talk to it. In the phone apps your trainer and sensors come back by
-themselves the next time.
+themselves the next time. You can shift with buttons on your bars that speak
+[OpenBikeControl](https://github.com/OpenBikeControl/openbikecontrol-protocol), or with those of Zwift, SRAM and
+Shimano through the app BikeControl.
 
 | | To ride | To join, call or coach |
 |---|---|---|

@@ -31,8 +31,8 @@ const COUNT = 5, ALONE = 3, WAIT = 60;
 // Virtual gears for a trainer with one cog: the road's pull, 12% a gear.
 export const GEARS = 5; // either way of the road as it is
 export const gearOf = g => 1.12 ** g;
-// Only for who turned them on in Settings: off, the road as it is.
-export const gearsOn = () => store.get('gears') === true;
+// Only for who turned them on in Settings, or has buttons to shift with: else the road as it is.
+export const gearsOn = () => store.get('gears') === true || sensors.has('buttons');
 
 // Until it is set, the FTP is a guess from the level and the weight, to 25 W
 // (ftpFor); the maximum heart rate one from the age (or 185); the threshold

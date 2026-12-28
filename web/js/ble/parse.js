@@ -10,6 +10,11 @@ export const U = {
   fec: '6e40fec1-b5a3-f393-e0a9-e50e24dcca9e',
   fecData: '6e40fec2-b5a3-f393-e0a9-e50e24dcca9e',
   fecWrite: '6e40fec3-b5a3-f393-e0a9-e50e24dcca9e',
+  // OpenBikeControl (github.com/OpenBikeControl/openbikecontrol-protocol): buttons on the bars, of makers that speak it and, through the
+  // app BikeControl on another device, those of Zwift and others.
+  obc: 'd273f680-d548-419d-b9d1-fa0472345229',
+  obcButtons: 'd273f681-d548-419d-b9d1-fa0472345229',
+  obcApp: 'd273f683-d548-419d-b9d1-fa0472345229',
 };
 
 // FTMS Indoor Bike Data: a field for every flag, in this order.
@@ -71,6 +76,23 @@ export function speedCadence(v, crank) {
   return c === undefined ? {} : { cadence: c };
 }
 
+// OpenBikeControl's buttons that do something here, by their number.
+export const BUTTONS = { 0x01: 'up', 0x02: 'down', 0x03: 'gear', 0x10: 'on', 0x12: 'left', 0x13: 'right', 0x18: 'left', 0x19: 'right',
+  0x30: 'harder', 0x31: 'easier', 0x32: 'next', 0x36: 'back' };
+
+// Which of them a message says are pressed now and were not (down: those that were, a Set it keeps): [name] of each, or for a gear chosen
+// at once ['gear', which, from 1]. One button may say more than one: up and harder, for the app to take what fits.
+export function buttons(v, down) {
+  const out = [];
+  for (let i = 1; v.getUint8(0) === 1 && i + 1 < v.byteLength; i += 2) {
+    const id = v.getUint8(i), state = v.getUint8(i + 1), name = BUTTONS[id];
+    if (name === 'gear') { if (state > 1) out.push([name, state - 1]); continue; }
+    if (!state) down.delete(id);
+    else if (!down.has(id)) { down.add(id); if (name) out.push([name]); }
+  }
+  return out;
+}
+
 // An ANT+ FE-C message: A4, length, type, channel, 8 bytes of page, checksum.
 export function fecData(v) {
   if (v.byteLength < 12 || v.getUint8(0) !== 0xa4) return {};
@@ -103,6 +125,11 @@ export const FEEL = { paving_stones: 5, gravel: 7, dirt: 6, unpaved: 6 };
 export const FEEL_PCT = 40;
 
 export const tell = {
+  // OpenBikeControl: who listens, and to which buttons.
+  app: (name, version) => {
+    const text = t => { const b = new TextEncoder().encode(t).slice(0, 32); return [b.length, ...b]; }, ids = Object.keys(BUTTONS).map(Number);
+    return Uint8Array.from([4, 1, ...text(name), ...text(version), ids.length, ...ids]);
+  },
   // FTMS Fitness Machine Control Point.
   request: () => Uint8Array.of(0),
   start: () => Uint8Array.of(7),

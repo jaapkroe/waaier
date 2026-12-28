@@ -456,6 +456,25 @@ export function rideScreen(app) {
     numbers();
   };
 
+  // To a gear, from -GEARS on, 0 the road as it is.
+  const shift = g => { s.gear = Math.min(GEARS, Math.max(-GEARS, g)); cue('gear'); refresh(); return true; };
+  // The buttons on my bars (ble/parse.js's buttons), each what fits now: they shift, and where the trainer sets the power, so that there
+  // is nothing to shift, they make the workout harder or easier, for who leads it; to its next step or back; and which way to go.
+  const leading = () => s.leads && !!s.workout && !s.test, level = by => {
+    if (!leading()) return false;
+    s.harder(by);
+    note(T(`De training op ${fmt.pct(s.asked.x)}.`, `The workout at ${fmt.pct(s.asked.x)}.`));
+    return true;
+  };
+  const steer = to => { choose?.take(to); return !!choose; }, step = go => { if (leading()) go(); return leading(); };
+  const PRESS = {
+    up: () => (s.shifts ? shift(s.gear + 1) : level(2)), down: () => (s.shifts ? shift(s.gear - 1) : level(-2)), gear: n => s.shifts && shift(n - GEARS - 1),
+    harder: () => level(2), easier: () => level(-2), next: () => step(next), back: () => step(back),
+    left: () => steer('left'), right: () => steer('right'), on: () => steer('on'),
+  };
+  const press = said => { said.some(([name, n]) => PRESS[name](n)); };
+  sensors.presses.add(press);
+
   // On the stairs of a ramp test, ridden until one cannot go on.
   const stairs = s.test && stairsOf(s.workout);
   const onStairs = () => !!stairs && s.elapsed >= startOf(s.workout, stairs.from) && s.elapsed < afterStairs(s.workout);
@@ -579,7 +598,7 @@ export function rideScreen(app) {
       !s.solo && s.watching && sensors.ready && btn(T('Fiets mee', 'Ride along'), () => watchMe(app, s.room, false), { cls: 'go' }),
       // Virtual gears, for a trainer with one cog: lighter or heavier than the road.
       sensors.ready && s.shifts && stepper(T('Versnelling', 'Gear'), String(s.gear + GEARS + 1),
-        x => { s.gear = Math.min(GEARS, Math.max(-GEARS, s.gear + x)); cue('gear'); refresh(); }, { small: true, name: T('Versnelling', 'Gear') }));
+        x => shift(s.gear + x), { small: true, name: T('Versnelling', 'Gear') }));
   }
 
   // What the coach changes is said, big, to everyone else, long enough to
@@ -1122,5 +1141,5 @@ export function rideScreen(app) {
   numbers();
   raf = requestAnimationFrame(loop);
   return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); mo.close(); document.querySelector('#note.passing')?.classList.remove('show');
-    street?.close(); world3d?.close(); was?.close(); choose?.close(); removeEventListener('keydown', calm); } };
+    street?.close(); world3d?.close(); was?.close(); choose?.close(); removeEventListener('keydown', calm); sensors.presses.delete(press); } };
 }

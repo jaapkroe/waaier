@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Crank, FEEL, U, bikeData, cyclingPower, fecData, heartRate, speedCadence, tell } from '../web/js/ble/parse.js';
+import { BUTTONS, Crank, FEEL, U, bikeData, buttons, cyclingPower, fecData, heartRate, speedCadence, tell } from '../web/js/ble/parse.js';
 import { ROLLING } from '../web/js/engine/physics.js';
 import { ErgEase } from '../web/js/engine/workout.js';
 
@@ -72,6 +72,21 @@ test('the surface of the road: its rolling resistance in FTMS and FE-C, and what
   assert.deepEqual([...tell.fecFeel(FEEL.paving_stones, 25).slice(4, 12)], [0xfc, 0, 0, 0, 0, 5, 25, 0]);
   assert.deepEqual([...tell.fecFeel(0).slice(4, 12)], [0xfc, 0, 0, 0, 0, 0, 0, 0], 'a smooth road');
   assert.equal(tell.fecFeel(6, 150)[10], 100, 'never more than all of it');
+});
+
+// OpenBikeControl, by the examples of its specification: a press counts once, as it goes down; a button of ours says all it stands for in one
+// message; a gear chosen at once is its number + 1; and what is no message of buttons, or a button we do not know, does nothing.
+test('buttons to shift with say what is pressed, once', () => {
+  const down = new Set(), say = (...b) => buttons(view(...b), down);
+  assert.deepEqual(say(1, 1, 1), [['up']]);
+  assert.deepEqual(say(1, 1, 1), [], 'held');
+  assert.deepEqual(say(1, 1, 0, 2, 1), [['down']], 'the one let go, the other pressed');
+  assert.deepEqual(say(1, 1, 1, 0x30, 1, 0x14, 1), [['up'], ['harder']]);
+  assert.deepEqual([say(1, 3, 0), say(1, 3, 1), say(1, 3, 2), say(1, 3, 12)], [[], [], [['gear', 1]], [['gear', 11]]]);
+  assert.deepEqual([say(4, 0x30, 1), say(1), say(1, 0x51)], [[], [], []]);
+  const app = [...tell.app('waaier', '1.2')];
+  assert.deepEqual([app.slice(0, 3), String.fromCharCode(...app.slice(3, 9)), app[9], String.fromCharCode(...app.slice(10, 13)), app[13], app.slice(14)],
+    [[4, 1, 6], 'waaier', 3, '1.2', Object.keys(BUTTONS).length, Object.keys(BUTTONS).map(Number)]);
 });
 
 test('stalled legs get an easier target', () => {

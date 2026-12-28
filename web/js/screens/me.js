@@ -201,6 +201,8 @@ export const KINDS = () => [
   ['cadence', T('Trapfrequentie', 'Cadence'), T('Alleen nodig als je trainer die niet meet', 'Only if your trainer does not measure it')],
   ['meter', T('Vermogensmeter', 'Power meter'), T('Pedalen of crank. Zijn watts tellen; een slimme trainer volgt ze',
     'Pedals or crank. Its watts count; a smart trainer follows them')],
+  ['buttons', T('Schakelknoppen', 'Shift buttons'), T('Met OpenBikeControl; die van Zwift, SRAM en Shimano via de app BikeControl op een ander apparaat',
+    'With OpenBikeControl; those of Zwift, SRAM and Shimano through the app BikeControl on another device')],
 ];
 
 // What the devices did, to send along when something does not work.
@@ -320,7 +322,9 @@ function devices() {
     const on = kind === 'trainer' && !s?.control ? T('Verbonden. Hij regelt geen weerstand: je schakelt zelf', 'Connected. It controls no resistance: you shift yourself')
       : kind === 'meter' ? (sensors.controls ? T('Verbonden: zijn watts tellen, de trainer volgt ze',
         'Connected: its watts count, the trainer follows them') : T('Verbonden: zijn watts tellen', 'Connected: its watts count'))
-        : T('Verbonden', 'Connected');
+        : kind === 'buttons' ? T('Verbonden: plus en min schakelen. Zet de trainer je vermogen, dan maken ze de training zwaarder of lichter',
+          'Connected: plus and minus shift. Where the trainer sets your power they make the workout harder or easier')
+          : T('Verbonden', 'Connected');
     const state = s && { connecting: T('Verbinden…', 'Connecting…'), on,
       away: T('Van de vorige keer. Trap even, dan verbindt hij vanzelf.', 'From last time. Pedal, and it connects by itself.'),
       lost: T('Geen verbinding, we proberen het steeds opnieuw. Trap even, dan wordt hij wakker.',
