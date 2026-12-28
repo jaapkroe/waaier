@@ -1,6 +1,6 @@
 // The words of cycling and training a beginner may not know, each in two or
 // three plain lines: what it is, and what to do with it. A ? beside the word, or a tap on it, opens them in a sheet.
-import { T, btn, h, sheet } from './ui.js';
+import { T, btn, h, info, sheet } from './ui.js';
 
 // Each word: its name, then what it means; in the language of the moment.
 const WORDS = {
@@ -166,8 +166,8 @@ function show(key, more = [], all = true) {
 // For an onclick: what the word means, in a sheet.
 export const meaning = (key, ...more) => () => show(key, more);
 
-// A small ? beside a word: 44 px to tap.
-export const ask = (key, ...more) => btn(T(`Uitleg: ${word(key)[0]}`, `Explained: ${word(key)[0]}`), meaning(key, ...more), { ic: 'ask', bare: true, cls: 'ask' });
+// The ? beside a word.
+export const ask = (key, ...more) => info(word(key)[0], meaning(key, ...more));
 
 // All the words, each with its first line to tap.
 export function glossary() {

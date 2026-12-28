@@ -6,7 +6,7 @@ import { changeMe } from '../main.js';
 import { myFtp, myMaxHr, setOwn } from '../session.js';
 import { screenTab } from '../hud.js';
 import { me, store } from '../store.js';
-import { T, btn, choice, fill, fmt, h, note, relive, sheet, stepper, toggle } from '../ui.js';
+import { T, btn, choice, fill, fmt, h, named, note, relive, sheet, stepper, toggle } from '../ui.js';
 import { worldOf } from '../view/choice3d.js';
 import { APP } from '../where.js';
 import { ask, meaning } from '../words.js';
@@ -53,22 +53,18 @@ export function profileSheet(app, { first = false, then } = {}) {
       onchange: closet.show });
     const number = (key, label, lo, hi, unit, o) => dial({ label, named: false, get: () => me[key], set: v => changeMe({ [key]: Math.round(v) }),
       lo, hi, show: v => [v + unit], ...o });
-    const field = (label, hint, ...kids) => h('div', { class: 'field' }, h('span', {}, h('b', {}, label), hint && h('small', {}, hint)), ...kids);
+    const field = (label, what, ...kids) => h('div', { class: 'field' }, named(label, what), ...kids);
     const guessed = T('geschat', 'estimated');
     const unset = v => (v ? [String(v)] : [T('niet ingevuld', 'not set')]);
-    const follows = h('div', { class: 'field tall' }, h('b', {}, T('In een training volgt de trainer', 'In a workout the trainer follows'), ask('erg')),
+    const follows = h('div', { class: 'field tall' }, named(T('In een training volgt de trainer', 'In a workout the trainer follows'), ask('erg')),
       choice(T('In een training volgt de trainer', 'In a workout the trainer follows'),
         [[true, T('de training', 'the workout')], [false, T('de route', 'the route')]], me.erg, v => set({ erg: v })),
-      h('p', { class: 'hint' }, sensors.ready && !sensors.controls
-        ? T('Je trainer regelt zelf geen weerstand, dus hij volgt geen van beide: je schakelt zelf.',
-        'Your trainer controls no resistance itself, so it follows neither: you shift yourself.')
-        : me.erg ? T('Hij zet zelf je vermogen: je hoeft niet te schakelen. De helling bepaalt alleen je snelheid.',
-          'It sets your power itself: no shifting. The slope only sets your speed.')
-        : T('Je voelt de helling, en trapt je doel zelf.',
-          'You feel the slope, and ride your target yourself.')));
-    const steep = h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Hoe steil voelt een klim?', 'How steep does a climb feel?')),
-      h('small', {}, T('Op 100% voel je de echte helling, op 50% voelt 8% als 4%. Je snelheid volgt altijd de echte weg.',
-        'At 100% you feel the real slope, at 50% 8% feels like 4%. Your speed always follows the real road.'))),
+      sensors.ready && !sensors.controls && h('p', { class: 'hint' },
+        T('Je trainer regelt zelf geen weerstand, dus hij volgt geen van beide: je schakelt zelf.',
+        'Your trainer controls no resistance itself, so it follows neither: you shift yourself.')));
+    const steep = field(T('Hoe steil voelt een klim?', 'How steep does a climb feel?'),
+      T('Op 100% voel je de echte helling, op 50% voelt 8% als 4%. Je snelheid volgt altijd de echte weg.',
+        'At 100% you feel the real slope, at 50% 8% feels like 4%. Your speed always follows the real road.'),
       number('steep', T('Helling', 'Slope'), 0, 100, '%', { step: 10, px: 14, get: () => Math.round(me.steep * 100),
       set: v => changeMe({ steep: Math.round(v) / 100 }) }));
     // Virtual gears, off unless chosen: off, the gear is neutral at once.
@@ -77,21 +73,16 @@ export function profileSheet(app, { first = false, then } = {}) {
         'For a trainer with one cog (such as a Zwift Cog), or to shift on the screen. Your bike’s own gears always work.'), store.get('gears') === true,
       v => { store.set('gears', v); if (!v && app.session) app.session.gear = 0; draw(); app.refresh(); });
     // The FTP, one number. Until it is set, a guess from the level and the
-    // weight, said so, and it follows the weight. Set, the hint says so too.
+    // weight, said so, and it follows the weight.
     const ftpDial = number('ftp', 'FTP', 50, 600, ' W', { step: 5, get: myFtp, show: v => [v + ' W', !me.ftp && guessed],
       set: v => { const was = me.ftp; changeMe({ ftp: Math.round(v) }); if (!was) draw(); else fit(); } });
-    const ftp = field(['FTP', ask('ftp')], me.ftp ? T('Wat je een uur lang volhoudt', 'What you can hold for an hour')
-      : T('Geschat uit je niveau, gewicht en leeftijd. Weet je hem? Typ hem. Of doe de FTP-test bij Trainingen.',
-      'Estimated from your level, weight and age. Know it? Type it. Or do the FTP test in Workouts.'), ftpDial);
-    // The guess, in plain words, and that it may stay as it is.
+    const ftp = field('FTP', ask('ftp'), ftpDial);
+    // The guess; behind its ?, that it may stay as it is.
     const est = h('span');
-    const guess = h('p', { class: 'hint', 'aria-live': 'polite' }, est, ask('ftp'));
-    const say = () => {
-      est.textContent = T(`Dan schatten we je FTP op ${myFtp()} W: het vermogen dat je een uur lang volhoudt. Trainingen rekenen ermee. `,
-        `Then we estimate your FTP at ${myFtp()} W: the power you can hold for an hour. Workouts use it. `)
-        + T('Laat hem gerust zo: rij je eens 20 minuten flink door, dan zegt Waaier het als hij hoger is.',
-          'Feel free to leave it: ride hard for 20 minutes once, and Waaier says so when it is higher.');
-    };
+    const guess = h('p', { class: 'hint', 'aria-live': 'polite' }, est, ask('ftp',
+      T('Laat hem gerust zo: rij je eens 20 minuten flink door, dan zegt Waaier het als hij hoger is.',
+        'Feel free to leave it: ride hard for 20 minutes once, and Waaier says so when it is higher.')));
+    const say = () => { est.textContent = T(`Dan schatten we je FTP op ${myFtp()} W.`, `Then we estimate your FTP at ${myFtp()} W.`); };
     say();
     // The weight, and the age below it, stay here: a group hears neither
     // (profile), and of what comes from them a guess of the FTP to 25 W and
@@ -103,31 +94,29 @@ export function profileSheet(app, { first = false, then } = {}) {
     const hrDial = number('maxhr', T('Maximale hartslag', 'Maximum heart rate'), 120, 230, '',
       { get: myMaxHr, show: v => [String(v), !me.maxhr && guessed],
       set: v => { const was = me.maxhr; changeMe({ maxhr: Math.round(v) }); if (!was) draw(); } });
-    const maxhr = field([T('Maximale hartslag', 'Maximum heart rate'), ask('heart')],
-      !me.maxhr && T('Weet je hem? Typ hem. Anders schatten we hem uit je leeftijd.', 'Know it? Type it. Otherwise we estimate it from your age.'),
-      hrDial);
+    // Under their heading, Heart rate: so short names do.
+    const maxhr = field(T('Maximum', 'Maximum'), ask('heart',
+      T('Weet je hem? Typ hem. Anders schatten we hem uit je leeftijd.', 'Know it? Type it. Otherwise we estimate it from your age.')), hrDial);
     const age = field(T('Leeftijd', 'Age'), T('Voor de schatting van je FTP en je maximale hartslag. Je leeftijd blijft op je toestel: een groep hoort hem niet.',
       'To estimate your FTP and your maximum heart rate. Your age stays on your device: a group does not hear it.'),
       number('age', T('Leeftijd', 'Age'), 12, 99, '', { free: 40, show: unset, set: v => { changeMe({ age: Math.round(v) }); hrDial.update(); ftpDial.update(); say(); } }));
-    const lthr = h('div', { class: 'field tall' }, h('span', {}, h('b', {}, T('Drempelhartslag', 'Threshold heart rate'), ask('lthr')), h('small', {},
-      T('Je hartslag als je een uur zo hard rijdt als je kunt, meestal rond 90% van je maximum. Hoeft niet: met je eigen getal kloppen je hartslagzones beter.',
-        'Your heart rate riding as hard as you can for an hour, usually around 90% of your maximum. Optional: with your own number your heart rate zones fit better.'))),
+    const lthr = field(T('Drempel', 'Threshold'), ask('lthr'),
       number('lthr', T('Drempelhartslag', 'Threshold heart rate'), 100, 220, '', { free: Math.round(0.9 * myMaxHr()), show: unset }));
     // How strong, as one plain choice: picked, the FTP is guessed from it
     // again, and the best minute of a test goes with the FTP it gave.
-    const level = h('div', { class: 'field tall' }, h('span', {}, h('b', {}, T('Niveau', 'Level')),
-      me.ftp > 0 && h('small', {}, T('Kies er een, dan schatten we je FTP weer', 'Pick one to have your FTP estimated again'))),
+    const level = h('div', { class: 'field tall' }, named(T('Niveau', 'Level'),
+      me.ftp > 0 && T('Kies er een, dan schatten we je FTP weer.', 'Pick one to have your FTP estimated again.')),
       choice(T('Niveau', 'Level'), LEVELS.map(([id]) => [id, LEVEL()[id][0]]), me.ftp ? '' : me.level, v => set({ level: v, ftp: 0, map: 0 })));
     // The best minute of a ramp test, kept with its FTP: work above FTP leans
     // on it, while the two fit.
     const fitted = h('small', { 'aria-live': 'polite' });
     const fit = () => {
-      fitted.textContent = !me.map ? '' : fits(myFtp(), me.map)
-        ? T('Uit de FTP-test. Stappen boven je FTP rekenen ermee.', 'From the FTP test. Steps above your FTP use it.')
+      fitted.textContent = !me.map || fits(myFtp(), me.map) ? ''
         : T('Past niet bij je FTP, dus telt nu niet mee. Doe de test nog eens.', 'It does not fit your FTP, so it does not count now. Do the test again.');
     };
     fit();
-    const map = me.map > 0 && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Beste minuut', 'Best minute')), fitted),
+    const map = me.map > 0 && h('div', { class: 'field' }, h('span', {}, named(T('Beste minuut', 'Best minute'),
+      T('Uit de FTP-test. Stappen boven je FTP rekenen ermee.', 'From the FTP test. Steps above your FTP use it.')), fitted),
       number('map', T('Beste minuut', 'Best minute'), 100, 1500, ' W',
       { step: 5, free: 1, show: v => (v ? [v + ' W'] : unset(v)), set: v => { changeMe({ map: Math.round(v) }); fit(); } }));
     // The workout under way, in per cent: harder or easier for everyone, by who
@@ -144,7 +133,7 @@ export function profileSheet(app, { first = false, then } = {}) {
       group && !s.leads && !s.watching && c.own > 0 && step(T('Mijn eigen niveau', 'My own level'), T('Bovenop dat van de coach', 'On top of the coach’s'), ownText(s.own),
         x => setOwn(Math.min(1 + c.own, Math.max(1 - c.own, Math.round((s.own + x * 0.01) * 100) / 100))), 'own'),
     ];
-    const named = h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name);
+    const who = h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name);
     // The first time only what a first ride needs: a name, the rider, the
     // weight, the age (without it the guess of the FTP and of the heart's
     // maximum is far too high for who is 60), and how you ride now, in plain
@@ -153,7 +142,7 @@ export function profileSheet(app, { first = false, then } = {}) {
       return [
         h('p', {}, T('Een paar vragen, zodat trainingen en je snelheid bij je passen. Alles kun je later veranderen bij Instellingen.',
           'A few questions, so that workouts and your speed suit you. You can change it all later in Settings.')),
-        named, closet.view(set), weight, age,
+        who, closet.view(set), weight, age,
         h('div', { class: 'field tall' }, h('b', {}, T('Hoe fiets je nu?', 'How do you ride now?')),
           choice(T('Hoe fiets je nu?', 'How do you ride now?'),
             [...LEVELS.map(([id]) => [id, ...LEVEL()[id]]), ['own', T('Ik weet mijn FTP', 'I know my FTP'),
@@ -174,7 +163,7 @@ export function profileSheet(app, { first = false, then } = {}) {
     return [
       h('div', { class: 'tabs' }, choice(T('Instellingen', 'Settings'), [['rider', T('Renner', 'Rider')], ['body', T('Vorm', 'Fitness')], ['ride', T('Rijden', 'Riding')],
         ['view', T('Beeld', 'View')], ['screen', T('Scherm', 'Screen')]], tab, v => { tab = v; draw(); })),
-      tab === 'rider' && [named, closet.view(set)],
+      tab === 'rider' && [who, closet.view(set)],
       tab === 'body' && [percent, weight, ftp, !s && level, map, h('h3', {}, T('Hartslag', 'Heart rate')), maxhr, age, lthr],
       // The devices first: one that dropped out is connected again, or swapped, here.
       tab === 'ride' && [h('h3', {}, T('Trainer en sensoren', 'Trainer and sensors')), fill(kit, kitOf(app)),

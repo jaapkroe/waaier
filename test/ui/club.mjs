@@ -42,7 +42,9 @@ try {
     assert.equal(await peek(h.page, '(app) => app.config.clubs'), true, 'this one keeps them');
     await peek(h.page, `(app) => { app.config.clubs = ${keeps}; }`);
     await h.page.getByRole('button', { name: 'Maak er een vaste clublink van' }).click();
-    assert.match(await h.page.textContent('dialog'), says, 'how long it lasts');
+    await h.page.getByRole('button', { name: 'Uitleg: De vaste link' }).click();
+    await h.page.getByText(says).waitFor(); // how long it lasts
+    await h.page.keyboard.press('Escape');
     if (!keeps) { await h.page.keyboard.press('Escape'); await peek(h.page, '(app) => { app.config.clubs = true; }'); }
   }
   await h.page.getByRole('textbox', { name: 'Naam van de club' }).fill('WTC de Waaier!');

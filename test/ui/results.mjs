@@ -618,7 +618,7 @@ try {
   assert.equal(await jp.locator('.sums tbody tr').count(), 6);
   const form = board('Fitheid en vorm');
   assert.match(await form.locator('.stat').nth(2).innerText(), /^[+−]?\d+\nvorm$/);
-  await form.getByRole('button', { name: 'Wat betekent dit?' }).click();
+  await form.getByRole('button', { name: 'Uitleg: Fitheid en vorm' }).click();
   await jp.getByRole('dialog', { name: 'Fitheid, vermoeidheid en vorm' }).getByText(/^Vorm \(TSB\) is fitheid min vermoeidheid/).waitFor();
   await jp.keyboard.press('Escape');
   const ftps = await board('Je FTP').locator('li').allInnerTexts();

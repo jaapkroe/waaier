@@ -8,7 +8,7 @@ import { WORKOUTS } from './engine/workout.js';
 import { asked } from './engine/goals.js';
 import { GoalGraph } from './screens/graphs.js';
 import { store } from './store.js';
-import { T, choice, fill, fmt, h, icon, inkOn, lang, sheet, toggle } from './ui.js';
+import { T, choice, fill, fmt, h, icon, info, inkOn, lang, named, sheet, toggle } from './ui.js';
 
 // The parts, in the order of the settings: key, name, what it is, and
 // whether it is on until chosen otherwise.
@@ -240,16 +240,16 @@ export function screenTab(app, draw) {
   return [
     drawing(),
     PARTS().filter(([k]) => has[k] !== false).map(([k, name, what]) => [toggle(name, what, o[k], v => set({ [k]: v })),
-      k === 'riders' && o.riders && h('div', { class: 'field tall' }, h('b', {}, T('Bij elke renner', 'With each rider')),
-        choice(T('Bij elke renner', 'With each rider'), STATS().map(([k, name]) => [k, name]), statOf(!!s?.workout), v => set({ stat: v })),
-        h('p', { class: 'hint' }, T('Onderweg geeft een tik op je eigen naam de volgende.', 'On the way a tap on your own name gives the next.')))]),
+      k === 'riders' && o.riders && h('div', { class: 'field tall' }, named(T('Bij elke renner', 'With each rider'),
+        T('Onderweg geeft een tik op je eigen naam de volgende.', 'On the way a tap on your own name gives the next.')),
+        choice(T('Bij elke renner', 'With each rider'), STATS().map(([k, name]) => [k, name]), statOf(!!s?.workout), v => set({ stat: v })))]),
     row(T('Grootte', 'Size'), [['normal', T('Normaal', 'Normal')], ['big', T('Groot', 'Large')]], o.size, 'size'),
     row(T('Uiterlijk', 'Look'), [['light', T('Licht', 'Light')], ['dark', T('Donker', 'Dark')], ['clear', T('Doorzichtig', 'See-through')]], o.look, 'look'),
-    h('h3', {}, T('De getallen van de fietscomputer', 'The numbers of the cycle computer')),
+    h('h3', {}, T('De getallen van de fietscomputer', 'The numbers of the cycle computer'), info(T('De getallen', 'The numbers'),
+      T('Tik op een getal om te kiezen wat het toont. Onderweg geeft een tik op een getal het volgende van zijn soort.',
+        'Tap a number to choose what it shows. On the way a tap on a number gives the next of its kind.'))),
     h('div', { class: 'hud-nums' }, o.fields.map((f, i) => h('button', { type: 'button', onclick: () => pick(i) },
       h('span', { class: 'sr' }, i ? T(`Getal ${i + 1}: `, `Number ${i + 1}: `) : T('Het grote getal: ', 'The large number: ')),
       h('b', {}, all[f][0]), h('small', {}, all[f][1])))),
-    h('p', { class: 'hint' }, T('Tik op een getal om te kiezen wat het toont. Onderweg geeft een tik op een getal het volgende van zijn soort.',
-      'Tap a number to choose what it shows. On the way a tap on a number gives the next of its kind.')),
   ];
 }

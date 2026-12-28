@@ -7,7 +7,8 @@ import { blocksOf, expand, fromMmss, length, load, loose, mmss, nextTime, typedT
 import { changeMe } from '../main.js';
 import { myFtp, myLthr, myMaxHr } from '../session.js';
 import { me, store } from '../store.js';
-import { T, ZONES, btn, choice, fill, fmt, h, note, saveFile, sheet } from '../ui.js';
+import { T, ZONES, btn, choice, fill, fmt, h, info, named, note, saveFile, sheet } from '../ui.js';
+import { ask } from '../words.js';
 import { bars } from './graphs.js';
 
 const KINDS = {
@@ -134,11 +135,12 @@ export function editor(workout, done, old = false) {
   const yours = h('p', { class: 'hint' });
   function render() {
     overview();
-    yours.textContent = me.ftp ? T(`Dit zijn jouw watts, bij een FTP van ${ftp} W. Wie meerijdt, krijgt hetzelfde deel van de eigen FTP.`,
-      `These are your watts, at an FTP of ${ftp} W. Who rides along gets the same share of their own FTP.`)
-      : T(`Dit zijn jouw watts bij een geschatte FTP van ${ftp} W. Wie meerijdt, krijgt hetzelfde deel van de eigen FTP.`,
-        `These are your watts at an estimated FTP of ${ftp} W. Who rides along gets the same share of their own FTP.`);
-    fill(unit, h('b', {}, T('Vermogen in', 'Power in')),
+    yours.textContent = me.ftp ? T(`Dit zijn jouw watts, bij een FTP van ${ftp} W.`, `These are your watts, at an FTP of ${ftp} W.`)
+      : T(`Dit zijn jouw watts bij een geschatte FTP van ${ftp} W.`, `These are your watts at an estimated FTP of ${ftp} W.`);
+    fill(unit, named(T('Vermogen in', 'Power in'), info(T('Getallen invullen', 'Filling in numbers'),
+      T('Tik op een getal om het te typen, of veeg eroverheen. Tijd typ je zonder dubbele punt: 330 is 3:30.',
+        'Tap a number to type it, or swipe across it. Type times without the colon: 330 is 3:30.'),
+      T('Wie meerijdt, krijgt hetzelfde deel van de eigen FTP.', 'Who rides along gets the same share of their own FTP.'))),
       choice(T('Vermogen in', 'Power in'), [[false, '% FTP'], [true, 'watt']], inWatts, v => { inWatts = v; store.set('watts', v); render(); }));
     fill(list, w.blocks.map(blockRow));
   }
@@ -177,22 +179,18 @@ export function editor(workout, done, old = false) {
     return [
       h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name')), name),
       top, unit,
-      h('p', { class: 'hint' }, T('Tik op een getal om het te typen, of veeg eroverheen. Tijd typ je zonder dubbele punt: 330 is 3:30.',
-        'Tap a number to type it, or swipe across it. Type times without the colon: 330 is 3:30.')),
       list,
       yours,
-      guess && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Je FTP', 'Your FTP')),
-        h('small', {}, T('Geschat uit je niveau, gewicht en leeftijd. Weet je hem? Typ hem hier. Of doe de FTP-test bij Trainingen.',
-          'Estimated from your level, weight and age. Know it? Type it here. Or do the FTP test in Workouts.'))),
+      guess && h('div', { class: 'field' }, named(T('Je FTP', 'Your FTP'), ask('ftp')),
       dial({ label: T('Je FTP', 'Your FTP'), named: false, get: () => ftp, lo: 50, hi: 600, step: 5,
         show: v => [v + ' W', !me.ftp && T('geschat', 'estimated')], set: v => { ftp = Math.round(v); changeMe({ ftp }); render(); } })),
       h('div', { class: 'adds', role: 'group', 'aria-label': T('Toevoegen', 'Add') },
         [['warm', T('Warming-up', 'Warm-up')], ['block', T('Blok', 'Block')], ['interval', T('Interval', 'Intervals')],
         ['cool', T('Uitrijden', 'Cool-down')]].map(([k, text]) => btn(text, () => add(k), { ic: 'plus' }))),
       btn(T('Bewaar training', 'Save workout'), save, { cls: 'go wide big' }),
-      h('h3', {}, T('Bewaar als bestand', 'Save as a file')),
-      h('p', { class: 'hint' }, T('Een .zwo lezen Zwift en intervals.icu. Een Garmin leest het FIT-bestand: zet het met een kabel in de map Garmin/NewFiles.',
-        'Zwift and intervals.icu read a .zwo. A Garmin reads the FIT file: copy it with a cable into the folder Garmin/NewFiles.')),
+      h('h3', {}, T('Bewaar als bestand', 'Save as a file'), info(T('Bewaar als bestand', 'Save as a file'),
+        T('Een .zwo lezen Zwift en intervals.icu. Een Garmin leest het FIT-bestand: zet het met een kabel in de map Garmin/NewFiles.',
+          'Zwift and intervals.icu read a .zwo. A Garmin reads the FIT file: copy it with a cable into the folder Garmin/NewFiles.'))),
       h('div', { class: 'row two' },
         btn('.zwo', () => toFile('zwo'), { ic: 'download', 'aria-label': T('Bewaar als .zwo', 'Save as .zwo') }),
         btn('FIT', () => toFile('fit'), { ic: 'download', 'aria-label': T('Bewaar als FIT', 'Save as FIT') })),

@@ -217,7 +217,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await page.waitForFunction(() => [...document.querySelectorAll('.map .tiles img')].every(i => i.complete)); await see('summary-workout');
   await tap(/belasting \(TSS\)/); await see('explain'); await page.keyboard.press('Escape');
   await tap('Terug'); await page.getByRole('radio', { name: 'Verloop' }).click(); await see('rides-progress');
-  await tap('Wat betekent dit?'); await see('load'); await page.keyboard.press('Escape');
+  await tap('Uitleg: Fitheid en vorm'); await see('load'); await page.keyboard.press('Escape');
   await page.getByRole('radio', { name: 'Records' }).click(); await see('rides-records');
   await page.getByRole('radio', { name: 'Ritten' }).click();
   // A backup put back: what is in it, and what is new here.

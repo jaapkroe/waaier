@@ -4,7 +4,7 @@ import { store } from '../store.js';
 import * as endurain from '../endurain.js';
 import * as icu from '../intervals.js';
 import * as strava from '../strava.js';
-import { T, btn, h, note, sheet, toggle } from '../ui.js';
+import { T, btn, h, info, note, sheet, toggle } from '../ui.js';
 import { HOME } from '../where.js';
 
 // Each ride to it by itself, once linked: chosen for each way out.
@@ -26,8 +26,7 @@ export function linkSheet(app, changed) {
   return sheet(T('Apps koppelen', 'Link accounts'), draw => {
     const redraw = () => { draw(); changed?.(); };
     const service = ({ name, x, what, on, again, connect, off }) => [
-      h('h3', {}, name),
-      h('p', { class: 'hint' }, what),
+      h('h3', {}, name, info(name, what)),
       h('div', { class: 'field' }, h('span', { class: 'state' }, h('i', { class: 'lamp' + (on ? ' on' : '') }),
         h('span', {}, on ? T('Gekoppeld', 'Linked') : again || T('Niet gekoppeld', 'Not linked'))),
       on ? btn(T('Ontkoppelen', 'Disconnect'), () => { off(); redraw(); }, { 'aria-label': T(`${name} ontkoppelen`, `Disconnect ${name}`) })

@@ -168,12 +168,17 @@ export function choice(label, options, value, pick) {
     h('button', { type: 'button', role: 'radio', 'aria-checked': String(v === value), onclick: () => pick(v) }, sub ? [h('b', {}, text), h('small', {}, sub)] : text)));
 }
 
-// beside: an element next to the switch, not in it, as a ? that says what it means.
-export function toggle(label, hint, on, set, beside) {
-  const el = h('button', { type: 'button', class: 'toggle', role: 'switch', 'aria-checked': String(!!on), onclick: () => set(!on) },
-    h('span', { class: 'toggle-text' }, h('b', {}, label), hint && h('small', {}, hint)), h('i', {}));
-  return beside ? h('div', { class: 'beside' }, el, beside) : el;
-}
+// The ? beside a name: what it is or does, in a sheet; 44 px to tap. What explains goes behind it, what says how things are now, or
+// warns, stays in view. lines: texts, or one function that opens a sheet of its own (words.js).
+export const info = (name, ...lines) => btn(T(`Uitleg: ${name}`, `Explained: ${name}`),
+  typeof lines[0] === 'function' ? lines[0] : () => sheet(name, () => lines.filter(Boolean).map(l => h('p', {}, l))), { ic: 'ask', bare: true, cls: 'ask' });
+
+// The name of a setting, with what it does behind a ?: a text, or a ? made elsewhere. The joiner keeps the ? on the line of the last word.
+export const named = (label, what) => h('b', {}, label, what && '\u2060', typeof what === 'string' ? info(label, what) : what);
+
+// A switch, with its name (named) before it. The whole row is its target.
+export const toggle = (label, what, on, set) => h('div', { class: 'toggle' }, named(label, what),
+  h('button', { type: 'button', role: 'switch', 'aria-label': label, 'aria-checked': String(!!on), onclick: () => set(!on) }, h('i', {})));
 
 // White or black, whichever reads on a colour: white when it reaches 4.5:1.
 export function inkOn(hex) {

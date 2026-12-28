@@ -72,9 +72,12 @@ try {
     const p = s.profile();
     return [p.ftp, p.est, p.maxhr, p.lthr, s.myFtp(), s.myMaxHr()];
   }), [200, true, 0, 0, 200, 185]);
-  // Under the weight, the weight: it stays here.
-  const kg = a.page.locator('.field', { has: a.page.getByRole('button', { name: /^Gewicht \d/ }) });
-  assert.equal(await kg.locator('small').first().innerText(), 'Blijft op je toestel: een groep hoort hem niet.');
+  // What explains is behind the ? beside the name: of the weight, that it stays here. In the sheet itself nothing of it.
+  const stays = a.page.getByText('Blijft op je toestel: een groep hoort hem niet.');
+  assert.equal(await stays.count(), 0, 'no explanation in view');
+  await a.page.getByRole('button', { name: 'Uitleg: Gewicht', exact: true }).click();
+  await stays.waitFor();
+  await a.page.keyboard.press('Escape');
   // A word explained where it stands, with a ?: the FTP; from there all the
   // words, each to tap, and not the list again from one of them.
   await a.page.getByRole('button', { name: 'Uitleg: FTP', exact: true }).click();

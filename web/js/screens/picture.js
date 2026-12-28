@@ -6,7 +6,7 @@
 // the weather changes on the way, and `wind`).
 import { FORCES, SEASONS, TIMES, WAYS, WEATHERS, anyWay, course, keep, skyOf } from '../engine/sky.js';
 import { me, saveMe, store } from '../store.js';
-import { T, btn, choice, h, note, sheet, toggle } from '../ui.js';
+import { T, btn, choice, h, info, named, note, sheet, toggle } from '../ui.js';
 import { SCALES, detail3d, scale3d, screenScale, textures3d } from '../view/choice3d.js';
 import { sharp } from '../view/meter.js';
 import { palette } from '../view/world.js';
@@ -84,19 +84,17 @@ function skySheet({ plan, lat, solo, set, redraw }) {
     return [
       row(T('Seizoen', 'Season'), 'season', SEASONS, SEASON()),
       row(T('Tijd van de dag', 'Time of day'), 'time', TIMES, TIME()),
-      h('div', { class: 'field tall' }, h('b', {}, T('Weer', 'Weather')),
+      h('div', { class: 'field tall' }, named(T('Weer', 'Weather'), info(T('Het weer van de rit', 'The weather of the ride'),
+        T('Zomer, overdag, helder en geen wind, tot je iets anders kiest: dat blijft dan, rit na rit.',
+          'Summer, by day, clear and no wind, until you pick something else: that then stays, ride after ride.'),
+        T('Wisselend gaat van helder naar bewolkt, een bui en weer droog: elke rit anders.', 'Changing goes from clear to cloudy, a shower and dry again: different each ride.'),
+        !solo && T('Iedereen in de groep rijdt in hetzelfde weer.', 'Everyone in the group rides in the same weather.'),
+        T('Je ziet het in de 2D- en de 3D-wereld; straatbeeld toont de foto’s zoals ze zijn. Welke je ziet, kies je bij Instellingen, onder Beeld.',
+          'You see it in the 2D and the 3D world; street view shows the photos as they are. Which you see, you choose in Settings, under View.'))),
         choice(T('Weer', 'Weather'), [...WEATHERS, 'changing'].map(v => [v, WEATHER()[v]]), plan.changing ? 'changing' : s.weather,
           // Cloudy is the nearest to it, for an app that knows no changing weather (sky.js).
-          v => (v === 'changing' ? put({ weather: 'clouds' }, { changing: course() }) : put({ weather: v }, { changing: undefined }))),
-        plan.changing && h('p', { class: 'hint' }, T('Van helder naar bewolkt, een bui en weer droog: elke rit anders',
-          'From clear to cloudy, a shower and dry again: different each ride')
-          + (solo ? '.' : T(', voor iedereen in de groep gelijk.', ', the same for everyone in the group.')))),
+          v => (v === 'changing' ? put({ weather: 'clouds' }, { changing: course() }) : put({ weather: v }, { changing: undefined })))),
       windField(plan.wind, wind => put({}, { wind })),
-      h('p', { class: 'hint' }, T('Zomer, overdag, helder en geen wind, tot je iets anders kiest: dat blijft dan, rit na rit. ',
-        'Summer, by day, clear and no wind, until you pick something else: that then stays, ride after ride. ')
-        + (solo ? '' : T('Iedereen in de groep rijdt erin. ', 'Everyone in the group rides in it. '))
-        + T('In de 2D- en de 3D-wereld; straatbeeld toont de foto’s zoals ze zijn. Welke je ziet, kies je bij Instellingen, onder Beeld.',
-          'In the 2D and the 3D world; street view shows the photos as they are. Which you see, you choose in Settings, under View.')),
     ];
   });
 }
@@ -107,11 +105,12 @@ const ROSE = [315, 0, 45, 270, null, 90, 225, 180, 135];
 function windField(wind, put) {
   const force = T('Windkracht', 'Wind force'), from = T('Waar de wind vandaan komt', 'Where the wind comes from'), names = FROM();
   return [
-    h('div', { class: 'field tall fifths' }, h('b', {}, force),
+    h('div', { class: 'field tall fifths' }, named(force,
+      T('Tegenwind remt, rugwind duwt, en bij zijwind rijdt een groep vanaf windkracht 4 in waaiers.',
+        'A headwind slows you, a tailwind pushes, and in a side wind of force 4 or more a group rides in echelons.')),
       choice(force, [[0, T('Geen', 'None')], ...FORCES.map(x => [x, String(x)])], wind?.bft || 0,
         bft => put(bft ? { ...(wind || { from: anyWay(), any: true }), bft } : undefined)),
-      wind && h('p', { class: 'hint' }, T('Tegenwind remt, rugwind duwt, en bij zijwind rijdt een groep vanaf windkracht 4 in waaiers. Een rit met wind geeft geen records.',
-        'A headwind slows you, a tailwind pushes, and in a side wind of force 4 or more a group rides in echelons. A ride with wind sets no records.'))),
+      wind && h('p', { class: 'hint' }, T('Een rit met wind geeft geen records.', 'A ride with wind sets no records.'))),
     wind && h('div', { class: 'field tall rose' }, h('b', {}, from),
       choice(from, ROSE.map(x => [x, x === null ? T('Elke rit anders', 'Different each ride') : names[WAYS.indexOf(x)]]), wind.any ? null : wind.from,
         x => put(x === null ? { bft: wind.bft, from: anyWay(), any: true } : { bft: wind.bft, from: x }))),
@@ -136,30 +135,30 @@ export function viewField(app, draw, { world = true, street = true } = {}) {
     if (x === 'street' && !store.get('told.street')) { streetSheet(app, () => set(x)); return; }
     setPicture(x); draw(); app.refresh();
   };
+  const without = (!world && v !== '2d' && T('Deze route heeft geen 3D-wereld: je ziet de getekende weg.', 'This route has no 3D world: you see the drawn road.'))
+    || (!street && v === 'street' && T('Een eigen GPX-route krijgt geen foto’s: hij kan bij je huis beginnen.',
+      'A GPX route of your own gets no photos: it may start at your home.'));
   return [
-    h('div', { class: 'field tall' }, h('b', {}, T('Wereld', 'World')),
+    h('div', { class: 'field tall' }, named(T('Wereld', 'World'), info(T('Wereld', 'World'),
+      T('2D: de getekende weg, licht voor elk toestel.', '2D: the drawn road, light for every device.'),
+      T('3D: de wereld van de route, met zijn huizen, bomen en bergen.', '3D: the world of the route, with its houses, trees and mountains.'),
+      all.length ? T('Straatbeeld: ', 'Street view: ') + photos() : T('Straatbeeld biedt deze server niet aan.', 'This server does not offer street view.'))),
       choice(T('Wereld', 'World'), views, views.some(o => o[0] === v) ? v : '3d', set),
-      h('p', { class: 'hint' }, v === '2d' ? T('De getekende weg: licht voor elk toestel.', 'The drawn road: light for every device.')
-        : v === '3d' ? T('De wereld van de route, met zijn huizen, bomen en bergen.', 'The world of the route, with its houses, trees and mountains.')
-          : photos(),
-      !world && v !== '2d' && T(' Deze route heeft geen 3D-wereld: je ziet de getekende weg.', ' This route has no 3D world: you see the drawn road.'),
-      !street && v === 'street' && T(' Een eigen GPX-route krijgt geen foto’s: hij kan bij je huis beginnen.',
-        ' A GPX route of your own gets no photos: it may start at your home.')),
-      !all.length && h('p', { class: 'hint' }, T('Straatbeeld biedt deze server niet aan.', 'This server does not offer street view.'))),
+      without && h('p', { class: 'hint' }, without)),
     v !== '2d' && h('div', { class: 'field' }, h('b', {}, 'Detail'),
       choice(T('Detail van de 3D-wereld', 'Detail of the 3D world'),
         [[0, T('Laag', 'Low')], [1, T('Normaal', 'Normal')], [2, T('Hoog', 'High')]], detail3d(),
         x => { store.set('detail3d', x); draw(); app.refresh(); })),
-    v !== '2d' && h('div', { class: 'field tall' }, h('span', {}, h('b', {}, T('Scherpte', 'Sharpness')),
-      h('small', {}, T(`Automatisch tekent zo fijn als je scherm, hier ${times(screenScale())}. Meer is fijner dan het scherm: gladdere randen, maar meer rekenwerk. `
+    v !== '2d' && h('div', { class: 'field tall' }, named(T('Scherpte', 'Sharpness'),
+      T(`Automatisch tekent zo fijn als je scherm, hier ${times(screenScale())}. Meer is fijner dan het scherm: gladdere randen, maar meer rekenwerk. `
         + 'Is het te zwaar, dan tekent hij vanzelf grover.',
       `Automatic draws as finely as your screen, here ${times(screenScale())}. More is finer than the screen: smoother edges, but more work. `
-        + 'When it is too heavy, it draws coarser by itself.'))),
+        + 'When it is too heavy, it draws coarser by itself.')),
       h('div', { class: 'thirds' }, choice(T('Scherpte', 'Sharpness'), [[0, T('Automatisch', 'Automatic')], ...SCALES.map(x => [x, times(x)])], scale3d(),
         x => { store.set('scale3d', x || undefined); draw(); app.refresh(); }))),
     v !== '2d' && toggle(T('Texturen', 'Textures'),
-      T('Gras, asfalt, baksteen, huid: beelden op de grond, de wegen, de huizen, de borden en de renners; uit: effen kleuren',
-        'Grass, asphalt, brick, skin: pictures on the ground, the roads, the houses, the signs and the riders; off: plain colours'),
+      T('Gras, asfalt, baksteen, huid: beelden op de grond, de wegen, de huizen, de borden en de renners. Uit: effen kleuren.',
+        'Grass, asphalt, brick, skin: pictures on the ground, the roads, the houses, the signs and the riders. Off: plain colours.'),
       textures3d(), x => { store.set('textures3d', x); draw(); app.refresh(); }),
     v === 'street' && all.length > 0 && streetField(app, draw),
   ];

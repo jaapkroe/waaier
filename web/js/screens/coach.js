@@ -497,11 +497,10 @@ export function groupSheet(watched = false) {
           x.aimed > 0 && stat(fmt.pct(x.on / x.aimed), T(`op doel, ${fmt.time(x.on)}`, `on target, ${fmt.time(x.on)}`))),
         zoneBar(x.zones, ZONES.slice(1), T('Vermogenszones', 'Power zones')),
         x.hrzones.some(Boolean) && zoneBar(x.hrzones, ZONES.slice(1), T('Hartslagzones', 'Heart rate zones')))),
-      sums.length > 0 && h('p', { class: 'hint' }, T('Per zone de tijd erin, van zone 1 (heel rustig) tot de hoogste. '
-        + 'Op doel: binnen 5% (minstens 8 W) van het eigen doel, over 3 seconden. ', 'The time in each zone, from zone 1 (very easy) to the highest. '
-        + 'On target: within 5% (at least 8 W) of one’s own target, over 3 seconds. ')
-        + (lead ? T('Alleen wie de training leidt, ziet de watts.', 'Only who leads the workout sees the watts.')
-          : T('De watts ziet alleen wie de training leidt.', 'Only who leads the workout sees the watts.')), ask('aim')),
+      sums.length > 0 && h('p', { class: 'hint' }, lead ? T('Alleen wie de training leidt, ziet de watts.', 'Only who leads the workout sees the watts.')
+        : T('De watts ziet alleen wie de training leidt.', 'Only who leads the workout sees the watts.'), ask('aim',
+        T('Per zone de tijd erin, van zone 1 (heel rustig) tot de hoogste. Op doel: binnen 5% (minstens 8 W) van het eigen doel, over 3 seconden.',
+          'The time in each zone, from zone 1 (very easy) to the highest. On target: within 5% (at least 8 W) of one’s own target, over 3 seconds.'))),
       lead && sums.length > 0 && btn(T('Bewaar als bestand voor een spreadsheet', 'Save as a file for a spreadsheet'), () => save(sums), { ic: 'download', cls: 'wide' }),
     ];
   });

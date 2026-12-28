@@ -86,7 +86,7 @@ a.btn { text-decoration: none; }
 .board { display: flex; flex-direction: column; gap: 12px; padding: 16px; background: var(--paper); border-radius: 10px; width: 100%; }
 .board.line { flex-direction: row; align-items: center; gap: 14px; min-height: 60px; padding: 10px 16px; }
 .board.line b, .field b, .pick b, .rider b, .toggle b { display: block; line-height: 1.25; }
-.board.line small, .field small, .pick small, .rider small, .toggle small { display: block; }
+.board.line small, .field small, .pick small, .rider small { display: block; }
 .board.alert { background: var(--alert); }
 /* An address to copy, as chrome://flags: whole at a tap, broken anywhere. */
 .literal { font-weight: 600; overflow-wrap: anywhere; user-select: all; -webkit-user-select: all; }
@@ -172,17 +172,21 @@ a.btn { text-decoration: none; }
 .choice.rows button { text-align: left; }
 .choice.rows b, .choice.rows small { display: block; }
 .choice [aria-checked=true] small { color: var(--line); }
-.toggle { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; width: 100%; }
+.toggle { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; width: 100%; }
+/* A tap anywhere on the row is one on the switch; the ? beside its name lies over it. */
+.toggle > button { flex: none; display: flex; align-items: center; min-height: 44px; }
+.toggle > button::before { content: ''; position: absolute; inset: 0; }
+.toggle .ask { position: relative; }
 .toggle i { flex: none; width: 56px; height: 34px; border-radius: 17px; background: var(--mute); position: relative; transition: background .15s; }
 .toggle i::after { content: ''; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .15s; }
-.toggle[aria-checked=true] i { background: var(--go); }
-.toggle[aria-checked=true] i::after { left: 26px; }
+.toggle [aria-checked=true] i { background: var(--go); }
+.toggle [aria-checked=true] i::after { left: 26px; }
 /* A ? beside a word says what it means: small to see, 44 px to tap; in a
    line of text it does not push the lines apart. */
 .btn.ask { min-width: 44px; min-height: 44px; margin: -11px -8px -11px -4px; padding: 0; vertical-align: middle; background: none; box-shadow: none; color: var(--go-text); }
 .btn.ask .icon { width: 22px; height: 22px; }
 .beside { display: flex; align-items: center; gap: 4px; }
-.beside > .toggle { flex: 1; min-width: 0; }
+.beside > .btn:not(.ask) { flex: 1; min-width: 0; }
 .beside > .ask { margin: 0 -8px 0 0; }
 /* A value to tap for what it is: dots under its name. */
 .stepper .about { display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 8px; }
