@@ -43,7 +43,7 @@ test('the block of the light has each number where the shaders read it', () => {
 // The shaders look the clouds over a place up at that place and uSpan.zw: so for them to go east that points west.
 test('the clouds drift the way the ride’s wind goes', () => {
   const sky = { season: 'summer', time: 'day', weather: 'clouds', lat: 52 }, drift = wind => { const { l, write } = light({ ...sky, wind }); return { l, at: write(100, true).slice(38, 40).map(Math.round) }; };
-  for (const code of [CLOUDS, SKY_FS]) assert.match(code, / \+ uSpan\.zw/);
+  for (const code of [CLOUDS, ...SKY_FS]) assert.match(code, / \+ uSpan\.zw/);
   assert.deepEqual(drift({ bft: 3, from: 270 }).at.map(v => v + 0), [-1145, 0], 'from the west to the east');
   assert.deepEqual(drift({ bft: 6, from: 0 }).at.map(v => v + 0), [0, 2290], 'from the north to the south, twice as fast');
   const [x, y] = drift(null).at;

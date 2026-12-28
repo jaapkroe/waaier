@@ -81,7 +81,7 @@ try {
     // The sky by day straight up from the horizon, with fewer and more clouds: how much of it is not blue.
     const [{ Light }, { SKY_FS, SKY_VS }, { skyOf }] = await Promise.all(['/js/view/light.js', '/js/view/shaders/sky.js', '/js/engine/sky.js'].map(x => import(x)));
     const p = gl.createProgram();
-    for (const [kind, src] of [[gl.VERTEX_SHADER, SKY_VS], [gl.FRAGMENT_SHADER, SKY_FS]]) { const s = gl.createShader(kind); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); }
+    for (const [kind, src] of [[gl.VERTEX_SHADER, SKY_VS], [gl.FRAGMENT_SHADER, SKY_FS[2]]]) { const s = gl.createShader(kind); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); }
     gl.linkProgram(p);
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
     const u = k => gl.getUniformLocation(p, k), target = gl.createTexture();

@@ -11,8 +11,7 @@ uniform mat3 uRay;
 out float vY;
 out vec3 vWay;
 void main() { gl_Position = vec4(aXY, 1.0, 1.0); vY = aXY.y; vWay = uRay * vec3(aXY, 1.0); }`;
-const STEPS = 8;
-export const SKY_FS = `#version 300 es
+const drawn = steps => `#version 300 es
 precision highp float;
 ${SCENE}
 in float vY;
@@ -28,9 +27,8 @@ out vec4 o;
 // them (CLOUDS' thick) the higher: one looks through them in STEPS, from the near side on, and each spot is lit by how much of them lies
 // between it and the sun. So a heap is white on its sunny side and on top, grey in its own shade and at its foot. Towards the horizon,
 // where a sheet of them would be a line, they lie as if the earth were not as wide.
-const int STEPS = ${STEPS};
+const int STEPS = ${steps};
 const float TALL = 700.0;
-float dither() { return fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))); }
 // How much of a heap there is h of its height up, where t of it lies under and over it.
 float heap(float t, float h) { return t - 1.9 * h * h - 0.3 * smoothstep(0.1, 0.0, h); }
 // How much of it frays away: heaps on its heaps, and the more the higher.
@@ -45,16 +43,16 @@ vec3 painted(vec3 d) {
   c += uShine * uSun * (smoothstep(0.99962, 0.99984, s) + 0.35 * pow(s, 900.0)) * exp2(-2.0 * uTop.a);
   if (uLow.a < 0.5 || uTop.a <= 0.0 || up <= 0.0) return c;
   highp vec2 way = d.xy / (up + 0.2), from = uEye + uSpan.zw, to = uToSun.xy / max(uToSun.z, 0.35) * 170.0;
-  float far = smoothstep(0.0, 0.14 + 0.3 * uTop.a, up), all = 0.0, k = 0.0, lit = 0.0, start = 0.32 + 0.36 * dither();
+  float far = smoothstep(0.0, 0.14 + 0.3 * uTop.a, up), all = 0.0, k = 0.0, lit = 0.0;
   for (int i = 0; i < STEPS && k < 0.97; i++) {
-    float h = (float(i) + start) / float(STEPS);
+    float h = (float(i) + 0.5) / float(STEPS);
     highp vec2 at = from + way * (${SKY_UP.toFixed(1)} + h * TALL);
     float t = thick(at, 0.0);
     if (heap(t, h) <= -0.2) continue;
     // Frayed otherwise at every height: so its side is of heaps as well, not of stripes up.
     t = min(t, thick(at + h * vec2(410.0, -290.0), 0.0) + 0.6) - 1.5 * fray(at + h * vec2(520.0, 370.0), h);
     all = max(all, t);
-    float here = smoothstep(-0.05, 0.7, heap(t, h)) * 0.6 * (1.0 - k);
+    float here = smoothstep(-0.05, 0.7, heap(t, h)) * ${(1 - 0.4 ** (8 / steps)).toFixed(3)} * (1.0 - k);
     if (here <= 0.0) continue;
     float shade = max(heap(thick(at + to, 0.0) - 0.2, h + 170.0 / TALL), 0.0) + 0.45 * max(heap(thick(at + to * 2.4, 0.0), h + 400.0 / TALL), 0.0);
     lit += here * mix(0.1, 1.08, exp(-1.5 * shade)) * (0.55 + 0.45 * smoothstep(0.0, 0.35, h));
@@ -78,5 +76,5 @@ void main() {
   o = vec4(min(vY < uHorizon ? hazeTo(d) : c, 1.0), 1.0);
 }`;
 
-// The same at the low detail, for a phone that has little to spare: the clouds in half as many steps.
-export const SKY_LOW_FS = SKY_FS.replace(`STEPS = ${STEPS};`, `STEPS = ${STEPS / 2};`);
+// By detail, low, normal and high: with fewer steps the clouds are less work, and their sides show them as fine teeth.
+export const SKY_FS = [6, 10, 14].map(drawn);
