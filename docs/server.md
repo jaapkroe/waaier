@@ -7,8 +7,9 @@ fetch itself. The riding happens on the phones: each moves its own rider
 
 Rooms live in memory. There are no accounts and there is no database. On disk it
 keeps map tiles, the 3D worlds it made for riders' own routes and for who
-explores, with `CLUBS_FILE` the [clubs](#clubs) made in the app, and with
-`-games` a [log of the rides](#game-log).
+explores, with `CLUBS_FILE` the [clubs](#clubs) made in the app, with
+`ROOMS_FILE` the rooms [while it restarts](#over-a-restart), and with `-games` a
+[log of the rides](#game-log).
 
 Browser and server talk JSON over a websocket at `/ws`. `t` says what a message
 is. The code of a message is in `room.go` and `hub.go`, on the app's side in
@@ -155,8 +156,8 @@ sleeps, and its host and coach as a hash of the number their browser sends. No
 names, addresses or levels of riders, and no rides. The server reads it as it
 starts and writes it when a club is made, changed or gone, whole, beside the old
 one and then in its place. Lines that are no club are left out, and the file as
-it was stays beside it as `.bad`. A ride that was going on is not in it: the app
-sees that, and who rides goes on alone.
+it was stays beside it as `.bad`. A ride that was going on is not in it, but in
+that of the rooms ([over a restart](#over-a-restart)).
 
 `CLUBS` names clubs that are always there, and go first, with the key of their
 host:
@@ -186,6 +187,24 @@ and the call stay apart. Four at most ride along with one, a locked room takes
 no one new, and a chain of them does not work. A room that rides along says in
 its line of `trail` which `ride` it is in and how many cannot ride yet (`loads`),
 so the start waits for them too.
+
+## Over a restart
+
+With `ROOMS_FILE` a ride goes on over a restart (`rooms.go`). Told to stop
+(SIGTERM or SIGINT), the server writes each room that has riders to that file:
+its plan, route, ride, clock and roles, and of each rider the place, its key,
+the profile and the times. It leaves out addresses and heart rates. The server
+that starts next reads the file, removes it, and has the rooms there with every
+rider away.
+
+The phones do the rest: they ride on by themselves meanwhile, connect again
+within some seconds, and each finds its place by its key. The clock of a workout
+runs on by the time of day. The calls are made anew. Who stays away is let go
+after 30 minutes, as ever.
+
+A server that is killed or crashes writes nothing. Then, without the file, or
+with one over 30 minutes old, the rides are gone: the app sees that, and who
+rides goes on alone.
 
 ## The call
 

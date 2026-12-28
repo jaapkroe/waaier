@@ -2,7 +2,9 @@
 # this machine (docs/hosting.md):
 #   cp deploy/waaier.env.example deploy/waaier.env   # fill in what you use
 #   GIT_SHA=$(git rev-parse --short HEAD) docker compose -f deploy/compose.yaml up -d --build
-# Rooms live in memory: a restart ends the rides in progress. The clubs made
+# Rooms live in memory. Stopped, the server writes those with riders in them,
+# with their names, to ROOMS_FILE, and the next one reads and removes it: the
+# rides go on over a restart. The clubs made
 # in the app are kept in the volume clubs (CLUBS_FILE), without who rides in
 # them, so that their links go on working. No game log
 # here (docs/server.md, "Game log"): of the rides the server keeps nothing
@@ -24,6 +26,7 @@ services:
     environment:
       TRUSTED_PROXIES: "0.0.0.0/0,::/0"
       CLUBS_FILE: /clubs/clubs.jsonl
+      ROOMS_FILE: /clubs/rooms.json
     # Optional settings; with compose the TURN secret goes here too
     # (TURN_SECRET), so keep the file to yourself.
     env_file: waaier.env

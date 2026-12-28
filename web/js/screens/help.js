@@ -226,6 +226,9 @@ function where(app) {
         + 'and each ride alone that you keep. Not the name of a route or workout of your own. Who only watches or coaches is not in it.')
       : T('Deze server bewaart niets van je ritten. Een groep staat alleen in zijn geheugen, zolang hij bestaat.',
         'This server keeps nothing of your rides. A group is only in its memory, for as long as it lasts.'),
+    // The groups over a restart (ROOMS_FILE).
+    app.config.rooms && T('Alleen terwijl hij opnieuw start, staat je groep even in een bestand, met jullie namen, zodat de rit daarna verdergaat.',
+      'Only while it restarts, your group is in a file for a moment, with your names, so that the ride goes on after.'),
     // Clubs that outlive a restart (CLUBS_FILE).
     app.config.clubs && T('Van een club bewaart hij de naam, de vaste tijd, het plan en de route, zodat de link blijft werken. Niet wie erin reden.',
       'Of a club it keeps the name, the weekly time, the plan and the route, so that the link keeps working. Not who rode in it.')],

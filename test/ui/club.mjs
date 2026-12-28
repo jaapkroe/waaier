@@ -3,7 +3,8 @@
 // and coaches from her screen, levels set before the start, the club on the
 // home screen; an open ride,
 // a group that rides along with it, and a phone beside a laptop; and the
-// server restarted, after which the club is there again (CLUBS_FILE).
+// server restarted, after which the club is there again (CLUBS_FILE), and the
+// ride in it goes on (ROOMS_FILE).
 // About a minute: node test/ui/club.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
@@ -473,8 +474,9 @@ try {
     + 'comes back so after a closed tab, sees the group after, and rides along with one');
 
   // The server restarted with a club in the lobby: it is there again, and
-  // Nora its host, though Emma is there first. Restarted during a ride: that
-  // ride is gone, each rides on alone, and the club's link still works.
+  // Nora its host, though Emma is there first. Restarted during a ride with a
+  // file for it (ROOMS_FILE): they ride on together, in the same ride. Without:
+  // that ride is gone, each rides on alone, and the club's link still works.
   const restart = async () => { stop(); await sleep(500); stop = await serve(env); };
   const nora = await rider(b, 'Nora', { ftp: 210, color: 2 }, { set });
   const emma = await rider(b, 'Emma', { ftp: 220, color: 6 }, { set, lang: 'en', path: '' });
@@ -497,11 +499,22 @@ try {
   const hosts = '(app, net) => net.room?.riders.length === 2 && net.room.host === net.you && !net.room.stands';
   await until('Nora its host', () => peek(nora.page, hosts));
   await shot(nora, 'club-restarted-host');
+  env.ROOMS_FILE = join(dir, 'rooms.json');
   await restart();
   await until('both back by themselves', async () => await peek(nora.page, hosts) && await peek(emma.page, '(app, net) => net.online && net.room.riders.length === 2'), 25000);
   for (const r of [nora, emma]) await demo(r.page);
   await nora.page.getByRole('button', { name: /Start de rit/ }).click();
   for (const r of [nora, emma]) await until(`${r.name} rides`, () => peek(r.page, '(app) => app.session?.ride.d > app.session.start + 5'), 25000);
+  const ride = '(app, net) => [app.session.rideNo, net.you, net.room.clock.at].join()', were = [await peek(nora.page, ride), await peek(emma.page, ride)];
+  await restart();
+  for (const [i, r] of [nora, emma].entries()) {
+    await until(`${r.name} back in the ride`, () => peek(r.page, '(app, net) => net.online && !app.session.solo && net.room.phase === "ride" && net.room.riders.every(p => p.on)'), 25000);
+    assert.equal(await peek(r.page, ride), were[i], 'the same ride, place and clock');
+    const d = await peek(r.page, '(app) => app.session.others[0].d');
+    await until(`${r.name} sees the other ride on`, () => peek(r.page, `(app) => app.session.others[0].d > ${d} + 10`));
+    await shot(r, 'club-ride-goes-on-' + r.name);
+  }
+  delete env.ROOMS_FILE;
   await restart();
   for (const [r, says] of [[nora, /^De server is opnieuw gestart en kent deze rit niet meer\. Je rijdt alleen verder/], [emma, /^The server restarted and no longer knows this ride\. You ride on alone/]]) {
     await until(`${r.name} alone`, () => peek(r.page, '(app, net) => app.screen === "ride" && app.session?.solo && !net.room'), 25000);
@@ -515,7 +528,7 @@ try {
   nora.page.on('dialog', d => d.accept());
   await nora.page.goto(`http://localhost:${PORT}/c/donderdagclub`);
   await until('Nora back in her club', () => peek(nora.page, '(app, net) => net.room?.club === "donderdagclub" && net.room.host === net.you && !net.room.stands && net.room.phase === "lobby"'));
-  console.log('ok  the server restarted: the club is there with its time, plan and host, also for who opens its link; who rode rides on alone');
+  console.log('ok  the server restarted: the club is there with its time, plan and host, also for who opens its link; who rode rides on together, or without a file for it alone');
 
   assert.deepEqual(all.flatMap(r => r.errors).filter(e => !/ERR_CONNECTION_REFUSED/.test(e)), [], 'but that the server was away');
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');

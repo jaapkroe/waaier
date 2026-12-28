@@ -4,10 +4,11 @@ Waaier is one small program with the web app inside. It needs a machine that
 stays on, a domain name, and a reverse proxy in front for https and websockets.
 No database, no accounts.
 
-Groups live in memory. Restart the server and they are gone: who rides goes on
-alone and keeps the ride, but without the others and the call, so do it when
-nobody is on the bike. The clubs made in the app are there again, from a small
-file in a volume of their own. What else it keeps on disk is in
+Groups live in memory. Restart or update the server and they wait in a file
+until it is back: who rides goes on, and has the others again within some
+seconds ([server.md](server.md#over-a-restart)). After a crash they are gone,
+and each rides on alone. The clubs made in the app are there again after both,
+from a small file. The two files have a volume of their own. What else it keeps on disk is in
 [privacy.md](privacy.md), and what each part of it does in
 [server.md](server.md).
 
@@ -104,6 +105,7 @@ says what each one does. The ones you are likely to want:
 | `MAPILLARY_TOKEN` | street photos for everyone; without it each rider can bring a token |
 | `CLUBS` | fixed club links that never go, with a key for the host |
 | `CLUBS_FILE` | where the clubs made in the app are kept over a restart; the unit and the compose file set it already |
+| `ROOMS_FILE` | where the groups wait while the server restarts; the unit and the compose file set it already |
 | `IOS_APP_URL`, `ANDROID_APP_URL` | where your riders get the apps ([apps.md](apps.md)) |
 | `BAKE=off` | no 3D worlds for riders' own routes, nor past the edge of ours for who explores, on a small machine: a bake takes up to 4 GB of memory |
 

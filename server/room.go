@@ -362,6 +362,7 @@ type room struct {
 	seats     []*seat
 	lastAt    time.Time
 	logOf     along
+	anew      bool // a ride from before a restart (rooms.go), not in the log again until someone comes back
 	matchLeft allowance
 	seatLeft  allowance
 	saidMuch  bool
@@ -1585,6 +1586,12 @@ func (c *client) join(m *message) {
 		}
 	}
 	r.roles(now)
+	if r.anew {
+		r.anew = false
+		if r.phase == "ride" && r.match == "" {
+			r.logMatch(now)
+		}
+	}
 	r.sit(p, now)
 	c.room, c.rider = r, p
 	c.send(map[string]any{"t": "joined", "code": cmp.Or(code, r.code), "you": p.ID, "key": p.key, "watch": p.Watch, "ice": r.hub.ice()})
