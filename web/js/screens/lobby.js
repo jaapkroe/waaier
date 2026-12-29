@@ -655,7 +655,7 @@ export function lobby(app) {
                 `Vous êtes ${here(r)} : voyez-vous et entendez-vous, en route aussi.`)),
             h('div', { class: 'row' }, btn(T('Bel mee met beeld en geluid', 'Join the video call', 'Mitreden mit Bild und Ton', 'Rejoindre'),
               () => call.join(), { ic: 'cam', cls: 'go grow' }),
-              btn(T('Nu niet', 'Not now', 'Jetzt nicht', 'Pas maintenant'), () => { notNow = ride(r); refresh(); }))),
+              btn(T('Nu niet', 'Not now', 'Jetzt nicht', 'Plus tard'), () => { notNow = ride(r); refresh(); }))),
           h('div', { class: 'echelon' }, r.riders.map((p, i) => riderRow(p, i, r, boss))),
           // Who has no trainer yet, right under where one rides.
           !sensors.ready && !mine?.watch && h('button', { type: 'button', class: 'board line', onclick: app.sensors }, h('i', { class: 'lamp' }),
