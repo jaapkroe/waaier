@@ -680,8 +680,8 @@ var routeLabels = map[string]string{"open": "Open weg", "gpx": "Eigen route"}
 const ownWorkout = "Eigen training"
 
 // known is what the app has of its own, by the names the log writes: our
-// routes by id (routes.json) and our workouts by their Dutch and their
-// English name (WORKOUTS in js/engine/workout.js), each to its Dutch one.
+// routes by id (routes.json) and our workouts by their name in each
+// language (WORKOUTS in js/engine/workout.js), each to its Dutch one.
 type known struct{ routes, workouts map[string]string }
 
 // nameOf: the name of a route as the app shows it: one of ours by its name
@@ -708,8 +708,11 @@ func (h *hub) workoutOf(name string) string {
 }
 
 // ourWorkout: one of the app's own workouts in js/engine/workout.js, its
-// Dutch and English name.
-var ourWorkout = regexp.MustCompile(`\{ id: '[^']+', name: \['([^']+)', '([^']+)'\]`)
+// names, the Dutch one first; quoted: each of them.
+var (
+	ourWorkout = regexp.MustCompile(`\{ id: '[^']+', name: \[([^\]]+)\]`)
+	quoted     = regexp.MustCompile(`'([^']+)'`)
+)
 
 // knownOf reads what the app has of its own from its files, once (hub.known);
 // none of what is not there.
@@ -723,8 +726,10 @@ func knownOf(web fs.FS) known {
 	}
 	b, _ = fs.ReadFile(web, "js/engine/workout.js")
 	for _, m := range ourWorkout.FindAllSubmatch(b, -1) {
-		nl := cut(string(m[1]), 60)
-		k.workouts[string(m[1])], k.workouts[string(m[2])] = nl, nl
+		names := quoted.FindAllSubmatch(m[1], -1)
+		for _, n := range names {
+			k.workouts[string(n[1])] = cut(string(names[0][1]), 60)
+		}
 	}
 	return k
 }

@@ -16,7 +16,8 @@ const RPM = 50;
 export function fitting() {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const el = h('div', { class: 'fit', role: 'img',
-    'aria-label': T('Je renner, zoals de anderen je zien. Veeg om te draaien.', 'Your rider, as the others see you. Swipe to turn.') });
+    'aria-label': T('Je renner, zoals de anderen je zien. Veeg om te draaien.', 'Your rider, as the others see you. Swipe to turn.',
+      'Dein Fahrer, wie die anderen dich sehen. Wische zum Drehen.', 'Ton cycliste, comme les autres te voient. Glisse pour le tourner.') });
   let canvas, gpu, flat, look, raf = 0, last = 0, turn = FROM, legs = 0.9, rest = 0, stale = true, grip = null;
   // What draws it in 3D comes when it is first shown; where there is no WebGL2, or it goes, the flat one takes its place, on a
   // canvas of its own: one that had a WebGL2 context gives no other.

@@ -1,5 +1,6 @@
 // What grows in the 3D world (scenery.js): trees, bushes, vines and plants.
 import { LUMA } from '../sky.js';
+import { kinOf } from './kin.js';
 import { CROP, CROPS, KIND, LOW, beltAt, pickOf } from './kinds.js';
 import { growStreams } from './streams.js';
 import {
@@ -86,12 +87,16 @@ export function plantTrees(W) {
     if (!offWays(low ? size * wide : 0.6)(x, y)) return false;
     if (dRoad < 160) stood.push([x, y, low ? size * 0.4 : 0.35]);
     const leaves = now.leaf[kind], z = stands(x, y) - (low ? 0.1 : 0.2);
-    const c = blend(leaves[Math.floor(hash(seed * 3.1) * leaves.length)], [236, 240, 243], now.bare.has(kind) ? 0 : snowAt(z) * 0.3), v = 0.93 + 0.14 * hash(seed * 5.7);
-    plantAt(kind, x, y, z, size, c.map(u => u * v), turn, 0.4);
+    const c = blend(leaves[Math.floor(hash(seed * 3.1) * leaves.length)], [236, 240, 243], now.bare.has(kind) ? 0 : snowAt(z) * 0.3), v = 0.88 + 0.22 * hash(seed * 5.7);
+    // No two of quite the same light, nor as warm.
+    const warm = 0.12 * (hash(seed * 8.9) - 0.5);
+    plantAt(kind, x, y, z, size, [c[0] * v * (1 + warm), c[1] * v, c[2] * v * (1 - warm)], turn, 0.4);
     return true;
   };
   // What grows on ground of class k at height z, as its region has it, and how much of the usual: [kinds, share].
   const ON = { [FOREST]: 'forest', [HEATH]: 'heath', [SCRUB]: 'scrub', [WET]: 'wet', [ORCHARD]: 'orchard', [FARM]: 'open', [MEADOW]: 'open', [GRASS]: 'open' };
+  // One of a region's mix, or of its kin (kin.js), by r, 0..1.
+  const kin = new Map(), pick = (mix, r) => { if (!kin.has(mix)) kin.set(mix, kinOf(mix, S.leaf)); return pickOf(kin.get(mix), r); }, BUSH = { bush: 1 };
   const T = S.trees, grows = (k, z) => { const belt = beltAt(T, z); return belt ? [belt[1], belt[2] ?? 1] : [T[ON[k]] || T.rest, 1]; };
   const sizeOf = (kind, r) => KIND[kind].tall * (0.72 + r * 0.56);
   // By the sea (within BY_SEA m), what a region has there (looks.js's shore).
@@ -99,7 +104,7 @@ export function plantTrees(W) {
   const bySea = (x, y) => RIM.some(([a, b]) => cls.nearest(x + a, y + b) === SEA);
   for (const [x, y] of world.trees || []) {
     if (!near.inside(x, y)) continue;
-    const kind = pickOf(T.shore && bySea(x, y) ? T.shore : T.map, hash(x * 0.7 + y)), { n, d } = nearRoad(x, y, 12), p = road[n], short = p && !deck[n] ? p.q.w / 2 + KERB - d : 0;
+    const kind = pick(T.shore && bySea(x, y) ? T.shore : T.map, hash(x * 0.7 + y)), { n, d } = nearRoad(x, y, 12), p = road[n], short = p && !deck[n] ? p.q.w / 2 + KERB - d : 0;
     // One at the kerb of a street that is narrower in life than ours: set back to our kerb.
     const by = short > 0 && short < SET && d > 0.5 ? (short + 0.01) / d : 0, [dx, dy] = by ? [(x - p.x) * by, (y - p.y) * by] : [0, 0];
     plant(x + dx, y + dy, kind, sizeOf(kind, hash(y)) * 0.9, x + y, undefined, true);
@@ -126,9 +131,9 @@ export function plantTrees(W) {
       if (!many || r > many * (SHRUBS[k] || 1) * 2.4) return;
       const [mix, share] = grows(k, G.at(x, y));
       if (!mix || (k === ROCK && !beltAt(T, G.at(x, y)))) return;
-      const kind = pickOf(mix, hash2(i + 1, j * 9)), low = LOW.includes(kind), thin = S.dry && k === FOREST && !low ? 0.6 : 1; // a dry wood is open
+      const kind = pick(mix, hash2(i + 1, j * 9)), low = LOW.includes(kind), thin = S.dry && k === FOREST && !low ? 0.6 : 1; // a dry wood is open
       // Low ones are not seen from afar.
-      if (low && lo >= 160 && kind === 'bush') return;
+      if (low && lo >= 160 && kind !== 'dwarf') return;
       // On open land the trees stand in groups, and what is low on a mountain in patches.
       const grouped = OPEN.includes(k) && !low ? (noise(x, y, 40) > 0.7 ? 2.4 : 0.35) : low && lo && k !== FOREST ? (noise(x, y, 55) > 0.6 ? 2.4 : 0.25) : 1;
       if (r > many * (low ? SHRUBS[k] || 1 : 1) * share * grouped * thin) return;
@@ -150,7 +155,8 @@ export function plantTrees(W) {
       const hit = nearRoad(x, y, 24), byRoad = hit.n >= 0 && hit.d < road[hit.n].q.w / 2 + 7 && noise(x, y, 110) > 0.5;
       if (!byRoad && [[6, 0], [-6, 0], [0, 6], [0, -6]].every(([a, b]) => cls.nearest(x + a, y + b) === FOREST)) return;
     }
-    plant(x, y, 'bush', sizeOf('bush', hash2(i, j * 5)) * (k === FOREST ? 0.7 + 1.1 * hash2(i + 3, j) ** 2 : wall ? 1 + 0.9 * hash2(i + 3, j) : 0.85), i * 17 + j * 3);
+    const kind = pick(BUSH, hash2(i + 5, j * 3));
+    plant(x, y, kind, sizeOf(kind, hash2(i, j * 5)) * (k === FOREST ? 0.7 + 1.1 * hash2(i + 3, j) ** 2 : wall ? 1 + 0.9 * hash2(i + 3, j) : 0.85), i * 17 + j * 3);
   });
   // Trees in a row along our road through open land, on one side or on both; where a stretch says so (stretches.js), on both and in a town too.
   if (S.rows || road.some(p => p.has?.rows)) {
@@ -158,7 +164,7 @@ export function plantTrees(W) {
     for (let n = 1; n + 1 < road.length; n++) {
       const p = road[n], own = p.has?.rows, [share, kinds, gap] = own ? [1, ...own] : S.rows || [];
       if (!kinds) continue;
-      const at = Math.floor(p.m / ROW), kind = pickOf(kinds, hash2(at, near0 + 5));
+      const at = Math.floor(p.m / ROW), kind = pick(kinds, hash2(at, near0 + 5));
       if (hash2(at, near0) > share || Math.floor(p.m / gap) === Math.floor(road[n - 1].m / gap) || !ours(p.d) || twice[n] || deck[n]) continue;
       for (const e of [-1, 1]) {
         if (!own && hash2(at, near0 + 9) > 0.55 && (e > 0) !== hash2(at, near0 + 11) > 0.5) continue;
@@ -249,21 +255,27 @@ export function growPlants(W) {
     // in a house, on water, on a steep cut, nor where snow lies; flowers
     // only where they are out.
     const wet = { fern: 1.3, grass: 0.5, brush: 0.9, weeds: 0.2 }, spring = now.season === 'spring', summer3 = now.season === 'summer', F = now.flowers ? 1 : 0;
-    const heath = S.hill ? { sward: 0.8, grass: 1, flowers: 0.8 * F, brush: 0.8 } : { sward: 0.6, grass: 1.6, heather: 5, brush: 0.4 };
+    // Tussocks, pale and fine, where it is dry or high; and in summer thistles where nobody mows, spires of willowherb at a wood's edge.
+    const pale = S.dry ? 0.7 : S.hill ? 0.35 : 0, spires = summer3 ? 0.22 * F : 0, thistle = summer3 ? 0.2 * F : 0, umbels = (spring ? 0.7 : 0.2) * F;
+    const heath = S.hill ? { sward: 0.8, grass: 0.6, tussock: 0.6, flowers: 0.8 * F, brush: 0.8 } : { sward: 0.6, grass: 1.2, tussock: 0.4, heather: 5, brush: 0.4 };
     const GROWS = {
-      [GRASS]: { sward: 1, grass: 1.4, flowers: 0.7 * F, umbels: (spring ? 0.7 : 0.25) * F, weeds: 0.35 },
-      [MEADOW]: { sward: 1, grass: 1, flowers: 0.8 * F, umbels: (spring ? 0.7 : 0.2) * F, weeds: 0.2 },
-      [FARM]: { sward: 0.95, grass: 0.8, flowers: 0.25 * F, poppies: summer3 ? 0.4 : 0, umbels: 0.2 * F, weeds: 0.4 }, [ORCHARD]: { sward: 0.7, grass: 1, flowers: 0.4 * F },
-      [FOREST]: S.dry ? { sward: 0.5, grass: 0.6, brush: 0.5 } : { sward: 0.55, ...wet },
-      [SCRUB]: S.dry ? { sward: 0.8, grass: 1.4, brush: 0.5 } : { sward: 0.9, fern: 0.6, grass: 1, brush: 0.7, weeds: 0.3 },
-      [HEATH]: heath, [WET]: { sward: 1.1, reed: 1.8, grass: 0.6 }, [VINEYARD]: { sward: 0.6, grass: 0.8, flowers: 0.2 * F }, [ROCK]: { grass: 0.5 }, [SAND]: { grass: 0.8 },
+      [GRASS]: { sward: 1, grass: 1.4 - pale, tussock: pale, flowers: 0.5 * F, daisies: 0.35 * F, umbels, thistle, weeds: 0.3 },
+      [MEADOW]: { sward: 1, grass: 1 - pale / 2, tussock: pale / 2, flowers: 0.55 * F, daisies: 0.5 * F, umbels, weeds: 0.2 },
+      [FARM]: { sward: 0.95, grass: 0.8, flowers: 0.2 * F, daisies: 0.15 * F, poppies: summer3 ? 0.4 : 0, umbels: 0.2 * F, thistle, weeds: 0.3 },
+      [ORCHARD]: { sward: 0.7, grass: 1, flowers: 0.25 * F, daisies: 0.25 * F },
+      [FOREST]: S.dry ? { sward: 0.5, grass: 0.4, tussock: 0.3, brush: 0.5 } : { sward: 0.55, spires, ...wet },
+      [SCRUB]: S.dry ? { sward: 0.8, grass: 0.8, tussock: 0.6, thistle, brush: 0.5 } : { sward: 0.9, fern: 0.6, grass: 0.8, brush: 0.7, spires, weeds: 0.2 },
+      [HEATH]: heath, [WET]: { sward: 1.1, reed: 1.8, grass: 0.6 }, [VINEYARD]: { sward: 0.6, grass: 0.8, flowers: 0.2 * F },
+      [ROCK]: { grass: 0.2, tussock: 0.4 }, [SAND]: { grass: 0.4, tussock: 0.5 },
       [PARK]: { sward: 0.45, grass: 0.4 }, [TOWN]: { sward: 0.4, grass: 0.4 }, [CEMETERY]: { sward: 0.35, grass: 0.4 }, [PITCH]: { grass: 0.2 },
     };
-    const TALL = { grass: 0.45, flowers: 0.55, umbels: 0.95, poppies: 0.6, heather: 0.42, fern: 0.75, reed: 1.7, weeds: 1.05, brush: 0.42 }, SWARD = 0.46;
+    const TALL = { grass: 0.45, tussock: 0.5, flowers: 0.55, daisies: 0.5, spires: 1.15, thistle: 0.85, umbels: 0.95, poppies: 0.6,
+      heather: 0.42, fern: 0.75, reed: 1.7, weeds: 1.05, brush: 0.42 }, SWARD = 0.46;
     // How far from the verge they grow, m, and how much nearer than evenly spread.
     // So far from our road a shore has its reeds, m, and so many a m.
     const SHORES = 16, REEDS = 1.6;
-    const OUT = { heather: [11, 1.1], fern: [6, 1.1], brush: [5.5, 1], weeds: [2.6, 1.4], flowers: [6, 1.3], grass: [5, 1.5] }, PLANT_OUT = [3.4, 1.5], SHADE = 0.97;
+    const OUT = { heather: [11, 1.1], fern: [6, 1.1], brush: [5.5, 1], weeds: [2.6, 1.4], flowers: [6, 1.3], daisies: [5.5, 1.3], spires: [5, 1], grass: [5, 1.5],
+      tussock: [5.5, 1.3] }, PLANT_OUT = [3.4, 1.5], SHADE = 0.97;
     // Grass and flowers half in the colour of the ground they stand in, half in
     // that of grass there, so that none is as brown as a wood's floor, a little
     // darker in their own shade (SHADE). Ferns and reeds in their plain one,
@@ -281,7 +293,8 @@ export function growPlants(W) {
     const clear = offWays(0.3), offRails = offWays(0.5, decks), clearOfRoad = offRoad(0.08);
     // How far across a drift of a kind is, m, and what part of the ground is in one: there it stands so much closer, elsewhere hardly
     // any. Reeds, which stand along a shore, and the sward, which only grows higher and lower, have none.
-    const DRIFT = { grass: [7, 0.55], flowers: [9, 0.4], umbels: [13, 0.35], poppies: [15, 0.35], heather: [10, 0.6], fern: [12, 0.45], weeds: [16, 0.25], brush: [8, 0.45] };
+    const DRIFT = { grass: [7, 0.55], flowers: [9, 0.4], umbels: [13, 0.35], poppies: [15, 0.35], heather: [10, 0.6], fern: [12, 0.45], weeds: [16, 0.25], brush: [8, 0.45],
+      tussock: [8, 0.5], daisies: [11, 0.3], spires: [14, 0.25], thistle: [18, 0.2] };
     const STRAY = 0.12; // of those outside a drift, so many stand there all the same
     // How thick a kind stands at (x, y), for its many a metre.
     const thick = (kind, x, y) => {

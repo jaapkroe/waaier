@@ -18,7 +18,7 @@ const ENTRY = {
   name: [text, 'a text'],
   land: [v => Object.hasOwn(LANDS, v), 'a country of LANDS in web/js/engine/looks.js'],
   kind: [v => KINDS.includes(v), `one of ${KINDS.join(', ')}`],
-  hint: [v => Array.isArray(v) && v.length === 2 && v.every(text), 'a text in Dutch and one in English'],
+  hint: [v => Array.isArray(v) && v.length === 4 && v.every(text), 'a text in Dutch, English, German and French'],
   'mood?': [v => Array.isArray(v) && v.length > 0 && v.every(x => MOODS.includes(x)), `some of ${MOODS.join(', ')}`],
   view: [v => { const { at, ...of } = Object(v); return more(at) && sky(of); }, 'at: a number of m, with a season and a time of sky.js or without'],
   'note?': [text, 'a text'],

@@ -4,7 +4,9 @@
   "kind": "climb",
   "hint": [
     "De slotklim van de UAE Tour",
-    "The last climb of the UAE Tour"
+    "The last climb of the UAE Tour",
+    "Der Schlussanstieg der UAE Tour",
+    "La montée finale de l’UAE Tour"
   ],
   "mood": ["race", "warm"],
   "view": { "at": 5095, "time": "evening" },

@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { SCHEDULES } from '../web/js/engine/schedule.js';
+import { WORKOUTS } from '../web/js/engine/workout.js';
 
 const web = new URL('../web/', import.meta.url);
 
@@ -44,7 +46,7 @@ test('the home page and the drawn road load without the 3D world', () => {
   const files = [...all].map(f => f.slice(web.href.length)), size = files.reduce((a, f) => a + readFileSync(new URL(f, web)).length, 0);
   assert.ok(files.includes('js/screens/ride.js') && files.includes('js/view/world.js'));
   assert.deepEqual(files.filter(f => /vendor|3d\.js|shaders|scenery|seen|landmarks|engine\/things/.test(f) && !['js/view/choice3d.js', 'js/view/rider3d.js'].includes(f)), []);
-  assert.ok(size < 1.25e6, `${Math.round(size / 1000)} kB`);
+  assert.ok(size < 1.5e6, `${Math.round(size / 1000)} kB`);
 });
 
 // No build step, and a linter for mistakes alone (make lint), but at least each line of the app's code can
@@ -62,6 +64,40 @@ test('the iPhone app says why it uses UserDefaults', () => {
   const ios = new URL('../ios/Waaier/', import.meta.url);
   const uses = readdirSync(ios).some(f => f.endsWith('.swift') && readFileSync(new URL(f, ios), 'utf8').includes('UserDefaults'));
   assert.equal(readFileSync(new URL('PrivacyInfo.xcprivacy', ios), 'utf8').includes('NSPrivacyAccessedAPICategoryUserDefaults'), uses);
+});
+
+// How many arguments a call has, from just after its (; what stands in
+// strings, templates and brackets is not counted.
+function count(s, i) {
+  let n = 1, deep = 0;
+  const past = j => { // the end of the string or template that opens at j
+    const q = s[j];
+    for (j++; s[j] !== q; j++) {
+      if (s[j] === '\\') j++;
+      else if (q === '`' && s[j] === '$' && s[j + 1] === '{') for (j += 2; s[j] !== '}'; j++) j = skip(j);
+    }
+    return j;
+  };
+  const skip = j => { // the end of what opens at j, or j
+    if ("'\"`".includes(s[j])) return past(j);
+    if (!'([{'.includes(s[j])) return j;
+    for (j++; !')]}'.includes(s[j]); j++) j = skip(j);
+    return j;
+  };
+  for (; s[i] !== ')'; i++) if (s[i] === ',') { n++; deep = i; } else i = skip(i);
+  return n - (s.slice(deep + 1, i).trim() ? 0 : 1);
+}
+test('every text of the app is there in each of its languages', () => {
+  const js = new URL('js/', web);
+  let n = 0;
+  const short = readdirSync(js, { recursive: true }).filter(f => f.endsWith('.js') && f !== 'engine/landmarks.js').flatMap(f => {
+    const s = readFileSync(new URL(f, js), 'utf8');
+    return [...s.matchAll(/(?<![\w.$])T\((?!\.\.\.)/g)].filter(m => ++n && count(s, m.index + 2) !== 4).map(m => `web/js/${f}:${s.slice(0, m.index).split('\n').length}`);
+  });
+  assert.ok(n > 1500);
+  assert.deepEqual(short, []);
+  const own = [...WORKOUTS, ...SCHEDULES].flatMap(w => [w.name, w.about]);
+  assert.deepEqual(own.filter(x => x && !(x.length === 4 && x.every(Boolean))), []);
 });
 
 // The docs: each file, picture and heading a link names is there, and each

@@ -7,7 +7,8 @@ import { T, choice, fmt, h, sheet, stepper } from '../ui.js';
 import { ask } from '../words.js';
 import { GoalGraph } from './graphs.js';
 
-const NAME = { w: () => T('Vermogen', 'Power'), rpm: () => T('Trapfrequentie', 'Cadence'), hr: () => T('Hartslag', 'Heart rate') };
+const NAME = { w: () => T('Vermogen', 'Power', 'Leistung', 'Puissance'), rpm: () => T('Trapfrequentie', 'Cadence', 'Trittfrequenz', 'Cadence'),
+  hr: () => T('Hartslag', 'Heart rate', 'Puls', 'Fréquence cardiaque') };
 const kindOf = g => (g?.k === 'lt' ? 'hr' : g?.k || '');
 const beats = (s, g) => s.beats({ [g.k]: g.x });
 
@@ -17,36 +18,44 @@ export function wattsNow(s) {
   return Math.round((last.reduce((a, x) => a + x, 0) / last.length || myFtp() * 0.65) / 5) * 5;
 }
 // The goals in a few words: 200 W · 90 rpm.
-export const goalsText = s => s.goals.map(g => (g.k === 'w' ? `${g.x} W` : g.k === 'rpm' ? `${g.x} rpm` : T(`tot ${beats(s, g)} bpm`, `up to ${beats(s, g)} bpm`))).join(' · ');
+export const goalsText = s => s.goals.map(g => (g.k === 'w' ? `${g.x} W` : g.k === 'rpm' ? `${g.x} rpm` : T(`tot ${beats(s, g)} bpm`, `up to ${beats(s, g)} bpm`,
+  `bis ${beats(s, g)} bpm`, `jusqu’à ${beats(s, g)} bpm`))).join(' · ');
 
 // A main goal, in a workout its watts, and one more. A ceiling of the heart
 // rate is a share of one's maximum (hr), or of one's threshold heart rate
 // (lt), which may go a little over it. then: after a change.
 const START = { w: wattsNow, rpm: () => 90, hr: () => 0.85 };
 const ends = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
-export const goalSheet = (s, then) => sheet(T('Doelen', 'Goals'), draw => {
+export const goalSheet = (s, then) => sheet(T('Doelen', 'Goals', 'Ziele', 'Objectifs'), draw => {
   // Alone it is so at once, in a group's workout when the room says it.
   const put = (i, k, x) => { s.setGoal(i, k, x); draw(); then(); };
   const all = s.workout && !s.solo, own = s.workout?.steps.some(x => x.rpm || x.hr || x.lt);
   const goal = i => {
-    const name = i ? T('Tweede doel', 'Second goal') : T('Hoofddoel', 'Main goal'), g = s.goals[i], k = kindOf(g);
-    if (s.workout && !i) return h('div', { class: 'field' }, h('span', {}, h('b', {}, name), h('small', {}, T('Het vermogen van de training', 'The workout’s power'))));
+    const name = i ? T('Tweede doel', 'Second goal', 'Zweites Ziel', 'Deuxième objectif') : T('Hoofddoel', 'Main goal', 'Hauptziel', 'Objectif principal'),
+      g = s.goals[i], k = kindOf(g);
+    if (s.workout && !i) return h('div', { class: 'field' }, h('span', {}, h('b', {}, name), h('small', {},
+      T('Het vermogen van de training', 'The workout’s power', 'Die Leistung des Trainings', 'La puissance de l’entraînement'))));
     const offered = Object.keys(NAME).filter(x => x !== kindOf(s.goals[1 - i]));
-    const none = i && own ? T('Van de stap', 'The step’s') : T('Geen', 'None');
+    const none = i && own ? T('Van de stap', 'The step’s', 'Vom Schritt', 'De l’étape') : T('Geen', 'None', 'Ohne', 'Aucun');
     const pick = h('div', { class: 'field tall' }, h('b', {}, name),
       choice(name, [['', none], ...offered.map(x => [x, NAME[x]()])], k, x => (x ? put(i, x, START[x](s)) : put(i))));
     if (!g) return pick;
-    const says = [k === 'rpm' && all && T('Voor iedereen gelijk.', 'The same for everyone.'),
-      k === 'hr' && all && (g.k === 'lt' ? T('Van ieders eigen drempelhartslag.', 'Of each rider’s own threshold heart rate.')
-        : T('Van ieders eigen maximum.', 'Of each rider’s own maximum.')),
-      k === 'hr' && !all && (g.k === 'lt' ? T('Van je drempelhartslag.', 'Of your threshold heart rate.') : T('Van je maximum.', 'Of your maximum.')),
-      k === 'hr' && s.goals[0].k === 'w' && T('Wie erboven komt, krijgt vanzelf minder watt.', 'Above it, the watts ease off by themselves.')].filter(Boolean).join(' ');
+    const says = [k === 'rpm' && all && T('Voor iedereen gelijk.', 'The same for everyone.', 'Für alle gleich.', 'Le même pour tous.'),
+      k === 'hr' && all && (g.k === 'lt' ? T('Van ieders eigen drempelhartslag.', 'Of each rider’s own threshold heart rate.',
+        'Vom eigenen Schwellenpuls jedes Fahrers.', 'De la fréquence cardiaque au seuil de chacun.')
+        : T('Van ieders eigen maximum.', 'Of each rider’s own maximum.', 'Vom eigenen Maximum jedes Fahrers.', 'Du maximum de chacun.')),
+      k === 'hr' && !all && (g.k === 'lt' ? T('Van je drempelhartslag.', 'Of your threshold heart rate.',
+        'Von deinem Schwellenpuls.', 'De ta fréquence cardiaque au seuil.') : T('Van je maximum.', 'Of your maximum.', 'Von deinem Maximum.', 'De ton maximum.')),
+      k === 'hr' && s.goals[0].k === 'w' && T('Wie erboven komt, krijgt vanzelf minder watt.', 'Above it, the watts ease off by themselves.',
+        'Wer darüber kommt, bekommt von selbst weniger Watt.', 'Au-dessus, les watts baissent d’eux-mêmes.')].filter(Boolean).join(' ');
     const [text, by] = k === 'hr' ? [all ? fmt.pct(g.x) : `${fmt.pct(g.x)} · ${beats(s, g)}`, x => ends(Math.round((g.x + x * 0.05) * 100) / 100, 0.6, g.k === 'lt' ? 1.1 : 1)]
       : k === 'rpm' ? [`${g.x} rpm`, x => ends(g.x + x * 5, 60, 120)] : [`${g.x} W`, x => ends(g.x + x * 5, 50, 1000)];
-    return [pick, h('div', { class: 'field' }, h('span', {}, h('b', {}, k === 'hr' ? T('Hartslag hooguit', 'Heart rate at most') : NAME[k](),
+    return [pick, h('div', { class: 'field' }, h('span', {}, h('b', {}, k === 'hr' ? T('Hartslag hooguit', 'Heart rate at most',
+      'Puls höchstens', 'Fréquence cardiaque maximale') : NAME[k](),
       k !== 'w' && ask(k === 'rpm' ? 'cadence' : g.k === 'lt' ? 'lthr' : 'heart')), says && h('small', {}, says)), stepper(NAME[k](), text, x => put(i, g.k, by(x)))),
-    k === 'hr' && h('div', { class: 'field' }, h('b', {}, T('Hartslag in % van', 'Heart rate as % of')),
-      choice(T('Hartslag in % van', 'Heart rate as % of'), [['hr', T('maximum', 'maximum')], ['lt', T('drempel', 'threshold')]], g.k,
+    k === 'hr' && h('div', { class: 'field' }, h('b', {}, T('Hartslag in % van', 'Heart rate as % of', 'Puls in % von', 'Fréquence cardiaque en % de')),
+      choice(T('Hartslag in % van', 'Heart rate as % of', 'Puls in % von', 'Fréquence cardiaque en % de'),
+        [['hr', T('maximum', 'maximum', 'Maximum', 'maximum')], ['lt', T('drempel', 'threshold', 'Schwelle', 'seuil')]], g.k,
         v => put(i, v, Math.min(v === 'lt' ? 1.1 : 1, g.x))))];
   };
   return [goal(0), s.goals.length > 0 && goal(1)];

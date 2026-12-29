@@ -4,7 +4,9 @@
   "kind": "hills",
   "hint": [
     "De ronde van de GP van Montréal, drie klimmen",
-    "The lap of the Montréal Grand Prix, three climbs"
+    "The lap of the Montréal Grand Prix, three climbs",
+    "Die Runde des GP von Montréal, drei Anstiege",
+    "Le circuit du GP de Montréal, trois montées"
   ],
   "mood": ["race"],
   "view": { "at": 11275, "season": "autumn" },

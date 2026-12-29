@@ -6,7 +6,7 @@
 // pieces are there. To read only: the sharpness is chosen in the settings.
 import { T, h, lang } from '../ui.js';
 
-const num = (v, d = 1) => (lang() === 'nl' ? v.toFixed(d).replace('.', ',') : v.toFixed(d));
+const num = (v, d = 1) => (lang() === 'en' ? v.toFixed(d) : v.toFixed(d).replace('.', ','));
 // A sharpness (choice3d.js's SCALES), 0.75, 1, 1.5: as many decimals as it has.
 export const sharp = v => num(v, Math.round(v * 100) % 10 ? 2 : Math.round(v * 10) % 10 ? 1 : 0);
 
@@ -32,14 +32,16 @@ export class Meter {
     const secs = (now - this.from) / 1000;
     const three = !!w?.ready;
     const f = w?.frame, b = w?.built;
-    const level = [T('laag', 'low'), T('normaal', 'normal'), T('hoog', 'high')][w?.detail] ?? '';
+    const level = [T('laag', 'low', 'niedrig', 'bas'), T('normaal', 'normal', 'normal', 'normal'), T('hoog', 'high', 'hoch', 'haut')][w?.detail] ?? '';
     const lines = [
-      `${three ? '3D' : '2D'} · ${Math.round(this.n / secs)} fps · ${T('per beeld', 'a frame')} ${Math.round((secs * 1000) / this.n)} ms`,
-      `JS ${num(this.busy / this.n)} ms · max ${num(this.most)} · ${Math.round((this.busy / (secs * 1000)) * 100)}% ${T('van de tijd', 'of the time')}`
+      `${three ? '3D' : '2D'} · ${Math.round(this.n / secs)} fps · ${T('per beeld', 'a frame', 'pro Bild', 'par image')} ${Math.round((secs * 1000) / this.n)} ms`,
+      `JS ${num(this.busy / this.n)} ms · max ${num(this.most)} · ${Math.round((this.busy / (secs * 1000)) * 100)}% ${T('van de tijd', 'of the time',
+        'der Zeit', 'du temps')}`
         + (this.gpuN ? ` · GPU ${num(this.gpu / this.gpuN)}` : ''),
       three && `${Math.round(f.tris / 1000)}k △ · ${f.draws} draws · ×${sharp(w.scale)}${w.coarser ? ' auto' : ''} · ${level}`
-        + ` · ${T('bouw', 'build')} ${num((b.ms + b.load) / 1000)} s`,
-      three && w.pieces.length > 1 && `${T('stukken', 'pieces')} ${[...w.parts.keys()].map(k => k + 1).sort((x, y) => x - y).join('+')} ${T('van', 'of')} ${w.pieces.length}`,
+        + ` · ${T('bouw', 'build', 'Bau', 'construction')} ${num((b.ms + b.load) / 1000)} s`,
+      three && w.pieces.length > 1 && `${T('stukken', 'pieces',
+        'Stücke', 'morceaux')} ${[...w.parts.keys()].map(k => k + 1).sort((x, y) => x - y).join('+')} ${T('van', 'of', 'von', 'sur')} ${w.pieces.length}`,
     ].filter(Boolean);
     this.el.replaceChildren(...lines.map(l => h('span', {}, l)));
     Object.assign(this, { from: now, n: 0, busy: 0, most: 0, gpu: 0, gpuN: 0 });

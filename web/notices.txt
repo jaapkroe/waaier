@@ -14,6 +14,8 @@ The ground's cover is from ESA WorldCover 2021, © ESA WorldCover project, CC BY
 https://creativecommons.org/licenses/by/4.0/
 Heights: Mapterhorn (https://mapterhorn.com), from the open data of national surveys and Copernicus GLO-30,
 whose names and licences are at https://mapterhorn.com/attribution
+What grows where on earth (js/engine/biomes.js): derived from Ecoregions 2017, © RESOLVE, CC BY 4.0:
+https://ecoregions.appspot.com , https://creativecommons.org/licenses/by/4.0/
 The countries on the globe of the route choice (countries.json): Natural Earth, in the public domain.
 The map after a ride and in the corner: CyclOSM (https://www.cyclosm.org), © OpenStreetMap contributors.
 

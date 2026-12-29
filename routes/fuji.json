@@ -4,7 +4,9 @@
   "kind": "climb",
   "hint": [
     "De finale van de Spelen van Tokio",
-    "The finale of the Tokyo Olympics"
+    "The finale of the Tokyo Olympics",
+    "Das Finale der Olympischen Spiele von Tokio",
+    "Le final des Jeux de Tokyo"
   ],
   "mood": ["high", "race"],
   "view": { "at": 15360 },

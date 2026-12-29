@@ -4,7 +4,9 @@
   "kind": "hills",
   "hint": [
     "Langs de oceaan naar de paleizen",
-    "Along the ocean to the palaces"
+    "Along the ocean to the palaces",
+    "Am Ozean entlang zu den Palästen",
+    "Le long de l’océan jusqu’aux palais"
   ],
   "mood": ["sea"],
   "view": { "at": 12895 },

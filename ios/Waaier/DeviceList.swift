@@ -43,12 +43,15 @@ struct DeviceList: View {
                             choices.choose(d.id)
                         } label: {
                             HStack(spacing: 12) {
-                                Text(d.name ?? Shell.t("Apparaat zonder naam", "Device without a name"))
+                                Text(d.name ?? Shell.t("Apparaat zonder naam", "Device without a name", "Gerät ohne Namen", "Appareil sans nom"))
                                     .foregroundColor(d.name == nil ? .secondary : .primary)
                                 Spacer()
                                 Image(systemName: "cellularbars", variableValue: Double(d.bars) / 4)
                                     .foregroundColor(.secondary)
-                                    .accessibilityLabel(Shell.t("bereik \(d.bars) van 4", "signal \(d.bars) of 4"))
+                                    .accessibilityLabel(Shell.t("bereik \(d.bars) van 4",
+                                                                "signal \(d.bars) of 4",
+                                                                "Signal \(d.bars) von 4",
+                                                                "signal \(d.bars) sur 4"))
                             }
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
@@ -56,19 +59,21 @@ struct DeviceList: View {
                     }
                     HStack(spacing: 12) {
                         ProgressView()
-                        Text(Shell.t("Zoeken…", "Searching…")).foregroundColor(.secondary)
+                        Text(Shell.t("Zoeken…", "Searching…", "Suche…", "Recherche…")).foregroundColor(.secondary)
                     }
                     .frame(minHeight: 44)
                 } footer: {
                     Text(Shell.t("Staat je trainer er niet bij? Trap even, dan wordt hij wakker. Is hij met een andere app verbonden, sluit die dan eerst.",
-                                 "Is your trainer not listed? Pedal a little to wake it up. If another app is connected to it, close that app first."))
+                                 "Is your trainer not listed? Pedal a little to wake it up. If another app is connected to it, close that app first.",
+                                 "Ist dein Trainer nicht dabei? Tritt kurz, dann wacht er auf. Ist er mit einer anderen App verbunden, schließ die zuerst.",
+                                 "Ton home-trainer n’est pas dans la liste ? Pédale un peu pour le réveiller. S’il est connecté à une autre application, ferme-la d’abord."))
                 }
             }
-            .navigationTitle(Shell.t("Kies een apparaat", "Choose a device"))
+            .navigationTitle(Shell.t("Kies een apparaat", "Choose a device", "Wähle ein Gerät", "Choisis un appareil"))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(Shell.t("Annuleren", "Cancel")) { choices.cancel() }
+                    Button(Shell.t("Annuleren", "Cancel", "Abbrechen", "Annuler")) { choices.cancel() }
                 }
             }
         }

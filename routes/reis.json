@@ -4,7 +4,9 @@
   "kind": "climb",
   "hint": [
     "Eerst omlaag naar zee, dan alles weer op",
-    "Down to the sea first, then all the way up"
+    "Down to the sea first, then all the way up",
+    "Erst hinunter ans Meer, dann alles wieder hinauf",
+    "D’abord descendre à la mer, puis tout remonter"
   ],
   "mood": ["sea"],
   "view": { "at": 4962 },

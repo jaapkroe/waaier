@@ -4,7 +4,9 @@
   "kind": "hills",
   "hint": [
     "Rond het westen van het eiland, met de passaat",
-    "Round the west of the island, in the trade wind"
+    "Round the west of the island, in the trade wind",
+    "Rund um den Westen der Insel, im Passatwind",
+    "Autour de l’ouest de l’île, dans les alizés"
   ],
   "mood": ["sea", "warm"],
   "view": { "at": 21617 },

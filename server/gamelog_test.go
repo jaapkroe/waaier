@@ -489,8 +489,8 @@ func TestGameLogSize(t *testing.T) {
 }
 
 // What the app has of its own, as the log names it: the routes of
-// routes.json by id, and each workout of WORKOUTS by its Dutch and its
-// English name, to its Dutch one. Under a millisecond.
+// routes.json by id, and each workout of WORKOUTS by its name in each
+// language, to its Dutch one. Under a millisecond.
 func TestGameLogKnown(t *testing.T) {
 	k := knownOf(os.DirFS("../web"))
 	js, _ := os.ReadFile("../web/js/engine/workout.js")
@@ -503,7 +503,7 @@ func TestGameLogKnown(t *testing.T) {
 	}
 	h := &hub{known: func() known { return k }}
 	for in, want := range map[string]string{"Sweet spot 3×10": "Sweetspot 3×10", "Sweetspot 3×10": "Sweetspot 3×10",
-		"VO2max 5×3": "VO2max 5×3", "4x8 @ 300W": ownWorkout, "Sweetspot 3×10, mijn versie": ownWorkout, "": ownWorkout} {
+		"VO2max 5×3": "VO2max 5×3", "Lockere Fahrt": "Rustig rijden", "Sortie facile": "Rustig rijden", "4x8 @ 300W": ownWorkout, "Sweetspot 3×10, mijn versie": ownWorkout, "": ownWorkout} {
 		if got := h.workoutOf(in); got != want {
 			t.Errorf("workout %q: %q", in, got)
 		}

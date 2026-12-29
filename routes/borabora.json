@@ -4,7 +4,9 @@
   "kind": "flat",
   "hint": [
     "De ringweg langs de lagune, onder de Otemanu",
-    "The ring road along the lagoon, below Otemanu"
+    "The ring road along the lagoon, below Otemanu",
+    "Die Ringstraße an der Lagune, unter dem Otemanu",
+    "La route qui longe le lagon, sous l’Otemanu"
   ],
   "mood": ["sea", "warm"],
   "view": { "at": 12751 },
