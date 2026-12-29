@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { fill } from '../web/js/engine/geom.js';
 import { bake, blunt, defaults, dig, house, level, SIDE, stretches, surfacesOf, withParts, worldBox } from '../web/js/engine/bake.js';
-import { piecesOf } from '../routes/bake.mjs';
+import { newestOf, piecesOf } from '../routes/bake.mjs';
 import * as S from '../web/js/engine/scenery.js';
 import { M } from '../web/js/engine/world/levels.js';
 import { BEYOND, boxOf, SQUARE } from '../web/js/engine/world/squares.js';
@@ -223,12 +223,27 @@ test('two squares of land beside each other are the same where both lie', async 
   assert.deepEqual([houses(a).length, houses(a)], [3, houses(b)], 'the houses');
 });
 
+// S3 has each release of Overture Maps for 60 days: a bake reads the newest that has been out a week, or what there is.
+test('a bake takes the newest release that has been out a week', () => {
+  const there = ['2026-12-16.0', '2026-11-18.0', 'old'], on = day => newestOf(there, Date.parse(day));
+  assert.deepEqual(['2026-12-22', '2026-12-23'].map(on), ['2026-11-18.0', '2026-12-16.0']);
+  assert.equal(newestOf(['2026-12-16.0'], Date.parse('2026-12-17')), '2026-12-16.0');
+  assert.equal(newestOf([], 0), undefined);
+});
+
 // The runner as the server runs it: what is asked on its stdin, plans and
 // heights over HTTP. A square where the map has no land at all is sea, and
 // flat, as the sea of the square beside it, whatever the height map has there.
+// The first answer breaks off halfway: it asks again.
 test('a square of the sea is baked from what the server posts, as one piece', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'waaier-square-')), empty = JSON.stringify({ schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] });
-  const server = createServer((req, res) => res.end(req.url.startsWith('/api/overture/plan') ? empty : Buffer.from(rough)));
+  let broken = false;
+  const server = createServer((req, res) => {
+    if (broken) return res.end(req.url.startsWith('/api/overture/plan') ? empty : Buffer.from(rough));
+    broken = true;
+    res.writeHead(200, { 'Content-Length': 999 });
+    res.write('{', () => res.destroy());
+  });
   try {
     await new Promise(ok => server.listen(0, '127.0.0.1', ok));
     const run = spawn(process.execPath, [new URL('../routes/bake.mjs', import.meta.url).pathname, '--pieces', join(dir, 'out'), '--server', `http://127.0.0.1:${server.address().port}`, '-'],
