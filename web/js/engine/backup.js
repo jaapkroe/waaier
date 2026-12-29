@@ -54,10 +54,13 @@ const ME = {
   steep: x => within(x, 0, 1), erg: flag, woman: flag, skin: x => Number.isInteger(x) && x >= 0 && x <= 7, hair: x => Number.isInteger(x) && x >= 0 && x <= 8,
   kit: x => obj(x) && Object.entries(x).every(([k, v]) => Object.hasOwn(CHOICES, k) && Number.isInteger(v) && v >= 0 && v <= CHOICES[k]),
 };
+// Where one starts exploring: at one of our routes, or a place.
+const start = x => (typeof x === 'string' ? x.length <= 64 : obj(x) && within(x.lat, -90, 90) && within(x.lon, -180, 180));
 const plan = p => obj(p) && one('ride', 'workout', 'explore')(p.mode) && typeof p.route === 'string' && p.route.length <= 64
   && [p.even, p.together].every(x => x === undefined || flag(x)) && (p.workout === undefined || valid(p.workout))
   && (p.finish === undefined || (obj(p.finish) && [p.finish.km, p.finish.laps].every(x => x === undefined || within(x, 0, 500))))
-  && [p.bots, p.pace].every(x => x === undefined || within(x, 0, 1000)) && validSky(p.sky) && validCourse(p.changing) && validWind(p.wind);
+  && [p.bots, p.pace].every(x => x === undefined || within(x, 0, 1000)) && validSky(p.sky) && validCourse(p.changing) && validWind(p.wind)
+  && (p.from === undefined || start(p.from));
 const workout = w => obj(w) && typeof w.name === 'string' && w.name.length <= 100 && valid(w);
 const is = ok => x => (ok(x) ? x : undefined);
 // Of a list or a book, the entries of their kind; none: nothing.

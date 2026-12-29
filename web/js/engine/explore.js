@@ -2,6 +2,7 @@
 // (docs/world3d.md, "Exploring"). graphOf(world): the roads one can ride in it,
 // joined where the map joins them, with their heights; also those of a square
 // of land beside it (world/squares.js), and join puts the two together.
+// startIn: where in them one starts who names a place.
 // Explorer: the road that grows as one rides it, a route as any other (route.js)
 // that always lies some way ahead of the rider, the turns off it, and which
 // land is wanted next.
@@ -12,6 +13,7 @@ import { M, ROAD_STEP } from './world/levels.js';
 import { placer } from './world/line.js';
 import { cellKey, spot, wrap } from './world/maths.js';
 import { MARGIN, round } from './world/crop.js';
+import { townAt } from './world/signs.js';
 import { BEYOND, SQUARE, boxOf } from './world/squares.js';
 
 const STEP = 10;     // m between the points of the route, and between the heights of a road at most
@@ -26,7 +28,8 @@ const BESIDE = 12;   // m between the middles of two roads side by side, at most
 // {lat0, lon0, nodes: [[x, y]], edges: [{a, b, k, on, bridge, len, p, m, z}], at}: roads from node a to node b, of class k and surface on,
 // through the points p, m[i] along it; z: its heights at even distances, both ends too. at: of each node its roads, [edge, 1 from a or -1
 // from b]; streets, on: streetsOf's. In m east and north of (lat0, lon0). box: [x0, x1, y0, y1], where they end, EDGE inside the edge of the
-// world; rides: the kinds of road the route itself rides; far: whether it has mountains round it. Of a square, joined to the land it lies
+// world; rides: the kinds of road the route itself rides; far: whether it has mountains round it;
+// land: its country; towns: the localities in it. Of a square, joined to the land it lies
 // beside (world/crop.js), the box is given, and the rides and the box (hole) of the first of that: what lies in the hole is not the square's.
 export function graphOf(world, { box = edgeOf(world), hole = null, rides = [...new Set((world.own || []).map(o => o?.[0]))] } = {}) {
   const { near } = world, seen = edgeOf(world, 0), lines = [], inside = ([a, b, c, d], x, y) => x >= a && x < b && y >= c && y < d;
@@ -52,7 +55,8 @@ export function graphOf(world, { box = edgeOf(world), hole = null, rides = [...n
   heights(near, nodes, edges);
   // Of those beside its own no more than their share in the heights.
   const good = edges.filter(e => e.mine && !tooSteep(e)), { lat0, lon0, far } = world;
-  const graph = { lat0, lon0, far: !!far, box, rides, nodes: [], edges: [], at: [], streets: [], on: [] };
+  const graph = { lat0, lon0, far: !!far, nodes: [], edges: [], at: [], streets: [], on: [], box, rides,
+    land: world.land || '', towns: (world.towns || []).filter(t => t[3] === 'locality') };
   const to = new Map(), id = n => { if (!to.has(n)) { to.set(n, graph.nodes.length); graph.nodes.push(nodes[n]); graph.at.push([]); } return to.get(n); };
   good.forEach(({ mine, ...e }, i) => { e.a = id(e.a); e.b = id(e.b); graph.edges.push(e); graph.at[e.a].push([i, 1]); graph.at[e.b].push([i, -1]); });
   return Object.assign(graph, streetsOf(graph));
@@ -601,6 +605,37 @@ function put({ edges, lat0, lon0 }, step, d, { lat, lon, ele }) {
   return [q.k, q.on, q.bridge];
 }
 
+// The frame (squares.js) for who starts at a place of their own, {lat, lon}: the one of which that place lies near the middle of the square [0, 0], so
+// that there is land on every side. By hundredths of a degree: who starts nearby gets the same squares. MOST_LAT: as far north and south as
+// the server makes land.
+const GRID = 100; // parts of a degree
+export const MOST_LAT = 79.9;
+export function frameAt({ lat, lon }) {
+  const lat0 = Math.round((lat - SQUARE / 2 / M) * GRID) / GRID;
+  return { lat0, lon0: Math.max(-180, Math.round((lon - SQUARE / 2 / (M * Math.cos((lat * Math.PI) / 180))) * GRID) / GRID) };
+}
+
+// Where who starts at a place of their own ({lat, lon}) begins: {lat, lon, dir, town: the name of the one it lies at, or ''}, on the road nearest
+// to it, away from its dead end where it has one. No road of a bit of them that hangs together for less than ROOM m: one would go up and down
+// it. null where there is none.
+const ROOM = 2000;
+export function startIn(graph, { lat, lon }) {
+  const { edges, at, lat0, lon0, towns } = graph, kx = M * Math.cos(lat0 * rad), [x, y] = [(lon - lon0) * kx, (lat - lat0) * M], bit = [], long = [];
+  edges.forEach((_, first) => {
+    if (bit[first] !== undefined) return;
+    const todo = [first], k = long.push(0) - 1;
+    bit[first] = k;
+    for (const e of todo) {
+      long[k] += edges[e].len;
+      for (const n of [edges[e].a, edges[e].b]) for (const [q] of at[n]) if (bit[q] === undefined) { bit[q] = k; todo.push(q); }
+    }
+  });
+  const on = nearest(graph, x, y, null, e => long[bit[e]] >= ROOM);
+  if (!on) return null;
+  const q = edges[on.e], [px, py] = pointOf(q, on.d), s = at[q.b].length === 1 ? -1 : 1, i = Math.max(1, q.m.findIndex(m => m >= on.d)), [a, b] = [q.p[i - 1], q.p[i]];
+  return { lat: lat0 + py / M, lon: lon0 + px / kx, dir: Math.atan2((b[0] - a[0]) * s, (b[1] - a[1]) * s) / rad, town: townAt(towns, px, py)?.[2] || '' };
+}
+
 // Where on its road a step is, d m along.
 const along = ({ s, end, u }, d) => u - s * (end - d);
 
@@ -632,14 +667,16 @@ function leaves({ p, m, len }, s, x, y) {
   }
   return null;
 }
-// The road nearest (x, y) that runs along dir (rad), and where on it: {e, s: 1 along it, -1 against, d: m along it}.
-function nearest({ edges }, x, y, dir) {
+// The road nearest (x, y) that runs along dir (rad; null: any way), of those that will do (is(road)), and where on it: {e, s: 1 along it, -1
+// against, d: m along it}; null without one.
+function nearest({ edges }, x, y, dir, is = () => true) {
   let best = null;
   edges.forEach(({ p, m }, e) => {
+    if (!is(e)) return;
     for (let i = 1; i < p.length; i++) {
       const [[ax, ay], [bx, by]] = [p[i - 1], p[i]], dx = bx - ax, dy = by - ay, l = Math.hypot(dx, dy) || 1;
       const t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (l * l)));
-      const cos = (dx * Math.sin(dir) + dy * Math.cos(dir)) / l, off = Math.hypot(ax + dx * t - x, ay + dy * t - y) + (1 - Math.abs(cos)) * 40;
+      const cos = dir === null ? 1 : (dx * Math.sin(dir) + dy * Math.cos(dir)) / l, off = Math.hypot(ax + dx * t - x, ay + dy * t - y) + (1 - Math.abs(cos)) * 40;
       if (!best || off < best.off) best = { e, s: cos < 0 ? -1 : 1, d: m[i - 1] + l * t, off };
     }
   });

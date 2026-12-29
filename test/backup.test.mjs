@@ -192,6 +192,8 @@ test('the picture comes along as 2D or 3D, also from a backup of before, never s
   assert.equal(read({ plan: { mode: 'ride', route: 'alpe', sky: { season: 'monsoon' } } }).plan, undefined);
   assert.equal(read({ plan: { mode: 'ride', route: 'alpe', sky: { weather: 'clouds' }, changing: 48213 } }).plan.changing, 48213, 'weather that changes');
   assert.equal(read({ plan: { mode: 'ride', route: 'alpe', changing: 'yes' } }).plan, undefined);
+  for (const from of ['groesbeek', { lat: 52.1, lon: -5.9 }]) assert.deepEqual(read({ plan: { mode: 'explore', route: 'alpe', from } }).plan.from, from, 'where one starts exploring');
+  for (const from of [7, null, { lat: 52.1 }, { lat: 91, lon: 5 }]) assert.equal(read({ plan: { mode: 'explore', route: 'alpe', from } }).plan, undefined, JSON.stringify(from));
   assert.deepEqual(read({ plan: { mode: 'ride', route: 'alpe', wind: { bft: 5, from: 225, any: true } } }).plan.wind, { bft: 5, from: 225, any: true }, 'a wind');
   assert.equal(read({ plan: { mode: 'ride', route: 'alpe', wind: { bft: 9, from: 0 } } }).plan.wind.bft, 9);
   for (const wind of [{ bft: '5', from: 0 }, { bft: 5 }, { bft: 10, from: 0 }, { bft: 5, from: 360 }, { bft: 5, from: 0, any: 1 }, null, 5]) {

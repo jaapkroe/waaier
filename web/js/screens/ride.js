@@ -26,7 +26,7 @@ import { GEARS, myFtp, myMaxHr, myName } from '../session.js';
 import { cue } from '../sound.js';
 import { me, store } from '../store.js';
 import { T, ZONES, btn, fill, fmt, h, icon, inkOn, note, placeNote, sheet, stepper } from '../ui.js';
-import { World3D, detail3d, load3d, textures3d, worldOf } from '../view/choice3d.js';
+import { World3D, detail3d, load3d, textures3d, worldFor } from '../view/choice3d.js';
 import { Course, windMark } from '../view/course.js';
 import { Loading, bakeBar } from '../view/loading.js';
 import { Meter } from '../view/meter.js';
@@ -153,7 +153,7 @@ export function rideScreen(app) {
   };
   const gear = btn(T('Instellingen', 'Settings'), app.me, { ic: 'tune', bare: true, cls: 'gear-btn' });
   // The road's heights, when it has them: where I am, and what comes.
-  const land = app.roads.find(r => r.id === s.plan?.route)?.land;
+  const land = s.explorer?.graph.land || app.roads.find(r => r.id === s.plan?.route)?.land;
   s.bunch.keep = keepsLeft(land) ? -1 : 1; // the side of the road we keep to, as its country drives: 1 right, -1 left
   // The profile and the map in the corner show as much, the road around me
   // or the whole route: a tap on either changes both. Kept on the device
@@ -276,7 +276,7 @@ export function rideScreen(app) {
   let loading = null;
   const view = el.querySelector('.view');
   function pickWorld() {
-    const id = picture() !== '2d' && !broken && s.route ? worldOf(s.plan?.route, s.route) : null;
+    const id = picture() !== '2d' && !broken && s.route ? worldFor(s) : null;
     // Another level of detail, or the textures on or off: built anew.
     if (world3d && (world3d.detail !== detail3d() || world3d.textures !== textures3d())) {
       if (world3d.ready) { was?.close(); was = world3d; } else world3d.close();

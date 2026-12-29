@@ -506,7 +506,7 @@ func TestGameLogKnown(t *testing.T) {
 			t.Errorf("workout %q: %q", in, got)
 		}
 	}
-	for in, want := range map[string]string{"groesbeek": "Nijmegen en de Zevenheuvelen", "open": "Open weg", "gpx": "Eigen route", "Thuis": ""} {
+	for in, want := range map[string]string{"groesbeek": "Nijmegen en de Zevenheuvelen", "open": "Open weg", "gpx": "Eigen route", "place": "Eigen startplek", "Thuis": ""} {
 		if got := h.nameOf(in); got != want {
 			t.Errorf("route %q: %q", in, got)
 		}

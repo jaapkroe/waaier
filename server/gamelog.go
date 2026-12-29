@@ -639,9 +639,9 @@ func cut(s string, n int) string {
 }
 
 // What the log writes for a route or workout that is none of the app's own:
-// the open road, one's own GPX file and one's own workout, whose own names
-// it never keeps.
-var routeLabels = map[string]string{"open": "Open weg", "gpx": "Eigen route"}
+// the open road, one's own GPX file, a start of one's own in exploring and
+// one's own workout, whose own names and places it never keeps.
+var routeLabels = map[string]string{"open": "Open weg", "gpx": "Eigen route", "place": "Eigen startplek"}
 
 const ownWorkout = "Eigen training"
 
@@ -651,7 +651,7 @@ const ownWorkout = "Eigen training"
 type known struct{ routes, workouts map[string]string }
 
 // nameOf: the name of a route as the app shows it: one of ours by its name
-// in routes.json, the other two by routeLabels; "" for an id not known.
+// in routes.json, the others by routeLabels; "" for an id not known.
 func (h *hub) nameOf(id string) string {
 	if n, ok := routeLabels[id]; ok {
 		return n

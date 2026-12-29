@@ -122,17 +122,23 @@ without those no bicycle may ride (a motorway, a footpath, steps), and stops
 short of the edge of the world. Each road has heights of its own, so it is as
 high wherever you come from.
 
-Past that edge lies more land, in squares of 4 km in the frame of that world
-(`world/squares.js`). While you ride the app asks the server for the nearest one
-that is missing within 3 km, one at a time (`fetchLand` in
+You start where one of our routes does, or at any place you tap on the map
+(`screens/start.js`). Such a place has no world: the server makes the square of
+land round it as soon as you choose it, and that is the world you begin in
+(`frameAt`). You begin on the nearest road that leads somewhere (`startIn`).
+
+Past that edge lies more land, in squares of 4 km in the frame of the world you
+began in (`world/squares.js`). While you ride the app asks the server for the
+nearest one that is missing within 3 km, one at a time (`fetchLand` in
 `screens/explore.js`), and the server [makes it](server.md#worlds-of-ones-own).
 A square's file has the land round it too, so it lies over its neighbours, and
 the files that come in a place are made into one world, in which the one goes
-over into the other (`joined` in `world/crop.js`). A square's roads are read from
-that, so they are as high as the ground that is drawn; they are cut at its edge
-and joined to those that are there (`join`). Nothing that was there changes, so
-nobody moves, and what stands beside a street stays where it is. Where no land
-comes in time, or the server makes none, the road ends as at any dead end.
+over into the other (`joined` in `world/crop.js`). A square's roads are read
+from that, so they are as high as the ground that is drawn; they are cut at its
+edge and joined to those that are there (`join`). Nothing that was there
+changes, so nobody moves, and what stands beside a street stays where it is.
+Where no land comes in time, or the server makes none, the road ends as at any
+dead end.
 
 `Explorer` lays a route over them that grows ahead of the rider. So speed, slope,
 trainer, profile and recording know nothing of it.
@@ -162,7 +168,8 @@ metre along that street, so in the next window it is still there. A window that
 is not there in time makes the road end where the last one does, and you turn
 round.
 
-It is for our own routes, in 3D.
+It is for riding alone, in 3D. A server that makes no worlds has only the starts
+of our routes.
 
 ## Region and country
 

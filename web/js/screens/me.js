@@ -7,7 +7,7 @@ import { myFtp, myMaxHr, setOwn } from '../session.js';
 import { screenTab } from '../hud.js';
 import { me, store } from '../store.js';
 import { T, btn, choice, fill, fmt, h, named, note, relive, sheet, stepper, toggle } from '../ui.js';
-import { worldOf } from '../view/choice3d.js';
+import { worldFor } from '../view/choice3d.js';
 import { APP } from '../where.js';
 import { ask, meaning } from '../words.js';
 import { ownText } from './coach.js';
@@ -34,7 +34,7 @@ const LEVEL = () => ({
 export function profileSheet(app, { first = false, then } = {}) {
   const s = app.session;
   // What this ride's route has: a 3D world, street photos.
-  const world = !s || !!worldOf(s.plan?.route, s.route), street = !s || mayPhoto(app, s);
+  const world = !s || !!worldFor(s), street = !s || mayPhoto(app, s);
   // Only the devices follow the devices: a dial in use stays as it is.
   const kit = h('div', { class: 'kit' });
   // My rider and what it wears: one drawing, that goes on turning from choice to choice.

@@ -21,7 +21,6 @@ import { dial } from '../dial.js';
 import { T, btn, choice, fill, fmt, h, headed, icon, info, landNames, lang, named, note, sheet, stepper, toggle } from '../ui.js';
 import { ask } from '../words.js';
 import { editor } from './editor.js';
-import { explorerOf } from './explore.js';
 import { bars, profileLine, shapeOf } from './graphs.js';
 import { WAYS, codesSheet, groupSheet, leadSheet, ownText, raceText, wayOf, wayText, withWay } from './coach.js';
 import { demoOn, profileSheet } from './me.js';
@@ -41,13 +40,13 @@ const sayWent = id => note(T(`De route ${WENT[id].name} is vervangen. De nieuwe 
   `The route ${WENT[id].name} was replaced. The new one is ready for you.`), { ms: 6000 });
 
 // The plan of a ride, as three questions. ctx: {plan, road, wait, set(plan), setRoad(packed), can, solo, redraw};
-// wait: one of ours as the light list has it, while its road comes.
+// wait: one of ours as the light list has it, while its road comes; from, land: start.js's, of who explores.
 function planBoard(app, ctx) {
   const { plan, road, wait, set, can, solo } = ctx;
   const train = plan.mode === 'workout', roams = exploring(ctx);
   const w = plan.workout;
   // The code of the 3D world, beforehand: so it is there as the ride begins.
-  if (!World3D && picture() !== '2d' && worldOf(plan.route, road)) load3d();
+  if (!World3D && picture() !== '2d' && (roams || worldOf(plan.route, road))) load3d();
   const most = w && watts(myFtp(), top(w), { map: me.map });
   const guess = me.ftp ? '' : T(' (je FTP is geschat)', ' (your FTP is estimated)');
   const line = train || roams ? 0 : raceLength(plan.finish, road);
@@ -73,17 +72,16 @@ function planBoard(app, ctx) {
       `${fmt.time(length(w))}, up to ${most} W for you`) + guess, bars(w, { small: true }),
       () => workoutSheet(app, x => set({ ...plan, workout: x })), aboutOf(w)),
     train && w?.test && testInfo(solo),
-    wait ? pick(wait.name || '…', waitText(wait), wait.shape && profileLine(shapeOf(wait), { small: true }), () => routeSheet(app, ctx.setRoad, plan.route))
+    roams ? (start && ctx.from ? start.startPick(app, ctx, pick) : pick('…', T('Even laden…', 'Loading…')))
+      : wait ? pick(wait.name || '…', waitText(wait), wait.shape && profileLine(shapeOf(wait), { small: true }), () => routeSheet(app, ctx.setRoad, plan.route))
       : pick(road ? road.name : T('Open weg', 'Open road'), road
         ? where + T(`${fmt.km(road.total)} km, ${road.gain} hoogtemeters`, `${fmt.km(road.total)} km, ${road.gain} m of climbing`) + best
         : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end'), road && !road.flat && profileLine(road, { small: true }),
       () => routeSheet(app, ctx.setRoad, plan.route)),
-    roams && h('p', { class: 'hint' }, worldOf(plan.route, road) && plan.route !== 'gpx'
-      ? T('Vanaf de start kies je zelf je weg: links, rechtdoor of rechts.', 'From the start you choose your own way: left, straight on or right.')
-      : T('Verkennen kan op een van onze routes: kies er een bij Wijzig.', 'You can explore one of our routes: pick one at Change.')),
-    plan.route === 'gpx' && road?.lat && app.config.worlds && ownWorld(road, can, ctx.redraw),
+    roams && h('p', { class: 'hint', role: 'status' }, start?.landText(ctx.land)),
+    !roams && plan.route === 'gpx' && road?.lat && app.config.worlds && ownWorld(road, can, ctx.redraw),
     // The season, the time of day, the weather and the wind of the ride, with it.
-    skyRow({ plan, lat: road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw }),
+    skyRow({ plan, lat: ctx.from?.lat ?? road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw }),
     // A race: to a line, after laps or kilometres. It rides on real watts
     // and kilos, unless the FTP % level is chosen again.
     can && !train && !roams && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Finish', 'Finish')),
@@ -291,35 +289,27 @@ export function soloSheet(app, workout) {
   let redraw;
   const save = () => { store.set('solo', { plan, road: plan.route === 'gpx' ? road : null, v: 2 }); redraw(); };
   const ourRoad = roadWait(app, () => redraw());
-  // Exploring: the roads of the route's world are fetched first.
-  let coming = false;
-  const explore = async (route, close) => {
-    const asked = plan, { route: id, sky, wind, changing } = anew(plan);
-    coming = true;
-    redraw();
-    try {
-      const explorer = await explorerOf(id, route);
-      if (!d.open || plan !== asked) return; // closed, or something else chosen meanwhile
-      close();
-      app.start(true, { mode: 'explore', route: id, sky, wind, changing }, explorer.route, explorer);
-    } catch (e) {
-      console.warn('explore:', e);
-      note(T('De wegen van deze wereld laden nu niet.', 'The roads of this world do not load now.'), { kind: 'bad' });
-    } finally { coming = false; if (d.open) redraw(); }
-  };
+  const changed = () => { if (d.open) redraw(); };
   const d = sheet(T('Alleen rijden', 'Ride alone'), (draw, close) => {
     redraw = draw;
     // road: an own GPX route, kept with the plan; one of ours comes from roads/.
-    const w = plan.route === 'gpx' || plan.route === 'open' ? {} : ourRoad(plan.route);
-    const route = unpack(plan.route === 'gpx' ? road : w.road), roams = exploring({ plan, solo: true });
-    const go = () => { if (roams) { explore(route, close); return; } close(); app.start(true, anew({ ...plan, mode: plan.mode === 'workout' ? 'workout' : 'ride' }), route); };
+    const roams = exploring({ plan, solo: true }), from = roams && start ? start.beginOf(app, plan) : null, id = from || plan.route;
+    if (roams && !start) import('./start.js').then(m => { start = m; changed(); }, e => console.warn('start:', e));
+    const land = from?.lat !== undefined ? start.landRound(from, changed) : null;
+    const w = land || id === 'gpx' || id === 'open' ? {} : ourRoad(id);
+    const route = unpack(id === 'gpx' ? road : w.road), asked = plan;
+    const go = () => {
+      if (roams) { start.explore(app, { plan, id, route, land, close, changed, still: () => d.open && plan === asked }); return; }
+      close();
+      app.start(true, anew({ ...plan, mode: plan.mode === 'workout' ? 'workout' : 'ride' }), route);
+    };
     return [
-      planBoard(app, { plan, road: route, wait: w.wait, can: true, solo: true, redraw: draw, set: p => { plan = p; save(); },
-        setRoad: (id, r) => { plan = { ...plan, route: id }; road = id === 'gpx' ? r : null; save(); } }),
+      planBoard(app, { plan, road: route, wait: w.wait, from, land, can: true, solo: true, redraw: draw,
+        set: p => { plan = p; save(); }, setRoad: (id, r) => { plan = { ...plan, route: id }; road = id === 'gpx' ? r : null; save(); } }),
       // In sight whatever there is to choose, as in a group's lobby.
       h('footer', { class: 'sheet-go' }, w.wait ? h('p', { class: 'wait' }, waitText(w.wait))
-      : sensors.ready ? btn(coming ? T('De wegen laden…', 'Loading the roads…') : T('Start', 'Start'), go,
-        { cls: 'go wide big', disabled: coming || (roams && (plan.route === 'gpx' || !worldOf(plan.route, route))) })
+      : sensors.ready ? btn((roams && start?.goText(land)) || T('Start', 'Start'), go,
+        { cls: 'go wide big', disabled: roams && !start?.mayGo(land, worldOf(id, route)) })
         : [btn(T('Trainer verbinden', 'Connect your trainer'), app.sensors, { cls: 'go wide big' }),
           btn(T('Zonder fiets: proeftrainer', 'Without a bike: demo trainer'), demoOn, { cls: 'wide' })]),
     ];
@@ -451,8 +441,9 @@ function scheduleSheet(done) {
   });
 }
 
-// The route choice, with its globe, is fetched when it is first asked for: the home page does without.
+// The route choice, with its globe, and what choosing a start takes are fetched when they are first asked for: the home page does without.
 const routeSheet = (...of) => import('./routes.js').then(m => m.routeSheet(...of));
+let start = null; // start.js, once it is here
 const waitText = w => (w.failed ? T('Laden lukt nu niet. Zonder netwerk rijd je de routes die je hier al eens koos.',
   'This does not load now. Without a network you ride the routes you chose here before.') : T('Even laden…', 'Loading…'));
 

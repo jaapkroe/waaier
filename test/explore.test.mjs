@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { Explorer, graphOf } from '../web/js/engine/explore.js';
+import { Explorer, MOST_LAT, frameAt, graphOf, startIn } from '../web/js/engine/explore.js';
 import { at, outlook, place, startOf, unpack } from '../web/js/engine/route.js';
 import { crop, decode, raise } from '../web/js/engine/scenery.js';
 import { BACK, LEVELS, PLANTS, camera, half, lens, look, pathAt, placer, room, trianglesOf } from '../web/js/engine/seen.js';
@@ -73,6 +73,34 @@ test('one begins where the picked route does, with road behind, and it is straig
   assert.ok(Math.abs(xy(r, 2600)[1] - 2000) <= 3);
   assert.equal(place(r, 1e6).back, false);
   assert.equal(outlook(r, 2000).toGo, undefined);
+});
+
+// A place of one's own: the land the server makes has it near its middle, and one starts on the nearest road that leads somewhere.
+test('who starts at a place of their own has land on every side, and the same land as who starts next to it', () => {
+  for (const [lat, lon] of [[52.0016, 6.0092], [-33.92, 18.42], [0, 0], [MOST_LAT, 20], [-MOST_LAT, -70]]) {
+    const { lat0, lon0 } = frameAt({ lat, lon }), x = (lon - lon0) * M * Math.cos((lat0 * Math.PI) / 180), y = (lat - lat0) * M;
+    for (const v of [x, y]) assert.ok(v > 1400 && v < 2600, `${lat}, ${lon}: ${x}, ${y}`);
+    for (const v of [lat0, lon0]) assert.equal(v, Math.round(v * 1e6) / 1e6, 'as the server takes it');
+  }
+  assert.deepEqual(frameAt({ lat: 52.0001, lon: 6.0001 }), frameAt({ lat: 51.9999, lon: 5.9999 }));
+});
+
+test('one starts on the road nearest to the place, away from its dead end, and not on a scrap that leads nowhere', () => {
+  const roads = [...TOWN, ['residential', 'paved', [[500, -2000], [900, -2000]]], ['residential', 'paved', [[0, -1000], [-700, -1000]]], ['secondary', 'paved', [[0, -1000], [0, -999]]]];
+  const g = graphOf({ ...worldOf(roads), land: 'NL', towns: [[100, 900, 'Dorp', 'locality', 'town'], [90, 900, 'Wijk', 'neighborhood', '']] });
+  const start = (x, y) => { const s = startIn(g, where(x, y)); return [Math.round((s.lon - 6) * KX), Math.round((s.lat - 52) * M), Math.round(s.dir), s.town]; };
+  assert.deepEqual(start(600, 1040).slice(0, 2), [600, 1000]);
+  assert.equal(start(600, 1040)[3], 'Dorp', 'the town, not a part of it');
+  assert.deepEqual(start(700, -1950).slice(0, 2), [8, -1950], 'not the 400 m that hang together with nothing');
+  assert.equal(start(8, -3000)[3], '');
+  assert.equal(startIn(graphOf(worldOf([['residential', 'paved', [[0, 0], [900, 0]]]])), where(0, 0)), null, 'no road to ride');
+  assert.equal(startIn(graphOf(worldOf([])), where(0, 0)), null);
+  // A road of 3 km with its end near the place, drawn either way: off to where it goes on, and one rides.
+  for (const line of [[[0, 0], [1500, 0], [3000, 0]], [[3000, 0], [1500, 0], [0, 0]]]) {
+    const far = graphOf(worldOf([['residential', 'paved', line], ['residential', 'paved', [[3000, 0], [3000, 2000]]]])), s = startIn(far, where(200, 30));
+    assert.equal(Math.round(s.dir), 90);
+    near(xy(new Explorer(far, s).route, 650), [700, 0]);
+  }
 });
 
 test('the next left and right with how far it is, past a drive that goes nowhere and a cycle path beside the road', () => {

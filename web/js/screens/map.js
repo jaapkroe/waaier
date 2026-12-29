@@ -6,7 +6,7 @@
 // the road alone on an empty ground, zoomed the same way. The road, its
 // start (green), its end (dark) and which way it goes, drawn over them.
 import { unpack } from '../engine/route.js';
-import { ZOOMS, cover, fill, fit, pixel, place, sketch, zoomAt } from '../engine/tiles.js';
+import { ZOOMS, centred, cover, fill, fit, pixel, place, sketch, zoomAt } from '../engine/tiles.js';
 import { fetchRoad, roadOf } from '../roads.js';
 import { T, btn, h, sheet } from '../ui.js';
 import { api } from '../where.js';
@@ -15,6 +15,8 @@ import { svg } from './graphs.js';
 // Room around the road, and under it for the credit, in pixels.
 const PAD = 20;
 const CREDIT = 22;
+// A finger that moved less, in pixels, is a tap.
+const TAP = 6;
 // A road of more points is drawn with fewer: about this many.
 const POINTS = 1500;
 const thin = ll => ll.filter((_, i) => i % Math.ceil(ll.length / POINTS) === 0 || i === ll.length - 1);
@@ -49,15 +51,20 @@ function road(pts) {
     dot(end, 'ring'), dot(end, 'end'), dot(start, 'ring'), dot(start, 'start')].flat();
 }
 
-// The map of a road [[lat, lon]]; tiles: { credit } from GET /api/config, or
-// null for none. It fits the whole road in the box as it is, again when the
-// box changes (a phone turns) while the rider has not moved it.
-export function roadMap(ll, tiles) {
+// The map of a road [[lat, lon]].
+export const roadMap = (ll, tiles) => lookMap({ tiles, name: T('De hele weg', 'The whole road'), draw: v => road(ll.map(q => place(v, q))),
+  whole: (w, ht, foot) => fit(ll, w, ht, [PAD, PAD, PAD + foot, PAD]) }).el;
+
+// A map to look around in. tiles: { credit } from GET /api/config, or null;
+// draw(view): what lies over them; whole(w, h, foot): the view of all of it,
+// foot px under the credit, shown until the rider moves it, and name the
+// button back to that; tap([x, y], view). look(at, z) goes to [lat, lon].
+export function lookMap({ tiles, whole: all, draw: drawn, name, tap }) {
   const layer = h('div', { class: 'tiles', 'aria-hidden': 'true' });
   const over = svg('svg', { 'aria-hidden': 'true' });
   const credit = tiles && h('small', { class: 'credit' }, '© ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' },
     T('OpenStreetMap-bijdragers', 'OpenStreetMap contributors')), tiles.credit ? `, ${tiles.credit}` : '');
-  let [view, whole, moved, frame, got] = [null, null, false, 0, 0];
+  let [view, whole, moved, frame, got, goal] = [null, null, false, 0, 0, null];
   let imgs = new Map(); // z/x/y: the tiles in the box now
   const draw = () => { frame ||= requestAnimationFrame(paint); };
   const zoom = (dz, at) => {
@@ -68,7 +75,7 @@ export function roadMap(ll, tiles) {
   };
   const closer = btn(T('Dichterbij', 'Zoom in'), () => zoom(1), { ic: 'plus', bare: true });
   const further = btn(T('Verder weg', 'Zoom out'), () => zoom(-1), { ic: 'minus', bare: true });
-  const back = btn(T('De hele weg', 'The whole road'), () => { [view, moved] = [whole, false]; draw(); }, { ic: 'fit', bare: true, hidden: true });
+  const back = btn(name, () => { [view, moved] = [whole, false]; draw(); }, { ic: 'fit', bare: true, hidden: true });
   // Not one tile comes (offline, or the server cannot reach its source): the road alone.
   const miss = () => {
     if (got || !tiles || ![...layer.children].every(i => i.complete && !i.naturalWidth)) return;
@@ -93,7 +100,7 @@ export function roadMap(ll, tiles) {
       layer.replaceChildren(...now.values());
     }
     over.setAttribute('viewBox', `0 0 ${v.w} ${v.h}`);
-    over.replaceChildren(...road(ll.map(q => place(v, q))));
+    over.replaceChildren(...drawn(v));
     closer.disabled = v.z >= ZOOMS[1];
     further.disabled = v.z <= ZOOMS[0];
     back.hidden = !moved;
@@ -102,17 +109,20 @@ export function roadMap(ll, tiles) {
   // One finger or the mouse moves it; two move it and, spread or pinched
   // by half again, zoom one step round the middle between them.
   const held = new Map(); // pointer: where it is in the box
-  let [pinch, rest, wheel] = [0, [0, 0], 0];
+  let [pinch, rest, wheel, from] = [0, [0, 0], 0, null]; // from: where a finger came down that has not moved
   const pos = e => { const r = box.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const mid = ps => [0, 1].map(k => ps.reduce((a, p) => a + p[k], 0) / ps.length);
   const down = e => {
     if (!view || e.button > 0 || e.target.closest('button, a')) return;
     box.setPointerCapture(e.pointerId);
     held.set(e.pointerId, pos(e));
+    from = held.size === 1 ? pos(e) : null;
     pinch = 0;
   };
   const move = e => {
     if (!held.has(e.pointerId)) return;
+    if (from && Math.hypot(...pos(e).map((v, k) => v - from[k])) < TAP) return;
+    from = null;
     const a = mid([...held.values()]);
     held.set(e.pointerId, pos(e));
     const ps = [...held.values()];
@@ -130,7 +140,12 @@ export function roadMap(ll, tiles) {
     moved = true;
     draw();
   };
-  const up = e => { held.delete(e.pointerId); pinch = 0; };
+  const up = e => {
+    if (from && held.has(e.pointerId) && e.type === 'pointerup') tap?.(from, view);
+    held.delete(e.pointerId);
+    from = null;
+    pinch = 0;
+  };
   // A notch of the wheel is a step; a touchpad's small ones add up to one.
   const turn = e => {
     e.preventDefault();
@@ -145,11 +160,14 @@ export function roadMap(ll, tiles) {
   new ResizeObserver(([e]) => {
     const [w, ht] = [Math.round(e.contentRect.width), Math.round(e.contentRect.height)];
     if (w < 60 || ht < 60 || (view && w === view.w && ht === view.h)) return; // gone from the screen, or as it was
-    whole = fit(ll, w, ht, [PAD, PAD, PAD + (tiles ? CREDIT : 0), PAD]);
-    view = moved && view ? { ...view, w, h: ht, left: view.left + Math.round((view.w - w) / 2), top: view.top + Math.round((view.h - ht) / 2) } : whole;
+    whole = all(w, ht, tiles ? CREDIT : 0);
+    view = goal ? centred(...goal, w, ht)
+      : moved && view ? { ...view, w, h: ht, left: view.left + Math.round((view.w - w) / 2), top: view.top + Math.round((view.h - ht) / 2) } : whole;
+    goal = null;
     draw();
   }).observe(box);
-  return box;
+  const look = (at, z) => { goal = view ? null : [at, z]; moved = true; if (view) { view = centred(at, z, view.w, view.h); draw(); } };
+  return { el: box, draw: () => view && draw(), look };
 }
 
 // The map in a corner of the ride, north up: the route and everyone's dot
