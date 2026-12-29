@@ -15,7 +15,7 @@ import (
 )
 
 // bans is the owner's ban file, bans.txt in the game log's folder
-// (docs/server.md, "The ban file"), as jannie has it: on each line a key as
+// (docs/server.md, "Blocking and reporting"), as jannie has it: on each line a key as
 // the game log has it (key:<32 hex digits>), an address or a range of them;
 // after a # a comment. An address is turned away as its connection opens, a
 // key when it joins. The file is read when it is first needed and again once
