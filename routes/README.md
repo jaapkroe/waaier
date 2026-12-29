@@ -24,8 +24,8 @@ The app's own routes, and the tools that make them and their 3D worlds.
 on one does not meet who works on another. `<id>` is its name for the record
 book and for whoever's plan names it: it stays while its road does.
 
-- `name`, `land` (its country, ISO 3166-1), `hint` in Dutch and English and
-  `kind` (one of `KINDS` in `web/js/engine/lands.js`): what the route choice shows;
+- `name`, `land` (its country, ISO 3166-1), `hint` in Dutch, English, German
+  and French and `kind` (one of `KINDS` in `web/js/engine/lands.js`): what the route choice shows;
 - `mood`: what a ride on it is like, for its filter there: any of `MOODS` in
   `web/js/engine/lands.js`, or left out;
 - `view`: where its picture there is taken: `at`, m along the route, and a `season` or

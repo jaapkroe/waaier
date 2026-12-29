@@ -4,7 +4,9 @@
   "kind": "short",
   "hint": [
     "Het criterium van de maandag na de Tour",
-    "The criterium of the Monday after the Tour"
+    "The criterium of the Monday after the Tour",
+    "Das Kriterium vom Montag nach der Tour",
+    "Le critérium du lundi après le Tour"
   ],
   "mood": ["race"],
   "view": { "at": 2313 },

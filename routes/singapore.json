@@ -4,7 +4,9 @@
   "kind": "short",
   "hint": [
     "Snelle ronde tussen de wolkenkrabbers",
-    "A fast lap among the skyscrapers"
+    "A fast lap among the skyscrapers",
+    "Eine schnelle Runde zwischen den Wolkenkratzern",
+    "Un tour rapide entre les gratte-ciel"
   ],
   "mood": ["sea", "race", "warm"],
   "view": { "at": 864, "time": "evening" },

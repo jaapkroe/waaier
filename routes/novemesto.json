@@ -4,7 +4,9 @@
   "kind": "gravel",
   "hint": [
     "Mountainbiken op de paden van de wereldbeker",
-    "Mountain biking on the World Cup’s trails"
+    "Mountain biking on the World Cup’s trails",
+    "Mountainbiken auf den Trails des Weltcups",
+    "Du VTT sur les pistes de la Coupe du monde"
   ],
   "mood": ["race"],
   "view": { "at": 1025 },

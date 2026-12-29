@@ -216,13 +216,17 @@ test('the record book as a list by road: laps, climbs, the sprint and finishes',
 
 test('a few lines about a ride, for where it is sent: how many rode along, not who', () => {
   const r = ride(1, Array(600).fill(200), { meta: { name: 'Sweetspot 3×10', road: 'Posbank', partners: ['Sem', 'Fenna'], race: { place: 2, of: 3 } } });
-  const [nl, en] = H.describe(r);
+  const [nl, en, de, fr] = H.describe(r);
   assert.equal(nl, `Sweetspot 3×10 op de route Posbank, met 2 anderen. 2e van 3. Gemiddeld 200 W, NP 200 W, TSS ${r.stats.tss}. Gereden met Waaier.`);
   assert.equal(en, `Sweetspot 3×10 on the Posbank route, with 2 others. 2nd of 3. Average 200 W, NP 200 W, TSS ${r.stats.tss}. Ridden with Waaier.`);
-  assert.ok(!/Sem|Fenna/.test(nl + en));
+  assert.equal(de, `Sweetspot 3×10 auf der Strecke Posbank, mit 2 anderen. 2. von 3. Im Schnitt 200 W, NP 200 W, TSS ${r.stats.tss}. Gefahren mit Waaier.`);
+  assert.equal(fr, `Sweetspot 3×10 sur le parcours Posbank, avec 2 autres. 2e sur 3. Moyenne 200 W, NP 200 W, TSS ${r.stats.tss}. Roulé avec Waaier.`);
+  assert.ok(!/Sem|Fenna/.test(nl + en + de + fr));
   const alone = H.describe(ride(1, Array(60).fill(100), { meta: { name: 'Posbank', road: 'Posbank', est: true, partners: [] } }));
   assert.deepEqual(alone, ['Posbank. Gemiddeld 100 W, NP 100 W, TSS 0 (FTP geschat). Gereden met Waaier.',
-    'Posbank. Average 100 W, NP 100 W, TSS 0 (FTP estimated). Ridden with Waaier.']);
+    'Posbank. Average 100 W, NP 100 W, TSS 0 (FTP estimated). Ridden with Waaier.',
+    'Posbank. Im Schnitt 100 W, NP 100 W, TSS 0 (FTP geschätzt). Gefahren mit Waaier.',
+    'Posbank. Moyenne 100 W, NP 100 W, TSS 0 (FTP estimée). Roulé avec Waaier.']);
   assert.match(H.describe(ride(1, [100], { meta: { name: 'X', partners: ['a'], race: { place: 11, of: 12 } } }))[1], /, with one other\. 11th of 12\./);
 });
 

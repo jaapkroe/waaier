@@ -58,14 +58,14 @@ test('a tap gives the next of its kind that shows nowhere, and round again', () 
   assert.equal(nextField(4), 'clock', 'not what shows already');
 });
 
-test('every part and number says what it is, in both languages', () => {
+test('every part and number says what it is, in every language', () => {
   const said = l => { kept['waaier.lang'] = `"${l}"`; return [PARTS().map(p => [p[1], p[2]]), Object.values(FIELDS()).map(f => f[0]), FIELDS().kmh[2]]; };
-  const [nl, en] = [said('nl'), said('en')];
+  const [nl, en, de, fr] = ['nl', 'en', 'de', 'fr'].map(said);
   kept['waaier.lang'] = '"nl"';
   assert.equal(nl[0].length, 8);
   assert.equal(nl[1].length, 17);
-  assert.deepEqual([nl[2], en[2]], ['32,4', '32.4'], 'the drawing writes a number as the ride does');
-  nl[0].forEach(([name, what], i) => assert.ok(name && what && what !== en[0][i][1]));
+  assert.deepEqual([nl[2], en[2], de[2], fr[2]], ['32,4', '32.4', '32,4', '32,4'], 'the drawing writes a number as the ride does');
+  nl[0].forEach(([name, what], i) => assert.ok(name && what && [en, de, fr].every(l => l[0][i][0] && l[0][i][1] && l[0][i][1] !== what)));
 });
 
 // The panes let the picture through: their text reads at 4.5:1 with the

@@ -4,7 +4,9 @@
   "kind": "climb",
   "hint": [
     "De Reus van de Provence, vanuit Bédoin",
-    "The Giant of Provence, from Bédoin"
+    "The Giant of Provence, from Bédoin",
+    "Der Riese der Provence, von Bédoin aus",
+    "Le Géant de Provence, au départ de Bédoin"
   ],
   "mood": ["high", "race"],
   "view": { "at": 26309 },
