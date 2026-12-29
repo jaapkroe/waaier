@@ -396,6 +396,13 @@ if (strava.has('strava')) {
     linkSheet(app, () => shown?.refresh?.());
   });
 }
+// #review: the dashboard of who makes the app (screens/review.js), whose code comes only then.
+const review = () => {
+  if (location.hash !== '#review' || app.session || net.room) return;
+  import('./screens/review.js').then(m => { SCREENS.review = m.review; go('review', null, { push: false }); });
+};
+addEventListener('hashchange', review);
+review();
 fetch('routes.json').then(r => r.json()).then(list => { app.roads = list; shown?.refresh?.(); }).catch(() => {});
 // What the server is and has (GET /api/config). Without an answer the app
 // goes on alone, and it is asked again when the network is back, on coming
