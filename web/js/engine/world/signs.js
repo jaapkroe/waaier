@@ -7,7 +7,7 @@ import { boardsOf, climbOf, numbered } from './line.js';
 import { cellKey, wrap } from './maths.js';
 
 // How big a sign is, m: its board, wide and high, and how far up it hangs (a stone: 0); a town's as long as its name.
-const SIZE = { alpe: [1.5, 0.8, 2.15], stelvio: [0.74, 1.05, 1.5], vrsic: [0.66, 0.6, 1.6], glockner: [1.2, 0.62, 1.55], kitzhorn: [1.05, 0.5, 1.5], km: [0.44, 1, 0] };
+export const SIZE = { alpe: [1.5, 0.8, 2.15], stelvio: [0.74, 1.05, 1.5], vrsic: [0.66, 0.6, 1.6], glockner: [1.2, 0.62, 1.55], kitzhorn: [1.05, 0.5, 1.5], km: [0.44, 1, 0] };
 export const sized = g => ({ ...g, size: SIZE[g.look || g.kind] || [Math.min(2.4, 0.5 + g.name.length * 0.13), 0.75, 1.85] });
 const ZINC = hex('#9aa0a6'), OAK = hex('#6b5138'), STONE = hex('#e6e3d8');
 
@@ -22,9 +22,24 @@ export function townAt(towns, x, y) {
   return best;
 }
 
+// One sign, at g.x, g.y, g.z, into signs. The picture on it is signs3d.js's; what it is painted on stands here: a board as thick as it is,
+// on its posts, or a stone.
+export function putSign({ fitAt }, signs, g) {
+  const s = sized(g), [w, h, foot] = s.size, F = fitAt(g.x, g.y, g.z), a = -g.dir, back = o => [g.x + Math.sin(g.dir) * o, g.y + Math.cos(g.dir) * o];
+  signs.push(s);
+  if (!foot) { F.box(...back(0.12), g.z - 0.3, w, 0.22, h + 0.3, a, STONE, STONE, { of: 'stone', small: false }); return; }
+  const wood = g.look === 'kitzhorn', c = wood ? OAK : ZINC;
+  F.box(...back(0.03), g.z + foot, w, 0.04, h, a, c, c, { of: wood ? 'boards' : 'metal', small: false });
+  for (const e of w > 0.7 ? [-0.3, 0.3] : [0]) {
+    const [x, y] = back(0.085), px = x + Math.cos(g.dir) * e * w, py = y - Math.sin(g.dir) * e * w;
+    if (wood) F.box(px, py, g.z - 0.3, 0.1, 0.1, foot + h + 0.35, a, c, c, { small: false }); else F.cyl(px, py, g.z - 0.3, g.z + foot + h - 0.04, 0.035, 0.035, 8, c, c,
+      { of: 'metal', small: false });
+  }
+}
+
 // The signs on a climb and at a town.
 export function putSigns(W) {
-  const { world, route, ours, phase, hill, signsOf, riding, cls, road, place, BUCKET, deck, G, L, onRoad, built, fitAt } = W;
+  const { world, route, ours, phase, hill, signsOf, riding, cls, road, place, BUCKET, deck, G, L, onRoad, built } = W;
   phase('signs');
   // On the verge, in front of a wall (it is drawn over the picture, so
   // behind one it would seem to stand on it): the board of a hairpin on the
@@ -33,19 +48,7 @@ export function putSigns(W) {
   // land falls away on theirs (a wall stands there) and not on the other.
   // Each with dir: the way its face looks away from, as place's.
   const signs = [];
-  // The picture on it is signs3d.js's; what it is painted on stands here: a board as thick as it is, on its posts, or a stone.
-  const add = g => {
-    const s = sized(g), [w, h, foot] = s.size, F = fitAt(g.x, g.y, g.z), a = -g.dir, back = o => [g.x + Math.sin(g.dir) * o, g.y + Math.cos(g.dir) * o];
-    signs.push(s);
-    if (!foot) { F.box(...back(0.12), g.z - 0.3, w, 0.22, h + 0.3, a, STONE, STONE, { of: 'stone', small: false }); return; }
-    const wood = g.look === 'kitzhorn', c = wood ? OAK : ZINC;
-    F.box(...back(0.03), g.z + foot, w, 0.04, h, a, c, c, { of: wood ? 'boards' : 'metal', small: false });
-    for (const e of w > 0.7 ? [-0.3, 0.3] : [0]) {
-      const [x, y] = back(0.085), px = x + Math.cos(g.dir) * e * w, py = y - Math.sin(g.dir) * e * w;
-      if (wood) F.box(px, py, g.z - 0.3, 0.1, 0.1, foot + h + 0.35, a, c, c, { small: false }); else F.cyl(px, py, g.z - 0.3, g.z + foot + h - 0.04, 0.035, 0.035, 8, c, c,
-        { of: 'metal', small: false });
-    }
-  };
+  const add = g => putSign(W, signs, g);
   const half = d => road[Math.min(road.length - 1, Math.round(d / ROAD_STEP))].q.w / 2;
   const board = route.n && boardsOf(route) || (signsOf.has('bends') ? { look: 'alpe' } : null);
   if (board) {

@@ -210,9 +210,12 @@ export class World3D {
     return this.ready;
   }
 
+  // What builds a piece (stage.js has one of its own).
+  worker() { return new Worker(new URL('./scenery-worker.js', import.meta.url), { type: 'module' }); }
+
   // Builds piece k; or, exploring, a window of the roads (engine/explore.js's).
   #build(k, win = null) {
-    const p = this.pieces[k], worker = new Worker(new URL('./scenery-worker.js', import.meta.url), { type: 'module' });
+    const p = this.pieces[k], worker = this.worker();
     const job = (this.job = { i: win ? ++this.windows : k, worker, win });
     this.progress = { stage: 'fetch', at: 0, to: 0.22, t: performance.now() };
     worker.onmessage = e => {
@@ -480,7 +483,7 @@ export class World3D {
   across(d) { d -= this.from; return makeWay(acrossAt(this.path, this.route, d), at(this.route, d).x, this.actors.coming); }
 
   // s: as World's: {route, d, dt, eye, riders, wider}, bars (seen from my bike, over its bars), turned (engine/world/camera.js's dragged),
-  // and clock: the ride's, s, the same for all in it (engine/actors.js's driving).
+  // clock: the ride's, s, the same for all in it (engine/actors.js's driving), and cam: the camera, where it does not go by the rider (stage.js).
   draw(s) {
     if (!this.ready) return;
     const t0 = performance.now();
@@ -500,7 +503,7 @@ export class World3D {
     this.aim = me ? onBike(this.place, s.d, side, this.#stance(me), lowOf(me), was, dt)
       : camera(this.place, s.d, side, was, dt, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr));
     const across = acrossAt(this.path, this.route, s.d), free = 1.9, ground = this.parts.get(this.at).ground, i = this.place.ride(s.d, side);
-    this.cam = turnedBy(this.aim, s.turned || STRAIGHT, me ? null : i, { left: (s.eye || 0) - across.lo + free, right: across.hi - (s.eye || 0) + free },
+    this.cam = s.cam || turnedBy(this.aim, s.turned || STRAIGHT, me ? null : i, { left: (s.eye || 0) - across.lo + free, right: across.hi - (s.eye || 0) + free },
       (x, y) => (ground.inside(x, y) ? ground.at(x, y) : -Infinity));
     const view = lens(this.cam, w, h, fr, me ? ONBIKE.near : NEAR);
     this.nearView = lens(this.cam, w, h, fr, 0.08, 30);

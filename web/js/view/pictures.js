@@ -15,7 +15,7 @@ import { KIT } from './body3d.js';
 
 // Of each kind its pictures (list), what paints them, by name (of), the unit of its array and that of its slopes,
 // how large its layers are at most, and where the server has a model's.
-const KINDS = {
+export const KINDS = {
   wide: { list: Object.keys(WIDE).map(name => ({ name })), of: WIDE, unit: 10, n: 512 },
   ground: { list: MATERIALS, of: GROUNDS, unit: 4, slopes: 8, n: 512, url: materialPicture },
   sheets: { list: SHEETS, of: { ...LEAVES, ...BARKS }, unit: 2, n: 512, url: sheetPicture },

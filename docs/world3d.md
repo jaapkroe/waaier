@@ -704,6 +704,15 @@ soon, or the browser cannot do WebGL2, the ride goes on on the drawn road.
 
 ## Checking it
 
+- `#review` behind the app's address (`http://localhost:8112/#review` on
+  `make dev`) opens a dashboard to look all of it through: every object, to
+  turn and come near to, in any country, region, season, light, weather and
+  level of detail; every texture; and every sound. What is good or needs work
+  is kept on the device and copies as text. The lists are the app's own tables
+  (`web/js/view/exhibits.js`, `web/js/view/swatches.js`), so a new tree, sign or
+  material is there by itself, and `web/js/view/stage.js` draws it with the same
+  builder and shaders as a ride. What takes its shape from the land, as bridges,
+  walls and quays do, is not in it.
 - `make views` draws every route at fixed spots and compares each picture with
   the one approved before. So a change for one place shows where else it changes
   something. With `--refs` it puts a street photo of the place beside it.

@@ -37,7 +37,9 @@ Go (the version in `go.mod` or newer) and Node 22 or newer.
 `make dev` serves `web/` from disk: a reload shows a change. The checks and the
 pictures start a server of their own on port 18111; 8111 stays the
 deployment's. Without a trainer, turn on the *Demo trainer* in the trainer
-sheet: the app pedals for you. The browser checks need Playwright once: `npm i
+sheet: the app pedals for you. `#review` behind the address opens a dashboard
+of every object, texture and sound ([docs/world3d.md](docs/world3d.md), "Checking
+it"). The browser checks need Playwright once: `npm i
 --no-save playwright && npx playwright install chromium`. Each one starts its
 own server; run one alone with `node test/ui/<name>.mjs`. Without the worlds a
 ride is on the drawn road, and a test that needs a world skips it and says so.
