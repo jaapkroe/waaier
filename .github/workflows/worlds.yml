@@ -1,12 +1,16 @@
-# The 3D worlds of our routes, for the apps (ios.yml, android.yml), which have
-# them in them. They are not in git: baked here with make worlds (some 15
-# minutes), and kept in the cache of GitHub's Actions until the bake, a
-# route or the month's release of Overture Maps changes. Not everything the
-# bake imports is in the key: of looks.js and scenery.js it takes two
-# constants.
+# The 3D worlds of our routes, for the apps (ios.yml, android.yml) and the
+# server's image (image.yml), which have them in them. They are not in git:
+# baked here with make worlds (some 15 minutes), and kept in the cache of
+# GitHub's Actions until the bake, a route or the month's release of Overture
+# Maps changes. Not everything the bake imports is in the key: of looks.js and
+# scenery.js it takes two constants.
 name: worlds
 on:
   workflow_call:
+    inputs:
+      ref:
+        description: The commit whose worlds; without one, the run's own
+        type: string
     outputs:
       key:
         description: The cache's key, for actions/cache/restore of web/worlds
@@ -21,6 +25,8 @@ jobs:
       key: ${{ steps.key.outputs.key }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ inputs.ref }}
       - uses: actions/setup-node@v7
         with:
           node-version: '24'

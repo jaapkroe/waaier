@@ -10,6 +10,14 @@ them in `web/skies/`, `web/textures/` and `web/plants/`, and `make image` takes
 along what is there. The app asks for each one. If it is there, it replaces the
 app's own painting; if not, nobody notices. So making only a few is fine.
 
+The image that GitHub builds ([hosting.md](hosting.md#from-github)) takes them
+from a release named `pictures`, where anyone can fetch them:
+
+    tar -cf pictures.tar web/skies web/textures web/plants
+    gh release create pictures pictures.tar --prerelease --title "Generated pictures" --notes ""
+    gh release upload pictures pictures.tar --clobber    # later ones, in place of those
+    gh workflow run image                                # an image with them, at once
+
 ## The model
 
 `generate/model.py` runs FLUX.2 klein 4B of Black Forest Labs (Apache 2.0)
