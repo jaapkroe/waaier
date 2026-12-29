@@ -24,13 +24,17 @@ Je groep staat alleen in het geheugen van de server. Een lege groep sluit na 15
 minuten, en als je wegvalt blijft je plek 30 minuten vrij. Je browser stuurt een
 willekeurig nummer mee. Daaraan herkent de groep je als je terugkomt: je krijgt
 je plek en je rol (host, coach) terug, en wie eruit is gezet blijft eruit. De
-anderen zien dat nummer niet, en het verdwijnt met de groep.
+anderen zien dat nummer niet, en het verdwijnt met de groep. [Houdt de server het
+spellog bij: daarin staat een code, berekend uit dat nummer.] Zolang de groep er
+is, onthoudt de server ook wie wie blokkeerde [en de laatste tien berichten die
+ieder typte, voor een melding].
 
 [Stopt de server terwijl jullie in een groep zitten, dan zet hij de groep in een
 bestand, zodat je na de herstart verder rijdt: het plan en de route, en van elke
-rijder de naam, de plek met haar sleutel, de FTP, hoe je rijder eruitziet, de tijden van de rit en
-een code, berekend uit dat nummer. Er staat geen adres of hartslag in. Zodra de
-server weer start, leest hij het en gooit hij het weg.]
+rijder de naam, de plek met haar sleutel, de FTP, hoe je rijder eruitziet, de
+tijden van de rit, een code, berekend uit dat nummer, en wie wie blokkeerde. Er
+staat geen adres of hartslag in. Zodra de server weer start, leest hij het en
+gooit hij het weg.]
 
 Op schijf bewaart de server alleen stukjes kaart, 3D-werelden, de clubs
 (hieronder) [en het spellog].
@@ -105,7 +109,8 @@ De server schrijft op wie er reed, wanneer en hoe ver. Dat geldt voor elke rit
 in een groep, en voor elke rit alleen die je bewaart. Er staat in:
 
 - je naam in de groep, je IP-adres (van een IPv6-adres de /64) en je browser
-  (zijn User-Agent);
+  (zijn User-Agent), en een code, berekend uit het willekeurige nummer van je
+  browser;
 - het plan in het kort: rit, training of verkennen, de route, de naam van de
   training, en met welke groep je groep meereed;
 - het begin, het eind en hoeveel meter je reed.
@@ -114,6 +119,13 @@ Je hartslag, vermogen, snelheid, trapfrequentie, gewicht, leeftijd en FTP staan
 er nooit in. Je gemiddelde snelheid volgt wel uit de tijd en de afstand. Van een
 eigen route of training staat er alleen dat het een eigen is, niet de naam. Wie
 alleen meekijkt of coacht staat er niet in.
+
+Blokkeer of meld je een renner, dan komt dat er ook in, met van jullie allebei
+de naam, het IP-adres, de browser en die code, ook als je alleen meekijkt. Bij
+een melding staat erbij waarom, wat je erbij schreef en de laatste tien
+berichten die de ander typte. [Naam] leest de meldingen en kan iemand weren. De
+code of het IP-adres van wie geweerd is, staat in een bestand op de server tot de
+wering is opgeheven.
 
 Verwijder je een rit alleen bij het stoppen, of is hij te kort om te bewaren,
 dan gaat hij er niet heen. Verwijder je hem later bij Mijn ritten, dan blijft
@@ -233,13 +245,17 @@ Your group is only in the server's memory. An empty group closes after 15
 minutes, and when you drop out your place waits for 30. Your browser sends a
 random number along. By that the group knows you when you come back: you get
 your place and your role (host, coach) back, and whoever was put out stays out.
-The others do not see that number, and it goes when the group goes.
+The others do not see that number, and it goes when the group goes. [If the
+server keeps the game log: that has a code, worked out from that number.] While
+the group is there the server also remembers who blocked whom [and the last ten
+messages each one typed, for a report].
 
 [If the server stops while you are in a group, it puts the group in a file, so
-that you ride on after the restart: the plan and the route, and of each rider the
-name, the place with its key, the FTP, how your rider looks, the times of the ride and a code,
-worked out from that number. It has no address or heart rate. As soon as the
-server starts again, it reads the file and throws it away.]
+that you ride on after the restart: the plan and the route, and of each rider
+the name, the place with its key, the FTP, how your rider looks, the times of
+the ride, a code worked out from that number, and who blocked whom. It has no
+address or heart rate. As soon as the server starts again, it reads the file and
+throws it away.]
 
 On disk the server keeps only pieces of map, 3D worlds, the clubs (below) [and
 the game log]. It
@@ -314,7 +330,8 @@ The server writes down who rode, when and how far. That goes for each ride in a
 group, and for each ride alone that you keep. It has:
 
 - your name in the group, your IP address (of an IPv6 address the /64) and your
-  browser (its User-Agent);
+  browser (its User-Agent), and a code, worked out from the random number of
+  your browser;
 - the plan in short: a ride, a workout or exploring, the route, the workout's
   name, and which group your group rode along with;
 - the start, the end and how many metres you rode.
@@ -323,6 +340,12 @@ Your heart rate, power, speed, cadence, weight, age and FTP are never in it.
 Your average speed does follow from the time and the distance. Of a route or
 workout of your own it says only that it is your own, not its name. Who only
 watches or coaches is not in it.
+
+If you block or report a rider, that goes in too, with the name, the IP address,
+the browser and that code of both of you, also when you only watch. A report has
+why, what you wrote with it and the last ten messages the other typed. [Name]
+reads the reports and can ban someone. The code or IP address of who is banned
+is in a file on the server until the ban is lifted.
 
 A ride alone that you delete as you stop, or that is too short to keep, does not
 go there. Delete it later under My rides, and it stays in the game log.

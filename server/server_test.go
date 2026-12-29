@@ -65,6 +65,7 @@ type view struct {
 		Done                     []ran
 	}
 	Away  []map[string]string
+	No    string
 	Ok    bool
 	Name  string
 	D     float64
