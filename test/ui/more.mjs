@@ -549,7 +549,8 @@ try {
   const reach = () => corner.evaluate(m => Number(m.querySelector('polyline').getAttribute('points').split(' ').map(p => p.split(',')[1]).reduce((a, y) => Math.max(a, Math.abs(y)), 0)));
   const aside = async () => { const d = await s.page.locator('.corner circle.me').boundingBox(); return [d.x + d.width / 2 - sq.x - sq.width / 2, d.y + d.height / 2 - sq.y - sq.height / 2]; };
   const middle = async () => (await aside()).every(v => Math.abs(v) < 2);
-  await s.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); // drawn after the last tap
+  const painted = () => s.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+  await painted(); // after the last tap
   const [cx, cy] = [sq.x + sq.width / 2, sq.y + sq.height / 2], usual = await reach();
   const twice = async (k, what) => until(what, async () => Math.abs((await reach()) / usual / k - 1) < 0.02);
   await s.page.mouse.move(cx + 30, cy + 30);
@@ -565,15 +566,20 @@ try {
   await fingers('touchEnd');
   await twice(2, 'closer with two fingers');
   assert.ok(await middle(), 'still with me');
+  // Dragged it goes as far as the finger, and no further as I ride on: told by the map, not by my dot, which does.
+  const lefttop = async () => { await painted(); return corner.evaluate(m => m.querySelector('svg').getAttribute('viewBox').split(' ').slice(0, 2).map(Number)); };
+  const went = async (from, by, what) => assert.deepEqual((await lefttop()).map((v, k) => Math.round(from[k] - v)), by, what);
   await fingers('touchStart', 0);
-  for (const x of [-10, -20, -30]) await fingers('touchMove', x);
+  await fingers('touchMove', -10);
+  const gripped = await lefttop();
+  for (const x of [-20, -30]) await fingers('touchMove', x);
   await fingers('touchEnd');
-  await until('moved with a finger', async () => Math.abs((await aside())[0] + 30) < 3);
+  await went(gripped, [-20, 0], 'moved with a finger');
   await s.page.mouse.move(cx, cy);
   await s.page.mouse.down();
   await s.page.mouse.move(cx + 10, cy + 25, { steps: 4 });
   await s.page.mouse.up();
-  await until('and with the mouse', async () => Math.abs((await aside())[0] + 20) < 3);
+  await went(gripped, [-10, 25], 'and with the mouse');
   assert.equal((await near())[0], 'near', 'a drag is no tap');
   await corner.click();
   assert.equal((await near())[0], 'all', 'a tap is');
