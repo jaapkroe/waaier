@@ -51,7 +51,7 @@ const note = page => page.locator('#note').innerText();
 
 async function app() {
   // No server yet: at home at once, and riding alone is all there is.
-  const page = await start(ctx => ctx.addInitScript(() => localStorage.getItem('waaier.me') || localStorage.setItem('waaier.me', '{"name":"Ina","ftp":220}')));
+  const page = await start(ctx => ctx.addInitScript(() => { if (!localStorage.getItem('waaier.me')) localStorage.setItem('waaier.me', '{"name":"Ina","ftp":220}'); localStorage.setItem('waaier.rules', '1'); }));
   await page.getByRole('button', { name: /Samen rijden/ }).click();
   await page.getByText('De server is niet bereikbaar. Alleen rijden kan wel.').waitFor();
   assert.ok((await page.locator('.version').innerText()).includes(`Waaier ${readFileSync('app/version.txt', 'utf8').trim()}`), 'its version');

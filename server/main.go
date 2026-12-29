@@ -89,7 +89,7 @@ func main() {
 	cfg := fromEnv()
 	cfg.Addr = *addr
 	h := newHub(cfg)
-	h.games = newGameLog(*games)
+	h.games, h.bans = newGameLog(*games), newBans(*games)
 	h.loadRooms(time.Now())
 	go func() {
 		for now := range time.Tick(time.Minute) {
@@ -335,7 +335,7 @@ func routes(h *hub, web fs.FS) http.Handler {
 	en.routes(mux)
 	iv := &intervals{base: "https://intervals.icu", up: up, who: h.clientIP, ask: relayLimit()}
 	iv.routes(mux)
-	h.also = append(h.also, solos.tidy, en.tidy, st.ask.tidy, st.sent.tidy, iv.ask.tidy, func(time.Time) { st.tidy() }) // the allowances of the relays and of rides alone, and what Strava was sent
+	h.also = append(h.also, h.safety.tidy, solos.tidy, en.tidy, st.ask.tidy, st.sent.tidy, iv.ask.tidy, func(time.Time) { st.tidy() }) // the allowances of the relays and of rides alone, and what Strava was sent
 	if tl != nil {
 		tl.routes(mux)
 		h.also = append(h.also, tl.tidy)

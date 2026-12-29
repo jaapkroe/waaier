@@ -108,30 +108,41 @@ the app with the server's address, signs it and uploads it.
 
 ### The App Store: a checklist for the owner
 
-TestFlight comes first: the store takes one of its builds.
+TestFlight comes first: the store takes one of its builds. Apple's rules change:
+its [upcoming requirements](https://developer.apple.com/news/upcoming-requirements/)
+say what is new.
 
+- [ ] **Agreements**, under *Business*: whether you are a trader (the EU's
+  Digital Services Act). Without an answer the app is not offered in the EU; a
+  trader's address and phone number are shown there.
 - [ ] **App Information**: category *Health & Fitness*; Dutch and English.
   *Content Rights*: yes, the routes and worlds are made of open data
   ([world3d.md](world3d.md)), credited in the app; street photos, when the
   server and the rider choose them, are under their makers' licences.
-- [ ] **Age rating**: no open web browsing (other addresses open in Safari);
-  riders in a group see and hear each other.
-- [ ] **App Privacy**: a privacy policy URL is required: fill in
-  [privacy.md](privacy.md) and put it on the site. The app itself collects
-  nothing (`PrivacyInfo.xcprivacy`); what your server keeps (`-games`, the
-  reverse proxy) and what you switch on there is yours to weigh against Apple's
-  definitions.
-- [ ] **Screenshots** for the largest iPhone and the largest iPad; the Simulator
-  makes them (⌘S), and the demo trainer rides without a bike.
+- [ ] **App Compliance**: not a *Regulated Medical Device*; an app in this
+  category has to say so.
+- [ ] **Age rating**: *Messaging and Chat*, as riders in a group see and hear
+  each other; *Health or Wellness Topics*, the workouts; *Contests*, the races.
+  No open web browsing (other addresses open in Safari) and no social media.
+- [ ] **App Privacy**: a privacy policy URL is required, and a link to it in the
+  app: fill in [privacy.md](privacy.md) and put it on the site. The app itself
+  collects nothing (`PrivacyInfo.xcprivacy`); what your server keeps (`-games`,
+  the reverse proxy) and what you switch on there is yours to weigh against
+  Apple's definitions.
+- [ ] **Screenshots** for an iPhone of 6.3 and of 6.9 inch and an iPad of 13
+  inch; the Simulator makes them (⌘S), and the demo trainer rides without a bike.
 - [ ] **Description, keywords, a support URL** with a way to reach you, a
   copyright line.
 - [ ] **Notes for the reviewer**: there is no account. Without a trainer:
   *Trainer verbinden*, *Proeftrainer*, then *Alleen rijden*, *Start*. A group:
   *Samen rijden* on one device, *Meedoen* with the four letters on another. Who
   meets whom (guideline 1.2): a group is joined with its code, unless its host
-  switches on *Open rit*; the host puts someone out for good; there is no way in
-  the app to report someone, so give an address for that, and `OPEN_RIDES=off`
-  on the server lists no strangers' rides. The reviewers must reach the server:
+  switches on *Open rit*, and `OPEN_RIDES=off` on the server lists no strangers'
+  rides. The house rules are agreed to before the first group; a tap on a rider,
+  or on a name in *Berichten*, gives *Blokkeren* and *Melden*; names are
+  filtered; who runs the server reads the reports in the game log and bans with
+  its ban file ([server.md](server.md#blocking-and-reporting)); the host puts
+  someone out. Give an address for the rest. The reviewers must reach the server:
   one that turns away data centres may turn them away.
 - [ ] **Afterwards**: set `IOS_APP_URL` to the store's link: Safari on an iPhone
   then offers the App Store.

@@ -21,7 +21,8 @@ device to device. Nobody is left behind at the line: the countdown waits until
 everyone has the road on their screen, for a minute at most. Strong and not so
 strong legs can share a wheel: before the start you choose whether 80% of your
 FTP goes as fast as 80% of anyone's, whether the group holds you together, or
-whether it is each for themselves.
+whether it is each for themselves. Someone bothers you? A tap on their name
+blocks or reports them.
 
 **Ride real roads.** Nearly seventy routes in some forty countries, from a lap of
 a kilometre between the banks of London to the four passes of the Sellaronda,

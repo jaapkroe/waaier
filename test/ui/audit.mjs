@@ -124,7 +124,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/^Wat betekent wat/); await see('words'); await page.locator('dialog[open] .pick').last().click(); await see('word');
   await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   for (const [topic, name] of [[/^Zo begin je/, 'help-start'], [/^Je trainer verbinden/, 'help-trainer'], [/^Op een iPhone of iPad/, 'help-iphone'], [/^Op de fiets/, 'help-ride'],
-    [/^Samen rijden/, 'help-together'], [/^Beeld, geluid/, 'help-look'], [/^Je ritten/, 'help-rides'], [/^Wie ziet wat/, 'help-where']]) {
+    [/^Samen rijden/, 'help-together'], [/^Huisregels/, 'help-rules'], [/^Beeld, geluid/, 'help-look'], [/^Je ritten/, 'help-rides'], [/^Wie ziet wat/, 'help-where']]) {
     await page.locator('dialog[open]').getByRole('button', { name: topic }).click(); await see(name); await page.keyboard.press('Escape');
   }
   await page.keyboard.press('Escape');
@@ -261,6 +261,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await mate.page.getByRole('heading', { name: 'Tweede scherm' }).waitFor(); await look(mate.page, 'mate');
   // What the host can do about a rider: the roles, the place, out.
   await page.locator('.rider', { hasText: 'Christiaan' }).click(); await see('seat');
+  await tap('Blokkeren of melden'); await see('person'); await tap('Blokkeren'); await page.locator('.rider', { hasText: 'Geblokkeerd' }).click();
+  await tap('Blokkeren of melden'); await tap('Opheffen'); await page.locator('.rider', { hasText: 'Christiaan' }).click();
   await tap('Uit de groep zetten'); await see('kick'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   // A screen gone: its rider, on another, asks for the place, and the host says yes.
   await friends[3].ctx.close();
@@ -294,7 +296,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await sleep(1100); await tap('Volgende stap'); await page.locator('.rep.off').waitFor({ timeout: 10000 });
   await page.locator('.step .avg').waitFor({ timeout: 10000, state: 'attached' }); await see('group-coach-rest');
   await look(joined, 'group-rider');
-  await joined.getByRole('button', { name: 'Wilhelmina: duim omhoog, beeld en uitleg' }).click();
+  await joined.getByRole('button', { name: 'Wilhelmina: duim omhoog, beeld en meer' }).click();
   await joined.getByRole('button', { name: 'Uitleg: % van je FTP' }).click(); await look(joined, 'tile-pct');
   await joined.keyboard.press('Escape'); await joined.keyboard.press('Escape');
   // In the ride, someone asks for the place of one who is away: no sheet, the tile says it.

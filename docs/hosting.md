@@ -49,7 +49,8 @@ beside it. To run the image from GitHub's registry, for instance:
     systemctl --user daemon-reload && systemctl --user restart waaier
 
 The unit turns on [the game log](server.md#game-log): who rode, when and how
-far. A drop-in with `Exec=-games ""` turns it off.
+far, and [the reports](server.md#blocking-and-reporting) riders make of each
+other. A drop-in with `Exec=-games ""` turns it off, and reporting with it.
 
 **With compose**, docker's or podman's:
 

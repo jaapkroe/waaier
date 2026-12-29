@@ -16,7 +16,7 @@ import (
 )
 
 // records reads the game log of this month: every line starts with t,
-// match and at.
+// match and at, the match empty only of a block or a report in the lobby.
 func records(t *testing.T, dir string) []map[string]any {
 	t.Helper()
 	f, err := os.Open(filepath.Join(dir, "games-"+time.Now().UTC().Format("2006-01")+".jsonl"))
@@ -24,7 +24,7 @@ func records(t *testing.T, dir string) []map[string]any {
 		t.Fatal(err)
 	}
 	defer f.Close()
-	start := regexp.MustCompile(`^\{"t":"[a-z]+","match":"[0-9a-f]{16}","at":"[^"\\]+"`)
+	start := regexp.MustCompile(`^\{"t":("(block|report)","match":""|"[a-z]+","match":"[0-9a-f]{16}"),"at":"[^"\\]+"`)
 	var recs []map[string]any
 	for sc := bufio.NewScanner(f); sc.Scan(); {
 		if !start.Match(sc.Bytes()) {
@@ -143,7 +143,7 @@ func TestGameLog(t *testing.T) {
 		t.Errorf("opts %s", opts)
 	}
 	players, _ := json.Marshal(mr["players"])
-	if string(players) != `[{"device":"Go-http-client/1.1","ip":"127.0.0.1","name":"Jaap","seat":0},{"device":"Go-http-client/1.1","ip":"127.0.0.1","name":"Sanne","seat":1}]` {
+	if string(players) != `[{"device":"Go-http-client/1.1","ip":"127.0.0.1","key":"`+hashed(jaap)+`","name":"Jaap","seat":0},{"device":"Go-http-client/1.1","ip":"127.0.0.1","key":"`+hashed(sanne)+`","name":"Sanne","seat":1}]` {
 		t.Errorf("players %s", players)
 	}
 	if p := recs[1]["player"].(map[string]any); p["name"] != "Dirk" || p["seat"] != 2.0 {
@@ -283,10 +283,12 @@ func TestGameLogLinkedGroups(t *testing.T) {
 		}
 	}
 	plan := `"mode":"workout","route":"open","routeName":"Open weg","workout":"Eigen training"}`
-	who := ` [{"device":"Go-http-client/1.1","ip":"127.0.0.1","name":"`
+	who := func(key string) string {
+		return ` [{"device":"Go-http-client/1.1","ip":"127.0.0.1","key":"` + hashed(key) + `","name":"`
+	}
 	want := map[string]bool{
-		a.code + ` {` + plan + who + `Jaap","seat":0}] [20]`:                             true,
-		b.code + ` {"follows":"` + a.code + `",` + plan + who + `Sanne","seat":0}] [40]`: true,
+		a.code + ` {` + plan + who(jaap) + `Jaap","seat":0}] [20]`:                              true,
+		b.code + ` {"follows":"` + a.code + `",` + plan + who(sanne) + `Sanne","seat":0}] [40]`: true,
 	}
 	for _, r := range rides {
 		if !want[r] {

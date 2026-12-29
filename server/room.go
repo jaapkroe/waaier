@@ -10,6 +10,8 @@ import (
 	"sync"
 	"time"
 	"unicode"
+
+	"waaier/server/words"
 )
 
 const (
@@ -67,13 +69,14 @@ type message struct {
 	New    bool   `json:"new"`    // ... or as someone new, though a rider who is away has my name
 	Ok     bool   `json:"ok"`
 	When   *when  `json:"when"`
-	Mate   string `json:"mate"` // join as a rider's second screen, with the key they got (mate.go)
-	Own    string `json:"own"`  // join a club of CLUBS as its host, with the key CLUBS gave it,
-	Take   bool   `json:"take"` // ... from its link just opened: also when the role was handed on
-	K      string `json:"k"`    // say, chat: one of the phrases
-	N      int    `json:"n"`    // ... a countdown of this many seconds
-	Text   string `json:"text"` // ... or a message as typed
-	S      *sum   `json:"s"`    // a rider's own numbers of the ride
+	Mate   string `json:"mate"`   // join as a rider's second screen, with the key they got (mate.go)
+	Own    string `json:"own"`    // join a club of CLUBS as its host, with the key CLUBS gave it,
+	Take   bool   `json:"take"`   // ... from its link just opened: also when the role was handed on
+	K      string `json:"k"`      // say, chat: one of the phrases
+	N      int    `json:"n"`      // ... a countdown of this many seconds
+	Text   string `json:"text"`   // ... or a message as typed; or what happened, in a report
+	Reason string `json:"reason"` // why a rider is reported (reasons in safety.go)
+	S      *sum   `json:"s"`      // a rider's own numbers of the ride
 }
 
 // sum is a rider's own numbers of a ride, as their phone made them, for the
@@ -253,11 +256,15 @@ type rider struct {
 	There bool               `json:"there,omitempty"` // this ride's road is on their screen: they can ride (gather)
 	Times map[string]float64 `json:"times,omitempty"` // this ride's, in seconds: fin, k1, s, …
 
+	Blocked bool `json:"blocked,omitempty"` // to who gets this state, they blocked this rider (sees)
+
 	Ask string `json:"ask,omitempty"` // the name of who asks to ride on in this place, on another screen
 
 	key    string
 	person string // whose place it is: the key of their browser, else (an older app) the place's own
 	client *client
+	ip     string  // where they last came in from (client.ip),
+	device string  // ... and with what browser, for the game log
 	asker  *client // who asks for this place (Ask), until the host or coach says yes or no
 	askP   string  // ... and their person
 	away   time.Time
@@ -341,6 +348,10 @@ type room struct {
 	shows  shown              // ... and what it shows of the plan, read once as it comes
 	links                     // following another room, or followed (follow.go)
 
+	blocks  []block  // who blocked whom (safety.go),
+	typed   []typed  // ... and for a report the last lines typed,
+	leavers []leaver // ... and who left last
+
 	nay map[string]time.Time // the persons who heard no to their ask for a place, and when
 
 	budget   float64   // states that may go to everyone at once (changed),
@@ -389,8 +400,12 @@ func (r *room) byID(id string) *rider {
 
 func (r *room) state() []byte {
 	r.publish()
+	return r.stateOf(r.riders)
+}
+
+func (r *room) stateOf(riders []*rider) []byte {
 	return mustJSON(map[string]any{"t": "room", "now": time.Now().UnixMilli(), "room": map[string]any{
-		"code": r.code, "riders": r.riders, "host": r.host, "coach": r.coach, "phase": r.phase, "ride": r.ride,
+		"code": r.code, "riders": riders, "host": r.host, "coach": r.coach, "phase": r.phase, "ride": r.ride,
 		"plan": r.plan, "routeV": r.routeV, "clock": r.clock, "locked": r.locked, "club": r.club, "when": r.when,
 		"open": r.open, "follows": r.leadAs, "trail": r.trailList(), "sums": r.sums, "out": r.kicked, "stands": r.stands(), "done": r.done,
 	}})
@@ -429,6 +444,7 @@ func (r *room) beat(now time.Time) bool {
 		if p.On {
 			online++
 		} else if now.Sub(p.away) > forgetRide {
+			r.leaves(p)
 			r.ran(p)
 			r.unsit(p)
 			p.refuse()
@@ -627,6 +643,7 @@ func (r *room) here(person string) *rider {
 
 // remove takes a place away; who asked for it hears no.
 func (r *room) remove(p *rider) {
+	r.leaves(p)
 	r.ran(p)
 	r.unsit(p)
 	r.riders = slices.DeleteFunc(r.riders, func(o *rider) bool { return o == p })
@@ -811,7 +828,7 @@ func (c *client) handle(m *message) {
 	case "rtc":
 		if from := p.Call; from != nil && m.Desc != nil && (m.Desc.Type == "offer" || m.Desc.Type == "answer") && len(m.Desc.SDP) <= maxSDP {
 			for _, o := range r.riders {
-				if o != p && o.client != nil && o.Call != nil && o.Call.ID == m.To {
+				if o != p && o.client != nil && o.Call != nil && o.Call.ID == m.To && !r.apart(p.person, o.person) {
 					o.client.send(map[string]any{"t": "rtc", "from": from.ID, "desc": m.Desc})
 				}
 			}
@@ -829,6 +846,10 @@ func (c *client) handle(m *message) {
 			return
 		}
 		m.Rider.clean()
+		if m.Rider.Name != p.Name && words.Offensive(m.Rider.Name) { // the name stays, the rest is taken
+			m.Rider.Name = p.Name
+			c.send(map[string]string{"t": "no", "code": "taken"})
+		}
 		m.Rider.Watch = r.kind(p, m.Rider.Watch)
 		m.Rider.Own = r.own(m.Rider.Own)
 		watched := p.Watch
@@ -1005,17 +1026,20 @@ func (c *client) handle(m *message) {
 		out := map[string]any{"t": m.T, "from": p.ID, "name": p.Name, "k": m.K}
 		if m.K == "" {
 			out["text"] = text
+			r.types(p, text)
 		}
 		if m.K == "count" { // counted down on every screen from the same moment
 			out["n"], out["at"] = min(60, max(3, m.N)), time.Now().UnixMilli()
 		}
 		if o != nil {
 			out["to"] = o.ID
-			o.tell(mustJSON(out))
+			if !r.apart(p.person, o.person) {
+				o.tell(mustJSON(out))
+			}
 			return
 		}
 		b := mustJSON(out)
-		r.all(b)
+		r.tellFrom(p, b)
 		if m.T == "say" { // the rooms that follow this one hear it too
 			r.said, r.saidN = b, r.saidN+1
 			r.publish()
@@ -1029,8 +1053,14 @@ func (c *client) handle(m *message) {
 			c.send(map[string]string{"t": "no", "code": "talk"})
 			return
 		}
-		o.tell(mustJSON(map[string]any{"t": "cheer", "from": p.ID, "name": p.Name}))
+		if !r.apart(p.person, o.person) {
+			o.tell(mustJSON(map[string]any{"t": "cheer", "from": p.ID, "name": p.Name}))
+		}
 		return
+	case "block": // neither gets the other's messages, nor is in the other's call; ok false: no longer
+		r.block(c, p, m)
+	case "report": // to the owner, through the game log; and a block
+		r.report(c, p, m)
 	case "sum": // a rider's own numbers of the ride, for everyone's overview after it
 		if m.S == nil || p.Watch || r.ride == 0 || len(r.sums) >= 2*mostRiders {
 			return
@@ -1186,7 +1216,10 @@ func (r *room) spend(now time.Time, credit bool) bool {
 // flush: everyone hears the state now.
 func (r *room) flush() {
 	r.dirty = false
-	r.all(r.state())
+	b := r.state()
+	for _, p := range r.riders {
+		p.tell(r.sees(p, b))
+	}
 }
 
 // unkick: who was put out (kicked, by this id) may come back.
@@ -1444,6 +1477,14 @@ func (c *client) join(m *message) {
 	if len(m.Person) >= 16 && len(m.Person) <= 64 {
 		person = hashed(m.Person)
 	}
+	if c.hub.bans.key(person) {
+		c.fail("banned")
+		return
+	}
+	if words.Offensive(m.Rider.Name) {
+		c.fail("name")
+		return
+	}
 	var r *room
 	code := norm(m.Code)
 	if code == "" {
@@ -1567,6 +1608,7 @@ func (c *client) join(m *message) {
 	m.Rider.Watch = r.kind(p, m.Rider.Watch)
 	m.Rider.Own = r.own(m.Rider.Own)
 	p.profile, p.client, p.On, p.Call, p.There = *m.Rider, c, true, nil, false
+	p.ip, p.device = c.ip, c.device
 	if x, ok := r.adjP[p.person]; ok { // their level, from an earlier ride here
 		if r.clock.Adj == nil {
 			r.clock.Adj = map[string]float64{}
@@ -1599,6 +1641,6 @@ func (c *client) join(m *message) {
 		c.raw(r.routeMsg())
 	}
 	if r.changed(); r.dirty { // who comes in hears it now, the others with the beat
-		c.raw(r.state())
+		c.raw(r.sees(p, r.state()))
 	}
 }

@@ -617,8 +617,8 @@ export function rideScreen(app) {
             `${r.ask} bittet um den Platz von ${r.name}`, `${r.ask} demande la place de ${r.name}`)
             : level ? T(`Niveau van ${r.name} aanpassen`, `Change the level of ${r.name}`, `Niveau von ${r.name} ändern`, `Changer le niveau de ${r.name}`)
               : boss() ? T(`${r.name}: rol en plek`, `${r.name}: role and place`, `${r.name}: Rolle und Platz`, `${r.name} : rôle et place`)
-                : T(`${r.name}: duim omhoog, beeld en uitleg`, `${r.name}: thumbs-up, picture and what it means`,
-                  `${r.name}: Daumen hoch, Bild und Erklärung`, `${r.name} : pouce levé, image et explication`);
+                : T(`${r.name}: duim omhoog, beeld en meer`, `${r.name}: thumbs-up, picture and more`,
+                  `${r.name}: Daumen hoch, Bild und mehr`, `${r.name} : pouce levé, image et plus`);
         const role = r.watch && h('span', { class: 'role' }, leaderOf(room) === r.id ? T('coacht', 'coaches', 'coacht', 'coache') : T('kijkt mee', 'watching',
           'sieht zu', 'regarde'));
         // Every tile is a button: the picture large, a thumbs-up, what its

@@ -23,6 +23,7 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/start.mjs
 	node test/ui/ghost.mjs
 	node test/ui/coach.mjs
+	node test/ui/safety.mjs
 	node test/ui/club.mjs
 	node test/ui/trainer.mjs
 	node test/ui/more.mjs
