@@ -157,7 +157,7 @@ export function loudest(cues) {
 
 // What a tyre sounds like on each surface (surfaceAt): [level, Hz, how much
 // it rattles 0 to 1].
-const TYRE = { '': [0.1, 1400, 0], metal: [0.12, 900, 0.2], paving_stones: [0.2, 500, 0.8], gravel: [0.3, 2200, 0.5], dirt: [0.2, 700, 0.3], unpaved: [0.2, 700, 0.3] };
+export const TYRE = { '': [0.1, 1400, 0], metal: [0.12, 900, 0.2], paving_stones: [0.2, 500, 0.8], gravel: [0.3, 2200, 0.5], dirt: [0.2, 700, 0.3], unpaved: [0.2, 700, 0.3] };
 const STONE = 0.12;               // m: a sett
 const WHEEL = 2.1, PAWLS = 3;     // m a turn, and the ticks of the freewheel in one: few, so that one hears them tick
 const HARD = 11;                  // m/s: some 40 km/h, where the wind is as loud as WIND

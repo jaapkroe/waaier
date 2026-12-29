@@ -107,6 +107,13 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   }
   // What a number of the cycle computer shows, out of the list.
   await tap(/^Getal 4/); await see('me-number'); await page.keyboard.press('Escape');
+  // The dashboard of who makes the app: a tree, its sheet, the textures and the sounds.
+  await page.keyboard.press('Escape'); await page.evaluate(() => { location.hash = 'review'; });
+  await page.locator('.exhibit').first().waitFor(); await see('review'); await page.locator('.exhibit').first().scrollIntoViewIfNeeded();
+  await page.locator('.exhibit canvas[data-done]').first().waitFor({ timeout: 60000 }); await see('review-cards');
+  await page.locator('.exhibit .name').first().click(); await page.locator('.view[data-done]').waitFor({ timeout: 60000 }); await see('review-look'); await page.keyboard.press('Escape');
+  for (const [part, screen] of [['Texturen', 'review-textures'], ['Geluiden', 'review-sounds']]) { await page.getByRole('radio', { name: part, exact: true }).click(); await see(screen); }
+  await tap('Terug', { exact: true });
   // Street view: the first time it says what it sends where; then with the steps to a Mapillary token.
   await settings(page, 'Beeld'); await page.getByRole('radio', { name: 'Straatbeeld' }).click(); await see('street-told');
   await tap('Zet het aan'); await see('me-view-street'); await page.getByRole('radio', { name: '3D' }).click();

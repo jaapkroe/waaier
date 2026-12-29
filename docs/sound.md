@@ -10,6 +10,7 @@ server.
 | `web/js/sound.js` | makes the sound, with the browser's Web Audio |
 | `web/js/screens/moments.js` | what happens in the ride, and the flag, the cue and the voice that go with it |
 | `web/js/screens/sounds.js` | the settings |
+| `web/js/screens/review.js` | every sound to play by itself, at `#review` ([3D world](world3d.md), "Checking it") |
 | `web/js/view/confetti.js` | the confetti |
 
 ## Cues

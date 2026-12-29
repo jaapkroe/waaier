@@ -20,7 +20,7 @@ const WALLS = { brick: BRICK, plaster: ['#dcd4c2', '#d6ccb4', '#e0dacb'].map(hex
 // What has no windows, or but a door.
 export const BLIND = new Set(['garage', 'garages', 'shed', 'roof', 'carport', 'parking', 'service', 'bunker', 'storage_tank', 'silo', 'transformer_tower',
   'toilets', 'greenhouse', 'hut']);
-const BIG = new Set(['industrial', 'warehouse', 'commercial', 'retail', 'office', 'school', 'hospital', 'civic', 'government', 'public',
+export const BIG = new Set(['industrial', 'warehouse', 'commercial', 'retail', 'office', 'school', 'hospital', 'civic', 'government', 'public',
   'sports_hall', 'sports_centre', 'transportation', 'train_station', 'university', 'college', 'supermarket']);
 export const FARM = new Set(['barn', 'farm_auxiliary', 'stable', 'cowshed', 'farm']);
 const TALL = 10; // m: walls higher are of a house of more than three floors
