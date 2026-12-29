@@ -543,6 +543,42 @@ try {
     await s.page.locator(other).click();
     assert.equal((await near())[0], 'near');
   }
+  // Zoomed near me, with the wheel or two fingers, it stays with me; dragged,
+  // it stays where it was put, and that is no tap. A tap then does what it
+  // does otherwise, and near me again my dot is in the middle.
+  const reach = () => corner.evaluate(m => Number(m.querySelector('polyline').getAttribute('points').split(' ').map(p => p.split(',')[1]).reduce((a, y) => Math.max(a, Math.abs(y)), 0)));
+  const aside = async () => { const d = await s.page.locator('.corner circle.me').boundingBox(); return [d.x + d.width / 2 - sq.x - sq.width / 2, d.y + d.height / 2 - sq.y - sq.height / 2]; };
+  const middle = async () => (await aside()).every(v => Math.abs(v) < 2);
+  const [cx, cy] = [sq.x + sq.width / 2, sq.y + sq.height / 2], usual = await reach();
+  const twice = async (k, what) => until(what, async () => Math.abs((await reach()) / usual / k - 1) < 0.02);
+  await s.page.mouse.move(cx + 30, cy + 30);
+  await s.page.mouse.wheel(0, -50); // a notch, on a dense screen
+  await twice(2, 'closer with the wheel');
+  assert.ok(await middle(), 'still with me');
+  await s.page.mouse.wheel(0, 100);
+  await twice(1, 'and back');
+  const cdp = await s.page.context().newCDPSession(s.page);
+  const fingers = (type, ...xs) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: xs.map((x, id) => ({ x: cx + x, y: cy, id })) });
+  await fingers('touchStart', -12, 12);
+  for (const x of [16, 30]) await fingers('touchMove', -x, x);
+  await fingers('touchEnd');
+  await twice(2, 'closer with two fingers');
+  assert.ok(await middle(), 'still with me');
+  await fingers('touchStart', 0);
+  for (const x of [-10, -20, -30]) await fingers('touchMove', x);
+  await fingers('touchEnd');
+  await until('moved with a finger', async () => Math.abs((await aside())[0] + 30) < 3);
+  await s.page.mouse.move(cx, cy);
+  await s.page.mouse.down();
+  await s.page.mouse.move(cx + 10, cy + 25, { steps: 4 });
+  await s.page.mouse.up();
+  await until('and with the mouse', async () => Math.abs((await aside())[0] + 20) < 3);
+  assert.equal((await near())[0], 'near', 'a drag is no tap');
+  await corner.click();
+  assert.equal((await near())[0], 'all', 'a tap is');
+  await corner.click();
+  await until('near me as it was', middle);
+  await twice(1, 'at the usual zoom');
   // Where there is room it lies beside the profile, on the same foot; else above it.
   const lies = async (width, height) => {
     await s.page.setViewportSize({ width, height });
@@ -564,7 +600,7 @@ try {
   await s.page.setViewportSize(was);
   await mapSwitch();
   await until('the map gone', async () => (await corner.count()) === 0);
-  console.log('ok  the map in the corner: chosen in the ride, a square bottom right with the route, me in its middle and which way I ride; the whole route with a tap on it or on the profile, both at once; beside the profile where there is room; off again');
+  console.log('ok  the map in the corner: chosen in the ride, a square bottom right with the route, me in its middle and which way I ride; the whole route with a tap on it or on the profile, both at once; closer with the wheel and two fingers, moved by dragging; beside the profile where there is room; off again');
   // Its title: around me the climb or the cobbles I am on and the street, the
   // street alone, or the route's name where the map has none; of the whole
   // route its name. Where there is no room, first the street goes.

@@ -138,10 +138,10 @@ Ideas, bug reports and pull requests are welcome, in Dutch or English:
 ## Thanks, and the small print
 
 The routes and what stands along them: © OpenStreetMap contributors (ODbL),
-through Overture Maps. The map after a ride is
-[CyclOSM](https://www.cyclosm.org). The call grew out of
-[jannie](https://github.com/jaapkroe/jannie). The typeface is Overpass. The
-full list, with the licences, is in [web/notices.txt](web/notices.txt).
+through Overture Maps. The map after a ride and in the corner is
+[OpenStreetMap](https://www.openstreetmap.org)'s. The call grew out of
+[jannie](https://github.com/jaapkroe/jannie). The typeface is Overpass. The full
+list, with the licences, is in [web/notices.txt](web/notices.txt).
 
 Waaier is free to use, change, share and host for anyone who does not make
 money with it: the [PolyForm Noncommercial License](LICENSE). For a gym, a

@@ -230,8 +230,9 @@ keys until both codes match.
 ## Map tiles
 
 The browser asks no other site, so the server fetches the map under a ride and
-serves it as its own: `GET /api/tiles/{z}/{x}/{y}.png`. The source is CyclOSM,
-or what `TILE_URL` names. It sees this server and which tiles, never who asked.
+serves it as its own: `GET /api/tiles/{z}/{x}/{y}.png`. The source is
+OpenStreetMap's own map, or what `TILE_URL` names. It sees this server and which
+tiles, never who asked.
 
 Tiles are kept four weeks in `TILE_DIR`, 256 MB at most (`TILE_CACHE_MB`). A
 folder it cannot write to turns the map off, as a host is not to be asked at

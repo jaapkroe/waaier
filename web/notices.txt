@@ -15,7 +15,7 @@ https://creativecommons.org/licenses/by/4.0/
 Heights: Mapterhorn (https://mapterhorn.com), from the open data of national surveys and Copernicus GLO-30,
 whose names and licences are at https://mapterhorn.com/attribution
 The countries on the globe of the route choice (countries.json): Natural Earth, in the public domain.
-The map after a ride and in the corner: CyclOSM (https://www.cyclosm.org), © OpenStreetMap contributors.
+The map after a ride and in the corner: OpenStreetMap's own (https://www.openstreetmap.org), © OpenStreetMap contributors.
 
 THE LETTERS
 Overpass, SIL Open Font License 1.1: fonts/OFL.txt

@@ -23,8 +23,8 @@ export const PARTS = () => [
   ['profile', T('Hoogteprofiel', 'Height profile'), T('De helling, de volgende klim, en wie waar rijdt', 'The slope, the next climb, and who rides where'), true],
   ['places', T('Waar je bent', 'Where you are'), T('Even een regel als je een dorp in rijdt, of een genummerde bocht om: Huez, bocht 7',
     'A line for a moment as you ride into a village, or round a numbered bend: Huez, bend 7'), true],
-  ['map', T('Kaart in de hoek', 'Map in the corner'), T('Waar je rijdt, met de route en de anderen; het noorden boven',
-    'Where you ride, with the route and the others; north up'), false],
+  ['map', T('Kaart in de hoek', 'Map in the corner'), T('Waar je rijdt, met de route en de anderen; sleep of zoom om rond te kijken',
+    'Where you ride, with the route and the others; drag or zoom to look around'), false],
   ['meter', T('Resourcemeter', 'Resource meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'), false],
 ];
 
