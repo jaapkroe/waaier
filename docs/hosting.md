@@ -1,6 +1,6 @@
 # Host it yourself
 
-Waaier is one small program with the web app inside. It needs a machine that
+Velovous is one small program with the web app inside. It needs a machine that
 stays on, a domain name, and a reverse proxy in front for https and websockets.
 No database, no accounts.
 
@@ -72,7 +72,7 @@ Nginx Proxy Manager, Caddy and Traefik do this by themselves:
   with *Websockets Support* on and a certificate.
 - **Caddy**:
 
-      waaier.example.org {
+      velovous.example.org {
           reverse_proxy 127.0.0.1:8111
       }
 

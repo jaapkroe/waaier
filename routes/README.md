@@ -156,7 +156,7 @@ It reads Overture's bytes from S3, 16 requests at once. Without `--server`
 it makes the plans itself: once, the last 64 KB of each of the types'
 files, where GeoParquet gives the box of the file, kept in
 `ROUTES_DATA/overture/`; then only the footers of the files round the
-route. With `--server` the plans and heights come from a Waaier server,
+route. With `--server` the plans and heights come from a Velovous server,
 which answers only the process it started itself (a token in its
 environment). `--pieces <dir>` takes a GPX file, or a route as `POST
 /api/worlds` takes it (a file, or `-` for stdin), and writes `<dir>/<i>.bin`

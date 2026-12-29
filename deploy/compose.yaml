@@ -1,4 +1,4 @@
-# Waaier with docker compose or podman compose, behind a reverse proxy on
+# Velovous with docker compose or podman compose, behind a reverse proxy on
 # this machine (docs/hosting.md):
 #   cp deploy/waaier.env.example deploy/waaier.env   # fill in what you use
 #   GIT_SHA=$(git rev-parse --short HEAD) docker compose -f deploy/compose.yaml up -d --build
@@ -50,7 +50,7 @@ services:
     #   TRUSTED_PROXIES: "172.30.0.2"                     # here
     #labels:
     #  - traefik.enable=true
-    #  - traefik.http.routers.waaier.rule=Host(`waaier.example.org`)
+    #  - traefik.http.routers.waaier.rule=Host(`velovous.example.org`)
     #  - traefik.http.routers.waaier.entrypoints=websecure
     #  - traefik.http.routers.waaier.tls.certresolver=letsencrypt
     #  - traefik.http.services.waaier.loadbalancer.server.port=8111

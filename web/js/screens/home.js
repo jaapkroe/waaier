@@ -21,7 +21,7 @@ export function home(app) {
   const foot = h('div', { class: 'home-foot' });
   const sign = (text, sub, fn, cls = '') => h('button', { type: 'button', class: 'sign ' + cls, onclick: fn }, h('b', {}, text), h('small', {}, sub));
   const el = h('section', { class: 'home' }, canvas,
-    h('header', { class: 'home-head' }, h('h1', {}, mark(), 'Waaier'), h('div', { class: 'me-slot' }),
+    h('header', { class: 'home-head' }, h('h1', {}, mark(), 'Velovous'), h('div', { class: 'me-slot' }),
       h('p', { class: 'tagline' }, h('span', {}, T('Samen fietsen op je trainer', 'Ride your trainer together',
         'Zusammen fahren auf dem Trainer', 'Pédaler ensemble, chez soi')))),
     h('nav', { class: 'post', 'aria-label': 'Menu' },
@@ -103,7 +103,7 @@ export function home(app) {
       h('button', { type: 'button', class: 'board line', onclick: () => app.go('rides') }, icon('list'), h('span', {},
         T('Mijn ritten', 'My rides', 'Meine Fahrten', 'Mes sorties'))),
       // Which version this is: the server's build, or the app's, as help says it too.
-      (APP || app.config).version && h('p', { class: 'version' }, `Waaier ${(APP || app.config).version}`));
+      (APP || app.config).version && h('p', { class: 'version' }, `Velovous ${(APP || app.config).version}`));
   };
   // The language, NL, and at a tap a menu under it of all of them, each by
   // its own name: this screen anew, not the page, so that a trainer, the demo

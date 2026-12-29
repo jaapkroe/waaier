@@ -97,6 +97,6 @@ class QueueTest {
     fun aFileNameStaysInItsFolder() {
         assertEquals("a.fit", Files.name("../../a.fit"))
         assertEquals("rit 8-30.fit", Files.name("rit 8:30.fit"))
-        for (bad in listOf("", "..", "a/..", "/")) assertEquals("waaier", Files.name(bad))
+        for (bad in listOf("", "..", "a/..", "/")) assertEquals("velovous", Files.name(bad))
     }
 }

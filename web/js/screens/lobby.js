@@ -402,8 +402,8 @@ export function workoutSheet(app, done) {
       const text = await f.text();
       const w = fromFile(text, { name: f.name, ftp: myFtp() });
       if (!w) {
-        note(/<sportType>\s*run/i.test(text) ? T('Dit is een looptraining. Waaier rijdt alleen op de fiets.', 'This is a running workout. Waaier only rides the bike.',
-          'Das ist ein Lauftraining. Waaier fährt nur Rad.', 'C’est un entraînement de course à pied. Waaier ne fait que du vélo.')
+        note(/<sportType>\s*run/i.test(text) ? T('Dit is een looptraining. Velovous rijdt alleen op de fiets.', 'This is a running workout. Velovous only rides the bike.',
+          'Das ist ein Lauftraining. Velovous fährt nur Rad.', 'C’est un entraînement de course à pied. Velovous ne fait que du vélo.')
           : T('Hier staat geen training in die we kunnen lezen.', 'There is no workout in this file that we can read.',
             'Darin steht kein Training, das wir lesen können.', 'Il n’y a pas d’entraînement lisible dans ce fichier.'), { kind: 'bad' });
         return;
@@ -1122,8 +1122,8 @@ function whenSheet(r) {
 function toCalendar(r) {
   const url = HOME + linkOf(r.club);
   const text = ics({ name: r.club, url, when: r.when, title: T(`Fietsen met ${r.club}`, `Riding with ${r.club}`, `Radfahren mit ${r.club}`, `Rouler avec ${r.club}`),
-    text: T('Samen op de hometrainer, met Waaier:', 'Together on the home trainer, with Waaier:',
-      'Zusammen auf dem Rollentrainer, mit Waaier:', 'Ensemble sur home-trainer, avec Waaier :') });
+    text: T('Samen op de hometrainer, met Velovous:', 'Together on the home trainer, with Velovous:',
+      'Zusammen auf dem Rollentrainer, mit Velovous:', 'Ensemble sur home-trainer, avec Velovous :') });
   const a = h('a', { href: URL.createObjectURL(new Blob([text], { type: 'text/calendar' })), download: r.club + '.ics', hidden: true });
   document.body.append(a);
   a.click();
@@ -1172,7 +1172,7 @@ function mateSheet() {
 async function share(url, text = T('Fiets je mee?', 'Coming for a ride?', 'Fährst du mit?', 'Tu viens rouler ?')) {
   if (navigator.share) {
     try {
-      await navigator.share({ title: 'Waaier', text, url });
+      await navigator.share({ title: 'Velovous', text, url });
       return;
     } catch (e) { if (e.name === 'AbortError') return; }
   }

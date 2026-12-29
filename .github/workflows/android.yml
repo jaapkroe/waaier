@@ -1,7 +1,7 @@
 # The Android app (docs/apps.md): the web app put in it, its tests, an apk,
 # and the probe (android/probe.mjs) on an emulator without a network. On a
 # change of the app or the web app, and by hand. What a push makes,
-# waaier-test.apk, has no server's address in it and rides alone: anyone on
+# velovous-test.apk, has no server's address in it and rides alone: anyone on
 # GitHub can download it. A run by hand with "release", or a tag android-v*,
 # also makes the apk for riders, with the address (the secret
 # APP_SERVER_WAAIER) and the owner's key, and publishes it as a release.
@@ -71,16 +71,16 @@ jobs:
           build() { gradle -p android --no-daemon test lintRelease assembleRelease 2>&1 | tee build.log | tail -60; }
           build || { grep -q 'Could not resolve' build.log && sleep 60 && build; } || { # a library that did not come: once more
             grep -E '^e: |error:|FAILED|What went wrong' -A3 build.log | head -30 | sed 's/^/::error::/'; exit 1; }
-          cp android/app/build/outputs/apk/release/app-release.apk waaier-test.apk
+          cp android/app/build/outputs/apk/release/app-release.apk velovous-test.apk
           grep -h ' Warning: ' android/app/build/reports/lint-results-release.txt | sed 's#.*/android/##' || true
-          ls -l waaier-test.apk
+          ls -l velovous-test.apk
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$tools/apksigner" verify --print-certs waaier-test.apk | head -3
-          "$tools/aapt2" dump badging waaier-test.apk | head -3
+          "$tools/apksigner" verify --print-certs velovous-test.apk | head -3
+          "$tools/aapt2" dump badging velovous-test.apk | head -3
       - uses: actions/upload-artifact@v7
         with:
-          name: waaier-test
-          path: waaier-test.apk
+          name: velovous-test
+          path: velovous-test.apk
           retention-days: 14
       - uses: actions/upload-artifact@v7
         if: failure()
@@ -104,7 +104,7 @@ jobs:
           node-version: '24'
       - uses: actions/download-artifact@v8
         with:
-          name: waaier-test
+          name: velovous-test
       # The emulator needs the processor's own virtual machines.
       - run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -120,7 +120,7 @@ jobs:
           cores: 4
           ram-size: 4096M
           emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: node android/probe.mjs waaier-test.apk shots
+          script: node android/probe.mjs velovous-test.apk shots
       # Small, as text in the log too (a JPEG in base64): not everyone who reads it reaches the artifacts.
       - name: What the probe saw
         if: always()
@@ -179,13 +179,13 @@ jobs:
           set -o pipefail
           ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/waaier.keystore" gradle -p android --no-daemon assembleRelease 2>&1 | tee build.log | tail -20 || {
             grep -E '^e: |error:|FAILED|What went wrong' -A3 build.log | head -30 | sed 's/^/::error::/'; exit 1; }
-          cp android/app/build/outputs/apk/release/app-release.apk "waaier-$version.apk"
-          sha256sum "waaier-$version.apk" | tee "waaier-$version.apk.sha256"
+          cp android/app/build/outputs/apk/release/app-release.apk "velovous-$version.apk"
+          sha256sum "velovous-$version.apk" | tee "velovous-$version.apk.sha256"
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           version=$(cat app/version.txt)
-          gh release create "android-v$version" "waaier-$version.apk" "waaier-$version.apk.sha256" --target "$GITHUB_SHA" \
-            --title "Waaier $version for Android" --notes "Android 12 or newer. Download waaier-$version.apk on your phone or tablet and open it; a new version goes over the old one, and your rides stay."
+          gh release create "android-v$version" "velovous-$version.apk" "velovous-$version.apk.sha256" --target "$GITHUB_SHA" \
+            --title "Velovous $version for Android" --notes "Android 12 or newer. Download velovous-$version.apk on your phone or tablet and open it; a new version goes over the old one, and your rides stay."
           echo "::notice::published: android-v$version"

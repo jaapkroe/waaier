@@ -1,5 +1,5 @@
 {
-  "name": "Waaier", "short_name": "Waaier", "description": "Samen fietsen op de hometrainer", "lang": "nl",
+  "name": "Velovous", "short_name": "Velovous", "description": "Samen fietsen op de hometrainer", "lang": "nl",
   "start_url": "/", "scope": "/", "display": "standalone", "orientation": "any",
   "background_color": "#efe5cf", "theme_color": "#a9d6ee",
   "icons": [

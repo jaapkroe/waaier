@@ -37,8 +37,8 @@
 // of more than PART bytes in parts; with --cache each part is kept in that
 // folder, --cache-mb MB at most (the least recently used go): pieces side
 // by side read many of the same row groups. With --server the plans and the
-// heights come from that Waaier server, which answers only this process (it
-// passes WAAIER_BAKE_TOKEN in its environment). Without it the plans are
+// heights come from that Velovous server, which answers only this process (it
+// passes VELOVOUS_BAKE_TOKEN in its environment). Without it the plans are
 // made here: which files of a type lie where it learns once from the last
 // 64 KB of each (GeoParquet's box of the file, some 60 MB of all ten
 // types), kept in ROUTES_DATA/overture/ (routes/data/ unless set); then it
@@ -211,11 +211,11 @@ function fromS3(kept, counts) {
   };
 }
 
-// ---------- the sources: a Waaier server for the plans and heights ----------
+// ---------- the sources: a Velovous server for the plans and heights ----------
 
 // Its plans name the files from the release; S3 has them from its root.
 export const viaServer = (base, bytes) => {
-  const headers = { 'X-Bake-Token': process.env.WAAIER_BAKE_TOKEN || '' };
+  const headers = { 'X-Bake-Token': process.env.VELOVOUS_BAKE_TOKEN || '' };
   return {
     plan: async (type, [w, s, e, n]) => {
       const p = await get(`${base}/api/overture/plan?theme=${type}&bbox=${w},${s},${e},${n}`, { headers }, [200], r => r.json());

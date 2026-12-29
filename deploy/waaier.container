@@ -22,7 +22,7 @@
 #   logs: journalctl --user -u waaier
 #   game log: podman volume inspect waaier-games --format '{{.Mountpoint}}'
 [Unit]
-Description=Waaier, riding the home trainer together
+Description=Velovous, riding the home trainer together
 
 [Container]
 Image=localhost/waaier:current

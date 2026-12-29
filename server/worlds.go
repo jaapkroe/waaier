@@ -894,7 +894,7 @@ func (w *worlds) child(ctx context.Context, mb int, in []byte, line func([]byte)
 // env: what the runner needs of the server's environment, and its token;
 // not the server's keys and secrets.
 func (w *worlds) env() []string {
-	out := []string{"WAAIER_BAKE_TOKEN=" + w.token}
+	out := []string{"VELOVOUS_BAKE_TOKEN=" + w.token}
 	for _, k := range []string{"PATH", "HOME", "TMPDIR", "TZ", "HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy",
 		"NODE_EXTRA_CA_CERTS", "NODE_USE_ENV_PROXY", "SSL_CERT_FILE", "SSL_CERT_DIR"} {
 		if v, ok := os.LookupEnv(k); ok {

@@ -103,7 +103,7 @@ func getTile(t *testing.T, s *httptest.Server, path string) (int, []byte, http.H
 	return res.StatusCode, b, res.Header
 }
 
-// A tile is asked of the host once, as Waaier and without the rider's
+// A tile is asked of the host once, as Velovous and without the rider's
 // address, kept, and asked again only when it is four weeks old; when the
 // host is gone, the old one still does. What is no tile is not kept.
 func TestTilesKept(t *testing.T) {
@@ -121,7 +121,7 @@ func TestTilesKept(t *testing.T) {
 	if r.URL.Path != "/c/12/2114/1365.png" { // {s}: a, b or c, by x and y
 		t.Errorf("asked for %s", r.URL.Path)
 	}
-	if ua := r.Header.Get("User-Agent"); !strings.HasPrefix(ua, "Waaier/") || !strings.Contains(ua, "https://github.com/jaapkroe/waaier") {
+	if ua := r.Header.Get("User-Agent"); !strings.HasPrefix(ua, "Velovous/") || !strings.Contains(ua, "https://github.com/jaapkroe/waaier") {
 		t.Errorf("User-Agent %q", ua)
 	}
 	for _, k := range []string{"X-Forwarded-For", "X-Real-Ip", "Forwarded", "Referer", "Cookie"} {

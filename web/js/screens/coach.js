@@ -630,7 +630,7 @@ function save(sums) {
       'Mit Ziel (s)', 'Avec une cible (s)'), zone: T('Zone (s)', 'Zone (s)', 'Zone (s)', 'Zone (s)'),
     hrzone: T('Hartslagzone (s)', 'Heart rate zone (s)', 'Pulszone (s)', 'Zone FC (s)') });
   const day = new Date().toISOString().slice(0, 10);
-  const a = h('a', { href: URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' })), download: `waaier-${net.room?.club || net.code || 'groep'}-${day}.csv`,
+  const a = h('a', { href: URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' })), download: `velovous-${net.room?.club || net.code || 'groep'}-${day}.csv`,
     hidden: true });
   document.body.append(a);
   a.click();

@@ -84,9 +84,9 @@ test('buttons to shift with say what is pressed, once', () => {
   assert.deepEqual(say(1, 1, 1, 0x30, 1, 0x14, 1), [['up'], ['harder']]);
   assert.deepEqual([say(1, 3, 0), say(1, 3, 1), say(1, 3, 2), say(1, 3, 12)], [[], [], [['gear', 1]], [['gear', 11]]]);
   assert.deepEqual([say(4, 0x30, 1), say(1), say(1, 0x51)], [[], [], []]);
-  const app = [...tell.app('waaier', '1.2')];
-  assert.deepEqual([app.slice(0, 3), String.fromCharCode(...app.slice(3, 9)), app[9], String.fromCharCode(...app.slice(10, 13)), app[13], app.slice(14)],
-    [[4, 1, 6], 'waaier', 3, '1.2', Object.keys(BUTTONS).length, Object.keys(BUTTONS).map(Number)]);
+  const app = [...tell.app('velovous', '1.2')];
+  assert.deepEqual([app.slice(0, 3), String.fromCharCode(...app.slice(3, 11)), app[11], String.fromCharCode(...app.slice(12, 15)), app[15], app.slice(16)],
+    [[4, 1, 8], 'velovous', 3, '1.2', Object.keys(BUTTONS).length, Object.keys(BUTTONS).map(Number)]);
 });
 
 test('stalled legs get an easier target', () => {
@@ -346,7 +346,7 @@ test('why the browser chose no device', async () => {
   assert.equal(sensors.none, '', 'a radio after all');
   // The app: iOS asks at the first tap; a no comes as an error, and from
   // then on Bluetooth is not available.
-  why = no('Waaier may not use Bluetooth. Allow it in Settings, Waaier.', 'NotAllowedError');
+  why = no('Velovous may not use Bluetooth. Allow it in Settings, Velovous.', 'NotAllowedError');
   navigator.bluetooth.requestDevice = async () => { available = false; throw why; };
   await assert.rejects(sensors.pair('trainer'), /Settings/);
   assert.equal(sensors.none, 'unavailable', 'the sheet says where to allow it, along with the note');

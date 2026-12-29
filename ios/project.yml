@@ -1,10 +1,10 @@
 # The iPhone and iPad app (docs/apps.md), for XcodeGen on a Mac: `make ios`
-# writes Waaier.xcodeproj and Waaier/Info.plist next to this file, with the
+# writes Velovous.xcodeproj and Velovous/Info.plist next to this file, with the
 # web app of build/app (app/bundle.mjs) in it. APP_VERSION is
 # app/version.txt; APP_BUILD the build number, which must rise with every
 # upload to App Store Connect: the workflow (.github/workflows/ios.yml)
 # gives its run number.
-name: Waaier
+name: Velovous
 options:
   deploymentTarget:
     iOS: "16.4" # from here on WebKit has what the 3D world needs
@@ -15,14 +15,14 @@ settings:
     MARKETING_VERSION: "${APP_VERSION}"
     CURRENT_PROJECT_VERSION: "${APP_BUILD}"
 targets:
-  Waaier:
+  Velovous:
     type: application
     platform: iOS
     sources:
-      - path: Waaier
+      - path: Velovous
         excludes: [PrivacyInfo.xcprivacy]
       # XcodeGen puts none of these in a build phase by itself.
-      - path: Waaier/PrivacyInfo.xcprivacy
+      - path: Velovous/PrivacyInfo.xcprivacy
         buildPhase: resources
       - path: ../app/takeover.js
         buildPhase: resources
@@ -33,10 +33,10 @@ targets:
         type: folder
         buildPhase: resources
     info:
-      path: Waaier/Info.plist
+      path: Velovous/Info.plist
       properties:
-        CFBundleDisplayName: Waaier
-        CFBundleName: Waaier
+        CFBundleDisplayName: Velovous
+        CFBundleName: Velovous
         CFBundleDevelopmentRegion: en
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
@@ -67,7 +67,7 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: nl.yannie.waaier
-        PRODUCT_NAME: Waaier
+        PRODUCT_NAME: Velovous
         TARGETED_DEVICE_FAMILY: "1,2"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         ENABLE_USER_SCRIPT_SANDBOXING: YES
@@ -75,24 +75,24 @@ targets:
       configs:
         Release:
           EXCLUDED_SOURCE_FILE_NAMES: probe.js
-  WaaierUITests:
+  VelovousUITests:
     type: bundle.ui-testing
     platform: iOS
     sources:
       - path: UITests
     dependencies:
-      - target: Waaier
+      - target: Velovous
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: nl.yannie.waaier.uitests
-        TEST_TARGET_NAME: Waaier
+        TEST_TARGET_NAME: Velovous
         GENERATE_INFOPLIST_FILE: YES
 schemes:
-  Waaier:
+  Velovous:
     build:
       targets:
-        Waaier: all
-        WaaierUITests: [test]
+        Velovous: all
+        VelovousUITests: [test]
     test:
       targets:
-        - WaaierUITests
+        - VelovousUITests

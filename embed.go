@@ -1,5 +1,5 @@
-// Package waaier holds the web app, built into the server.
-package waaier
+// Package velovous holds the web app, built into the server.
+package velovous
 
 import "embed"
 

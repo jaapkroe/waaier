@@ -17,7 +17,7 @@ import (
 // The pages of the two apps, and of ORIGINS, may ask /api and open the
 // websocket; those of another site may not, and nothing but /api says so.
 func TestTheAppsPagesMayAsk(t *testing.T) {
-	t.Setenv("ORIGINS", "waaier.example.org, *.club.example,http://localhost:1234")
+	t.Setenv("ORIGINS", "velovous.example.org, *.club.example,http://localhost:1234")
 	s := httptest.NewServer(routes(newHub(fromEnv()), fstest.MapFS{"index.html": {Data: []byte("the app")}}))
 	defer s.Close()
 	ask := func(method, path, origin string, more ...string) *http.Response {
@@ -36,7 +36,7 @@ func TestTheAppsPagesMayAsk(t *testing.T) {
 		return res
 	}
 	for origin, want := range map[string]bool{
-		"waaier://app": true, "https://appassets.androidplatform.net": true, "https://waaier.example.org": true, "https://a.club.example": true,
+		"waaier://app": true, "https://appassets.androidplatform.net": true, "https://velovous.example.org": true, "https://a.club.example": true,
 		"http://localhost:1234": true, "http://localhost:1235": false, "https://localhost:1234": false, "http://appassets.androidplatform.net": false,
 		"waaier://else": false, "https://evil.example": false, "null": false, "": false,
 	} {
@@ -77,7 +77,7 @@ func TestTheAppsPagesMayAsk(t *testing.T) {
 // GET /api/config says where the apps are and which is the oldest that
 // still works: the one built now is not older.
 func TestTheOldestApp(t *testing.T) {
-	t.Setenv("ANDROID_APP_URL", "https://example.org/waaier.apk")
+	t.Setenv("ANDROID_APP_URL", "https://example.org/velovous.apk")
 	s := httptest.NewServer(routes(newHub(fromEnv()), fstest.MapFS{"index.html": {Data: []byte("the app")}}))
 	defer s.Close()
 	res, _ := http.Get(s.URL + "/api/config")
@@ -87,7 +87,7 @@ func TestTheOldestApp(t *testing.T) {
 	var major, minor, m, n int
 	fmt.Sscanf(string(b), "%d.%d", &major, &minor)
 	fmt.Sscanf(oldestApp, "%d.%d", &m, &n)
-	if c.App != oldestApp || c.Android != "https://example.org/waaier.apk" || major == 0 || major < m || major == m && minor < n {
+	if c.App != oldestApp || c.Android != "https://example.org/velovous.apk" || major == 0 || major < m || major == m && minor < n {
 		t.Errorf("%+v, app/version.txt %q", c, b)
 	}
 }

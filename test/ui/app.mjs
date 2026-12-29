@@ -5,7 +5,7 @@
 // old says so. The probe of the real apps (app/probe.js) rides in it. And the
 // rides of the iPhone app before come along (app/takeover.js), once and over
 // nothing. Under a minute: node test/ui/app.mjs [folder for screenshots]
-// On a Mac, WAAIER_UI_BROWSER=webkit: that ride alone, in WebKit on the Mac's
+// On a Mac, VELOVOUS_UI_BROWSER=webkit: that ride alone, in WebKit on the Mac's
 // GPU, as an iPhone has them (.github/workflows/ios.yml).
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -17,7 +17,7 @@ import { PORT, WEBKIT, launch, serve, skip, world } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
-const dir = mkdtempSync(join(tmpdir(), 'waaier-app-')), APP = PORT + 1, SITE = `http://localhost:${PORT}`, HERE = `http://127.0.0.1:${APP}`;
+const dir = mkdtempSync(join(tmpdir(), 'velovous-app-')), APP = PORT + 1, SITE = `http://localhost:${PORT}`, HERE = `http://127.0.0.1:${APP}`;
 execFileSync('node', ['app/bundle.mjs', dir], { env: { ...process.env, APP_SERVER_WAAIER: SITE, APP_BUILD: '7' }, stdio: 'inherit' });
 const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'application/json', '.css': 'text/css', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.webp': 'image/webp' };
 const shell = createServer((q, r) => {
@@ -34,11 +34,11 @@ const b = await launch();
 let stop = null;
 const errors = [];
 async function start(before) {
-  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, locale: 'nl-NL', userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 9 Build/X; wv) AppleWebKit/537.36 Chrome/144.0 Mobile Safari/537.36 Waaier/1.1' });
+  const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, locale: 'nl-NL', userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 9 Build/X; wv) AppleWebKit/537.36 Chrome/144.0 Mobile Safari/537.36 Velovous/1.1' });
   await ctx.addInitScript(() => {
     window.told = [];
-    window.waaierPort = { postMessage: text => { const m = JSON.parse(text); window.told.push(m);
-      setTimeout(() => window.waaierPort.onmessage({ data: JSON.stringify({ n: m.n, value: m.op === 'available' ? true : null }) })); } };
+    window.velovousPort = { postMessage: text => { const m = JSON.parse(text); window.told.push(m);
+      setTimeout(() => window.velovousPort.onmessage({ data: JSON.stringify({ n: m.n, value: m.op === 'available' ? true : null }) })); } };
   });
   await before?.(ctx);
   const page = await ctx.newPage();
@@ -54,12 +54,12 @@ async function app() {
   const page = await start(ctx => ctx.addInitScript(() => { if (!localStorage.getItem('waaier.me')) localStorage.setItem('waaier.me', '{"name":"Ina","ftp":220}'); localStorage.setItem('waaier.rules', '1'); }));
   await page.getByRole('button', { name: /Samen rijden/ }).click();
   await page.getByText('De server is niet bereikbaar. Alleen rijden kan wel.').waitFor();
-  assert.ok((await page.locator('.version').innerText()).includes(`Waaier ${readFileSync('app/version.txt', 'utf8').trim()}`), 'its version');
+  assert.ok((await page.locator('.version').innerText()).includes(`Velovous ${readFileSync('app/version.txt', 'utf8').trim()}`), 'its version');
   assert.equal(await page.evaluate(() => navigator.serviceWorker.controller), null, 'no service worker');
   if (out) await page.screenshot({ path: `${out}/alone.png` });
 
   // Android's back, from the first moment on: a sheet closes, a screen goes back, and only at home the app may go away.
-  const back = () => page.evaluate(() => window.__waaier({ type: 'back' })), sheets = () => page.locator('dialog[open]').count();
+  const back = () => page.evaluate(() => window.__velovous({ type: 'back' })), sheets = () => page.locator('dialog[open]').count();
   await page.locator('.home .trainer').click();
   assert.equal(await back(), true);
   assert.equal(await sheets(), 0, 'the sheet is closed');
@@ -97,10 +97,10 @@ async function app() {
   await read.context().close();
 
   // Too old for the server: said at home and at a tap, with where the new one is.
-  const old = await start(ctx => ctx.route('**/api/config', async r => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), app: '9.0', android: 'https://example.org/waaier.apk' } }); }));
+  const old = await start(ctx => ctx.route('**/api/config', async r => { const res = await r.fetch(); await r.fulfill({ response: res, json: { ...(await res.json()), app: '9.0', android: 'https://example.org/velovous.apk' } }); }));
   const board = old.locator('.board.alert', { hasText: 'Deze app is te oud voor de server' });
   await board.waitFor();
-  assert.equal(await board.getByRole('link', { name: 'Haal de nieuwe app' }).getAttribute('href'), 'https://example.org/waaier.apk');
+  assert.equal(await board.getByRole('link', { name: 'Haal de nieuwe app' }).getAttribute('href'), 'https://example.org/velovous.apk');
   await old.getByRole('button', { name: /Samen rijden/ }).click();
   await old.waitForFunction(() => /te oud voor de server/.test(document.getElementById('note').textContent));
   if (out) await old.screenshot({ path: `${out}/old.png` });

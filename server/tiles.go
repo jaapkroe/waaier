@@ -63,7 +63,7 @@ const (
 	tileBytes   = 1 << 20 // one tile, at most
 	tileMB      = 256     // TILE_CACHE_MB when it is not set
 	osm         = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
-	tileAgent   = "Waaier/%s (+https://github.com/jaapkroe/waaier)"
+	tileAgent   = "Velovous/%s (+https://github.com/jaapkroe/waaier)"
 )
 
 var (
@@ -249,7 +249,7 @@ func (t *tiles) kept(file string) ([]byte, time.Time) {
 	return b, info.ModTime()
 }
 
-// fetch asks the tile host, as Waaier and with nothing of the rider: once
+// fetch asks the tile host, as Velovous and with nothing of the rider: once
 // the address may, and there is room among the fetches under way. A
 // status of its own without a tile.
 func (t *tiles) fetch(r *http.Request, z, x, y int) ([]byte, int) {

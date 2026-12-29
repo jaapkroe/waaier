@@ -15,7 +15,7 @@ import { lineString, overture, point } from '../parquet.mjs';
 import { tile } from '../webp.mjs';
 import { bakery, demo, launch, peek, rider, serve, sleep, tileHost } from './lib.mjs';
 
-const out = process.argv[2], dir = mkdtempSync(join(tmpdir(), 'waaier-place-'));
+const out = process.argv[2], dir = mkdtempSync(join(tmpdir(), 'velovous-place-'));
 if (out) mkdirSync(out, { recursive: true });
 const until = async (what, fn, ms = 30000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(100)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
 

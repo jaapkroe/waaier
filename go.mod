@@ -1,4 +1,4 @@
-module waaier
+module velovous
 
 go 1.24
 

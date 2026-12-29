@@ -30,7 +30,7 @@ export function ics({ name, url, when, title, text, now = new Date() }) {
     for (let i = 60; i < line.length; i += 60) parts.push(' ' + line.slice(i, i + 60));
     return parts.join('\r\n');
   };
-  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Waaier//Waaier//NL', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
+  return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Velovous//Velovous//NL', 'CALSCALE:GREGORIAN', 'BEGIN:VEVENT',
     `UID:${name}@${new URL(url).host}`, `DTSTAMP:${stamp}`, `DTSTART:${local}`, 'DURATION:PT1H', 'RRULE:FREQ=WEEKLY',
     `SUMMARY:${esc(title)}`, `DESCRIPTION:${esc(text + '\n' + url)}`, `URL:${url}`, 'END:VEVENT', 'END:VCALENDAR', '']
     .map(fold).join('\r\n');

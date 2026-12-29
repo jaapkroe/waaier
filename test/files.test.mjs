@@ -61,7 +61,7 @@ test('no line in web/js is longer than 180 characters', () => {
 // App Store Connect refuses an app that uses UserDefaults and does not say why
 // in its privacy manifest.
 test('the iPhone app says why it uses UserDefaults', () => {
-  const ios = new URL('../ios/Waaier/', import.meta.url);
+  const ios = new URL('../ios/Velovous/', import.meta.url);
   const uses = readdirSync(ios).some(f => f.endsWith('.swift') && readFileSync(new URL(f, ios), 'utf8').includes('UserDefaults'));
   assert.equal(readFileSync(new URL('PrivacyInfo.xcprivacy', ios), 'utf8').includes('NSPrivacyAccessedAPICategoryUserDefaults'), uses);
 });

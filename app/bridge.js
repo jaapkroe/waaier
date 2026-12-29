@@ -3,13 +3,13 @@
 // an app does not have, over calls to the app's shell. app/bundle.mjs puts
 // this before the page's own scripts. A call is {op, ...}; an error comes
 // back as "NameError: message" and is made the DOMException a browser would
-// throw. What the devices and the phone say comes in through window.__waaier.
+// throw. What the devices and the phone say comes in through window.__velovous.
 (() => {
   'use strict';
-  // On an iPhone the answer is the promise of the message handler `waaier`.
-  // Android's `waaierPort` takes and gives text: each call has a number, n,
+  // On an iPhone the answer is the promise of the message handler `velovous`.
+  // Android's `velovousPort` takes and gives text: each call has a number, n,
   // which its answer {n, value} or {n, error} has too; {event} is news.
-  const ios = window.webkit?.messageHandlers?.waaier, android = window.waaierPort;
+  const ios = window.webkit?.messageHandlers?.velovous, android = window.velovousPort;
   if (!ios && !android) return;
   const asked = new Map();
   let n = 0;
@@ -20,7 +20,7 @@
   if (!ios) {
     android.onmessage = ({ data }) => {
       const m = JSON.parse(data), p = asked.get(m.n);
-      if (m.event) window.__waaier(m.event);
+      if (m.event) window.__velovous(m.event);
       if (!p) return;
       asked.delete(m.n);
       if (m.error) p.no(new Error(m.error));
@@ -168,7 +168,7 @@
     device.dispatchEvent(new Event('gattserverdisconnected'));
   }
 
-  Object.defineProperty(window, '__waaier', {
+  Object.defineProperty(window, '__velovous', {
     value: e => {
       if (e?.type === 'value') {
         const c = chars.get(`${e.id}|${e.service}|${e.char}`);
@@ -179,7 +179,7 @@
         const d = devices.get(e.id);
         if (d) lost(d);
       } else if (e?.type === 'heat') {
-        if (window.waaierApp) window.waaierApp.heat = e.level;
+        if (window.velovousApp) window.velovousApp.heat = e.level;
       } else if (e?.type === 'insets') {
         // What of the screen's edges the system's bars and the camera take, in CSS pixels
         // (Android): in the place of env(safe-area-inset-*) in css/app.css.
@@ -280,7 +280,7 @@
   // ---------- the phone ----------
 
   // The app's page in the phone's settings, where Bluetooth is allowed.
-  if (window.waaierApp) window.waaierApp.settings = () => call('settings');
+  if (window.velovousApp) window.velovousApp.settings = () => call('settings');
   // The shell knows the page is there, and says how the phone is.
-  call('hello').then(h => { for (const e of h?.news || []) window.__waaier(e); }, () => {});
+  call('hello').then(h => { for (const e of h?.news || []) window.__velovous(e); }, () => {});
 })();

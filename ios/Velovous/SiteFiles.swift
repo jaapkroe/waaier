@@ -4,7 +4,8 @@ import WebKit
 // The web app that lies in this app (app/bundle.mjs, docs/apps.md), under
 // an address of its own: waaier://app/. To WebKit that is a site like any
 // other, with its own rides and settings, and one it trusts with the camera.
-// The server lets that address in (server/apps.go).
+// The server lets that address in (server/apps.go). It has the name the app
+// had before: under another one the rides and settings would be out of reach.
 final class SiteFiles: NSObject, WKURLSchemeHandler {
     static let scheme = "waaier"
     static let home = URL(string: "waaier://app/")!

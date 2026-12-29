@@ -1,8 +1,8 @@
 // Where the server is. The site's page asks the server it came from. In the
 // apps (docs/apps.md) the page comes from the app itself: the server is
 // elsewhere, or there is none. Which, app/bundle.mjs writes before the
-// page's scripts: globalThis.waaierApp, {server, version}; the site has none.
-export const APP = globalThis.waaierApp || null;
+// page's scripts: globalThis.velovousApp, {server, version}; the site has none.
+export const APP = globalThis.velovousApp || null;
 const SERVER = APP?.server || '';
 
 // An address of the server, /api/... .

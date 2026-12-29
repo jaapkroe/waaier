@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode"
 
-	"waaier/server/words"
+	"velovous/server/words"
 )
 
 const (

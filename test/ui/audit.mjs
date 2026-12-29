@@ -65,7 +65,7 @@ const check = () => {
 
 // The map's tiles from a tile host played here, through the server.
 const tiles = await tileHost();
-const stop = await serve({ IOS_APP_URL: 'https://testflight.apple.com/join/Waaier01', TILE_URL: tiles.url, TILE_CREDIT: 'CyclOSM' });
+const stop = await serve({ IOS_APP_URL: 'https://testflight.apple.com/join/Velovou1', TILE_URL: tiles.url, TILE_CREDIT: 'CyclOSM' });
 // intervals.icu, played in the browser: a workout on today's calendar, and one without steps.
 const ZWO = Buffer.from('<workout_file><name>Drempel 2×20</name><workout><Warmup Duration="600" PowerLow="0.5" PowerHigh="0.75"/>'
   + '<SteadyState Duration="1200" Power="0.95"/><SteadyState Duration="300" Power="0.55"/><SteadyState Duration="1200" Power="0.95"/></workout></workout_file>').toString('base64');

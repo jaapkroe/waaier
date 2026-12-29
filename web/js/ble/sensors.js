@@ -219,7 +219,7 @@ class Sensors {
             if (now.length) for (const fn of [...this.presses]) fn(now);
           });
           // Which of them do something here, for one that shows it; a device need not want to know.
-          await within(STEP_MS, 'app', service(U.obc).getCharacteristic(U.obcApp).then(c => send(c, tell.app('waaier', globalThis.waaierApp?.version || '1')))).catch(() => {});
+          await within(STEP_MS, 'app', service(U.obc).getCharacteristic(U.obcApp).then(c => send(c, tell.app('velovous', globalThis.velovousApp?.version || '1')))).catch(() => {});
         }]],
       }[kind].filter(([id]) => service(id));
       // A Tacx NEO makes one feel the road only over FE-C (page 252): that
