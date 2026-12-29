@@ -289,9 +289,11 @@ func worldKey(points [][]float64) string {
 	return sha(b.String())
 }
 
-// round6 as JavaScript's Math.round(v * 1e6) / 1e6: a half up.
+// round6 as JavaScript's Math.round(v * 1e6) / 1e6: a half up. The product is
+// rounded by itself (float64): on Arm Go makes one step of it and the x - r
+// below, and then a half falls otherwise than in the browser.
 func round6(v float64) float64 {
-	x := v * 1e6
+	x := float64(v * 1e6)
 	r := math.Floor(x)
 	if x-r >= 0.5 {
 		r++
