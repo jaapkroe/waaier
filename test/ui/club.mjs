@@ -532,7 +532,7 @@ try {
   await until('Nora back in her club', () => peek(nora.page, '(app, net) => net.room?.club === "donderdagclub" && net.room.host === net.you && !net.room.stands && net.room.phase === "lobby"'));
   console.log('ok  the server restarted: the club is there with its time, plan and host, also for who opens its link; who rode rides on together, or without a file for it alone');
 
-  assert.deepEqual(all.flatMap(r => r.errors).filter(e => !/ERR_CONNECTION_(REFUSED|RESET)/.test(e)), [], 'but that the server was away');
+  assert.deepEqual(all.flatMap(r => r.errors).filter(e => !/ERR_CONNECTION_(REFUSED|RESET)|closed before receiving a handshake response/.test(e)), [], 'but that the server was away');
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites');
   console.log('ok  no errors in any browser, and nothing asked of another site');
 } catch (e) {
