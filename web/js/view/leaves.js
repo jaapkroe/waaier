@@ -19,6 +19,10 @@ const SHAPES = {
   heart: [[0.02, 1.0, 0.22, 1.25, 0.42, 1.0], [0.66, 0.7, 0.84, 0.18, 1, 0]],       // poplar, lime
   drop: [[0.06, 0.9, 0.3, 1.2, 0.48, 1.0], [0.72, 0.72, 0.86, 0.2, 1, 0]],          // birch, hawthorn
   lance: [[0.2, 0.8, 0.4, 1.05, 0.56, 0.95], [0.75, 0.8, 0.9, 0.35, 1, 0]],         // willow, olive
+  lobed: [[0.04, 0.12, 0.12, 0.62, 0.22, 0.5], [0.28, 0.44, 0.24, 0.24, 0.32, 0.26], [0.34, 0.75, 0.47, 1.05, 0.54, 0.78], [0.58, 0.62, 0.52, 0.36, 0.6, 0.36],
+    [0.62, 0.8, 0.75, 0.98, 0.81, 0.62], [0.84, 0.42, 0.8, 0.3, 0.85, 0.28], [0.9, 0.42, 1, 0.3, 1, 0]],                                                  // oak
+  hand: [[0.02, 0.2, -0.04, 0.5, -0.06, 0.72], [0.06, 0.62, 0.18, 0.5, 0.24, 0.42], [0.32, 0.6, 0.48, 0.92, 0.62, 1.05], [0.62, 0.8, 0.54, 0.5, 0.56, 0.36],
+    [0.68, 0.4, 0.76, 0.34, 0.8, 0.3], [0.86, 0.18, 0.94, 0.06, 1, 0]],                                                                                  // maple, vine
 };
 
 class Sheet {
@@ -96,6 +100,23 @@ const spray = (seed, { tips, many, long, wide, shape }) => (n, c) => {
   }
   return s.dress(all);
 };
+// One of leaves that are feathers: leaflets in pairs along a stalk, one at its end, as an ash's.
+const feathers = (seed, { many, pairs, reach, long, wide }) => (n, c) => {
+  const s = new Sheet(n, c, seed), all = [], twig = mix(WOOD, c, 0.45);
+  for (let i = 0; i < many; i++) {
+    const a = i * 2.39996 + seed, r = 0.3 * Math.sqrt((i + 0.5) / many), way = a + s.span(-0.5, 0.5), z = s.rnd();
+    const x = 0.5 + Math.cos(a) * r, y = 0.5 + Math.sin(a) * r, bend = s.span(-0.35, 0.35), l = reach * s.span(0.8, 1.1);
+    const at = t => [x + Math.cos(way + bend * t) * l * (t - 0.4), y + Math.sin(way + bend * t) * l * (t - 0.4)];
+    if (i % 3 === 0) s.line([[0.5, 0.95], [0.5 + (x - 0.5) * 0.35, 0.72], at(0)], 0.0065, twig);
+    s.line([at(0), at(0.5), at(1)], 0.004, twig);
+    for (let k = 0; k <= pairs * 2; k++) {
+      const end = k === pairs * 2, t = end ? 1 : 0.2 + (0.75 * Math.floor(k / 2)) / (pairs - 1), [px, py] = at(t);
+      all.push({ x: px, y: py, way: way + bend * t + (end ? 0 : (k % 2 ? 1 : -1) * s.span(0.75, 1.05)), long: long * s.span(0.82, 1.1), wide, shape: 'oval',
+        z: Math.min(1, z * 0.75 + 0.25 * s.rnd()) });
+    }
+  }
+  return s.dress(all);
+};
 // One that hangs: `many` strands from above, leaves on both sides.
 const strands = (seed, { many, step, long, wide, shape, out }) => (n, c) => {
   const s = new Sheet(n, c, seed), all = [], twig = mix(WOOD, c, 0.35);
@@ -137,6 +158,9 @@ const clump = (s, n, c = s.c, [low, high] = [0.45, 0.98], wide = [0.011, 0.02], 
 
 export const LEAVES = {
   broad: { draw: spray(11, { tips: 48, many: 7, long: 0.08, wide: 0.58, shape: 'oval' }) },
+  oak: { draw: spray(13, { tips: 44, many: 6, long: 0.098, wide: 0.62, shape: 'lobed' }) },
+  maple: { draw: spray(17, { tips: 40, many: 4, long: 0.112, wide: 1.15, shape: 'hand' }) },
+  ash: { draw: feathers(19, { many: 34, pairs: 5, reach: 0.27, long: 0.088, wide: 0.36 }) },
   poplar: { draw: spray(23, { tips: 62, many: 6, long: 0.066, wide: 0.92, shape: 'heart' }) },
   birch: { draw: strands(37, { many: 17, step: 0.027, long: 0.056, wide: 0.7, shape: 'drop', out: 0.75 }) },
   willow: { draw: strands(41, { many: 20, step: 0.028, long: 0.115, wide: 0.16, shape: 'lance', out: 0.42 }) },
@@ -218,6 +242,93 @@ export const LEAVES = {
       const x = s.span(0.3, 0.7), lean = s.span(-0.16, 0.16), tall = s.span(0.78, 0.96);
       s.line([[x, 1], [x + lean * 0.3, 1 - tall * 0.6], [x + lean, 1 - tall]], 0.0055, mix(c, HAY, 0.6));
       for (let k = 0; k < 16; k++) { const t = 1 - k * 0.012; s.leaf(x + lean * t, 1 - tall * t, UP + (k % 2 ? 0.5 : -0.5) + lean, 0.03, 0.009, 'lance', s.span(0.85, 1.15), HAY); }
+    }
+    return s.canvas;
+  } },
+  // Fine grass in a tussock, that hangs over all round, straw at its tips.
+  tussock: { draw: (n, c) => {
+    const s = new Sheet(n, c, 199);
+    for (let i = 0; i < 230; i++) {
+      const at = s.span(-1, 1), k = i / 230, dry = s.rnd();
+      blade(s, 0.5 + at * 0.17, 1.01, (at * 0.75 + s.span(-0.3, 0.3)) * 0.42, s.span(0.4, 0.9) * (1 - 0.35 * at * at) * (1 - 0.3 * k), s.span(0.006, 0.011), 0.62 + 0.55 * k,
+        dry < 0.45 ? mix(c, HAY, 0.6) : dry > 0.8 ? mix(c, [96, 118, 58], 0.6) : c);
+    }
+    for (let i = 0; i < 16; i++) {
+      const lean = s.span(-0.3, 0.3), tall = s.span(0.75, 0.97) - 0.5 * Math.abs(lean), x = 0.5 + lean * 0.3;
+      s.line([[x, 1], [x + lean * 0.25, 1 - tall * 0.7], [x + lean, 1 - tall]], 0.004, mix(c, HAY, 0.7));
+      for (let k = 0; k < 14; k++) {
+        const t = 1 - k * 0.012;
+        s.leaf(x + lean * t, 1 - tall * t, UP + (k % 2 ? 0.4 : -0.4) + lean * 1.5, 0.028, 0.007, 'lance', s.span(0.85, 1.15), HAY);
+      }
+    }
+    return s.canvas;
+  } },
+  // Oxeye daisies, on thin stalks over low leaves.
+  daisies: { draw: (n, c) => {
+    const s = new Sheet(n, c, 211), { g } = s;
+    clump(s, 80, [104, 124, 66], [0.25, 0.62]);
+    for (let i = 0; i < 24; i++) {
+      const x = 0.5 + s.span(-0.26, 0.26), hx = 0.5 + ((i * 0.618) % 1 - 0.5) * 0.84, tall = s.span(0.5, 0.92) * (1 - 0.5 * (hx - 0.5) ** 2), hy = 1 - tall;
+      const r = s.span(0.036, 0.048);
+      const flat = s.span(0.45, 1), tilt = s.span(-0.4, 0.4); // each turned another way, so that some show as ovals
+      s.line([[x, 1], [x + (hx - x) * 0.3, 1 - tall * 0.6], [hx, hy]], 0.0048, lit([104, 124, 66], 0.95));
+      g.save(); g.translate(hx, hy); g.rotate(tilt); g.scale(1, flat);
+      for (let k = 0; k < 15; k++) s.leaf(0, 0, (k / 15) * Math.PI * 2 + i, r, r * 0.4, 'oval', s.span(0.88, 1.04), [248, 247, 240]);
+      g.fillStyle = css([234, 184, 44]); g.beginPath(); g.arc(0, 0, r * 0.36, 0, 7); g.fill();
+      g.restore();
+    }
+    return s.canvas;
+  } },
+  // Willowherb and foxglove: leafy stems that end in a spire of purple bloom.
+  spires: { draw: (n, c) => {
+    const s = new Sheet(n, c, 223), GREEN = [94, 118, 66], blooms = [[176, 88, 144], [158, 82, 146], [186, 110, 152]];
+    clump(s, 34, GREEN, [0.2, 0.42]);
+    for (let i = 0; i < 12; i++) {
+      const x = 0.5 + s.span(-0.24, 0.24), lean = (x - 0.5) * s.span(0.2, 0.7), tall = s.span(0.62, 0.98) * (1 - 1.2 * (x - 0.5) ** 2), k = 0.68 + (0.4 * i) / 12;
+      const at = t => [x + lean * t * t, 1 - tall * t], from = s.span(0.56, 0.68), bloom = blooms[i % 3];
+      s.line([at(0), at(0.5), at(1)], 0.0075, mix(lit(GREEN, k), [130, 70, 70], 0.3));
+      for (let j = 0; j < 26; j++) {
+        const t = j / 26;
+        s.leaf(...at(0.1 + (from - 0.1) * t), UP + (j % 2 ? 1 : -1) * s.span(0.7, 1.35), 0.105 * (1.1 - 0.6 * t), 0.021, 'lance', k * s.span(0.8, 1.2), GREEN);
+      }
+      for (let j = 0; j < 48; j++) {
+        const t = j / 48, [px, py] = at(from + (1 - from) * t), w = 0.036 * (1 - 0.8 * t);
+        s.leaf(px, py, UP + (j % 2 ? 1 : -1) * s.span(0.35, 1.7), w, w * 0.75, 'drop', k * s.span(0.85, 1.25), t > 0.85 ? mix(bloom, GREEN, 0.5) : bloom);
+      }
+    }
+    return s.canvas;
+  } },
+  // Thistles: stiff stems that part, grey spiny leaves, a purple brush on each head.
+  thistle: { draw: (n, c) => {
+    const s = new Sheet(n, c, 227), GREEN = [106, 122, 88];
+    clump(s, 30, GREEN, [0.15, 0.4]);
+    for (let i = 0; i < 6; i++) {
+      const x = 0.5 + ((i * 0.618) % 1 - 0.5) * 0.4, lean = (x - 0.5) * s.span(0.2, 0.8), tall = s.span(0.62, 0.92), k = 0.72 + (0.35 * i) / 6;
+      const at = t => [x + lean * t * t, 1 - tall * t];
+      s.line([at(0), at(0.5), at(1)], 0.0105, lit(GREEN, k * 0.9));
+      const heads = [[...at(1), 1]];
+      for (let j = 0; j < 4; j++) {
+        const p = at(0.52 + 0.11 * j), a = UP + (j % 2 ? 1 : -1) * s.span(0.45, 0.75), l = s.span(0.12, 0.2), q = [p[0] + Math.cos(a) * l, p[1] + Math.sin(a) * l];
+        s.line([p, q], 0.007, lit(GREEN, k * 0.9));
+        heads.push([...q, s.span(0.7, 0.95)]);
+      }
+      for (let j = 0; j < 12; j++) {
+        const [px, py] = at(0.04 + 0.07 * j), way = UP + (j % 2 ? 1 : -1) * s.span(0.7, 1.25), l = 0.2 * (1.05 - 0.06 * j), light = k * s.span(0.85, 1.15);
+        // A leaf of spines: lobes that point out along its rib.
+        for (let q = 0; q < 6; q++) for (const e of [-1, 1]) {
+          const u = 0.12 + q * 0.15;
+          s.leaf(px + Math.cos(way) * l * u, py + Math.sin(way) * l * u, way + e * 0.75, l * 0.34 * (1.1 - u), l * 0.1, 'lance', light * (e > 0 ? 1.08 : 0.9), GREEN);
+        }
+        s.line([[px, py], [px + Math.cos(way) * l, py + Math.sin(way) * l]], 0.004, lit(GREEN, light * 1.2));
+      }
+      for (const [hx, hy, big] of heads) {
+        const r = 0.03 * big;
+        for (let j = 0; j < 26; j++) {
+          const a = UP + (j - 12.5) * 0.075;
+          s.line([[hx, hy], [hx + Math.cos(a) * r * 2.1, hy + Math.sin(a) * r * 2.1]], 0.004, lit([176, 84, 168], s.span(0.8, 1.2)));
+        }
+        for (let j = 0; j < 22; j++) s.leaf(hx, hy + r * 0.3, s.span(-3.1, 3.1), r * 0.9, r * 0.35, 'lance', s.span(0.75, 1.1) * k, GREEN);
+      }
     }
     return s.canvas;
   } },
