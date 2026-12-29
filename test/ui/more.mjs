@@ -549,6 +549,7 @@ try {
   const reach = () => corner.evaluate(m => Number(m.querySelector('polyline').getAttribute('points').split(' ').map(p => p.split(',')[1]).reduce((a, y) => Math.max(a, Math.abs(y)), 0)));
   const aside = async () => { const d = await s.page.locator('.corner circle.me').boundingBox(); return [d.x + d.width / 2 - sq.x - sq.width / 2, d.y + d.height / 2 - sq.y - sq.height / 2]; };
   const middle = async () => (await aside()).every(v => Math.abs(v) < 2);
+  await s.page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r)))); // drawn after the last tap
   const [cx, cy] = [sq.x + sq.width / 2, sq.y + sq.height / 2], usual = await reach();
   const twice = async (k, what) => until(what, async () => Math.abs((await reach()) / usual / k - 1) < 0.02);
   await s.page.mouse.move(cx + 30, cy + 30);

@@ -49,7 +49,7 @@ function road(pts) {
     dot(end, 'ring'), dot(end, 'end'), dot(start, 'ring'), dot(start, 'start')].flat();
 }
 
-// A view in a box now w × h: the same middle.
+// A view in a box now w × h.
 const sized = (v, w, ht) => ({ ...v, w, h: ht, left: v.left + Math.round((v.w - w) / 2), top: v.top + Math.round((v.h - ht) / 2) });
 
 // The hands on a map. One finger or the mouse moves it: pan(dx, dy, fingers).
@@ -59,7 +59,7 @@ const sized = (v, w, ht) => ({ ...v, w, h: ht, left: v.left + Math.round((v.w - 
 const SLIP = 8; // px before a finger drags
 function gestures({ pan, zoom }) {
   const held = new Map(); // pointer: where it is in the box
-  // slid: these fingers went SLIP; pulled: so did some since the first.
+  // slid: these fingers went SLIP; pulled: some did.
   let [pinch, rest, wheel, slid, pulled] = [0, [0, 0], 0, false, false];
   const pos = e => { const r = e.currentTarget.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const mid = ps => [0, 1].map(k => ps.reduce((a, p) => a + p[k], 0) / ps.length);
@@ -90,7 +90,7 @@ function gestures({ pan, zoom }) {
     else if (d > pinch * 1.5 || d < pinch / 1.5) { zoom(d > pinch ? 1 : -1, b); pinch = d; }
   };
   const up = e => { held.delete(e.pointerId); [pinch, rest, slid] = [0, [0, 0], false]; };
-  // A notch (100, or 50 on a dense screen) is a step; a touchpad's add up.
+  // A notch (100, or 50 on a dense screen) is a step; a touchpad adds up.
   const turn = e => {
     e.preventDefault();
     wheel += e.deltaY * (e.deltaMode ? 40 : 1);
@@ -224,7 +224,7 @@ export function cornerMap(r, tiles, { zoom, tap }) {
   const el = h('button', { type: 'button', class: 'map corner' + (tiles ? ' tiled' : ''), onclick: e => { if (hands.tapped(e)) tap(); }, ...hands.on },
     tiles && layer, over, credit);
   const show = to => {
-    [zoom, free, close] = [to, null, NEAR];
+    [zoom, free, whole, view, close] = [to, null, null, null, NEAR];
     el.classList.toggle('all', zoom === 'all');
     el.setAttribute('aria-label', zoom === 'all' ? T('Kaart van de hele route. Tik voor de weg om je heen.', 'Map of the whole route. Tap for the road around you.')
       : T('Kaart van de weg om je heen. Tik voor de hele route.', 'Map of the road around you. Tap for the whole route.'));
