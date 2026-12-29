@@ -9,7 +9,7 @@
 // All in metres east and north of the route's first point; heights at the
 // squares' corners.
 import { FIELD, chance, herd, tractor } from './herds.js';
-import { MOUNTAIN, country, region } from './looks.js';
+import { MOUNTAIN, country, region, treeline } from './looks.js';
 import { surfaceAt, waterAt } from './route.js';
 import { nearby } from './sounds.js';
 import { hintsOf, stretchesOn } from './stretches.js';
@@ -576,15 +576,12 @@ const VERGE = 0.35, PAVEMENT = 1.5;
 const OVER = { stream: 0, ballast: 0, t: 0, p: 0, r: 0, fence: 0, bank: 0, pier: 0, beam: 0, steel: 1, verge: 1, pavement: 1, kerb: 1, deck: 1,
   road: 2, path: 2, cobble: 2, gravel: 2, joint: 3, 'cobble dark': 3, 'cobble light': 3, track: 3, 'gravel dark': 3, white: 4, 'line edge': 4, 'line mid': 4 };
 
-// Above it no trees grow, but where the map has a wood: some 2100 m in the Alps.
-const treeline = r => 3600 - 1500 * Math.min(1.8, (r.lat[0] / 46) ** 2);
-
 // The land the map gives round a route (around()'s).
 class Mapped extends Land {
   constructor(route, a) {
     super(route);
-    Object.assign(this, { region: region(a.style, a.land), rules: country(a.land), style: a.style, by: a.by, owns: a.own, country: a.land, treeline: treeline(route),
-      x: a.x, y: a.y, w: a.w });
+    Object.assign(this, { region: region(a.style, a.land), rules: country(a.land), style: a.style, by: a.by, owns: a.own, country: a.land,
+      treeline: treeline(route.lat[0]), x: a.x, y: a.y, w: a.w });
     this.place.keep = this.rules.left ? -1 : 1; // which way round one turns at the end
     this.K = new Uint8Array(a.w * a.cls.length);
     a.cls.forEach((s, q) => { [...letters(s)].forEach((c, i) => { this.K[q * a.w + i] = CODES.indexOf(c) + 1; }); });
@@ -677,7 +674,7 @@ class Made extends Land {
     super(route);
     const lat = Math.abs(route.lat[0]), top = route.ele.reduce((a, b) => Math.max(a, b));
     this.hills = route.flat ? 0 : Math.min(1, Math.max(0, ((route.gain / route.total) * 1000 - 3) / 12));
-    this.treeline = treeline(route);
+    this.treeline = treeline(route.lat[0]);
     this.rule(top > MOUNTAIN && this.hills > 0.3 ? 'alps' : lat < 24 ? 'andes' : lat < 44 ? 'med' : 'nl');
   }
 

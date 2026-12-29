@@ -11,12 +11,12 @@
 // comes from here. Each entry says what it rests on: "#n" is photo n of the
 // route in the comparison with Mapillary's (not in git); what no photo
 // shows is said so.
-import { LEFT, closest } from './climates.js';
+import { LEFT, LIKE, SPOKEN } from './countries.js';
 
 // Who grazes where, as a rider knows a region by it: the Posbank's Highland
 // cattle and heath sheep graze there (Natuurmonumenten); the rest is general
 // knowledge, not looked up place by place.
-const HERDS = {
+export const HERDS = {
   open: { cow: 0.42, sheep: 0.14, horse: 0.07, pig: 0.08 }, farm: { cow: 0.14, pig: 0.08, sheep: 0.08, horse: 0.03 }, heath: { highland: 0.32, sheep: 0.3 },
   orchard: { sheep: 0.35 }, wet: { cow: 0.25 }, park: { sheep: 0.16, deer: 0.14, horse: 0.08 }, forest: { deer: 0.12 }, water: { duck: 0.35, swan: 0.14 },
 };
@@ -27,7 +27,7 @@ const ALMS = { ...HERDS, open: { brown: 0.42, goat: 0.08, sheep: 0.09, horse: 0.
   high: [1500, { sheep: 0.18, goat: 0.18, brown: 0.16 }] };
 const SOUTH = { ...HERDS, open: { sheep: 0.36, goat: 0.14, donkey: 0.08, horse: 0.04 }, farm: { sheep: 0.14, goat: 0.05, donkey: 0.05 }, heath: { sheep: 0.2, goat: 0.18 },
   wet: { sheep: 0.15 }, scrub: { goat: 0.16, sheep: 0.14 }, rock: { goat: 0.12 } };
-const TROPICAL = { open: { cow: 0.36, horse: 0.12, donkey: 0.07 }, farm: { cow: 0.15, donkey: 0.05 }, scrub: { cow: 0.15, goat: 0.12 }, forest: { monkey: 0.12 },
+export const TROPICAL = { open: { cow: 0.36, horse: 0.12, donkey: 0.07 }, farm: { cow: 0.15, donkey: 0.05 }, scrub: { cow: 0.15, goat: 0.12 }, forest: { monkey: 0.12 },
   park: { monkey: 0.12 }, town: { goat: 0.04 }, water: { duck: 0.35 } };
 
 // What a region has unless it says otherwise.
@@ -126,7 +126,7 @@ export const BASE = {
 
 // The Low Countries' trees: oak and beech in the woods and along the roads,
 // pine and birch on the heath, willows by the water.
-const LOW = {
+export const LOW = {
   heath: { birch: 0.4, pine: 0.3, oak: 0.3 }, orchard: { fruit: 1 }, wet: { willow: 0.5, birch: 0.3, broad: 0.2 }, scrub: { bush: 0.6, birch: 0.2, oak: 0.2 },
   forest: { oak: 0.33, beech: 0.3, birch: 0.16, broad: 0.13, pine: 0.05, larch: 0.03 }, open: { oak: 0.4, broad: 0.4, poplar: 0.08, willow: 0.12 },
   rest: { broad: 0.72, birch: 0.12, beech: 0.08, oak: 0.08 }, map: { broad: 0.65, oak: 0.35 },
@@ -152,24 +152,24 @@ const OLD_TOWN = { row: [5.2, 6.8], alike: false, floors: [3, 3, 2], shapes: ['g
   dormers: 0.35, chimneys: 0.9, skylights: 0.2, solar: 0.08, shops: 0.3 };
 // The heart of a town of Flanders, the north of France or on the Meuse: houses of two and three floors wall to wall on the pavement, shops among
 // them, and what is large there is as old (ronde #1659, depanne #6562, fleche #21426).
-const OLD_STREETS = { old: 17, floors: [2, 3, 3], garden: [null, null], shops: 0.3 };
+export const OLD_STREETS = { old: 17, floors: [2, 3, 3], garden: [null, null], shops: 0.3 };
 // Of a town of Italy, Spain or Portugal, and of the lakes: a floor more (ghisallo #24837, siena #41290).
 const OLD_HILL = { old: 20, floors: [3, 4, 3], garden: [null, null], shops: 0.3 };
 // Walls of brick, but the pale fifth rendered.
 const BRICKS = ['brick', 'brick', 'brick', 'brick', 'plaster'];
 // A hill land's: scrub and heath are pasture (no heather in bloom).
-const PASTURE = { heath: ['#6a7a38', '#828b46', 1], scrub: ['#6a7a38', '#828b46', 1] };
+export const PASTURE = { heath: ['#6a7a38', '#828b46', 1], scrub: ['#6a7a38', '#828b46', 1] };
 const CHURCH_HILL = { wall: '#ece6d8', roof: '#4a4f57', spire: 1, copper: 0 };
 // The south's: a low roof of tiles on its tower, no spire.
 const CHURCH_SOUTH = { wall: '#e6dfd0', roof: '#9c6a50', roofOf: 'roof_tiles', spire: 0, copper: 0 };
 // The tropics: green all year, dark woods, red earth.
 const TROPIC = { grass: ['#6c8038', '#788a42', 0.6], meadow: ['#6c8038', '#788a42', 0.6], forest: ['#364a24', '#46552b', 1], sand: ['#b0714c', '#b29d7c', 1],
   scrub: ['#5b6b33', '#67753b', 1], heath: ['#5b6b33', '#67753b', 1] };
-const TROPIC_LEAF = { broad: ['#4c6430', '#567037', '#435828', '#607639'], bush: ['#48602c', '#536a34', '#5b7239'] };
+export const TROPIC_LEAF = { broad: ['#4c6430', '#567037', '#435828', '#607639'], bush: ['#48602c', '#536a34', '#5b7239'] };
 // The dry hills of the New World: golden grass, grey-green leaves.
 const DRY = { grass: ['#847852', '#a08f64', 1], meadow: ['#847852', '#a08f64', 1], scrub: ['#6e6c49', '#86805a', 1], forest: ['#4e5331', '#5e6047', 1],
   heath: ['#8a7f56', '#988a61', 1] };
-const DRY_LEAF = { broad: ['#5d6146', '#676b4b', '#535740', '#6e7151'], pine: ['#3b482e', '#435135'], bush: ['#5b5f3a', '#656843', '#525635'] };
+export const DRY_LEAF = { broad: ['#5d6146', '#676b4b', '#535740', '#6e7151'], pine: ['#3b482e', '#435135'], bush: ['#5b5f3a', '#656843', '#525635'] };
 
 // The red of a cycle path where they are red, muted: not orange.
 export const RED_PATH = '#80574f';
@@ -978,25 +978,49 @@ export const LANDS = {
   US: { mid: { c: YELLOW, double: true }, wires: WOOD, masts: false, post: '#35528a' },
   // A double yellow line (Mont Royal #6 #4 #9), high concrete kerbs (#3).
   CA: { mid: { c: YELLOW, double: true }, kerb: ['#c9c6be'], masts: false, post: '#b03a30' },
+  // The rest as we know them, no photo. Broken yellow along the edges, white on green town signs, green letter boxes.
+  IE: { edge: '#d2a13d', sign: ['#ffffff', '#1f6b45', '#ffffff'], mid: { c: WHITE, dash: [4, 8] }, wires: WOOD, masts: false, post: '#3f7f5a' },
+  // Short dashes far apart, yellow letter boxes.
+  SE: { mid: { c: WHITE, dash: [3, 12] }, sign: ['#ffffff', '#1d4f91', '#ffffff'], stop: '#2d5d8a' },
+  FI: { wires: WOOD, post: '#d9762c' },
+  // Yellow posts for the snow.
+  IS: { posts: ['#d9b840', '#d9b840', 1], masts: false, post: '#b03a30' },
+  LU: { sign: ['#c8102e', '#ffffff', '#111111'], plates: ['#dcc46a', '#dcc46a'], stop: '#2d5d8a' },
+  HU: { posts: ['#f2f2ee', '#1e1e1e', 1], wires: WOOD, post: '#b03a30' },
+  SK: { mid: { c: WHITE, dash: [3, 9] }, posts: ['#f2f2ee', '#1e1e1e', 1], wires: CONCRETE, post: '#d9762c' },
+  RO: { wires: CONCRETE, post: '#b03a30' },
+  BG: { wires: CONCRETE },
+  GR: { sign: ['#ffffff', '#1d4f91', '#ffffff'], wires: WOOD, masts: false },
+  // Black on yellow town signs, white posts.
+  HR: { sign: ['#111111', '#f2c230', '#111111'], posts: ['#f2f2ee', '#1e1e1e', 1], wires: WOOD },
+  UA: { wires: CONCRETE },
+  RU: { posts: ['#f2f2ee', '#1e1e1e', 1], wires: CONCRETE, post: '#35528a' },
+  TR: { sign: ['#ffffff', '#1d4f91', '#ffffff'], wires: CONCRETE, masts: false },
+  // Yellow along the edges, kerbs in two colours, yellow plates.
+  IL: { edge: YELLOW, kerb: ['#f0f0ea', '#35528a'], plates: ['#d9b840', '#d9b840'], masts: false, post: '#b03a30' },
+  SA: { edge: YELLOW, kerb: ['#2a2a2a', '#d9b840'], rail: STEEL, masts: false },
+  IR: { edge: YELLOW, kerb: ['#c9c6be'], wires: CONCRETE, masts: false },
+  EG: { kerb: ['#2a2a2a', '#f0f0ea'], wires: CONCRETE, masts: false },
+  MA: { kerb: ['#b03a30', '#f0f0ea'], wires: CONCRETE, masts: false },
+  GH: { wires: WOOD, masts: false },
+  // Kerbs painted black and white, or black and yellow; poles with bundles of wires.
+  IN: { kerb: ['#2a2a2a', '#f0f0ea'], wires: CONCRETE, plates: ['#e8e7e1', '#e8e7e1'], post: '#b03a30' },
+  TH: { mid: { c: YELLOW, dash: [3, 12] }, kerb: ['#f0f0ea', '#b03a30'], wires: CONCRETE, masts: false, post: '#b03a30' },
+  VN: { mid: { c: YELLOW, dash: [3, 9] }, wires: CONCRETE, masts: false },
+  ID: { kerb: ['#2a2a2a', '#f0f0ea'], wires: CONCRETE, masts: false, post: '#d9762c' },
+  MY: { plates: ['#232326', '#232326'], mid: { c: WHITE, dash: [3, 8] }, wires: CONCRETE, masts: false, post: '#b03a30' },
+  PH: { wires: CONCRETE, masts: false },
+  HK: { plates: ['#e8e7e1', '#d9b840'], mid: { c: WHITE, double: true }, kerb: ['#c9c6be'], post: '#3f7f5a' },
+  KR: { mid: { c: YELLOW, double: true }, kerb: ['#c9c6be'], wires: CONCRETE, post: '#b03a30' },
+  JM: { wires: WOOD, masts: false, post: '#b03a30' },
+  FJ: { wires: WOOD, masts: false, post: '#b03a30' },
 };
 for (const k in LANDS) LANDS[k] = { ...LAND, ...LANDS[k], left: LEFT.has(k) };
 
-// The region of a world the server bakes (bake.js, a prototype), from
-// its country and its route's highest point: the region routes/<id>.json
-// gives a route of that country by hand, the second from MOUNTAIN m
-// up (the Alps' and Tyrol's passes and Schauinsland lie above it, the Ballon
-// d'Alsace and Lavaux below). A country not here: that of the one it is
-// like (likeOf).
+// From how high a road is one of the mountains, m: the Alps' and Tyrol's passes and Schauinsland, not the Ballon d'Alsace and Lavaux.
 export const MOUNTAIN = 1200;
-const STYLES = { NL: 'nl', BE: 'flemish', LU: 'meuse', FR: ['vosges', 'alps'], CH: ['vosges', 'tyrol'], DE: ['mosel', 'tyrol'], AT: 'tyrol',
-  SI: 'tyrol', IT: ['med', 'tyrol'], ES: 'med', PT: 'med', CO: 'andes', BR: 'rio', ZA: 'cape', RW: 'rwanda', JP: 'japan', AU: 'dry', NZ: 'otago',
-  US: 'california', CA: 'america', KE: 'savanna', ER: 'savanna', AE: 'desert', TW: 'subtropic', SG: 'subtropic', CN: 'subtropic', MU: 'rio',
-  DK: 'flemish', NO: 'highland', GB: 'highland', LT: 'coast', CZ: 'tyrol', PL: ['nl', 'tyrol'], ME: 'mallorca',
-  MX: 'andes', GT: 'andes', PE: 'andes', CW: 'rio', PF: 'rio', NC: 'rio', MP: 'rio', AR: 'tyrol', CL: 'california' };
-export function styleOf(land, top) {
-  const s = [STYLES[land] ?? STYLES[likeOf(land)]].flat();
-  return s[top >= MOUNTAIN && s.length > 1 ? 1 : 0];
-}
+// Above it no trees grow at a latitude, m: some 2100 in the Alps.
+export const treeline = lat => 3600 - 1500 * Math.min(1.8, (lat / 46) ** 2);
 
 // What is written on its shops, by language, as there: their names are no
 // words of the app's own; English where they write in letters we do not read. SIGNS.all of them, the first SIGNS.eat where one
@@ -1024,22 +1048,16 @@ const WORDS = {
   rw: ['RESTAURANT', 'BAR', 'COFFEE SHOP', 'AMATA', 'ALIMENTATION', 'BOUTIQUE', 'SALON', 'PHARMACY', 'MOBILE MONEY', 'HARDWARE', 'IMBUTO', 'QUINCAILLERIE', 'BUTCHERY',
     'TAILOR', 'AIRTIME', 'BAKERY'],
 };
-const SPOKEN = { NL: 'nl', BE: 'nl', FR: 'fr', CH: 'fr', DE: 'de', AT: 'de', IT: 'it', SI: 'sl', ES: 'es', PT: 'lu', CO: 'es', BR: 'pt', RW: 'rw', CA: 'fr', MU: 'fr' };
-export const wordsOf = (style, land) => WORDS[(style === 'meuse' && 'fr') || (style === 'tyrol' && land === 'CH' && 'de') || SPOKEN[land] || 'en'];
+const builder = style => style.split('/')[0];
+export const wordsOf = (style, land) => WORDS[(style === 'meuse' && 'fr') || (builder(style) === 'tyrol' && land === 'CH' && 'de') || SPOKEN[land] || 'en'];
 
-// The country of LANDS that `land` looks like: itself, or else the closest
-// with a climate like it (climates.js); the Netherlands for one not known. Not Singapore, all towers.
-const LENDERS = Object.keys(LANDS).filter(k => k !== 'SG'), lent = new Map();
-export function likeOf(land) {
-  if (LANDS[land]) return land;
-  if (!lent.has(land)) lent.set(land, closest(land, LENDERS) || 'NL');
-  return lent.get(land);
-}
+// The country of LANDS whose roads those of `land` are like (countries.js); the Netherlands for one not known.
+export const likeOf = land => (LANDS[land] ? land : LIKE[land] || 'NL');
 
-// The region of a style, the rules of a country: those of the one it is
-// like where it has none here, but the side one keeps to is its own.
-const ruled = new Map();
+// The region of a style, as that country has it where it has one of its own. Of a place no route of ours names one for: places.js.
 export const region = (style, land = '') => OWN[`${style} ${likeOf(land)}`] || REGIONS[style] || REGIONS.nl;
+// The rules of a country's roads: those of the one it is like where it has none here, but the side one keeps to is its own.
+const ruled = new Map();
 export function country(land) {
   if (LANDS[land]) return LANDS[land];
   if (!ruled.has(land)) ruled.set(land, { ...LANDS[likeOf(land)], left: LEFT.has(land) });

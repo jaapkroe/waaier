@@ -19,7 +19,8 @@ import { BACK, EX, Grid, Ground, Held, KINDS, MATERIALS, NEAR, ONBIKE, PLANTS, R
   acrossAt, LEVELS, liftOf, pathAt, riseAt, placer, room, lookOf, stretched, turnedBy } from '../engine/seen.js';
 import { FITS } from '../engine/fittings.js';
 import { FRONT_AT } from '../engine/things.js';
-import { region, wordsOf } from '../engine/looks.js';
+import { wordsOf } from '../engine/looks.js';
+import { region } from '../engine/places.js';
 import { Pace, ladder } from '../engine/pace.js';
 import { heat } from '../where.js';
 import { pieces } from '../worlds.js';
@@ -188,7 +189,7 @@ export class World3D {
   #course(d, dt) {
     const { win, on, explorer } = this, slip = on?.place.slip.map(v => v * Math.exp(-2 * dt)) || [0, 0, 0];
     if (on?.win !== win || on.parted !== explorer.parted || on.from + on.route.total < d + NEED) {
-      const S = region(win.style, this.land), c = explorer.course(d, win, this.parts.get(this.at).ground, r => lookOf(r, S).w / 2 - 1.5);
+      const S = region(win.style, this.land, win.lat0), c = explorer.course(d, win, this.parts.get(this.at).ground, r => lookOf(r, S).w / 2 - 1.5);
       Object.assign(c, { win, parted: explorer.parted }, laid(c.route, { ...win, ...c.path }, c.place));
       if (on) {
         const p = on.place(d - on.from), q = c.place(d - c.from);

@@ -64,8 +64,8 @@ which parts of which file may hold something in a box. The server makes it, or
 The server bakes the world of a rider's own GPX the same way (`routes/bake.mjs`;
 [the server](server.md#worlds-of-ones-own)). It is a prototype. The settings
 follow from the route: the country from Overture's borders, the region from the
-country and the heights (`styleOf` in `looks.js`), and mountains round it when
-it climbs far. A country without looks of its own borrows them ([region and
+country, the heights and what grows there (`styleOf` in `places.js`), and mountains round it when
+it climbs far. It works anywhere on earth ([region and
 country](#region-and-country)).
 
 A route that fits in a box of 20 km a side (`SIDE` in `bake.js`) is baked whole. A
@@ -178,9 +178,22 @@ names the photos its values rest on.
   rails, posts, lamps, town signs, bus stops, number plates, and the side you
   keep to.
 
-A country with neither, on a rider's own route, looks like the closest one that
-has them and a climate like its own (`likeOf`, `climates.js`): Ireland like Great
-Britain, Greece like Montenegro. Only the side you keep to is always its own.
+Our own routes name their region. Anywhere else on earth it follows from the
+place (`styleOf`), by two things:
+
+- **What grows there** (`biomes.js`): of each half degree the realm and biome of
+  the Ecoregions map, such as taiga, steppe or monsoon forest. `NATURE` in
+  `places.js` says which region's land that is: its trees, ground, verges, rocks and animals.
+- **How the country builds** (`BUILDS` there), for the houses.
+
+The two are joined, so a road in Colorado has North American houses of boards
+among the pines of the Rockies, and one in Marrakech the flat roofs of the desert
+among olives. Trees grow higher up a mountain nearer the equator (`treeline`).
+
+A country without road rules of its own has those of one it is like (`LIKE` in
+`countries.js`).
+Only the side you keep to is always its own. The regions and rules without a photo
+are as they are known, and say so.
 
 What neither says about one stretch of road is in
 `web/js/engine/stretches.js`, by its place on earth: no lines here, a rail on
