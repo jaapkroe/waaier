@@ -1,0 +1,65 @@
+#cloud-config
+# A new machine in the cloud that sets itself up for Waaier: the app, its
+# monthly renewal, https and the machine's own updates (docs/hosting.md, "A
+# machine in the cloud"). For Ubuntu 24.04 with its user ubuntu, on Arm or
+# x86-64. Paste it as the machine's cloud-init script, with your own address
+# in place of waaier.example.org below: there alone.
+#   how it goes: tail -f /var/log/cloud-init-output.log
+write_files:
+  # The reverse proxy. It gets the certificate itself, once the address leads
+  # here, and keeps no log of who asks what.
+  - path: /etc/caddy/Caddyfile
+    content: |
+      waaier.example.org {
+          reverse_proxy 127.0.0.1:8111
+      }
+  # In a container, as Ubuntu's own Caddy is years old; podman-auto-update
+  # looks each day for a newer one.
+  - path: /etc/containers/systemd/caddy.container
+    content: |
+      [Unit]
+      Description=Caddy, https in front of Waaier
+      [Container]
+      Image=docker.io/library/caddy:2
+      ContainerName=caddy
+      AutoUpdate=registry
+      Network=host
+      Volume=/etc/caddy:/etc/caddy:ro
+      Volume=caddy-data:/data
+      [Service]
+      Restart=always
+      TimeoutStartSec=300
+      [Install]
+      WantedBy=multi-user.target
+  # Ubuntu installs its security updates by itself; one that needs a restart
+  # of the machine gets it at night. Who rides then goes on (docs/server.md,
+  # "Over a restart").
+  - path: /etc/apt/apt.conf.d/60waaier
+    content: |
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "03:00";
+package_update: true
+packages: [podman, uidmap, passt, make, git, unattended-upgrades]
+runcmd:
+  # Oracle's Ubuntu lets only ssh in: 80 and 443 too, beside the rule for ssh.
+  - |
+    if grep -qs -- '--dport 22 ' /etc/iptables/rules.v4; then
+      sed -i -E '/--dport 22 /{p;s/--dport 22 /-m multiport --dports 80,443 /}' /etc/iptables/rules.v4
+      iptables-restore < /etc/iptables/rules.v4
+    fi
+  - systemctl daemon-reload
+  - systemctl start caddy
+  - systemctl enable --now podman-auto-update.timer
+  # Node for the bakes: Ubuntu's own is too old for them.
+  - podman run --rm -v /usr/local/bin:/out docker.io/library/node:24-slim cp /usr/local/bin/node /out/node
+  # The rest as ubuntu, whose services go on without anyone logged in.
+  - loginctl enable-linger ubuntu
+  - systemctl start "user@$(id -u ubuntu)"
+  - |
+    su - ubuntu -c '
+      set -e
+      export XDG_RUNTIME_DIR=/run/user/$(id -u)
+      git clone https://github.com/jaapkroe/waaier
+      cd waaier
+      make worlds
+      make install monthly'

@@ -111,4 +111,9 @@ install: image unit ## build, install the unit and start it
 deploy: image unit ## build, renew the unit and restart
 	systemctl --user restart waaier
 
-.PHONY: help dev test lint ui worlds skies textures plants previews countries pictures views vendor app ios apk image unit install deploy
+monthly: ## once a month the worlds and the image anew, by a timer of your own user (deploy/waaier-monthly.service)
+	mkdir -p $(HOME)/.config/systemd/user && cp deploy/waaier-monthly.timer $(HOME)/.config/systemd/user/
+	sed 's|^WorkingDirectory=.*|WorkingDirectory=$(CURDIR)|' deploy/waaier-monthly.service >$(HOME)/.config/systemd/user/waaier-monthly.service
+	systemctl --user daemon-reload && systemctl --user enable --now waaier-monthly.timer
+
+.PHONY: help dev test lint ui worlds skies textures plants previews countries pictures views vendor app ios apk image unit install deploy monthly
