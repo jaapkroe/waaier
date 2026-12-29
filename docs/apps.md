@@ -108,21 +108,29 @@ the app with the server's address, signs it and uploads it.
 
 ### The App Store: a checklist for the owner
 
-TestFlight comes first: the store takes one of its builds.
+TestFlight comes first: the store takes one of its builds. Apple's rules change:
+its [upcoming requirements](https://developer.apple.com/news/upcoming-requirements/)
+say what is new.
 
+- [ ] **Agreements**, under *Business*: whether you are a trader (the EU's
+  Digital Services Act). Without an answer the app is not offered in the EU; a
+  trader's address and phone number are shown there.
 - [ ] **App Information**: category *Health & Fitness*; Dutch and English.
   *Content Rights*: yes, the routes and worlds are made of open data
   ([world3d.md](world3d.md)), credited in the app; street photos, when the
   server and the rider choose them, are under their makers' licences.
-- [ ] **Age rating**: no open web browsing (other addresses open in Safari);
-  riders in a group see and hear each other.
-- [ ] **App Privacy**: a privacy policy URL is required: fill in
-  [privacy.md](privacy.md) and put it on the site. The app itself collects
-  nothing (`PrivacyInfo.xcprivacy`); what your server keeps (`-games`, the
-  reverse proxy) and what you switch on there is yours to weigh against Apple's
-  definitions.
-- [ ] **Screenshots** for the largest iPhone and the largest iPad; the Simulator
-  makes them (⌘S), and the demo trainer rides without a bike.
+- [ ] **App Compliance**: not a *Regulated Medical Device*; an app in this
+  category has to say so.
+- [ ] **Age rating**: *Messaging and Chat*, as riders in a group see and hear
+  each other; *Health or Wellness Topics*, the workouts; *Contests*, the races.
+  No open web browsing (other addresses open in Safari) and no social media.
+- [ ] **App Privacy**: a privacy policy URL is required, and a link to it in the
+  app: fill in [privacy.md](privacy.md) and put it on the site. The app itself
+  collects nothing (`PrivacyInfo.xcprivacy`); what your server keeps (`-games`,
+  the reverse proxy) and what you switch on there is yours to weigh against
+  Apple's definitions.
+- [ ] **Screenshots** for an iPhone of 6.3 and of 6.9 inch and an iPad of 13
+  inch; the Simulator makes them (⌘S), and the demo trainer rides without a bike.
 - [ ] **Description, keywords, a support URL** with a way to reach you, a
   copyright line.
 - [ ] **Notes for the reviewer**: there is no account. Without a trainer:
