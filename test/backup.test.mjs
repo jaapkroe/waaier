@@ -4,6 +4,7 @@ import { crc32 as zcrc } from 'node:zlib';
 import * as B from '../web/js/engine/backup.js';
 import { encode } from '../web/js/engine/fit.js';
 import { stats } from '../web/js/engine/recorder.js';
+import { LANGS } from '../web/js/ui.js';
 
 const sample = (t, w) => [t, w, 90, 140, 10, t * 10, null, null, 0];
 const ride = (id, watts = 200, n = 60, more = {}) => {
@@ -77,7 +78,7 @@ test('settings put together: only what is missing here, unless all; own workouts
 test('a setting or a ride of another kind than the app makes stays out: nothing breaks, nothing comes along unasked', () => {
   const settings = JSON.parse(`{"me": {"name": {"a": 1}, "kg": -5, "color": "x", "ftp": 210, "street": "google", "__proto__": {"p": 1}, "evil": 1,
     "woman": true, "skin": 9, "hair": 8},
-    "workouts": [null, 42, {"name": "Goed", "steps": [{"s": 60, "p": 0.5}]}], "solo": "x", "zoom": {"a": 1}, "lang": "fr", "sound": false, "volume": 140, "ambience": 20, "voice": "yes",
+    "workouts": [null, 42, {"name": "Goed", "steps": [{"s": 60, "p": 0.5}]}], "solo": "x", "zoom": {"a": 1}, "lang": "es", "sound": false, "volume": 140, "ambience": 20, "voice": "yes",
     "auto": {"strava": true}, "records": {"posbank": {"secs": 1500, "at": 1}}, "routes": [{"name": "kapot"}], "plan": {"mode": "ride", "route": "alpe"}}`);
   const r = { ...ride(5), meta: { ...ride(5).meta, records: {}, race: { place: 'x' }, reps: [[1, 2]], kg: 'zwaar', wind: { bft: 'x', from: 0 }, rpe: 7 } };
   const back = B.read({ waaier: 'backup', v: 1, settings, rides: [r] });
@@ -156,6 +157,7 @@ test('the textures off come along, and nothing else for them', () => {
 test('the gears, the wide view, zen and the map in the corner come along, each of its kind; the look of an older backup, of when there were three, stays out', () => {
   for (const k of ['gears', 'ghost', 'wide', 'zen', 'corner']) assert.ok(B.KEPT.includes(k), k);
   assert.ok(!B.KEPT.includes('theme'));
+  for (const lang of Object.keys(LANGS)) assert.equal(B.read({ waaier: 'backup', v: 1, settings: { lang }, rides: [] }).settings.lang, lang);
   const back = B.read({ waaier: 'backup', v: 1, settings: { gears: true, theme: 'dark', wide: true, zen: true, corner: true, lang: 'en' }, rides: [ride(9)] });
   assert.deepEqual(back.settings, { gears: true, wide: true, zen: true, corner: true, lang: 'en' });
   assert.equal(back.rides.length, 1, 'and its rides come all the same');

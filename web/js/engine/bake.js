@@ -42,7 +42,8 @@ import { follow, NEAR } from './follow.js';
 import { Lines, local, polygonal, area, areaOf, largest, centroid, inPolygon, polygonDist, rectangle, simplify, length, along, substring, fill } from './geom.js';
 import { DETAIL, grid as heights, tileOf } from './heights.js';
 import { readable } from './latin.js';
-import { styleOf } from './looks.js';
+import { biomeAt } from './biomes.js';
+import { styleOf } from './places.js';
 import { TILE } from './scenery.js';
 import { BEYOND, boxOf as squareBox } from './world/squares.js';
 
@@ -375,7 +376,8 @@ export async function bake(route, options, sources, progress = () => {}) {
     const c = Math.min(W - 1, Math.max(0, Math.floor((xs[i] - x0) / CELL))), r = Math.min(H - 1, Math.max(0, Math.floor((y1 - ys[i]) / CELL)));
     top = Math.max(top, grid[r * W + c]);
   }
-  const world = { id: o.id ?? '', lat0, lon0, land, style: o.style ?? styleOf(land, top), fog: o.fog ?? (o.far ? 9000 : 3500), signs: o.signs ?? (o.far ? 'km' : ''),
+  const grows = biomeAt(lat0 + (y0 + y1) / 2 / M, lon0 + (x0 + x1) / 2 / kx);
+  const world = { id: o.id ?? '', lat0, lon0, land, style: o.style ?? styleOf(land, top, grows), fog: o.fog ?? (o.far ? 9000 : 3500), signs: o.signs ?? (o.far ? 'km' : ''),
     measured, x0, y1, W, H, dem: grid, cls, far: round.far ?? null, view: round.view ?? null, coarse: o.coarse, line, piece: o.piece ? { ...o.piece, margin: o.margin } : null,
     houses, trees, roads, own: o.square ? [] : own, parts, pois, points, lines, streams, rails, towns };
   return gzip(pack(world));

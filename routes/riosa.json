@@ -4,7 +4,9 @@
   "kind": "climb",
   "hint": [
     "De steilste berg van de Vuelta",
-    "The Vuelta’s steepest climb"
+    "The Vuelta’s steepest climb",
+    "Der steilste Berg der Vuelta",
+    "La montée la plus raide de la Vuelta"
   ],
   "mood": ["race"],
   "view": { "at": 15259 },

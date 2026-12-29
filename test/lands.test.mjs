@@ -51,7 +51,7 @@ test('an entry with a field missing, wrong or unknown is refused, and it says wh
   assert.match(wrong({ kind: 'mountain' }), /^kind is "mountain": one of climb, flat/);
   assert.match(wrong({ mood: ['steep'] }), /^mood is .*some of sea, high/);
   assert.match(wrong({ view: { at: 500, time: 'night' } }), /^view is .*a number of m/);
-  assert.match(wrong({ hint: ['Alleen Nederlands'] }), /^hint is .*Dutch and one in English$/);
+  assert.match(wrong({ hint: ['Alleen Nederlands'] }), /^hint is .*Dutch, English, German and French$/);
   assert.match(wrong({ smoth: 120 }), /^smoth is nothing we know$/);
   assert.match(wrong({ world: { ...whole.world, style: 'vogezen' } }), /^world\.style is "vogezen": a region/);
   assert.match(wrong({ way: { ...whole.way, via: whole.way.via.map(([lat, lon]) => [lon, lat]) } }), /^way\.via is .*north, east/, 'the wrong way round');
@@ -83,5 +83,5 @@ test('routes.json says of each route what its road in roads/ is', () => {
       assert.ok(p.steep > 0 && p.steep < 30, `${p.id}: steepest ${p.steep}%`);
     }
   }
-  assert.ok(JSON.stringify(light).length < 1000 * light.length, 'under 1 kB a route');
+  assert.ok(JSON.stringify(light).length < 1100 * light.length, 'about 1 kB a route');
 });

@@ -4,7 +4,9 @@
   "kind": "city",
   "hint": [
     "Langs de meren, de Zeemeermin en de grachten",
-    "By the lakes, the Mermaid and the canals"
+    "By the lakes, the Mermaid and the canals",
+    "An den Seen, der Meerjungfrau und den Kanälen entlang",
+    "Le long des lacs, de la Petite Sirène et des canaux"
   ],
   "mood": ["sea"],
   "view": { "at": 1439 },

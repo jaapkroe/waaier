@@ -183,7 +183,8 @@ export function rideGraphs(samples, { ftp, map = 0 }, heads) {
   };
   const shown = [{ parts: power, unit: 'W', el: plot(powerBars(power, ftp, top, map), 0, top, 'W', 3) },
     heads.hr && { ...line(3, 'heart', 'bpm'), cls: 'heart' }, heads.cadence && { ...line(2, 'spin', 'rpm'), cls: 'spin' }].filter(Boolean);
-  const idle = T('Tik of wijs een moment aan voor de waarden', 'Tap or point at a moment for its values');
+  const idle = T('Tik of wijs een moment aan voor de waarden', 'Tap or point at a moment for its values',
+    'Tippe oder zeige auf einen Moment, um die Werte zu sehen', 'Touche ou pointe un moment pour voir ses valeurs');
   const read = h('p', { class: 'readout', 'aria-live': 'polite' }, idle);
   const n = power.length;
   const show = e => {

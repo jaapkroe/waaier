@@ -4,7 +4,9 @@
   "kind": "climb",
   "hint": [
     "De oude Oostenrijkse weg boven de baai",
-    "The old Austrian road above the bay"
+    "The old Austrian road above the bay",
+    "Die alte österreichische Straße über der Bucht",
+    "La vieille route autrichienne au-dessus de la baie"
   ],
   "mood": ["sea"],
   "view": { "at": 6065, "time": "evening" },

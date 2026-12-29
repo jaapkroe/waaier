@@ -36,18 +36,24 @@ export const mayPhoto = (app, s) => !!s.route?.lat && app.roads.some(r => r.id =
 export const mapillary = config => config.mapillary || store.get('mapillary') || '';
 export const validToken = t => /^MLY\|\d{5,20}\|[0-9a-f]{20,64}$/i.test(t);
 
-const SEASON = () => ({ spring: T('Lente', 'Spring'), summer: T('Zomer', 'Summer'), autumn: T('Herfst', 'Autumn'), winter: T('Winter', 'Winter') });
-const TIME = () => ({ morning: T('Ochtend', 'Morning'), day: T('Overdag', 'Day'), evening: T('Avond', 'Evening') });
-const WEATHER = () => ({ clear: T('Helder', 'Clear'), clouds: T('Bewolkt', 'Cloudy'), fog: T('Mist', 'Fog'), rain: T('Regen', 'Rain'),
-  changing: T('Wisselend', 'Changing') });
+const SEASON = () => ({ spring: T('Lente', 'Spring', 'Frühling', 'Printemps'),
+  summer: T('Zomer', 'Summer', 'Sommer', 'Été'), autumn: T('Herfst', 'Autumn', 'Herbst', 'Automne'), winter: T('Winter', 'Winter', 'Winter', 'Hiver') });
+const TIME = () => ({ morning: T('Ochtend', 'Morning', 'Morgens', 'Matin'), day: T('Overdag', 'Day', 'Tagsüber', 'Journée'), evening: T('Avond', 'Evening',
+  'Abends', 'Soir') });
+const WEATHER = () => ({ clear: T('Helder', 'Clear', 'Klar', 'Clair'), clouds: T('Bewolkt', 'Cloudy', 'Bewölkt', 'Nuageux'),
+  fog: T('Mist', 'Fog', 'Neblig', 'Brouillard'), rain: T('Regen', 'Rain', 'Regnerisch', 'Pluie'),
+  changing: T('Wisselend', 'Changing', 'Wechselhaft', 'Variable') });
 
 // The eight of WAYS.
-const FROM = () => [T('Noord', 'North'), T('Noordoost', 'Northeast'), T('Oost', 'East'), T('Zuidoost', 'Southeast'),
-  T('Zuid', 'South'), T('Zuidwest', 'Southwest'), T('West', 'West'), T('Noordwest', 'Northwest')];
+const FROM = () => [T('Noord', 'North', 'Nord', 'Nord'), T('Noordoost', 'Northeast', 'Nordost', 'Nord-est'), T('Oost', 'East', 'Ost', 'Est'),
+  T('Zuidoost', 'Southeast', 'Südost', 'Sud-est'),
+  T('Zuid', 'South', 'Süd', 'Sud'), T('Zuidwest', 'Southwest', 'Südwest', 'Sud-ouest'), T('West', 'West', 'West', 'Ouest'),
+    T('Noordwest', 'Northwest', 'Nordwest', 'Nord-ouest')];
 // "windkracht 5 uit het zuidwesten"; from any side, as it is another each ride: "windkracht 5".
 const windText = ({ bft, from, any }) => {
   const way = !any && FROM()[WAYS.indexOf(from)]?.toLowerCase();
-  return T(`windkracht ${bft}`, `wind force ${bft}`) + (way ? T(` uit het ${way}en`, ` from the ${way}`) : '');
+  return T(`windkracht ${bft}`, `wind force ${bft}`, `Windstärke ${bft}`, `vent de force ${bft}`) + (way ? T(` uit het ${way}en`, ` from the ${way}`,
+    ` aus ${way[0].toUpperCase()}${way.slice(1)}`, `, secteur ${way}`) : '');
 };
 
 // "Winter, overdag, helder, windkracht 5".
@@ -69,12 +75,12 @@ export function swatch(sky, lat) {
 export function skyRow({ plan, lat, can, solo, set, redraw }) {
   return h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? () => skySheet({ plan, lat, solo, set, redraw }) : null },
     h('span', { class: 'grow' }, h('b', {}, skyText(plan, lat)),
-      h('small', {}, can ? NAME() : NAME() + T(', van de host', ', the host’s'))),
-    swatch(plan.sky, lat), can && h('em', {}, T('Wijzig', 'Change')));
+      h('small', {}, can ? NAME() : NAME() + T(', van de host', ', the host’s', ', vom Host', ', choix de l’hôte'))),
+    swatch(plan.sky, lat), can && h('em', {}, T('Wijzig', 'Change', 'Ändern', 'Modifier')));
 }
 
 // The season, the time of day, the weather and the wind.
-const NAME = () => T('Seizoen, tijd, weer en wind', 'Season, time, weather and wind');
+const NAME = () => T('Seizoen, tijd, weer en wind', 'Season, time, weather and wind', 'Jahreszeit, Tageszeit, Wetter und Wind', 'Saison, heure, météo et vent');
 function skySheet({ plan, lat, solo, set, redraw }) {
   sheet(NAME(), draw => {
     const s = skyOf(plan.sky, lat);
@@ -82,16 +88,24 @@ function skySheet({ plan, lat, solo, set, redraw }) {
     const row = (label, k, all, names) => h('div', { class: 'field tall' }, h('b', {}, label),
       choice(label, all.map(v => [v, names[v]]), s[k], v => put({ [k]: v })));
     return [
-      row(T('Seizoen', 'Season'), 'season', SEASONS, SEASON()),
-      row(T('Tijd van de dag', 'Time of day'), 'time', TIMES, TIME()),
-      h('div', { class: 'field tall' }, named(T('Weer', 'Weather'), info(T('Het weer van de rit', 'The weather of the ride'),
+      row(T('Seizoen', 'Season', 'Jahreszeit', 'Saison'), 'season', SEASONS, SEASON()),
+      row(T('Tijd van de dag', 'Time of day', 'Tageszeit', 'Heure du jour'), 'time', TIMES, TIME()),
+      h('div', { class: 'field tall' }, named(T('Weer', 'Weather', 'Wetter', 'Météo'), info(T('Het weer van de rit', 'The weather of the ride',
+        'Das Wetter der Fahrt', 'La météo de la sortie'),
         T('Zomer, overdag, helder en geen wind, tot je iets anders kiest: dat blijft dan, rit na rit.',
-          'Summer, by day, clear and no wind, until you pick something else: that then stays, ride after ride.'),
-        T('Wisselend gaat van helder naar bewolkt, een bui en weer droog: elke rit anders.', 'Changing goes from clear to cloudy, a shower and dry again: different each ride.'),
-        !solo && T('Iedereen in de groep rijdt in hetzelfde weer.', 'Everyone in the group rides in the same weather.'),
+          'Summer, by day, clear and no wind, until you pick something else: that then stays, ride after ride.',
+          'Sommer, tagsüber, klar und kein Wind, bis du etwas anderes wählst: Das bleibt dann, Fahrt um Fahrt.',
+          'Été, en journée, ciel clair et sans vent, jusqu’à ce que tu choisisses autre chose : cela reste alors, sortie après sortie.'),
+        T('Wisselend gaat van helder naar bewolkt, een bui en weer droog: elke rit anders.', 'Changing goes from clear to cloudy, a shower and dry again: different each ride.',
+          'Wechselhaft geht von klar zu bewölkt, einem Schauer und wieder trocken: jede Fahrt anders.',
+          'Variable passe du ciel clair aux nuages, une averse, puis de nouveau sec : différent à chaque sortie.'),
+        !solo && T('Iedereen in de groep rijdt in hetzelfde weer.', 'Everyone in the group rides in the same weather.',
+          'Alle in der Gruppe fahren im selben Wetter.', 'Tout le groupe roule sous la même météo.'),
         T('Je ziet het in de 2D- en de 3D-wereld; straatbeeld toont de foto’s zoals ze zijn. Welke je ziet, kies je bij Instellingen, onder Beeld.',
-          'You see it in the 2D and the 3D world; street view shows the photos as they are. Which you see, you choose in Settings, under View.'))),
-        choice(T('Weer', 'Weather'), [...WEATHERS, 'changing'].map(v => [v, WEATHER()[v]]), plan.changing ? 'changing' : s.weather,
+          'You see it in the 2D and the 3D world; street view shows the photos as they are. Which you see, you choose in Settings, under View.',
+          'Du siehst es in der 2D- und der 3D-Welt; Straßenbilder zeigen die Fotos, wie sie sind. Welche du siehst, wählst du in den Einstellungen unter Ansicht.',
+          'Tu la vois dans les mondes 2D et 3D ; la vue de rue montre les photos telles quelles. Tu choisis ce que tu vois dans les Réglages, sous Image.'))),
+        choice(T('Weer', 'Weather', 'Wetter', 'Météo'), [...WEATHERS, 'changing'].map(v => [v, WEATHER()[v]]), plan.changing ? 'changing' : s.weather,
           // Cloudy is the nearest to it, for an app that knows no changing weather (sky.js).
           v => (v === 'changing' ? put({ weather: 'clouds' }, { changing: course() }) : put({ weather: v }, { changing: undefined })))),
       windField(plan.wind, wind => put({}, { wind })),
@@ -103,16 +117,21 @@ function skySheet({ plan, lat, solo, set, redraw }) {
 // each ride in its middle, as at first.
 const ROSE = [315, 0, 45, 270, null, 90, 225, 180, 135];
 function windField(wind, put) {
-  const force = T('Windkracht', 'Wind force'), from = T('Waar de wind vandaan komt', 'Where the wind comes from'), names = FROM();
+  const force = T('Windkracht', 'Wind force', 'Windstärke', 'Force du vent'), from = T('Waar de wind vandaan komt', 'Where the wind comes from',
+    'Woher der Wind kommt', 'D’où vient le vent'), names = FROM();
   return [
     h('div', { class: 'field tall fifths' }, named(force,
       T('Tegenwind remt, rugwind duwt, en bij zijwind rijdt een groep vanaf windkracht 4 in waaiers.',
-        'A headwind slows you, a tailwind pushes, and in a side wind of force 4 or more a group rides in echelons.')),
-      choice(force, [[0, T('Geen', 'None')], ...FORCES.map(x => [x, String(x)])], wind?.bft || 0,
+        'A headwind slows you, a tailwind pushes, and in a side wind of force 4 or more a group rides in echelons.',
+        'Gegenwind bremst, Rückenwind schiebt, und bei Seitenwind fährt eine Gruppe ab Windstärke 4 in Windstaffeln.',
+        'Le vent de face freine, le vent de dos pousse, et par vent de côté, dès la force 4, un groupe roule en éventails.')),
+      choice(force, [[0, T('Geen', 'None', 'Ohne', 'Nul')], ...FORCES.map(x => [x, String(x)])], wind?.bft || 0,
         bft => put(bft ? { ...(wind || { from: anyWay(), any: true }), bft } : undefined)),
-      wind && h('p', { class: 'hint' }, T('Een rit met wind geeft geen records.', 'A ride with wind sets no records.'))),
+      wind && h('p', { class: 'hint' }, T('Een rit met wind geeft geen records.', 'A ride with wind sets no records.',
+        'Eine Fahrt mit Wind gibt keine Rekorde.', 'Une sortie avec du vent ne donne pas de records.'))),
     wind && h('div', { class: 'field tall rose' }, h('b', {}, from),
-      choice(from, ROSE.map(x => [x, x === null ? T('Elke rit anders', 'Different each ride') : names[WAYS.indexOf(x)]]), wind.any ? null : wind.from,
+      choice(from, ROSE.map(x => [x, x === null ? T('Elke rit anders', 'Different each ride', 'Jede Fahrt anders', 'Différent à chaque sortie')
+        : names[WAYS.indexOf(x)]]), wind.any ? null : wind.from,
         x => put(x === null ? { bft: wind.bft, from: anyWay(), any: true } : { bft: wind.bft, from: x }))),
   ];
 }
@@ -121,7 +140,9 @@ const times = x => sharp(x) + '×';
 
 // What street view shows.
 const photos = () => T('Foto’s van de weg waar je rijdt, steeds de volgende; waar er geen is, de 3D-wereld.',
-  'Photos of the road where you ride, each next one as you go; where there is none, the 3D world.');
+  'Photos of the road where you ride, each next one as you go; where there is none, the 3D world.',
+  'Fotos der Straße, auf der du fährst, immer das nächste; wo es keins gibt, die 3D-Welt.',
+  'Des photos de la route où tu roules, l’une après l’autre ; là où il n’y en a pas, le monde 3D.');
 
 // The picture: 2D, 3D or street view; with 3D its detail, how sharp it is drawn and its textures,
 // with street view where the photos come from and what goes where. world:
@@ -130,35 +151,50 @@ const photos = () => T('Foto’s van de weg waar je rijdt, steeds de volgende; w
 export function viewField(app, draw, { world = true, street = true } = {}) {
   const v = picture();
   const all = sources(app.config);
-  const views = [['2d', '2D'], ['3d', '3D'], all.length && ['street', T('Straatbeeld', 'Street view')]].filter(Boolean);
+  const views = [['2d', '2D'], ['3d', '3D'], all.length && ['street', T('Straatbeeld', 'Street view', 'Straßenbilder', 'Vue de rue')]].filter(Boolean);
   const set = x => {
     if (x === 'street' && !store.get('told.street')) { streetSheet(app, () => set(x)); return; }
     setPicture(x); draw(); app.refresh();
   };
-  const without = (!world && v !== '2d' && T('Deze route heeft geen 3D-wereld: je ziet de getekende weg.', 'This route has no 3D world: you see the drawn road.'))
+  const without = (!world && v !== '2d' && T('Deze route heeft geen 3D-wereld: je ziet de getekende weg.', 'This route has no 3D world: you see the drawn road.',
+    'Diese Strecke hat keine 3D-Welt: Du siehst die gezeichnete Straße.', 'Ce parcours n’a pas de monde 3D : tu vois la route dessinée.'))
     || (!street && v === 'street' && T('Een eigen GPX-route krijgt geen foto’s: hij kan bij je huis beginnen.',
-      'A GPX route of your own gets no photos: it may start at your home.'));
+      'A GPX route of your own gets no photos: it may start at your home.',
+      'Eine eigene GPX-Strecke bekommt keine Fotos: Sie kann bei dir zu Hause beginnen.',
+      'Un parcours GPX à toi n’a pas de photos : il peut partir de chez toi.'));
   return [
-    h('div', { class: 'field tall' }, named(T('Wereld', 'World'), info(T('Wereld', 'World'),
-      T('2D: de getekende weg, licht voor elk toestel.', '2D: the drawn road, light for every device.'),
-      T('3D: de wereld van de route, met zijn huizen, bomen en bergen.', '3D: the world of the route, with its houses, trees and mountains.'),
-      all.length ? T('Straatbeeld: ', 'Street view: ') + photos() : T('Straatbeeld biedt deze server niet aan.', 'This server does not offer street view.'))),
-      choice(T('Wereld', 'World'), views, views.some(o => o[0] === v) ? v : '3d', set),
+    h('div', { class: 'field tall' }, named(T('Wereld', 'World', 'Welt', 'Monde'), info(T('Wereld', 'World', 'Welt', 'Monde'),
+      T('2D: de getekende weg, licht voor elk toestel.', '2D: the drawn road, light for every device.',
+        '2D: die gezeichnete Straße, leicht für jedes Gerät.', '2D : la route dessinée, légère pour tout appareil.'),
+      T('3D: de wereld van de route, met zijn huizen, bomen en bergen.', '3D: the world of the route, with its houses, trees and mountains.',
+        '3D: die Welt der Strecke, mit ihren Häusern, Bäumen und Bergen.',
+        '3D : le monde du parcours, avec ses maisons, ses arbres et ses montagnes.'),
+      all.length ? T('Straatbeeld: ', 'Street view: ', 'Straßenbilder: ', 'Vue de rue : ')
+        + photos() : T('Straatbeeld biedt deze server niet aan.', 'This server does not offer street view.',
+          'Straßenbilder bietet dieser Server nicht an.', 'Ce serveur ne propose pas la vue de rue.'))),
+      choice(T('Wereld', 'World', 'Welt', 'Monde'), views, views.some(o => o[0] === v) ? v : '3d', set),
       without && h('p', { class: 'hint' }, without)),
     v !== '2d' && h('div', { class: 'field' }, h('b', {}, 'Detail'),
-      choice(T('Detail van de 3D-wereld', 'Detail of the 3D world'),
-        [[0, T('Laag', 'Low')], [1, T('Normaal', 'Normal')], [2, T('Hoog', 'High')]], detail3d(),
+      choice(T('Detail van de 3D-wereld', 'Detail of the 3D world', 'Details der 3D-Welt', 'Détail du monde 3D'),
+        [[0, T('Laag', 'Low', 'Niedrig', 'Bas')], [1, T('Normaal', 'Normal', 'Normal', 'Normal')], [2, T('Hoog', 'High', 'Hoch', 'Haut')]], detail3d(),
         x => { store.set('detail3d', x); draw(); app.refresh(); })),
-    v !== '2d' && h('div', { class: 'field tall' }, named(T('Scherpte', 'Sharpness'),
+    v !== '2d' && h('div', { class: 'field tall' }, named(T('Scherpte', 'Sharpness', 'Schärfe', 'Netteté'),
       T(`Automatisch tekent zo fijn als je scherm, hier ${times(screenScale())}. Meer is fijner dan het scherm: gladdere randen, maar meer rekenwerk. `
         + 'Is het te zwaar, dan tekent hij vanzelf grover.',
       `Automatic draws as finely as your screen, here ${times(screenScale())}. More is finer than the screen: smoother edges, but more work. `
-        + 'When it is too heavy, it draws coarser by itself.')),
-      h('div', { class: 'thirds' }, choice(T('Scherpte', 'Sharpness'), [[0, T('Automatisch', 'Automatic')], ...SCALES.map(x => [x, times(x)])], scale3d(),
+        + 'When it is too heavy, it draws coarser by itself.',
+      `Automatisch zeichnet so fein wie dein Bildschirm, hier ${times(screenScale())}. Mehr ist feiner als der Bildschirm: glattere Kanten, aber mehr Rechenarbeit. `
+        + 'Ist es zu schwer, wird von selbst gröber gezeichnet.',
+      `Automatique dessine aussi finement que ton écran, ici ${times(screenScale())}. Au-delà, c’est plus fin que l’écran : des bords plus lisses, mais plus de `
+        + 'calcul. Si c’est trop lourd, le dessin devient plus grossier de lui-même.')),
+      h('div', { class: 'thirds' }, choice(T('Scherpte', 'Sharpness', 'Schärfe', 'Netteté'),
+        [[0, T('Automatisch', 'Automatic', 'Automatisch', 'Automatique')], ...SCALES.map(x => [x, times(x)])], scale3d(),
         x => { store.set('scale3d', x || undefined); draw(); app.refresh(); }))),
-    v !== '2d' && toggle(T('Texturen', 'Textures'),
+    v !== '2d' && toggle(T('Texturen', 'Textures', 'Texturen', 'Textures'),
       T('Gras, asfalt, baksteen, huid: beelden op de grond, de wegen, de huizen, de borden en de renners. Uit: effen kleuren.',
-        'Grass, asphalt, brick, skin: pictures on the ground, the roads, the houses, the signs and the riders. Off: plain colours.'),
+        'Grass, asphalt, brick, skin: pictures on the ground, the roads, the houses, the signs and the riders. Off: plain colours.',
+        'Gras, Asphalt, Backstein, Haut: Bilder auf dem Boden, den Straßen, den Häusern, den Schildern und den Fahrern. Aus: einfarbig.',
+        'Herbe, asphalte, brique, peau : des images sur le sol, les routes, les maisons, les panneaux et les cyclistes. Désactivé : couleurs unies.'),
       textures3d(), x => { store.set('textures3d', x); draw(); app.refresh(); }),
     v === 'street' && all.length > 0 && streetField(app, draw),
   ];
@@ -167,20 +203,25 @@ export function viewField(app, draw, { world = true, street = true } = {}) {
 // Where street view's photos come from, and what they get of you.
 const SAID = () => ({
   open: T('Foto’s van vrijwilligers, van Mapillary en Panoramax. Ze krijgen je IP-adres en de stukken route die je rijdt.',
-    'Photos by volunteers, from Mapillary and Panoramax. They get your IP address and the stretches of road you ride.'),
-  google: T('Google heeft bijna elke weg. Google ziet dan je route en je IP-adres.', 'Google has nearly every road. Google then sees your route and your IP address.'),
+    'Photos by volunteers, from Mapillary and Panoramax. They get your IP address and the stretches of road you ride.',
+    'Fotos von Freiwilligen, von Mapillary und Panoramax. Sie bekommen deine IP-Adresse und die Streckenabschnitte, die du fährst.',
+    'Des photos de bénévoles, de Mapillary et Panoramax. Ils reçoivent ton adresse IP et les portions de route que tu parcours.'),
+  google: T('Google heeft bijna elke weg. Google ziet dan je route en je IP-adres.', 'Google has nearly every road. Google then sees your route and your IP address.',
+    'Google hat fast jede Straße. Google sieht dann deine Strecke und deine IP-Adresse.',
+    'Google a presque toutes les routes. Google voit alors ton parcours et ton adresse IP.'),
 });
-const never = () => T(' Nooit bij een eigen GPX-route.', ' Never on a GPX route of your own.');
+const never = () => T(' Nooit bij een eigen GPX-route.', ' Never on a GPX route of your own.',
+  ' Nie bei einer eigenen GPX-Strecke.', ' Jamais sur un parcours GPX à toi.');
 
 // The first time street view is chosen: what it shows, and what it sends
 // where. Switched on here, it is the picture (on); closed, the picture
 // stays, and the next choice of it asks again.
 function streetSheet(app, on) {
-  sheet(T('Straatbeeld', 'Street view'), (_, close) => [
+  sheet(T('Straatbeeld', 'Street view', 'Straßenbilder', 'Vue de rue'), (_, close) => [
     h('p', {}, photos()),
     h('p', { class: 'hint' }, SAID()[source(app.config)] + never()),
-    h('div', { class: 'row' }, btn(T('Laat het uit', 'Keep it off'), close),
-      btn(T('Zet het aan', 'Switch it on'), () => { store.set('told.street', true); close(); on(); }, { cls: 'go' })),
+    h('div', { class: 'row' }, btn(T('Laat het uit', 'Keep it off', 'Auslassen', 'Laisser désactivé'), close),
+      btn(T('Zet het aan', 'Switch it on', 'Einschalten', 'Activer'), () => { store.set('told.street', true); close(); on(); }, { cls: 'go' })),
   ]);
 }
 
@@ -189,8 +230,9 @@ function streetSheet(app, on) {
 function streetField(app, draw) {
   const all = sources(app.config), now = source(app.config);
   return [
-    all.length > 1 && h('div', { class: 'field tall' }, h('b', {}, T('Foto’s van', 'Photos from')),
-      choice(T('Foto’s van', 'Photos from'), [['open', T('Open foto’s', 'Open photos')], ['google', 'Google']], now,
+    all.length > 1 && h('div', { class: 'field tall' }, h('b', {}, T('Foto’s van', 'Photos from', 'Fotos von', 'Photos de')),
+      choice(T('Foto’s van', 'Photos from', 'Fotos von', 'Photos de'), [['open', T('Open foto’s', 'Open photos', 'Offene Fotos', 'Photos libres')],
+        ['google', 'Google']], now,
         x => { saveMe({ street: x }); draw(); app.refresh(); })),
     h('p', { class: 'hint' }, SAID()[now] + never()),
     now === 'open' && !app.config.mapillary && tokenField(app, draw),
@@ -202,31 +244,46 @@ function streetField(app, draw) {
 function tokenField(app, draw) {
   const mine = store.get('mapillary') || '';
   const input = h('input', { class: 'text wide', value: mine, autocomplete: 'off', autocapitalize: 'none', spellcheck: 'false', placeholder: 'MLY|…',
-    'aria-label': T('Je Mapillary-token', 'Your Mapillary token') });
+    'aria-label': T('Je Mapillary-token', 'Your Mapillary token', 'Dein Mapillary-Token', 'Ton jeton Mapillary') });
   const save = () => {
     const t = input.value.trim();
     if (t && !validToken(t)) {
-      note(T('Dit lijkt geen Mapillary-token: hij begint met MLY|.', 'This does not look like a Mapillary token: it starts with MLY|.'), { kind: 'bad' });
+      note(T('Dit lijkt geen Mapillary-token: hij begint met MLY|.', 'This does not look like a Mapillary token: it starts with MLY|.',
+        'Das sieht nicht nach einem Mapillary-Token aus: Es beginnt mit MLY|.',
+        'Cela ne ressemble pas à un jeton Mapillary : il commence par MLY|.'), { kind: 'bad' });
       return;
     }
     store.set('mapillary', t || undefined);
-    note(t ? T('Je token staat erin.', 'Your token is in.') : T('Je token is weg.', 'Your token is gone.'));
+    note(t ? T('Je token staat erin.', 'Your token is in.', 'Dein Token ist eingetragen.', 'Ton jeton est enregistré.') : T('Je token is weg.', 'Your token is gone.',
+      'Dein Token ist weg.', 'Ton jeton est retiré.'));
     draw();
     app.refresh();
   };
   return h('div', { class: 'board alert token' },
     h('p', {}, mine ? T('Je eigen Mapillary-token staat erin. Mapillary weet daarmee ook dat jij het bent.',
-      'Your own Mapillary token is in. With it, Mapillary also knows it is you.')
+      'Your own Mapillary token is in. With it, Mapillary also knows it is you.',
+      'Dein eigenes Mapillary-Token ist eingetragen. Damit weiß Mapillary auch, dass du es bist.',
+      'Ton propre jeton Mapillary est enregistré. Mapillary sait ainsi aussi que c’est toi.')
       : T('Deze server heeft geen Mapillary-token: je krijgt nu alleen de foto’s van Panoramax, en dat zijn er weinig. Met een eigen token krijg je die van Mapillary ook.',
-        'This server has no Mapillary token: you now only get Panoramax’s photos, and they are few. With a token of your own you get Mapillary’s too.')),
+        'This server has no Mapillary token: you now only get Panoramax’s photos, and they are few. With a token of your own you get Mapillary’s too.',
+        'Dieser Server hat kein Mapillary-Token: Du bekommst jetzt nur die Fotos von Panoramax, und das sind wenige. Mit einem eigenen Token bekommst du die von '
+          + 'Mapillary auch.',
+        'Ce serveur n’a pas de jeton Mapillary : tu n’as pour l’instant que les photos de Panoramax, et il y en a peu. Avec ton propre jeton, tu as aussi celles '
+          + 'de Mapillary.')),
     !mine && h('ol', { class: 'steps' },
-      h('li', {}, T('Maak gratis een account op mapillary.com.', 'Make a free account at mapillary.com.')),
+      h('li', {}, T('Maak gratis een account op mapillary.com.', 'Make a free account at mapillary.com.',
+        'Leg kostenlos ein Konto auf mapillary.com an.', 'Crée un compte gratuit sur mapillary.com.')),
       h('li', {}, T('Ga naar mapillary.com/dashboard/developers en registreer een app: een naam, een korte beschrijving, en als website deze server.',
-        'Go to mapillary.com/dashboard/developers and register an app: a name, a short description, and this server as its website.')),
-      h('li', {}, T('Kopieer de Client Token (hij begint met MLY|) en plak hem hier.', 'Copy its Client Token (it starts with MLY|) and paste it here.'))),
+        'Go to mapillary.com/dashboard/developers and register an app: a name, a short description, and this server as its website.',
+        'Geh zu mapillary.com/dashboard/developers und registriere eine App: ein Name, eine kurze Beschreibung und als Website dieser Server.',
+        'Va sur mapillary.com/dashboard/developers et enregistre une application : un nom, une courte description, et ce serveur comme site web.')),
+      h('li', {}, T('Kopieer de Client Token (hij begint met MLY|) en plak hem hier.', 'Copy its Client Token (it starts with MLY|) and paste it here.',
+        'Kopiere das Client Token (es beginnt mit MLY|) und füge es hier ein.', 'Copie le Client Token (il commence par MLY|) et colle-le ici.'))),
     input,
-    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn go', onclick: save }, T('Bewaar', 'Save')),
-      mine && h('button', { type: 'button', class: 'btn', onclick: () => { input.value = ''; save(); } }, T('Wis', 'Remove'))),
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn go', onclick: save }, T('Bewaar', 'Save', 'Speichern', 'Enregistrer')),
+      mine && h('button', { type: 'button', class: 'btn', onclick: () => { input.value = ''; save(); } }, T('Wis', 'Remove', 'Entfernen', 'Effacer'))),
     h('p', { class: 'hint' }, T('Hij blijft op dit toestel, ook buiten een back-up, en gaat alleen naar Mapillary, met elke vraag om foto’s.',
-      'It stays on this device, also out of a backup, and goes only to Mapillary, with each question for photos.')));
+      'It stays on this device, also out of a backup, and goes only to Mapillary, with each question for photos.',
+      'Es bleibt auf diesem Gerät, auch außerhalb eines Backups, und geht nur an Mapillary, mit jeder Anfrage nach Fotos.',
+      'Il reste sur cet appareil, hors des sauvegardes aussi, et ne va qu’à Mapillary, avec chaque demande de photos.')));
 }

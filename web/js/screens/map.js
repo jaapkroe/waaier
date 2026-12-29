@@ -52,7 +52,7 @@ function road(pts) {
 }
 
 // The map of a road [[lat, lon]].
-export const roadMap = (ll, tiles) => lookMap({ tiles, name: T('De hele weg', 'The whole road'), draw: v => road(ll.map(q => place(v, q))),
+export const roadMap = (ll, tiles) => lookMap({ tiles, name: T('De hele weg', 'The whole road', 'Die ganze Straße', 'Toute la route'), draw: v => road(ll.map(q => place(v, q))),
   whole: (w, ht, foot) => fit(ll, w, ht, [PAD, PAD, PAD + foot, PAD]) }).el;
 
 // A map to look around in. tiles: { credit } from GET /api/config, or null;
@@ -63,7 +63,7 @@ export function lookMap({ tiles, whole: all, draw: drawn, name, tap }) {
   const layer = h('div', { class: 'tiles', 'aria-hidden': 'true' });
   const over = svg('svg', { 'aria-hidden': 'true' });
   const credit = tiles && h('small', { class: 'credit' }, '© ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' },
-    T('OpenStreetMap-bijdragers', 'OpenStreetMap contributors')), tiles.credit ? `, ${tiles.credit}` : '');
+    T('OpenStreetMap-bijdragers', 'OpenStreetMap contributors', 'OpenStreetMap-Mitwirkende', 'contributeurs OpenStreetMap')), tiles.credit ? `, ${tiles.credit}` : '');
   let [view, whole, moved, frame, got, goal] = [null, null, false, 0, 0, null];
   let imgs = new Map(); // z/x/y: the tiles in the box now
   const draw = () => { frame ||= requestAnimationFrame(paint); };
@@ -73,8 +73,8 @@ export function lookMap({ tiles, whole: all, draw: drawn, name, tap }) {
     moved = true;
     draw();
   };
-  const closer = btn(T('Dichterbij', 'Zoom in'), () => zoom(1), { ic: 'plus', bare: true });
-  const further = btn(T('Verder weg', 'Zoom out'), () => zoom(-1), { ic: 'minus', bare: true });
+  const closer = btn(T('Dichterbij', 'Zoom in', 'Vergrößern', 'Zoomer'), () => zoom(1), { ic: 'plus', bare: true });
+  const further = btn(T('Verder weg', 'Zoom out', 'Verkleinern', 'Dézoomer'), () => zoom(-1), { ic: 'minus', bare: true });
   const back = btn(name, () => { [view, moved] = [whole, false]; draw(); }, { ic: 'fit', bare: true, hidden: true });
   // Not one tile comes (offline, or the server cannot reach its source): the road alone.
   const miss = () => {
@@ -205,8 +205,10 @@ export function cornerMap(r, tiles, { zoom, tap }) {
   const show = to => {
     zoom = to;
     el.classList.toggle('all', zoom === 'all');
-    el.setAttribute('aria-label', zoom === 'all' ? T('Kaart van de hele route. Tik voor de weg om je heen.', 'Map of the whole route. Tap for the road around you.')
-      : T('Kaart van de weg om je heen. Tik voor de hele route.', 'Map of the road around you. Tap for the whole route.'));
+    el.setAttribute('aria-label', zoom === 'all' ? T('Kaart van de hele route. Tik voor de weg om je heen.', 'Map of the whole route. Tap for the road around you.',
+      'Karte der ganzen Strecke. Tippe für die Straße um dich herum.', 'Carte de tout le parcours. Touche pour voir la route autour de toi.')
+      : T('Kaart van de weg om je heen. Tik voor de hele route.', 'Map of the road around you. Tap for the whole route.',
+        'Karte der Straße um dich herum. Tippe für die ganze Strecke.', 'Carte de la route autour de toi. Touche pour voir tout le parcours.'));
   };
   show(zoom);
   let [w, ht, imgs, got] = [0, 0, new Map(), 0];
@@ -283,7 +285,9 @@ export function routeMap(p, tiles) {
     if (!packed && !failed) fetchRoad(p.id, true).then(x => { failed = !x; draw(); });
     const r = packed && unpack(packed);
     if (r && !map) map = roadMap(thin(r.lat.map((lat, i) => [lat, r.lon[i]])), tiles);
-    return map ? [map, h('p', { class: 'hint' }, T('Groen is de start; de pijltjes wijzen de weg.', 'Green is the start; the arrows point the way.'))]
-      : h('p', { class: 'hint' }, failed ? T('Laden lukt nu niet.', 'This does not load now.') : T('Even laden…', 'Loading…'));
+    return map ? [map, h('p', { class: 'hint' }, T('Groen is de start; de pijltjes wijzen de weg.', 'Green is the start; the arrows point the way.',
+      'Grün ist der Start; die Pfeile zeigen den Weg.', 'Le vert est le départ ; les flèches montrent le chemin.'))]
+      : h('p', { class: 'hint' }, failed ? T('Laden lukt nu niet.', 'This does not load now.', 'Laden klappt gerade nicht.', 'Le chargement échoue pour l’instant.')
+      : T('Even laden…', 'Loading…', 'Laden…', 'Chargement…'));
   });
 }

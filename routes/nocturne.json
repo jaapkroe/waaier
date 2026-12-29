@@ -4,7 +4,9 @@
   "kind": "short",
   "hint": [
     "Criterium tussen de banken van de City",
-    "A criterium between the banks of the City"
+    "A criterium between the banks of the City",
+    "Ein Kriterium zwischen den Banken der City",
+    "Un critérium entre les banques de la City"
   ],
   "mood": ["race"],
   "view": { "at": 33, "time": "evening" },

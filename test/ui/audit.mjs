@@ -97,6 +97,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await see('home');
   // The signpost and what is under it, all on the screen: no scrolling to find them.
   if (await page.evaluate(() => [...document.querySelectorAll('.home button')].some(e => e.getBoundingClientRect().bottom > innerHeight + 1))) found.set('below the screen | home', [...(found.get('below the screen | home') || []), size]);
+  await tap('NL, Taal'); await see('languages'); await page.keyboard.press('Escape');
   await tap(/Meedoen/); await see('join'); await page.keyboard.press('Escape');
   await page.context().route('**/api/intervals/**', icu);
   // The settings, each of their tabs.

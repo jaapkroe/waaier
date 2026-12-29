@@ -4,7 +4,9 @@
   "kind": "flat",
   "hint": [
     "Vlak en open: waar de wind waaiers trekt",
-    "Flat and open: where crosswinds split a race"
+    "Flat and open: where crosswinds split a race",
+    "Flach und offen: Hier reißt der Seitenwind das Feld auseinander",
+    "Plat et ouvert : là où le vent forme des éventails"
   ],
   "mood": ["sea", "race"],
   "view": { "at": 17809 },

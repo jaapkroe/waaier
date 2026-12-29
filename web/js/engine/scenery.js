@@ -14,7 +14,8 @@
 // through its stages in turn. Each is a function of W, the world being made:
 // it takes from W, at its top, what the stages before it left there, and
 // leaves there, at its end, what those after it need.
-import { country, region } from './looks.js';
+import { country } from './looks.js';
+import { region } from './places.js';
 import { snowLine } from './sky.js';
 import { seasonColours } from './world/land.js';
 import { LEVELS, M } from './world/levels.js';
@@ -89,7 +90,7 @@ export function raise(world, route, { detail = 1, step, sky, span, beside, held 
   // How far it is: step(stage, usesOf()) as each of STAGES begins.
   const phase = stage => step?.(stage, usesOf(W));
   // How its region looks and its country marks its roads (looks.js).
-  const style = world.style || 'nl', S = region(style, world.land), C = country(world.land), hill = S.hill;
+  const style = world.style || 'nl', S = region(style, world.land, world.lat0), C = country(world.land), hill = S.hill;
   const season = sky?.season || 'summer', lat = sky?.lat ?? world.lat0, now = seasonColours(season, lat, hill, S), snowy = snowLine(season, lat);
   const own = now.ground;
   // Snow, 0..1, at height z on a slope this steep (0 flat): from the line

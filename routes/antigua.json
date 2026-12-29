@@ -4,7 +4,9 @@
   "kind": "cobbles",
   "hint": [
     "De kasseien van de oude hoofdstad, onder drie vulkanen",
-    "The cobbles of the old capital, below three volcanoes"
+    "The cobbles of the old capital, below three volcanoes",
+    "Das Kopfsteinpflaster der alten Hauptstadt, unter drei Vulkanen",
+    "Les pavés de l’ancienne capitale, au pied de trois volcans"
   ],
   "mood": ["warm"],
   "view": { "at": 4933 },

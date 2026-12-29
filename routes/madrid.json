@@ -4,7 +4,9 @@
   "kind": "city",
   "hint": [
     "De slotsprint van de Vuelta op Cibeles",
-    "The Vuelta’s final sprint at Cibeles"
+    "The Vuelta’s final sprint at Cibeles",
+    "Der Schlusssprint der Vuelta an der Cibeles",
+    "Le sprint final de la Vuelta à Cibeles"
   ],
   "mood": ["race"],
   "view": { "at": 2757 },

@@ -389,16 +389,25 @@ vec4 paint(vec2 u) {
 
 // The barks, round a trunk (u.x) and down it: of the size of world3d.js's BARK.
 export const BARKS = {
-  // An oak's: deep long furrows between ridges that part and join, moss on some.
+  // An oak's: narrow ridges up the trunk that part and join, furrows between them, moss on some.
   bark: { glsl: `
 vec4 paint(vec2 u) {
-  vec2 w = u + vec2(0.07, 0.05) * fbm(u, ivec2(4, 3), 1) + vec2(0.02, 0.03) * fbm(u, ivec2(12, 6), 2);
-  // Long ridges up the trunk, cut across here and there, with deep furrows between them and shallow ones in them.
-  vec4 a = cells(w, ivec2(8, 2), 5, 1.0), b = cells(w, ivec2(17, 5), 6, 1.0);
-  float n = fbm(u, ivec2(8, 5), 7), fine = fbm(u, ivec2(48, 12), 11);
-  float ridge = smoothstep(0.0, 0.24, a.y + 0.05 * n) * mix(0.72, 1.0, smoothstep(0.0, 0.16, b.y + 0.04 * n));
-  vec3 c = P * (0.42 + 0.72 * ridge) * (0.9 + 0.2 * b.w) * (1.0 + 0.14 * n + 0.1 * fine) * mix(vec3(1.06, 1.0, 0.92), vec3(0.95, 1.0, 1.04), ridge);
-  c = mix(c, vec3(0.38, 0.41, 0.24) * (0.7 + 0.5 * ridge), smoothstep(0.1, 0.6, fbm(u, 3, 21)) * 0.4 * ridge);
+  vec2 w = u + vec2(0.03, 0.05) * fbm(u, ivec2(8, 4), 1) + vec2(0.01, 0.02) * fbm(u, ivec2(16, 8), 2);
+  // A furrow runs where a noise drawn out up the trunk goes through 0, a fine one where a finer does.
+  float a = abs(fbm(w, ivec2(16, 4), 5)), b = abs(fbm(w + 0.37, ivec2(32, 8), 6)), n = fbm(u, ivec2(8, 8), 7), fine = fbm(u, ivec2(64, 32), 11);
+  float ridge = smoothstep(0.0, 0.26, a) * mix(0.75, 1.0, smoothstep(0.0, 0.3, b));
+  vec3 c = P * (0.62 + 0.5 * ridge) * (1.0 + 0.12 * n + 0.16 * fine) * mix(vec3(1.05, 1.0, 0.94), vec3(0.97, 1.0, 1.03), ridge);
+  c = mix(c, vec3(0.38, 0.41, 0.26) * (0.7 + 0.45 * ridge), smoothstep(0.15, 0.7, fbm(u, 4, 21)) * 0.3 * ridge);
+  return vec4(c, 1.0);
+}` },
+  // A beech's: smooth and grey, fine wrinkles across, pale spots of lichen and green where rain runs down.
+  'smooth-bark': { glsl: `
+vec4 paint(vec2 u) {
+  float n = fbm(u, ivec2(4, 4), 1), run = fbm(u, ivec2(16, 4), 3), wrinkle = abs(fbm(u + 0.01 * n, ivec2(8, 64), 5)), fine = fbm(u, 32, 9);
+  vec4 spot = cells(u + 0.02 * vec2(n, fine), ivec2(6, 5), 11, 1.0);
+  vec3 c = P * (1.0 + 0.1 * n + 0.05 * fine) * mix(0.88, 1.0, smoothstep(0.0, 0.2, wrinkle));
+  c = mix(c, vec3(0.45, 0.48, 0.34), 0.35 * smoothstep(0.1, 0.7, run));
+  c = mix(c, vec3(0.68, 0.69, 0.64), 0.45 * smoothstep(0.24, 0.14, spot.x + 0.08 * fine) * step(0.6, spot.z));
   return vec4(c, 1.0);
 }` },
   // A birch's: white and papery, fine dark bands across, a few black scars that run out sideways.

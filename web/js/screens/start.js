@@ -25,8 +25,8 @@ export const starts = app => app.roads.filter(r => r.world);
 export const anywhere = app => !!app.config.worlds;
 
 // A place in words: 51.985° N, 5.899° E.
-const num = x => Math.abs(x).toFixed(3).replace('.', T(',', '.'));
-export const whereText = ({ lat, lon }) => `${num(lat)}° ${lat < 0 ? T('Z', 'S') : 'N'}, ${num(lon)}° ${lon < 0 ? 'W' : T('O', 'E')}`;
+const num = x => Math.abs(x).toFixed(3).replace('.', T(',', '.', ',', ','));
+export const whereText = ({ lat, lon }) => `${num(lat)}° ${lat < 0 ? T('Z', 'S', 'S', 'S') : 'N'}, ${num(lon)}° ${lon < 0 ? T('W', 'W', 'W', 'O') : T('O', 'E', 'O', 'E')}`;
 
 // Who starts at a place of their own, {lat, lon}: the land round it, which the server makes as soon as that is chosen, one place at a time.
 // {place, state: 'queued' (queue: its turn) or 'baking'; 'ready', with its explorer; 'bare': no road there; 'refused' or 'failed'}.
@@ -40,7 +40,8 @@ export function landRound(place, changed, again = false) {
     const url = await square(frameAt(place), [0, 0], still, ({ state, queue = 0 }) => { if (state !== 'done') say({ state, queue }); });
     if (!url) return;
     const graph = await roadsIn(url, { roads: { box: boxOf([0, 0]) } }), at = startIn(graph, place);
-    say(at ? { state: 'ready', explorer: new Explorer(graph, { ...at, name: at.town || T('Eigen startplek', 'My own start') }) } : { state: 'bare' });
+    const name = at?.town || T('Eigen startplek', 'My own start', 'Eigener Startort', 'Mon point de départ');
+    say(at ? { state: 'ready', explorer: new Explorer(graph, { ...at, name }) } : { state: 'bare' });
   };
   come().catch(e => { console.warn('explore:', e); say({ state: 'failed' }); });
   return it;
@@ -62,11 +63,13 @@ export async function explore(app, { plan, id, route, land, close, changed, stil
     if (still()) begin(id, explorer); // not closed, nor something else chosen meanwhile
   } catch (e) {
     console.warn('explore:', e);
-    note(T('De wegen van deze wereld laden nu niet.', 'The roads of this world do not load now.'), { kind: 'bad' });
+    note(T('De wegen van deze wereld laden nu niet.', 'The roads of this world do not load now.',
+      'Die Straßen dieser Welt laden gerade nicht.', 'Les routes de ce monde ne se chargent pas pour l’instant.'), { kind: 'bad' });
   } finally { coming = false; changed(); }
 }
 // What the button that starts says, if not that, and whether it may be pressed. world: whether the route one starts at has one.
-export const goText = land => (coming ? T('De wegen laden…', 'Loading the roads…') : again(land) ? T('Probeer opnieuw', 'Try again') : '');
+export const goText = land => (coming ? T('De wegen laden…', 'Loading the roads…', 'Straßen laden…', 'Chargement des routes…')
+  : again(land) ? T('Probeer opnieuw', 'Try again', 'Erneut versuchen', 'Réessayer') : '');
 export const mayGo = (land, world) => !coming && (land ? !!land.explorer || again(land) : !!world);
 
 // Where one starts exploring: as chosen (plan.from), the id of one of ours or a place {lat, lon}, where the server makes land there; else
@@ -76,23 +79,36 @@ export function beginOf(app, { from, route }) {
   const is = id => starts(app).some(r => r.id === id);
   return [nowOf(from), route].find(is) || FIRST;
 }
+const spotText = () => T('Plek op de kaart', 'Place on the map', 'Ort auf der Karte', 'Lieu sur la carte');
 export function startPick(app, { plan, from, land, set }, pick) {
   const r = app.roads.find(x => x.id === from), change = () => startSheet(app, x => set({ ...plan, from: x }), from);
-  return r ? pick(r.name, T(`${landNames()(landOf(r))}, waar deze route begint`, `${landNames()(landOf(r))}, where this route starts`), null, change)
-    : pick(land?.explorer?.route.name || T('Plek op de kaart', 'Place on the map'), from.lat === undefined ? '' : whereText(from), null, change);
+  if (!r) return pick(land?.explorer?.route.name || spotText(), from.lat === undefined ? '' : whereText(from), null, change);
+  const where = landNames()(landOf(r));
+  return pick(r.name, T(`${where}, waar deze route begint`, `${where}, where this route starts`, `${where}, wo diese Strecke beginnt`,
+    `${where}, là où commence ce parcours`), null, change);
 }
 // How the land is round a start of one's own (landRound); none: of ours, there already.
 export const landText = land => ({
   queued: () => T(`De server maakt het land rond je start: wacht als nummer ${land.queue || 1} in de rij.`,
-    `The server makes the land round your start: waiting, number ${land.queue || 1} in line.`),
+    `The server makes the land round your start: waiting, number ${land.queue || 1} in line.`,
+    `Der Server erstellt das Land um deinen Start: Du wartest als Nummer ${land.queue || 1} in der Schlange.`,
+    `Le serveur crée le terrain autour de ton départ : tu attends, numéro ${land.queue || 1} dans la file.`),
   baking: () => T('De server maakt het land rond je start. Dat duurt meestal minder dan een minuut.',
-    'The server is making the land round your start. That mostly takes less than a minute.'),
-  bare: () => T('Hier is geen weg om op te rijden. Kies een andere plek.', 'There is no road to ride here. Pick another place.'),
+    'The server is making the land round your start. That mostly takes less than a minute.',
+    'Der Server erstellt das Land um deinen Start. Das dauert meist weniger als eine Minute.',
+    'Le serveur crée le terrain autour de ton départ. Cela prend le plus souvent moins d’une minute.'),
+  bare: () => T('Hier is geen weg om op te rijden. Kies een andere plek.', 'There is no road to ride here. Pick another place.',
+    'Hier gibt es keine Straße zum Fahren. Wähle einen anderen Ort.', 'Il n’y a pas de route où rouler ici. Choisis un autre lieu.'),
   refused: () => T('De server kan dit land nu niet maken: hij heeft het druk. Probeer het zo opnieuw.',
-    'The server cannot make this land now: it is busy. Try again shortly.'),
+    'The server cannot make this land now: it is busy. Try again shortly.',
+    'Der Server kann dieses Land gerade nicht erstellen: Er ist ausgelastet. Versuche es gleich noch einmal.',
+    'Le serveur ne peut pas créer ce terrain pour l’instant : il est occupé. Réessaie dans un moment.'),
   failed: () => T('Het land rond je start maken lukte niet. Probeer het opnieuw of kies een andere plek.',
-    'Making the land round your start did not work out. Try again or pick another place.'),
-})[land?.state]?.() || T('Vanaf de start kies je zelf je weg: links, rechtdoor of rechts.', 'From the start you choose your own way: left, straight on or right.');
+    'Making the land round your start did not work out. Try again or pick another place.',
+    'Das Land um deinen Start ließ sich nicht erstellen. Versuche es noch einmal oder wähle einen anderen Ort.',
+    'La création du terrain autour de ton départ a échoué. Réessaie ou choisis un autre lieu.'),
+})[land?.state]?.() || T('Vanaf de start kies je zelf je weg: links, rechtdoor of rechts.', 'From the start you choose your own way: left, straight on or right.',
+  'Ab dem Start wählst du deinen Weg selbst: links, geradeaus oder rechts.', 'Dès le départ, tu choisis ta route : à gauche, tout droit ou à droite.');
 
 // from: where one starts now, the id of a route or {lat, lon}; done(from): called with the one chosen.
 export function startSheet(app, done, from) {
@@ -123,16 +139,17 @@ export function startSheet(app, done, from) {
     pick({ lat, lon });
     if (v.z < CLOSE) map.look([lat, lon], CLOSE);
   };
-  const map = app.config.tiles && lookMap({ tiles: app.config.tiles, draw, tap, name: T('Alle startpunten', 'All starting points'),
+  const map = app.config.tiles && lookMap({ tiles: app.config.tiles, draw, tap,
+    name: T('Alle startpunten', 'All starting points', 'Alle Startpunkte', 'Tous les points de départ'),
     whole: (w, ht) => centred(over([...all.map(r => r.at), at()]).at, ZOOMS[0], w, ht) });
 
   // The chosen one, with the button that takes it.
   const one = h('div', { class: 'start-one' }), list = h('div', { class: 'routes-list' });
   const show = () => {
     const r = ours(from);
-    fill(one, h('div', { class: 'grow', role: 'status' }, h('b', {}, r ? r.name : T('Plek op de kaart', 'Place on the map')),
+    fill(one, h('div', { class: 'grow', role: 'status' }, h('b', {}, r ? r.name : spotText()),
       h('small', {}, r ? land(landOf(r)) : whereText(from))),
-      btn(T('Begin hier', 'Start here'), () => { shut(); done(from); }, { cls: 'go' }));
+      btn(T('Begin hier', 'Start here', 'Hier starten', 'Partir d’ici'), () => { shut(); done(from); }, { cls: 'go' }));
     for (const e of list.children) { const on = e.dataset.id === from; e.classList.toggle('on', on); e.setAttribute('aria-pressed', String(on)); }
     map?.draw();
   };
@@ -143,11 +160,13 @@ export function startSheet(app, done, from) {
   show();
   map?.look(at(), ours(from) ? AROUND : CLOSE);
 
-  const d = sheet(T('Waar begin je?', 'Where do you start?'), (_, close) => {
+  const d = sheet(T('Waar begin je?', 'Where do you start?', 'Wo startest du?', 'D’où pars-tu ?'), (_, close) => {
     shut = close;
     return h('div', { class: 'routes-main' }, map && h('div', { class: 'start-map' }, h('p', { class: 'hint' }, icon('target'), h('span', {}, free
-      ? T('Tik op een stip, of op elke andere plek op de kaart.', 'Tap a dot, or any other place on the map.')
-      : T('Tik op een stip om daar te beginnen.', 'Tap a dot to start there.'))), map.el),
+      ? T('Tik op een stip, of op elke andere plek op de kaart.', 'Tap a dot, or any other place on the map.',
+        'Tippe auf einen Punkt oder auf einen anderen Ort der Karte.', 'Touche un point, ou n’importe quel autre lieu sur la carte.')
+      : T('Tik op een stip om daar te beginnen.', 'Tap a dot to start there.',
+        'Tippe auf einen Punkt, um dort zu starten.', 'Touche un point pour partir de là.'))), map.el),
     h('div', { class: 'world-side' }, one, list));
   });
   d.classList.add('routes', 'starts');

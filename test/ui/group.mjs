@@ -373,22 +373,27 @@ try {
     }
   };
   // On the FTP % level, equal legs ride beside each other, in the wind; Bram
-  // eases to behind who is just ahead of him, and stays there as a rider does:
-  // a little harder as the gap grows, easier as it closes.
+  // goes to 2.2 m behind who is just ahead of him, or else nearest, and stays
+  // there as a rider does: harder as the gap grows or opens, easier as it closes.
+  // In his own page, so that a slow machine asking the others keeps no legs waiting.
   await agreeing(6000);
-  const sit = async () => {
-    const at = await spots(), gap = Math.min(...Object.entries(at).filter(([n, d]) => n !== 'Bram' && d > at.Bram + 0.5).map(([, d]) => d - at.Bram));
-    await legs(c.page, Math.round(310 * (gap > 3 && gap < Infinity ? 1.15 : gap > 2 && gap < 3 ? 0.9 : 0.7)));
-  };
-  await until('Bram shelters', async () => { await sit(); return peek(c.page, '(app) => app.session.ride.cf < 0.7'); }, 60000);
+  await c.page.evaluate(async () => {
+    const [{ app }, { sensors }] = await Promise.all([import('/js/main.js'), import('/js/ble/sensors.js')]);
+    window.sits = setInterval(() => {
+      const me = app.session.ride, by = app.session.others.map(o => ({ gap: o.d - me.d, faster: o.speed - me.speed })).sort((x, y) => Math.abs(x.gap) - Math.abs(y.gap));
+      const { gap, faster } = by.find(o => o.gap > 0.5) || by[0];
+      sensors.demo.watts = Math.round(Math.max(60, Math.min(420, 200 + 60 * (gap - 2.2) + 300 * faster)));
+    }, 150);
+  });
+  await until('Bram shelters', () => peek(c.page, '(app) => app.session.ride.cf < 0.7'), 60000);
   // Whose wheel: on his screen its tile says ahead (an arrow up), on that
   // one's screen Bram's says behind, in metres so close.
   const tiles = r => r.page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.faces .tile')]
     .map(t => [t.querySelector('.cap b span').textContent, { text: t.querySelector('.live').textContent, up: !!t.querySelector('.gap.up') }])));
   const wheel = await peek(c.page, `async (app, net) => { const { saving } = await import('/js/engine/physics.js');
     const on = app.session.racers.map(o => ({ ...o, v: o.speed })); return net.room.riders.find(r => r.id === saving(on.find(o => o.me), on).wheel?.id)?.name; }`);
-  await until(`Bram has ${wheel} ahead`, async () => { await sit(); const t = (await tiles(c))[wheel]; return t.up && /^\d+ m$/.test(t.text); }, 5000);
-  await until(`${wheel} has Bram behind`, async () => { await sit(); const t = (await tiles(all.find(r => r.name === wheel))).Bram; return !t.up && /^\d+ m$/.test(t.text); }, 5000);
+  await until(`Bram has ${wheel} ahead`, async () => { const t = (await tiles(c))[wheel]; return t.up && /^\d+ m$/.test(t.text); }, 5000);
+  await until(`${wheel} has Bram behind`, async () => { const t = (await tiles(all.find(r => r.name === wheel))).Bram; return !t.up && /^\d+ m$/.test(t.text); }, 5000);
   await agreeing(3000);
   console.log(`ok  the wheel: Bram in ${wheel}'s, ahead on his screen and he behind on the other's, in metres; nobody leads without someone in the wheel`);
   // Two screens, one truth: a busy phone that gets to a pack late still
@@ -406,11 +411,11 @@ try {
   assert.ok(Math.abs(late + 200) < 30, `the place of a late pack as it was: ${Math.round(late)} ms after mine left, not -200`);
   console.log('ok  a pack handled late: the places in it as they were when they left, by my own place in it');
   for (const r of all) await shot(r, 'route-' + r.name);
-  // How much out of the wind, with a ? beside it for what that is. (Nobody held Bram in the wheel while those pictures were made: he has
-  // the time to get back that he had to get there.)
+  // How much out of the wind, with a ? beside it for what that is.
   const why = r => r.page.locator('.shelter').getByRole('button', { name: 'Uitleg: Uit de wind' });
   let sheltered;
-  await until('out of the wind, with its ?', async () => { await sit(); for (const r of all) if (await why(r).count()) return (sheltered = r); }, 60000);
+  await until('out of the wind, with its ?', async () => { for (const r of all) if (await why(r).count()) return (sheltered = r); }, 10000);
+  await c.page.evaluate(() => clearInterval(window.sits));
   assert.match(await sheltered.page.locator('.shelter').innerText(), /^\d+% uit de wind$/);
   await why(sheltered).click();
   await sheltered.page.getByRole('dialog', { name: 'Uit de wind' }).getByText(/vlak achter een ander, in het wiel/).waitFor();
@@ -687,7 +692,7 @@ try {
     await a.page.evaluate(() => { document.getElementById('note').textContent = ''; });
   }
   console.log('ok  the server restarted during a ride: each rides on alone and keeps the ride; a club that went says so');
-  assert.deepEqual(all.flatMap(r => r.errors).filter(e => !/ERR_CONNECTION_REFUSED/.test(e)), [], 'but that the server was away');
+  assert.deepEqual(all.flatMap(r => r.errors).filter(e => !/ERR_CONNECTION_(REFUSED|RESET)/.test(e)), [], 'but that the server was away');
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites: no photos unless chosen');
   console.log('ok  no errors in any browser, and nothing asked of another site');
 } catch (e) {

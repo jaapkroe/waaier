@@ -4,7 +4,9 @@
   "kind": "cobbles",
   "hint": [
     "Klinkers langs de essen, en tweemaal de VAM-berg op",
-    "Brick lanes between the fields, and the VAM-berg twice"
+    "Brick lanes between the fields, and the VAM-berg twice",
+    "Klinkerstraßen zwischen den Feldern, und zweimal den VAM-Berg hinauf",
+    "Routes de brique entre les champs, et deux fois le VAM-berg"
   ],
   "mood": ["race"],
   "view": { "at": 35995 },
