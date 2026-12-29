@@ -37,9 +37,10 @@ export const PARTS = () => [
     'A line for a moment as you ride into a village, or round a numbered bend: Huez, bend 7',
     'Kurz eine Zeile, wenn du in ein Dorf fährst oder um eine nummerierte Kehre: Huez, Kehre 7',
     'Une ligne un instant quand tu entres dans un village ou passes un virage numéroté : Huez, virage 7'), true],
-  ['map', T('Kaart in de hoek', 'Map in the corner', 'Karte in der Ecke', 'Carte dans le coin'), T('Waar je rijdt, met de route en de anderen; het noorden boven',
-    'Where you ride, with the route and the others; north up',
-    'Wo du fährst, mit der Strecke und den anderen; Norden ist oben', 'Où tu roules, avec le parcours et les autres ; le nord en haut'), false],
+  ['map', T('Kaart in de hoek', 'Map in the corner', 'Karte in der Ecke', 'Carte dans le coin'),
+    T('Waar je rijdt, met de route en de anderen; sleep of zoom om rond te kijken', 'Where you ride, with the route and the others; drag or zoom to look around',
+      'Wo du fährst, mit der Strecke und den anderen; zieh oder zoome, um dich umzusehen',
+      'Où tu roules, avec le parcours et les autres ; glisse ou zoome pour regarder autour'), false],
   ['meter', T('Resourcemeter', 'Resource meter', 'Ressourcenanzeige', 'Compteur de ressources'),
     T('Beelden per seconde en rekentijd', 'Frames a second and computing time', 'Bilder pro Sekunde und Rechenzeit', 'Images par seconde et temps de calcul'), false],
 ];

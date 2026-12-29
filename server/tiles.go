@@ -21,7 +21,7 @@ import (
 
 // tiles is the map under the road of a ride: GET /api/tiles/{z}/{x}/{y}.png.
 // The browser loads nothing from another site, so the server asks a tile
-// host, CyclOSM (OpenStreetMap's bike map) unless TILE_URL names another,
+// host, OpenStreetMap's own unless TILE_URL names another,
 // and serves the tile as its own. The host sees this server and which tiles
 // it asks for, not who looks at them. As the hosts' usage policies ask, each
 // tile is kept on disk for some weeks, the server names itself, and it asks
@@ -62,7 +62,7 @@ const (
 	tileEvery   = 3 * time.Second
 	tileBytes   = 1 << 20 // one tile, at most
 	tileMB      = 256     // TILE_CACHE_MB when it is not set
-	cyclosm     = "https://{s}.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png"
+	osm         = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 	tileAgent   = "Waaier/%s (+https://github.com/jaapkroe/waaier)"
 )
 
@@ -72,14 +72,14 @@ var (
 	tileSrc  = regexp.MustCompile(`^[0-9a-f]{12}$`) // a source's folder: the start of its address's SHA-256
 )
 
-// tileSource: TILE_URL, or CyclOSM's when it is not set; "" with TILES=off
+// tileSource: TILE_URL, or OpenStreetMap's when it is not set; "" with TILES=off
 // or an address that will not do.
 func tileSource(onOff, v string) string {
 	if off(onOff) {
 		return ""
 	}
 	if v = strings.TrimSpace(v); v == "" {
-		return cyclosm
+		return osm
 	}
 	u, err := url.Parse(strings.NewReplacer("{s}", "a", "{z}", "1", "{x}", "2", "{y}", "3").Replace(v))
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.User != nil ||

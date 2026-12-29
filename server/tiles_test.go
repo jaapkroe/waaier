@@ -340,8 +340,8 @@ func TestTilesSwept(t *testing.T) {
 // source's name and host.
 func TestTilesConfig(t *testing.T) {
 	for _, c := range []struct{ tiles, url, want string }{
-		{"", "", cyclosm},
-		{"on", "", cyclosm},
+		{"", "", osm},
+		{"on", "", osm},
 		{"off", "", ""},
 		{"0", "https://tile.example.org/{z}/{x}/{y}.png", ""},
 		{"", "https://tile.example.org/{z}/{x}/{y}.png", "https://tile.example.org/{z}/{x}/{y}.png"},
@@ -359,12 +359,13 @@ func TestTilesConfig(t *testing.T) {
 	t.Setenv("TILE_CREDIT", "")
 	t.Setenv("TILE_DIR", "/somewhere")
 	t.Setenv("TILE_CACHE_MB", "")
-	if c := fromEnv(); c.TileURL != cyclosm || c.TileCredit != "CyclOSM" || c.TileDir != "/somewhere" || c.TileMB != 256 {
+	if c := fromEnv(); c.TileURL != osm || c.TileCredit != "" || c.TileDir != "/somewhere" || c.TileMB != 256 {
 		t.Errorf("by default: %q %q %q %d", c.TileURL, c.TileCredit, c.TileDir, c.TileMB)
 	}
-	t.Setenv("TILE_URL", "https://tile.openstreetmap.org/{z}/{x}/{y}.png")
+	t.Setenv("TILE_URL", "https://tile.example.org/{z}/{x}/{y}.png")
+	t.Setenv("TILE_CREDIT", "Example")
 	t.Setenv("TILE_CACHE_MB", "64")
-	if c := fromEnv(); c.TileCredit != "" || c.TileMB != 64 {
+	if c := fromEnv(); c.TileCredit != "Example" || c.TileMB != 64 {
 		t.Errorf("another source: %q %d", c.TileCredit, c.TileMB)
 	}
 
@@ -382,7 +383,7 @@ func TestTilesConfig(t *testing.T) {
 	}
 	blocked := filepath.Join(t.TempDir(), "a file")
 	os.WriteFile(blocked, nil, 0o644)
-	if got, status := ask(config{TileURL: cyclosm, TileDir: blocked, TileMB: 16}); got != nil || status != 404 {
+	if got, status := ask(config{TileURL: osm, TileDir: blocked, TileMB: 16}); got != nil || status != 404 {
 		t.Errorf("no place to keep them: %v, a tile %d", got, status)
 	}
 	host := newTileHost(t)
@@ -390,8 +391,8 @@ func TestTilesConfig(t *testing.T) {
 	if fmt.Sprint(got) != "map[credit:CyclOSM host:127.0.0.1]" || status != 200 {
 		t.Errorf("on: %v, a tile %d", got, status)
 	}
-	if about := (&tiles{src: cyclosm}).about(); fmt.Sprint(about) != "map[credit: host:tile-cyclosm.openstreetmap.fr]" {
-		t.Errorf("CyclOSM's host: %v", about)
+	if about := (&tiles{src: osm}).about(); fmt.Sprint(about) != "map[credit: host:tile.openstreetmap.org]" {
+		t.Errorf("OpenStreetMap's host: %v", about)
 	}
 }
 

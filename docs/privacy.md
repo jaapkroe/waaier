@@ -136,11 +136,10 @@ toestel. Wat hij zegt gaat nergens heen.
 
 ### De kaart
 
-De kaart onder een rit of een route is [CyclOSM, de fietskaart van
-OpenStreetMap]. Onze server haalt de stukjes bij
-[tile-cyclosm.openstreetmap.fr]: alleen van waar je reed of de route gaat,
-zonder je IP-adres en zonder wie je bent. Hij bewaart ze vier weken, zonder wie
-ze vroeg.
+De kaart onder een rit of een route is [die van OpenStreetMap]. Onze server
+haalt de stukjes bij [tile.openstreetmap.org]: alleen van waar je reed, waar de
+route gaat of waar je de kaart heen sleept, zonder je IP-adres en zonder wie je
+bent. Hij bewaart ze vier weken, zonder wie ze vroeg.
 
 ### De 3D-wereld van je eigen route
 
@@ -344,9 +343,9 @@ device. What it says goes nowhere.
 
 ### The map
 
-The map under a ride or a route is [CyclOSM, OpenStreetMap's bike map]. Our
-server gets the pieces from [tile-cyclosm.openstreetmap.fr]: only of where you
-rode or the route goes, without your IP address and without who you are. It
+The map under a ride or a route is [OpenStreetMap's]. Our server gets the pieces
+from [tile.openstreetmap.org]: only of where you rode, where the route goes or
+where you drag the map to, without your IP address and without who you are. It
 keeps them for four weeks, without who asked.
 
 ### The 3D world of your own route

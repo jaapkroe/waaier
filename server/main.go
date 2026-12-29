@@ -131,7 +131,7 @@ type config struct {
 	ClubsFile           string         // CLUBS_FILE: where the clubs made in the app are kept (clubs.go), "" for nowhere
 	RoomsFile           string         // ROOMS_FILE: where the groups wait while the server restarts (rooms.go), "" for nowhere
 	NoOpen              bool           // OPEN_RIDES=off: no group is on the list of open rides
-	TileURL             string         // TILE_URL: the map's tiles, CyclOSM's when not set; "" with TILES=off: none
+	TileURL             string         // TILE_URL: the map's tiles, OpenStreetMap's own when not set; "" with TILES=off: none
 	TileCredit          string         // TILE_CREDIT: the name of their source, beside OpenStreetMap's
 	TileDir             string         // TILE_DIR: where they are kept
 	TileMB              int64          // TILE_CACHE_MB: how much of them, at most
@@ -156,13 +156,8 @@ func fromEnv() config {
 		IOSApp: address(os.Getenv("IOS_APP_URL")), AndroidApp: address(os.Getenv("ANDROID_APP_URL")),
 		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")), ClubsFile: strings.TrimSpace(os.Getenv("CLUBS_FILE")), RoomsFile: strings.TrimSpace(os.Getenv("ROOMS_FILE")),
 		NoOpen:  off(os.Getenv("OPEN_RIDES")),
-		TileURL: tileSource(os.Getenv("TILES"), os.Getenv("TILE_URL")), TileDir: tileDir(os.Getenv("TILE_DIR")), TileMB: tileSize(os.Getenv("TILE_CACHE_MB")),
+		TileURL: tileSource(os.Getenv("TILES"), os.Getenv("TILE_URL")), TileCredit: strings.TrimSpace(os.Getenv("TILE_CREDIT")), TileDir: tileDir(os.Getenv("TILE_DIR")), TileMB: tileSize(os.Getenv("TILE_CACHE_MB")),
 		Overture: overtureOf(os.Getenv("OVERTURE_RELEASE")), Bake: bakeOf(os.Getenv),
-	}
-	// CyclOSM's own name, unless TILE_URL names another source and
-	// TILE_CREDIT does not say whose it is.
-	if c.TileCredit = strings.TrimSpace(os.Getenv("TILE_CREDIT")); c.TileCredit == "" && c.TileURL == cyclosm {
-		c.TileCredit = "CyclOSM"
 	}
 	if o := os.Getenv("ORIGINS"); o != "" {
 		for _, o := range strings.Split(o, ",") {
