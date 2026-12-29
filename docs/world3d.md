@@ -601,13 +601,14 @@ wheels.
 
 ### The riders
 
-A person on a racing bike, 1.7 m to the helmet, with bones, so the legs go round
-as fast as yours do (`rider3d.js`, their shape in `body3d.js`). They are as lean
-as who rides a lot, with the thighs and calves of it, and a face; the bike has its
-chain, brake discs and bottles. The shader draws the rest as small as a pixel shows it (`DRESS`): the
-pockets, the zip and the folds of the jersey with the app's mark on it, the air
-holes of the helmet, the eyes, and the shade of a hem on the skin under it. What
-is painted, glass or steel shines (`GLOSS`). Far off a rider is a simpler model.
+A person on a racing bike, 1.7 m to the helmet, with bones, so the legs go
+round as fast as yours do (`rider3d.js`, their shape in `body3d.js`). They are
+as lean as who rides a lot, with the thighs and calves of it, and a face; the
+bike has its chain, brake discs and bottles. The shader draws the rest as small
+as a pixel shows it (`DRESS`): the pockets, the zip and the folds of the
+jersey, the air holes of the helmet, the eyes, and the shade of a hem on the
+skin under it. What is painted, glass or steel shines (`GLOSS`). Far off a
+rider is a simpler model.
 
 By how hard you ride you sit up, get down in
 the drops, or stand and sprint. You wear what you picked in the wardrobe
