@@ -343,7 +343,9 @@ func haversine(aLat, aLon, bLat, bLon float64) float64 {
 // worldAsk: what POST /api/worlds takes, and the runner on its stdin with the
 // key: a route, its name and points; or a square of land beside a route's
 // world (web/js/engine/world/squares.js), which it is, the frame of that
-// world (origin, its lat0 and lon0) and whether that has mountains round it.
+// world (origin, its lat0 and lon0) and whether that has mountains round it;
+// without far the first square of who starts at a place of their own, of
+// which the runner finds that out.
 type worldAsk struct {
 	Name   *string     `json:"name,omitempty"`
 	Points [][]float64 `json:"points,omitempty"`
@@ -362,8 +364,6 @@ func (a worldAsk) wrong() string {
 		return routeOK(a.Points)
 	case a.Name != nil || a.Points != nil:
 		return "a route or a square of land, not both"
-	case a.Far == nil:
-		return "far: true or false"
 	case len(a.Origin) != 2 || slices.ContainsFunc(a.Origin, func(v *float64) bool { return v == nil || math.Abs(*v-round6(*v)) > 1e-9 }) ||
 		math.Abs(*a.Origin[0]) > squareMostLat || math.Abs(*a.Origin[1]) > 180:
 		return fmt.Sprintf("origin: [lat, lon] in degrees, 6 decimals at most, lat to %d", squareMostLat)
@@ -376,8 +376,12 @@ func (a worldAsk) wrong() string {
 // squareKey: the key of a square of land, the hex SHA-256 of what is asked as
 // JSON: a route's text (worldKey) is a list, so no route has the same.
 func (a worldAsk) squareKey() string {
-	return sha(fmt.Sprintf(`{"origin":[%s,%s],"square":[%d,%d],"far":%t}`,
-		jsNumber(*a.Origin[0]), jsNumber(*a.Origin[1]), *a.Square[0], *a.Square[1], *a.Far))
+	far := ""
+	if a.Far != nil {
+		far = fmt.Sprintf(`,"far":%t`, *a.Far)
+	}
+	return sha(fmt.Sprintf(`{"origin":[%s,%s],"square":[%d,%d]%s}`,
+		jsNumber(*a.Origin[0]), jsNumber(*a.Origin[1]), *a.Square[0], *a.Square[1], far))
 }
 
 func sha(text string) string {
@@ -455,7 +459,7 @@ func (w *worlds) post(rw http.ResponseWriter, r *http.Request) {
 	body := json.NewDecoder(http.MaxBytesReader(rw, r.Body, worldBody))
 	body.DisallowUnknownFields()
 	if body.Decode(&in) != nil {
-		http.Error(rw, "a route: {name, points: [[lat, lon, ele?], ...]}, or a square of land: {origin: [lat, lon], square: [i, j], far}", http.StatusBadRequest)
+		http.Error(rw, "a route: {name, points: [[lat, lon, ele?], ...]}, or a square of land: {origin: [lat, lon], square: [i, j], far?}", http.StatusBadRequest)
 		return
 	}
 	if why := in.wrong(); why != "" {

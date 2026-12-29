@@ -611,6 +611,17 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 .world-side { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--paper); border-radius: 16px 16px 0 0; }
 .world-side .routes-list { padding-top: 10px; }
 .own-routes { flex: 1; overflow: auto; display: flex; flex-direction: column; gap: 12px; max-width: 640px; margin-inline: auto; padding: 8px var(--pad) calc(24px + var(--b)); }
+/* Where one starts exploring: a map with a dot for each start, the list of them, over it the chosen one. */
+.starts .routes-main { flex-direction: column; }
+.start-map { position: relative; flex: 0 0 50%; min-height: 190px; display: flex; flex-direction: column; }
+.start-map .hint { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0 var(--pad) 8px; color: var(--ink); }
+.start-map .hint .icon { flex: none; width: 20px; height: 20px; }
+.starts .start-map .map { flex: 1; height: auto; min-height: 0; border-radius: 0; }
+.map .dot circle { fill: var(--go); stroke: var(--paper); stroke-width: 3; }
+.map .dot.on circle, .map .pin { fill: var(--lead); stroke: var(--ink); stroke-width: 3; }
+.map .dot text { fill: #fff; font-weight: 800; font-size: 16px; text-anchor: middle; }
+.start-one { display: flex; align-items: center; gap: 12px; padding: 12px var(--pad); border-bottom: 2px solid var(--line); }
+.start-one b, .start-one small { display: block; line-height: 1.3; }
 @media (max-width: 360px) {
   .route-card .tag { top: 8px; padding: 4px 6px 1px; font-size: 13px; }
   .route-card .about { padding-inline: 8px; }
@@ -632,8 +643,8 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
   .three-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); flex: 1; }
   .three-cards .scene-pic { flex: 1 0 auto; min-height: 150px; }
   .three-cards .scene-pic img { position: absolute; inset: 0; }
-  .routes[data-view=world] .routes-main { flex-direction: row; }
-  .globe { flex: 1; }
+  :is(.routes[data-view=world], .starts) .routes-main { flex-direction: row; }
+  .globe, .start-map { flex: 1; }
   .world-side { flex: 0 0 min(400px, 44%); border-radius: 0; }
 }
 @media (min-width: 900px) {

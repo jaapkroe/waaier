@@ -142,6 +142,9 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // Alone up the Alpe, in its 3D world, with the meter.
   await page.evaluate(() => { localStorage.setItem('waaier.solo', JSON.stringify({ plan: { mode: 'ride', route: 'huez', even: true, together: false, bots: 2 }, road: null })); localStorage.setItem('waaier.world3d', 'true'); localStorage.setItem('waaier.resources', 'true'); });
   await tap(/Alleen rijden/); await see('solo');
+  // Where one starts exploring.
+  await page.getByRole('radio', { name: 'Verkennen' }).click(); await page.getByRole('button', { name: /waar deze route begint/ }).click();
+  await page.getByRole('button', { name: 'Begin hier' }).waitFor(); await sleep(500); await see('start'); await tap('Alle startpunten'); await sleep(300); await see('start-all'); await page.keyboard.press('Escape');
   await page.getByRole('radio', { name: 'Training' }).click();
   await tap(/Wijzig/); await see('workouts');
   // A plan of a few weeks, and the next of it ready in the list.

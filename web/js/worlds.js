@@ -80,11 +80,13 @@ async function send(body) {
   return s;
 }
 
-// The square of land [i, j] (engine/world/squares.js) beside a world of ours, for who explores: the address of its file, once the server has
-// made it; undefined where it does not, or nobody waits for it any more (still()). Throws where it cannot be asked.
-export async function square({ lat0, lon0, far }, [i, j], still) {
+// The square of land [i, j] (engine/world/squares.js) beside the world one explores, or of a frame without far the first one: the address of
+// its file, once the server has made it; undefined where it does not, or nobody waits for it any more (still()). told(s): what the server
+// says of it meanwhile. Throws where it cannot be asked.
+export async function square({ lat0, lon0, far }, [i, j], still, told = () => {}) {
   const { key } = await send({ origin: [r6(lat0), r6(lon0)], square: [i, j], far });
   for (let s = states.get(key); still(); s = await ask(key)) {
+    told(s);
     if (s.state === 'done') return api(`/api/worlds/${key}/${s.index[0].file}`);
     if (s.state !== 'queued' && s.state !== 'baking') return undefined;
     await new Promise(r => setTimeout(r, BAKING));

@@ -45,11 +45,11 @@ drag it to look around.
 | <img src="docs/screenshots/strade.webp" width="410" alt="A white gravel road in Tuscany in the evening"><br>Tuscany's white roads | <img src="docs/screenshots/chapman.webp" width="410" alt="Under the gallery of Chapman’s Peak Drive, high above the sea"><br>Chapman's Peak, near Cape Town |
 | <img src="docs/screenshots/stelvio.webp" width="410" alt="The climb to the Stelvio in the rain"><br>The Stelvio. You asked for rain | <img src="docs/screenshots/flat.webp" width="410" alt="A hill in South Limburg drawn flat, with cows"><br>The same world in 2D, cows included |
 
-**Explore.** Alone, you need no route: start where one of ours does and choose
-your own turns, left, right or straight on, for as long as you like: the server
-makes the land ahead of you as you ride. At a junction the way you take lies on
-the road in colour, with a white arrow for each other one, and where a road ends
-you turn round.
+**Explore.** Alone, you need no route: start where one of ours does, or tap any
+place on the map, and choose your own turns, left, right or straight on, for as
+long as you like: the server makes the land ahead of you as you ride. At a
+junction the way you take lies on the road in colour, with a white arrow for each
+other one, and where a road ends you turn round.
 
 <img src="docs/screenshots/explore.webp" width="840" alt="Before a junction in Amsterdam, with the way to the left on the road in colour and a white arrow for each other one">
 

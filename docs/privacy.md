@@ -117,8 +117,9 @@ in een groep, en voor elke rit alleen die je bewaart. Er staat in:
 
 Je hartslag, vermogen, snelheid, trapfrequentie, gewicht, leeftijd en FTP staan
 er nooit in. Je gemiddelde snelheid volgt wel uit de tijd en de afstand. Van een
-eigen route of training staat er alleen dat het een eigen is, niet de naam. Wie
-alleen meekijkt of coacht staat er niet in.
+eigen route of training staat er alleen dat het een eigen is, niet de naam, en
+van een eigen startplek bij het verkennen niet waar die is. Wie alleen meekijkt
+of coacht staat er niet in.
 
 Blokkeer of meld je een renner, dan komt dat er ook in, met van jullie allebei
 de naam, het IP-adres, de browser en die code, ook als je alleen meekijkt. Bij
@@ -150,8 +151,9 @@ toestel. Wat hij zegt gaat nergens heen.
 
 De kaart onder een rit of een route is [die van OpenStreetMap]. Onze server
 haalt de stukjes bij [tile.openstreetmap.org]: alleen van waar je reed, waar de
-route gaat of waar je de kaart heen sleept, zonder je IP-adres en zonder wie je
-bent. Hij bewaart ze vier weken, zonder wie ze vroeg.
+route gaat, waar je de kaart heen sleept of waar je een startplek zoekt, zonder
+je IP-adres en zonder wie je bent. Hij bewaart ze vier weken, zonder wie ze
+vroeg.
 
 ### De 3D-wereld van je eigen route
 
@@ -171,14 +173,16 @@ niemand hem [acht weken] ophaalde, of eerder als de ruimte op is. De
 kaartgegevens die de server las, bewaart hij een tijd (hooguit 1 GB) en de
 hoogtes vier weken, zonder wie ze vroeg.
 
-### Verkennen voorbij de rand van een route
+### Verkennen
 
 [Als deze server het aanbiedt. Zo niet, laat dit dan weg.]
 
 Verken je, dan vraagt je browser onze server vanaf het begin om het land binnen
-3 km van je dat niet in de 3D-wereld van de route zit, steeds een vierkant van
-4 km. De server maakt daar op dezelfde manier een 3D-wereld van. Hij krijgt dus
-te zien waar je verkent, en Amazon en Mapterhorn zien welk gebied, niet van wie.
+3 km van je dat niet in de 3D-wereld van de route zit, steeds een vierkant van 4
+km. Begin je op een eigen plek op de kaart, dan vraagt hij zodra je die kiest om
+een vierkant eromheen; de plek zelf blijft op je toestel. De server maakt daar
+op dezelfde manier een 3D-wereld van. Hij krijgt dus te zien waar je verkent, en
+Amazon en Mapterhorn zien welk gebied, niet van wie.
 
 De server bewaart het vierkant voor iedereen die daar verkent, zonder wie erom
 vroeg. Het verdwijnt zoals de wereld van een eigen route.
@@ -337,8 +341,9 @@ group, and for each ride alone that you keep. It has:
 
 Your heart rate, power, speed, cadence, weight, age and FTP are never in it.
 Your average speed does follow from the time and the distance. Of a route or
-workout of your own it says only that it is your own, not its name. Who only
-watches or coaches is not in it.
+workout of your own it says only that it is your own, not its name, and of a
+place of your own where you started exploring not where it is. Who only watches
+or coaches is not in it.
 
 If you block or report a rider, that goes in too, with the name, the IP address,
 the browser and that code of both of you, also when you only watch. A report has
@@ -367,9 +372,9 @@ device. What it says goes nowhere.
 ### The map
 
 The map under a ride or a route is [OpenStreetMap's]. Our server gets the pieces
-from [tile.openstreetmap.org]: only of where you rode, where the route goes or
-where you drag the map to, without your IP address and without who you are. It
-keeps them for four weeks, without who asked.
+from [tile.openstreetmap.org]: only of where you rode, where the route goes,
+where you drag the map to or where you look for a start, without your IP address
+and without who you are. It keeps them for four weeks, without who asked.
 
 ### The 3D world of your own route
 
@@ -389,14 +394,16 @@ and whoever does not have it cannot guess it. It goes when nobody fetched it for
 keeps for a while (1 GB at most) and the heights for four weeks, without who
 asked.
 
-### Exploring past the edge of a route
+### Exploring
 
 [If this server offers it. If not, leave this out.]
 
 When you explore, your browser asks our server from the start on for the land
 within 3 km of you that is not in the 3D world of the route, a square of 4 km at
-a time. The server makes a 3D world of that in the same way. So it gets to see
-where you explore, and Amazon and Mapterhorn see which area, not whose.
+a time. If you start at a place of your own, it asks for a square round that as
+soon as you choose it; the place itself stays on your device. The server makes a
+3D world of that in the same way. So it gets to see where you explore, and
+Amazon and Mapterhorn see which area, not whose.
 
 The server keeps the square for everyone who explores there, without who asked.
 It goes as the world of a route of your own does.

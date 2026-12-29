@@ -37,6 +37,7 @@ ui: ## the browser checks (npm i --no-save playwright first)
 	node test/ui/app.mjs
 	node test/ui/pictures.mjs
 	node test/ui/explore.mjs
+	node test/ui/place.mjs
 	node test/ui/life.mjs
 	node test/ui/outfit.mjs
 	node test/ui/review.mjs

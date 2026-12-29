@@ -223,6 +223,14 @@ test('two squares of land beside each other are the same where both lie', async 
   assert.deepEqual([houses(a).length, houses(a)], [3, houses(b)], 'the houses');
 });
 
+// The first square of who starts at a place of their own has no world beside it to say whether there are mountains: its heights do.
+test('a square of which nobody says whether it lies in the mountains finds that out', async () => {
+  const { plan, bytes } = overture({ land: [], segment: [], division: [{ country: 'FR', subtype: 'locality', ...point(at([2000, 2000])) }] });
+  const far = async (high, more) => !!unzip(await bake(null, { origin: [LAT, LON], square: [0, 0], ...more },
+    { plan, bytes, dem: async () => tile((x, y) => 900 + high * Math.sin(x / 9) * Math.cos(y / 7)), cover: async () => null })).far;
+  assert.deepEqual([await far(40), await far(400), await far(400, { far: false })], [false, true, false]);
+});
+
 // S3 has each release of Overture Maps for 60 days: a bake reads the newest that has been out a week, or what there is.
 test('a bake takes the newest release that has been out a week', () => {
   const there = ['2026-12-16.0', '2026-11-18.0', 'old'], on = day => newestOf(there, Date.parse(day));

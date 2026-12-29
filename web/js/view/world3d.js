@@ -67,7 +67,7 @@ const ALIVE = 15; // pictures a second of who is along the road, while nothing e
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
 export class World3D {
-  // overlay: the drawn World, whose canvas the names go on. id: worldOf's.
+  // overlay: the drawn World, whose canvas the names go on. id: worldFor's.
   // sky: the season, time and weather (engine/sky.js's skyOf), and the ride's wind; none: a
   // summer's day. lines: those across the road (engine/lines.js). explorer: whose
   // road grows as one rides it (engine/explore.js); else none. Nothing is
@@ -102,7 +102,7 @@ export class World3D {
     // they come as it bakes them; waiting: one under the rider is not baked
     // yet.
     this.id = id;
-    this.pieces = piecesOf(id, route);
+    this.pieces = explorer ? [{ from: 0, to: Infinity, url: id }] : piecesOf(id, route);
     this.held = this.file = null;
     this.waiting = !this.pieces[0]?.url;
     this.since = 0; // when the first was built

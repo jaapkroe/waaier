@@ -17,6 +17,9 @@ export const load3d = () => (coming ||= import('./world3d.js').then(m => { World
 // baked, once it is there (worlds.js), 'gpx:' and its key.
 export const worldOf = (id, route) => (id === 'gpx' ? served(route) : app.roads.find(r => r.id === id)?.world ? id : null);
 
+// ... and that of a ride (session.js): of who explores the file of the land they began in.
+export const worldFor = s => (s.explorer ? s.explorer.graph.url : worldOf(s.plan?.route, s.route));
+
 // Where the world of one of ours is.
 export const worldUrl = id => new URL(`../../worlds/${id}.bin`, import.meta.url).href;
 

@@ -291,9 +291,11 @@ Who explores past the edge of a route's world gets the land beside it the same
 way: a square of 4 km at a time, of the grid in
 `web/js/engine/world/squares.js`.
 
-- `POST /api/worlds` with `{origin: [lat, lon], square: [i, j], far}` asks for
+- `POST /api/worlds` with `{origin: [lat, lon], square: [i, j], far?}` asks for
   one. `origin` is the frame of the route's world, its `lat0` and `lon0`; `far`
-  says whether that world has mountains round it. The answer is as for a route:
+  says whether that world has mountains round it. Who starts at a place of their
+  own has no world yet: their first square is asked for without `far`, in a frame
+  round that place, and its own heights say so. The answer is as for a route:
   the key, how far it is and the `index`, of one piece.
 
 Everyone who explores there gets the same square, so it is baked once. Its file
@@ -429,7 +431,8 @@ Of each rider it has the name they ride under, their address, their browser, a
 code made from their browser's random key, and how far they rode. Never how
 hard: no heart rate, power, speed, cadence, weight, age or FTP. Only the average
 speed follows from the start, the end and the distance. A route or workout of
-your own is in it as `Eigen route` and `Eigen training`, without its name.
+your own is in it as `Eigen route` and `Eigen training`, without its name, and a
+place where you started exploring as `Eigen startplek`, without where that is.
 Whoever only watches or coaches is not in it, unless they block or report
 someone, or are blocked or reported.
 

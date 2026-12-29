@@ -50,6 +50,16 @@ export function place(view, p) {
   return [x - view.left, y - view.top];
 }
 
+// ... and which place lies at [x, y] in it, and the view with a place in its middle.
+export function placeAt(view, [x, y]) {
+  const n = TILE * 2 ** view.z, lon = ((view.left + x) / n) * 360 - 180, lat = (Math.atan(Math.sinh(Math.PI * (1 - (2 * (view.top + y)) / n))) * 180) / Math.PI;
+  return [lat, ((((lon + 180) % 360) + 360) % 360) - 180];
+}
+export function centred(p, z, w, h) {
+  const [x, y] = pixel(p, z);
+  return { z, w, h, left: Math.round(x - w / 2), top: Math.round(y - h / 2) };
+}
+
 // The tiles that cover the box: [{ z, x, y, left, top, w, h }], left and top
 // where it goes in the box, w × h how large: TILE, or at a zoom with a
 // fraction those of the next zoom, smaller, in whole pixels without a gap.

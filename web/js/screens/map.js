@@ -6,7 +6,7 @@
 // the road alone on an empty ground, zoomed the same way. The road, its
 // start (green), its end (dark) and which way it goes, drawn over them.
 import { unpack } from '../engine/route.js';
-import { ZOOMS, cover, fill, fit, pixel, place, sketch, zoomAt } from '../engine/tiles.js';
+import { ZOOMS, centred, cover, fill, fit, pixel, place, sketch, zoomAt } from '../engine/tiles.js';
 import { fetchRoad, roadOf } from '../roads.js';
 import { T, btn, h, sheet } from '../ui.js';
 import { api } from '../where.js';
@@ -102,15 +102,20 @@ function gestures({ pan, zoom }) {
     tapped: e => !e.detail || !pulled }; // no detail: a key
 }
 
-// The map of a road [[lat, lon]]; tiles: { credit } from GET /api/config, or
-// null for none. It fits the whole road in the box as it is, again when the
-// box changes (a phone turns) while the rider has not moved it.
-export function roadMap(ll, tiles) {
+// The map of a road [[lat, lon]].
+export const roadMap = (ll, tiles) => lookMap({ tiles, name: T('De hele weg', 'The whole road', 'Die ganze Straße', 'Toute la route'), draw: v => road(ll.map(q => place(v, q))),
+  whole: (w, ht, foot) => fit(ll, w, ht, [PAD, PAD, PAD + foot, PAD]) }).el;
+
+// A map to look around in. tiles: { credit } from GET /api/config, or null;
+// draw(view): what lies over them; whole(w, h, foot): the view of all of it,
+// foot px under the credit, shown until the rider moves it, and name the
+// button back to that; tap([x, y], view). look(at, z) goes to [lat, lon].
+export function lookMap({ tiles, whole: all, draw: drawn, name, tap }) {
   const layer = h('div', { class: 'tiles', 'aria-hidden': 'true' });
   const over = svg('svg', { 'aria-hidden': 'true' });
   const credit = tiles && h('small', { class: 'credit' }, '© ', h('a', { href: 'https://www.openstreetmap.org/copyright', target: '_blank', rel: 'noopener' },
     T('OpenStreetMap-bijdragers', 'OpenStreetMap contributors', 'OpenStreetMap-Mitwirkende', 'contributeurs OpenStreetMap')), tiles.credit ? `, ${tiles.credit}` : '');
-  let [view, whole, moved, frame, got] = [null, null, false, 0, 0];
+  let [view, whole, moved, frame, got, goal] = [null, null, false, 0, 0, null];
   let imgs = new Map(); // z/x/y: the tiles in the box now
   const draw = () => { frame ||= requestAnimationFrame(paint); };
   const zoom = (dz, at) => {
@@ -121,8 +126,7 @@ export function roadMap(ll, tiles) {
   };
   const closer = btn(T('Dichterbij', 'Zoom in', 'Vergrößern', 'Zoomer'), () => zoom(1), { ic: 'plus', bare: true });
   const further = btn(T('Verder weg', 'Zoom out', 'Verkleinern', 'Dézoomer'), () => zoom(-1), { ic: 'minus', bare: true });
-  const back = btn(T('De hele weg', 'The whole road', 'Die ganze Straße', 'Toute la route'),
-    () => { [view, moved] = [whole, false]; draw(); }, { ic: 'fit', bare: true, hidden: true });
+  const back = btn(name, () => { [view, moved] = [whole, false]; draw(); }, { ic: 'fit', bare: true, hidden: true });
   // Not one tile comes (offline, or the server cannot reach its source): the road alone.
   const miss = () => {
     if (got || !tiles || ![...layer.children].every(i => i.complete && !i.naturalWidth)) return;
@@ -147,7 +151,7 @@ export function roadMap(ll, tiles) {
       layer.replaceChildren(...now.values());
     }
     over.setAttribute('viewBox', `0 0 ${v.w} ${v.h}`);
-    over.replaceChildren(...road(ll.map(q => place(v, q))));
+    over.replaceChildren(...drawn(v));
     closer.disabled = v.z >= ZOOMS[1];
     further.disabled = v.z <= ZOOMS[0];
     back.hidden = !moved;
@@ -162,17 +166,25 @@ export function roadMap(ll, tiles) {
     },
     zoom,
   });
-  const box = h('div', { class: 'map' + (tiles ? ' tiled' : ''), ...hands.on },
+  const click = e => {
+    if (!tap || !view || e.target.closest('button, a') || !hands.tapped(e)) return;
+    const r = box.getBoundingClientRect();
+    tap([e.clientX - r.left, e.clientY - r.top], view);
+  };
+  const box = h('div', { class: 'map' + (tiles ? ' tiled' : ''), onclick: click, ...hands.on },
     tiles && layer, over, h('div', { class: 'zoom' }, closer, further, back), credit);
 
   new ResizeObserver(([e]) => {
     const [w, ht] = [Math.round(e.contentRect.width), Math.round(e.contentRect.height)];
     if (w < 60 || ht < 60 || (view && w === view.w && ht === view.h)) return; // gone from the screen, or as it was
-    whole = fit(ll, w, ht, [PAD, PAD, PAD + (tiles ? CREDIT : 0), PAD]);
-    view = moved && view ? sized(view, w, ht) : whole;
+    whole = all(w, ht, tiles ? CREDIT : 0);
+    view = goal ? centred(...goal, w, ht)
+      : moved && view ? sized(view, w, ht) : whole;
+    goal = null;
     draw();
   }).observe(box);
-  return box;
+  const look = (at, z) => { goal = view ? null : [at, z]; moved = true; if (view) { view = centred(at, z, view.w, view.h); draw(); } };
+  return { el: box, draw: () => view && draw(), look };
 }
 
 // The map in a corner of the ride, north up: the route and everyone's dot

@@ -1,6 +1,6 @@
-// Exploring on the screen (engine/explore.js): fetching the roads of a
-// route's world as a ride alone begins, and on the way those of the land
-// beside it, and the three buttons, or keys, one chooses one's turns with.
+// Exploring on the screen (engine/explore.js): fetching the roads of the
+// land one starts in and, on the way, those of the land beside it, and the
+// three buttons, or keys, one chooses one's turns with.
 import { at, startOf } from '../engine/route.js';
 import { BEYOND, boxOf } from '../engine/world/squares.js';
 import { app } from '../main.js';
@@ -8,13 +8,13 @@ import { T, btn, fmt, h, icon } from '../ui.js';
 import { worldUrl } from '../view/choice3d.js';
 import { square } from '../worlds.js';
 
-// The roads of the world in a file; of a square of land beside it with land, box and roads (view/scenery-worker.js). Rejects where a file
-// does not come.
-const roadsIn = (url, of = { roads: {} }) => new Promise((done, fail) => {
+// The roads of the world in a file (url: that file); of a square of land beside it with land, box and roads (view/scenery-worker.js). Rejects
+// where a file does not come.
+export const roadsIn = (url, of = { roads: {} }) => new Promise((done, fail) => {
   const worker = new Worker(new URL('../view/scenery-worker.js', import.meta.url), { type: 'module' });
   const end = fn => x => { worker.terminate(); fn(x); };
   worker.onmessage = ({ data }) => {
-    if (data.graph) end(done)(data.graph);
+    if (data.graph) end(done)(Object.assign(data.graph, { url }));
     else if (data.error) end(fail)(new Error(data.error));
   };
   worker.onerror = e => end(fail)(new Error(e.message || 'worker'));
@@ -33,12 +33,12 @@ export async function explorerOf(id, route) {
 const LOOK = 4000, AGAIN = 60000; // ms: until it is looked again whether more is wanted
 function fetchLand(session) {
   let on = !!app.config.worlds, timer = 0;
-  const { explorer, plan } = session, { graph } = explorer, d = () => session.ride.d || 0, off = new Map(); // [i, j] as text → until when it waits
+  const { explorer } = session, { graph } = explorer, d = () => session.ride.d || 0, off = new Map(); // [i, j] as text → until when it waits
   const next = async () => {
     const at = explorer.wanted(d(), q => off.get(q.join()) > Date.now());
     if (at) try {
       const url = await square(graph, at, () => on), box = boxOf(at, BEYOND);
-      const roads = url && await roadsIn(worldUrl(plan.route), { land: [...explorer.files(box), url], box, roads: { box: boxOf(at), hole: graph.box, rides: graph.rides } });
+      const roads = url && await roadsIn(graph.url, { land: [...explorer.files(box), url], box, roads: { box: boxOf(at), hole: graph.box, rides: graph.rides } });
       if (on && roads) explorer.add(at, roads, url, d());
     } catch { /* not now */ }
     if (at && !explorer.land.has(at.join())) off.set(at.join(), Date.now() + AGAIN);

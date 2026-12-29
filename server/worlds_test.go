@@ -94,7 +94,8 @@ func TestWorldQueue(t *testing.T) {
 // A square of land beside a route's world: the hex here came from sha256sum
 // of what is asked as JSON writes it, so a route's list of points is never
 // the same text. The noise a browser's sums leave in the 15th decimal is no
-// other square; another frame, square or far is.
+// other square; another frame, square or far is, and so is none (the first
+// square of who starts at a place of their own).
 func TestSquareKey(t *testing.T) {
 	const want = "0fb9f23211cc03d6da779c7369bb4fa59faf138290941f407e03d4ef649ab2cb"
 	_, mux := squaresAsked(t)
@@ -102,6 +103,9 @@ func TestSquareKey(t *testing.T) {
 	_, noise := postWorld(mux, "192.0.2.1", `{"far":true,"square":[-1,2],"origin":[45.092750000000002,6.0108900000000007]}`)
 	if got.Key != want || noise.Key != want {
 		t.Errorf("keys %s and %s, want %s", got.Key, noise.Key, want)
+	}
+	if code, p := postWorld(mux, "192.0.2.9", `{"origin":[45.09275,6.01089],"square":[-1,2]}`); code != 200 || p.Key != "d23c6a72112b322e53aebb505919ae932c99f92c031f2bcff1df3350d4e2dcab" {
+		t.Errorf("without far: %d, key %s", code, p.Key)
 	}
 	for i, other := range []string{`{"origin":[45.09275,6.01088],"square":[-1,2],"far":true}`, `{"origin":[45.09275,6.01089],"square":[2,-1],"far":true}`,
 		`{"origin":[45.09275,6.01089],"square":[-1,2],"far":false}`} {
@@ -118,8 +122,8 @@ func TestSquareKey(t *testing.T) {
 // whole queue.
 func TestSquareAsks(t *testing.T) {
 	w, mux := squaresAsked(t)
-	for _, bad := range []string{`{}`, `{"origin":[45,6],"square":[0,0]}`, `{"origin":[45,6],"far":true}`, `{"square":[0,0],"far":true}`,
-		`{"origin":[45,6],"square":[0,0],"far":null}`, `{"origin":[45,6],"square":[0,0],"far":1}`,
+	for _, bad := range []string{`{}`, `{"origin":[45,6],"far":true}`, `{"square":[0,0],"far":true}`,
+		`{"origin":[45,6],"square":[0,0],"far":1}`,
 		`{"origin":[80.1,6],"square":[0,0],"far":true}`, `{"origin":[45,-180.1],"square":[0,0],"far":true}`, `{"origin":[45,null],"square":[0,0],"far":true}`,
 		`{"origin":[45],"square":[0,0],"far":true}`, `{"origin":[45,6,0],"square":[0,0],"far":true}`, `{"origin":[45.1234567,6],"square":[0,0],"far":true}`,
 		`{"origin":[45,1e999],"square":[0,0],"far":true}`, `{"origin":["45",6],"square":[0,0],"far":true}`,

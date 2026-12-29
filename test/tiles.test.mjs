@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { TILE, ZOOMS, cover, fill, fit, pixel, place, sketch, zoomAt } from '../web/js/engine/tiles.js';
+import { TILE, ZOOMS, centred, cover, fill, fit, pixel, place, placeAt, sketch, zoomAt } from '../web/js/engine/tiles.js';
 import { spot, unpack } from '../web/js/engine/route.js';
 import { ROADS } from './roads.mjs';
 
@@ -110,6 +110,17 @@ test('tiles: zoomed in and out, the point under the finger stays put, within the
   assert.deepEqual(zoomAt(zoomAt(v, 1), -1), v);
   assert.equal(zoomAt({ ...v, z: ZOOMS[1] }, 1).z, ZOOMS[1]);
   assert.equal(zoomAt({ ...v, z: ZOOMS[0] }, -2).z, ZOOMS[0]);
+});
+
+// A tap on the map: the place under it, also where the map goes round the world.
+test('tiles: which place lies under a tap, and a place in the middle of the box', () => {
+  for (const p of [[52.0123, 5.9], [-45.03, 168.66], [79.9, -179.9]]) for (const z of [3, 13, 17]) {
+    const v = centred(p, z, 390, 300), deg = 360 / (TILE * 2 ** z), spot = [101, 77];
+    const mid = place(v, p), q = placeAt(v, spot), n = TILE * 2 ** z, [x, y] = place(v, q);
+    assert.ok(Math.abs(mid[0] - 195) <= 0.51 && Math.abs(mid[1] - 150) <= 0.51, `${mid}`);
+    placeAt(v, mid).forEach((c, k) => assert.ok(Math.abs(c - p[k]) < deg / 100, `${c} for ${p[k]}`));
+    assert.ok(Math.abs(q[1]) <= 180 && Math.abs(((x - spot[0]) % n + 1.5 * n) % n - n / 2) < 0.01 && Math.abs(y - spot[1]) < 0.01, `${z}: ${x}, ${y}`);
+  }
 });
 
 test('tiles: a road as a small drawing, north up, in 0 to 99, with the points where it turns', () => {

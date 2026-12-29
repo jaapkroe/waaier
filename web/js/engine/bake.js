@@ -17,7 +17,8 @@
 //     covers, and the number of its first point in the route (own's first).
 //     A square of land beside a route's world (world/squares.js) has no
 //     route: null, and options has square, [i, j], origin, the frame of
-//     that world, and far, whether that has mountains round it.
+//     that world, and far, whether that has mountains round it; without far
+//     it is the first one, where one starts, and its own heights say so.
 //   sources: plan(type, box) → a Promise of the plan of GET
 //     /api/overture/plan (docs/server.md) of one of Overture's types (THEMES)
 //     for box ([w, s, e, n], degrees); bytes(file, start, length) → a
@@ -100,10 +101,11 @@ const RANK = { church: 5, hotel: 4, cafe: 3, museum: 2, shop: 1, monument: 0 };
 // then 1500 m round it, as Calobra and Lavaux have.
 // The grids coarse away from the route, as every world's; a square of land,
 // which has none, in full, with the mountains of the world it lies beside.
+const HILLY = 300; // m between the lowest and the highest
 export function defaults(route, { square, far } = {}) {
   let lo = Infinity, hi = -Infinity;
   for (const e of route?.ele ?? []) if (Number.isFinite(e)) { lo = Math.min(lo, e); hi = Math.max(hi, e); }
-  if (!square) far = hi - lo >= 300;
+  if (!square) far = hi - lo >= HILLY;
   return { margin: far ? 1500 : 1000, far, coarse: !square };
 }
 
@@ -350,6 +352,7 @@ export async function bake(route, options, sources, progress = () => {}) {
   const grid = await heights(lats, lons, DETAIL, async (z, x, y) => { const tile = await dem(z, x, y); if (tile && z === DETAIL) close.add(`${x}/${y}`); return tile; }, queue);
   // Whether they are closely measured all along the road: the open sea beside it never is.
   const measured = xs.every((x, i) => close.has(tileOf(lat0 + ys[i] / M, lon0 + x / kx, DETAIL)));
+  o.far ??= hi(grid) - lo(grid) >= HILLY;
   const round = {};
   if (o.far) {
     tell('far');
