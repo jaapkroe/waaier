@@ -11,6 +11,8 @@ const out = process.argv[2], stop = await serve(), b = await launch();
 if (out) mkdirSync(out, { recursive: true });
 try {
   const { page, errors } = await rider(b, 'Jaap', {}, { width: 1280, height: 900, path: '#review', lang: 'en', touch: false });
+  // Nothing moves by itself: only the turning makes another picture, and a machine without a GPU has the time to take it.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   const shot = name => out && page.screenshot({ path: `${out}/${name}.png` });
   const button = name => page.getByRole('button', { name, exact: true }), radio = (group, name) => page.getByRole('radiogroup', { name: group }).getByRole('radio', { name, exact: true }).click();
   const part = name => radio('What would you like to see?', name), find = name => page.locator('.find').fill(name);
@@ -28,8 +30,10 @@ try {
   await shot('objects');
   await button('Look at oak').click();
   await seen();
-  const view = page.locator('.view'), before = await view.screenshot();
+  const view = page.locator('.view');
   await view.focus();
+  const before = await view.screenshot();
+  assert.ok(before.equals(await view.screenshot()), 'it moves by itself');
   for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowRight');
   await page.waitForTimeout(500);
   assert.ok(!before.equals(await view.screenshot()), 'it does not turn');
