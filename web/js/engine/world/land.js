@@ -2,7 +2,8 @@
 // colours, and those of the leaves, over the seasons.
 import { BASE } from '../looks.js';
 import { seasonal } from '../sky.js';
-import { BARE, leavesOf } from './kinds.js';
+import { leavesOf, ownLeaf } from './kin.js';
+import { BARE } from './kinds.js';
 import { blend, hash2, hex } from './maths.js';
 
 export const [GRASS, FARM, MEADOW, FOREST, HEATH, SAND, ROCK, TOWN, WATER, SEA, SNOW, WET, ORCHARD, PAVED, PARK, SCRUB, CEMETERY, PITCH, VINEYARD] = [...Array(19).keys()];
@@ -105,7 +106,7 @@ export const summer = k => {
 for (const m of MATERIALS) m.plain = m.plain ? hex(m.plain) : summer(m.lands[0]);
 
 // The other seasons, over summer: the ground and the five fields
-// (the leaves: kinds.js). Spring: fresh green, a field of rapeseed. Autumn:
+// (the leaves: kin.js). Spring: fresh green, a field of rapeseed. Autumn:
 // stubble and ploughed land. Winter: dull grass, bare fields.
 export const SEASON = {
   spring: {
@@ -128,7 +129,7 @@ export const SEASON = {
 for (const s of Object.values(SEASON)) for (const k in s.ground) s.ground[k] = [hex(s.ground[k][0]), hex(s.ground[k][1]), s.ground[k][2]];
 
 // The plants along the road, by the land they grow on (build), and the blooms of a tub (things.js).
-export const PLANTS = ['sward', 'grass', 'flowers', 'umbels', 'poppies', 'heather', 'fern', 'reed', 'blooms', 'weeds', 'brush'];
+export const PLANTS = ['sward', 'grass', 'tussock', 'flowers', 'daisies', 'umbels', 'poppies', 'spires', 'thistle', 'heather', 'fern', 'reed', 'blooms', 'weeds', 'brush'];
 // The pictures of the trees and the plants (generate/plants.py makes them;
 // docs/world3d.md, "Trees and plants"): sprays of leaves, needles or bare
 // twigs, of which each kind of tree has one (view/trees3d.js), and the plants, cut
@@ -143,6 +144,8 @@ export const SHEETS = [
   { name: 'sward', plain: [120, 134, 70] }, { name: 'heather', plain: [124, 98, 100] }, { name: 'umbels', plain: [138, 148, 104] }, { name: 'poppies', plain: [138, 106, 58] },
   { name: 'wheat', plain: [178, 148, 88] }, { name: 'maize', plain: [92, 126, 58] }, { name: 'blooms', plain: [138, 92, 58] },
   { name: 'weeds', plain: [92, 120, 62] }, { name: 'brush', plain: [84, 112, 60] },
+  { name: 'oak', plain: [94, 142, 78] }, { name: 'maple', plain: [98, 150, 82] }, { name: 'ash', plain: [108, 152, 92] }, { name: 'smooth-bark', plain: [136, 132, 122] },
+  { name: 'tussock', plain: [150, 142, 88] }, { name: 'daisies', plain: [127, 135, 95] }, { name: 'spires', plain: [111, 112, 78] }, { name: 'thistle', plain: [110, 122, 89] },
 ];
 export const sheetPicture = s => `plants/${s.name}.webp`;
 
@@ -164,7 +167,7 @@ export function seasonColours(season, lat, hill = false, place = {}) {
   }
   const fields = FIELDS.map((c, i) => blend(c, hex(s?.fields[i] || '#000000'), s ? k : 0));
   return {
-    ground, fields, leaf: leavesOf(season, k > 0.5, place.leaf), bare: new Set(season === 'winter' && k > 0.5 ? BARE.filter(x => !place.leaf?.[x]) : []),
+    ground, fields, leaf: leavesOf(season, k > 0.5, place.leaf), bare: new Set(season === 'winter' && k > 0.5 ? BARE.filter(x => !ownLeaf(place.leaf, x)) : []),
     season: s && k > 0.5 ? season : 'summer', flowers: !(['autumn', 'winter'].includes(season) && k > 0.5),
   };
 }
