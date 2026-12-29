@@ -1,5 +1,6 @@
 // The colour of a wood seen from afar, or from above: that of its crowns, of the kinds of tree the place has at that height.
 import { hex } from './maths.js';
+import { kinOf } from './kin.js';
 import { LOW, beltAt } from './kinds.js';
 
 const SHADED = 0.74; // of a leaf's colour, as crowns shade each other
@@ -10,7 +11,7 @@ export function crowns(S, now) {
   const known = new Map(), T = S.trees;
   return z => {
     const belt = beltAt(T, z), mix = belt ? belt[1] : T.forest || T.rest;
-    if (!known.has(mix)) known.set(mix, mix && of(Object.entries(mix), now));
+    if (!known.has(mix)) known.set(mix, mix && of(Object.entries(kinOf(mix, S.leaf)), now));
     return known.get(mix);
   };
 }

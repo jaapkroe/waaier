@@ -1,0 +1,4 @@
+/* Ce qu’iOS affiche la première fois qu’il demande (project.yml). */
+"NSBluetoothAlwaysUsageDescription" = "Pour connecter ton home-trainer, ta ceinture cardio et ton capteur de cadence.";
+"NSCameraUsageDescription" = "Pour que les autres de ton groupe te voient quand tu allumes ta caméra.";
+"NSMicrophoneUsageDescription" = "Pour que les autres de ton groupe t’entendent pendant un appel.";

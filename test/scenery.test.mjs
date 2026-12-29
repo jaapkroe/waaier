@@ -621,7 +621,7 @@ test('a tree has the pictures of its leaves and its bark', () => {
   const of = (kind, bare) => { const s = new Set(); for (const level of [0, 1]) layersOf(model(kind, level, 1, bare), s); return [...s].map(i => S.SHEETS[i].name).sort(); };
   assert.deepEqual(of('birch', false), ['birch', 'birch-bark']);
   assert.deepEqual(of('birch', true), ['birch-bark', 'twigs']);
-  assert.deepEqual(of('oak', false), ['bark', 'broad']);
+  assert.deepEqual(of('oak', false), ['bark', 'oak']);
   assert.deepEqual(of('pine', false), ['pine', 'pine-bark']);
 });
 
@@ -1489,7 +1489,8 @@ test('plants grow beside the road, as its land and the season have them', need('
   // The nearest of all its road, also where it comes back beside itself.
   const nearest = S.nearestD(w.route, s.lat0, s.lon0, null, w.route.lat.map((_, i) => i));
   const byStream = (x, y) => W.streams.some(({ w: wide, at }) => at.some(p => Math.hypot(p.x - x, p.y - y) < wide / 2 + 3));
-  for (const kind of S.PLANTS.filter(k => !['reed', 'heather', 'blooms'].includes(k))) assert.ok(s.trees[kind].length / 8 > 100, `${s.trees[kind].length / 8} of ${kind}`);
+  for (const kind of S.PLANTS.filter(k => !['reed', 'heather', 'blooms', 'tussock'].includes(k))) assert.ok(s.trees[kind].length / 8 > 100, `${s.trees[kind].length / 8} of ${kind}`);
+  assert.equal(s.trees.tussock.length, 0, 'pale tussocks grow on high, dry or heath land, not here');
   assert.ok(s.trees.sward.length / 8 > w.route.total * 2, 'the long grass goes on along it');
   assert.equal(s.stats.plants, S.PLANTS.reduce((n, k) => n + s.trees[k].length / 8, 0));
   for (const kind of S.PLANTS) {

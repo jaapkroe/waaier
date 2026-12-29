@@ -4,7 +4,9 @@
   "kind": "cobbles",
   "hint": [
     "Koppenberg, Oude Kwaremont en Paterberg",
-    "Koppenberg, Oude Kwaremont and Paterberg"
+    "Koppenberg, Oude Kwaremont and Paterberg",
+    "Koppenberg, Oude Kwaremont und Paterberg",
+    "Koppenberg, Vieux Quaremont et Paterberg"
   ],
   "mood": ["race"],
   "view": { "at": 4136 },

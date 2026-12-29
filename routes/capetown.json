@@ -4,7 +4,9 @@
   "kind": "hills",
   "hint": [
     "Over de kliffen boven de oceaan",
-    "Over the cliffs above the ocean"
+    "Over the cliffs above the ocean",
+    "Über die Klippen hoch über dem Ozean",
+    "Sur les falaises au-dessus de l’océan"
   ],
   "mood": ["sea", "warm"],
   "view": { "at": 25349 },

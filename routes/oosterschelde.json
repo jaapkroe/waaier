@@ -4,7 +4,9 @@
   "kind": "flat",
   "hint": [
     "Stormvloedkering en Zeelandbrug, altijd wind",
-    "The storm surge barrier and the Zeelandbrug, always wind"
+    "The storm surge barrier and the Zeelandbrug, always wind",
+    "Sturmflutwehr und Zeelandbrücke, immer Wind",
+    "Le barrage anti-tempête et le pont de Zélande, toujours du vent"
   ],
   "mood": ["sea"],
   "view": { "at": 5442 },

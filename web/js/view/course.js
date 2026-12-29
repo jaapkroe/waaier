@@ -41,15 +41,23 @@ export function scale(metres) {
 const length = m => (m < 1000 ? `${m} m` : `${m / 1000} km`);
 // The surfaces one feels (route.js); a steel deck rides as asphalt. land:
 // the route's country.
-const SURFACE = { paving_stones: land => (setts(land) ? T('kasseien', 'cobbles') : T('klinkers', 'cobbles')), gravel: () => T('grind', 'gravel'),
-  dirt: () => T('onverhard', 'dirt'), unpaved: () => T('onverhard', 'unpaved') };
+const SURFACE = { paving_stones: land => (setts(land) ? T('kasseien', 'cobbles', 'Kopfsteinpflaster', 'pavés')
+  : T('klinkers', 'cobbles', 'Klinker', 'pavés')), gravel: () => T('grind', 'gravel', 'Schotter', 'gravier'),
+  dirt: () => T('onverhard', 'dirt', 'unbefestigt', 'terre'), unpaved: () => T('onverhard', 'unpaved', 'unbefestigt', 'non revêtu') };
 // What a stretch of the road (lines.js, marks) is called.
-export const stretch = x => (x.kind === 'sprint' ? T('Sprint', 'Sprint') : x.kind === 'cobbles' ? T('Kasseien', 'Cobbles') : T(`Klim ${x.id.slice(1)}`, `Climb ${x.id.slice(1)}`));
+export const stretch = x => (x.kind === 'sprint' ? T('Sprint', 'Sprint', 'Sprint', 'Sprint')
+  : x.kind === 'cobbles' ? T('Kasseien', 'Cobbles', 'Kopfsteinpflaster', 'Pavés') : T(`Klim ${x.id.slice(1)}`, `Climb ${x.id.slice(1)}`,
+    `Anstieg ${x.id.slice(1)}`, `Montée ${x.id.slice(1)}`));
 
 // Where the air comes from as I ride, by eighths of the way round to the right.
-const SIDES = () => [T('tegen', 'against you'), T('schuin tegen, van rechts', 'from ahead on the right'), T('van rechts', 'from the right'),
-  T('schuin mee, van rechts', 'from behind on the right'), T('mee', 'behind you'), T('schuin mee, van links', 'from behind on the left'),
-  T('van links', 'from the left'), T('schuin tegen, van links', 'from ahead on the left')];
+const SIDES = () => [T('tegen', 'against you', 'von vorn', 'de face'),
+  T('schuin tegen, van rechts', 'from ahead on the right', 'schräg von vorn, von rechts', 'de trois quarts face, par la droite'),
+    T('van rechts', 'from the right', 'von rechts', 'de la droite'),
+  T('schuin mee, van rechts', 'from behind on the right', 'schräg von hinten, von rechts', 'de trois quarts dos, par la droite'),
+    T('mee', 'behind you', 'von hinten', 'de dos'), T('schuin mee, van links', 'from behind on the left',
+      'schräg von hinten, von links', 'de trois quarts dos, par la gauche'),
+  T('van links', 'from the left', 'von links', 'de la gauche'),
+    T('schuin tegen, van links', 'from ahead on the left', 'schräg von vorn, von links', 'de trois quarts face, par la gauche')];
 // Air (wind.js's airAt) as an arrow the way it goes, up the way I ride: degrees
 // round to the right, by 15, so that it does not tremble; and which of SIDES.
 export const blowing = ({ head, side }) => ({ turn: Math.round((Math.atan2(side, -head) * 12) / Math.PI) * 15,
@@ -60,7 +68,8 @@ export const blowing = ({ head, side }) => ({ turn: Math.round((Math.atan2(side,
 export function windMark(wind) {
   const arrow = icon('up'), words = h('small', { class: 'sr' });
   let last;
-  return { el: h('i', { class: 'c-wind' }, arrow, h('span', { class: 'sr' }, T(' windkracht ', ' wind force ')), String(wind.bft), words),
+  return { el: h('i', { class: 'c-wind' }, arrow, h('span', { class: 'sr' }, T(' windkracht ', ' wind force ', ' Windstärke ', ' vent de force ')),
+    String(wind.bft), words),
     at(dir) {
       const { turn, from } = blowing(airAt(wind, dir));
       if (last === (last = `${turn} ${from}`)) return;
@@ -171,20 +180,26 @@ export class Course {
     const surface = SURFACE[surfaceAt(r, d)]?.(this.land);
     fill2(this.slope, h('b', {}, fmt.num(grade * 100, 1) + '%'), surface && h('span', { class: 'c-surface' }, ` ${surface}`));
     this.wind?.at(heading(r, d));
-    fill2(this.ele, icon('peak'), h('span', { class: 'sr' }, T(' hoogte ', ' height ')), `${fmt.num(Math.round(here))} m`);
+    fill2(this.ele, icon('peak'), h('span', { class: 'sr' }, T(' hoogte ', ' height ', ' Höhe ', ' altitude ')), `${fmt.num(Math.round(here))} m`);
     let what;
-    if (this.zoom === 'all' && r.grows) what = T(`${fmt.km(d - startOf(r), 1)} km verkend`, `${fmt.km(d - startOf(r), 1)} km explored`);
+    if (this.zoom === 'all' && r.grows) what = T(`${fmt.km(d - startOf(r), 1)} km verkend`, `${fmt.km(d - startOf(r), 1)} km explored`,
+      `${fmt.km(d - startOf(r), 1)} km erkundet`, `${fmt.km(d - startOf(r), 1)} km explorés`);
     else if (this.zoom === 'all') {
       const long = r.loop ? r.total : r.total - startOf(r), done = Math.max(0, o.back ? r.total - o.x : long - o.toGo);
-      what = (r.loop ? T(`ronde ${o.lap} · `, `lap ${o.lap} · `) : '') + `${fmt.km(done, 1)} / ${fmt.km(long, 1)} km` + (o.back ? T(' terug', ' back') : '');
-    } else if (o.top) what = T(`top over ${far(o.top.in)} · ${Math.round(o.top.gain)} m`, `top in ${far(o.top.in)} · ${Math.round(o.top.gain)} m`);
+      what = (r.loop ? T(`ronde ${o.lap} · `, `lap ${o.lap} · `, `Runde ${o.lap} · `, `tour ${o.lap} · `)
+        : '') + `${fmt.km(done, 1)} / ${fmt.km(long, 1)} km` + (o.back ? T(' terug', ' back', ' zurück', ' retour') : '');
+    } else if (o.top) what = T(`top over ${far(o.top.in)} · ${Math.round(o.top.gain)} m`, `top in ${far(o.top.in)} · ${Math.round(o.top.gain)} m`,
+      `Gipfel in ${far(o.top.in)} · ${Math.round(o.top.gain)} m`, `sommet dans ${far(o.top.in)} · ${Math.round(o.top.gain)} m`);
     else if (o.climb && o.climb.in < 3000) what = T(`klim over ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`,
-      `climb in ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`);
+      `climb in ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`,
+      `Anstieg in ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`, `côte dans ${far(o.climb.in)} · ${fmt.num(o.climb.grade * 100, 1)}%`);
     else if (r.grows) what = '';
-    else if (r.loop) what = T(`ronde ${o.lap} · nog ${far(o.toGo)}`, `lap ${o.lap} · ${far(o.toGo)} to go`);
-    else what = o.back ? T(`terug · nog ${far(o.toGo)}`, `back · ${far(o.toGo)} to go`) : T(`nog ${far(o.toGo)} tot het eind`, `${far(o.toGo)} to the end`);
+    else if (r.loop) what = T(`ronde ${o.lap} · nog ${far(o.toGo)}`, `lap ${o.lap} · ${far(o.toGo)} to go`,
+      `Runde ${o.lap} · noch ${far(o.toGo)}`, `tour ${o.lap} · encore ${far(o.toGo)}`);
+    else what = o.back ? T(`terug · nog ${far(o.toGo)}`, `back · ${far(o.toGo)} to go`, `zurück · noch ${far(o.toGo)}`, `retour · encore ${far(o.toGo)}`)
+      : T(`nog ${far(o.toGo)} tot het eind`, `${far(o.toGo)} to the end`, `Ende in ${far(o.toGo)}`, `fin dans ${far(o.toGo)}`);
     fill2(this.right, what);
-    if (this.pull) fill2(this.right, T('naar ', 'to '), h('b', {}, `km ${fmt.km(place(r, this.pull.d).x, 1)}`));
+    if (this.pull) fill2(this.right, T('naar ', 'to ', 'nach ', 'vers '), h('b', {}, `km ${fmt.km(place(r, this.pull.d).x, 1)}`));
     // The slope and what comes always, whole: where there is no room for all
     // of it, of the title the street goes, then all of it, then the height.
     const near = this.zoom !== 'all', on = near && markAt(this.marks, r, d), part = on ? stretch(on) : '', full = () => this.top.scrollWidth > this.top.clientWidth;
@@ -196,8 +211,11 @@ export class Course {
       if (!full()) break;
     }
     if (full()) this.ele.hidden = true;
-    const tap = this.zoom === 'all' ? T('Tik voor de 1,5 km om je heen.', 'Tap for the 1.5 km around you.') : T('Tik voor de hele route.', 'Tap for the whole route.');
-    const move = this.el.classList.contains('drags') ? T(' Sleep je bolletje om ergens anders te rijden.', ' Drag your dot to ride somewhere else.') : '';
+    const tap = this.zoom === 'all' ? T('Tik voor de 1,5 km om je heen.', 'Tap for the 1.5 km around you.',
+      'Tippe für die 1,5 km um dich herum.', 'Touche pour voir 1,5 km autour de toi.') : T('Tik voor de hele route.', 'Tap for the whole route.',
+        'Tippe für die ganze Strecke.', 'Touche pour voir tout le parcours.');
+    const move = this.el.classList.contains('drags') ? T(' Sleep je bolletje om ergens anders te rijden.', ' Drag your dot to ride somewhere else.',
+      ' Zieh deinen Punkt, um woanders zu fahren.', ' Fais glisser ton point pour rouler ailleurs.') : '';
     this.el.setAttribute('aria-label', `${title ? title + ': ' : ''}${this.left.textContent}, ${what}. ${tap}${move}`);
     this.el.dataset.zoom = this.zoom;
   }

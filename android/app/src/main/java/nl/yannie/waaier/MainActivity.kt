@@ -213,7 +213,7 @@ class MainActivity : Activity(), Shell {
         override fun onJsConfirm(view: WebView, url: String, message: String, result: JsResult): Boolean {
             var yes = false
             AlertDialog.Builder(this@MainActivity).setMessage(message).setPositiveButton("OK") { _, _ -> yes = true }
-                .setNegativeButton(Words.t("Annuleren", "Cancel"), null).setOnDismissListener { if (yes) result.confirm() else result.cancel() }.show()
+                .setNegativeButton(Words.t("Annuleren", "Cancel", "Abbrechen", "Annuler"), null).setOnDismissListener { if (yes) result.confirm() else result.cancel() }.show()
             return true
         }
     }
@@ -229,14 +229,17 @@ class MainActivity : Activity(), Shell {
             isClickable = true
             setPadding((24 * px).toInt(), 0, (24 * px).toInt(), 0)
             addView(TextView(context).apply {
-                text = Words.t("Deze pagina komt niet. Is er internet?", "This page does not come. Is there internet?")
+                text = Words.t("Deze pagina komt niet. Is er internet?",
+                    "This page does not come. Is there internet?",
+                    "Diese Seite lädt nicht. Hast du Internet?",
+                    "Cette page ne s’affiche pas. As-tu Internet ?")
                 setTextColor(Look.INK)
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 20f)
                 gravity = Gravity.CENTER
                 setPadding(0, 0, 0, (20 * px).toInt())
             })
             addView(Button(context).apply {
-                text = Words.t("Terug naar Waaier", "Back to Waaier")
+                text = Words.t("Terug naar Waaier", "Back to Waaier", "Zurück zu Waaier", "Retour à Waaier")
                 isAllCaps = false
                 setTextColor(Look.PAPER)
                 backgroundTintList = android.content.res.ColorStateList.valueOf(Look.GO)
@@ -283,7 +286,10 @@ class MainActivity : Activity(), Shell {
                 "share" -> { start(files.share(m)); reply(null, null) }
                 "save" -> {
                     files.save(m)
-                    Toast.makeText(this, Words.t("Bewaard in Downloads", "Saved in Downloads"), Toast.LENGTH_LONG).show()
+                    Toast.makeText(this, Words.t("Bewaard in Downloads",
+                        "Saved in Downloads",
+                        "In Downloads gespeichert",
+                        "Enregistré dans Téléchargements"), Toast.LENGTH_LONG).show()
                     reply(null, null)
                 }
                 else -> bluetooth.handle(op, m, reply)
@@ -335,7 +341,10 @@ class MainActivity : Activity(), Shell {
 
     private fun start(intent: Intent) {
         try { startActivity(intent) } catch (_: ActivityNotFoundException) {
-            Toast.makeText(this, Words.t("Er is geen app die dit opent.", "There is no app that opens this."), Toast.LENGTH_LONG).show()
+            Toast.makeText(this, Words.t("Er is geen app die dit opent.",
+                "There is no app that opens this.",
+                "Keine App kann das öffnen.",
+                "Aucune application ne peut ouvrir ceci."), Toast.LENGTH_LONG).show()
         }
     }
 

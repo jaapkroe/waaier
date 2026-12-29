@@ -397,37 +397,44 @@ exploring.
 
 Woods are as dense as the land has them, with the kinds of the region and, in
 the mountains, of the height: beech in the valley, then spruce, larch, dwarf
-pine, and nothing (`trees` in `looks.js`). By the road trees stand close and
-hang over it, with bushes along the edge; further off fewer and bigger ones do
-the job. None grows in a road, a house or a railway. One that the map has stands
-where the map has it, at the kerb and on the edge of a quay too. Elms stand along
-the canals of an old Dutch town, and palms by a warm sea.
+pine, and nothing (`trees` in `looks.js`). What a region calls a broad tree is a
+lime, a maple, an ash or another, each with its own shape, leaves and autumn,
+and a bush may be a hazel or a hawthorn; in a land where they keep their leaves
+all year some broad trees are figs and some pines stone pines (`kin.js`). By the
+road trees stand close and hang over it, with bushes along the edge; further off
+fewer and bigger ones do the job. None grows in a road, a house or a railway.
+One that the map has stands where the map has it, at the kerb and on the edge of
+a quay too. Elms stand along the canals of an old Dutch town, and palms by a
+warm sea.
 
-A tree is a trunk that parts into roots at its foot, a few branches and many
-cards, each with a [picture](#pictures) of a spray of leaves (`trees3d.js`). On a
-tall tree's card that picture lies several times, so that a leaf is no larger than
-it is, and the card has a ragged edge and holes of its own (`spray` in
+A tree is a trunk that parts into roots at its foot, boughs that curve out of it
+and fork, and many cards in bunches, each light on top and darker below, each
+with a [picture](#pictures) of a spray of leaves (`trees3d.js`). On a tall
+tree's card that picture lies several times, so that a leaf is no larger than it
+is, and the card has a ragged edge and holes of its own (`spray` in
 `shaders/trees.js`). There is one model of each kind, and no two trees of it are
-alike: each bows its own way, is fuller here and thinner there (`grown`), and has
-sprays of its own greens; a fir or a cypress grows straight. The foot of a trunk
-has moss. `forest.js` draws a tree in three ways: all its leaves near by, fewer
-and larger ones further off, and then a flat picture of the tree, which the app
-takes itself from the near one. It changes over leaf by leaf, so nothing pops. In
-winter they are bare. Nothing hides you: what of a tree or a plant comes between
-the camera and you is left out, and what hangs within some 2.5 m of the lens
-(`shownAt` in `world/camera.js`). What you pass stays till it is out of the
-picture.
+alike: each bows its own way, is fuller here and thinner there (`grown`), and
+has sprays of its own greens; a fir or a cypress grows straight. The foot of a
+trunk has moss. `forest.js` draws a tree in three ways: all its leaves near by,
+fewer and larger ones further off, and then a flat picture of the tree, which
+the app takes itself from the near one. It changes over leaf by leaf, so nothing
+pops. In winter they are bare. Nothing hides you: what of a tree or a plant
+comes between the camera and you is left out, and what hangs within some 2.5 m
+of the lens (`shownAt` in `world/camera.js`). What you pass stays till it is out
+of the picture.
 
 Along the road grow the plants of its land: grass, cow parsley in spring,
-poppies by the corn, nettles and dock, ferns, bilberry, heather, reeds. Each kind
-grows in drifts of its own with little between them (`DRIFT` in `trees.js`), and
-the long grass beside the road is high here, low there and worn away in places.
-Their cards lean out from the middle, and heather and bilberry are cushions, so
-that from the saddle one looks into them and not on their edges.
-In the hills and in the south stones lie about. On the fields stand vines, grain,
-maize and beets in rows, in spring young grain and rape in flower, and flowers in the tubs along a town's street. Leaves and grass lean and
-sway the way the ride's [wind](physics.md#wind) blows, more the harder it does, or
-in a breeze without one (`blow` in `web/js/engine/sky.js`), unless you asked your
+poppies by the corn, daisies, thistles, nettles and dock, willowherb at a wood's
+edge, pale tussocks where it is high or dry, ferns, bilberry, heather, reeds.
+Each kind grows in drifts of its own with little between them (`DRIFT` in
+`trees.js`), and the long grass beside the road is high here, low there and worn
+away in places. Their cards lean out from the middle, and heather and bilberry
+are cushions, so that from the saddle one looks into them and not on their
+edges. In the hills and in the south stones lie about. On the fields stand
+vines, grain, maize and beets in rows, in spring young grain and rape in flower,
+and flowers in the tubs along a town's street. Leaves and grass lean and sway
+the way the ride's [wind](physics.md#wind) blows, more the harder it does, or in
+a breeze without one (`blow` in `web/js/engine/sky.js`), unless you asked your
 device for less motion.
 
 ### Life along the road

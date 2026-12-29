@@ -1,0 +1,4 @@
+/* Was iOS zeigt, wenn es das erste Mal fragt (project.yml). */
+"NSBluetoothAlwaysUsageDescription" = "Um deinen Trainer, Pulsgurt und Trittfrequenzsensor zu verbinden.";
+"NSCameraUsageDescription" = "Damit die anderen in deiner Gruppe dich sehen, wenn du deine Kamera einschaltest.";
+"NSMicrophoneUsageDescription" = "Damit die anderen in deiner Gruppe dich hören, wenn du mitredest.";

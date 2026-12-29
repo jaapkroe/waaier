@@ -4,7 +4,9 @@
   "kind": "climb",
   "hint": [
     "Uit het dal naar de palmen van Asmara",
-    "From the valley to the palms of Asmara"
+    "From the valley to the palms of Asmara",
+    "Aus dem Tal zu den Palmen von Asmara",
+    "De la vallée aux palmiers d’Asmara"
   ],
   "mood": ["warm"],
   "view": { "at": 6785 },

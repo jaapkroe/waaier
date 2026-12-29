@@ -12,13 +12,26 @@ import { shirt } from '../view/rider2d.js';
 import { HAIRS, SKINS, lookFor } from '../view/rider3d.js';
 
 // The names, in the order of COLOURS, DESIGNS and HAIRS.
-export const COLOUR = () => [T('Blauw', 'Blue'), T('Oranje', 'Orange'), T('Groen', 'Green'), T('Roze', 'Pink'), T('Paars', 'Purple'), T('Petrol', 'Teal'), T('Rood', 'Red'),
-  T('Bruin', 'Brown'), T('Wit', 'White'), T('Zwart', 'Black'), T('Geel', 'Yellow'), T('Lichtblauw', 'Light blue'), T('Marineblauw', 'Navy'), T('Grijs', 'Grey'),
-  T('Limoen', 'Lime'), T('Wijnrood', 'Wine red'), T('Lichtroze', 'Light pink'), T('Mint', 'Mint')];
-export const DESIGN = () => [T('Effen', 'Plain'), T('Band', 'Band'), T('Ringen', 'Hoops'), T('Zijkanten', 'Sides'), T('Schouders', 'Shoulders'), T('Twee helften', 'Two halves'),
-  T('Baan', 'Stripe'), T('Sjerp', 'Sash'), T('Punt', 'Chevron'), T('Borstvlak', 'Chest panel'), T('Strepen', 'Stripes'), T('Stippen', 'Dots'), T('Verloop', 'Fade')];
-const HAIR = () => [T('Zwart', 'Black'), T('Donkerbruin', 'Dark brown'), T('Bruin', 'Brown'), T('Lichtbruin', 'Light brown'),
-  T('Donkerblond', 'Dark blond'), T('Blond', 'Blond'), T('Rood', 'Red'), T('Grijs', 'Grey')];
+export const COLOUR = () => [T('Blauw', 'Blue', 'Blau', 'Bleu'),
+  T('Oranje', 'Orange', 'Orange', 'Orange'), T('Groen', 'Green', 'Grün', 'Vert'), T('Roze', 'Pink', 'Rosa', 'Rose'),
+    T('Paars', 'Purple', 'Lila', 'Violet'), T('Petrol', 'Teal', 'Petrol', 'Bleu pétrole'), T('Rood', 'Red', 'Rot', 'Rouge'),
+  T('Bruin', 'Brown', 'Braun', 'Marron'),
+    T('Wit', 'White', 'Weiß', 'Blanc'), T('Zwart', 'Black', 'Schwarz', 'Noir'),
+      T('Geel', 'Yellow', 'Gelb', 'Jaune'), T('Lichtblauw', 'Light blue', 'Hellblau', 'Bleu clair'), T('Marineblauw', 'Navy', 'Marineblau', 'Bleu marine'),
+        T('Grijs', 'Grey', 'Grau', 'Gris'),
+  T('Limoen', 'Lime', 'Limette', 'Citron vert'), T('Wijnrood', 'Wine red', 'Weinrot', 'Bordeaux'), T('Lichtroze', 'Light pink', 'Hellrosa', 'Rose clair'),
+    T('Mint', 'Mint', 'Mint', 'Menthe')];
+export const DESIGN = () => [T('Effen', 'Plain', 'Einfarbig', 'Uni'),
+  T('Band', 'Band', 'Band', 'Bande'), T('Ringen', 'Hoops', 'Ringe', 'Anneaux'), T('Zijkanten', 'Sides', 'Seiten', 'Côtés'),
+    T('Schouders', 'Shoulders', 'Schultern', 'Épaules'), T('Twee helften', 'Two halves', 'Zwei Hälften', 'Deux moitiés'),
+  T('Baan', 'Stripe', 'Bahn', 'Rayure'),
+    T('Sjerp', 'Sash', 'Schärpe', 'Écharpe'), T('Punt', 'Chevron', 'Winkel', 'Chevron'),
+      T('Borstvlak', 'Chest panel', 'Brustfeld', 'Plastron'), T('Strepen', 'Stripes', 'Streifen', 'Rayures'), T('Stippen', 'Dots', 'Punkte', 'Pois'),
+        T('Verloop', 'Fade', 'Verlauf', 'Dégradé')];
+const HAIR = () => [T('Zwart', 'Black', 'Schwarz', 'Noir'), T('Donkerbruin', 'Dark brown', 'Dunkelbraun', 'Brun foncé'),
+  T('Bruin', 'Brown', 'Braun', 'Marron'), T('Lichtbruin', 'Light brown', 'Hellbraun', 'Châtain clair'),
+  T('Donkerblond', 'Dark blond', 'Dunkelblond', 'Blond foncé'), T('Blond', 'Blond', 'Blond', 'Blond'), T('Rood', 'Red', 'Rot', 'Rouge'),
+    T('Grijs', 'Grey', 'Grau', 'Gris')];
 
 // One of several, as a row of rounds to tap: which is i, its name named[i].
 const rounds = (label, colours, named, i, pick) => h('div', { class: 'field tall' }, h('b', {}, label),
@@ -49,31 +62,37 @@ export function wardrobe({ first = false } = {}) {
       const { wear, design, skin, hair, cut } = lookFor(mine());
       const kit = patch => set({ kit: { ...me.kit, ...patch } }), again = p => { part = p; set({}); };
       const colour = (label, k, on) => rounds(label, COLOURS, COLOUR(), COLOURS.indexOf(wear[on]), i => kit({ [k]: i + 1 }));
-      const colours = T('Kleur', 'Colour');
+      const colours = T('Kleur', 'Colour', 'Farbe', 'Couleur');
       const parts = {
-        jersey: () => [h('div', { class: 'field tall' }, h('b', {}, T('Ontwerp', 'Design')),
-          h('div', { class: 'designs', role: 'radiogroup', 'aria-label': T('Ontwerp', 'Design') },
+        jersey: () => [h('div', { class: 'field tall' }, h('b', {}, T('Ontwerp', 'Design', 'Muster', 'Motif')),
+          h('div', { class: 'designs', role: 'radiogroup', 'aria-label': T('Ontwerp', 'Design', 'Muster', 'Motif') },
           DESIGNS.map((name, i) => h('button', { type: 'button', role: 'radio', 'aria-checked': String(i === design), 'aria-label': DESIGN()[i], title: DESIGN()[i],
             onclick: () => kit({ design: i + 1 }) }, sample(name, wear.jersey, wear.accent))))),
-        rounds(colours, COLOURS, COLOUR(), me.color, i => set({ color: i })), colour(T('Tweede kleur', 'Second colour'), 'second', 'accent')],
+        rounds(colours, COLOURS, COLOUR(), me.color, i => set({ color: i })), colour(T('Tweede kleur', 'Second colour', 'Zweite Farbe', 'Deuxième couleur'),
+          'second', 'accent')],
         shorts: () => colour(colours, 'shorts', 'shorts'),
         helmet: () => colour(colours, 'helmet', 'helmet'),
-        socks: () => [choice(T('Hoe hoog', 'How high'), [[1, T('Kort', 'Short')], [2, T('Lang', 'Long')]], cut[1] > 0.65 ? 1 : 2, v => kit({ high: v })),
+        socks: () => [choice(T('Hoe hoog', 'How high', 'Wie hoch', 'Hauteur'),
+          [[1, T('Kort', 'Short', 'Kurz', 'Courtes')], [2, T('Lang', 'Long', 'Lang', 'Longues')]], cut[1] > 0.65 ? 1 : 2, v => kit({ high: v })),
           colour(colours, 'socks', 'socks')],
         bike: () => colour(colours, 'bike', 'frame'),
-        body: () => [rounds(T('Huid', 'Skin'), SKINS, SKINS.map((_, k) => T(`Huid ${k + 1}`, `Skin ${k + 1}`)), skin - 1, k => set({ skin: k + 1 })),
-          rounds(T('Haar', 'Hair'), HAIRS, HAIR(), hair - 1, k => set({ hair: k + 1 }))],
+        body: () => [rounds(T('Huid', 'Skin', 'Haut', 'Peau'), SKINS, SKINS.map((_, k) => T(`Huid ${k + 1}`, `Skin ${k + 1}`, `Haut ${k + 1}`, `Peau ${k + 1}`)),
+          skin - 1, k => set({ skin: k + 1 })),
+          rounds(T('Haar', 'Hair', 'Haare', 'Cheveux'), HAIRS, HAIR(), hair - 1, k => set({ hair: k + 1 }))],
       };
       const taken = () => (net.room?.riders || []).filter(r => r.id !== net.you).map(r => r.color);
       const chance = () => { const { color, kit: worn } = surprise([...taken(), me.color]); set({ color, kit: { ...me.kit, ...worn } }); };
       return h('div', { class: 'wardrobe' + (open ? ' open' : '') },
         h('div', { class: 'fit-box' }, show(),
-          h('div', { class: 'fit-row' }, choice(T('Je renner', 'Your rider'), [[false, T('Man', 'Man')], [true, T('Vrouw', 'Woman')]], !!me.woman, v => set({ woman: v })),
-            btn(T('Verras me', 'Surprise me'), chance, { ic: 'dice' }))),
-        h('div', { class: 'closet' }, open ? [h('div', { class: 'thirds' }, choice(T('Wat je draagt', 'What you wear'),
-          [['jersey', T('Trui', 'Jersey')], ['shorts', T('Broek', 'Shorts')], ['helmet', T('Helm', 'Helmet')],
-            ['socks', T('Sokken', 'Socks')], ['bike', T('Fiets', 'Bike')], ['body', T('Huid, haar', 'Skin, hair')]], part, again)), parts[part]()]
-          : btn(T('Kies zelf wat je draagt', 'Choose what you wear'), () => { open = true; set({}); }, { ic: 'edit', cls: 'wide' })));
+          h('div', { class: 'fit-row' }, choice(T('Je renner', 'Your rider', 'Dein Fahrer', 'Ton cycliste'),
+            [[false, T('Man', 'Man', 'Mann', 'Homme')], [true, T('Vrouw', 'Woman', 'Frau', 'Femme')]], !!me.woman, v => set({ woman: v })),
+            btn(T('Verras me', 'Surprise me', 'Überrasch mich', 'Surprends-moi'), chance, { ic: 'dice' }))),
+        h('div', { class: 'closet' }, open ? [h('div', { class: 'thirds' }, choice(T('Wat je draagt', 'What you wear', 'Was du trägst', 'Ce que tu portes'),
+          [['jersey', T('Trui', 'Jersey', 'Trikot', 'Maillot')], ['shorts', T('Broek', 'Shorts', 'Hose', 'Cuissard')], ['helmet', T('Helm', 'Helmet', 'Helm', 'Casque')],
+            ['socks', T('Sokken', 'Socks', 'Socken', 'Chaussettes')],
+              ['bike', T('Fiets', 'Bike', 'Rad', 'Vélo')], ['body', T('Huid, haar', 'Skin, hair', 'Haut, Haare', 'Peau, cheveux')]], part, again)), parts[part]()]
+          : btn(T('Kies zelf wat je draagt', 'Choose what you wear', 'Wähle selbst, was du trägst', 'Choisis ce que tu portes'),
+          () => { open = true; set({}); }, { ic: 'edit', cls: 'wide' })));
     },
   };
 }

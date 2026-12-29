@@ -14,7 +14,8 @@ export function dial({ label, get, set, lo, hi, step = 1, px = 8, free = 0, name
   const el = h('div', { class: 'dial', role: 'group', 'aria-label': label });
   // What − and + passed, so that the other one goes back the same way.
   let trail = [];
-  const num = h('button', { type: 'button', class: 'num', title: T('Tik om te typen, of veeg opzij', 'Tap to type, or swipe sideways') });
+  const num = h('button', { type: 'button', class: 'num', title: T('Tik om te typen, of veeg opzij', 'Tap to type, or swipe sideways',
+    'Tippe zum Eingeben oder wische zur Seite', 'Touche pour saisir, ou glisse sur le côté') });
   const draw = () => {
     const v = get();
     const [main, sub] = show(v);
@@ -74,7 +75,8 @@ export function dial({ label, get, set, lo, hi, step = 1, px = 8, free = 0, name
   num.addEventListener('click', () => {
     if (dragged) { dragged = false; return; }
     const was = get() ? text(get()) : '';
-    const input = h('input', { value: was, inputmode, autocomplete: 'off', enterkeyhint: 'done', 'aria-label': label, placeholder: free ? T('vrij', 'any') : '' });
+    const input = h('input', { value: was, inputmode, autocomplete: 'off', enterkeyhint: 'done', 'aria-label': label, placeholder: free ? T('vrij', 'any',
+      'frei', 'libre') : '' });
     const box = h('label', { class: 'num' }, named && h('small', {}, label), input);
     let open = true;
     const close = keep => {
@@ -99,7 +101,7 @@ export function dial({ label, get, set, lo, hi, step = 1, px = 8, free = 0, name
   });
 
   draw();
-  el.append(key(-1, 'minus', T('minder', 'less')), num, key(1, 'plus', T('meer', 'more')));
+  el.append(key(-1, 'minus', T('minder', 'less', 'weniger', 'moins')), num, key(1, 'plus', T('meer', 'more', 'mehr', 'plus')));
   el.update = draw; // when what get() gives changed elsewhere
   return el;
 }
