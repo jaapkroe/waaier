@@ -4,7 +4,9 @@
   "kind": "hills",
   "hint": [
     "De Cipressa, de Poggio en de Via Roma",
-    "The Cipressa, the Poggio and the Via Roma"
+    "The Cipressa, the Poggio and the Via Roma",
+    "Die Cipressa, der Poggio und die Via Roma",
+    "La Cipressa, le Poggio et la Via Roma"
   ],
   "mood": ["sea", "race"],
   "view": { "at": 3405, "time": "evening" },

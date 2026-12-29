@@ -4,7 +4,9 @@
   "kind": "cobbles",
   "hint": [
     "De finale, met de Carrefour de l’Arbre",
-    "The finale, with the Carrefour de l’Arbre"
+    "The finale, with the Carrefour de l’Arbre",
+    "Das Finale, mit dem Carrefour de l’Arbre",
+    "Le final, avec le Carrefour de l’Arbre"
   ],
   "mood": ["race"],
   "view": { "at": 946 },

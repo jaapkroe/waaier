@@ -4,7 +4,9 @@
   "kind": "hills",
   "hint": [
     "Door de jungle omhoog, langs de lagune terug",
-    "Up through the jungle, back by the lagoon"
+    "Up through the jungle, back by the lagoon",
+    "Durch den Dschungel hinauf, an der Lagune zurück",
+    "Montée dans la jungle, retour le long du lagon"
   ],
   "mood": ["sea", "warm"],
   "view": { "at": 23486 },

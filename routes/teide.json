@@ -4,7 +4,9 @@
   "kind": "climb",
   "hint": [
     "Van de zee naar de krater op 2100 m",
-    "From the sea to the crater at 2100 m"
+    "From the sea to the crater at 2100 m",
+    "Vom Meer zum Krater auf 2100 m",
+    "De la mer au cratère, à 2100 m"
   ],
   "mood": ["sea", "high", "warm"],
   "view": { "at": 42339 },

@@ -200,14 +200,17 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         if (e.domain == NSURLErrorDomain && e.code == NSURLErrorCancelled) || (e.domain == "WebKitErrorDomain" && e.code == 102) { return }
         guard problem == nil else { return }
         let text = UILabel()
-        text.text = Shell.t("Deze pagina komt niet. Is er internet?", "This page does not come. Is there internet?")
+        text.text = Shell.t("Deze pagina komt niet. Is er internet?",
+                            "This page does not come. Is there internet?",
+                            "Diese Seite lädt nicht. Hast du Internet?",
+                            "Cette page ne s’affiche pas. As-tu Internet ?")
         text.textColor = Shell.ink
         text.font = .preferredFont(forTextStyle: .title3)
         text.adjustsFontForContentSizeCategory = true
         text.numberOfLines = 0
         text.textAlignment = .center
         var look = UIButton.Configuration.filled()
-        look.title = Shell.t("Terug naar Waaier", "Back to Waaier")
+        look.title = Shell.t("Terug naar Waaier", "Back to Waaier", "Zurück zu Waaier", "Retour à Waaier")
         look.baseBackgroundColor = Shell.green
         look.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 24)
         let again = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in
@@ -272,7 +275,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String,
                  initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) {
         let alert = UIAlertController(title: nil, message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: Shell.t("Annuleren", "Cancel"), style: .cancel) { _ in completionHandler(false) })
+        alert.addAction(UIAlertAction(title: Shell.t("Annuleren", "Cancel", "Abbrechen", "Annuler"), style: .cancel) { _ in completionHandler(false) })
         alert.addAction(UIAlertAction(title: "OK", style: .default) { _ in completionHandler(true) })
         showOnTop(alert) { completionHandler(false) }
     }

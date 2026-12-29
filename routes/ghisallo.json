@@ -4,7 +4,9 @@
   "kind": "climb",
   "hint": [
     "De kapel van de renners, boven het Comomeer",
-    "The cyclists’ chapel, above Lake Como"
+    "The cyclists’ chapel, above Lake Como",
+    "Die Kapelle der Radfahrer, über dem Comer See",
+    "La chapelle des cyclistes, au-dessus du lac de Côme"
   ],
   "mood": ["race"],
   "view": { "at": 4127 },

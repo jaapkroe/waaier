@@ -75,8 +75,13 @@ enum Shell {
     static let ink = UIColor(red: 0x22 / 255, green: 0x22 / 255, blue: 0x3b / 255, alpha: 1)
     static let green = UIColor(red: 0x1d / 255, green: 0x6b / 255, blue: 0x66 / 255, alpha: 1)
 
-    // The shell's few words, in Dutch or English as the phone is set.
-    static func t(_ nl: String, _ en: String) -> String {
-        Locale.preferredLanguages.first?.hasPrefix("nl") == true ? nl : en
+    // The shell's few words, in Dutch, German or French as the phone is set, else in English.
+    static func t(_ nl: String, _ en: String, _ de: String, _ fr: String) -> String {
+        switch Locale.preferredLanguages.first?.prefix(2) {
+        case "nl": return nl
+        case "de": return de
+        case "fr": return fr
+        default: return en
+        }
     }
 }

@@ -46,7 +46,10 @@ final class Bluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             return reply(nil, nil)
         }
         guard let s = m["id"] as? String, let id = UUID(uuidString: s), let p = known[id] else {
-            return reply(nil, "NotFoundError: " + Shell.t("Dat apparaat is onbekend.", "That device is not known."))
+            return reply(nil, "NotFoundError: " + Shell.t("Dat apparaat is onbekend.",
+                                                          "That device is not known.",
+                                                          "Dieses Gerät ist unbekannt.",
+                                                          "Cet appareil est inconnu."))
         }
         switch op {
         case "connect": connect(p, reply)
@@ -104,9 +107,17 @@ final class Bluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         case .unknown, .resetting: waiting.append((reply, go))
         case .unauthorized:
             reply(nil, "NotAllowedError: " + Shell.t("Waaier mag Bluetooth niet gebruiken. Sta het toe bij Instellingen, Waaier.",
-                                                     "Waaier may not use Bluetooth. Allow it in Settings, Waaier."))
-        case .poweredOff: reply(nil, "NotAllowedError: " + Shell.t("Bluetooth staat uit.", "Bluetooth is off."))
-        default: reply(nil, "NotSupportedError: " + Shell.t("Dit apparaat heeft geen Bluetooth.", "This device has no Bluetooth."))
+                                                     "Waaier may not use Bluetooth. Allow it in Settings, Waaier.",
+                                                     "Waaier darf Bluetooth nicht benutzen. Erlaube es unter Einstellungen, Waaier.",
+                                                     "Waaier n’a pas le droit d’utiliser le Bluetooth. Autorise-le dans Réglages, Waaier."))
+        case .poweredOff: reply(nil, "NotAllowedError: " + Shell.t("Bluetooth staat uit.",
+                                                                   "Bluetooth is off.",
+                                                                   "Bluetooth ist aus.",
+                                                                   "Le Bluetooth est désactivé."))
+        default: reply(nil, "NotSupportedError: " + Shell.t("Dit apparaat heeft geen Bluetooth.",
+                                                            "This device has no Bluetooth.",
+                                                            "Dieses Gerät hat kein Bluetooth.",
+                                                            "Cet appareil n’a pas de Bluetooth."))
         }
     }
 
@@ -121,7 +132,7 @@ final class Bluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
             picking = nil
             choices = nil
             hideList()
-            reply(nil, "NotAllowedError: " + Shell.t("Bluetooth staat uit.", "Bluetooth is off."))
+            reply(nil, "NotAllowedError: " + Shell.t("Bluetooth staat uit.", "Bluetooth is off.", "Bluetooth ist aus.", "Le Bluetooth est désactivé."))
         }
         for id in linked { gone(id) }
     }
@@ -129,7 +140,10 @@ final class Bluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
     // ---------- choosing ----------
 
     private func request(_ m: [String: Any], _ reply: @escaping Reply) {
-        let busy = "InvalidStateError: " + Shell.t("De lijst is al open.", "The list is open already.")
+        let busy = "InvalidStateError: " + Shell.t("De lijst is al open.",
+                                                   "The list is open already.",
+                                                   "Die Liste ist schon offen.",
+                                                   "La liste est déjà ouverte.")
         if picking != nil { return reply(nil, busy) }
         let f = ((m["filters"] as? [[String: Any]]) ?? []).map(Filter.init)
         let a = m["all"] as? Bool ?? false

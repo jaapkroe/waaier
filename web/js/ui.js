@@ -1,9 +1,17 @@
 // Small helpers for the screens: elements, icons, notes, sheets, numbers.
 import { store } from './store.js';
 
-export const lang = () => store.get('lang') || (navigator.language?.startsWith('nl') ? 'nl' : 'en');
-// Every text stands where it is used, in Dutch and in English.
-export const T = (nl, en) => (lang() === 'nl' ? nl : en);
+// The languages of the app, each by its own name: the one chosen (home.js), or else the device's, or else English.
+export const LANGS = { nl: 'Nederlands', en: 'English', de: 'Deutsch', fr: 'Français' };
+const spoken = () => { const l = navigator.language?.slice(0, 2).toLowerCase(); return Object.hasOwn(LANGS, l) ? l : 'en'; };
+export const lang = () => store.get('lang') || spoken();
+// Every text stands where it is used, in the order of LANGS; one that is not
+// there in German or French is in English. French has a space before ! ? : ;
+// and inside « », written as any other, which here becomes one no line breaks at.
+export const T = (nl, en, de = en, fr = en) => {
+  const l = lang();
+  return l === 'nl' ? nl : l === 'de' ? de : l !== 'fr' ? en : typeof fr === 'string' ? fr.replace(/ (?=[!?:;»])|(?<=«) /g, '\u00a0') : fr;
+};
 
 // The names of the countries, by their code (ISO 3166-1 alpha-2).
 export function landNames() {
@@ -140,7 +148,7 @@ export function sheet(title, build, { ask = () => true, live } = {}) {
     onclose: () => { placeNote(); d.remove(); } });
   const body = h('div', { class: 'sheet-body' });
   const draw = () => fill(body, h('header', { class: 'sheet-head' }, h('h2', {}, title),
-    btn(T('Sluiten', 'Close'), leave, { ic: 'close', bare: true, cls: 'quiet' })), build(draw, () => d.close()));
+    btn(T('Sluiten', 'Close', 'Schließen', 'Fermer'), leave, { ic: 'close', bare: true, cls: 'quiet' })), build(draw, () => d.close()));
   draw();
   let was = live?.();
   d.relive = () => { const now = live?.(); if (now !== was) { was = now; draw(); } };
@@ -156,9 +164,10 @@ export const relive = () => { for (const d of document.querySelectorAll('dialog[
 export function stepper(label, text, change, { small = false, name = '', about } = {}) {
   const out = h('output', {}, name && h('small', {}, name), text);
   return h('div', { class: 'stepper' + (small ? ' small' : ''), role: 'group', 'aria-label': label },
-    btn(`${label}: ${T('minder', 'less')}`, () => change(-1), { ic: 'minus', bare: true }),
-    about ? h('button', { type: 'button', class: 'about', onclick: about, 'aria-label': `${label} ${text}: ${T('wat is dat?', 'what is that?')}` }, out) : out,
-    btn(`${label}: ${T('meer', 'more')}`, () => change(1), { ic: 'plus', bare: true }));
+    btn(`${label}: ${T('minder', 'less', 'weniger', 'moins')}`, () => change(-1), { ic: 'minus', bare: true }),
+    about ? h('button', { type: 'button', class: 'about', onclick: about, 'aria-label': `${label} ${text}: ${T('wat is dat?', 'what is that?',
+      'Was ist das?', 'qu’est-ce que c’est ?')}` }, out) : out,
+    btn(`${label}: ${T('meer', 'more', 'mehr', 'plus')}`, () => change(1), { ic: 'plus', bare: true }));
 }
 
 // One choice out of a few: [value, text], or [value, text, what it means],
@@ -170,7 +179,7 @@ export function choice(label, options, value, pick) {
 
 // The ? beside a name: what it is or does, in a sheet; 44 px to tap. What explains goes behind it, what says how things are now, or
 // warns, stays in view. lines: texts, or one function that opens a sheet of its own (words.js).
-export const info = (name, ...lines) => btn(T(`Uitleg: ${name}`, `Explained: ${name}`),
+export const info = (name, ...lines) => btn(T(`Uitleg: ${name}`, `Explained: ${name}`, `Erklärung: ${name}`, `Explication : ${name}`),
   typeof lines[0] === 'function' ? lines[0] : () => sheet(name, () => lines.filter(Boolean).map(l => h('p', {}, l))), { ic: 'ask', bare: true, cls: 'ask' });
 
 // The name of a setting, with what it does behind a ?: a text, or a ? made elsewhere, on the line of the last word.
