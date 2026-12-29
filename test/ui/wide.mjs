@@ -109,9 +109,9 @@ try {
     return { me: c.riders.find(x => x.id === 'me')?.k, behind: on(c.riders.find(x => x.id === 'bot1')), close: c.riders.some(x => x.id === 'bot2') };
   });
   // The camera glides: until it stands still, over three pictures that are drawn, however long those take here.
-  const settled = async () => {
+  const settled = async (p = page) => {
     await sleep(600);
-    await page.evaluate(async () => {
+    await p.evaluate(async () => {
       const c = document.querySelector('canvas.world');
       for (let was = c.riders, n = 0, t0 = Date.now(); n < 3 && Date.now() - t0 < 40000;) {
         await new Promise(res => setTimeout(res, 60));
@@ -242,14 +242,14 @@ try {
     for (const d of [HAIRPIN, metreAt(ALPE, [45.06614, 6.04329])]) {
       await peek(q.page, `app => { const s = app.session; clearInterval(s.timer); Object.assign(s.ride, { d: ${d}, v: 0, cf: 0.59, passing: false }); s.last = performance.now();
         s.others = [5, -8, -15, -25, -40].map((x, i) => ({ id: 'bot' + i, d: ${d} + x, speed: 0, cadence: 80, power: 200 })); }`);
-      await sleep(4500);
+      await until(`on its side in the hairpin at ${d}, all six drawn`, () => q.page.evaluate(() => document.querySelector('canvas.world').riders.length === 6), 60000);
+      await settled(q.page);
       assert.match(await line(), /^41% uit de wind/, `on its side in the hairpin at ${d}, the line over the road`);
       const hid = await q.page.evaluate(() => (document.querySelector('canvas.world').riders || []).filter(x => {
         const y = x.y - (1.85 * x.k) / 2, el = document.elementFromPoint(x.x, y);
         return !el || !el.closest('.scene');
       }).map(x => x.id));
       assert.deepEqual(hid, [], `on its side in the hairpin at ${d}, under something`);
-      assert.equal(await q.page.evaluate(() => document.querySelector('canvas.world').riders.length), 6, `on its side in the hairpin at ${d}, all six drawn`);
     }
     assert.equal(await q.page.locator('.race').evaluate(e => getComputedStyle(e).flexDirection), 'row', 'the race in one line');
     const was = await seen();

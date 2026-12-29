@@ -546,7 +546,7 @@ export class World3D {
       // On the road as it is drawn (the mesh's uLift).
       const at = [x, y, p.z * EX + 0.1 * liftOf(q[2])], look = lookFor(r), stand = eyes => standing(pose(turned, r.d, r, look, eyes), dir, up, roll);
       const ahead = [Math.sin(dir) * Math.cos(up), Math.cos(dir) * Math.cos(up), Math.sin(up)];
-      out.push({ r, q, at, off, turned, ahead, look, close: !r.ghost && (mine || away < view.near + 1.5), fine: this.detail > 0 && !this.plain && q[3] > FINE,
+      out.push({ r, q, at, off, turned, ahead, look, close: !r.ghost && (mine || q[2] < view.near + LONG), fine: this.detail > 0 && !this.plain && q[3] > FINE,
         bones: stand(null), own: mine && stand(eyesAt(lowOf(r))) });
     }
     return out;
@@ -648,6 +648,7 @@ export class World3D {
 }
 
 const STRAIGHT = { turn: 0, tilt: 0 }; // the picture as no one dragged it
+const LONG = 1.1; // m: from the middle of a bike to its end, and a little
 const HIGH = 14; // m over the sea: no spray comes higher
 
 // A rider's bones (pose()), as it rides in direction dir (rad from the
