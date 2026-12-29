@@ -1146,9 +1146,11 @@ export function rideScreen(app) {
     const line = moved.filter(o => o.d > d - BACK - wider - ALONG), ghost = !s.watching && s.haunted(since);
     const front = s.bunch.order[0], mine = s.bunch.of(s.you, d, since);
     // The frame: between the tiles and the profile, as far as the camera has
-    // gone back. In zen nothing lies over the picture: no frame, all of it.
+    // gone back; from my bike all of it down to the profile, so that my hands are not under that. In zen nothing lies over the picture:
+    // no frame, all of it.
     const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);
-    const frame = zen ? null : free && between && k ? { ...free, y: part(free.y, between.y), h: part(free.h, between.h) } : free;
+    const frame = zen ? null : !free || !between ? free : bars && in3d ? { ...free, h: between.y + between.h }
+      : { ...free, y: part(free.y, between.y), h: part(free.h, between.h) };
     if (!dark || bare) view.draw({
       route: s.route, lines: across, d, dt, clock: s.now() / 1000, bare, eye: mine.side, frame, wider, bars: bars && in3d, turned, riders: [
         // In zen no names over us either: no text at all. My weight, which only my device knows, for my build.
