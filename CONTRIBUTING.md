@@ -22,7 +22,7 @@ repository's Security tab, not in a public issue.
 
 Go (the version in `go.mod` or newer) and Node 22 or newer.
 
-    make dev      # the app from source on http://localhost:8111
+    make dev      # the app from source on http://localhost:8112
     make test     # go vet, the Go tests and the unit tests; a minute or so
     make lint     # ESLint, for mistakes alone: a key twice in a table, code never reached
     make ui       # the browser checks
@@ -34,13 +34,13 @@ Go (the version in `go.mod` or newer) and Node 22 or newer.
     make previews # the pictures of the route choice, one a route; needs the worlds: some 40 minutes
     make pictures # the README's pictures, made anew from the app as it is; needs the worlds
 
-`make dev` serves `web/` from disk: a reload shows a change. Without a
-trainer, turn on the *Demo trainer* in the trainer sheet: the app pedals for
-you. The browser checks need Playwright once:
-`npm i --no-save playwright && npx playwright install chromium`. Each one
-starts its own server; run one alone with `node test/ui/<name>.mjs`.
-Without the worlds a ride is on the drawn road, and a test that needs a
-world skips it and says so.
+`make dev` serves `web/` from disk: a reload shows a change. The checks and the
+pictures start a server of their own on port 18111; 8111 stays the
+deployment's. Without a trainer, turn on the *Demo trainer* in the trainer
+sheet: the app pedals for you. The browser checks need Playwright once: `npm i
+--no-save playwright && npx playwright install chromium`. Each one starts its
+own server; run one alone with `node test/ui/<name>.mjs`. Without the worlds a
+ride is on the drawn road, and a test that needs a world skips it and says so.
 
 ## Where things are
 

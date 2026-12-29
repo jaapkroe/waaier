@@ -111,7 +111,7 @@ phone apps are the same Waaier in a shell, and ride alone without internet too:
 
 With [Go](https://go.dev) and a clone of this repository:
 
-    make dev        # http://localhost:8111
+    make dev        # http://localhost:8112
 
 No bike at hand? Turn on the *demo trainer* where you connect a trainer, and
 the app pedals for you. The 3D worlds are not in git, so until you bake them

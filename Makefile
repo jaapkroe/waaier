@@ -8,8 +8,8 @@ ROUTES_DATA ?= $(CURDIR)/routes/data
 help: ## this list
 	@grep -E '^[a-z-]+:.*##' Makefile | sed 's/:.*## /\t/'
 
-dev: ## run from source on http://localhost:8111
-	go run ./server -web web
+dev: ## run from source on http://localhost:8112, beside the deployment on 8111
+	go run ./server -addr 127.0.0.1:8112 -web web
 
 test: ## the Go and JS tests
 	go vet ./... && go test ./...
