@@ -14,6 +14,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
 | `route.py` | a route over the roads of Overture Maps, through the points of its entry, as `<id>.gpx` |
 | `previews.mjs` | the picture of a route in the route choice → `web/previews/<id>.webp`: its world at the spot its entry names, without riders |
 | `countries.mjs` | the outlines of the countries on the globe there → `web/countries.json`, from Natural Earth |
+| `biomes.mjs` | what grows where on earth → `web/js/engine/biomes.js`, from RESOLVE's Ecoregions 2017 |
 | `stretch.mjs` | where a stretch of a route lies on earth, by its metres, for `web/js/engine/stretches.js` |
 | `bake.mjs` | a route's world, with `web/js/engine/bake.js` → `web/worlds/<id>.bin` ([the format](../docs/world3d.md)); also as the server bakes a rider's own route, in pieces |
 
