@@ -6,10 +6,11 @@ import { LEFT, PLACES } from '../web/js/engine/climates.js';
 import { LANDS, OWN, REGIONS, SIGNS, country, likeOf, region, styleOf, wordsOf } from '../web/js/engine/looks.js';
 import { ANIMALS } from '../web/js/engine/actors.js';
 import { KINDS } from '../web/js/engine/herds.js';
-import { CLASSES, KIND } from '../web/js/engine/scenery.js';
+import { CLASSES, KIND, seasonColours } from '../web/js/engine/scenery.js';
 import { OPENINGS, STUFFS, SURROUNDS } from '../web/js/engine/fittings.js';
 import { GABLES, form } from '../web/js/engine/house.js';
-import { FRONTS } from '../web/js/engine/things.js';
+import { FRONTS, hex } from '../web/js/engine/things.js';
+import { kinOf } from '../web/js/engine/world/kin.js';
 
 const ROUTES = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
 // A baked world's header (bake.js): its region (style) and country (land);
@@ -70,6 +71,21 @@ const LAND = {
   lamp: v => v === 'arm' || v === 'lantern', sign: v => v.slice(0, 3).every(colour) && (v.length === 3 || v[3] === true),
   kerb: v => v === null || colours(v), wires: v => v === null || colour(v), masts: v => typeof v === 'boolean', stop: colour, post: colour, left: v => typeof v === 'boolean',
 };
+
+// A region's broad trees are limes, maples and ashes too, its bushes hazels and hawthorns, as many of all as it says; where
+// they keep their leaves all year they are figs, in its own colours, and none of them is bare in winter.
+test('a kind in a region’s mix is parted into its kin, which have its colours where the region gives it its own', () => {
+  const sum = m => Object.values(m).reduce((a, b) => a + b, 0), kinds = [...Object.values(REGIONS), ...Object.values(OWN)];
+  for (const R of kinds) for (const m of Object.values(R.trees).flatMap(v => (Array.isArray(v) ? v.map(b => b[1]) : [v])).filter(Boolean)) {
+    const of = kinOf(m, R.leaf);
+    assert.ok(Math.abs(sum(of) - 1) < 1e-9 && Object.keys(of).every(k => KIND[k]), JSON.stringify(of));
+  }
+  assert.deepEqual(Object.keys(kinOf({ broad: 0.5, oak: 0.5 }, {})).sort(), ['ash', 'broad', 'lime', 'maple', 'oak']);
+  assert.deepEqual(Object.keys(kinOf({ broad: 1 }, { broad: ['#42562b'] })).sort(), ['broad', 'fig']);
+  const now = seasonColours('winter', 50, false, { leaf: { broad: ['#42562b'] } });
+  assert.deepEqual(now.leaf.fig, [hex('#42562b')]);
+  assert.ok(!now.bare.has('fig') && !now.bare.has('broad') && now.bare.has('hazel') && seasonColours('winter', 50).bare.has('lime'));
+});
 
 // Every route's world names a region and a country the tables have, the
 // country its own (routes.json); every field of every entry holds what the

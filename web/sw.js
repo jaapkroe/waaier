@@ -184,6 +184,7 @@ const FILES = [
   '/js/view/trees3d.js',
   '/js/view/forest.js',
   '/js/view/guide3d.js',
+  '/js/engine/world/kin.js',
   '/js/engine/world/kinds.js',
   '/js/view/world.js',
   '/js/view/world3d.js',
