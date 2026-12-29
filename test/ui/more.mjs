@@ -192,7 +192,9 @@ try {
   await v.page.getByRole('button', { name: 'NL, Taal' }).focus();
   await v.page.keyboard.press('Enter');
   const langs = v.page.getByRole('dialog', { name: 'Taal' }).getByRole('radio');
-  assert.deepEqual(await langs.allInnerTexts(), ['Nederlands', 'English', 'Deutsch', 'Français']);
+  assert.deepEqual(await langs.allInnerTexts(), ['Deutsch', 'English', 'Français', 'Nederlands'], 'by the alphabet');
+  assert.equal(await v.page.evaluate(() => document.activeElement.textContent), 'Nederlands', 'on the one it is in');
+  assert.equal(new Set(await langs.evaluateAll(l => l.map(e => `${e.offsetWidth}×${e.offsetHeight}`))).size, 1, 'all of one size');
   await v.page.getByRole('radio', { name: 'English' }).focus();
   await v.page.keyboard.press('Enter');
   await v.page.getByRole('button', { name: /Ride together/ }).waitFor({ timeout: 3000 });

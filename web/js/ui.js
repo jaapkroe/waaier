@@ -1,9 +1,10 @@
 // Small helpers for the screens: elements, icons, notes, sheets, numbers.
 import { store } from './store.js';
 
-// The languages of the app, each by its own name: the one chosen (home.js), or else the device's, or else English.
+// The languages of the app, each by its own name: the one chosen (home.js), or else the first
+// of the browser's list (the device's, in the apps) that is one of these, or else English.
 export const LANGS = { nl: 'Nederlands', en: 'English', de: 'Deutsch', fr: 'Français' };
-const spoken = () => { const l = navigator.language?.slice(0, 2).toLowerCase(); return Object.hasOwn(LANGS, l) ? l : 'en'; };
+const spoken = () => (navigator.languages || []).map(l => l.split('-')[0].toLowerCase()).find(l => Object.hasOwn(LANGS, l)) || 'en';
 export const lang = () => store.get('lang') || spoken();
 // Every text stands where it is used, in the order of LANGS; one that is not
 // there in German or French is in English. French has a space before ! ? : ;

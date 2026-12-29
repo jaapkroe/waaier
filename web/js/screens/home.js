@@ -4,7 +4,7 @@ import { saveUnfinished, unfinished } from '../main.js';
 import { net } from '../net.js';
 import { myName } from '../session.js';
 import { me, store } from '../store.js';
-import { LANGS, T, btn, choice, fill, fmt, h, icon, lang, sheet } from '../ui.js';
+import { LANGS, T, btn, fill, fmt, h, icon, lang, sheet } from '../ui.js';
 import { World } from '../view/world.js';
 import { validClub } from '../engine/club.js';
 import { RIDERS } from '../engine/company.js';
@@ -105,19 +105,27 @@ export function home(app) {
       // Which version this is: the server's build, or the app's, as help says it too.
       (APP || app.config).version && h('p', { class: 'version' }, `Waaier ${(APP || app.config).version}`));
   };
-  // The language, NL, and at a tap all of them, each by its own name: this
-  // screen anew, not the page, so that a trainer, the demo one too, a group
-  // and a call stay as they are.
+  // The language, NL, and at a tap a menu under it of all of them, each by
+  // its own name: this screen anew, not the page, so that a trainer, the demo
+  // one too, a group and a call stay as they are.
   const speak = () => {
     const name = T('Taal', 'Language', 'Sprache', 'Langue'), say = `${lang().toUpperCase()}, ${name}`;
-    const tap = () => sheet(name, (_, close) => choice(name, Object.entries(LANGS), lang(), l => {
-      close();
+    const pick = l => {
       store.set('lang', l);
       document.documentElement.lang = l;
       app.go(app.screen, app.arg, { push: false });
-      document.querySelector('.home .lang')?.focus();
-    }));
-    return h('button', { type: 'button', class: 'round lang', 'aria-label': say, title: say, onclick: tap }, lang().toUpperCase());
+    };
+    const tap = e => {
+      const at = e.currentTarget.getBoundingClientRect(), now = lang();
+      const d = h('dialog', { class: 'menu langs', 'aria-label': name, style: { top: `${at.bottom + 6}px`, right: `${document.documentElement.clientWidth - at.right}px` },
+        onclick: x => { if (x.target === d) d.close(); }, onclose: () => { d.remove(); document.querySelector('.home .lang')?.focus(); } },
+      h('div', { role: 'radiogroup', 'aria-label': name }, Object.entries(LANGS).sort(([, x], [, y]) => x.localeCompare(y)).map(([l, own]) =>
+        h('button', { type: 'button', role: 'radio', lang: l, autofocus: l === now, 'aria-checked': String(l === now),
+          onclick: () => { d.close(); if (l !== now) pick(l); } }, own))));
+      document.body.append(d);
+      d.showModal();
+    };
+    return h('button', { type: 'button', class: 'round lang', 'aria-label': say, title: say, 'aria-haspopup': 'dialog', onclick: tap }, lang().toUpperCase());
   };
   refresh();
   look();

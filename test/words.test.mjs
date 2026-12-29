@@ -34,14 +34,14 @@ test('the zones as explained are those the ride screen colours', () => {
   tops.forEach((t, i) => { assert.equal(zone(t), i + 1); assert.equal(zone(t + 0.001), i + 2); });
 });
 
-// Who chose no language has the device's, and English where the app does not speak it.
-test('the language is the one chosen, else the device’s, else English', () => {
+// Who chose no language has the first of the browser's list that the app speaks, and English where it speaks none.
+test('the language is the one chosen, else the first the browser asks for, else English', () => {
   const device = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
-  const on = language => { Object.defineProperty(globalThis, 'navigator', { value: { language }, configurable: true }); return lang(); };
+  const on = languages => { Object.defineProperty(globalThis, 'navigator', { value: { languages }, configurable: true }); return lang(); };
   delete kept['waaier.lang'];
-  assert.deepEqual(['nl-BE', 'en-GB', 'de-AT', 'fr', 'fr-CA', 'es-ES', 'fy', undefined].map(on), ['nl', 'en', 'de', 'fr', 'fr', 'en', 'en', 'en']);
+  assert.deepEqual([['nl-BE'], ['en-GB', 'nl'], ['de-AT'], ['fr-CA'], ['fy', 'nl', 'en'], ['es-ES'], [], undefined].map(on), ['nl', 'en', 'de', 'fr', 'nl', 'en', 'en', 'en']);
   kept['waaier.lang'] = '"de"';
-  assert.equal(on('fr'), 'de');
+  assert.equal(on(['fr']), 'de');
   if (device) Object.defineProperty(globalThis, 'navigator', device); else delete globalThis.navigator;
 });
 
