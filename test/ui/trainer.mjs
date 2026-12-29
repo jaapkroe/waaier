@@ -361,7 +361,7 @@ try {
   };
   await connect('ftms', 'Trainer');
   await connect('buttons', 'Schakelknoppen');
-  assert.deepEqual(await u.page.evaluate(() => window.wrote[0].slice(0, 3)), [4, 1, 6], 'the device hears who listens');
+  assert.deepEqual(await u.page.evaluate(() => window.wrote[0].slice(0, 3)), [4, 1, 'velovous'.length], 'the device hears who listens');
   const push = (...ids) => u.page.evaluate(async list => {
     const c = await (await window.device.gatt.connect()).getPrimaryServices().then(([x]) => x.getCharacteristic('d273f681-d548-419d-b9d1-fa0472345229'));
     for (const on of [1, 0]) { c.value = new DataView(Uint8Array.from([1, ...list.flatMap(id => [id, on])]).buffer); c.dispatchEvent(new Event('characteristicvaluechanged')); }
