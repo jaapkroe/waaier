@@ -15,8 +15,6 @@ import { svg } from './graphs.js';
 // Room around the road, and under it for the credit, in pixels.
 const PAD = 20;
 const CREDIT = 22;
-// A finger that moved less, in pixels, is a tap.
-const TAP = 6;
 // A road of more points is drawn with fewer: about this many.
 const POINTS = 1500;
 const thin = ll => ll.filter((_, i) => i % Math.ceil(ll.length / POINTS) === 0 || i === ll.length - 1);
@@ -49,6 +47,59 @@ function road(pts) {
   const [start, end] = [pts[0], pts.at(-1)];
   return [svg('polyline', { points: line, class: 'rim' }), svg('polyline', { points: line }), arrows(pts),
     dot(end, 'ring'), dot(end, 'end'), dot(start, 'ring'), dot(start, 'start')].flat();
+}
+
+// A view in a box now w × h.
+const sized = (v, w, ht) => ({ ...v, w, h: ht, left: v.left + Math.round((v.w - w) / 2), top: v.top + Math.round((v.h - ht) / 2) });
+
+// The hands on a map. One finger or the mouse moves it: pan(dx, dy, fingers).
+// Two move it and, spread or pinched by half again, zoom one step round their
+// middle, as a notch of the wheel does round the pointer: zoom(±1, [x, y]).
+// on: the box's listeners; tapped(e): a click that ends no drag.
+const SLIP = 8; // px before a finger drags
+function gestures({ pan, zoom }) {
+  const held = new Map(); // pointer: where it is in the box
+  // slid: these fingers went SLIP; pulled: some did.
+  let [pinch, rest, wheel, slid, pulled] = [0, [0, 0], 0, false, false];
+  const pos = e => { const r = e.currentTarget.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+  const mid = ps => [0, 1].map(k => ps.reduce((a, p) => a + p[k], 0) / ps.length);
+  const down = e => {
+    const on = e.target.closest('button, a');
+    if (e.button > 0 || (on && on !== e.currentTarget)) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    held.set(e.pointerId, pos(e));
+    pulled = held.size > 1;
+    [pinch, rest, slid] = [0, [0, 0], false];
+  };
+  const move = e => {
+    if (!held.has(e.pointerId)) return;
+    const a = mid([...held.values()]);
+    held.set(e.pointerId, pos(e));
+    const ps = [...held.values()], b = mid(ps);
+    rest = [rest[0] + b[0] - a[0], rest[1] + b[1] - a[1]];
+    if (slid || Math.hypot(...rest) >= SLIP) {
+      slid = pulled = true;
+      // Whole pixels, for sharp tiles.
+      const [dx, dy] = rest.map(Math.round);
+      rest = [rest[0] - dx, rest[1] - dy];
+      if (dx || dy) pan(dx, dy, ps.length);
+    }
+    if (ps.length !== 2) return;
+    const d = Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1]);
+    if (!pinch) pinch = d;
+    else if (d > pinch * 1.5 || d < pinch / 1.5) { zoom(d > pinch ? 1 : -1, b); pinch = d; }
+  };
+  const up = e => { held.delete(e.pointerId); [pinch, rest, slid] = [0, [0, 0], false]; };
+  // A notch (100, or 50 on a dense screen) is a step; a touchpad adds up.
+  const turn = e => {
+    e.preventDefault();
+    wheel += e.deltaY * (e.deltaMode ? 40 : 1);
+    if (Math.abs(wheel) < 40) return;
+    zoom(wheel < 0 ? 1 : -1, pos(e));
+    wheel = 0;
+  };
+  return { on: { onpointerdown: down, onpointermove: move, onpointerup: up, onpointercancel: up, onwheel: turn },
+    tapped: e => !e.detail || !pulled }; // no detail: a key
 }
 
 // The map of a road [[lat, lon]].
@@ -106,55 +157,21 @@ export function lookMap({ tiles, whole: all, draw: drawn, name, tap }) {
     back.hidden = !moved;
   }
 
-  // One finger or the mouse moves it; two move it and, spread or pinched
-  // by half again, zoom one step round the middle between them.
-  const held = new Map(); // pointer: where it is in the box
-  let [pinch, rest, wheel, from] = [0, [0, 0], 0, null]; // from: where a finger came down that has not moved
-  const pos = e => { const r = box.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
-  const mid = ps => [0, 1].map(k => ps.reduce((a, p) => a + p[k], 0) / ps.length);
-  const down = e => {
-    if (!view || e.button > 0 || e.target.closest('button, a')) return;
-    box.setPointerCapture(e.pointerId);
-    held.set(e.pointerId, pos(e));
-    from = held.size === 1 ? pos(e) : null;
-    pinch = 0;
+  const hands = gestures({
+    pan(dx, dy) {
+      if (!view) return;
+      view = { ...view, left: view.left - dx, top: view.top - dy };
+      moved = true;
+      draw();
+    },
+    zoom,
+  });
+  const click = e => {
+    if (!tap || !view || e.target.closest('button, a') || !hands.tapped(e)) return;
+    const r = box.getBoundingClientRect();
+    tap([e.clientX - r.left, e.clientY - r.top], view);
   };
-  const move = e => {
-    if (!held.has(e.pointerId)) return;
-    if (from && Math.hypot(...pos(e).map((v, k) => v - from[k])) < TAP) return;
-    from = null;
-    const a = mid([...held.values()]);
-    held.set(e.pointerId, pos(e));
-    const ps = [...held.values()];
-    const b = mid(ps);
-    // Whole pixels for sharp tiles; what is left over is kept for the next move.
-    rest = [rest[0] + a[0] - b[0], rest[1] + a[1] - b[1]];
-    const [dx, dy] = rest.map(Math.round);
-    rest = [rest[0] - dx, rest[1] - dy];
-    view = { ...view, left: view.left + dx, top: view.top + dy };
-    if (ps.length === 2) {
-      const d = Math.hypot(ps[0][0] - ps[1][0], ps[0][1] - ps[1][1]);
-      if (!pinch) pinch = d;
-      else if (d > pinch * 1.5 || d < pinch / 1.5) { view = zoomAt(view, d > pinch ? 1 : -1, b); pinch = d; }
-    }
-    moved = true;
-    draw();
-  };
-  const up = e => {
-    if (from && held.has(e.pointerId) && e.type === 'pointerup') tap?.(from, view);
-    held.delete(e.pointerId);
-    from = null;
-    pinch = 0;
-  };
-  // A notch of the wheel is a step; a touchpad's small ones add up to one.
-  const turn = e => {
-    e.preventDefault();
-    wheel += e.deltaY * (e.deltaMode ? 40 : 1);
-    if (Math.abs(wheel) < 60) return;
-    zoom(wheel < 0 ? 1 : -1, pos(e));
-    wheel = 0;
-  };
-  const box = h('div', { class: 'map' + (tiles ? ' tiled' : ''), onpointerdown: down, onpointermove: move, onpointerup: up, onpointercancel: up, onwheel: turn },
+  const box = h('div', { class: 'map' + (tiles ? ' tiled' : ''), onclick: click, ...hands.on },
     tiles && layer, over, h('div', { class: 'zoom' }, closer, further, back), credit);
 
   new ResizeObserver(([e]) => {
@@ -162,7 +179,7 @@ export function lookMap({ tiles, whole: all, draw: drawn, name, tap }) {
     if (w < 60 || ht < 60 || (view && w === view.w && ht === view.h)) return; // gone from the screen, or as it was
     whole = all(w, ht, tiles ? CREDIT : 0);
     view = goal ? centred(...goal, w, ht)
-      : moved && view ? { ...view, w, h: ht, left: view.left + Math.round((view.w - w) / 2), top: view.top + Math.round((view.h - ht) / 2) } : whole;
+      : moved && view ? sized(view, w, ht) : whole;
     goal = null;
     draw();
   }).observe(box);
@@ -172,25 +189,31 @@ export function lookMap({ tiles, whole: all, draw: drawn, name, tap }) {
 
 // The map in a corner of the ride, north up: the route and everyone's dot
 // on it, near me, where I ride in its middle, or ('all') the whole route;
-// tiles as roadMap's. A button: tap() is called; show(zoom) changes it. The
-// route is drawn once for each zoom, in its pixels from its first point; as
-// I ride only what is shown moves. update(me, middle, others): me { lat,
-// lon, dir, c }, or null for who watches; middle { lat, lon }; others [{ lat, lon, c }].
+// tiles as roadMap's. A button: tap() is called; show(zoom) changes it.
+// Zoomed near me it stays with me, dragged it stays put, until show. The
+// route is drawn once for each zoom, in pixels from its first point.
+// update(me, middle, others): me { lat, lon, dir, c }, or null for who
+// watches; middle { lat, lon }; others [{ lat, lon, c }].
 const NEAR = 15; // about 530 m across a map of 180 pixels, in the Netherlands
+const THIN = 14; // below it fewer points do
 const ROOM = 0.1; // of the map, free on each side of the whole route
 export function cornerMap(r, tiles, { zoom, tap }) {
   let road = [];
-  // The whole route's view, or null near me; the zoom, and the route's first point at it.
-  let whole = null, z = NEAR, o = [0, 0], laid = '';
+  // Views: the whole route's, as dragged, as shown; the zoom near me; that
+  // of the lines, and the first point at it.
+  let whole = null, free = null, view = null, close = NEAR, z = 0, o = [0, 0], laid = '';
   const at = (lat, lon) => { const [x, y] = pixel([lat, lon], z); return [x - o[0], y - o[1]]; };
-  const lines = [svg('polyline', { class: 'rim' }), svg('polyline', {})];
   const lay = () => {
     road = r.lat.map((lat, i) => [lat, r.lon[i]]);
     // The whole route over the credit, the tiles under it too.
     whole = zoom === 'all' ? { ...fill(road, w, ht - (tiles ? credit.offsetHeight : 0), ROOM), h: ht } : null;
-    z = whole ? whole.z : NEAR;
+    z = 0;
+  };
+  const lines = [svg('polyline', { class: 'rim' }), svg('polyline', {})];
+  const draw = to => {
+    z = to;
     o = pixel(road[0], z);
-    const points = (whole ? thin(road) : road).map(p => at(...p).map(v => v.toFixed(1)).join(',')).join(' ');
+    const points = (z < THIN ? thin(road) : road).map(p => at(...p).map(v => v.toFixed(1)).join(',')).join(' ');
     for (const l of lines) l.setAttribute('points', points);
   };
   const layer = h('span', { class: 'tiles' });
@@ -201,9 +224,20 @@ export function cornerMap(r, tiles, { zoom, tap }) {
   const over = svg('svg', {}, ...lines, dots, way, mine);
   // Whose map, in it, as its licence asks.
   const credit = tiles && h('small', { class: 'credit' }, '© OpenStreetMap' + (tiles.credit ? `, ${tiles.credit}` : ''));
-  const el = h('button', { type: 'button', class: 'map corner' + (tiles ? ' tiled' : ''), onclick: tap }, tiles && layer, over, credit);
+  const hands = gestures({
+    pan(dx, dy, fingers) {
+      const v = free || whole || (fingers === 1 && view); // two only zoom near me
+      if (v) free = { ...v, left: v.left - dx, top: v.top - dy };
+    },
+    zoom(dz, to) {
+      const v = free || whole;
+      if (v) free = zoomAt(v, dz, to); else if (view) close = zoomAt(view, dz).z;
+    },
+  });
+  const el = h('button', { type: 'button', class: 'map corner' + (tiles ? ' tiled' : ''), onclick: e => { if (hands.tapped(e)) tap(); }, ...hands.on },
+    tiles && layer, over, credit);
   const show = to => {
-    zoom = to;
+    [zoom, free, whole, view, close] = [to, null, null, null, NEAR];
     el.classList.toggle('all', zoom === 'all');
     el.setAttribute('aria-label', zoom === 'all' ? T('Kaart van de hele route. Tik voor de weg om je heen.', 'Map of the whole route. Tap for the road around you.',
       'Karte der ganzen Strecke. Tippe für die Straße um dich herum.', 'Carte de tout le parcours. Touche pour voir la route autour de toi.')
@@ -230,8 +264,10 @@ export function cornerMap(r, tiles, { zoom, tap }) {
       const key = [zoom, w, ht, !!tiles, r.grows].join(); // a road that grows is drawn again
       if (key !== laid) { laid = key; lay(); }
       // Whole pixels for the tiles, and the route over them on the same.
-      const [x, y] = at(middle.lat, middle.lon);
-      const view = whole || { z, w, h: ht, left: Math.round(o[0] + x - w / 2), top: Math.round(o[1] + y - ht / 2) };
+      if (free && (free.w !== w || free.h !== ht)) free = sized(free, w, ht);
+      const [x, y] = pixel([middle.lat, middle.lon], close);
+      view = free || whole || { z: close, w, h: ht, left: Math.round(x - w / 2), top: Math.round(y - ht / 2) };
+      if (view.z !== z) draw(view.z);
       if (tiles) {
         const now = new Map();
         for (const t of cover(view)) {
