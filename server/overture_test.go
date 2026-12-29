@@ -5,9 +5,66 @@ import (
 	"encoding/json"
 	"errors"
 	"io/fs"
+	"net/http"
+	"net/http/httptest"
 	"os"
+	"path/filepath"
+	"slices"
 	"testing"
+	"time"
 )
+
+// The release a bake reads is the newest that has been out a week; the
+// bucket is asked once a day, an index of an older release goes when another
+// comes, and with OVERTURE_RELEASE the bucket is not asked.
+func TestOvertureRelease(t *testing.T) {
+	there, asked := []string{"2026-11-18.0", "2026-12-16.0"}, 0
+	bucket := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked++
+		w.Write([]byte("<ListBucketResult>"))
+		for _, v := range there {
+			w.Write([]byte("<CommonPrefixes><Prefix>release/" + v + "/</Prefix></CommonPrefixes>"))
+		}
+		w.Write([]byte("</ListBucketResult>"))
+	}))
+	defer bucket.Close()
+	dir := t.TempDir()
+	for _, d := range []string{"2026-10-21.0", "2026-11-18.0", "chunks"} {
+		if err := os.Mkdir(filepath.Join(dir, d), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	at := func(day string) time.Time {
+		d, err := time.Parse(time.DateOnly, day)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return d
+	}
+	o := &overture{base: bucket.URL + "/", dir: dir, get: bucket.Client(), themes: map[string]*oState{}}
+	is := func(day, want string, asks int, kept ...string) {
+		t.Helper()
+		got, err := o.current(at(day))
+		left, _ := os.ReadDir(dir)
+		var names []string
+		for _, d := range left {
+			names = append(names, d.Name())
+		}
+		if err != nil || got != want || asked != asks || !slices.Equal(names, kept) {
+			t.Errorf("%s: %s (%v), asked %d times, kept %v", day, got, err, asked, names)
+		}
+	}
+	is("2026-12-20", "2026-11-18.0", 1, "2026-11-18.0", "chunks")
+	is("2026-12-20", "2026-11-18.0", 1, "2026-11-18.0", "chunks")
+	is("2026-12-23", "2026-12-16.0", 2, "chunks")
+	there = nil // no answer to go by: the one there was
+	is("2026-12-25", "2026-12-16.0", 3, "chunks")
+	o = &overture{pinned: "2026-11-18.0", dir: dir, themes: map[string]*oState{}}
+	is("2026-12-25", "2026-11-18.0", 3, "chunks")
+	if got := newestOf([]string{"2026-12-16.0", "x"}, at("2026-12-17")); got != "2026-12-16.0" {
+		t.Errorf("the only one there is, a day old: %q", got)
+	}
+}
 
 // The index reads a Parquet footer as pyarrow does (test/data/make.py made
 // the file, overture.json has pyarrow's statistics of it): the columns
