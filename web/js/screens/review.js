@@ -4,13 +4,14 @@
 // there is comes from the app's own tables (engine/sounds.js, view/exhibits.js,
 // view/swatches.js), under the names it has there. What one says of them stays
 // on this device, to copy as text.
-import { PLACES } from '../engine/climates.js';
-import { REGIONS, styleOf } from '../engine/looks.js';
+import { LIKE } from '../engine/countries.js';
+import { LANDS, OWN, REGIONS } from '../engine/looks.js';
+import { WILD, styleOf } from '../engine/places.js';
 import { SEASONS, TIMES, WEATHERS } from '../engine/sky.js';
 import { CALLS, CUES, NEAR, TYRE, ambience } from '../engine/sounds.js';
 import { cue, ride, surround, surroundings, volume } from '../sound.js';
 import { store } from '../store.js';
-import { T, btn, choice, fill, h, icon, landNames, note, sheet } from '../ui.js';
+import { T, btn, choice, fill, h, icon, landNames, lang, note, sheet } from '../ui.js';
 import { detail3d } from '../view/choice3d.js';
 import { exhibits } from '../view/exhibits.js';
 import { Stage } from '../view/stage.js';
@@ -21,22 +22,32 @@ const KMH = [10, 25, 40, 60];        // the speeds one hears the surroundings at
 const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 // The parts, each with its groups; a group of a new table shows under its own name.
-const PARTS = () => [['objects', T('Objecten', 'Objects')], ['textures', T('Texturen', 'Textures')], ['sounds', T('Geluiden', 'Sounds')]];
+const PARTS = () => [['objects', T('Objecten', 'Objects', 'Objekte', 'Objets')], ['textures', T('Texturen', 'Textures', 'Texturen', 'Textures')], ['sounds', T('Geluiden',
+  'Sounds', 'Geräusche', 'Sons')]];
 const NAMES = () => ({
-  trees: T('Bomen', 'Trees'), plants: T('Planten en gewassen', 'Plants and crops'), life: T('Dieren, mensen en voertuigen', 'Animals, people and vehicles'),
-  street: T('Langs de weg', 'Beside the road'), lines: T('Hagen, muren en draden', 'Hedges, walls and wires'), houses: T('Huizen en gebouwen', 'Houses and buildings'),
-  roofs: T('Daken', 'Roofs'), landmarks: T('Bekende plekken', 'Landmarks'), signs: T('Borden', 'Signs'), openings: T('Ramen en deuren', 'Windows and doors'),
-  stuffs: T('Wat kleine dingen van gemaakt zijn', 'What small things are made of'), riders: T('Renners: tenue en houding', 'Riders: kit and stance'),
-  wide: T('Slijtage en wolken: elke kleur een masker', 'Wear and clouds: each colour a mask'),
-  ground: T('Grond en wegen', 'Ground and roads'), sheets: T('Bladeren, schors en planten', 'Leaves, bark and plants'),
-  fronts: T('Muren en daken', 'Walls and roofs'), kit: T('Renners', 'Riders'),
-  cues: T('Signalen', 'Signals'), calls: T('Wat nu en dan klinkt langs de weg', 'What calls beside the road now and then'),
-  around: T('Omgeving: klinkt door', 'Surroundings: sound on and on'),
+  trees: T('Bomen', 'Trees', 'Bäume', 'Arbres'), plants: T('Planten en gewassen', 'Plants and crops', 'Pflanzen und Feldfrüchte', 'Plantes et cultures'),
+    life: T('Dieren, mensen en voertuigen', 'Animals, people and vehicles', 'Tiere, Menschen und Fahrzeuge', 'Animaux, gens et véhicules'),
+  street: T('Langs de weg', 'Beside the road', 'Am Straßenrand', 'Au bord de la route'), lines: T('Hagen, muren en draden', 'Hedges, walls and wires',
+    'Hecken, Mauern und Leitungen', 'Haies, murs et fils'), houses: T('Huizen en gebouwen', 'Houses and buildings', 'Häuser und Gebäude', 'Maisons et bâtiments'),
+  roofs: T('Daken', 'Roofs', 'Dächer', 'Toits'), landmarks: T('Bekende plekken', 'Landmarks', 'Bekannte Orte', 'Lieux connus'), signs: T('Borden', 'Signs', 'Schilder',
+    'Panneaux'), openings: T('Ramen en deuren', 'Windows and doors', 'Fenster und Türen', 'Fenêtres et portes'),
+  stuffs: T('Wat kleine dingen van gemaakt zijn', 'What small things are made of', 'Woraus Kleines gemacht ist', 'La matière des petites choses'),
+    riders: T('Renners: tenue en houding', 'Riders: kit and stance', 'Fahrer: Trikot und Haltung', 'Coureurs : tenue et position'),
+  wide: T('Slijtage en wolken: elke kleur een masker', 'Wear and clouds: each colour a mask', 'Abnutzung und Wolken: jede Farbe eine Maske',
+    'Usure et nuages : chaque couleur est un masque'),
+  ground: T('Grond en wegen', 'Ground and roads', 'Boden und Straßen', 'Sol et routes'), sheets: T('Bladeren, schors en planten', 'Leaves, bark and plants',
+    'Blätter, Rinde und Pflanzen', 'Feuilles, écorce et plantes'),
+  fronts: T('Muren en daken', 'Walls and roofs', 'Wände und Dächer', 'Murs et toits'), kit: T('Renners', 'Riders', 'Fahrer', 'Coureurs'),
+  cues: T('Signalen', 'Signals', 'Signale', 'Signaux'), calls: T('Wat nu en dan klinkt langs de weg', 'What calls beside the road now and then',
+    'Was ab und zu am Straßenrand ruft', 'Ce qui se fait entendre parfois au bord de la route'),
+  around: T('Omgeving: klinkt door', 'Surroundings: sound on and on', 'Umgebung: klingt weiter', 'Alentours : en continu'),
 });
-const SKY = () => ({ spring: T('lente', 'spring'), summer: T('zomer', 'summer'), autumn: T('herfst', 'autumn'), winter: T('winter', 'winter'),
-  morning: T('ochtend', 'morning'), day: T('overdag', 'day'), evening: T('avond', 'evening'),
-  clear: T('helder', 'clear'), clouds: T('wolken', 'clouds'), fog: T('mist', 'fog'), rain: T('regen', 'rain') });
-const MARKS = () => [['good', T('Goed', 'Good'), 'check'], ['change', T('Moet anders', 'Needs work'), 'edit']];
+const SKY = () => ({ spring: T('lente', 'spring', 'Frühling', 'printemps'), summer: T('zomer', 'summer', 'Sommer', 'été'), autumn: T('herfst', 'autumn', 'Herbst', 'automne'),
+  winter: T('winter', 'winter', 'Winter', 'hiver'),
+  morning: T('ochtend', 'morning', 'Morgen', 'matin'), day: T('overdag', 'day', 'Tag', 'journée'), evening: T('avond', 'evening', 'Abend', 'soir'),
+  clear: T('helder', 'clear', 'klar', 'dégagé'), clouds: T('wolken', 'clouds', 'Wolken', 'nuages'), fog: T('mist', 'fog', 'Nebel', 'brouillard'), rain: T('regen', 'rain',
+    'Regen', 'pluie') });
+const MARKS = () => [['good', T('Goed', 'Good', 'Gut', 'Bien'), 'check'], ['change', T('Moet anders', 'Needs work', 'Zu ändern', 'À revoir'), 'edit']];
 
 // ---------- the sounds ----------
 
@@ -59,13 +70,15 @@ class Player {
     this.stop();
     const on = (this.on = { item, ended }), notes = CUES[item.name] || CALLS[item.name];
     if (item.group === 'around') {
-      if (!surroundings()) { this.stop(); note(T('De omgeving staat uit in de instellingen.', 'The surroundings are off in the settings.')); return; }
+      if (!surroundings()) { this.stop(); note(T('De omgeving staat uit in de instellingen.', 'The surroundings are off in the settings.',
+        'Die Umgebung ist in den Einstellungen aus.', 'Les alentours sont coupés dans les réglages.')); return; }
       const now = () => surround(around(item.name, this.kmh));
       now();
       on.timer = setInterval(now, 250);
       return;
     }
-    if (!volume()) { this.stop(); note(T('De signalen staan uit in de instellingen.', 'The signals are off in the settings.')); return; }
+    if (!volume()) { this.stop(); note(T('De signalen staan uit in de instellingen.', 'The signals are off in the settings.', 'Die Signale sind in den Einstellungen aus.',
+      'Les signaux sont coupés dans les réglages.')); return; }
     // Each is rendered at the first tap: the crowds take a moment.
     for (let i = 0; i < 200 && this.on === on && !(on.cue = cue(item.name)); i++) await new Promise(r => setTimeout(r, 50));
     if (this.on === on) on.timer = setTimeout(() => this.stop(), 1000 * Math.max(...notes.map(([t, , l]) => t + l)) + 300);
@@ -96,7 +109,7 @@ function score(c, notes, colour) {
 }
 
 // How large it is, m: across, along and up.
-const sizeOf = ({ half: [x, y, z] }) => [2 * x, 2 * y, 2 * z].map(v => T(v.toFixed(1).replace('.', ','), v.toFixed(1))).join(' × ') + ' m';
+const sizeOf = ({ half: [x, y, z] }) => [2 * x, 2 * y, 2 * z].map(v => v.toLocaleString(lang(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })).join(' × ') + ' m';
 
 // ---------- the screen ----------
 
@@ -107,7 +120,8 @@ export function review(app) {
   let part = kept.part in lists ? kept.part : 'objects', find = '', only = 'all', stage = null, drawer = null, player = null, open = null, gone = false, turn = 0;
   const save = () => {
     Object.assign(kept, { place, part });
-    if (!store.set('review', kept)) note(T('Niet bewaard: er is geen ruimte.', 'Not kept: there is no room.'), { kind: 'bad' });
+    if (!store.set('review', kept)) note(T('Niet bewaard: er is geen ruimte.', 'Not kept: there is no room.', 'Nicht gespeichert: Es ist kein Platz.',
+      'Non enregistré : il n’y a plus de place.'), { kind: 'bad' });
   };
   const colour = name => getComputedStyle(el).getPropertyValue(name).trim();
 
@@ -137,8 +151,9 @@ export function review(app) {
       try {
         const there = of === 'textures' ? await swatch(c, item) : await staged().show(item) && !open && now === turn && snap(c);
         if (now !== turn || (open && !there)) { if (c.isConnected) wanted.set(c, c.todo); continue; }
-        if (!there) c.dataset.none = !stage || stage.failed ? T('Kan hier niet getekend worden.', 'Cannot be drawn here.')
-          : T('Wordt alleen samen met iets anders getekend.', 'Only drawn with something else.');
+        if (!there) c.dataset.none = !stage || stage.failed ? T('Kan hier niet getekend worden.', 'Cannot be drawn here.', 'Kann hier nicht gezeichnet werden.',
+          'Ne peut pas être dessiné ici.')
+          : T('Wordt alleen samen met iets anders getekend.', 'Only drawn with something else.', 'Wird nur mit etwas anderem gezeichnet.', 'N’est dessiné qu’avec autre chose.');
         if (!there) c.after(h('small', { class: 'none' }, c.dataset.none));
         c.todo = null;
         eye.unobserve(c);
@@ -177,7 +192,8 @@ export function review(app) {
     const notes = part === 'sounds' && (CUES[item.name] || CALLS[item.name]);
     pics.set(k, c);
     const pic = h('button', { type: 'button', class: 'pic',
-      'aria-label': part === 'sounds' ? T(`Speel ${item.name}`, `Play ${item.name}`) : T(`Bekijk ${item.name}`, `Look at ${item.name}`),
+      'aria-label': part === 'sounds' ? T(`Speel ${item.name}`, `Play ${item.name}`, `${item.name} abspielen`, `Écouter ${item.name}`)
+        : T(`Bekijk ${item.name}`, `Look at ${item.name}`, `${item.name} ansehen`, `Regarder ${item.name}`),
       onclick: () => {
         if (part !== 'sounds') { look(item); return; }
         const was = player.on?.item === item;
@@ -218,7 +234,8 @@ export function review(app) {
         const there = await staged().show(one, many);
         if (one !== now() || open !== w) return;
         w.classList.toggle('empty', !there);
-        size.textContent = there ? sizeOf(stage.look) : T('Wordt alleen samen met iets anders getekend.', 'Only drawn with something else.');
+        size.textContent = there ? sizeOf(stage.look) : T('Wordt alleen samen met iets anders getekend.', 'Only drawn with something else.',
+          'Wird nur mit etwas anderem gezeichnet.', 'N’est dessiné qu’avec autre chose.');
         if (there && still()) paint(); else if (there) frame = requestAnimationFrame(run);
       } else if (of === 'textures') {
         const c = h('canvas', {});
@@ -237,7 +254,9 @@ export function review(app) {
       w.tabIndex = 0;
       w.setAttribute('role', 'application');
       w.setAttribute('aria-label', T('Sleep of gebruik de pijltjes om eromheen te draaien, scroll of + en − voor dichterbij',
-        'Drag or use the arrows to go round it, scroll or + and − to come nearer'));
+        'Drag or use the arrows to go round it, scroll or + and − to come nearer',
+        'Zieh oder nimm die Pfeiltasten, um herumzugehen, scrolle oder nimm + und − für näher',
+        'Fais glisser ou prends les flèches pour tourner autour, défile ou prends + et − pour approcher'));
       const drop = e => fingers.delete(e.pointerId);
       for (const [name, does] of Object.entries({
         pointerdown: e => { w.setPointerCapture(e.pointerId); fingers.set(e.pointerId, { x: e.clientX, y: e.clientY }); },
@@ -265,22 +284,27 @@ export function review(app) {
         draw();
         show();
       };
-      const many2 = [[1, T('Eén', 'One')], [0, T('Naast elkaar', 'Side by side')]], several = T('Hoeveel', 'How many');
+      const many2 = [[1, T('Eén', 'One', 'Eins', 'Un seul')], [0, T('Naast elkaar', 'Side by side', 'Nebeneinander', 'Côte à côte')]], several = T('Hoeveel', 'How many',
+        'Wie viele', 'Combien');
       return [
         h('div', { class: 'headed' }, h('h3', {}, one.name), h('small', {}, NAMES()[one.group] || one.group, one.size && ` · ${one.size} m`)), size, w,
         h('div', { class: 'row' },
-          btn(T('Vorige', 'Previous'), () => go(-1), { ic: 'prev', bare: true }), btn(T('Volgende', 'Next'), () => go(1), { ic: 'skip', bare: true }),
-          of === 'objects' && [btn(T('Verder weg', 'Further'), () => move(0, 0, 1 / 1.3), { ic: 'minus', bare: true }),
-            btn(T('Dichterbij', 'Nearer'), () => move(0, 0, 1.3), { ic: 'plus', bare: true }),
+          btn(T('Vorige', 'Previous', 'Zurück', 'Précédent'), () => go(-1), { ic: 'prev', bare: true }), btn(T('Volgende', 'Next', 'Weiter', 'Suivant'), () => go(1),
+            { ic: 'skip', bare: true }),
+          of === 'objects' && [btn(T('Verder weg', 'Further', 'Weiter weg', 'Plus loin'), () => move(0, 0, 1 / 1.3), { ic: 'minus', bare: true }),
+            btn(T('Dichterbij', 'Nearer', 'Näher', 'Plus près'), () => move(0, 0, 1.3), { ic: 'plus', bare: true }),
             choice(several, many2, many === 1 ? 1 : 0, x => { many = x || MANY; draw(); show(); })],
           of === 'textures' && [choice(several, many2, times === 1 ? 1 : 0, x => { times = x || 3; draw(); show(); }),
-            one.slopes && choice(T('Wat', 'What'), [[false, T('Kleur', 'Colour')], [true, T('Reliëf', 'Relief')]], slopes, x => { slopes = x; draw(); show(); })],
-          of === 'sounds' && [btn(playing ? T('Stop', 'Stop') : T('Speel', 'Play'), () => { if (playing) player.stop(); else { player.play(one, ended); draw(); } },
+            one.slopes && choice(T('Wat', 'What', 'Was', 'Quoi'), [[false, T('Kleur', 'Colour', 'Farbe', 'Couleur')], [true, T('Reliëf', 'Relief', 'Relief', 'Relief')]],
+              slopes, x => { slopes = x; draw(); show(); })],
+          of === 'sounds' && [btn(playing ? T('Stop', 'Stop', 'Stopp', 'Arrêter') : T('Speel', 'Play', 'Abspielen', 'Écouter'),
+            () => { if (playing) player.stop(); else { player.play(one, ended); draw(); } },
             { ic: playing ? 'stop' : 'play', cls: 'go' }),
-            one.group === 'around' && !NEAR[one.name] && choice(T('Snelheid', 'Speed'), KMH.map(v => [v, `${v} km/h`]), player.kmh, v => { player.kmh = v; draw(); })]),
-        h('div', { class: 'row' }, choice(T('Oordeel', 'Verdict'), MARKS().map(m => m.slice(0, 2)), marks[k]?.mark,
+            one.group === 'around' && !NEAR[one.name] && choice(T('Snelheid', 'Speed', 'Tempo', 'Vitesse'), KMH.map(v => [v, `${v} km/h`]),
+              player.kmh, v => { player.kmh = v; draw(); })]),
+        h('div', { class: 'row' }, choice(T('Oordeel', 'Verdict', 'Urteil', 'Avis'), MARKS().map(m => m.slice(0, 2)), marks[k]?.mark,
           v => { put(k, { mark: marks[k]?.mark === v ? undefined : v }); draw(); })),
-        h('textarea', { class: 'remark', rows: 3, 'aria-label': T('Opmerking', 'Remark'), placeholder: T('Opmerking', 'Remark'),
+        h('textarea', { class: 'remark', rows: 3, 'aria-label': T('Opmerking', 'Remark', 'Bemerkung', 'Remarque'), placeholder: T('Opmerking', 'Remark', 'Bemerkung', 'Remarque'),
           value: marks[k]?.note || '', oninput: e => put(k, { note: e.target.value.trim() || undefined }) }),
       ];
     });
@@ -299,9 +323,12 @@ export function review(app) {
   function report() {
     const said = ({ mark, note: words, at: where }) => [MARKS().find(([v]) => v === mark)?.[1], words].filter(Boolean).join(', ') + (where ? ` (${where})` : '');
     const lines = Object.entries(marks).sort().map(([k, m]) => `${k}: ${said(m)}`);
-    sheet(T('Opmerkingen', 'Remarks'), () => [lines.length ? h('pre', { class: 'log' }, lines.join('\n')) : h('p', {}, T('Nog niets beoordeeld.', 'Nothing judged yet.')),
-      lines.length > 0 && btn(T('Kopieer', 'Copy'), () => navigator.clipboard.writeText(lines.join('\n')).then(() => note(T('Gekopieerd.', 'Copied.')),
-        () => note(T('Kopiëren mag hier niet: selecteer de tekst.', 'Copying is not allowed here: select the text.'), { kind: 'bad' })), { cls: 'go wide' })]);
+    sheet(T('Opmerkingen', 'Remarks', 'Bemerkungen', 'Remarques'), () => [lines.length ? h('pre', { class: 'log' }, lines.join('\n')) : h('p', {}, T('Nog niets beoordeeld.',
+      'Nothing judged yet.', 'Noch nichts beurteilt.', 'Rien n’est encore jugé.')),
+      lines.length > 0 && btn(T('Kopieer', 'Copy', 'Kopieren', 'Copier'), () => navigator.clipboard.writeText(lines.join('\n')).then(() => note(T('Gekopieerd.', 'Copied.',
+        'Kopiert.', 'Copié.')),
+        () => note(T('Kopiëren mag hier niet: selecteer de tekst.', 'Copying is not allowed here: select the text.', 'Kopieren geht hier nicht: Markiere den Text.',
+          'La copie n’est pas permise ici : sélectionne le texte.'), { kind: 'bad' })), { cls: 'go wide' })]);
   }
 
   // ---------- the lists ----------
@@ -312,7 +339,7 @@ export function review(app) {
     options.map(([v, text]) => h('option', { value: String(v), selected: v === value }, text))));
   const at = (k, v) => {
     place[k] = v;
-    if (k === 'land') place.style = styleOf(v, 0) || 'nl';
+    if (k === 'land') place.style = styleOf(v, 0);
     save();
     const sky = k === 'time' || k === 'weather';
     fresh(!sky);
@@ -323,26 +350,32 @@ export function review(app) {
   function draw() {
     eye.disconnect();
     wanted.clear();
-    const sky = SKY(), names = landNames(), said = lists[part].filter(o => marks[keyOf(part, o)]?.mark).length, all = shown();
-    fill(head, h('header', { class: 'bar' }, btn(T('Terug', 'Back'), () => { location.hash = ''; app.go('home'); }, { ic: 'back', bare: true, cls: 'quiet' }),
-      h('h1', {}, 'Dashboard'), h('small', {}, T(`${said} van ${lists[part].length} beoordeeld`, `${said} of ${lists[part].length} judged`)),
-      btn(T('Opmerkingen', 'Remarks'), report, { ic: 'list' })),
-    h('div', { class: 'row' }, choice(T('Wat wil je zien?', 'What would you like to see?'), PARTS(), part, x => { part = x; player?.stop(); save(); draw(); }),
-      choice(T('Welke', 'Which'), [['all', T('Alle', 'All')], ['none', T('Nieuw', 'New')], ...MARKS().map(m => m.slice(0, 2))], only, x => { only = x; draw(); })),
+    const sky = SKY(), names = landNames(), said = lists[part].filter(o => marks[keyOf(part, o)]?.mark).length, all = shown(), of = lists[part].length;
+    fill(head, h('header', { class: 'bar' }, btn(T('Terug', 'Back', 'Zurück', 'Retour'), () => { location.hash = ''; app.go('home'); }, { ic: 'back', bare: true, cls: 'quiet' }),
+      h('h1', {}, 'Dashboard'), h('small', {}, T(`${said} van ${of} beoordeeld`, `${said} of ${of} judged`, `${said} von ${of} beurteilt`, `${said} sur ${of} jugés`)),
+      btn(T('Opmerkingen', 'Remarks', 'Bemerkungen', 'Remarques'), report, { ic: 'list' })),
+    h('div', { class: 'row' }, choice(T('Wat wil je zien?', 'What would you like to see?', 'Was möchtest du sehen?', 'Que veux-tu voir ?'), PARTS(),
+      part, x => { part = x; player?.stop(); save(); draw(); }),
+      choice(T('Welke', 'Which', 'Welche', 'Lesquels'), [['all', T('Alle', 'All', 'Alle', 'Tous')], ['none', T('Nieuw', 'New', 'Neu', 'Nouveau')],
+        ...MARKS().map(m => m.slice(0, 2))], only, x => { only = x; draw(); })),
     part === 'objects' && h('div', { class: 'row' },
-      pick(T('Land', 'Country'), [...PLACES.keys()].map(k => [k, names(k)]).sort((a, b) => a[1].localeCompare(b[1])), place.land, v => at('land', v)),
-      pick(T('Streek', 'Region'), Object.keys(REGIONS).map(k => [k, k]), place.style, v => at('style', v)),
-      pick(T('Seizoen', 'Season'), SEASONS.map(k => [k, sky[k]]), place.season, v => at('season', v)),
-      pick(T('Tijd', 'Time'), TIMES.map(k => [k, sky[k]]), place.time, v => at('time', v)),
-      pick(T('Weer', 'Weather'), WEATHERS.map(k => [k, sky[k]]), place.weather, v => at('weather', v)),
-      pick(T('Detail', 'Detail'), [[0, T('laag', 'low')], [1, T('normaal', 'normal')], [2, T('hoog', 'high')]], place.detail, v => at('detail', +v))));
+      pick(T('Land', 'Country', 'Land', 'Pays'), [...Object.keys(LANDS), ...Object.keys(LIKE)].map(k => [k, names(k)]).sort((a, b) => a[1].localeCompare(b[1])),
+        place.land, v => at('land', v)),
+      pick(T('Streek', 'Region', 'Region', 'Région'), [...new Set([...Object.keys({ ...REGIONS, ...OWN, ...WILD }), place.style])].sort().map(k => [k, k]),
+        place.style, v => at('style', v)),
+      pick(T('Seizoen', 'Season', 'Jahreszeit', 'Saison'), SEASONS.map(k => [k, sky[k]]), place.season, v => at('season', v)),
+      pick(T('Tijd', 'Time', 'Tageszeit', 'Heure'), TIMES.map(k => [k, sky[k]]), place.time, v => at('time', v)),
+      pick(T('Weer', 'Weather', 'Wetter', 'Météo'), WEATHERS.map(k => [k, sky[k]]), place.weather, v => at('weather', v)),
+      pick(T('Detail', 'Detail', 'Details', 'Détails'), [[0, T('laag', 'low', 'niedrig', 'faible')], [1, T('normaal', 'normal', 'normal', 'normal')], [2, T('hoog', 'high',
+        'hoch', 'élevé')]], place.detail, v => at('detail', +v))));
     if (part === 'sounds') player ||= new Player();
     const section = g => h('section', { 'aria-label': NAMES()[g] || g }, h('h2', {}, NAMES()[g] || g), h('div', { class: 'cards' }, all.filter(o => o.group === g).map(card)));
     fill(cards, [...new Set(all.map(o => o.group))].map(section),
-      !all.length && h('p', { class: 'empty' }, T('Niets gevonden.', 'Nothing found.')));
+      !all.length && h('p', { class: 'empty' }, T('Niets gevonden.', 'Nothing found.', 'Nichts gefunden.', 'Rien trouvé.')));
   }
   const head = h('div', { class: 'review-head' });
-  const search = h('input', { type: 'search', class: 'find', placeholder: T('Zoek op naam', 'Find by name'), 'aria-label': T('Zoek op naam', 'Find by name'),
+  const search = h('input', { type: 'search', class: 'find', placeholder: T('Zoek op naam', 'Find by name', 'Nach Namen suchen', 'Chercher par nom'),
+    'aria-label': T('Zoek op naam', 'Find by name', 'Nach Namen suchen', 'Chercher par nom'),
     oninput: e => { find = e.target.value; draw(); } });
   el.append(head, search, cards, shelf);
   draw();
