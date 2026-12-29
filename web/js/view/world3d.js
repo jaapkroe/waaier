@@ -16,7 +16,7 @@ import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at, place } from '../engine/route.js';
 import { BACK, EX, Grid, Ground, Held, KINDS, MATERIALS, NEAR, ONBIKE, PLANTS, ROAD_STEP, TREES, camera, eyesAt, half, hidden, lens, onBike, materialPicture,
-  acrossAt, LEVELS, liftOf, pathAt, riseAt, placer, room, lookOf, stretched } from '../engine/seen.js';
+  acrossAt, LEVELS, liftOf, pathAt, riseAt, placer, room, lookOf, stretched, turnedBy } from '../engine/seen.js';
 import { FITS } from '../engine/fittings.js';
 import { FRONT_AT } from '../engine/things.js';
 import { region, wordsOf } from '../engine/looks.js';
@@ -479,7 +479,8 @@ export class World3D {
   // The room across the road at d, for engine/bunch.js: less where a car comes.
   across(d) { d -= this.from; return makeWay(acrossAt(this.path, this.route, d), at(this.route, d).x, this.actors.coming); }
 
-  // s: as World's: {route, d, dt, eye, riders, wider}, bars (seen from my bike, over its bars), and clock: the ride's, s, the same for all in it (engine/actors.js's driving).
+  // s: as World's: {route, d, dt, eye, riders, wider}, bars (seen from my bike, over its bars), turned (engine/world/camera.js's dragged),
+  // and clock: the ride's, s, the same for all in it (engine/actors.js's driving).
   draw(s) {
     if (!this.ready) return;
     const t0 = performance.now();
@@ -493,12 +494,14 @@ export class World3D {
     // The part of the screen the numbers leave free: the picture is made
     // for that, and goes on under them.
     const fr = s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame : { x: 0, y: 0, w, h };
-    // From one view to the other at once.
+    // From one view to the other at once. Which way it looks as the rider dragged it (turned) comes over that.
     const me = s.bars && s.riders.find(r => r.me), dt = s.dt || 0.03, side = pathAt(this.path, this.route, s.d, s.eye || 0), was = !!me === !!this.bars ? this.aim : null;
     this.bars = !!me;
     this.aim = me ? onBike(this.place, s.d, side, this.#stance(me), lowOf(me), was, dt)
       : camera(this.place, s.d, side, was, dt, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr));
-    this.cam = this.aim;
+    const across = acrossAt(this.path, this.route, s.d), free = 1.9, ground = this.parts.get(this.at).ground, i = this.place.ride(s.d, side);
+    this.cam = turnedBy(this.aim, s.turned || STRAIGHT, me ? null : i, { left: (s.eye || 0) - across.lo + free, right: across.hi - (s.eye || 0) + free },
+      (x, y) => (ground.inside(x, y) ? ground.at(x, y) : -Infinity));
     const view = lens(this.cam, w, h, fr, me ? ONBIKE.near : NEAR);
     this.nearView = lens(this.cam, w, h, fr, 0.08, 30);
     const cam = this.cam;
@@ -644,6 +647,7 @@ export class World3D {
   }
 }
 
+const STRAIGHT = { turn: 0, tilt: 0 }; // the picture as no one dragged it
 const HIGH = 14; // m over the sea: no spray comes higher
 
 // A rider's bones (pose()), as it rides in direction dir (rad from the

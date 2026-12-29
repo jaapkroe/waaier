@@ -5,7 +5,7 @@ import test from 'node:test';
 import { BARE, EX, KIND, TREES } from '../web/js/engine/scenery.js';
 import { RIDERS } from '../web/js/engine/company.js';
 import { COLOURS, DESIGNS, NAMED, outfit, seeded } from '../web/js/engine/kit.js';
-import { eyesAt, lens, nearestFirst, onBike } from '../web/js/engine/seen.js';
+import { dragged, eyesAt, lens, nearestFirst, onBike, turnedBy } from '../web/js/engine/seen.js';
 import { lightOf } from '../web/js/engine/sky.js';
 import { DRESS, GLOSS, PARTS, RIDER_CORNER, riderModel } from '../web/js/view/body3d.js';
 import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, lookFor, lookOf, lowOf, pose, riding } from '../web/js/view/rider3d.js';
@@ -63,6 +63,31 @@ test('from the bike one sees one’s hands on the bars at the foot of the pictur
   for (let i = 7; i < own.length; i += RIDER_CORNER) parts.add(PARTS[own[i]].name);
   assert.ok(['jersey', 'face', 'helmet', 'hair', 'lens'].every(k => !parts.has(k)) && ['hand', 'thumb', 'fore', 'tape', 'frame'].every(k => parts.has(k)));
   assert.ok(own.length / RIDER_CORNER / 3 < 45000);
+});
+
+// Dragged, the picture goes with the finger. The camera goes round me: I stay where I was in the picture, seen from any side; beside me
+// it stands no further off than there is room, over the ground, and I am whole in it. From the bike the head turns, over the shoulder at most.
+test('the camera goes round me as the picture is dragged', () => {
+  const still = { turn: 0, tilt: 0 }, me = { x: 0.7, y: 100, z: 0, dir: 0 }, [w, h] = [900, 700];
+  const cam = { x: 0.7, y: 93, ground: 0, z: 2.4, yaw: 0, pitch: -0.1, zoom: 1 }, room = { left: 6, right: 3 }, flat = () => 0;
+  assert.equal(turnedBy(cam, still, me, room, flat), cam, 'not dragged, as it was');
+  const right = dragged(still, 100, 0, w), up = dragged(still, 0, -100, w);
+  assert.ok(right.turn < 0 && right.tilt === 0 && up.tilt > 0 && up.turn === 0);
+  const far = [200, 1000, 0], was = lens(cam, w, h).project(...far), now = lens(turnedBy(cam, dragged(still, 10, 0, w), me, room, flat), w, h).project(...far);
+  assert.ok(now[0] > was[0] + 5, 'what is far off goes with the finger');
+  const at = (c, z) => lens(c, w, h, undefined, 0.1).project(me.x, me.y, z / EX), [x0, y0] = at(cam, 1);
+  for (let turn = -3.1; turn < 3.15; turn += 0.2) for (const tilt of [-0.5, 0, 0.6, 1.1]) {
+    const c = turnedBy(cam, { turn, tilt }, me, room, flat), [x, y] = at(c, 1), say = `turned ${turn.toFixed(1)}, ${tilt}`;
+    assert.ok(Math.abs(x - x0) < 25, `${say}: I at ${x.toFixed(0)}, was ${x0.toFixed(0)}`);
+    if (c.z > 0.71) assert.ok(Math.abs(y - y0) < 60, `${say}: I at ${y.toFixed(0)} high, was ${y0.toFixed(0)}`);
+    assert.ok(c.x < me.x + room.right + 0.01 && c.x > me.x - room.left - 0.01 && c.z >= 0.7, `${say}: at ${c.x.toFixed(1)}, ${c.z.toFixed(1)}`);
+    assert.ok([0, 1.7].every(z => { const q = at(c, z); return q[1] > -40 && q[1] < h + 40; }), `${say}: whole`);
+  }
+  const hill = turnedBy(cam, { turn: 1.5, tilt: 0 }, me, room, () => 5);
+  assert.ok(hill.z > 5 * EX, 'over the ground');
+  const over = dragged(still, -5000, 5000, w, true);
+  assert.ok(over.turn < 2 && over.turn > 1.5 && over.tilt < 0 && over.tilt > -1);
+  assert.equal(turnedBy(cam, over, null, room, flat).x, cam.x, 'from the bike it turns where it is');
 });
 
 // A rider, man or woman, coarse or fine, is as big as a person on a bike,

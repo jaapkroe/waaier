@@ -12,7 +12,7 @@ import { BIKE_LEN } from '../engine/physics.js';
 import { FELT, leads, wheels } from '../engine/race.js';
 import { stats } from '../engine/recorder.js';
 import { heading, spot } from '../engine/route.js';
-import { BACK, wideBack } from '../engine/world/camera.js';
+import { BACK, dragged, wideBack } from '../engine/world/camera.js';
 import { skyNow, skyOf } from '../engine/sky.js';
 import { afterStairs, hrZone, intervalOf, judge, length, loose, nextStep, powerMargin, remaining, stairsOf, startOf, words, zoneOf }
   from '../engine/workout.js';
@@ -194,9 +194,35 @@ export function rideScreen(app) {
     scene.setAttribute('aria-label', bars ? T('Vanaf de fiets. Tik voor het gewone beeld', 'From the bike. Tap for the usual view') : over());
     el.classList.toggle('wide', wide);
   };
+  // Dragged, the 3D world's camera goes round me, or from my bike my head turns (turned: engine/world/camera.js's dragged), and stays so
+  // till a tap, which then brings it back and changes no view. The arrow keys do it too, but for who explores: there they choose the way.
+  // grip: where the finger is, SLIP px it may go before it drags.
+  const SLIP = 8, ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
+  let turned = { turn: 0, tilt: 0 }, straighten = false, drags = false, grip = null, pulled = false;
+  const pull = (dx, dy) => { turned = dragged(turned, dx, dy, scene.clientWidth, bars && in3d); straighten = false; };
+  const tap = () => { if (turned.turn || turned.tilt) straighten = true; else flipWide(); };
+  const drop = () => { grip = null; setTimeout(() => { pulled = false; }); }; // after the click that ends a drag
   const scene = h('div', { class: 'scene', role: 'button', tabindex: '0', 'aria-pressed': String(wide),
-    'aria-label': over(), onclick: flipWide,
-    onkeydown: e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipWide(); } } }, streetEl, worldEl);
+    'aria-label': over(), onclick: () => { if (!pulled) tap(); },
+    onpointerdown: e => {
+      if (!drags || !e.isPrimary || e.button) return;
+      grip = [e.clientX, e.clientY];
+      scene.setPointerCapture(e.pointerId); // also over what lies on the picture
+    },
+    onpointermove: e => {
+      if (!grip || !e.isPrimary) return;
+      const [dx, dy] = [e.clientX - grip[0], e.clientY - grip[1]];
+      if (!pulled && Math.hypot(dx, dy) < SLIP) return;
+      pulled = true;
+      pull(dx, dy);
+      grip = [e.clientX, e.clientY];
+    },
+    onpointerup: drop, onpointercancel: drop,
+    onkeydown: e => {
+      const by = drags && !choose && ARROWS[e.key];
+      if (by) pull(...by.map(v => (v * scene.clientWidth) / 18)); else if (e.key === 'Enter' || e.key === ' ') tap(); else return;
+      e.preventDefault();
+    } }, streetEl, worldEl);
   // The demo trainer's legs: lighter or harder with a tap, by so many watts; how hard, the cycle computer says.
   const LEGS = 20, push = by => { sensors.demo.watts = Math.max(0, sensors.demo.watts + by * LEGS); };
   // At the foot of the picture, one over the other: the line over the road,
@@ -1028,8 +1054,8 @@ export function rideScreen(app) {
             `Your best ${s.route.loop ? 'lap' : 'time'} here: ${fmt.time(lapRec.secs)}. Good luck!`);
         // The wide view, once: the first ride with others on the road.
         const wideTip = !store.get('wideSaid') && s.room.riders.length > 1 && store.set('wideSaid', true)
-          && T('Tik op het beeld voor een wijd beeld, ook van wie achter je rijdt. Nog eens tikken: vanaf je fiets, en dan terug.',
-            'Tap the picture for a wide view, also of who rides behind you. Tap again: from your bike, and then back.');
+          && T('Tik op het beeld voor een wijd beeld, ook van wie achter je rijdt. Nog eens tikken: vanaf je fiets, en dan terug. Sleep om rond te kijken.',
+            'Tap the picture for a wide view, also of who rides behind you. Tap again: from your bike, and then back. Drag to look around.');
         // Shifting on the screen, once, for a trainer that takes orders, as
         // long as nobody chose: it is off unless turned on (it was on).
         const gearsTip = sensors.controls && !s.erg && store.get('gears') == null && !store.get('gearsSaid') && store.set('gearsSaid', true)
@@ -1081,6 +1107,12 @@ export function rideScreen(app) {
     street?.update(d);
     const bare = !!street?.live;
     in3d = three && !bare && !s.watching;
+    if (drags !== (three && !bare)) { drags = !drags; grip = null; scene.classList.toggle('drags', drags); }
+    if (straighten) {
+      const k = Math.exp(-6 * dt), { turn, tilt } = turned;
+      straighten = Math.hypot(turn, tilt) * k > 0.004;
+      turned = straighten ? { turn: turn * k, tilt: tilt * k } : { turn: 0, tilt: 0 };
+    }
     if (bare && s.explorer) s.explorer.built = Infinity; // no world is waited for where a photo shows
     el.classList.toggle('photos', bare);
     // Whose photos, or whose map the 3D world or the drawn road is made from.
@@ -1118,7 +1150,7 @@ export function rideScreen(app) {
     const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);
     const frame = zen ? null : free && between && k ? { ...free, y: part(free.y, between.y), h: part(free.h, between.h) } : free;
     if (!dark || bare) view.draw({
-      route: s.route, lines: across, d, dt, clock: s.now() / 1000, bare, eye: mine.side, frame, wider, bars: bars && in3d, riders: [
+      route: s.route, lines: across, d, dt, clock: s.now() / 1000, bare, eye: mine.side, frame, wider, bars: bars && in3d, turned, riders: [
         // In zen no names over us either: no text at all. My weight, which only my device knows, for my build.
         !s.watching && { id: s.you, who: myName(), ...looksOf(me), kg: me.kg, d, me: true, color: hexOf(me.color), cadence: cad,
           ...mode(s.you, s.ride.power, s.ride.ftp, cad, dt), v: s.ride.v, ...mine,

@@ -117,6 +117,8 @@ function rideSheet() {
       [T('Tik op een getal', 'Tap a number'), T('en het volgende van zijn soort komt: van watt naar W/kg, van snelheid naar VAM.',
         'for the next of its kind: from watts to W/kg, from speed to VAM.')],
       [T('Tik op het beeld', 'Tap the picture'), T('en je ziet het van verder weg, ook wie er achter je rijdt.', 'to see it from further back, with who is behind you.')],
+      [T('Sleep het beeld', 'Drag the picture'), T('om in de 3D-wereld rond te kijken; een tik zet het weer recht.',
+        'to look around in the 3D world; a tap sets it straight again.')],
       [T('Tik op het hoogteprofiel', 'Tap the height profile'), T('voor de hele route, of weer alleen de weg om je heen.',
         'for the whole route, or just the road around you again.')],
       [T('Links, rechtdoor, rechts', 'Left, straight on, right'), T('kies je als je op verkenning bent: Alleen rijden, dan Verkennen. De pijltjestoetsen doen hetzelfde. '

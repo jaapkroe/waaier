@@ -1,5 +1,6 @@
 // The wide view: a tap on the picture takes the camera back and up, over who
-// rides behind me; a tap on a tile does not switch it. In 3D and in 2D. And
+// rides behind me; a tap on a tile does not switch it. In 3D and in 2D. In 3D
+// a drag takes the camera round me, and a tap then straight again. And
 // zen: the picture with the riders alone; and a 3D world that loses the GPU.
 import assert from 'node:assert/strict';
 import { unpack } from '../../web/js/engine/route.js';
@@ -187,6 +188,34 @@ try {
     console.log(`ok  ${three ? '3D' : '2D'}: a tap on the picture gives the wide view, the one 40 m behind in sight, in a hairpin the one 8 m behind, `
       + `a group 45 to 50 m behind all of it; a tile does not switch; Enter ${three ? 'the view from my bike, and once more ' : ''}back`);
     if (three) {
+      // Dragged a third of the picture aside, the camera goes round me: I stay where I was, the one ahead of me comes beside me, and no
+      // view is changed; the next tap brings it back and changes none either, and with the arrow keys it goes round too.
+      await still();
+      await settled();
+      const where = () => page.evaluate(() => Object.fromEntries(document.querySelector('canvas.world').riders.map(x => [x.id, x.x])));
+      const { x, y } = await free(), w = page.viewportSize().width, x0 = await where(), aside = q => Math.abs(q.bot0 - q.me);
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      for (let i = 1; i <= 6; i++) await page.mouse.move(x + ((x < w / 2 ? 1 : -1) * i * w) / 18, y);
+      await page.mouse.up();
+      await settled();
+      const x1 = await where();
+      assert.ok(Math.abs(x1.me - x0.me) < 0.12 * w && aside(x1) > aside(x0) + 0.1 * w, `dragged: ${JSON.stringify(x0)}, then ${JSON.stringify(x1)}`);
+      await page.touchscreen.tap(x, y);
+      await sleep(1500);
+      await settled();
+      const x2 = await where();
+      assert.ok(Object.keys(x0).every(k => Math.abs(x2[k] - x0[k]) < 4), `straight again: ${JSON.stringify(x2)}`);
+      await wide.focus();
+      for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+      await settled();
+      assert.ok(aside(await where()) > aside(x0) + 0.05 * w, 'the arrow keys go round me too');
+      await page.keyboard.press('Enter');
+      await sleep(1500);
+      await settled();
+      assert.equal(await wide.getAttribute('aria-pressed'), 'false');
+      assert.deepEqual(await page.evaluate(() => ['wide', 'bars'].map(k => localStorage.getItem('waaier.' + k))), ['false', 'false'], 'no other view');
+      console.log('ok  3D: a drag, or the arrow keys, takes the camera round me; a tap brings it back and changes no view');
       await page.evaluate(() => localStorage.setItem('waaier.world3d', 'false'));
       await until('the drawn road', () => page.evaluate(() => !document.querySelector('canvas.world3d')), 5000);
     }

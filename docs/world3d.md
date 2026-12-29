@@ -643,6 +643,10 @@ head or a body, whose arms come from under the picture. Who is so near the
 camera that the lens would cut a hole in them is drawn last, through the same
 lens beginning nearer (`nearBy` in `passes.js`).
 
+A drag takes the camera round you, or from your bike turns your head
+(`dragged`, `turnedBy`); a tap sets it straight again. Beside you it comes
+nearer and sees wider, as there may be houses along the road.
+
 ## The drawn road
 
 The 2D world, for an older phone or for who likes it that way: flat colours, few

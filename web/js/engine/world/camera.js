@@ -119,6 +119,30 @@ export function onBike(place, d, eye, { p, dir, up, roll }, low = 0, was = null,
     pitch: near(was?.pitch, (up + rise) / 2 - ONBIKE.down, 4), zoom: ONBIKE.zoom };
 }
 
+// The camera as the rider dragged the picture: turned `turn` rad to the right, and `tilt` rad higher, looking down. dragged: what
+// that is after a pull of dx, dy px over a picture w px wide: the picture goes with the finger, half round from edge to edge.
+// From the bike (bars) as far as one looks over one's shoulder, and down to my knees.
+const TURNS = { turn: Math.PI, tilt: [-0.5, 1.1] }, HEAD = { turn: 1.9, tilt: [-0.7, 0.5] };
+export function dragged({ turn, tilt }, dx, dy, w, bars = false) {
+  const k = Math.PI / w, to = turn - dx * k, { turn: most, tilt: [up, down] } = bars ? HEAD : TURNS;
+  return { turn: bars ? Math.max(-most, Math.min(most, to)) : wrap(to), tilt: Math.max(up, Math.min(down, tilt - dy * k)) };
+}
+// From the bike the head turns; else the camera goes round me (at me, a place of the road), who stay where I was in the picture.
+// Beside me it comes nearer, through a wider lens: no further off the road than its edge and what is free along it (room: m to my left
+// and to my right), as there may be houses; from the wide view it goes over those. ground(x, y): how high the ground is there, m.
+export function turnedBy(cam, { turn, tilt }, me, { left, right }, ground) {
+  if (!turn && !tilt) return cam;
+  if (!me) return { ...cam, yaw: wrap(cam.yaw + turn), pitch: cam.pitch - tilt };
+  const drawn = z => cam.ground + (z - cam.ground) * EX, [dx, dy, dz] = [cam.x - me.x, cam.y - me.y, cam.z - drawn(me.z) - 1];
+  const flat = Math.hypot(dx, dy), far = Math.hypot(flat, dz), up = Math.atan2(dz, flat), aside = smooth(0, 0.9, Math.abs(Math.sin(turn))), wide = far > 2 * BACK;
+  const way = Math.atan2(dx, dy) + turn, side = Math.sin(way - me.dir) > 0 ? right : left;
+  const off = wide ? Math.min(far, 25) : Math.min(BESIDE, side), to = far + (off - far) * aside;
+  const at = Math.max(-0.1, Math.min(1.4, up + tilt + (wide ? 0.4 * aside : 0))), x = me.x + Math.sin(way) * Math.cos(at) * to, y = me.y + Math.cos(way) * Math.cos(at) * to;
+  const z = Math.max(drawn(me.z) + 1 + Math.sin(at) * to, drawn(ground(x, y)) + 0.7);
+  return { ...cam, x, y, z, yaw: wrap(cam.yaw + turn), pitch: cam.pitch - (at - up), zoom: cam.zoom * (wide ? 1 : 1 + (Math.max(0.55, to / BESIDE) - 1) * aside) };
+}
+const BESIDE = 4.5; // m: from there I am whole in the picture, seen from the side
+
 // How wide and high a picture made for fr is from its middle, at the usual
 // lens: the tangents of its half angles (lens), for camera.
 export const half = fr => { const F = Math.max(fr.h * 0.95, fr.w * 0.5); return { w: fr.w / 2 / F, h: fr.h / 2 / F }; };
