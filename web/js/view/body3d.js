@@ -2,9 +2,11 @@
 // rider3d.js, and how the shader dresses it. Apart from those, as the home page needs only them: this comes with the first
 // rider that is drawn in 3D.
 import { DESIGNS } from '../engine/kit.js';
-import { BONE, BOTTOM, BAR, CRANK, CROWN, FORE, FRONT, HEAD, HOODS, LOOKS, REAR, SADDLE, SEAT, SHIN, THIGH, UPPER, WHEEL, add, cross, sub, unit } from './rider3d.js';
+import { bikeOf, handOf } from './bike3d.js';
+import { BONE, BOTTOM, FORE, LOOKS, SHIN, THIGH, UPPER, add, cross, sub, unit } from './rider3d.js';
 
 // n points round: at(cos, sin) of each.
+const dot = (a, b) => a.reduce((t, v, i) => t + v * b[i], 0);
 const round = (n, at) => Array.from({ length: n }, (_, i) => { const w = (i / n) * Math.PI * 2; return at(Math.cos(w), Math.sin(w)); });
 
 // What a rider is made of: a picture of each (generate/textures.py makes
@@ -18,8 +20,9 @@ export const KIT = [{ name: 'skin', size: 0.2 }, { name: 'hair', size: 0.15 }, {
 // is skin, it is of skin.
 export const PARTS = [
   { name: 'frame', look: 'frame' }, { name: 'dark', look: 'dark' }, { name: 'steel', look: 'steel' }, { name: 'tyre', look: 'tyre', kit: 'tyre' },
+  { name: 'wall', look: 'wall' }, { name: 'disc', look: 'steel' }, { name: 'chain', look: 'steel' }, { name: 'tape', look: 'tyre' }, // a tyre's side; the bars' tape and the hoods
   { name: 'jersey', look: 'jersey' }, // the torso: the shorts below the jersey, the neck above
-  { name: 'sleeve', look: 'jersey' }, { name: 'hand', look: 'skin' }, // the upper arm; the forearm and a glove
+  { name: 'sleeve', look: 'jersey' }, { name: 'fore', look: 'skin' }, { name: 'hand', look: 'skin' }, { name: 'thumb', look: 'skin' }, // the upper arm, the forearm, and a glove
   { name: 'thigh', look: 'shorts' }, { name: 'shin', look: 'skin' }, // the shorts' legs; a sock
   { name: 'shoe', look: 'shoes' }, { name: 'face', look: 'skin', kit: 'skin' }, { name: 'helmet', look: 'helmet' }, { name: 'stripe', look: 'accent' },
   { name: 'hair', look: 'hair', kit: 'hair' }, { name: 'lens', look: 'lens' }, { name: 'bottle', look: 'accent' },
@@ -47,11 +50,11 @@ const FLESH = {
   // The calf, high and behind, and a thin ankle.
   shin: mm([[-36, 10, 10, 14, 10], [-26, 34, 34, 42, 34], [5, 46, 46, 50, 46], [50, 48, 49, 43, 56], [105, 52, 55, 41, 70], [160, 50, 54, 40, 71],
     [225, 41, 43, 37, 57], [300, 32, 33, 33, 41], [375, 28, 29, 31, 36], [420, 31, 32, 32, 35], [455, 12, 12, 14, 14]]),
-  arm: mm([[-56, 10, 10, 10, 10], [-42, 38, 32, 36, 38], [0, 56, 46, 54, 54], [55, 54, 45, 54, 50], [125, 43, 41, 51, 46], [200, 38, 37, 43, 41],
-    [255, 35, 35, 36, 38], [292, 35, 35, 34, 38], [322, 10, 10, 10, 12]]),
-  // The forearm, the wrist, and a hand closed round the bar.
-  fore: mm([[-30, 10, 10, 10, 10], [-12, 34, 34, 32, 35], [40, 42, 39, 39, 40], [110, 38, 36, 36, 34], [190, 28, 27, 26, 25], [232, 26, 25, 22, 22],
-    [262, 32, 30, 27, 29], [300, 37, 35, 31, 36], [330, 34, 32, 27, 36], [350, 20, 19, 15, 22], [356, 6, 6, 5, 6]]),
+  arm: mm([[-56, 10, 10, 10, 10], [-42, 36, 30, 33, 35], [0, 51, 41, 48, 48], [55, 47, 39, 47, 44], [130, 38, 36, 45, 41], [215, 34, 33, 38, 36],
+    [275, 32, 32, 32, 34], [317, 32, 32, 31, 34], [347, 10, 10, 10, 12]]),
+  // The forearm, to a flat wrist; in front is the back of the hand's side.
+  fore: mm([[-30, 10, 10, 10, 10], [-12, 31, 31, 29, 32], [35, 37, 35, 35, 36], [90, 34, 33, 32, 31], [150, 28, 27, 25, 25], [210, 24, 24, 19, 19],
+    [245, 24, 23, 17, 17], [267, 21, 20, 14, 14], [277, 8, 8, 6, 6]]),
 };
 // The head from the chin to the crown, and a helmet over it: [height, half its width, and how far it reaches ahead and back].
 const SKULL = mm([[-34, 8, 76, 58], [-28, 24, 88, 36], [-10, 43, 96, 0], [14, 55, 98, -36], [45, 66, 97, -66], [82, 71, 93, -85], [108, 73, 99, -92],
@@ -60,8 +63,10 @@ const HELMET = mm([[119, 12, 20, -20], [114, 84, 106, -104], [122, 96, 121, -130
   [218, 77, 86, -130], [236, 54, 52, -84], [248, 26, 18, -40], [252, 4, -6, -16]]);
 // Where on the torso the jersey ends below and the collar and the neck begin, m up the back.
 const HEM = 0.06, COLLAR = 0.565, NECK = 0.59;
-// How many corners round and along: far off, and near by.
-const FINENESS = [{ around: 14, limb: 8, tube: 5, lump: [8, 6], hoop: 26, along: 1, spokes: 10 }, { around: 32, limb: 16, tube: 8, lump: [14, 9], hoop: 56, along: 2, spokes: 20 }];
+// How many corners round and along: far off, near by, and of my own as I see it from the bike. path: along a bent tube.
+const FINENESS = [{ around: 14, limb: 8, tube: 5, flat: 6, finger: 4, lump: [7, 5], small: [5, 4], hoop: 24, along: 1, path: 1, spokes: 10 },
+  { around: 26, limb: 12, tube: 8, flat: 10, finger: 7, lump: [12, 7], small: [8, 5], hoop: 46, along: 2, path: 1, spokes: 20 },
+  { around: 28, limb: 20, tube: 14, flat: 16, finger: 12, lump: [16, 10], small: [14, 10], hoop: 80, along: 3, path: 3, spokes: 20 }];
 
 // Rows of numbers with k − 1 more between each two, on a smooth curve through them.
 const finer = (rows, k) => rows.flatMap((r, i) => (i + 1 < rows.length ? Array.from({ length: k }, (_, j) => {
@@ -69,11 +74,13 @@ const finer = (rows, k) => rows.flatMap((r, i) => (i + 1 < rows.length ? Array.f
   return r.map((v, n) => 0.5 * (2 * v + (b[n] - a[n]) * t + (2 * a[n] - 5 * v + 4 * b[n] - c[n]) * t * t + (3 * v - a[n] - 3 * b[n] + c[n]) * t * t * t));
 }) : [r]));
 
-// The model: for each corner its place and normal on its bone, the bone and the part (RIDER_CORNER).
-export function riderModel(woman = false, fine = false) {
-  const out = [], { torso, slim } = woman ? WOMAN : MAN, F = FINENESS[fine ? 1 : 0];
-  let bone = 0, part = 0;
-  const put = (p, n) => out.push(...p, ...n, bone, part);
+// The model: for each corner its place and normal on its bone, the bone and the part (RIDER_CORNER). level: how fine (FINENESS);
+// 2: as I see myself, without my head and my body.
+export function riderModel(woman = false, level = 0) {
+  const out = [], { torso, slim } = woman ? WOMAN : MAN, F = FINENESS[+level], fine = level > 0;
+  let bone = 0, part = 0, size = 1; // size: m to one of what the shapes are given in
+  const on = (b, p) => { bone = BONE[b]; part = PART[p]; };
+  const put = (p, n) => out.push(...p.map(v => v * size), ...n, bone, part);
   // Rings of points joined into a skin.
   const skin = rings => {
     const at = (i, j) => rings[i][(j + rings[i].length) % rings[i].length], n = rings[0].length;
@@ -99,15 +106,33 @@ export function riderModel(woman = false, fine = false) {
       ...cap(r1, 1).reverse().map(([r, off]) => ring(1, r, off))]);
   };
   const tube = (a, b, r, n = F.tube) => limb(a, b, [[0, r], [1, r]], n);
-  // One through a row of points, without ends: a bent bar, or a spoke.
-  const wire = (points, r, n = F.tube) => skin(points.map((p, i) => {
-    const z = unit(sub(points[Math.min(points.length - 1, i + 1)], points[Math.max(0, i - 1)])), x = unit(cross(Math.abs(z[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0], z)), y = cross(z, x);
-    return round(n, (c, s) => add(add(p, x, c * r), y, s * r));
+  // Through its cuts: rows of a middle and two half axes, [...middle, ...across, ...up], on a smooth curve; flat at its ends.
+  const loft = (rows, n = F.flat, e = 0.85) => {
+    const all = finer(rows, F.path), at = (r, k) => r.slice(3 * k, 3 * k + 3), ring = (r, more) => {
+      const [m, a, b] = [0, 1, 2].map(k => at(r, k)), i = all.indexOf(r), way = sub(at(all[Math.min(all.length - 1, i + 1)], 0), at(all[Math.max(0, i - 1)], 0));
+      const up = dot(cross(a, b), way) < 0 ? -1 : 1, bent = v => Math.sign(v) * Math.abs(v) ** e;
+      return round(n, (c, s) => add(add(m, a, bent(c) * more), b, bent(s) * more * up));
+    };
+    skin([ring(all[0], 0.02), ...all.map(r => ring(r, 1)), ring(all.at(-1), 0.02)]);
+  };
+  // A tube, square with its rounded corners: rows of its middle, and how far it reaches to `aside` and to the other way across it.
+  const sweep = (rows, aside = [1, 0, 0]) => loft(rows.map(([x, y, z, wide, deep], i) => {
+    const way = unit(sub((rows[i + 1] || rows[i]).slice(0, 3), (rows[i - 1] || rows[i]).slice(0, 3))), up = unit(cross(way, aside)), side = cross(up, way);
+    return [x, y, z, ...side.map(v => v * wide), ...up.map(v => v * deep)];
   }));
-  // A flat tube from a to b, half so wide across as deep: a frame's, as the wind likes it.
-  const blade = (a, b, wide, deep, end = 1, n = F.limb) => {
-    const z = unit(sub(b, a)), x = [1, 0, 0], y = unit(cross(z, x)), side = unit(cross(y, z));
-    skin([[a, 0.05], [a, 1], [b, end], [b, 0.05]].map(([p, k]) => round(n, (c, s) => add(add(p, side, c * wide * k), y, s * deep * k))));
+  // A round one through a row of points, each with how thick it is there; round at its ends too.
+  const cord = (rows, n = F.tube, along = F.path) => {
+    const all = finer(rows, along), last = all.length - 1, caps = n > 6 ? [0.05, 0.75] : n > 3 ? [0.05] : [], cuts = [];
+    for (const w of caps) cuts.push([0, Math.sin(w) * all[0][3], -0.8 * Math.cos(w) * all[0][3]]); // of which row, how thick, and how far past it
+    all.forEach((r, i) => cuts.push([i, r[3], 0]));
+    for (const w of [...caps].reverse()) cuts.push([last, Math.sin(w) * all[last][3], 0.8 * Math.cos(w) * all[last][3]]);
+    let x = null;
+    skin(cuts.map(([i, r, past]) => {
+      const z = unit(sub(all[Math.min(last, i + 1)], all[Math.max(0, i - 1)]).slice(0, 3)), was = x || (Math.abs(z[0]) < 0.9 ? [1, 0, 0] : [0, 1, 0]);
+      x = unit(add(was, z, -dot(was, z))); // as the ring before it: so it does not wring
+      const y = cross(z, x), m = add(all[i].slice(0, 3), z, past);
+      return round(n, (c, s) => add(add(m, x, c * r), y, s * r));
+    }));
   };
   // A round lump: its half sizes.
   const lump = (at, [rx, ry, rz], [n, rings] = F.lump) => skin(Array.from({ length: rings }, (_, i) => {
@@ -117,87 +142,20 @@ export function riderModel(woman = false, fine = false) {
   const small = F.lump.map(k => Math.max(5, Math.round(k * 0.7)));
   // A shape through its cuts: rows of numbers along it, on a smooth curve, each a ring of points at(row, cos, sin).
   const cuts = (rows, at, n = F.limb, along = F.along) => skin(finer(rows, along).map(row => round(n, (c, s) => at(row, c, s))));
-  // A ring in the wheel's plane, m out from the hub: cut as the corners [m to the right, m out] go round.
-  const hoop = (corners, n = F.hoop) => skin([...corners, corners[0]].map(([x, r]) => round(n, (c, s) => [x, c * r, s * r])));
+  // A ring in the wheel's plane, open or closed: cut as the corners [to the right, out from the hub, which is at `at`] go round.
+  const band = (corners, n = F.hoop, [y, z] = [0, 0]) => skin(corners.map(([x, r]) => round(n, (c, s) => [x, y + c * r, z + s * r])));
+  const hoop = (corners, n, at) => band([...corners, corners[0]], n, at);
 
-  // The bike: a frame of flat tubes, a fork, and what is on it.
-  bone = BONE.bike;
-  part = PART.frame;
-  blade(BOTTOM, CROWN, 0.021, 0.032); blade(BOTTOM, SEAT, 0.015, 0.023); blade(SEAT, HEAD, 0.014, 0.018);
-  tube(HEAD, CROWN, 0.022);
-  for (const s of [-1, 1]) {
-    part = PART.frame;
-    blade([s * 0.024, BOTTOM[1] - 0.02, BOTTOM[2]], [s * 0.062, REAR[1], REAR[2]], 0.008, 0.014, 0.7);
-    blade(add(add(SEAT, sub(BOTTOM, SEAT), 0.24), [s * 0.012, 0, 0]), [s * 0.062, REAR[1], REAR[2]], 0.007, 0.01, 0.8);
-    blade([s * 0.024, CROWN[1] - 0.004, CROWN[2] + 0.02], [s * 0.052, FRONT[1], FRONT[2]], 0.009, 0.021, 0.55);
-    // The bars: across, ahead to the hood, and round down; the hood and its lever.
-    part = PART.dark;
-    const bend = mm([[0, 0, 0], [90, 0, 0], [165, 2, 0], [195, 30, -2], [202, 85, -8], [206, 122, -40], [208, 120, -86], [210, 88, -122], [211, 30, -138]]);
-    wire((fine ? bend : bend.filter((_, i) => i % 2 === 0)).map(([x, y, z]) => [s * x, BAR[1] + y, BAR[2] + z]), 0.014);
-    limb([s * 0.2, HOODS[1] - 0.02, BAR[2]], [s * 0.2, HOODS[1] + 0.05, BAR[2] + 0.042], [[0, 0.013], [0.5, 0.016], [1, 0.013]], F.tube);
-    wire([[0.045, 0.02], [0.075, -0.03], [0.068, -0.085]].map(([y, z]) => [s * 0.203, HOODS[1] + y, BAR[2] + z]), 0.006, 4);
-  }
-  part = PART.dark;
-  blade(HEAD, BAR, 0.017, 0.015);
-  blade(SEAT, [0, SADDLE[1] + 0.01, SADDLE[2] - 0.035], 0.012, 0.019);
-  // The saddle, from its wide back to its nose: [along, half its width, top, bottom].
-  cuts(mm([[-115, 6, -12, -20], [-108, 55, -2, -26], [-70, 70, 0, -36], [-20, 55, -4, -36], [40, 28, -8, -32], [120, 18, -10, -28], [150, 4, -14, -20]]),
-    ([y, w, up, low], c, s) => [s * w, SADDLE[1] + y, SADDLE[2] + (up + low) / 2 + (c * (up - low)) / 2]);
-  if (fine) lump([0, BAR[1] + 0.075, BAR[2] + 0.02], [0.026, 0.042, 0.008], small); // a computer before the bars
-  // The brakes, and the chain on its right, from the chainring to the smallest cogs and under them back.
-  part = PART.dark;
-  for (const [y, z] of [[REAR[1] + 0.03, REAR[2] + 0.055], [FRONT[1] - 0.025, FRONT[2] + 0.075]]) lump([-0.045, y, z], [0.012, 0.018, 0.026], small);
-  part = PART.steel;
-  const cog = [0.052, REAR[1], REAR[2]], idle = [0.054, REAR[1] - 0.012, REAR[2] - 0.115];
-  wire([[0.052, 0, BOTTOM[2] + 0.097], add(cog, [0, 0, 0.04])], 0.004, 4);
-  wire([[0.052, 0, BOTTOM[2] - 0.097], add(idle, [0, 0.02, -0.012])], 0.004, 4);
-  part = PART.dark;
-  blade([0.062, REAR[1] - 0.004, REAR[2] - 0.045], idle, 0.007, 0.016, 0.8, F.tube);
-  // Two bottles in their cages.
-  part = PART.bottle;
-  for (const [from, to, at] of [[BOTTOM, CROWN, 0.3], [BOTTOM, SEAT, 0.36]]) {
-    const way = unit(sub(to, from)), off = cross([1, 0, 0], way), a = add(add(from, sub(to, from), at), off, (off[1] > 0) === (to === SEAT) ? 0.062 : -0.062);
-    limb(a, add(a, way, 0.15), [[0, 0.034], [0.62, 0.035], [0.7, 0.031], [0.78, 0.035], [0.92, 0.033], [1, 0.016]], F.tube);
-  }
+  size = 0.001;
+  bikeOf(on, { sweep, cord, tube, lump, cuts, band, hoop }, F);
+  for (const side of ['L', 'R']) handOf(on, { loft, cord }, F, side);
+  size = 1;
 
-  // A wheel, round its hub: the tyre, a deep rim, the hub, its spokes and a brake disc; behind the cogs too.
-  for (const k of ['front', 'rear']) {
-    bone = BONE[k];
-    part = PART.tyre;
-    const rim = rows => hoop(mm(rows).map(([x, r]) => [x, WHEEL - r]));
-    rim(fine ? [[0, 0], [10, 5], [12, 20], [-12, 20], [-10, 5]] : [[0, 0], [13, 16], [-13, 16]]);
-    part = PART.dark;
-    rim(fine ? [[11, 18], [12, 36], [3, 66], [-3, 66], [-12, 36], [-11, 18]] : [[12, 14], [0, 66], [-12, 14]]);
-    tube([-0.048, 0, 0], [0.05, 0, 0], 0.017);
-    part = PART.steel;
-    for (let i = 0; i < F.spokes; i++) {
-      const w = (i / F.spokes) * Math.PI * 2, s = i % 2 ? 1 : -1, on = w + (i % 4 < 2 ? 0.35 : -0.35);
-      wire([[s * 0.026, Math.cos(on) * 0.02, Math.sin(on) * 0.02], [0, Math.cos(w) * 0.277, Math.sin(w) * 0.277]], 0.0016, 3);
-    }
-    hoop([[-0.04, 0.074], [-0.04, 0.058], [-0.043, 0.058], [-0.043, 0.074]], F.hoop / 2);
-    if (k === 'rear') for (let i = 0; i < (fine ? 3 : 1); i++) {
-      const x = 0.028 + i * 0.01, r = 0.056 - i * 0.01;
-      hoop([[x + 0.004, r], [x + 0.004, 0.016], [x, 0.016], [x, r]], F.hoop / 2);
-    }
-  }
-  // The cranks, the axles of the pedals, and two chainrings on their arms.
-  bone = BONE.cranks;
-  part = PART.dark;
-  tube([-0.07, 0, 0], [0.07, 0, 0], 0.016);
-  for (const s of [-1, 1]) {
-    blade([s * 0.072, 0, -s * 0.012], [s * 0.084, 0, s * CRANK], 0.008, 0.015, 0.75, F.tube);
-    tube([s * 0.082, 0, s * CRANK], [s * 0.145, 0, s * CRANK], 0.009);
-  }
-  for (let i = 0; i < 4; i++) { const w = (i + 0.5) * (Math.PI / 2); blade([0.058, 0, 0], [0.056, Math.cos(w) * 0.078, Math.sin(w) * 0.078], 0.004, 0.011, 0.7, F.tube); }
-  part = PART.steel;
-  hoop([[0.057, 0.1], [0.057, 0.078], [0.053, 0.078], [0.053, 0.1]], F.hoop);
-  if (fine) hoop([[0.048, 0.076], [0.048, 0.062], [0.045, 0.062], [0.045, 0.076]], F.hoop / 2);
-
-  // The rider. The back along z from the hips, a little square across: the
-  // groove of the spine, the shoulder blades beside it, and the seat in two.
-  bone = BONE.torso;
-  part = PART.jersey;
   const square = v => Math.sign(v) * Math.abs(v) ** 0.85, hump = (x, at, w) => Math.exp(-(((x - at) / w) ** 2));
+  // The rider, whose body and head I do not see of myself. The back along z from the hips, a little square across: the
+  // groove of the spine, the shoulder blades beside it, and the seat in two.
+  if (level < 2) {
+  on('torso', 'jersey');
   cuts(torso, ([z, w, front, behind], c, s) => {
     const spine = 0.08 * hump(c, 0, 0.2) * hump(z, 0.3, 0.2), blades = 0.07 * hump(Math.abs(c), 0.52, 0.2) * hump(z, 0.44, 0.07);
     const back = s < 0 ? 1 - spine + blades - 0.2 * hump(c, 0, 0.13) * hump(z, -0.06, 0.08) : 1;
@@ -231,6 +189,8 @@ export function riderModel(woman = false, fine = false) {
   });
   skin([0.066, 0.082, 0.1, 0.115].map(z => [...arc(z, 1.13).reverse(), ...arc(z, 1.06)]));
 
+  }
+
   // The limbs: out: which way of its bone is outward on this side.
   const flesh = (rows, out, slimmer) => cuts(rows, ([z, outer, inner, front, back], c, s) =>
     [c * (c * out > 0 ? outer : inner) * slimmer, s * (s > 0 ? front : back) * slimmer, z]);
@@ -251,8 +211,7 @@ export function riderModel(woman = false, fine = false) {
     bone = BONE['arm' + s];
     part = PART.sleeve;
     flesh(FLESH.arm, out, slim);
-    bone = BONE['fore' + s];
-    part = PART.hand;
+    on('fore' + s, 'fore');
     flesh(FLESH.fore, out, slim);
   }
   return new Float32Array(out);
@@ -260,7 +219,7 @@ export function riderModel(woman = false, fine = false) {
 
 // How much each of a rider's colours shines: lacquer and glass a lot, cloth not at all (on dark shorts the least of it is a gleam).
 export const GLOSS = { frame: 0.6, dark: 0.25, steel: 0.9, tyre: 0.03, jersey: 0, accent: 0, shorts: 0,
-  skin: 0.07, socks: 0, shoes: 0.4, helmet: 0.5, gloves: 0, hair: 0.2, lens: 1 };
+  skin: 0.07, socks: 0, shoes: 0.4, helmet: 0.5, gloves: 0, hair: 0.2, lens: 1, wall: 0 };
 // How the shader dresses a rider: the colour (LOOKS) of a corner of a part
 // (PARTS), at p on its bone, facing n there, by the rider's uDesign (one of
 // engine/kit.js's DESIGNS) and uCut (lookOf); how much of the jersey's second
@@ -384,11 +343,25 @@ int dress(int part, highp vec3 p, vec3 n, out int kit, out float two, out float 
       two = onSleeve(d, p, end, w);
       dim = folds(p, 0.9 * (1.0 - smoothstep(0.02, 0.1, p.z)), w);
     } else dim = 1.0 - 0.3 * (1.0 - over(p.z, end + 0.007, max(w, 0.006)));
-  } else if (part == P_HAND) {
-    highp float end = uCut.w * ${FORE};
-    c = p.z > end ? L_GLOVES : L_SKIN;
-    dim = p.z > 0.282 ? seam(abs(abs(p.x) - 0.017) - 0.0085, 0.0016, 0.4, w) * seam(p.x, 0.0016, 0.4, w) : 1.0; // the fingers
-  } else if (part == P_THIGH) {
+  } else if (part == P_FORE) {
+    if (p.z > uCut.w * ${FORE}) c = L_GLOVES; // its cuff
+  } else if (part == P_HAND || part == P_THUMB) {
+    // A glove to the middle of the fingers: how far round the bar it reaches.
+    float open = part == P_THUMB ? over(p.y, 0.012, w) : over(atan(abs(p.x), p.z) + 18.3 * p.y, 1.52, 0.03);
+    if (uCut.w < 1.0 && open < 0.5) c = L_GLOVES;
+    if (uCut.w < 1.0) dim = 1.0 - 0.3 * in_(open, 0.05, 0.95, 0.05);
+  } else if (part == P_TAPE) {
+    // Tape wound round the bars, one turn over the other: how far along, from the middle or round the bend. The hoods are plain.
+    highp vec2 from = p.yz - vec2(0.52, 0.84);
+    highp float along = p.z > 0.892 ? abs(p.x) : atan(-from.y, from.x) * 0.068;
+    if (p.z < 0.892 || p.y < 0.5) dim = mix(1.0, 0.72 + 0.56 * fract((along + 0.004 * n.x) / 0.0125), clamp(1.6 - w / 0.005, 0.0, 1.0));
+  } else if (part == P_DISC) {
+    // Its holes, in rows aslant.
+    highp float r = length(p.yz), turn = atan(p.y, p.z) / 6.2831853 * 24.0 + (r - 0.07) * 60.0;
+    highp vec2 at = vec2((fract(turn) - 0.5) * 0.0183, abs(abs(r - 0.069) - 0.0045));
+    dim = mix(1.0, 0.25, (1.0 - over(length(at), 0.0032, w)) * clamp(1.6 - w / 0.004, 0.0, 1.0));
+  } else if (part == P_CHAIN) dim = mix(0.8, 0.45 + 0.7 * step(0.45, fract((p.y + 0.6 * p.z) / 0.0127)), clamp(1.6 - w / 0.005, 0.0, 1.0));
+  else if (part == P_THIGH) {
     highp float end = uCut.x * ${THIGH};
     c = p.z < end ? L_SHORTS : L_SKIN;
     // The groove between the muscles before and behind, on both sides.
@@ -414,9 +387,6 @@ int dress(int part, highp vec3 p, vec3 n, out int kit, out float two, out float 
     if (c == L_HELMET) dim = mix(1.0, 0.2, holes(p, w));
   } else if (part == P_FRAME) {
     if (p.y > 0.42 && p.z < 0.62) two = 1.0 - over(p.z, 0.52, w); // the fork's ends in the second colour
-  } else if (part == P_DARK) {
-    highp float r = length(p.yz);
-    if (abs(p.x) < 0.0125 && r > 0.27 && r < 0.32) dim = 1.0 + 2.2 * between(r, 0.2895, 0.2925, w); // a line round the rim
   } else if (part == P_BOTTLE) dim = length(p - BOTTOM) > 0.3 ? 0.25 : 1.0;
   if (c == L_SKIN) kit = ${MADE.indexOf('skin')};
   return c;

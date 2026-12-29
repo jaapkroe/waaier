@@ -603,12 +603,14 @@ wheels.
 
 A person on a racing bike, 1.7 m to the helmet, with bones, so the legs go
 round as fast as yours do (`rider3d.js`, their shape in `body3d.js`). They are
-as lean as who rides a lot, with the thighs and calves of it, and a face; the
-bike has its chain, brake discs and bottles. The shader draws the rest as small
-as a pixel shows it (`DRESS`): the pockets, the zip and the folds of the
-jersey, the air holes of the helmet, the eyes, and the shade of a hem on the
-skin under it. What is painted, glass or steel shines (`GLOSS`). Far off a
-rider is a simpler model.
+as lean as who rides a lot, with the thighs and calves of it, and a face. The
+bike (`bike3d.js`) is an aero one, with deep rims, disc brakes, a chain over
+its cogs, bottles, and taped bars, which the hands hold with their fingers
+round them: they hang on bones of their own, which lie on the bars. The shader
+draws the rest as small as a pixel shows it (`DRESS`): the pockets, the zip and
+the folds of the jersey, the air holes of the helmet, the eyes, the turns of
+the tape, and the shade of a hem on the skin under it. What is painted, glass
+or steel shines (`GLOSS`). Far off a rider is a simpler model.
 
 By how hard you ride you sit up, get down in
 the drops, or stand and sprint. You wear what you picked in the wardrobe
@@ -633,10 +635,13 @@ group and who is chasing it. Heights are drawn a little steeper than they are,
 because on a screen even the Alpe looks flat.
 
 A tap on the picture gives the wide view, the next one the view from your own
-bike: out of the rider's eyes, wherever its position has them (`onBike` in
-`world/camera.js`, `eyesOf` in `rider3d.js`). Your arms and the bars are drawn last,
-over the rest and through a lens that looks further down (`cockpit` in
-`passes.js`); your own head and body are left out.
+bike (`onBike` in `world/camera.js`): over your hands and the bars, from about
+where your head is, leaning with the bike while the horizon stays level, and
+looking into a bend only a little. You and the road are seen through one lens,
+so the wheel stands on it. What you see of yourself is a finer model, without a
+head or a body, whose arms come from under the picture. Who is so near the
+camera that the lens would cut a hole in them is drawn last, through the same
+lens beginning nearer (`nearBy` in `passes.js`).
 
 ## The drawn road
 

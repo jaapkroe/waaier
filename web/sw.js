@@ -141,6 +141,7 @@ const FILES = [
   '/js/ui.js',
   '/js/view/actors3d.js',
   '/js/view/blocks.js',
+  '/js/view/bike3d.js',
   '/js/view/body3d.js',
   '/js/view/choice3d.js',
   '/js/view/confetti.js',

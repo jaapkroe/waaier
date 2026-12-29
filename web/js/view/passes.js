@@ -87,15 +87,14 @@ export class Frame {
 
   // The riders, from `eye`; coarse: as the sun sees them, whose map has no room for more.
   // ghost: my best ride (session.js's haunted), else all others.
-  // own: me alone, as I see myself from the bike; else, seen from there, all but me.
-  cyclists({ u }, eye, coarse, ghost = false, own = false) {
-    const { gl, world } = this, all = coarse || !world.own;
-    gl.uniform1f(u.uOwn, own ? 1 : 0);
-    for (const r of this.riders.filter(o => !!o.r.ghost === ghost && (all || !!o.r.me === own))) {
-      const body = world.riderVaos[r.look.woman ? 1 : 0][r.fine && !coarse ? 1 : 0];
+  // close: those so near the camera that they have a lens of their own (nearBy), and I as I see myself from the bike; else all others.
+  cyclists({ u }, eye, coarse, ghost = false, close = false) {
+    const { gl, world } = this;
+    for (const r of this.riders.filter(o => !!o.r.ghost === ghost && (coarse || o.close === close))) {
+      const own = r.own && !coarse, body = world.body(r.look.woman, own ? 2 : r.fine && !coarse ? 1 : 0);
       gl.bindVertexArray(body);
       gl.uniform3f(u.uAt, ...r.at.map((v, i) => v - eye[i]));
-      gl.uniformMatrix4fv(u['uBone[0]'], false, r.bones);
+      gl.uniformMatrix4fv(u['uBone[0]'], false, own ? r.own : r.bones);
       gl.uniform1f(u.uGirth, r.look.girth);
       gl.uniform1f(u.uGlasses, r.look.glasses ? 1 : 0);
       if (u['uPaint[0]']) {
@@ -250,12 +249,13 @@ function ghost(f) {
   f.over(false);
 }
 
-// Seen from my bike: my arms, my legs and its bars, before all else.
-function cockpit(f) {
+// Who is so near the camera that the usual lens would cut a hole in them: before all else, through the same lens beginning nearer.
+// Seen from my bike that is also I, with my arms and its bars.
+function nearBy(f) {
   const { gl, world } = f, prog = world.rider[f.shaded];
-  if (!world.own) return;
+  if (!f.riders.some(o => o.close)) return;
   gl.clear(gl.DEPTH_BUFFER_BIT);
-  f.from = { ...f.from, view: world.own };
+  f.from = { ...f.from, view: world.nearView };
   f.use(prog);
   f.cyclists(prog, f.eye, false, false, true);
 }
@@ -302,5 +302,5 @@ function signs(f) {
   f.over(false);
 }
 
-// In this order: what is whole from near to far, then the sky where nothing is, then what one sees through, and my own bars.
-export const PASSES = [sunMaps, relief, mirror, clear, land, fittings, onRoad, riders, life, banners, sky, forest, ghost, signs, cockpit];
+// In this order: what is whole from near to far, then the sky where nothing is, then what one sees through, and who is near by.
+export const PASSES = [sunMaps, relief, mirror, clear, land, fittings, onRoad, riders, life, banners, sky, forest, ghost, signs, nearBy];

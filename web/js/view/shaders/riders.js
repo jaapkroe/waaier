@@ -1,6 +1,6 @@
 // The riders of the 3D world (world3d.js): body3d.js's models.
 import { DRESS, KIT, PARTS } from '../body3d.js';
-import { BONES, BONES_N, BUILT, LOOKS } from '../rider3d.js';
+import { BONES_N, BUILT, LOOKS } from '../rider3d.js';
 import { SUNLIT } from '../shadows.js';
 import { CLOUDS, GRADED, HAZE, HAZED, LIGHT, SCENE } from './scene.js';
 
@@ -24,7 +24,6 @@ out vec3 vOnN;
 flat out int vPart;
 flat out float vSunny; // how much of the sun the clouds let through
 uniform vec3 uCam;
-uniform float uOwn; // 1: as I see myself: without my head and what I look out over
 const float BUILT[${BONES_N}] = float[](${BUILT.map(b => (b ? '1.0' : '0.0'))});
 ${HAZE}
 ${CLOUDS}
@@ -39,8 +38,7 @@ void main() {
   vP = p;
   vFog = haze(p);
   vSunny = shaded(uCam.xy + uAt.xy);
-  bool gone = uOwn > 0.5 && (bone == ${BONES.indexOf('head')} || vPart == ${PARTS.findIndex(p => p.name === 'jersey')});
-  gl_Position = gone || (vPart == ${PARTS.findIndex(p => p.name === 'lens')} && uGlasses < 0.5) ? vec4(0.0, 0.0, -2.0, 1.0) : uM * vec4(p, 1.0);
+  gl_Position = vPart == ${PARTS.findIndex(p => p.name === 'lens')} && uGlasses < 0.5 ? vec4(0.0, 0.0, -2.0, 1.0) : uM * vec4(p, 1.0);
 }`;
 
 // A rider (rider3d.js), lit here for each pixel: dressed by its part, in the

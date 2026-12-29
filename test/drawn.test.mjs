@@ -5,10 +5,10 @@ import test from 'node:test';
 import { BARE, EX, KIND, TREES } from '../web/js/engine/scenery.js';
 import { RIDERS } from '../web/js/engine/company.js';
 import { COLOURS, DESIGNS, NAMED, outfit, seeded } from '../web/js/engine/kit.js';
-import { NEAR, barsFrom, lens, nearestFirst, onBike } from '../web/js/engine/seen.js';
+import { eyesAt, lens, nearestFirst, onBike } from '../web/js/engine/seen.js';
 import { lightOf } from '../web/js/engine/sky.js';
 import { DRESS, GLOSS, PARTS, RIDER_CORNER, riderModel } from '../web/js/view/body3d.js';
-import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, eyesOf, lookFor, lookOf, pose, riding } from '../web/js/view/rider3d.js';
+import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, lookFor, lookOf, lowOf, pose, riding } from '../web/js/view/rider3d.js';
 import * as ground from '../web/js/view/shaders/ground.js';
 import * as trees from '../web/js/view/shaders/trees.js';
 import { LAYERS, Shadows, closest } from '../web/js/view/shadows.js';
@@ -27,23 +27,42 @@ const stands = (bones, m) => {
 };
 const MODED = { relaxed: {}, racing: { racing: 1 }, sprinting: { racing: 1, sprinting: 1 } };
 
-// From the bike one looks out of the rider's own eyes: over the bars, which are at the foot of the picture, and not into one's own
-// shoulders, however low one rides; the road ahead is in it, nothing of oneself in the usual lens, which begins at NEAR.
-test('from the bike one sees one’s own bars at the foot of the picture, and the road over them', () => {
+// From the bike one looks over one's own bars, which are at the foot of the picture, as they are in life: one lens for them and for
+// the road, so the wheel stands on it, below the bars, and no higher in the picture sprinting than sitting up; the hands on the
+// bars, the arms from under the picture, and nothing else of oneself in it. Leaning into a bend the bars stay in its middle, and it
+// looks into the bend a little only.
+test('from the bike one sees one’s hands on the bars at the foot of the picture, and the road over them', () => {
   const place = { ride: (y, x) => ({ x, y, z: 0, dir: 0 }) }, [w, h] = [1280, 720];
-  for (const [name, mode] of Object.entries(MODED)) for (const woman of [false, true]) {
-    const who = { who: 'Anna', color: '#1f6feb', woman, ...mode }, at = eyesOf(who), cam = onBike(place, 100, 0, at), own = lens({ ...cam, pitch: barsFrom(at) }, w, h, undefined, 0.1, 20);
-    assert.ok(at[0] > 0.2 && at[0] < 0.75 && at[1] > 1.2 && at[1] < 1.7, `${name}: the eyes at ${at}`);
-    const bones = pose(0.7, 0, who, lookFor(who)), where = k => { const p = bone(bones, BONES.indexOf(k)).at; return own.project(p[0], 100 + p[1], p[2] / EX); };
-    for (const e of [-0.21, 0.21]) {
-      const [x, y] = own.project(e, 100.6, 0.97 / EX); // a brake hood
-      assert.ok(x > 0 && x < w && y > 0.6 * h && y < 1.05 * h, `${name}: a hood at ${x.toFixed(0)}, ${y.toFixed(0)}`);
-    }
-    for (const k of ['armL', 'armR', 'torso', 'head']) { const q = where(k); assert.ok(!q || q[1] > h, `${name}: ${k} in the picture`); }
-    const ahead = lens(cam, w, h).project(0, 120, 0);
-    assert.ok(ahead[1] > 0.3 * h && ahead[1] < 0.6 * h, `the road ahead at ${ahead[1].toFixed(0)}`);
-    assert.ok(Math.hypot(0.6 - at[0], 0.97 - at[1]) < NEAR);
+  for (const [name, mode] of Object.entries(MODED)) for (const roll of [0, 0.3]) for (const a of [0.7, 2.3, 5]) {
+    const who = { who: 'Anna', color: '#1f6feb', woman: true, ...mode }, low = lowOf(who), stance = { p: { x: 0, y: 100, z: 0 }, dir: 0, up: 0, roll };
+    const cam = onBike(place, 100, 0, stance, low), view = lens(cam, w, h, undefined, 0.1, 30), bones = pose(a, 0, who, lookFor(who), eyesAt(low));
+    // Where a point of one of its bones is in the picture, the bike leaning.
+    const at = (k, p = [0, 0, 0]) => {
+      const b = bone(bones, BONES.indexOf(k)), [x, y, z] = [0, 1, 2].map(c => b.x[c] * p[0] + b.y[c] * p[1] + b.z[c] * p[2] + b.at[c]);
+      return view.project(x * Math.cos(roll) + z * Math.sin(roll), 100 + y, (z * Math.cos(roll) - x * Math.sin(roll)) / EX);
+    };
+    const say = `${name}, leaning ${roll}, the cranks at ${a}`, inside = q => q && q[0] > 0 && q[0] < w && q[1] > 0 && q[1] < h;
+    const [l, r, wheel] = [at('handL'), at('handR'), at('front', [0, 0, 0])];
+    for (const q of [l, r]) assert.ok(q[0] > 0.15 * w && q[0] < 0.85 * w && q[1] > 0.6 * h && q[1] < 1.1 * h, `${say}: a hand at ${q.map(Math.round)}`);
+    assert.ok(Math.abs((l[0] + r[0]) / 2 - w / 2) < 0.16 * w, `${say}: the bars in the middle`);
+    assert.ok(wheel[1] > (l[1] + r[1]) / 2, `${say}: the hub of the wheel under the bars, at ${Math.round(wheel[1])}`);
+    for (const k of ['armL', 'armR', 'foreL', 'foreR']) assert.ok(!inside(at(k)), `${say}: ${k} begins in the picture`);
+    const ahead = view.project(0, 120, 0);
+    assert.ok(ahead[1] > 0.25 * h && ahead[1] < 0.6 * h, `the road ahead at ${ahead[1].toFixed(0)}`);
   }
+  // Round a hairpin of 8 m: the way I look is no more than some 12° from the way the bike goes.
+  const round = { ride: d => ({ x: 8 - 8 * Math.cos(d / 8), y: 8 * Math.sin(d / 8), z: 0, dir: d / 8 }) };
+  let cam = null;
+  for (let d = 0; d < 20; d += 0.2) {
+    const p = round.ride(d);
+    cam = onBike(round, d, 0, { p, dir: p.dir, up: 0, roll: 0.2 }, 0, cam, 0.05);
+    assert.ok(Math.abs(Math.atan2(Math.sin(cam.yaw - p.dir), Math.cos(cam.yaw - p.dir))) < 0.21, `at ${d.toFixed(1)} m`);
+  }
+  // My own model for it: finer, and without the head and the body.
+  const parts = new Set(), own = riderModel(true, 2);
+  for (let i = 7; i < own.length; i += RIDER_CORNER) parts.add(PARTS[own[i]].name);
+  assert.ok(['jersey', 'face', 'helmet', 'hair', 'lens'].every(k => !parts.has(k)) && ['hand', 'thumb', 'fore', 'tape', 'frame'].every(k => parts.has(k)));
+  assert.ok(own.length / RIDER_CORNER / 3 < 45000);
 });
 
 // A rider, man or woman, coarse or fine, is as big as a person on a bike,
@@ -66,7 +85,8 @@ for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bik
       (parts[where(m[i + 6])] ||= new Set()).add(PARTS[m[i + 7]].name);
     }
     assert.deepEqual(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, [...v].sort().join(' ')])), {
-      bike: 'bottle dark frame steel tyre', head: 'face hair helmet lens stripe', body: 'hand jersey shin sleeve thigh', feet: 'shoe' });
+      bike: 'bottle chain dark disc frame steel tape tyre wall', head: 'face hair helmet lens stripe',
+      body: `fore hand jersey shin sleeve thigh${m === fine ? ' thumb' : ''}`, feet: 'shoe' });
   }
   assert.ok(fine.length > coarse.length * 2.5, 'finer near by');
   const made = Object.fromEntries(PARTS.map(p => [p.name, p.kit || 'paint']));
@@ -111,7 +131,7 @@ test('a rider rides relaxed, racing and sprinting', () => {
   const m = riderModel(), look = lookOf('Bram', '#d9372c');
   const of = how => {
     const bones = pose(1, 0, how, look), all = stands(bones, m), t = bone(bones, BONES.indexOf('torso'));
-    const hands = all.filter(p => p.part === 'hand'), bars = all.filter(p => p.part === 'dark' && p.bone === 'bike' && p[2] > 0.7 && p[1] > 0.4);
+    const hands = all.filter(p => p.part === 'hand'), bars = all.filter(p => p.part === 'tape');
     const holds = Math.min(...hands.map(h => Math.min(...bars.map(b => Math.hypot(h[0] - b[0], h[1] - b[1], h[2] - b[2])))));
     const arm = bone(bones, BONES.indexOf('armR')), fore = bone(bones, BONES.indexOf('foreR'));
     return { back: Math.atan2(t.z[1], t.z[2]), hand: Math.min(...hands.map(p => p[2])), holds, elbow: Math.acos(dot(arm.z, fore.z)), hip: t.at[2], ahead: t.at[1] };
@@ -169,7 +189,7 @@ test('riders look as they are, each its own', () => {
     assert.deepEqual(slot(l, 'jersey'), [0x1e, 0x9e, 0x6a]);
     assert.ok(slot(l, 'accent').reduce((s, v, i) => s + Math.abs(v - slot(l, 'jersey')[i]), 0) > 0.45 * 255, 'a second colour of its own');
     assert.ok(l.paint.length === LOOKS.length * 3 && l.paint.every(v => v >= 0 && v <= 1));
-    assert.ok(l.cut.slice(0, 3).every(c => c >= 0.55 && c <= 0.85) && [0.8, 2].includes(l.cut[3]));
+    assert.ok(l.cut.slice(0, 3).every(c => c >= 0.55 && c <= 0.85) && [0.95, 2].includes(l.cut[3]));
     assert.ok(l.girth === 1 && l.nod > 0 && l.elbows > 0);
   }
   const kinds = f => new Set(all.map(f)).size;

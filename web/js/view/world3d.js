@@ -15,7 +15,7 @@
 import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at, place } from '../engine/route.js';
-import { BACK, EX, Grid, Ground, Held, KINDS, MATERIALS, PLANTS, ROAD_STEP, TREES, barsFrom, camera, half, hidden, lens, onBike, materialPicture,
+import { BACK, EX, Grid, Ground, Held, KINDS, MATERIALS, NEAR, ONBIKE, PLANTS, ROAD_STEP, TREES, camera, eyesAt, half, hidden, lens, onBike, materialPicture,
   acrossAt, LEVELS, liftOf, pathAt, riseAt, placer, room, lookOf, stretched } from '../engine/seen.js';
 import { FITS } from '../engine/fittings.js';
 import { FRONT_AT } from '../engine/things.js';
@@ -37,7 +37,7 @@ import { Pictures, UNITS } from './pictures.js';
 import { linked, pause, program } from './programs.js';
 import { COVER_UNIT, RELIEF_UNIT, Relief } from './relief.js';
 import { RIDER_CORNER, riderModel } from './body3d.js';
-import { eyesOf, lookFor, pose } from './rider3d.js';
+import { lookFor, lowOf, pose } from './rider3d.js';
 import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
 import { CAST_VS, DEPTH_FS, FAR_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
 import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
@@ -422,17 +422,16 @@ export class World3D {
       sizes.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, all * 4, at * 4); at += n; });
       return Object.assign(v, { n: data.length / all });
     };
-    // A man and a woman, each coarse and, but at the low detail, fine.
-    this.riderVaos = [[], []];
-    for (const woman of [false, true]) {
-      for (const fine of [false, ...(this.detail ? [true] : [])]) {
-        const { data, idx } = indexed(riderModel(woman, fine), RIDER_CORNER), v = vao(data, 3, 3, RIDER_CORNER - 6);
-        numbers(idx);
-        this.riderVaos[+woman].push(Object.assign(v, { n: idx.length, type: type(idx) }));
-        gl.bindVertexArray(null);
-        await pause();
-      }
-    }
+    // A man's and a woman's model, each as fine as it is asked for (riderModel's level), made then: coarse, and but at the low detail fine,
+    // before the ride; my own as I see myself once I look from my bike.
+    const bodies = [[], []];
+    this.body = (woman, level) => (bodies[woman ? 1 : 0][level] ||= (() => {
+      const { data, idx } = indexed(riderModel(woman, level), RIDER_CORNER), v = vao(data, 3, 3, RIDER_CORNER - 6);
+      numbers(idx);
+      gl.bindVertexArray(null);
+      return Object.assign(v, { n: idx.length, type: type(idx) });
+    })());
+    for (const woman of [false, true]) for (const level of this.detail ? [0, 1] : [0]) { this.body(woman, level); await pause(); }
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     // Those a model made, as they come (make views waits for them).
@@ -495,13 +494,13 @@ export class World3D {
     // for that, and goes on under them.
     const fr = s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame : { x: 0, y: 0, w, h };
     // From one view to the other at once.
-    const bars = s.bars ? eyesOf(s.riders.find(r => r.me) || {}) : null, dt = s.dt || 0.03, side = pathAt(this.path, this.route, s.d, s.eye || 0),
-      was = !!bars === !!this.own ? this.cam : null;
-    this.cam = bars ? onBike(this.place, s.d, side, bars, was, dt)
+    const me = s.bars && s.riders.find(r => r.me), dt = s.dt || 0.03, side = pathAt(this.path, this.route, s.d, s.eye || 0), was = !!me === !!this.bars ? this.aim : null;
+    this.bars = !!me;
+    this.aim = me ? onBike(this.place, s.d, side, this.#stance(me), lowOf(me), was, dt)
       : camera(this.place, s.d, side, was, dt, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr));
-    const view = lens(this.cam, w, h, fr);
-    // Of my own arms and bars, too near for the other.
-    this.own = bars ? lens({ ...this.cam, pitch: barsFrom(bars, this.cam.rise) }, w, h, fr, 0.1, 20) : null;
+    this.cam = this.aim;
+    const view = lens(this.cam, w, h, fr, me ? ONBIKE.near : NEAR);
+    this.nearView = lens(this.cam, w, h, fr, 0.08, 30);
     const cam = this.cam;
     const scale = this.scale;
     const riders = this.#riders(view, w, s);
@@ -521,25 +520,31 @@ export class World3D {
     this.frame.js = performance.now() - t0;
   }
 
+  // How a rider's bike stands on the road: where, m right of its middle (off), its slope between the wheels, which way they go,
+  // aside too, and how it leans into the bend.
+  #stance(r) {
+    const off = pathAt(this.path, this.route, r.d, r.side || 0), by = more => this.place.ride(r.d + more, off), p = by(0);
+    return { p, off, dir: p.dir + Math.atan2(r.vy || 0, Math.max(2, r.v || 0)), up: Math.atan((by(0.6).z - by(-0.4).z) * EX),
+      roll: leaning(r.v || 0, bending(m => by(m).dir), r.ay) };
+  }
+
   // The riders in sight: where each is on the picture (q), and in the world
   // (at: x, y and the height as drawn), and its bones there.
   #riders(view, w, s) {
     const { cam } = this, ground = this.parts.get(this.at).ground, out = [];
     for (const r of s.riders) {
-      const off = pathAt(this.path, this.route, r.d, r.side || 0), by = more => this.place.ride(r.d + more, off), p = by(0), { x, y } = p;
-      const mine = r.me && this.own, q = mine ? [w / 2, 0, 1, 1e3] : view.project(x, y, p.z + 0.04);
+      const { p, off, dir, up, roll } = this.#stance(r), { x, y } = p;
+      const mine = r.me && this.bars, q = mine ? [w / 2, 0, 1, 1e3] : view.project(x, y, p.z + 0.04) || (this.bars ? this.nearView.project(x, y, p.z + 1) : null);
       const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
       this.pedal.set(r.id, turned);
       // Nor one the camera would ride through: the picture would be from inside it.
-      if (!q || q[2] > 300 || (!r.me && (Math.hypot(x - cam.x, y - cam.y) < 1.4 || hidden(ground, cam, x, y, p.z + 1)))) continue;
-      // On the road as it is drawn (the mesh's uLift), its slope between the wheels.
-      const at = [x, y, p.z * EX + 0.1 * liftOf(q[2])], up = Math.atan((by(0.6).z - by(-0.4).z) * EX);
-      // Its wheels where it goes: aside too; and leaning into the bend.
-      const dir = p.dir + Math.atan2(r.vy || 0, Math.max(2, r.v || 0));
-      const roll = leaning(r.v || 0, bending(m => by(m).dir), r.ay);
+      const away = Math.hypot(x - cam.x, y - cam.y);
+      if (!q || q[2] > 300 || (!r.me && (away < (this.bars ? 0.4 : 1.4) || hidden(ground, cam, x, y, p.z + 1)))) continue;
+      // On the road as it is drawn (the mesh's uLift).
+      const at = [x, y, p.z * EX + 0.1 * liftOf(q[2])], look = lookFor(r), stand = eyes => standing(pose(turned, r.d, r, look, eyes), dir, up, roll);
       const ahead = [Math.sin(dir) * Math.cos(up), Math.cos(dir) * Math.cos(up), Math.sin(up)];
-      const look = lookFor(r);
-      out.push({ r, q, at, off, turned, ahead, look, fine: this.detail > 0 && !this.plain && q[3] > FINE, bones: standing(pose(turned, r.d, r, look), dir, up, roll) });
+      out.push({ r, q, at, off, turned, ahead, look, close: !r.ghost && (mine || away < view.near + 1.5), fine: this.detail > 0 && !this.plain && q[3] > FINE,
+        bones: stand(null), own: mine && stand(eyesAt(lowOf(r))) });
     }
     return out;
   }
