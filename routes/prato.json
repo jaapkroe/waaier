@@ -4,7 +4,9 @@
   "kind": "climb",
   "hint": [
     "Alle 48 haarspelden, vanuit het dal",
-    "All 48 hairpins, from the valley"
+    "All 48 hairpins, from the valley",
+    "Alle 48 Kehren, vom Tal aus",
+    "Les 48 lacets, depuis la vallée"
   ],
   "mood": ["high", "race"],
   "view": { "at": 30499 },

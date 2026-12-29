@@ -64,8 +64,10 @@ export class Turns {
       el.append(icon('up'), h('span', {}, name, small));
       return { to, name, el, small, arrow: el.querySelector('.icon') };
     };
-    this.all = [make('left', T('Links', 'Left')), make('on', T('Rechtdoor', 'Straight on')), make('right', T('Rechts', 'Right'))];
-    this.el = h('div', { class: 'turns', role: 'group', 'aria-label': T('Kies je weg', 'Choose your way') }, this.all.map(x => x.el));
+    this.all = [make('left', T('Links', 'Left', 'Links', 'Gauche')), make('on', T('Rechtdoor', 'Straight on', 'Geradeaus', 'Tout droit')),
+      make('right', T('Rechts', 'Right', 'Rechts', 'Droite'))];
+    this.el = h('div', { class: 'turns', role: 'group', 'aria-label': T('Kies je weg', 'Choose your way',
+      'Wähle deinen Weg', 'Choisis ta route') }, this.all.map(x => x.el));
     this.key = e => {
       const to = KEYS[e.key];
       if (!to || e.altKey || e.ctrlKey || e.metaKey || e.target.closest?.('input, textarea, select') || document.querySelector('dialog[open]')) return;
@@ -89,15 +91,18 @@ export class Turns {
       if (small.textContent !== text) small.textContent = text;
       el.disabled = to !== 'on' && !x;
       el.setAttribute('aria-pressed', String((o.chosen || 'on') === to));
-      el.setAttribute('aria-label', !text ? name : T(`${name} over ${text}`, `${name} in ${text}`));
+      el.setAttribute('aria-label', !text ? name : T(`${name} over ${text}`, `${name} in ${text}`, `${name} in ${text}`, `${name} dans ${text}`));
     }
   }
 
   // What comes, for the line over the road.
   get line() {
     const { chosen, back, [chosen]: x } = this.now || {};
-    if (x && !(back < x.in)) return chosen === 'left' ? T(`Over ${far(x.in)} linksaf`, `Left in ${far(x.in)}`) : T(`Over ${far(x.in)} rechtsaf`, `Right in ${far(x.in)}`);
-    return back < 300 ? T(`De weg houdt op: over ${far(back)} keer je om`, `The road ends: you turn round in ${far(back)}`) : '';
+    if (x && !(back < x.in)) return chosen === 'left' ? T(`Over ${far(x.in)} linksaf`, `Left in ${far(x.in)}`,
+      `In ${far(x.in)} links`, `À gauche dans ${far(x.in)}`) : T(`Over ${far(x.in)} rechtsaf`, `Right in ${far(x.in)}`,
+        `In ${far(x.in)} rechts`, `À droite dans ${far(x.in)}`);
+    return back < 300 ? T(`De weg houdt op: over ${far(back)} keer je om`, `The road ends: you turn round in ${far(back)}`,
+      `Die Straße endet: In ${far(back)} drehst du um`, `La route s’arrête : demi-tour dans ${far(back)}`) : '';
   }
 
   close() { this.stop(); removeEventListener('keydown', this.key); }

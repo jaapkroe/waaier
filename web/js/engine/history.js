@@ -164,19 +164,23 @@ export function powerRecords(rides, until = Infinity) {
   return out;
 }
 
-// A few lines about a ride, for where it is sent: [Dutch, English]. The
+// A few lines about a ride, for where it is sent, in the languages of T. The
 // route or workout, how many rode along but not who (anyone may read them
 // there), the place in a race, and the numbers.
 export function describe({ meta: m, stats: s }) {
   const road = m.road && m.road !== m.name ? m.road : '';
   const n = m.partners?.length || 0;
   const race = m.race?.place > 0 && m.race.of > 1 ? m.race : null;
-  const est = m.est ? [' (FTP geschat)', ' (FTP estimated)'] : ['', ''];
+  const est = m.est ? [' (FTP geschat)', ' (FTP estimated)', ' (FTP geschätzt)', ' (FTP estimée)'] : ['', '', '', ''];
   const th = x => (Math.floor(x / 10) % 10 === 1 ? 'th' : ['th', 'st', 'nd', 'rd'][x % 10] || 'th');
   return [
     [`${m.name}${road ? ` op de route ${road}` : ''}${n ? `, met ${n === 1 ? 'één ander' : `${n} anderen`}` : ''}.`,
       race && `${race.place}e van ${race.of}.`, `Gemiddeld ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[0]}.`, 'Gereden met Waaier.'],
     [`${m.name}${road ? ` on the ${road} route` : ''}${n ? `, with ${n === 1 ? 'one other' : `${n} others`}` : ''}.`,
       race && `${race.place}${th(race.place)} of ${race.of}.`, `Average ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[1]}.`, 'Ridden with Waaier.'],
+    [`${m.name}${road ? ` auf der Strecke ${road}` : ''}${n ? `, mit ${n === 1 ? 'einem anderen' : `${n} anderen`}` : ''}.`,
+      race && `${race.place}. von ${race.of}.`, `Im Schnitt ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[2]}.`, 'Gefahren mit Waaier.'],
+    [`${m.name}${road ? ` sur le parcours ${road}` : ''}${n ? `, avec ${n === 1 ? 'une autre personne' : `${n} autres`}` : ''}.`,
+      race && `${race.place}${race.place === 1 ? 'er' : 'e'} sur ${race.of}.`, `Moyenne ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[3]}.`, 'Roulé avec Waaier.'],
   ].map(x => x.filter(Boolean).join(' '));
 }

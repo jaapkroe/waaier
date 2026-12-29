@@ -126,10 +126,11 @@ flat in vec2 vLies;
 vec4 spray(highp vec2 at, float layer) {
   if (vLies.x < 1.5) return texture(uLeaves, vec3(at, layer));
   highp vec2 u = at / vLies.x, v = at + vLies.y * vec2(7.3, 3.9);
-  vec4 t = texture(uLeaves, vec3(v, layer)), under = texture(uLeaves, vec3(v + 0.5, layer)) * vec4(vec3(0.8), 1.0);
+  vec4 t = texture(uLeaves, vec3(v, layer)), under = texture(uLeaves, vec3(v + 0.5, layer)) * vec4(vec3(0.68), 1.0);
   t = mix(under, t, clamp(t.a * 3.0 - 0.8, 0.0, 1.0));
   float s = vLies.y * 43.0, n = sin(13.0 * u.x + 2.5 * sin(8.0 * u.y + s) + s) * sin(12.0 * u.y + 2.5 * sin(9.0 * u.x + 1.7 * s));
   n += 0.35 * sin(31.0 * u.x + s) * sin(29.0 * u.y + s);
+  t.rgb *= 1.06 + 0.16 * n; // some of its twigs lie deeper than others
   t.a *= smoothstep(1.0, 0.85, 2.0 * length(u - 0.5) + 0.3 * n) * smoothstep(-0.62, -0.42, n);
   return t;
 }`;
@@ -202,7 +203,7 @@ void main() {
     c.rgb = mix(c.rgb, vec3(0.42, 0.47, 0.24) * (0.35 + 1.7 * dot(c.rgb, vec3(0.33))), 0.75 * smoothstep(0.35, 0.85, vMoss * (0.75 + 0.3 * n.y) + patchy));
   }
   // Leaves hang all ways: a crown takes less of the sun it faces than a wall does, and lets some through.
-  c.rgb *= crown(vTone) * light(n, vSunny * sunlit(n, leaf > 0.5 ? 4.0 : 1.0) * (1.0 - 0.18 * leaf), 1.0, leaf * 0.6);
+  c.rgb *= crown(vTone) * light(n, vSunny * sunlit(n, leaf > 0.5 ? 4.0 : 1.0) * (1.0 - 0.18 * leaf), 1.0, leaf * 0.8);
   o = vec4(hazed(graded(c.rgb), vFog, vP), c.a);
 }`;
 
@@ -386,7 +387,7 @@ void main() {
   if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0);
   n = normalize(vec3(vTurn.x * n.x - vTurn.y * n.y, vTurn.y * n.x + vTurn.x * n.y, n.z));
   c = mix(c, tint(c, toward(vCol, SHEET[int(vOf.z + 0.5)])), w.z);
-  c *= light(n, vSunny * sunlit(n, 6.0) * (1.0 - 0.18 * w.z), 1.0, 0.6 * w.z);
+  c *= light(n, vSunny * sunlit(n, 6.0) * (1.0 - 0.18 * w.z), 1.0, 0.8 * w.z);
   o = vec4(hazed(graded(c), vFog, vP), a);
 }`;
 export const FAR_DEPTH_FS = `#version 300 es

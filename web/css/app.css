@@ -288,7 +288,11 @@ input.pace { width: 100%; height: 44px; margin: 0; accent-color: var(--go); }
 /* What Waaier is, in one line, under its name; on paper, as the name, over the picture. */
 .tagline { grid-column: 1 / -1; font-weight: 600; padding: 2px 0 0 56px; line-height: 1.2; }
 .tagline span { display: inline-block; padding: 2px 10px 0; border-radius: 12px; background: var(--paper); }
-/* Help, the other language and the settings, top right: round on paper.
+/* The languages, under their button (home.js), each as wide and high. */
+.menu.langs { position: fixed; bottom: auto; left: auto; width: 176px; max-width: none; margin: 0; padding: 0; border: 0; color: inherit; }
+.langs::backdrop { background: none; }
+.langs > div { display: flex; flex-direction: column; gap: 2px; padding: 8px; }
+/* Help, the language and the settings, top right: round on paper.
    On a phone the settings' button is its jersey alone, the name in it
    only for who reads it out. */
 .me-slot { display: flex; align-items: center; justify-self: end; gap: 6px; max-width: 100%; }

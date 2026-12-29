@@ -1,8 +1,8 @@
 # Waaier
 
 A *waaier* is the fan a group of riders makes in a crosswind, each tucked in
-behind the next. It is Dutch, and so is this app, though it speaks English as
-well. It puts you and your friends on your home trainers together: you see and
+behind the next. It is Dutch, and so is this app, though it speaks
+English, German and French as well. It puts you and your friends on your home trainers together: you see and
 hear each other, ride real roads, and sit on each other's wheels.
 
 It runs in the browser, needs no account and costs nothing.

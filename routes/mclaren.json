@@ -4,7 +4,9 @@
   "kind": "hills",
   "hint": [
     "Langs de kust en de wijngaarden, dan Willunga Hill",
-    "Past the coast and the vineyards, then Willunga Hill"
+    "Past the coast and the vineyards, then Willunga Hill",
+    "An Küste und Weinbergen entlang, dann Willunga Hill",
+    "Le long de la côte et des vignes, puis Willunga Hill"
   ],
   "mood": ["sea", "race"],
   "view": { "at": 14547 },

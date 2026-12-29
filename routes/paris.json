@@ -4,7 +4,9 @@
   "kind": "city",
   "hint": [
     "Champs-Élysées en Montmartre: de slotrit van de Tour",
-    "Champs-Élysées and Montmartre: the Tour’s last stage"
+    "Champs-Élysées and Montmartre: the Tour’s last stage",
+    "Champs-Élysées und Montmartre: die Schlussetappe der Tour",
+    "Champs-Élysées et Montmartre : la dernière étape du Tour"
   ],
   "mood": ["race"],
   "view": { "at": 9805, "time": "evening" },

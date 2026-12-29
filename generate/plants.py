@@ -72,6 +72,22 @@ WORDS = {
               "up the stems and a rust-brown spike of dock seeds", CUT, 1),
     "brush": ("one wide low mound of bilberry and bramble undergrowth growing up from the bottom edge of the frame, full of "
               "small green leaves on thin twigs", CUT, 1),
+    "oak": ("an irregular spray of green oak leaves with rounded lobes on short twigs, spreading out unevenly to the edges "
+            "of the frame, with gaps between the leaves", CUT, 1),
+    "maple": ("an irregular spray of green sycamore maple leaves with five pointed lobes on thin twigs, spreading out unevenly "
+              "to the edges of the frame, with gaps between the leaves", CUT, 1),
+    "ash": ("an irregular spray of green ash tree leaves, each of narrow leaflets in pairs along a stalk, spreading out unevenly "
+            "to the edges of the frame, with gaps between the leaves", CUT, 1),
+    "smooth-bark": ("the bark of an old beech: smooth silver-grey bark with fine wrinkles across and pale patches of lichen",
+                    LAID, 1),
+    "tussock": ("one tussock of fine dry mountain grass growing up from the bottom edge of the frame, its thin straw-coloured "
+                "and green blades arching over all round", CUT, 1),
+    "daisies": ("one clump of white oxeye daisies on thin stalks over low grass, growing up from the bottom edge of the frame",
+                CUT, 1),
+    "spires": ("one clump of rosebay willowherb growing up from the bottom edge of the frame: leafy stems that end in tall "
+               "spires of purple-pink flowers", CUT, 1),
+    "thistle": ("one clump of thistles growing up from the bottom edge of the frame: spiny grey-green leaves and purple flower "
+                "heads", CUT, 1),
     # Red: the world gives each tub its own colour (view/shaders/trees.js).
     "blooms": ("a dense low spray of bright red geraniums in full bloom among round green leaves, spreading out unevenly to "
                "the edges of the frame", CUT, 1),

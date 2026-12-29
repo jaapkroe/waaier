@@ -69,19 +69,21 @@ class DeviceList(private val activity: Activity, private val choices: Choices) {
             gravity = Gravity.CENTER_VERTICAL
             minimumHeight = dp(48)
             addView(ProgressBar(activity).apply { indeterminateTintList = android.content.res.ColorStateList.valueOf(Look.GO) }, LinearLayout.LayoutParams(dp(24), dp(24)))
-            addView(text(Words.t("Zoeken…", "Searching…"), 16f).apply { setPadding(dp(12), 0, 0, 0) })
+            addView(text(Words.t("Zoeken…", "Searching…", "Suche…", "Recherche…"), 16f).apply { setPadding(dp(12), 0, 0, 0) })
         }
         val sheet = LinearLayout(activity).apply {
             orientation = LinearLayout.VERTICAL
             background = GradientDrawable().apply { setColor(Look.PAPER); cornerRadii = floatArrayOf(dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), dp(20).toFloat(), 0f, 0f, 0f, 0f) }
             setPadding(dp(20), dp(20), dp(20), dp(12))
-            addView(text(Words.t("Kies een apparaat", "Choose a device"), 20f, bold = true).apply { isAccessibilityHeading = true })
+            addView(text(Words.t("Kies een apparaat", "Choose a device", "Wähle ein Gerät", "Choisis un appareil"), 20f, bold = true).apply { isAccessibilityHeading = true })
             addView(searching)
             addView(list, LinearLayout.LayoutParams(MATCH_PARENT, 0, 1f))
             addView(text(Words.t("Staat je trainer er niet bij? Trap even, dan wordt hij wakker. Is hij met een andere app verbonden, sluit die dan eerst.",
-                "Is your trainer not listed? Pedal a little to wake it up. If another app is connected to it, close that app first."), 14f).apply { setPadding(0, dp(8), 0, dp(8)) })
+                "Is your trainer not listed? Pedal a little to wake it up. If another app is connected to it, close that app first.",
+                "Ist dein Trainer nicht dabei? Tritt kurz, dann wacht er auf. Ist er mit einer anderen App verbunden, schließ die zuerst.",
+                "Ton home-trainer n’est pas dans la liste ? Pédale un peu pour le réveiller. S’il est connecté à une autre application, ferme-la d’abord."), 14f).apply { setPadding(0, dp(8), 0, dp(8)) })
             addView(Button(activity, null, 0, android.R.style.Widget_Material_Button_Borderless).apply {
-                text = Words.t("Annuleren", "Cancel")
+                text = Words.t("Annuleren", "Cancel", "Abbrechen", "Annuler")
                 setTextColor(Look.GO)
                 isAllCaps = false
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
@@ -136,7 +138,7 @@ class DeviceList(private val activity: Activity, private val choices: Choices) {
                 addView(Bars(activity), LinearLayout.LayoutParams(dp(24), dp(20)))
             }
             (row.getChildAt(0) as TextView).apply {
-                text = d.name ?: Words.t("Apparaat zonder naam", "Device without a name")
+                text = d.name ?: Words.t("Apparaat zonder naam", "Device without a name", "Gerät ohne Namen", "Appareil sans nom")
                 alpha = if (d.name == null) 0.7f else 1f
             }
             (row.getChildAt(1) as Bars).bars = d.bars
@@ -150,7 +152,7 @@ class DeviceList(private val activity: Activity, private val choices: Choices) {
         var bars = 0
             set(v) {
                 field = v
-                contentDescription = Words.t("bereik $v van 4", "signal $v of 4")
+                contentDescription = Words.t("bereik $v van 4", "signal $v of 4", "Signal $v von 4", "signal $v sur 4")
                 invalidate()
             }
 

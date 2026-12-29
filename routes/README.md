@@ -14,6 +14,7 @@ The app's own routes, and the tools that make them and their 3D worlds.
 | `route.py` | a route over the roads of Overture Maps, through the points of its entry, as `<id>.gpx` |
 | `previews.mjs` | the picture of a route in the route choice → `web/previews/<id>.webp`: its world at the spot its entry names, without riders |
 | `countries.mjs` | the outlines of the countries on the globe there → `web/countries.json`, from Natural Earth |
+| `biomes.mjs` | what grows where on earth → `web/js/engine/biomes.js`, from RESOLVE's Ecoregions 2017 |
 | `stretch.mjs` | where a stretch of a route lies on earth, by its metres, for `web/js/engine/stretches.js` |
 | `bake.mjs` | a route's world, with `web/js/engine/bake.js` → `web/worlds/<id>.bin` ([the format](../docs/world3d.md)); also as the server bakes a rider's own route, in pieces |
 
@@ -23,8 +24,8 @@ The app's own routes, and the tools that make them and their 3D worlds.
 on one does not meet who works on another. `<id>` is its name for the record
 book and for whoever's plan names it: it stays while its road does.
 
-- `name`, `land` (its country, ISO 3166-1), `hint` in Dutch and English and
-  `kind` (one of `KINDS` in `web/js/engine/lands.js`): what the route choice shows;
+- `name`, `land` (its country, ISO 3166-1), `hint` in Dutch, English, German
+  and French and `kind` (one of `KINDS` in `web/js/engine/lands.js`): what the route choice shows;
 - `mood`: what a ride on it is like, for its filter there: any of `MOODS` in
   `web/js/engine/lands.js`, or left out;
 - `view`: where its picture there is taken: `at`, m along the route, and a `season` or

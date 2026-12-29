@@ -2,7 +2,7 @@
 
 Waaier lets friends ride their home trainers together: a video call, workouts
 with a coach, real roads and a wheel to sit on. A Go server and a web app in
-plain JavaScript, in Dutch and English.
+plain JavaScript, in Dutch, English, German and French.
 
 Bug reports, ideas and pull requests are welcome, in English or Dutch. These
 rules hold for everyone, people and AI agents; agents also read
@@ -66,8 +66,8 @@ ride is on the drawn road, and a test that needs a world skips it and says so.
 - **Build the DOM with `h()`** from `web/js/ui.js`, never with `innerHTML` and
   text from a rider, a file or the server. localStorage goes through `store`
   (`web/js/store.js`).
-- **Every text in Dutch and English**, in place: `T('nl', 'en')` where it is
-  used. Code, comments, docs and commits are in English; comments are short
+- **Every text in Dutch, English, German and French**, in place:
+  `T('nl', 'en', 'de', 'fr')` where it is used, with *du* and *tu*. Code, comments, docs and commits are in English; comments are short
   plain sentences, like the code around them.
 - **The engine knows no DOM.** `web/js/engine/` and `web/js/ble/parse.js` run
   in Node and are unit-tested in `test/`.

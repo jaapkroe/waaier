@@ -114,7 +114,10 @@ class Bluetooth(private val context: Context, private val shell: Shell) {
             }
         }
         val id = m.optString("id")
-        val device = known[id] ?: return reply(null, "NotFoundError: " + Words.t("Dat apparaat is onbekend.", "That device is not known."))
+        val device = known[id] ?: return reply(null, "NotFoundError: " + Words.t("Dat apparaat is onbekend.",
+            "That device is not known.",
+            "Dieses Gerät ist unbekannt.",
+            "Cet appareil est inconnu."))
         when (op) {
             "connect" -> return connect(device, reply)
             "disconnect" -> {
@@ -161,7 +164,9 @@ class Bluetooth(private val context: Context, private val shell: Shell) {
         shell.allow(PERMISSIONS) { yes ->
             if (!yes) {
                 reply(null, "NotAllowedError: " + Words.t("Waaier mag Bluetooth niet gebruiken. Sta Apparaten in de buurt toe.",
-                    "Waaier may not use Bluetooth. Allow Nearby devices."))
+                    "Waaier may not use Bluetooth. Allow Nearby devices.",
+                    "Waaier darf Bluetooth nicht benutzen. Erlaube Geräte in der Nähe.",
+                    "Waaier n’a pas le droit d’utiliser le Bluetooth. Autorise Appareils à proximité."))
             } else if (adapter.isEnabled) {
                 go(adapter)
             } else {
@@ -208,7 +213,10 @@ class Bluetooth(private val context: Context, private val shell: Shell) {
         }
 
         override fun onScanFailed(code: Int) {
-            if (code != SCAN_FAILED_ALREADY_STARTED) endPick("NetworkError: " + Words.t("Zoeken lukt nu niet. Probeer het zo nog eens.", "Searching does not work now. Try again in a moment."))
+            if (code != SCAN_FAILED_ALREADY_STARTED) endPick("NetworkError: " + Words.t("Zoeken lukt nu niet. Probeer het zo nog eens.",
+                "Searching does not work now. Try again in a moment.",
+                "Die Suche klappt gerade nicht. Versuch es gleich noch einmal.",
+                "La recherche ne marche pas pour l’instant. Réessaie dans un moment."))
         }
     }
 
@@ -431,8 +439,11 @@ class Bluetooth(private val context: Context, private val shell: Shell) {
         const val NOT_PERMITTED = "NotSupportedError: GATT operation not permitted."
         // "low energy" is how the page knows that there is none (refusal in web/js/ble/sensors.js).
         const val NONE = "NotFoundError: Bluetooth Low Energy not available."
-        fun off() = "NotAllowedError: " + Words.t("Bluetooth staat uit.", "Bluetooth is off.")
-        fun busy() = "InvalidStateError: " + Words.t("De lijst is al open.", "The list is open already.")
+        fun off() = "NotAllowedError: " + Words.t("Bluetooth staat uit.", "Bluetooth is off.", "Bluetooth ist aus.", "Le Bluetooth est désactivé.")
+        fun busy() = "InvalidStateError: " + Words.t("De lijst is al open.",
+            "The list is open already.",
+            "Die Liste ist schon offen.",
+            "La liste est déjà ouverte.")
     }
 }
 

@@ -94,7 +94,11 @@ export const call = {
     if (far && !told) {
       told = true;
       note(T(`Je ziet en hoort er ${far} niet: met meer dan ${PEERS} tegelijk bellen is te veel voor een telefoon. Je hebt de coach, en wie het dichtst bij je rijdt.`,
-        `You do not see or hear ${far} of them: calling more than ${PEERS} at once is too much for a phone. You have the coach, and whoever rides nearest to you.`), { ms: 8000 });
+        `You do not see or hear ${far} of them: calling more than ${PEERS} at once is too much for a phone. You have the coach, and whoever rides nearest to you.`,
+        `${far} davon siehst und hörst du nicht: Mit mehr als ${PEERS} gleichzeitig zu telefonieren ist zu viel für ein Handy. Du hast den Coach und wer dir am `
+          + 'nächsten fährt.',
+        `Tu n’en vois et n’en entends pas ${far} : un appel à plus de ${PEERS} à la fois, c’est trop pour un téléphone. Tu as le coach, et ceux qui `
+          + 'roulent le plus près de toi.'), { ms: 8000 });
     }
     for (const [id, p] of [...peers]) if (!want.has(id)) close(p);
     for (const [id, r] of want) {
@@ -196,9 +200,14 @@ async function devices(want) {
   }
   if (error) {
     note(error === 'NotAllowedError' ? T('Geen toegang tot camera of microfoon. Sta dat toe bij het slotje in de adresbalk.',
-      'No access to the camera or microphone. Allow it at the lock in the address bar.')
-      : error === 'NotFoundError' ? T('Geen camera of microfoon gevonden.', 'No camera or microphone found.')
-        : T('Camera of microfoon is in gebruik door een andere app.', 'Another app is using the camera or microphone.'), { ms: 6000, kind: 'bad' });
+      'No access to the camera or microphone. Allow it at the lock in the address bar.',
+      'Kein Zugriff auf Kamera oder Mikrofon. Erlaube ihn beim Schloss in der Adressleiste.',
+      'Pas d’accès à la caméra ou au micro. Autorise-le via le cadenas dans la barre d’adresse.')
+      : error === 'NotFoundError' ? T('Geen camera of microfoon gevonden.', 'No camera or microphone found.',
+        'Keine Kamera und kein Mikrofon gefunden.', 'Ni caméra ni micro trouvés.')
+        : T('Camera of microfoon is in gebruik door een andere app.', 'Another app is using the camera or microphone.',
+          'Eine andere App benutzt gerade die Kamera oder das Mikrofon.',
+          'Une autre application utilise la caméra ou le micro.'), { ms: 6000, kind: 'bad' });
   }
   if (want.cam === false && cam) { cam.stop(); cam = null; }
   if (want.mic !== undefined) { micOn = !!want.mic && !!mic; if (mic) mic.enabled = micOn; }

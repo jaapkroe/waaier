@@ -13,52 +13,77 @@ import { T, choice, fill, fmt, h, headed, icon, info, inkOn, lang, named, sheet,
 // The parts, in the order of the settings: key, name, what it is, and
 // whether it is on until chosen otherwise.
 export const PARTS = () => [
-  ['riders', T('Renners', 'Riders'), T('Ieders beeld, met hoe ver ze voor of achter je rijden, of hoe hard ze trappen',
-    'Each one’s picture, with how far ahead or behind they ride, or how hard they pedal'), true],
-  ['positions', T('Plaats en finish', 'Place and finish'), T('De hoeveelste je bent, hoe ver de finish nog is, en je tijd op een klim of sprint',
-    'Your place, how far the finish is, and your time on a climb or sprint'), true],
-  ['numbers', T('Fietscomputer', 'Cycle computer'), T('Je vermogen, hartslag en wat je hieronder kiest', 'Your power, heart rate and what you choose below'), true],
-  ['workout', T('Training en doelen', 'Workout and goals'), T('Hoe lang deze stap nog duurt, wat er komt, en je doelen met wat je rijdt',
-    'How long this step still takes, what comes, and your goals with what you ride'), true],
-  ['profile', T('Hoogteprofiel', 'Height profile'), T('De helling, de volgende klim, en wie waar rijdt', 'The slope, the next climb, and who rides where'), true],
-  ['places', T('Waar je bent', 'Where you are'), T('Even een regel als je een dorp in rijdt, of een genummerde bocht om: Huez, bocht 7',
-    'A line for a moment as you ride into a village, or round a numbered bend: Huez, bend 7'), true],
-  ['map', T('Kaart in de hoek', 'Map in the corner'), T('Waar je rijdt, met de route en de anderen; sleep of zoom om rond te kijken',
-    'Where you ride, with the route and the others; drag or zoom to look around'), false],
-  ['meter', T('Resourcemeter', 'Resource meter'), T('Beelden per seconde en rekentijd', 'Frames a second and computing time'), false],
+  ['riders', T('Renners', 'Riders', 'Fahrer', 'Cyclistes'), T('Ieders beeld, met hoe ver ze voor of achter je rijden, of hoe hard ze trappen',
+    'Each one’s picture, with how far ahead or behind they ride, or how hard they pedal',
+    'Von jedem das Bild, mit dem Abstand vor oder hinter dir oder wie hart sie treten',
+    'L’image de chacun, avec son avance ou son retard sur toi, ou la force de son effort'), true],
+  ['positions', T('Plaats en finish', 'Place and finish', 'Platz und Ziel', 'Place et arrivée'),
+    T('De hoeveelste je bent, hoe ver de finish nog is, en je tijd op een klim of sprint',
+    'Your place, how far the finish is, and your time on a climb or sprint',
+    'Dein Platz, wie weit es bis ins Ziel ist, und deine Zeit an einem Anstieg oder Sprint',
+    'Ta place, la distance jusqu’à l’arrivée, et ton temps dans une montée ou un sprint'), true],
+  ['numbers', T('Fietscomputer', 'Cycle computer', 'Fahrradcomputer', 'Compteur'),
+    T('Je vermogen, hartslag en wat je hieronder kiest', 'Your power, heart rate and what you choose below',
+      'Deine Leistung, dein Puls und was du unten auswählst', 'Ta puissance, ta fréquence cardiaque et ce que tu choisis ci-dessous'), true],
+  ['workout', T('Training en doelen', 'Workout and goals', 'Training und Ziele', 'Entraînement et objectifs'),
+    T('Hoe lang deze stap nog duurt, wat er komt, en je doelen met wat je rijdt',
+    'How long this step still takes, what comes, and your goals with what you ride',
+    'Wie lange dieser Schritt noch dauert, was kommt, und deine Ziele neben dem, was du fährst',
+    'Le temps restant de cette étape, ce qui suit, et tes objectifs face à ce que tu fais'), true],
+  ['profile', T('Hoogteprofiel', 'Height profile', 'Höhenprofil', 'Profil d’altitude'),
+    T('De helling, de volgende klim, en wie waar rijdt', 'The slope, the next climb, and who rides where',
+      'Die Steigung, der nächste Anstieg und wer wo fährt', 'La pente, la prochaine montée, et qui roule où'), true],
+  ['places', T('Waar je bent', 'Where you are', 'Wo du bist', 'Où tu es'), T('Even een regel als je een dorp in rijdt, of een genummerde bocht om: Huez, bocht 7',
+    'A line for a moment as you ride into a village, or round a numbered bend: Huez, bend 7',
+    'Kurz eine Zeile, wenn du in ein Dorf fährst oder um eine nummerierte Kehre: Huez, Kehre 7',
+    'Une ligne un instant quand tu entres dans un village ou passes un virage numéroté : Huez, virage 7'), true],
+  ['map', T('Kaart in de hoek', 'Map in the corner', 'Karte in der Ecke', 'Carte dans le coin'),
+    T('Waar je rijdt, met de route en de anderen; sleep of zoom om rond te kijken', 'Where you ride, with the route and the others; drag or zoom to look around',
+      'Wo du fährst, mit der Strecke und den anderen; zieh oder zoome, um dich umzusehen',
+      'Où tu roules, avec le parcours et les autres ; glisse ou zoome pour regarder autour'), false],
+  ['meter', T('Resourcemeter', 'Resource meter', 'Ressourcenanzeige', 'Compteur de ressources'),
+    T('Beelden per seconde en rekentijd', 'Frames a second and computing time', 'Bilder pro Sekunde und Rechenzeit', 'Images par seconde et temps de calcul'), false],
 ];
 
 // What a number can show: its name, its unit, one to draw it with, and its
 // kind. A tap on it in the ride gives the next of its kind.
 const fieldsOf = () => ({
-  w: [T('Vermogen', 'Power'), 'W', '215', 'power'],
-  wkg: [T('Watt per kilo', 'Watts per kilo'), 'W/kg', fmt.num(2.9, 1), 'power'],
-  w3: [T('Vermogen over 3 s', 'Power over 3 s'), 'W · 3 s', '218', 'power'],
-  wavg: [T('Gemiddeld vermogen', 'Average power'), T('W gem.', 'W avg'), '196', 'power'],
-  np: [T('Genormaliseerd vermogen', 'Normalised power'), 'W NP', '204', 'power'],
-  kj: [T('Arbeid', 'Work'), 'kJ', '412', 'power'],
-  rpm: [T('Trapfrequentie', 'Cadence'), 'rpm', '88', 'cadence'],
-  hr: [T('Hartslag', 'Heart rate'), 'bpm', '142', 'heart'],
-  kmh: [T('Snelheid', 'Speed'), 'km/h', fmt.num(32.4, 1), 'speed'],
-  vam: [T('VAM, meters klimmen per uur', 'VAM, metres climbed an hour'), T('VAM m/u', 'VAM m/h'), '640', 'speed'],
-  vavg: [T('Gemiddelde snelheid', 'Average speed'), T('km/h gem.', 'km/h avg'), fmt.num(30.8, 1), 'speed'],
-  slope: [T('Helling', 'Slope'), T('% helling', '% slope'), fmt.num(4.2, 1), 'speed'],
-  km: [T('Afstand', 'Distance'), 'km', fmt.num(12.6, 2), 'way'],
-  time: [T('Tijd', 'Time'), T('tijd', 'time'), '34:12', 'way'],
-  clock: [T('Klok', 'Clock'), T('klok', 'clock'), '19:42', 'way'],
-  togo: [T('Afstand te gaan', 'Distance to go'), T('km te gaan', 'km to go'), fmt.num(8.4, 1), 'way'],
-  up: [T('Hoogtemeters', 'Ascent'), T('m omhoog', 'm up'), '184', 'way'],
+  w: [T('Vermogen', 'Power', 'Leistung', 'Puissance'), 'W', '215', 'power'],
+  wkg: [T('Watt per kilo', 'Watts per kilo', 'Watt pro Kilo', 'Watts par kilo'), 'W/kg', fmt.num(2.9, 1), 'power'],
+  w3: [T('Vermogen over 3 s', 'Power over 3 s', 'Leistung über 3 s', 'Puissance sur 3 s'), 'W · 3 s', '218', 'power'],
+  wavg: [T('Gemiddeld vermogen', 'Average power', 'Leistung im Schnitt', 'Puissance moyenne'), T('W gem.', 'W avg', 'W Ø', 'W moy.'), '196', 'power'],
+  np: [T('Genormaliseerd vermogen', 'Normalised power', 'Normalisierte Leistung', 'Puissance normalisée'), 'W NP', '204', 'power'],
+  kj: [T('Arbeid', 'Work', 'Arbeit', 'Travail'), 'kJ', '412', 'power'],
+  rpm: [T('Trapfrequentie', 'Cadence', 'Trittfrequenz', 'Cadence'), 'rpm', '88', 'cadence'],
+  hr: [T('Hartslag', 'Heart rate', 'Puls', 'Fréquence cardiaque'), 'bpm', '142', 'heart'],
+  kmh: [T('Snelheid', 'Speed', 'Geschwindigkeit', 'Vitesse'), 'km/h', fmt.num(32.4, 1), 'speed'],
+  vam: [T('VAM, meters klimmen per uur', 'VAM, metres climbed an hour', 'VAM, Höhenmeter pro Stunde', 'VAM, mètres gravis par heure'),
+    T('VAM m/u', 'VAM m/h', 'VAM m/h', 'VAM m/h'), '640', 'speed'],
+  vavg: [T('Gemiddelde snelheid', 'Average speed', 'Tempo im Schnitt', 'Vitesse moyenne'), T('km/h gem.', 'km/h avg', 'km/h Ø', 'km/h moy.'),
+    fmt.num(30.8, 1), 'speed'],
+  slope: [T('Helling', 'Slope', 'Steigung', 'Pente'), T('% helling', '% slope', '% Steigung', '% pente'), fmt.num(4.2, 1), 'speed'],
+  km: [T('Afstand', 'Distance', 'Strecke', 'Distance'), 'km', fmt.num(12.6, 2), 'way'],
+  time: [T('Tijd', 'Time', 'Zeit', 'Temps'), T('tijd', 'time', 'Zeit', 'temps'), '34:12', 'way'],
+  clock: [T('Klok', 'Clock', 'Uhrzeit', 'Heure'), T('klok', 'clock', 'Uhrzeit', 'heure'), '19:42', 'way'],
+  togo: [T('Afstand te gaan', 'Distance to go', 'Verbleibende Strecke', 'Distance restante'), T('km te gaan', 'km to go', 'km übrig', 'km restants'),
+    fmt.num(8.4, 1), 'way'],
+  up: [T('Hoogtemeters', 'Ascent', 'Höhenmeter', 'Dénivelé'), T('m omhoog', 'm up', 'Höhenmeter', 'm de D+'), '184', 'way'],
 });
 // Made once in each language: the ride asks for them all the time.
 const made = {};
 export const FIELDS = () => (made[lang()] ||= fieldsOf());
 // What each rider's tile says of them; a tap on my own tile gives the next.
 export const STATS = () => [
-  ['secs', T('Seconden', 'Seconds'), T('Hoeveel tijd ze voor of achter je rijden; binnen een seconde de meters',
-    'How much time they ride ahead or behind; within a second the metres')],
-  ['m', T('Meters', 'Metres'), T('Hoeveel meter ze voor of achter je rijden', 'How many metres they ride ahead or behind')],
-  ['w', T('Vermogen', 'Power'), T('Hoeveel watt ze nu trappen', 'How many watts they push now')],
-  ['pct', T('% van FTP', '% of FTP'), T('Hoe hard dat voor henzelf is', 'How hard that is for them')],
+  ['secs', T('Seconden', 'Seconds', 'Sekunden', 'Secondes'), T('Hoeveel tijd ze voor of achter je rijden; binnen een seconde de meters',
+    'How much time they ride ahead or behind; within a second the metres',
+    'Wie viel Zeit sie vor oder hinter dir fahren; innerhalb einer Sekunde die Meter',
+    'Leur avance ou leur retard en temps ; à moins d’une seconde, en mètres')],
+  ['m', T('Meters', 'Metres', 'Meter', 'Mètres'), T('Hoeveel meter ze voor of achter je rijden', 'How many metres they ride ahead or behind',
+    'Wie viele Meter sie vor oder hinter dir fahren', 'Leur avance ou leur retard en mètres')],
+  ['w', T('Vermogen', 'Power', 'Leistung', 'Puissance'), T('Hoeveel watt ze nu trappen', 'How many watts they push now',
+    'Wie viel Watt sie gerade treten', 'Combien de watts ils poussent en ce moment')],
+  ['pct', T('% van FTP', '% of FTP', '% der FTP', '% de FTP'), T('Hoe hard dat voor henzelf is', 'How hard that is for them',
+    'Wie hart das für sie selbst ist', 'À quel point c’est dur pour eux')],
 ];
 const FIRST = ['w', 'rpm', 'hr', 'kmh', 'km']; // the large one, then the four small
 // The large one takes a number that stays short.
@@ -123,7 +148,7 @@ export function computer(pane, fields, aim, { tap, behind = {} } = {}) {
     const num = h(i ? 'b' : 'strong', { class: i ? '' : 'power' }, tap ? '–' : all[f][2]), unit = h('span', {}, all[f][1]);
     const turns = tap && nextField(i);
     return { num, unit, el: h(turns ? 'button' : 'div', { type: turns ? 'button' : null, class: i ? `metric m-${f}` : 'watts', onclick: turns ? () => tap(i) : null },
-      behind[f], num, unit, turns && h('span', { class: 'sr' }, T(', tik om te wisselen', ', tap to switch'))) };
+      behind[f], num, unit, turns && h('span', { class: 'sr' }, T(', tik om te wisselen', ', tap to switch', ', zum Wechseln tippen', ', touche pour changer'))) };
   });
   fill(pane, h('div', { class: 'main' }, cells[0].el, aim), h('div', { class: 'metrics' }, cells.slice(1).map(c => c.el)));
   return cells;
@@ -190,31 +215,34 @@ function drawing() {
     h('span', { class: 'shot' }, h('i', { class: 'jersey' }, name[0])), h('span', { class: 'cap' }, h('b', {}, h('span', {}, name)), h('span', { class: 'live' }, live)));
   const gap = (up, text) => h('span', { class: 'gap' }, icon(up ? 'up' : 'down'), text);
   const dash = h('div', { class: 'dash', style: { '--zone': 'var(--z3)' } });
-  const goal = () => h('span', { class: 'goal t-good' }, icon('check'), h('span', {}, T('doel ', 'target '), h('b', {}, '220 W')));
+  const goal = () => h('span', { class: 'goal t-good' }, icon('check'), h('span', {}, T('doel ', 'target ', 'Ziel ', 'cible '), h('b', {}, '220 W')));
   computer(dash, o.fields, h('div', { class: 'aim' }, goal()));
   const w = WORKOUTS.find(x => x.id === 'cadence'), graph = new GoalGraph();
   graph.draw(0, w.steps.reduce((a, x) => a + x.s, 0), [{ k: 'w', ask: asked(w, x => x.p), runs: [[[20, 0.5], [300, 0.72], [480, 0.69], [600, 0.61], [780, 0.7]]] },
     { k: 'rpm', ask: asked(w, x => x.rpm), runs: [[[20, 84], [310, 90], [330, 104], [480, 106], [500, 86], [600, 85], [630, 103], [780, 105]]] }]);
   const step = h('div', { class: 'step' }, h('strong', {}, '1:20'), h('b', { class: 'rep' }, '2/5'), h('div', { class: 'aim' }, goal()));
   const plan = h('div', { class: 'plan' }, h('div', { class: 'p-top' }, step,
-    h('div', { class: 'mode' }, T(...w.name)), h('div', { class: 'then' }, h('span', {}, T('daarna 2:00 op 140 W', 'then 2:00 at 140 W')))),
+    h('div', { class: 'mode' }, T(...w.name)), h('div', { class: 'then' }, h('span', {},
+      T('daarna 2:00 op 140 W', 'then 2:00 at 140 W', 'danach 2:00 bei 140 W', 'puis 2:00 à 140 W')))),
   h('div', { class: 'graph-box' }, graph.el));
   const el = h('div', { class: 'ride training', inert: true, 'aria-hidden': 'true' },
     h('div', { class: 'scene' }, svg('0 0 100 100', ['land', 'M0 45Q30 38 55 44T100 42V100H0Z'], ['road', 'M49 46L30 100H75L52 46Z'])),
     h('div', { class: 'view' },
       h('div', { class: 'foot' }, plan, h('div', { class: 'course' }, h('div', { class: 'c-top' }, h('span', { class: 'c-left' }, h('b', {}, fmt.num(4.2, 1) + '%')),
-        h('span', { class: 'c-right' }, T('klim over 250 m', 'climb in 250 m'))),
+        h('span', { class: 'c-right' }, T('klim over 250 m', 'climb in 250 m', 'Anstieg in 250 m', 'côte dans 250 m'))),
         svg('0 0 100 30', ['hill', 'M0 27Q20 26 38 16T70 8T100 20V30H0Z']))),
       o.map && h('div', { class: 'map corner' }, svg('0 0 100 100', ['way', 'M18 80C5 40 40 60 45 35S85 10 82 45S60 95 40 84'])),
       o.meter && h('div', { class: 'meter' }, h('span', {}, '60 fps · 3D'))),
-    h('div', { class: 'race' }, h('strong', {}, T('2e van 3', '2nd of 3')), h('div', { class: 'list' }, h('span', {}, T('finish over 8,4 km', 'finish in 8.4 km')))),
+    h('div', { class: 'race' }, h('strong', {}, T('2e van 3', '2nd of 3', '2. von 3', '2e sur 3')),
+      h('div', { class: 'list' }, h('span', {}, T('finish over 8,4 km', 'finish in 8.4 km', 'Ziel in 8,4 km', 'arrivée dans 8,4 km')))),
     h('div', { class: 'top' }, h('div', { class: 'faces' }, tile('Fem', 1, far ? gap(true, said[0]) : said[0]), tile('Wout', 4, far ? gap(false, said[1]) : said[1]),
-      tile(T('Jij', 'You'), 2, far ? T('2e van 3', '2nd of 3') : stat === 'w' ? '215 W' : '86%', true)),
+      tile(T('Jij', 'You', 'Du', 'Toi'), 2, far ? T('2e van 3', '2nd of 3', '2. von 3', '2e sur 3') : stat === 'w' ? '215 W' : '86%', true)),
       h('div', { class: 'tools' }, TOOLS.map((x, i) => x && h('span', { class: 'btn' + (i % 2 ? '' : ' l') + (x === 'stop' ? ' stop-btn' : '') }, icon(x))))),
     dash);
   const names = PARTS().filter(([k]) => o[k]).map(x => x[1]).join(', ');
   const box = h('div', { class: 'hud-pic', role: 'img',
-    'aria-label': T(`Je scherm onderweg: ${names || 'alleen het beeld'}`, `Your screen on the way: ${names || 'the picture alone'}`) }, el);
+    'aria-label': T(`Je scherm onderweg: ${names || 'alleen het beeld'}`, `Your screen on the way: ${names || 'the picture alone'}`,
+      `Dein Bildschirm unterwegs: ${names || 'nur das Bild'}`, `Ton écran en route : ${names || 'l’image seule'}`) }, el);
   wear(el, true);
   new ResizeObserver(() => {
     if (!box.clientWidth) return;
@@ -233,23 +261,33 @@ export function screenTab(app, draw) {
   const has = { map: !s || !!s.route?.lat, profile: !s || !!(s.route && !s.route.flat) };
   const drawn = () => { draw(); app.refresh(); };
   const set = patch => { setHud(patch); drawn(); };
-  const pick = i => sheet(i ? T(`Getal ${i + 1}`, `Number ${i + 1}`) : T('Het grote getal', 'The large number'), (_, close) =>
-    h('div', { class: 'shown' }, choice(T('Wat het toont', 'What it shows'), Object.entries(all).filter(([f]) => fits(i, f)).map(([f, [name, unit]]) => [f, name, unit]),
+  const pick = i => sheet(i ? T(`Getal ${i + 1}`, `Number ${i + 1}`, `Wert ${i + 1}`, `Valeur ${i + 1}`) : T('Het grote getal', 'The large number',
+    'Der große Wert', 'La grande valeur'), (_, close) =>
+    h('div', { class: 'shown' }, choice(T('Wat het toont', 'What it shows', 'Was er zeigt', 'Ce qu’elle affiche'),
+      Object.entries(all).filter(([f]) => fits(i, f)).map(([f, [name, unit]]) => [f, name, unit]),
       o.fields[i], f => { setField(i, f); close(); drawn(); })));
   const row = (label, options, value, k) => h('div', { class: 'field tall' }, h('b', {}, label), choice(label, options, value, v => set({ [k]: v })));
   return [
     drawing(),
     PARTS().filter(([k]) => has[k] !== false).map(([k, name, what]) => [toggle(name, what, o[k], v => set({ [k]: v })),
-      k === 'riders' && o.riders && h('div', { class: 'field tall' }, named(T('Bij elke renner', 'With each rider'),
-        T('Onderweg geeft een tik op je eigen naam de volgende.', 'On the way a tap on your own name gives the next.')),
-        choice(T('Bij elke renner', 'With each rider'), STATS().map(([k, name]) => [k, name]), statOf(!!s?.workout), v => set({ stat: v })))]),
-    row(T('Grootte', 'Size'), [['normal', T('Normaal', 'Normal')], ['big', T('Groot', 'Large')]], o.size, 'size'),
-    row(T('Uiterlijk', 'Look'), [['light', T('Licht', 'Light')], ['dark', T('Donker', 'Dark')], ['clear', T('Doorzichtig', 'See-through')]], o.look, 'look'),
-    headed('h3', T('De getallen van de fietscomputer', 'The numbers of the cycle computer'), info(T('De getallen', 'The numbers'),
+      k === 'riders' && o.riders && h('div', { class: 'field tall' }, named(T('Bij elke renner', 'With each rider', 'Bei jedem Fahrer', 'Pour chaque cycliste'),
+        T('Onderweg geeft een tik op je eigen naam de volgende.', 'On the way a tap on your own name gives the next.',
+          'Unterwegs bringt ein Tipp auf deinen eigenen Namen das Nächste.', 'En route, touche ton propre nom pour passer au suivant.')),
+        choice(T('Bij elke renner', 'With each rider', 'Bei jedem Fahrer', 'Pour chaque cycliste'),
+          STATS().map(([k, name]) => [k, name]), statOf(!!s?.workout), v => set({ stat: v })))]),
+    row(T('Grootte', 'Size', 'Größe', 'Taille'), [['normal', T('Normaal', 'Normal', 'Normal', 'Normal')], ['big', T('Groot', 'Large', 'Groß', 'Grand')]], o.size, 'size'),
+    row(T('Uiterlijk', 'Look', 'Aussehen', 'Apparence'),
+      [['light', T('Licht', 'Light', 'Hell', 'Clair')], ['dark', T('Donker', 'Dark', 'Dunkel', 'Sombre')], ['clear',
+        T('Doorzichtig', 'See-through', 'Durchsichtig', 'Transparent')]], o.look, 'look'),
+    headed('h3', T('De getallen van de fietscomputer', 'The numbers of the cycle computer', 'Die Werte des Fahrradcomputers', 'Les valeurs du compteur'),
+      info(T('De getallen', 'The numbers', 'Die Werte', 'Les valeurs'),
       T('Tik op een getal om te kiezen wat het toont. Onderweg geeft een tik op een getal het volgende van zijn soort.',
-        'Tap a number to choose what it shows. On the way a tap on a number gives the next of its kind.'))),
+        'Tap a number to choose what it shows. On the way a tap on a number gives the next of its kind.',
+        'Tippe auf einen Wert, um zu wählen, was er zeigt. Unterwegs bringt ein Tipp auf einen Wert den nächsten seiner Art.',
+        'Touche une valeur pour choisir ce qu’elle affiche. En route, toucher une valeur donne la suivante du même genre.'))),
     h('div', { class: 'hud-nums' }, o.fields.map((f, i) => h('button', { type: 'button', onclick: () => pick(i) },
-      h('span', { class: 'sr' }, i ? T(`Getal ${i + 1}: `, `Number ${i + 1}: `) : T('Het grote getal: ', 'The large number: ')),
+      h('span', { class: 'sr' }, i ? T(`Getal ${i + 1}: `, `Number ${i + 1}: `, `Wert ${i + 1}: `, `Valeur ${i + 1} : `) : T('Het grote getal: ', 'The large number: ',
+        'Der große Wert: ', 'La grande valeur : ')),
       h('b', {}, all[f][0]), h('small', {}, all[f][1])))),
   ];
 }

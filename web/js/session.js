@@ -173,8 +173,10 @@ export class Session {
   }
 
   title() {
-    if (this.explorer) return T(`Op verkenning: ${this.route.name}`, `Exploring: ${this.route.name}`);
-    return this.workout ? this.workout.name : this.foreign ? T('Groepsrit', 'Group ride') : this.route?.name || T('Vrije rit', 'Free ride');
+    if (this.explorer) return T(`Op verkenning: ${this.route.name}`, `Exploring: ${this.route.name}`,
+      `Auf Erkundung: ${this.route.name}`, `Exploration : ${this.route.name}`);
+    return this.workout ? this.workout.name : this.foreign ? T('Groepsrit', 'Group ride', 'Gruppenfahrt', 'Sortie de groupe')
+      : this.route?.name || T('Vrije rit', 'Free ride', 'Freie Fahrt', 'Sortie libre');
   }
   get room() { return this.solo ? this.local : net.room; }
   // How long the race is, from the line to its finish; 0 without one.
@@ -579,7 +581,9 @@ export class Session {
     const c = this.clock;
     if (this.watch?.tick(c, this.now(), { level: (c.level || 1) * (c.adj?.[this.you] || 1), guard: this.hr.x }) && this.solo && this.ease.x < 1 && c.run) {
       this.done();
-      note(T('Je kon het niet meer vasthouden: de test is klaar. Rij rustig uit.', 'You could no longer hold it: the test is over. Spin easy.'), { ms: 8000 });
+      note(T('Je kon het niet meer vasthouden: de test is klaar. Rij rustig uit.', 'You could no longer hold it: the test is over. Spin easy.',
+        'Du konntest es nicht mehr halten: Der Test ist vorbei. Fahr locker aus.',
+        'Tu ne tenais plus la cible : le test est terminé. Finis en douceur.'), { ms: 8000 });
     }
     // The trainer follows the workout (ERG), or else the route. A power
     // meter of one's own is what counts: the trainer is told what makes it right.
@@ -667,8 +671,9 @@ export class Session {
       store.set('schedule', then);
       const x = next(then);
       const name = !x.done && T(...W.WORKOUTS.find(w => w.id === x.id).name);
-      note(x.done ? T('Je schema is klaar. Goed gedaan!', 'Your plan is done. Well done!')
-        : T(`Gedaan voor je schema. Volgende keer: ${name}.`, `Done for your plan. Next time: ${name}.`), { ms: 6000 });
+      note(x.done ? T('Je schema is klaar. Goed gedaan!', 'Your plan is done. Well done!', 'Dein Plan ist fertig. Gut gemacht!', 'Ton plan est terminé. Bravo !')
+        : T(`Gedaan voor je schema. Volgende keer: ${name}.`, `Done for your plan. Next time: ${name}.`,
+          `Erledigt für deinen Plan. Nächstes Mal: ${name}.`, `Fait pour ton plan. La prochaine fois : ${name}.`), { ms: 6000 });
     }
     return ride;
   }
