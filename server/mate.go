@@ -58,7 +58,7 @@ func (c *client) pair(m *message) {
 	p.mateC = c
 	c.room, c.mate = r, p
 	c.send(map[string]any{"t": "joined", "code": code, "you": p.ID, "mate": true, "key": p.mateR})
-	c.raw(r.state())
+	c.raw(r.sees(p, r.state()))
 	if r.routeV > 0 {
 		c.raw(r.routeMsg())
 	}

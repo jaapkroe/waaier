@@ -12,7 +12,7 @@ import { anew } from '../engine/sky.js';
 import { fromFile, needsFtp } from '../engine/workfile.js';
 import { WORKOUTS, length, load, remaining, watts } from '../engine/workout.js';
 import * as icu from '../intervals.js';
-import { leaveRoom } from '../main.js';
+import { leaveRoom, safety } from '../main.js';
 import { net } from '../net.js';
 import { FIRST, WENT, fetchRoad, nowOf, roadOf } from '../roads.js';
 import { myFtp, profile } from '../session.js';
@@ -22,7 +22,7 @@ import { T, btn, choice, fill, fmt, h, headed, icon, info, landNames, lang, name
 import { ask } from '../words.js';
 import { editor } from './editor.js';
 import { bars, profileLine, shapeOf } from './graphs.js';
-import { WAYS, codesSheet, groupSheet, leadSheet, ownText, raceText, wayOf, wayText, withWay } from './coach.js';
+import { WAYS, codesSheet, groupSheet, leadSheet, ownText, safetyBtn, raceText, wayOf, wayText, withWay } from './coach.js';
 import { demoOn, profileSheet } from './me.js';
 import { picture, skyRow } from './picture.js';
 import { World3D, load3d, worldOf } from '../view/choice3d.js';
@@ -758,8 +758,8 @@ function riderRow(p, i, r, boss) {
   const what = p.id === r.coach ? T('Coach', 'Coach', 'Coach', 'Coach') : '';
   const adj = r.clock.adj?.[p.id] || 1;
   const own = p.own ? T(` · eigen ${ownText(p.own)}`, ` · own ${ownText(p.own)}`, ` · eigenes ${ownText(p.own)}`, ` · perso ${ownText(p.own)}`) : '';
-  return h('button', { type: 'button', class: 'rider' + (p.on ? '' : ' away'), style: { '--i': i % 8, '--c': hues(r.riders).get(p.id) }, disabled: !boss,
-    onclick: () => seatSheet(r, p) },
+  return h('button', { type: 'button', class: 'rider' + (p.on ? '' : ' away'), style: { '--i': i % 8, '--c': hues(r.riders).get(p.id) }, disabled: !boss && p.id === net.you,
+    onclick: () => (boss ? seatSheet(r, p) : safety(m => m.personSheet(p))) },
     h('span', { class: 'face', 'data-face': p.id }, h('i', { class: 'jersey' })),
       h('span', { class: 'grow' }, h('b', {}, p.name + (p.id === net.you ? T(' (jij)', ' (you)', ' (du)', ' (toi)') : '')),
       h('small', {}, !p.on ? T('Even weg', 'Away', 'Kurz weg', 'Absent') : p.watch ? T('Kijkt mee, fietst niet', 'Watching, not riding',
@@ -854,7 +854,8 @@ export function coachSheet(r) {
 const seatSheet = (r, p) => sheet(p.name, (_, close) => {
   const now = net.room || r;
   const q = now.riders.find(x => x.id === p.id) || p;
-  return [leads(now) && now.plan.mode === 'workout' && !q.watch && levelRow(now, q), seatActs(now, q, close)];
+  return [leads(now) && now.plan.mode === 'workout' && !q.watch && levelRow(now, q), seatActs(now, q, close),
+    q.id !== net.you && safetyBtn(q, close)];
 }, { live: () => JSON.stringify([net.room?.clock.adj, net.room?.riders.find(x => x.id === p.id)]) });
 
 // What the host or coach can do about one rider (p): make them coach, or

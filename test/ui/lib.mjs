@@ -94,14 +94,14 @@ export const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) Ap
 
 // set: other settings to start with, as { world3d: false }. iphone: as Safari on an iPhone.
 // before(ctx): what else the browser is to have before the app opens, as a bakery's serve.
-// The one-off tips (the wide view, the gears) count as seen, so they crowd
+// The one-off tips (the wide view, the gears) count as seen and the house rules as agreed to, so they crowd
 // out no other note.
 export async function rider(browser, name, me = {}, { width = 390, height = 844, scale = 1, lang = 'nl', path = '', touch = true, set = {}, iphone = false, before } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: touch, locale: lang, permissions: ['camera', 'microphone'],
     ...(iphone ? { userAgent: IPHONE } : {}) });
   if (iphone) await ctx.addInitScript(() => Object.defineProperty(navigator, 'bluetooth', { value: undefined }));
   const errors = [];
-  await ctx.addInitScript(([m, o]) => { for (const [k, v] of Object.entries({ me: m, wideSaid: true, gearsSaid: true, ...o })) if (localStorage.getItem('waaier.' + k) === null) localStorage.setItem('waaier.' + k, JSON.stringify(v)); }, [{ name, ...me }, set]);
+  await ctx.addInitScript(([m, o]) => { for (const [k, v] of Object.entries({ me: m, wideSaid: true, gearsSaid: true, rules: 1, ...o })) if (localStorage.getItem('waaier.' + k) === null) localStorage.setItem('waaier.' + k, JSON.stringify(v)); }, [{ name, ...me }, set]);
   await ctx.addInitScript(() => { const W = WebSocket; window.sockets = []; window.WebSocket = class extends W { constructor(...x) { super(...x); window.sockets.push(this); } }; });
   // Street photos come from outside: not here. What was asked is kept.
   const outside = [];

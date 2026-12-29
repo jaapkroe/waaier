@@ -8,6 +8,7 @@ import { APP } from '../where.js';
 import { glossary } from '../words.js';
 import { linkSheet } from './links.js';
 import { picture } from './picture.js';
+import { safety } from '../main.js';
 
 const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 const apple = () => /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -37,6 +38,8 @@ const TOPICS = app => [
   ['together', T('Samen rijden', 'Riding together', 'Zusammen fahren', 'Rouler ensemble'),
     T('De link, bellen, de coach, een club', 'The link, the call, the coach, a club',
       'Der Link, das Gespräch, der Coach, ein Club', 'Le lien, l’appel, le coach, un club'), () => togetherSheet(app)],
+  ['rules', T('Huisregels', 'House rules', 'Hausregeln', 'Règles de la maison'),
+    T('Blokkeren en melden', 'Block and report', 'Blockieren und melden', 'Bloquer et signaler'), () => safety(m => m.rulesSheet())],
   ['look', T('Beeld, geluid en je tenue', 'Picture, sound and your kit', 'Bild, Ton und dein Outfit', 'Image, son et ta tenue'),
     T('Het weer, de wereld, scherpte en je renner', 'The weather, the world, sharpness and your rider',
       'Das Wetter, die Welt, die Schärfe und dein Fahrer', 'La météo, le monde, la netteté et ton cycliste'), lookSheet],
@@ -374,6 +377,7 @@ function where(app) {
         'This server keeps nothing of your rides. A group is only in its memory, for as long as it lasts.',
         'Dieser Server speichert nichts von deinen Fahrten. Eine Gruppe liegt nur in seinem Speicher, solange es sie gibt.',
         'Ce serveur ne garde rien de tes sorties. Un groupe n’existe que dans sa mémoire, tant qu’il dure.'),
+    app.config.games && T('Meldingen: zie Huisregels.', 'Reports: see House rules.', 'Meldungen: siehe Hausregeln.', 'Signalements : voir Règles de la maison.'),
     // The groups over a restart (ROOMS_FILE).
     app.config.rooms && T('Alleen terwijl hij opnieuw start, staat je groep even in een bestand, met jullie namen, zodat de rit daarna verdergaat.',
       'Only while it restarts, your group is in a file for a moment, with your names, so that the ride goes on after.',

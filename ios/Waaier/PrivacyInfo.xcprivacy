@@ -1,8 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- The app's privacy manifest (docs/apps.md): no tracking, and none of the
-     APIs Apple asks a reason for. The site's own data is the server's
-     (docs/server.md). -->
+<!-- The app's privacy manifest (docs/apps.md): no tracking. Of the
+     APIs Apple asks a reason for it uses UserDefaults alone, for what only
+     the app itself reads (CA92.1): the devices chosen before, and that the
+     rides of the app before are taken over. The site's own data is the
+     server's (docs/server.md). -->
 <plist version="1.0">
 <dict>
 	<key>NSPrivacyTracking</key>
@@ -12,6 +14,15 @@
 	<key>NSPrivacyCollectedDataTypes</key>
 	<array/>
 	<key>NSPrivacyAccessedAPITypes</key>
-	<array/>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryUserDefaults</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>CA92.1</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

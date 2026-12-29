@@ -23,6 +23,8 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+
+	"waaier/server/words"
 )
 
 const (
@@ -58,6 +60,8 @@ const (
 type hub struct {
 	cfg    config
 	games  *gameLog     // nil: no game log
+	bans   *bans        // ... and no ban file
+	safety *limit       // the blocks and reports of an address in the game log
 	kept   *clubFile    // nil: no file of clubs (CLUBS_FILE)
 	known  func() known // what the app has of its own, read once (knownOf); nil: none
 	mu     sync.Mutex
@@ -82,7 +86,7 @@ func newHub(cfg config) *hub {
 	if cfg.Riders == 0 {
 		cfg.Riders = defRiders
 	}
-	h := &hub{cfg: cfg, rooms: map[string]*room{}, namers: map[string]string{}, conns: map[string]int{}, bigBy: map[string]int{}, bigFor: bigWithin,
+	h := &hub{cfg: cfg, safety: &limit{burst: safetyBurst, every: safetyEvery, busy: 1 << 20, busyIP: 1 << 20, wide: true}, rooms: map[string]*room{}, namers: map[string]string{}, conns: map[string]int{}, bigBy: map[string]int{}, bigFor: bigWithin,
 		made: map[string]int{}, misses: map[string][]time.Time{}, listFor: listFor}
 	// The clubs of CLUBS are there from the start, asleep until someone
 	// comes, and stay; as many as there may be clubs.
@@ -194,7 +198,7 @@ func (h *hub) fresh() string {
 func (h *hub) name(r *room, name, ip string) string {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if !validClub(name) || h.rooms[name] != nil {
+	if !validClub(name) || h.rooms[name] != nil || words.Offensive(name) {
 		return "taken"
 	}
 	n, from := 0, netOf(ip, 24, 48)
@@ -480,6 +484,13 @@ func (h *hub) serveWS(w http.ResponseWriter, r *http.Request) {
 	}()
 	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: h.cfg.origins()})
 	if err != nil {
+		return
+	}
+	if h.bans.ip(h.clientIP(r)) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		conn.Write(ctx, websocket.MessageText, mustJSON(map[string]string{"t": "error", "code": "banned"}))
+		conn.Close(websocket.StatusPolicyViolation, "")
 		return
 	}
 	conn.SetReadLimit(maxMessage)

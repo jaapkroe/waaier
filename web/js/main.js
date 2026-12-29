@@ -74,6 +74,10 @@ export function leaveRoom() {
   ]);
 }
 
+// The house rules, block and report: at first tap.
+export const safety = then => import('./screens/safety.js').then(then,
+  () => note(T('Geen verbinding.', 'No connection.', 'Keine Verbindung.', 'Pas de connexion.'), { kind: 'bad' }));
+
 // Into a room ('' makes one), after the first questions about the rider.
 async function open(code) {
   if (app.config.offline && !(await reach())) {
@@ -89,6 +93,7 @@ async function open(code) {
     return;
   }
   if (!me.name) { profileSheet(app, { first: true, then: () => open(code) }); return; }
+  if (!store.get('rules')) { safety(m => m.agreeSheet(() => open(code))); return; }
   note(T('Verbinden…', 'Connecting…', 'Verbinden…', 'Connexion…'), { ms: 8000 });
   net.join(code, profile());
 }
@@ -161,6 +166,8 @@ net.on('away', m => { document.getElementById('note').classList.remove('show'); 
 net.on('wait', m => waitSheet(m.name));
 let was = null;
 net.on('room', () => {
+  // Whom I blocked has a name on their own sheet alone.
+  for (const p of net.room.riders) if (p.blocked) Object.assign(p, { real: p.name, name: T('Geblokkeerd', 'Blocked', 'Blockiert', 'Bloqué') });
   if (net.mate) { shown?.refresh?.(); return; } // a second screen rides nothing itself
   const r = net.room;
   call.state(r);
@@ -302,6 +309,9 @@ net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
     elsewhere: T('Je rijdt nu mee op een ander scherm.', 'You joined on another screen.',
       'Du fährst jetzt auf einem anderen Bildschirm mit.', 'Tu participes maintenant sur un autre écran.'),
     out: T('Je bent uit deze groep gezet.', 'You were removed from this group.', 'Du wurdest aus dieser Gruppe entfernt.', 'Tu as été retiré de ce groupe.'),
+    banned: T('Je bent hier geweerd. Alleen rijden kan wel.', 'You are banned here. Riding alone does work.',
+      'Du bist hier ausgeschlossen. Allein fahren geht weiterhin.', 'Tu es exclu d’ici. Rouler seul reste possible.'),
+    name: T('Die naam kan hier niet.', 'That name cannot be used here.', 'Dieser Name geht hier nicht.', 'Ce nom n’est pas possible ici.'),
     refused: T('Dat mocht niet: de host of coach zei nee, of de plek is er niet meer.', 'Not this time: the host or coach said no, or the place is gone.',
       'Diesmal nicht: Der Host oder Coach hat Nein gesagt, oder den Platz gibt es nicht mehr.',
       'Pas cette fois : l’hôte ou le coach a dit non, ou la place n’existe plus.'),

@@ -235,13 +235,14 @@ type logStart struct {
 	Version string    `json:"version"`
 }
 
-// logPlayer is a rider in the match and seat records: the name, the
-// address and the browser (device).
+// logPlayer is a rider in a record: the name, the address, the browser
+// (device), and the person's key as the ban file has it (bans.go).
 type logPlayer struct {
 	Seat   int    `json:"seat"`
 	Name   string `json:"name"`
 	IP     string `json:"ip,omitempty"`
 	Device string `json:"device,omitempty"`
+	Key    string `json:"key,omitempty"`
 }
 
 // logMatch: a ride starts. opts is the plan in short: what is ridden.
@@ -284,6 +285,38 @@ type logClose struct {
 	At     time.Time `json:"at"`
 	Hand   int       `json:"hand"`
 	Reason string    `json:"reason"`
+}
+
+// logBlock: a rider blocked another (on), or no longer. Of who left or has
+// no seat in the ride, the seat is -1; match is "" in the lobby.
+type logBlock struct {
+	T     string    `json:"t"` // "block"
+	Match string    `json:"match"`
+	At    time.Time `json:"at"`
+	Room  string    `json:"room"`
+	On    bool      `json:"on"`
+	By    logPlayer `json:"by"`
+	Of    logPlayer `json:"of"`
+}
+
+// logReport: a rider reported another (reasons in safety.go), who had left
+// when left; lines are the last that one typed in the room.
+type logReport struct {
+	T      string    `json:"t"` // "report"
+	Match  string    `json:"match"`
+	At     time.Time `json:"at"`
+	Room   string    `json:"room"`
+	Reason string    `json:"reason"`
+	Text   string    `json:"text"`
+	By     logPlayer `json:"by"`
+	Of     logPlayer `json:"of"`
+	Left   bool      `json:"left,omitempty"`
+	Lines  []logLine `json:"lines"`
+}
+
+type logLine struct {
+	At   time.Time `json:"at"`
+	Text string    `json:"text"`
 }
 
 // ---- what a room writes ------------------------------------------------------
@@ -362,12 +395,13 @@ func deviceOf(ua string) string {
 	return b.String()
 }
 
-// player is the rider as the game log names them: the name, and the address
-// (as the limits count it, from a trusted proxy) and browser of their screen.
+// player is the rider as the game log names them: the name, the address (as
+// the limits count it, from a trusted proxy) and browser they last came in
+// with, and their person (hashed), if their app sent one.
 func (p *rider) player() logPlayer {
-	out := logPlayer{Name: p.Name}
-	if p.client != nil {
-		out.IP, out.Device = p.client.ip, p.client.device
+	out := logPlayer{Name: p.Name, IP: p.ip, Device: p.device}
+	if p.person != p.key {
+		out.Key = p.person
 	}
 	return out
 }

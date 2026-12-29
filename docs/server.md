@@ -36,6 +36,7 @@ is. The code of a message is in `room.go` and `hub.go`, on the app's side in
 | `clock {op, x, id}` | the coach's knobs: `run` `pause` `seek` `level` `rpm`, `hr` (a ceiling of the maximum heart rate) or `lt` (of the threshold), `adj` (one rider's level) and `own` (how far riders may set their own) |
 | `say {k, n, text, to}` | the coach's word, large, to all or to one. `k` is a phrase each app says in its own language, or `count` for a countdown of `n` seconds; else `text` |
 | `chat {k, text}`, `cheer {id}` | anyone's small word to the room, or a thumbs-up |
+| `block {id, ok}`, `report {id, reason, text}` | [block](#blocking-and-reporting) a rider, or no longer; report one, also who just left. `reason` is `grof`, `seksueel`, `bedreigend` or `anders` |
 | `pos {p, at}` | four times a second: metres, speed (twice), watts, rpm, bpm, flags (2: passing, 4: a ceiling of the heart rate holds my target back), that target in watts and, in a wind, where I ride across the road (m right of its middle); `at` is when, by the server's clock |
 | `time {id, x}` | a time I rode: `fin` at the finish, `k1`, `k2`, … a climb, `s` the sprint |
 | `sum {s}` | my ride in a few numbers, for the overview after it |
@@ -54,16 +55,17 @@ is. The code of a message is in `room.go` and `hub.go`, on the app's side in
 | `route` | the route, when it changes |
 | `pack` | everyone's last `pos` and its age, four times a second, the same for all |
 | `say`, `chat`, `cheer` | as sent, with who sent it; a countdown with the server's time it began |
+| `reported {id, no}` | your report is in the game log; or why not: `gone`, `slow` |
 | `no {code}` | that did not go: `taken`, `clubs`, `unknown`, `chain`, `slow`, `locked`, `full`, `refused`, `dropped`, `talk` |
-| `error {code}` | and that ends it: `unknown`, `slow`, `rooms`, `full`, `locked`, `out`, `elsewhere` (your place is open on another screen), `refused`, `mate`, `gone` |
+| `error {code}` | and that ends it: `unknown`, `slow`, `rooms`, `full`, `locked`, `out`, `elsewhere` (your place is open on another screen), `refused`, `mate`, `gone`, `name` (a name with a word that has no place here), `banned` |
 | `rtc`, `pong` | |
 
 In `room`: who is here and who is away, the plan, the clock, the roles and who
 only stands in (`stands`), each rider's `times`, the places that went during the
 ride with their times (`done`), the riders' own numbers after it (`sums`), who
 was put out (`out`), the club and its next ride, the rooms that ride along
-(`trail`, or `follows`), and in `ask` who wants whose place. When it changes
-often, changes go out together, four times a second.
+(`trail`, or `follows`), in `ask` who wants whose place, and whom you `blocked`.
+When it changes often, changes go out together, four times a second.
 
 ## The start
 
@@ -118,6 +120,30 @@ The app does this by itself for a leader without a trainer.
 **A second screen** is a phone beside your laptop, for large numbers and the
 call. Its link has a key that works once. It takes no place, hears what everyone
 in the room hears, and can only switch your call.
+
+## Blocking and reporting
+
+As in jannie (`safety.go`; in the app `web/js/screens/safety.js`). **Block** a
+rider and neither of you gets the other's messages or thumbs, and you are not in
+each other's call. The other is not told: you seem to have hung up. A block is
+between two persons, for as long as the room is there, over a restart too.
+
+**Report** one, and who runs the server reads it in the [game log](#game-log):
+both riders, the reason, what you wrote and the last ten lines the other typed.
+It blocks them too. The room keeps those lines, and the last eight who left, for
+this. Without a game log there is no reporting, and the app does not offer it.
+
+**The ban file** is `bans.txt` in the folder of the game log (`bans.go`), written
+by hand or by the program that reads the reports; the server only reads it, at
+most once in ten seconds. A line is `key:` with a rider's `key` of the game log,
+an address, or a range of addresses; what follows a `#` is a comment. Who is in
+it opens no room and comes into none.
+
+**Names** with a word of `server/words/list.txt` are refused, of a rider and of a
+club, also when written as `k4nk3r` or `k a n k e r`.
+
+Before a name first reaches others the app shows the house rules, to agree to
+once on each device.
 
 ## The plan
 
@@ -192,10 +218,10 @@ so the start waits for them too.
 
 With `ROOMS_FILE` a ride goes on over a restart (`rooms.go`). Told to stop
 (SIGTERM or SIGINT), the server writes each room that has riders to that file:
-its plan, route, ride, clock and roles, and of each rider the place, its key,
-the profile and the times. It leaves out addresses and heart rates. The server
-that starts next reads the file, removes it, and has the rooms there with every
-rider away.
+its plan, route, ride, clock, roles and blocks, and of each rider the place, its
+key, the profile and the times. It leaves out addresses and heart rates. The
+server that starts next reads the file, removes it, and has the rooms there with
+every rider away.
 
 The phones do the rest: they ride on by themselves meanwhile, connect again
 within some seconds, and each finds its place by its key. The clock of a workout
@@ -397,12 +423,14 @@ With `-games DIR` the server writes down who rode: one JSON line per event in
 Without it nothing of the kind is written, and the help tells each rider which
 it is.
 
-Of each rider it has the name they ride under, their address, their browser, and
-how far they rode. Never how hard: no heart rate, power, speed, cadence, weight,
-age or FTP. Only the average speed follows from the start, the end and the
-distance. A route or workout of your own is in it as `Eigen route` and `Eigen
-training`, without its name, and a place where you started exploring as `Eigen
-startplek`, without where that is. Whoever only watches or coaches is not in it.
+Of each rider it has the name they ride under, their address, their browser, a
+code made from their browser's random key, and how far they rode. Never how
+hard: no heart rate, power, speed, cadence, weight, age or FTP. Only the average
+speed follows from the start, the end and the distance. A route or workout of
+your own is in it as `Eigen route` and `Eigen training`, without its name, and a
+place where you started exploring as `Eigen startplek`, without where that is.
+Whoever only watches or coaches is not in it, unless they block or report
+someone, or are blocked or reported.
 
 A **ride alone** comes in with one `POST /api/solo` at its end, if the app keeps
 the ride: `{name, plan, secs, m}`. A ride you delete as you stop is not in it.
@@ -413,10 +441,12 @@ The records, each with `t`, the `match` it is of and `at` (UTC):
 | | |
 |---|---|
 | `start` | the server started, with its `version` |
-| `match` | a ride began, as its countdown ended: `version`, `room` (empty for a ride alone), `game` (`waaier`), `opts` (the plan in short: `mode`, `route`, `routeName`, `even`, `together`, `workout`, `follows`) and `players`, `{seat, name, ip, device}` each |
+| `match` | a ride began, as its countdown ended: `version`, `room` (empty for a ride alone), `game` (`waaier`), `opts` (the plan in short: `mode`, `route`, `routeName`, `even`, `together`, `workout`, `follows`) and `players`, `{seat, name, ip, device, key}` each; `key` is what the [ban file](#blocking-and-reporting) takes |
 | `seat` | someone joined the ride later: `hand` 0 and `player` |
 | `end` | the ride is over: `total`, the metres of each seat, and `winner`, the seat first over the line in a race, else the one that rode furthest, -1 for a tie |
 | `close` | the room went, or the ride ended, before anyone moved: `reason` `leeg` |
+| `block` | a rider blocked another, or no longer (`on`): `room`, `by` and `of`, a player each, with `seat` -1 for who has none in the ride. In the lobby `match` is empty |
+| `report` | a rider reported another: the same, with `reason`, `text`, `left` when the other had gone, and `lines`, `{at, text}` each |
 
 A seat is a person's: leave and come back and it is the same one. A ride alone
 is written when it ends, so its lines stand later than their `at`. Others read
