@@ -6,6 +6,7 @@
 //   node routes/bake.mjs <id | file.gpx> [--out file.bin] [--server URL] [--cache <dir> --cache-mb <n>]
 //   node routes/bake.mjs --pieces <dir> [--server URL] [--cache <dir> --cache-mb <n>] <route.json | square.json | file.gpx | ->
 //   node routes/bake.mjs --profile [--server URL] [--cache <dir> --cache-mb <n>] <route.json | file.gpx | ->
+//   node routes/bake.mjs --release    # which release of Overture Maps a bake without --server reads
 //
 // One of the app's routes (web/roads/<id>.json) is baked whole with its
 // settings in routes/<id>.json, to web/worlds/<id>.bin; a GPX file with
@@ -56,9 +57,7 @@ import { build, meters, parseGpx } from '../web/js/engine/route.js';
 const HERE = new URL('.', import.meta.url).pathname;
 const DATA = process.env.ROUTES_DATA || join(HERE, 'data');
 const S3 = 'https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/';
-// Overture Maps' release, as server/overture.go's overtureRelease and route.py's, and the
-// heights: Mapterhorn's tiles, as its mapterhorn.
-const RELEASE = '2026-11-18.0';
+// The heights: Mapterhorn's tiles, as server/overture.go's mapterhorn.
 const MAPTERHORN = 'https://tiles.mapterhorn.com/{z}/{x}/{y}.webp';
 const FETCHES = 16, PART = 1 << 20, PIECE = 5000;
 // The index's version: the server bakes again a world of an older one (server/worlds.go's worldV).
@@ -66,14 +65,14 @@ const FETCHES = 16, PART = 1 << 20, PIECE = 5000;
 // 5: the kind of road the route rides, found by following it (follow.js); 6: the far view round the far ground;
 // 7: heights by Mapterhorn; 8: what covers the land far off.
 const WORLD_V = 8;
-// Fetching, again after a while when it fails.
-async function get(url, init, ok = [200]) {
+// Fetching, again after a while when it fails, also halfway through its body: read gives what came of it.
+async function get(url, init, ok, read) {
   for (let k = 0; ; k++) {
     try {
       const r = await fetch(url, init);
       if (r.status === 503 && k < 20) { await sleep(1000 * (+r.headers.get('retry-after') || 5)); continue; }
       if (!ok.includes(r.status)) throw new Error(`${url.split('?')[0]}: ${r.status} ${(await r.text()).slice(0, 200)}`);
-      return r;
+      return await read(r);
     } catch (e) {
       if (k >= 4) throw e;
       await sleep(1000 * (k + 1));
@@ -82,7 +81,7 @@ async function get(url, init, ok = [200]) {
 }
 const sleep = ms => new Promise(res => setTimeout(res, ms));
 async function range(url, start, length) {
-  const b = new Uint8Array(await (await get(url, { headers: { Range: `bytes=${start}-${start + length - 1}` } }, [206])).arrayBuffer());
+  const b = await get(url, { headers: { Range: `bytes=${start}-${start + length - 1}` } }, [206], whole);
   if (b.length !== length) throw new Error(`${url}: ${b.length} bytes, not ${length}`);
   return b;
 }
@@ -106,7 +105,7 @@ const whole = async r => (r.status === 404 ? null : new Uint8Array(await r.array
 async function covering(file, at, length) {
   const dir = join(DATA, 'cover'), p = join(dir, `${file}-${at}-${length}`);
   if (!existsSync(p)) {
-    const b = await whole(await get(COVER_URL + file, { headers: { Range: `bytes=${at}-${at + length - 1}` } }, [206, 404]));
+    const b = await get(COVER_URL + file, { headers: { Range: `bytes=${at}-${at + length - 1}` } }, [206, 404], whole);
     mkdirSync(dir, { recursive: true });
     writeFileSync(p + '.part', b || '');
     renameSync(p + '.part', p);
@@ -118,7 +117,7 @@ async function covering(file, at, length) {
 async function tile(url, z, x, y) {
   const dir = process.env.TILE_CACHE || join(DATA, 'heights'), p = join(dir, `${z}-${x}-${y}.webp`);
   if (!existsSync(p)) {
-    const b = await whole(await get(url, undefined, [200, 404]));
+    const b = await get(url, undefined, [200, 404], whole);
     mkdirSync(dir, { recursive: true });
     writeFileSync(p + '.part', b || '');
     renameSync(p + '.part', p);
@@ -218,26 +217,40 @@ export const viaServer = (base, bytes) => {
   const headers = { 'X-Bake-Token': process.env.WAAIER_BAKE_TOKEN || '' };
   return {
     plan: async (type, [w, s, e, n]) => {
-      const p = await (await get(`${base}/api/overture/plan?theme=${type}&bbox=${w},${s},${e},${n}`, { headers })).json();
+      const p = await get(`${base}/api/overture/plan?theme=${type}&bbox=${w},${s},${e},${n}`, { headers }, [200], r => r.json());
       p.files = p.files.map(f => `release/${p.release}/${f}`);
       return p;
     },
     bytes,
-    dem: async (z, x, y) => whole(await get(`${base}/api/dem/${z}/${x}/${y}.webp`, { headers }, [200, 404])),
-    cover: async (file, at, length) => whole(await get(COVER_URL + file, { headers: { Range: `bytes=${at}-${at + length - 1}` } }, [206, 404])),
+    dem: (z, x, y) => get(`${base}/api/dem/${z}/${x}/${y}.webp`, { headers }, [200, 404], whole),
+    cover: (file, at, length) => get(COVER_URL + file, { headers: { Range: `bytes=${at}-${at + length - 1}` } }, [206, 404], whole),
   };
 };
 
 // ---------- the sources: S3 and Mapterhorn, and plans made here ----------
 
+// Overture Maps' release: OVERTURE_RELEASE, else, as S3 keeps one 60 days, the newest there that has been
+// out a week (one just out may still be on its way there), as server/overture.go's current. Asked once.
+let asked;
+const release = () => (asked ??= process.env.OVERTURE_RELEASE ? Promise.resolve(process.env.OVERTURE_RELEASE)
+  : get(`${S3}?list-type=2&prefix=release/&delimiter=/`, undefined, [200], r => r.text()).then(xml => {
+    const found = newestOf([...xml.matchAll(/<Prefix>release\/([^<]+)\/<\/Prefix>/g)].map(m => m[1]), Date.now());
+    if (!found) throw new Error('no release of Overture Maps in its bucket');
+    return found;
+  }));
+export function newestOf(there, now) {
+  const all = there.filter(r => /^\d{4}-\d\d-\d\d\.\d+$/.test(r)).sort();
+  return all.findLast(r => now - Date.parse(r.slice(0, 10)) >= 7 * 864e5) ?? all[0];
+}
+
 // The files of a type and the box of each, from the last 64 KB of each
 // file, where GeoParquet's metadata says it; null where it does not.
 async function filesOf(path) {
-  const keep = join(DATA, 'overture', RELEASE, `${path.replace(/\W+/g, '_')}.json`);
+  const RELEASE = await release(), keep = join(DATA, 'overture', RELEASE, `${path.replace(/\W+/g, '_')}.json`);
   if (existsSync(keep)) return JSON.parse(readFileSync(keep, 'utf8'));
   const files = [];
   for (let token = ''; ;) {
-    const xml = await (await get(`${S3}?list-type=2&prefix=release/${RELEASE}/${path}/${token && `&continuation-token=${encodeURIComponent(token)}`}`)).text();
+    const xml = await get(`${S3}?list-type=2&prefix=release/${RELEASE}/${path}/${token && `&continuation-token=${encodeURIComponent(token)}`}`, undefined, [200], r => r.text());
     for (const [, key, size] of xml.matchAll(/<Key>([^<]+)<\/Key>.*?<Size>(\d+)<\/Size>/g)) if (key.endsWith('.parquet')) files.push([key, +size]);
     token = /<NextContinuationToken>([^<]+)</.exec(xml)?.[1];
     if (!token) break;
@@ -255,7 +268,7 @@ async function filesOf(path) {
 
 // The rows of one of Overture's types in a box, of the columns asked (and bbox): for what no world has (streets.mjs).
 export async function rowsOf(type, box, columns) {
-  const [w, s, e, n] = box, meets = b => b && b.xmin < e && b.xmax > w && b.ymin < n && b.ymax > s, out = [];
+  const RELEASE = await release(), [w, s, e, n] = box, meets = b => b && b.xmin < e && b.xmax > w && b.ymin < n && b.ymax > s, out = [];
   for (const [file, size, b] of await filesOf(THEMES[type][0])) {
     if (b && !(b[0] < e && b[2] > w && b[1] < n && b[3] > s)) continue;
     const f = await openParquet((at, len) => range(`${S3}release/${RELEASE}/${file}`, at, len), size);
@@ -301,7 +314,7 @@ function elementsOf(schema, columns) {
 
 export const direct = bytes => ({
   plan: async (type, box) => {
-    const [path, columns] = THEMES[type], cols = [...columns, 'bbox'], [w, s, e, n] = box;
+    const RELEASE = await release(), [path, columns] = THEMES[type], cols = [...columns, 'bbox'], [w, s, e, n] = box;
     const files = (await filesOf(path)).filter(([, , b]) => !b || (b[0] < e && b[2] > w && b[1] < n && b[3] > s));
     const plan = { release: RELEASE, theme: type, schema: null, files: [], groups: [] };
     for (const [file, size] of files) {
@@ -437,6 +450,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
 }
 
 async function main() {
+  if (process.argv[2] === '--release') {
+    console.log(await release());
+    return;
+  }
   const args = process.argv.slice(2), flag = name => (args.includes(name) ? args.splice(args.indexOf(name), 2)[1] : null);
   const server = flag('--server'), out0 = flag('--out'), pieces = flag('--pieces'), cache = flag('--cache'), mb = Number(flag('--cache-mb') || 1024);
   const profile = args.includes('--profile') && args.splice(args.indexOf('--profile'), 1);

@@ -18,8 +18,6 @@ from xml.sax.saxutils import escape
 import shapely
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-# Overture's release: routes/bake.mjs's RELEASE.
-OVERTURE = 'overturemaps-us-west-2/release/2026-11-18.0/'
 M = 111195.08
 
 
@@ -62,7 +60,8 @@ def against(rules, way, a, b):
 
 def segments(bbox):
     s3 = fs.S3FileSystem(anonymous=True, region='us-west-2')
-    d = ds.dataset(OVERTURE + 'theme=transportation/type=segment', filesystem=s3, format='parquet')
+    release = subprocess.run(['node', os.path.join(HERE, 'bake.mjs'), '--release'], stdout=subprocess.PIPE, text=True, check=True).stdout.strip()
+    d = ds.dataset(f'overturemaps-us-west-2/release/{release}/theme=transportation/type=segment', filesystem=s3, format='parquet')
     w, s, e, n = bbox
     f = ((pc.field('bbox', 'xmin') < e) & (pc.field('bbox', 'xmax') > w) & (pc.field('bbox', 'ymin') < n) &
          (pc.field('bbox', 'ymax') > s) & (pc.field('subtype') == 'road'))

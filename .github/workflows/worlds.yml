@@ -1,8 +1,9 @@
 # The 3D worlds of our routes, for the apps (ios.yml, android.yml), which have
 # them in them. They are not in git: baked here with make worlds (some 15
-# minutes), and kept in the cache of GitHub's Actions until the bake or a
-# route changes. Not everything the bake imports is in the key: of looks.js
-# and scenery.js it takes two constants.
+# minutes), and kept in the cache of GitHub's Actions until the bake, a
+# route or the month's release of Overture Maps changes. Not everything the
+# bake imports is in the key: of looks.js and scenery.js it takes two
+# constants.
 name: worlds
 on:
   workflow_call:
@@ -20,18 +21,19 @@ jobs:
       key: ${{ steps.key.outputs.key }}
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
       - id: key
-        run: echo "key=worlds-${{ hashFiles('routes/bake.mjs', 'routes/*.json', 'web/roads/*.json', 'web/js/engine/bake.js', 'web/js/engine/follow.js', 'web/js/engine/geom.js', 'web/js/engine/heights.js', 'web/js/engine/latin.js', 'web/js/engine/parquet.js', 'web/js/engine/profile.js', 'web/js/engine/route.js', 'web/js/engine/webp.js', 'web/js/engine/wkb.js') }}" >> "$GITHUB_OUTPUT"
+        run: |
+          release=$(node routes/bake.mjs --release)
+          echo "key=worlds-$release-${{ hashFiles('routes/bake.mjs', 'routes/*.json', 'web/roads/*.json', 'web/js/engine/bake.js', 'web/js/engine/follow.js', 'web/js/engine/geom.js', 'web/js/engine/heights.js', 'web/js/engine/latin.js', 'web/js/engine/parquet.js', 'web/js/engine/profile.js', 'web/js/engine/route.js', 'web/js/engine/webp.js', 'web/js/engine/wkb.js') }}" >> "$GITHUB_OUTPUT"
       - id: kept
         uses: actions/cache/restore@v6
         with:
           path: web/worlds
           key: ${{ steps.key.outputs.key }}
           lookup-only: true
-      - uses: actions/setup-node@v7
-        if: steps.kept.outputs.cache-hit != 'true'
-        with:
-          node-version: '24'
       # The first alone: it indexes the map's files for the others.
       - name: Bake
         if: steps.kept.outputs.cache-hit != 'true'

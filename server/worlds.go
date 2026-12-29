@@ -49,7 +49,7 @@ import (
 type worlds struct {
 	cfg    bakeConf
 	dir    string // TILE_DIR/worlds: <key>/<i>-<hash>.bin and index.json
-	chunks string // TILE_DIR/overture/<release>/chunks: Overture's bytes the runner keeps
+	chunks string // TILE_DIR/overture/chunks: Overture's bytes the runner keeps
 	runner string // BAKE_DIR/routes/bake.mjs
 	base   string // this server over loopback, for the runner
 	token  string // what the runner shows to be let in

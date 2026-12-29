@@ -163,8 +163,9 @@ and `index.json`, whole or not at all, with a line of JSON on stdout as it
 goes; `--cache <dir>` keeps the parts it reads there, `--cache-mb` MB at
 most (1024). Without `--out` one of our routes goes to `web/worlds/`.
 
-Data: Overture Maps Foundation, release 2026-11-18 (© OpenStreetMap
-contributors, ODbL; ESA WorldCover, CC BY 4.0). Heights: [Mapterhorn](https://mapterhorn.com),
-the national surveys of many countries, most by laser, and elsewhere
+Data: Overture Maps Foundation, the newest release that has been out a week, as
+S3 keeps each for 60 days (`release` in `bake.mjs`; © OpenStreetMap
+contributors, ODbL; ESA WorldCover, CC BY 4.0). Heights:
+[Mapterhorn](https://mapterhorn.com), the national surveys of many countries, most by laser, and elsewhere
 Copernicus GLO-30, which has the treetops and the roofs too; [whose they
 are](https://mapterhorn.com/attribution).

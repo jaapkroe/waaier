@@ -279,11 +279,15 @@ queue costs nothing of it.
 The bake reads Overture Maps and ESA WorldCover from Amazon's S3 and the heights
 from Mapterhorn.
 They see the server and the area, not who asked. For that the server keeps an index of
-Overture's files (made once, 850 MB to read, 34 MB kept in `TILE_DIR/overture`),
-and answers two addresses for the bake alone, with a token, from this machine
+Overture's files (850 MB to read, 34 MB kept in `TILE_DIR/overture`), and answers two addresses for the bake alone, with a token, from this machine
 only: `GET /api/overture/plan`, which row groups of a type meet a box, and `GET
 /api/dem/{z}/{x}/{y}.webp`, the heights. `overture.go` has what a plan says,
 `web/js/engine/parquet.js` reads it.
+
+Overture Maps comes out anew each month and stays 60 days on S3. So once a day a
+bake has the server look which releases there are, and it takes the newest that
+has been out a week (`current` in `overture.go`): the first bake after that waits
+for the new index, and the old one goes. `OVERTURE_RELEASE` holds it to one.
 
 Worlds stay in `TILE_DIR/worlds` until nobody fetched them for 56 days
 (`WORLD_DAYS`), 1 GB at most (`WORLD_CACHE_MB`). `BAKE=off` takes all of this

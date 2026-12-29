@@ -32,12 +32,15 @@ import (
 // (some 850 MB of footers for all ten), keeps on disk and holds in memory,
 // so a bake never reads a footer. docs/server.md has the plan's JSON.
 type overture struct {
-	release string // OVERTURE_RELEASE
+	pinned  string // OVERTURE_RELEASE; empty: the bucket says which (current)
 	base    string // the bucket, over HTTPS
-	dir     string // TILE_DIR/overture/<release>: the index on disk
+	dir     string // TILE_DIR/overture: the index of a release in <release>/
 	get     *http.Client
 	slots   chan struct{} // footers fetched and read at once, of all themes
-	mu      sync.Mutex    // guards themes
+	look    sync.Mutex    // one asks the bucket at a time; guards looked
+	looked  time.Time     // when it last said which release
+	mu      sync.Mutex    // guards release and themes
+	release string        // the one the themes are of
 	themes  map[string]*oState
 }
 
@@ -61,26 +64,26 @@ var overtureThemes = map[string]struct {
 	"division": {"theme=divisions/type=division", []string{"subtype", "class", "names", "geometry", "country"}},
 }
 
-// The release of the app's worlds (RELEASE in routes/bake.mjs); the bucket in Amazon's us-west-2,
-// which anyone may read. A plan waits 40 s for an index being built, then
+// The bucket in Amazon's us-west-2, which anyone may read. It keeps a
+// release 60 days, so the server asks it once a day for the newest that has
+// been out a week: one just out may still be on its way there. As release in
+// routes/bake.mjs. A plan waits 40 s for an index being built, then
 // says 503: the bake asks again. 16 footers are fetched at once.
 const (
-	overtureRelease = "2026-11-18.0"
 	overtureBucket  = "https://overturemaps-us-west-2.s3.us-west-2.amazonaws.com/"
 	overtureWait    = 40 * time.Second
 	overtureFetches = 16
+	overtureLook    = 24 * time.Hour
+	overtureAge     = 7 * 24 * time.Hour
 )
 
 var overtureRel = regexp.MustCompile(`^[0-9]{4}-[0-9]{2}-[0-9]{2}\.[0-9]+$`)
 
-// overtureOf: OVERTURE_RELEASE, or the worlds'.
+// overtureOf: OVERTURE_RELEASE, or empty for the one the bucket says.
 func overtureOf(v string) string {
-	if v = strings.TrimSpace(v); v == "" {
-		return overtureRelease
-	}
-	if !overtureRel.MatchString(v) {
-		log.Printf("OVERTURE_RELEASE: %q is no release as 2026-11-18.0; %s it is", v, overtureRelease)
-		return overtureRelease
+	if v = strings.TrimSpace(v); v != "" && !overtureRel.MatchString(v) {
+		log.Printf("OVERTURE_RELEASE: %q is no release as 2026-11-18.0; the newest it is", v)
+		return ""
 	}
 	return v
 }
@@ -89,8 +92,77 @@ func overtureOf(v string) string {
 func newOverture(c config) *overture {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	tr.ResponseHeaderTimeout, tr.MaxIdleConnsPerHost = 20*time.Second, overtureFetches
-	return &overture{release: c.Overture, base: overtureBucket, dir: filepath.Join(c.TileDir, "overture", c.Overture),
+	return &overture{pinned: c.Overture, base: overtureBucket, dir: filepath.Join(c.TileDir, "overture"),
 		get: &http.Client{Transport: tr}, slots: make(chan struct{}, overtureFetches), themes: map[string]*oState{}}
+}
+
+// newestOf: of the releases there are, the newest that has been out for
+// overtureAge, else the oldest; empty of none.
+func newestOf(there []string, now time.Time) string {
+	there = slices.DeleteFunc(slices.Clone(there), func(r string) bool { return !overtureRel.MatchString(r) })
+	slices.Sort(there)
+	for _, r := range slices.Backward(there) {
+		if day, err := time.Parse(time.DateOnly, r[:10]); err == nil && now.Sub(day) >= overtureAge {
+			return r
+		}
+	}
+	if len(there) == 0 {
+		return ""
+	}
+	return there[0]
+}
+
+// current: the release to bake from now. With another one than before, the
+// indexes of the old one go, in memory and on disk. When the bucket does
+// not answer, the one there was stays.
+func (o *overture) current(now time.Time) (string, error) {
+	o.look.Lock()
+	defer o.look.Unlock()
+	o.mu.Lock()
+	rel := o.release
+	o.mu.Unlock()
+	if rel != "" && (o.pinned != "" || now.Sub(o.looked) < overtureLook) {
+		return rel, nil
+	}
+	found := o.pinned
+	if found == "" {
+		b, err := o.fetch(o.base+"?"+url.Values{"list-type": {"2"}, "prefix": {"release/"}, "delimiter": {"/"}}.Encode(), "", 1<<20)
+		var page struct {
+			CommonPrefixes []struct{ Prefix string }
+		}
+		if err == nil {
+			err = xml.Unmarshal(b, &page)
+		}
+		var there []string
+		for _, p := range page.CommonPrefixes {
+			there = append(there, strings.Trim(strings.TrimPrefix(p.Prefix, "release/"), "/"))
+		}
+		if found = newestOf(there, now); err == nil && found == "" {
+			err = errors.New("no release in the bucket")
+		}
+		if err != nil {
+			if rel != "" {
+				log.Printf("overture: %v; still %s", err, rel)
+				return rel, nil
+			}
+			return "", fmt.Errorf("overture: %w", err)
+		}
+	}
+	o.looked = now
+	if found == rel {
+		return rel, nil
+	}
+	log.Printf("overture: release %s", found)
+	o.mu.Lock()
+	o.release, o.themes = found, map[string]*oState{}
+	o.mu.Unlock()
+	old, _ := os.ReadDir(o.dir)
+	for _, d := range old {
+		if overtureRel.MatchString(d.Name()) && d.Name() != found {
+			os.RemoveAll(filepath.Join(o.dir, d.Name()))
+		}
+	}
+	return found, nil
 }
 
 // The heights of a bake: Mapterhorn's tiles (MAPTERHORN in routes/bake.mjs),
@@ -149,8 +221,15 @@ type oState struct {
 	err  error
 }
 
-// index: the theme's index, being built or loaded or there.
+// index: the theme's index of the release there is now, being built or
+// loaded or there.
 func (o *overture) index(theme string) *oState {
+	_, err := o.current(time.Now())
+	if err != nil {
+		s := &oState{done: make(chan struct{}), err: err}
+		close(s.done)
+		return s
+	}
 	o.mu.Lock()
 	defer o.mu.Unlock()
 	if s := o.themes[theme]; s != nil {
@@ -158,14 +237,15 @@ func (o *overture) index(theme string) *oState {
 	}
 	s := &oState{done: make(chan struct{})}
 	o.themes[theme] = s
+	rel := o.release
 	go func() {
-		idx, err := o.load(theme)
+		idx, err := o.load(rel, theme)
 		if err != nil {
-			idx, err = o.build(theme)
+			idx, err = o.build(rel, theme)
 		}
 		debug.FreeOSMemory() // the footers or the file read: gone
 		o.mu.Lock()
-		if s.idx, s.err = idx, err; err != nil {
+		if s.idx, s.err = idx, err; err != nil && o.themes[theme] == s {
 			delete(o.themes, theme) // the next plan tries again
 		}
 		o.mu.Unlock()
@@ -174,15 +254,15 @@ func (o *overture) index(theme string) *oState {
 	return s
 }
 
-// load: the index kept on disk, of this release.
-func (o *overture) load(theme string) (*oIndex, error) {
-	f, err := os.Open(filepath.Join(o.dir, theme+".gob"))
+// load: the index of a release kept on disk.
+func (o *overture) load(rel, theme string) (*oIndex, error) {
+	f, err := os.Open(filepath.Join(o.dir, rel, theme+".gob"))
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
 	var idx oIndex
-	if err := gob.NewDecoder(f).Decode(&idx); err != nil || idx.Release != o.release || idx.Theme != theme ||
+	if err := gob.NewDecoder(f).Decode(&idx); err != nil || idx.Release != rel || idx.Theme != theme ||
 		!slices.Equal(idx.Cols, overtureThemes[theme].cols) {
 		return nil, fmt.Errorf("overture: %s is not the index of %s", f.Name(), theme)
 	}
@@ -192,11 +272,12 @@ func (o *overture) load(theme string) (*oIndex, error) {
 // save puts the index on disk, in its place at once; a folder it cannot
 // write only means the index is built again after a restart.
 func (o *overture) save(idx *oIndex) {
-	if err := os.MkdirAll(o.dir, 0o755); err != nil {
+	dir := filepath.Join(o.dir, idx.Release)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		log.Printf("overture: %v; the index is not kept", err)
 		return
 	}
-	f, err := os.CreateTemp(o.dir, ".tmp-")
+	f, err := os.CreateTemp(dir, ".tmp-")
 	if err != nil {
 		log.Printf("overture: %v; the index is not kept", err)
 		return
@@ -206,7 +287,7 @@ func (o *overture) save(idx *oIndex) {
 		err = e
 	}
 	if err == nil {
-		err = os.Rename(f.Name(), filepath.Join(o.dir, idx.Theme+".gob"))
+		err = os.Rename(f.Name(), filepath.Join(dir, idx.Theme+".gob"))
 	}
 	if err != nil {
 		os.Remove(f.Name())
@@ -217,14 +298,14 @@ func (o *overture) save(idx *oIndex) {
 // build lists the theme's files and reads each one's footer by byte range,
 // 16 at once of all themes, keeping only what a plan needs: some 31 MB of
 // all ten, from 850 MB of footers.
-func (o *overture) build(theme string) (*oIndex, error) {
+func (o *overture) build(rel, theme string) (*oIndex, error) {
 	t0 := time.Now()
 	th := overtureThemes[theme]
-	files, err := o.list(th.path)
+	files, err := o.list(rel, th.path)
 	if err != nil {
 		return nil, err
 	}
-	log.Printf("overture: indexing %s of %s, %d files", theme, o.release, len(files))
+	log.Printf("overture: indexing %s of %s, %d files", theme, rel, len(files))
 	want := append(slices.Clone(th.cols), "bbox")
 	schemas := make([][]byte, len(files))
 	repeated := make([][]bool, len(files))
@@ -239,7 +320,7 @@ func (o *overture) build(theme string) (*oIndex, error) {
 			defer wg.Done()
 			for i := range next {
 				o.slots <- struct{}{} // a footer in memory: some MB
-				b, err := o.footer(files[i])
+				b, err := o.footer(rel, files[i])
 				if err == nil {
 					schemas[i], repeated[i], err = readFooter(b, want, &files[i])
 				}
@@ -267,7 +348,7 @@ func (o *overture) build(theme string) (*oIndex, error) {
 	if err := <-errs; err != nil {
 		return nil, err
 	}
-	idx := &oIndex{Release: o.release, Theme: theme, Cols: th.cols, Schema: schemas[0], Repeated: repeated[0], Files: files}
+	idx := &oIndex{Release: rel, Theme: theme, Cols: th.cols, Schema: schemas[0], Repeated: repeated[0], Files: files}
 	groups := 0
 	for i, f := range files {
 		if string(schemas[i]) != string(idx.Schema) {
@@ -282,9 +363,9 @@ func (o *overture) build(theme string) (*oIndex, error) {
 }
 
 // list: the theme's Parquet files, by S3's ListObjectsV2.
-func (o *overture) list(path string) ([]oFile, error) {
+func (o *overture) list(rel, path string) ([]oFile, error) {
 	var out []oFile
-	prefix := "release/" + o.release + "/" + path + "/"
+	prefix := "release/" + rel + "/" + path + "/"
 	for token := ""; ; {
 		q := url.Values{"list-type": {"2"}, "prefix": {prefix}}
 		if token != "" {
@@ -307,7 +388,7 @@ func (o *overture) list(path string) ([]oFile, error) {
 		}
 		for _, c := range page.Contents {
 			if strings.HasSuffix(c.Key, ".parquet") && c.Size > 12 {
-				out = append(out, oFile{Path: strings.TrimPrefix(c.Key, "release/"+o.release+"/"), Size: c.Size})
+				out = append(out, oFile{Path: strings.TrimPrefix(c.Key, "release/"+rel+"/"), Size: c.Size})
 			}
 		}
 		if token = page.NextContinuationToken; !page.IsTruncated || token == "" {
@@ -322,9 +403,9 @@ func (o *overture) list(path string) ([]oFile, error) {
 }
 
 // footer: a file's footer, its last 8 bytes first for its length.
-func (o *overture) footer(f oFile) ([]byte, error) {
+func (o *overture) footer(rel string, f oFile) ([]byte, error) {
 	at := func(start, n int64) ([]byte, error) {
-		return o.fetch(o.base+"release/"+o.release+"/"+f.Path, fmt.Sprintf("bytes=%d-%d", start, start+n-1), n)
+		return o.fetch(o.base+"release/"+rel+"/"+f.Path, fmt.Sprintf("bytes=%d-%d", start, start+n-1), n)
 	}
 	end, err := at(f.Size-8, 8)
 	if err != nil {
