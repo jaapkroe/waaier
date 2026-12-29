@@ -1,6 +1,6 @@
 // The packed world (bake.js), unpacked, and its grids of heights and land.
 import { readable } from '../latin.js';
-import { region } from '../looks.js';
+import { region } from '../places.js';
 import { bare } from './bared.js';
 
 // The file, gunzipped: a u32 with the header's length, the header as JSON,
