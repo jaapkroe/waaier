@@ -59,16 +59,6 @@ far. A drop-in with `Exec=-games ""` turns it off.
 `GIT_SHA` has the app say which version runs.
 [The compose file](../deploy/compose.yaml) keeps no game log.
 
-## Once a month
-
-    make monthly
-
-This turns on a timer ([its service](../deploy/waaier-monthly.service)) that on
-the 5th of each month bakes the worlds of our routes again from the newest map,
-builds the image with the fixes of what is in it, and restarts Waaier. It takes
-the checkout as it is: a new version of Waaier still comes with `git pull &&
-make deploy`. When a step fails, what runs goes on running.
-
 ## The reverse proxy
 
 It has three jobs besides https: pass websockets on (`/ws`), keep the Host
@@ -102,29 +92,6 @@ that reaches the port, as only the proxy should. Another user on the same
 machine reaches it too, and could make addresses up to get round the limits.
 Then set `TRUSTED_PROXIES` to your proxy's own address. With Traefik that is its
 address on the network the two share.
-
-## To another machine
-
-**Keep the address.** Riders' own rides and records lie in their browser under
-it, the phone apps have it in them, and Strava knows it. So let the same name
-point at the new machine, rather than take a new name.
-
-What is only on the old machine: the settings, the TURN secret, the clubs, and
-the pictures you made with a model. With Waaier on the new machine already, from
-the old one's checkout:
-
-    new=ubuntu@<the new machine's IP>
-    scp ~/.config/waaier.env $new:.config/
-    podman secret inspect --showsecret --format '{{.SecretData}}' waaier-turn-secret \
-      | tr -d '\n' | ssh $new podman secret create waaier-turn-secret -
-    tar -c web/skies web/textures web/plants | ssh $new tar -x -C waaier
-    systemctl --user stop waaier
-    podman volume export waaier-clubs \
-      | ssh $new 'systemctl --user stop waaier; podman volume import waaier-clubs -'
-    ssh $new 'cd waaier && make deploy'
-
-Leave out what you do not have. Then change the DNS record. The game log is in
-the volume `waaier-games`, which goes along the same way.
 
 ## Settings
 
