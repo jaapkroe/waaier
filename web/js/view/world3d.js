@@ -24,7 +24,7 @@ import { Pace, ladder } from '../engine/pace.js';
 import { heat } from '../where.js';
 import { pieces } from '../worlds.js';
 import { Actors } from './actors3d.js';
-import { SCALES, detail3d, scale3d, screenScale, textures3d, worldUrl } from './choice3d.js';
+import { SCALES, detail3d, most3d, scale3d, screenScale, textures3d, worldUrl } from './choice3d.js';
 import { Fittings } from './fittings3d.js';
 import { FOREST_UNITS, Forest } from './forest.js';
 import { Guide } from './guide3d.js';
@@ -121,6 +121,7 @@ export class World3D {
     overlay.c.before(this.c);
     const gl = (this.gl = this.c.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: false }));
     if (!gl) { this.failed = 'webgl2'; return; }
+    this.most = most3d(gl);
     this.light = new Light(gl, this.sky, () => { this.drawn = null; });
     if (!this.pieces.length) this.failed = 'no world';
     this.c.addEventListener('webglcontextlost', () => { this.failed = 'lost'; this.ready = false; });
@@ -576,7 +577,7 @@ export class World3D {
 
   #render(view, w, h, scale, riders) {
     const { gl, cam } = this;
-    const W = Math.round(w * scale), H = Math.round(h * scale);
+    const sharp = Math.min(scale, this.most / Math.max(w, h)), W = Math.round(w * sharp), H = Math.round(h * sharp);
     if (this.c.width !== W) this.c.width = W;
     if (this.c.height !== H) this.c.height = H;
     const timing = this.timer && this.queries.length < 4 ? gl.createQuery() : null;

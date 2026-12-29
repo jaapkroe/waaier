@@ -31,6 +31,12 @@ export function scale3d() {
   const v = store.get('scale3d');
   return v > 0 ? SCALES.reduce((a, b) => (Math.abs(b - v) < Math.abs(a - v) ? b : a)) : 0;
 }
+// How many pixels wide or high at most, with this GPU. From the 2048th on an Adreno (a phone's; seen on a screen of 2268) works out
+// wrongly where on a surface a pixel lies: joints, shadows and what is painted jump there, along a line from top to bottom.
+export function most3d(gl) {
+  const ext = gl.getExtension('WEBGL_debug_renderer_info');
+  return /Adreno/i.test(gl.getParameter(ext ? ext.UNMASKED_RENDERER_WEBGL : gl.RENDERER)) ? 2048 : Infinity;
+}
 // How much is drawn (LEVELS, engine/things.js's DETAIL): 0 low, 1 normal, 2
 // high. Unless the rider chose, as the device can (startLevel).
 let start = null;
