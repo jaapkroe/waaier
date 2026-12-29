@@ -687,7 +687,7 @@ try {
     await a.page.evaluate(() => { document.getElementById('note').textContent = ''; });
   }
   console.log('ok  the server restarted during a ride: each rides on alone and keeps the ride; a club that went says so');
-  assert.deepEqual(all.flatMap(r => r.errors).filter(e => !/ERR_CONNECTION_REFUSED/.test(e)), [], 'but that the server was away');
+  assert.deepEqual(all.flatMap(r => r.errors).filter(e => !/ERR_CONNECTION_(REFUSED|RESET)/.test(e)), [], 'but that the server was away');
   assert.deepEqual(all.flatMap(r => r.outside), [], 'nothing asked of other sites: no photos unless chosen');
   console.log('ok  no errors in any browser, and nothing asked of another site');
 } catch (e) {
