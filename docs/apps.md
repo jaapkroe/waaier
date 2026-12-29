@@ -137,9 +137,12 @@ say what is new.
   *Trainer verbinden*, *Proeftrainer*, then *Alleen rijden*, *Start*. A group:
   *Samen rijden* on one device, *Meedoen* with the four letters on another. Who
   meets whom (guideline 1.2): a group is joined with its code, unless its host
-  switches on *Open rit*; the host puts someone out for good; there is no way in
-  the app to report someone, so give an address for that, and `OPEN_RIDES=off`
-  on the server lists no strangers' rides. The reviewers must reach the server:
+  switches on *Open rit*, and `OPEN_RIDES=off` on the server lists no strangers'
+  rides. The house rules are agreed to before the first group; a tap on a rider,
+  or on a name in *Berichten*, gives *Blokkeren* and *Melden*; names are
+  filtered; who runs the server reads the reports in the game log and bans with
+  its ban file ([server.md](server.md#blocking-and-reporting)); the host puts
+  someone out. Give an address for the rest. The reviewers must reach the server:
   one that turns away data centres may turn them away.
 - [ ] **Afterwards**: set `IOS_APP_URL` to the store's link: Safari on an iPhone
   then offers the App Store.

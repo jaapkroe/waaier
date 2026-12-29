@@ -12,6 +12,7 @@ import { cue, say } from '../sound.js';
 import { T, ZONES, btn, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
 import { nth, secsOf } from './moments.js';
 import { raceBoard, stretchBoard } from './rides.js';
+import { safety } from '../main.js';
 import { ask } from '../words.js';
 
 // What the coach and the riders say with one tap, in each one's own
@@ -97,6 +98,8 @@ function log(m) {
   if (chats.length > 20) chats.shift();
   if (chatList) drawChats();
 }
+// unsay: of one I blocked.
+export const unsay = id => { chats = chats.filter(c => c.from !== id); if (chatList) drawChats(); };
 // The riders' own words: a note as well.
 export function heard(m) {
   log(m);
@@ -105,7 +108,10 @@ export function heard(m) {
 // Who said it, and to whom: of the coach's words; whom: the name of the one I wrote to.
 const whose = c => (c.from === net.you ? T('Jij', 'You') + (c.whom ? T(`, alleen aan ${c.whom}`, `, to ${c.whom} alone`) : '')
   : c.name + (c.to ? T(', alleen aan jou', ', to you alone') : c.t === 'say' ? ' (coach)' : ''));
-const drawChats = () => fill(chatList, here().length ? chats.slice(-8).map(c => h('li', {}, h('b', {}, whose(c)), ' ', words(c)))
+export const safetyBtn = (p, close) => btn(T('Blokkeren of melden', 'Block or report'), () => { close(); safety(m => m.personSheet(p)); }, { cls: 'wide' });
+const writer = c => (c.from === net.you ? h('b', {}, whose(c))
+  : h('button', { type: 'button', class: 'who', onclick: () => safety(m => m.personSheet({ ...c, id: c.from })) }, whose(c)));
+const drawChats = () => fill(chatList, here().length ? chats.slice(-8).map(c => h('li', {}, writer(c), ' ', words(c)))
   : h('li', { class: 'hint' }, T('Nog niemand zei iets.', 'Nobody said anything yet.')));
 
 export const cheered = m => {
@@ -190,7 +196,7 @@ export function riderBits(s, x, close) {
   return [
     large(x.id, close),
     x.bot ? h('p', {}, T('Een computerrijder, geen echt mens.', 'A computer rider, not a real person.')) : x.id !== s.you && h('div', { class: 'row' },
-      !x.watch && btn(T('Duim omhoog', 'Thumbs-up'), () => { cheer(x); close(); }, { ic: 'thumb', cls: 'go grow' }),
+      !x.watch && !x.blocked && btn(T('Duim omhoog', 'Thumbs-up'), () => { cheer(x); close(); }, { ic: 'thumb', cls: 'go grow' }),
       s.leads && btn(T(`Bericht aan ${x.name}`, `Message to ${x.name}`), () => { close(); saySheet(x); }, { ic: 'chat', cls: 'grow' })),
     // What is on this tile: on a route the gap; else the word in the list of words.
     !x.watch && h('p', { class: 'hint' }, s.workout ? [pctText(), ask('pct', T(`Op de tegel van ${x.name}: de watts, het % van de eigen FTP en de hartslag.`,
@@ -201,6 +207,7 @@ export function riderBits(s, x, close) {
         `On the tile: how far ${x.name} rides ahead of you (arrow up) or behind you (arrow down), in seconds; within a second in metres. Your own tile has your place.`)),
     r && leaderOf(r) === x.id && btn(T(`${x.name} leidt de training: wat kan de coach?`, `${x.name} leads the workout: what can the coach do?`),
       () => { close(); leadSheet(r); }, { cls: 'wide' }),
+    !s.solo && !x.bot && x.id !== s.you && safetyBtn(x, close),
   ];
 }
 

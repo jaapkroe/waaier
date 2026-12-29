@@ -72,6 +72,9 @@ export function leaveRoom() {
   ]);
 }
 
+// The house rules, block and report: at first tap.
+export const safety = then => import('./screens/safety.js').then(then, () => note(T('Geen verbinding.', 'No connection.'), { kind: 'bad' }));
+
 // Into a room ('' makes one), after the first questions about the rider.
 async function open(code) {
   if (app.config.offline && !(await reach())) {
@@ -82,6 +85,7 @@ async function open(code) {
     return;
   }
   if (!me.name) { profileSheet(app, { first: true, then: () => open(code) }); return; }
+  if (!store.get('rules')) { safety(m => m.agreeSheet(() => open(code))); return; }
   note(T('Verbinden…', 'Connecting…'), { ms: 8000 });
   net.join(code, profile());
 }
@@ -153,6 +157,8 @@ net.on('away', m => { document.getElementById('note').classList.remove('show'); 
 net.on('wait', m => waitSheet(m.name));
 let was = null;
 net.on('room', () => {
+  // Whom I blocked has a name on their own sheet alone.
+  for (const p of net.room.riders) if (p.blocked) Object.assign(p, { real: p.name, name: T('Geblokkeerd', 'Blocked') });
   if (net.mate) { shown?.refresh?.(); return; } // a second screen rides nothing itself
   const r = net.room;
   call.state(r);
@@ -259,6 +265,8 @@ net.on('error', ({ code, was: inRoom, away, room, max, watch }) => {
     slow: T('Te vaak een verkeerde code. Probeer het over 10 minuten weer.', 'Too many wrong codes. Try again in 10 minutes.'),
     elsewhere: T('Je rijdt nu mee op een ander scherm.', 'You joined on another screen.'),
     out: T('Je bent uit deze groep gezet.', 'You were removed from this group.'),
+    banned: T('Je bent hier geweerd. Alleen rijden kan wel.', 'You are banned here. Riding alone does work.'),
+    name: T('Die naam kan hier niet.', 'That name cannot be used here.'),
     refused: T('Dat mocht niet: de host of coach zei nee, of de plek is er niet meer.', 'Not this time: the host or coach said no, or the place is gone.'),
     mate: T('Die link voor je tweede scherm werkt niet meer. Vraag een nieuwe op je laptop.',
       'That link for your second screen no longer works. Ask for a new one on your laptop.'),

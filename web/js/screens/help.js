@@ -8,6 +8,7 @@ import { APP } from '../where.js';
 import { glossary } from '../words.js';
 import { linkSheet } from './links.js';
 import { picture } from './picture.js';
+import { safety } from '../main.js';
 
 const link = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
 const apple = () => /iPhone|iPad/.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
@@ -28,6 +29,7 @@ const TOPICS = app => [
     T('De Waaier-app, stap voor stap', 'The Waaier app, step by step'), () => androidSheet(app.config.android)],
   ['ride', T('Op de fiets', 'On the bike'), T('Waar je op kunt tikken', 'What you can tap'), rideSheet],
   ['together', T('Samen rijden', 'Riding together'), T('De link, bellen, de coach, een club', 'The link, the call, the coach, a club'), () => togetherSheet(app)],
+  ['rules', T('Huisregels', 'House rules'), T('Blokkeren en melden', 'Block and report'), () => safety(m => m.rulesSheet())],
   ['look', T('Beeld, geluid en je tenue', 'Picture, sound and your kit'),
     T('Het weer, de wereld, scherpte en je renner', 'The weather, the world, sharpness and your rider'), lookSheet],
   ['words', T('Wat betekent wat?', 'What does what mean?'), T('FTP, zones, ERG, uit de wind en meer', 'FTP, zones, ERG, out of the wind and more'), () => glossary()],
@@ -228,6 +230,7 @@ function where(app) {
         + 'and each ride alone that you keep. Not the name of a route or workout of your own. Who only watches or coaches is not in it.')
       : T('Deze server bewaart niets van je ritten. Een groep staat alleen in zijn geheugen, zolang hij bestaat.',
         'This server keeps nothing of your rides. A group is only in its memory, for as long as it lasts.'),
+    app.config.games && T('Meldingen: zie Huisregels.', 'Reports: see House rules.'),
     // The groups over a restart (ROOMS_FILE).
     app.config.rooms && T('Alleen terwijl hij opnieuw start, staat je groep even in een bestand, met jullie namen, zodat de rit daarna verdergaat.',
       'Only while it restarts, your group is in a file for a moment, with your names, so that the ride goes on after.'),

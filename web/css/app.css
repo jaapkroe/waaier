@@ -1212,6 +1212,8 @@ button.metric { min-height: 44px; }
 .say-form .text { flex: 1; min-width: 0; max-width: none; }
 .chats { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .chats li { padding: 6px 10px; border-radius: 8px; background: var(--sky); overflow-wrap: anywhere; }
+/* Who said it: a tap to block or report them. */
+.chats .who { min-height: 44px; margin: -6px 0; font-weight: 700; text-align: left; text-decoration: underline; }
 .gsum { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; border-left: 8px solid var(--c); border-radius: 10px; background: var(--tint); }
 .gsum .stat strong { font-size: 22px; }
 .zones { display: flex; flex-direction: column; gap: 3px; }
