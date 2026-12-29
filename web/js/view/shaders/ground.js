@@ -41,8 +41,7 @@ out vec3 vP; // where from the eye, for SUNLIT
 flat out ivec4 vOf;
 uniform float uMatAt[${N}]; // the layer each of MATERIALS has in uMats, and each of FRONTS in uFronts; -1: none (pictures.js)
 uniform float uFrontAt[${FRONTS.length}];
-// The layers of those four. Looked up here, at the corners: in the shader of the pixels a phone's GPU read 0 for each, so all was drawn as
-// the first of the pictures.
+// The layers of those four, looked up once for each corner, not for each pixel.
 flat out vec4 vAt;
 float layerOf(int m) { return m >= 0 && m < ${N} ? uMatAt[m] : -1.0; }
 out vec3 vPart; // how much of each of those three
@@ -139,7 +138,7 @@ ${GRADED}
 ${SKY_AT}
 ${CLOUDS}
 ${TINT}
-// Of each material, in as few lists as can be, as a phone's GPU has little room for them: its plain colour; how large its picture
+// Of each material, in as few lists as can be: its plain colour; how large its picture
 // is, m, how much of PATCHY, whether it is land (1) or laid in ROWS (-1), and 0 where it lies under what stands over it (MATERIALS:
 // of the corner's own colour it has but how light that is, near by: from 200 to 500 m off one sees the crowns of a wood, not
 // its floor), else 1; and how its picture shifts, and WORN.

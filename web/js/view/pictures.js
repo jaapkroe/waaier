@@ -60,7 +60,7 @@ export class Pictures {
     const { gl, painter } = this, { list, of, unit, slopes, n } = KINDS[kind], old = this.maps[kind], at = this.at[kind], first = old?.layers || 0;
     const more = this.closed ? [] : [...this.asked[kind]].filter(i => at[i] < 0), a = more.length && painter.array(Math.min(n, this.most), first + more.length, !!slopes);
     if (!a) return null;
-    if (old) painter.copy(old, a);
+    if (old && !(await painter.copy(old, a))) { painter.drop(a); return null; }
     if (!(await painter.paint(a, more.map(i => ({ ...list[i], painting: of[list[i].name] })), first)) || this.closed) { painter.drop(a); return null; }
     for (const [map, u] of [[a.map, unit], [a.slopes, slopes]]) if (map) { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D_ARRAY, map); }
     gl.activeTexture(gl.TEXTURE0);

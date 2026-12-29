@@ -215,6 +215,19 @@ void main() {
   vec2 g = vec2(high(p + vec2(1, 0)) - high(p - vec2(1, 0)), high(p + vec2(0, 1)) - high(p - vec2(0, 1))) * 0.5 * uSteep;
   oSlope = vec4(g / max(1.0, max(abs(g.x), abs(g.y))) * 0.5 + 0.5, 0.0, 1.0);
 }`;
+// A layer of an array as it is.
+const COPY = `#version 300 es
+precision highp float;
+precision highp sampler2DArray;
+uniform sampler2DArray uMap, uSlopes;
+uniform int uLayer;
+layout(location = 0) out vec4 o;
+layout(location = 1) out vec4 oSlope;
+void main() {
+  ivec3 at = ivec3(gl_FragCoord.xy, uLayer);
+  o = texelFetch(uMap, at, 0);
+  oSlope = texelFetch(uSlopes, at, 0);
+}`;
 const OPEN = 1, WORN = 2;
 // The first of two texture units of its own, and how many pixels to a side its goal is measured at.
 const FROM = 14, FIRST = 128;
@@ -230,6 +243,7 @@ export class Painter {
   constructor(gl) {
     this.gl = gl;
     this.layer = program(gl, VS, LAYER);
+    this.copier = program(gl, VS, COPY);
     this.frame = gl.createFramebuffer();
     this.sent = []; // fences after its last paintings (keepUp)
     // As fine as the GPU has it: of 8 bits its slopes would show steps.
@@ -267,22 +281,21 @@ export class Painter {
     return null;
   }
 
-  // The layers of `from` as the first of a, which is of the same size. The frame is bound for both: after one bound to
-  // read alone Chrome draws no more on the canvas.
-  copy(from, a) {
-    const { gl } = this;
-    gl.activeTexture(gl.TEXTURE0 + FROM);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.frame);
-    for (const k of ['map', 'slopes']) if (a[k]) {
-      gl.bindTexture(gl.TEXTURE_2D_ARRAY, a[k]);
-      for (let i = 0; i < from.layers; i++) {
-        gl.framebufferTextureLayer(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, from[k], 0, i);
-        gl.copyTexSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, 0, 0, a.n, a.n);
-      }
+  // The layers of `from` as the first of a, which is of the same size; false when the GPU is gone. Painted over, not copied
+  // (copyTexSubImage3D): there a phone's GPU, an Adreno, read the first layer for each, so grass and asphalt came out as slabs.
+  async copy(from, a) {
+    const { gl, copier: { p, u } } = this;
+    if (!(await linked(gl, this.copier))) return false;
+    for (let i = 0; i < from.layers; i++) {
+      gl.useProgram(p);
+      [from.map, from.slopes || from.map].forEach((map, k) => { gl.activeTexture(gl.TEXTURE0 + FROM + k); gl.bindTexture(gl.TEXTURE_2D_ARRAY, map); });
+      gl.uniform1i(u.uMap, FROM);
+      gl.uniform1i(u.uSlopes, FROM + 1);
+      gl.uniform1i(u.uLayer, i);
+      this.#draw(a.n, [[a.map, i], ...(a.slopes ? [[a.slopes, i]] : [])]);
     }
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE0);
+    return true;
   }
 
   drop(a) { for (const t of [a?.map, a?.slopes]) if (t) this.gl.deleteTexture(t); }
@@ -425,7 +438,7 @@ export class Painter {
 
   close() {
     this.gl.deleteFramebuffer(this.frame);
-    this.gl.deleteProgram(this.layer.p);
+    for (const q of [this.layer, this.copier]) this.gl.deleteProgram(q.p);
     this.gl.deleteTexture(this.cloudy || null);
   }
 }

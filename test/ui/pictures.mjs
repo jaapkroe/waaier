@@ -35,6 +35,11 @@ try {
       return px;
     };
     const mean = (map, layer, n) => [...read(map, layer, Math.log2(n), 1)];
+    // As a phone with an Adreno GPU has it: of an array one copies out of (copyTexSubImage3D) it reads the first layer, whichever is asked for.
+    const { framebufferTextureLayer: attach, copyTexSubImage3D: copied } = WebGL2RenderingContext.prototype;
+    let from = null;
+    gl.framebufferTextureLayer = (...x) => { from = x; attach.apply(gl, x); };
+    gl.copyTexSubImage3D = (...x) => { attach.call(gl, ...from.slice(0, 4), 0); copied.apply(gl, x); };
     const m = new Pictures(gl, { most: 256 }), out = {};
     // First of the ground the last of all, asphalt and grass, then the rest: the array is as long as what it has.
     const asphalt = MATERIALS.findIndex(x => x.name === 'asphalt'), some = [MATERIALS.length - 1, asphalt, 0], bytes = i => read(m.maps.ground.map, m.at.ground[i], 0, 256).join();

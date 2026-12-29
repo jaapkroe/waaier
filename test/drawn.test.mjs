@@ -402,7 +402,7 @@ test('cloth does not shine', () => {
   for (const k of ['jersey', 'accent', 'shorts', 'socks', 'gloves']) assert.equal(GLOSS[k], 0, k);
 });
 
-// A phone's GPU read 0 for every number of such a list, and drew asphalt and grass as the first picture there was, slabs.
+// Once for each corner is enough, and leaves the pixels, of which there are millions, fewer lists to read in.
 test('the shader of a pixel looks up no layer in a list: that of a corner does', () => {
   const texts = [ground, trees].flatMap(m => Object.entries(m)).filter(([k, v]) => typeof v === 'string' && /_(FS|VS)$/.test(k));
   assert.ok(texts.length > 8, texts.map(([k]) => k).join());
