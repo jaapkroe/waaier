@@ -19,13 +19,8 @@ jobs:
       - run: make lint
       - run: make test
   # The image as make deploy builds it (with the files the Containerfile copies alone), pushed nowhere; without worlds.
-  # On Arm too, as a free machine at Oracle is (docs/hosting.md).
   image:
-    runs-on: ${{ matrix.on }}
-    strategy:
-      fail-fast: false
-      matrix:
-        on: [ubuntu-26.04, ubuntu-24.04-arm]
+    runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7

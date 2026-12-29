@@ -103,39 +103,6 @@ machine reaches it too, and could make addresses up to get round the limits.
 Then set `TRUSTED_PROXIES` to your proxy's own address. With Traefik that is its
 address on the network the two share.
 
-## A machine in the cloud
-
-To let riders in from anywhere without opening your own network, Waaier can have
-a machine of its own. [The set-up](../deploy/cloud-init.yaml) does all of the
-above on a new one with Ubuntu 24.04, x86-64 or Arm: Waaier with its worlds, the
-renewal each month, Caddy with a certificate, and the machine's own security
-updates. A machine wants 2 cores, 8 GB of memory and 60 GB of disk.
-
-Oracle Cloud gives one [for free](https://docs.oracle.com/en-us/iaas/Content/FreeTier/resourceref.htm)
-(as of December 2026), an Arm machine with 2 cores and 12 GB:
-
-1. Make an account. The *home region* cannot be changed later, and the free
-   machine is there alone: take one near your riders. A prepaid or virtual card
-   is refused.
-2. Upgrade the account to *Pay As You Go*, and set a budget of 1 euro with an
-   alert. What is free stays free, but anything beyond it is then charged. On
-   an account that only has the free part, Oracle may stop a machine that did
-   little for seven days, and one for a group of friends does little. The bakes
-   do not change that: they take under an hour a month.
-3. Create an instance: image *Canonical Ubuntu 24.04*, shape *VM.Standard.A1.Flex*
-   with 2 OCPUs and 12 GB, a public IPv4 address, your ssh key, and a boot volume
-   of 100 GB (200 GB is free). Under the advanced options, paste the set-up as
-   the cloud-init script, with your address filled in. *Out of host capacity*
-   means there is none free now: try another availability domain, or later.
-4. Let the web in: in the security list of the instance's subnet, an ingress rule
-   from `0.0.0.0/0` for TCP to ports 80 and 443.
-5. Point your address at the machine's public IP, with an A record at your DNS
-   provider. Caddy then gets the certificate.
-
-The first bake takes up to an hour; until it is done the address answers with an
-error 502. `ssh ubuntu@<address> tail -f /var/log/cloud-init-output.log` shows
-how far it is.
-
 ## To another machine
 
 **Keep the address.** Riders' own rides and records lie in their browser under
