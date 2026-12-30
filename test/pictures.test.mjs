@@ -9,7 +9,7 @@ import { DEFAULTS, TIMES, WEATHERS, lightOf, skyOf } from '../web/js/engine/sky.
 import { FRONTS } from '../web/js/engine/things.js';
 import { LEAVES } from '../web/js/view/leaves.js';
 import { BARKS, GROUNDS, KITS, WALLS, WIDE } from '../web/js/view/paintings.js';
-import { KINDS, UNITS, pictureOf } from '../web/js/view/pictures.js';
+import { KINDS, UNITS, picturesOf } from '../web/js/view/pictures.js';
 import { KIT } from '../web/js/view/body3d.js';
 import { GROUND_FS } from '../web/js/view/shaders/ground.js';
 import { SURFACES, weather } from '../web/js/view/signs3d.js';
@@ -25,17 +25,18 @@ test('everything the world is made of has a painting', () => {
   assert.deepEqual(Object.keys(WIDE), ['wear', 'clouds'], 'the shaders have the wear as layer 0, the clouds as layer 1');
 });
 
-// What says it has a photo (paintings.js) has one, of KINDS, and no photo lies there that is of nothing.
+// What can have a photo (paintings.js) is asked for it before a model's picture, and none lies there (make photos) that nothing asks for.
 test('each photo is of a painting that asks for it', () => {
-  const asked = Object.entries(KINDS).flatMap(([kind, { list, of }]) => list.filter(m => of[m.name].photo).map(m => pictureOf(kind, m))).sort();
+  const asked = Object.entries(KINDS).flatMap(([kind, { list, of }]) => list.filter(m => of[m.name].photo).map(m => picturesOf(kind, m)[0]));
   const web = new URL('../web/', import.meta.url);
-  if (!existsSync(new URL('photos/', web))) return console.log('skip  the photos: none here (generate/scans.py)');
-  const there = readdirSync(new URL('photos/', web), { recursive: true }).filter(f => f.endsWith('.webp')).map(f => `photos/${f}`).sort();
-  assert.ok(asked.length > 10);
-  assert.deepEqual(there, asked);
+  const there = readdirSync(new URL('photos/', web), { recursive: true }).filter(f => f.endsWith('.webp')).map(f => `photos/${f}`);
+  for (const f of there) assert.ok(asked.includes(f), `${f} is of nothing`);
+  assert.ok(asked.length > 10 && asked.every(f => /^photos\/(ground|fronts)\/[a-z_]+\.webp$/.test(f)), String(asked));
+  assert.deepEqual(picturesOf('ground', { name: 'asphalt' }), ['photos/ground/asphalt.webp', 'textures/asphalt.webp']);
+  assert.deepEqual(picturesOf('ground', { name: 'grass' }), ['textures/grass.webp'], 'without one, a model\'s');
+  if (!existsSync(new URL('photos/', web))) return console.log('skip  the photos: none here (make photos)');
   const size = there.reduce((n, f) => n + statSync(new URL(f, web)).size, 0);
   assert.ok(size < 2e6, `all of them together ${(size / 1e6).toFixed(2)} MB`);
-  assert.equal(pictureOf('ground', { name: 'grass' }), 'textures/grass.webp', 'without one, a model\'s');
 });
 
 // Its arrays lie on units of their own, none that the signs (0), the shadows

@@ -30,6 +30,7 @@ Go (the version in `go.mod` or newer) and Node 22 or newer.
     make skies    # a model's skies in place of the app's own, not in git: with a GPU, some 10 minutes (docs/generate.md)
     make textures # and its pictures of what the ground, roads, riders, signs and houses are of, the same way: some 7 minutes
     make plants   # and of the trees and plants: some 3 minutes
+    make photos   # photos of what roads, walls, roofs and ground are of, from free scans, not in git: without a GPU, under a minute (docs/generate.md)
     make views    # those worlds at fixed spots of every route, against the pictures approved before
     make previews # the pictures of the route choice, one a route; needs the worlds: some 40 minutes
     make pictures # the README's pictures, made anew from the app as it is; needs the worlds

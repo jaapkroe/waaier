@@ -1,8 +1,8 @@
-"""The photos of what the 3D world is made of that come with the app: scans of real roads, walls, roofs and ground, each made
+"""The photos of what the 3D world is made of: scans of real roads, walls, roofs and ground, each made
 small and even, web/photos/KIND/NAME.webp (docs/generate.md, "The scans"). They are of Poly Haven (polyhaven.com) and ambientCG
 (ambientcg.com), all CC0: free for any use, without a credit.
 
-    python generate/scans.py [--only asphalt,brick]
+    make photos [ONLY=asphalt,brick]
 
 From the repository's root, with Pillow and numpy; no GPU. What it fetches is kept in build/scans/.
 
@@ -19,6 +19,7 @@ KEPT = 512
 QUALITY = 78
 CACHE = "build/scans"
 HUES = 0.6
+FIRST = 0.197, 0.186 # of the slabs' scan: where a joint lies, down and across, of its width
 LUMA = np.array([0.3, 0.59, 0.11], np.float32)
 # By kind (KINDS in web/js/view/pictures.js) and name: the scan, of ambientCG where it is written as there, Name001. How large it is laid stands with the material: MATERIALS in
 # web/js/engine/world/land.js, FRONTS in web/js/engine/things.js.
@@ -88,8 +89,27 @@ def blur(a, r):
     return np.real(np.fft.ifft2(np.fft.fft2(a, axes=(0, 1)) * (g if a.ndim == 2 else g[..., None]), axes=(0, 1))).astype(np.float32)
 
 
+def bonded(a):
+    """The paving stones of a, five by five of them, as six by six, each row half a stone on: the bond of the app's painting of slabs, so
+    that one shift does for both."""
+    of, to = KEPT / 5, np.linspace(0, KEPT, 7).round().astype(int)
+    out = np.empty_like(a)
+    for r in range(6):
+        for c in range(6):
+            (y0, y1), (x0, x1) = to[r:r + 2], to[c:c + 2]
+            # Which one: none beside itself. The joints begin at FIRST.
+            y = (FIRST[0] * KEPT + ((r * 2 + c // 5) % 5 + np.linspace(0, 1, y1 - y0, endpoint=False)) * of).astype(int) % KEPT
+            x = (FIRST[1] * KEPT + ((c + r) % 5 + np.linspace(0, 1, x1 - x0, endpoint=False)) * of).astype(int) % KEPT
+            out[y0:y1, x0:x1] = a[np.ix_(y, x)]
+    for r in range(1, 6, 2):
+        out[to[r]:to[r + 1]] = np.roll(out[to[r]:to[r + 1]], KEPT // 12, 1)
+    return out
+
+
 def make(kind, name, scan):
     colour, high, ao = maps(scan)
+    if name == "slabs":
+        colour, high, ao = bonded(colour), bonded(high), bonded(ao)
     colour *= ao[..., None] / ao.mean()
     colour *= (colour.mean((0, 1)) + 0.02) / (blur(colour, KEPT / 16) + 0.02)
     # How its spots differ in hue is held back: where the world gives it a colour of its own, a grey stone among red ones would turn green.

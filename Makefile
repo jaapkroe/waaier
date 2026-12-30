@@ -53,6 +53,8 @@ skies: ## the 3D world's skies in web/skies/, not in git: with a GPU, some 10 mi
 	$(PYTHON) generate/skies.py $(if $(ONLY),--only $(ONLY))
 textures: ## the pictures of what the 3D world is made of in web/textures/, not in git: with a GPU, some 7 minutes (ONLY=grass,asphalt for some)
 	$(PYTHON) generate/textures.py $(if $(ONLY),--only $(ONLY))
+photos: ## photos of what roads, walls, roofs and ground are made of in web/photos/, not in git: of free scans it downloads, without a GPU, under a minute (ONLY=brick,setts for some)
+	$(PYTHON) generate/scans.py $(if $(ONLY),--only $(ONLY))
 plants: ## the pictures of the 3D world's trees and plants in web/plants/, not in git: with a GPU, some 3 minutes (ONLY=broad,grass for some)
 	$(PYTHON) generate/plants.py $(if $(ONLY),--only $(ONLY))
 
@@ -127,4 +129,4 @@ follow: ## run the image GitHub builds of main, and each newer one by itself (do
 	printf '[Timer]\nOnCalendar=\nOnCalendar=*:0/10\nRandomizedDelaySec=1m\n' >$(HOME)/.config/systemd/user/podman-auto-update.timer.d/often.conf
 	systemctl --user daemon-reload && systemctl --user restart waaier && systemctl --user enable --now podman-auto-update.timer
 
-.PHONY: help dev test lint ui worlds skies textures plants previews countries pictures views vendor app ios apk image unit install deploy follow
+.PHONY: help dev test lint ui worlds skies textures photos plants previews countries pictures views vendor app ios apk image unit install deploy follow

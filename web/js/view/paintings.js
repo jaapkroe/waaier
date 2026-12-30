@@ -17,7 +17,7 @@
 // worn: laid over a paint of any colour. It gives then: how light, 1 as the
 // paint; how much it is a joint's mortar, not the paint; how much its own hue
 // goes to red (1) or to grey (0) from the paint's (0.5); how high.
-// photo: there is a photo of it as well, web/photos/KIND/NAME.webp (generate/scans.py),
+// photo: the server may have a photo of it, web/photos/KIND/NAME.webp (generate/scans.py),
 // which takes the painting's place as it comes: painted by paint.js's PHOTO, with what of the above is otherwise for it.
 // joint: how high its pale mortar lies at most, of a wall that has some.
 
@@ -162,9 +162,9 @@ vec4 paint(vec2 u) {
   return vec4(c, 0.18 + 0.4 * lump + 0.12 * n + 0.4 * a.x + 0.15 * b.x);
 }` },
   // Paving slabs of concrete, 33 cm, laid in half bond, sand and moss in the joints.
-  slabs: { photo: { relief: 0.012 }, relief: 0.012, step: [5, 5], glsl: `
+  slabs: { photo: { relief: 0.012 }, relief: 0.012, step: [6, 3], glsl: `
 vec4 paint(vec2 u) {
-  Brick b = bricks(u, ivec2(5), vec2(S), 0.0, 0.006, 0.008, 0.35, 1);
+  Brick b = bricks(u, ivec2(6), vec2(S), 0.5, 0.006, 0.008, 0.35, 1);
   float n = fbm(u, 5, 3), grit = grit(u, 230, 7) + 0.7 * grit(u, 140, 9), on = smoothstep(-0.001, 0.005, b.edge);
   vec4 pit = cells(u, ivec2(80), 21, 1.0);
   vec3 c = P * (0.92 + 0.15 * b.own.x) * mix(vec3(1.025, 1.0, 0.965), vec3(0.985, 1.0, 1.015), b.own.y);
