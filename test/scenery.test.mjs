@@ -1455,15 +1455,16 @@ test('a corner of the ground has the hue of its own material, also beside anothe
 
 // The pictures of the trees and the plants (docs/world3d.md, "Trees and
 // plants"): one of each kind's leaves, of three barks and of each
-// plant, each with the colour it has on the whole; where make plants made
-// them, there is one of each.
+// plant, each with the colour it has on the whole; what make plants or
+// make photos made, some or all, is of one of them.
 test('every tree and plant has its picture', () => {
   const names = S.SHEETS.map(s => s.name);
   assert.ok(new Set(names).size === names.length && ['bark', 'birch-bark', 'pine-bark', 'twigs', ...S.PLANTS].every(n => names.includes(n)), names.join());
   for (const s of S.SHEETS) assert.ok(s.plain.length === 3 && s.plain.every(v => v > 0 && v < 256), `the plain colour of ${s.name}`);
   assert.equal(S.sheetPicture(S.SHEETS[0]), 'plants/pine.webp');
-  if (!existsSync('web/plants')) return console.log('skip  the pictures of the trees and plants: none here (make plants)');
-  assert.deepEqual(readdirSync('web/plants').sort(), S.SHEETS.map(s => S.sheetPicture(s).split('/').pop()).sort());
+  if (!existsSync('web/plants')) return console.log('skip  the pictures of the trees and plants: none here (make plants, make photos)');
+  const files = S.SHEETS.map(s => S.sheetPicture(s).split('/').pop());
+  assert.deepEqual(readdirSync('web/plants').filter(f => !files.includes(f)), []);
 });
 
 // Where nothing grows the map has bare land: rock in the mountains, sand on

@@ -53,8 +53,9 @@ skies: ## the 3D world's skies in web/skies/, not in git: with a GPU, some 10 mi
 	$(PYTHON) generate/skies.py $(if $(ONLY),--only $(ONLY))
 textures: ## the pictures of what the 3D world is made of in web/textures/, not in git: with a GPU, some 7 minutes (ONLY=grass,asphalt for some)
 	$(PYTHON) generate/textures.py $(if $(ONLY),--only $(ONLY))
-photos: ## photos of what roads, walls, roofs and ground are made of in web/photos/, not in git: of free scans it downloads, without a GPU, under a minute (ONLY=brick,setts for some)
+photos: ## photos of what roads, walls, roofs and ground are made of in web/photos/, and of most trees' leaves and bark in web/plants/ in place of a model's, not in git: of free scans it downloads, without a GPU, some 2 minutes (ONLY=brick,oak for some)
 	$(PYTHON) generate/scans.py $(if $(ONLY),--only $(ONLY))
+	$(PYTHON) generate/leaves.py $(if $(ONLY),--only $(ONLY))
 plants: ## the pictures of the 3D world's trees and plants in web/plants/, not in git: with a GPU, some 3 minutes (ONLY=broad,grass for some)
 	$(PYTHON) generate/plants.py $(if $(ONLY),--only $(ONLY))
 

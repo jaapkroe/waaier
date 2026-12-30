@@ -12,7 +12,7 @@ web/worlds/*.bin
 web/skies/*.webp
 # the pictures of their materials, made with make textures
 web/textures/*.webp
-# and of their trees and plants, made with make plants
+# and of their trees and plants, made with make plants and make photos
 web/plants/*.webp
 # and the photos of roads, walls and ground, made with make photos
 web/photos/

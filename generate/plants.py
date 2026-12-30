@@ -16,7 +16,6 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(__file__))
-from model import Model
 from textures import blur, finish
 
 # How big it is made, and kept (px); how light each colour is.
@@ -171,6 +170,7 @@ def main():
         raise SystemExit(f"no words for {', '.join(sorted(missing))}")
     if args.only:
         names = [n for n in names if n in args.only.split(",")]
+    from model import Model  # here, for leaves.py uses the rest without a GPU
     m = Model([WORDS[n][1].format(what=WORDS[n][0]) for n in names])
     os.makedirs(args.out, exist_ok=True)
     for name in names:
