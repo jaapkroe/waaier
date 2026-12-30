@@ -124,6 +124,7 @@ says what each one does. The ones you are likely to want:
 | `CLUBS_FILE` | where the clubs made in the app are kept over a restart; the unit and the compose file set it already |
 | `ROOMS_FILE` | where the groups wait while the server restarts; the unit and the compose file set it already |
 | `IOS_APP_URL`, `ANDROID_APP_URL` | where your riders get the apps ([apps.md](apps.md)) |
+| `PRIVACY_URL`, `SUPPORT_URL` | your privacy statement and a page with how to reach you; the help links to them |
 | `BAKE=off` | no 3D worlds for riders' own routes, nor past the edge of ours for who explores, on a small machine: a bake takes up to 4 GB of memory |
 
 Strava, intervals.icu and Endurain need nothing here. Each rider links their own
@@ -133,4 +134,4 @@ account in the app.
 
 You run it, so the rides are your responsibility. [privacy.md](privacy.md) is an
 example statement in Dutch and English: fill in your name, leave out what your
-server does not do, and put it online.
+server does not do, put it online, and set its address as `PRIVACY_URL`.

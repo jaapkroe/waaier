@@ -71,7 +71,7 @@ async function app() {
   assert.equal(await back(), false, 'home again');
 
   // The server is there: found when the network comes back, without a reload.
-  stop = await serve({ ORIGINS: HERE });
+  stop = await serve({ ORIGINS: HERE, PRIVACY_URL: 'https://example.org/privacy.html' });
   await page.evaluate(() => dispatchEvent(new Event('online')));
   await page.waitForFunction(async () => !(await import('/js/main.js')).app.config.offline);
   await page.getByRole('button', { name: /Samen rijden/ }).click();
@@ -94,6 +94,10 @@ async function app() {
   await read.getByRole('button', { name: 'Hulp' }).click();
   await read.getByRole('link', { name: 'licenties' }).click();
   await read.locator('.notices', { hasText: 'OpenStreetMap contributors' }).waitFor();
+  await read.keyboard.press('Escape');
+  // The server's privacy statement, which the app stores want in the app; a page it does not have gets no link.
+  assert.equal(await read.getByRole('link', { name: 'Privacyverklaring' }).getAttribute('href'), 'https://example.org/privacy.html');
+  assert.equal(await read.getByRole('link', { name: 'Hulp en contact' }).count(), 0);
   await read.context().close();
 
   // Too old for the server: said at home and at a tap, with where the new one is.
@@ -148,7 +152,7 @@ async function ride() {
 }
 
 try {
-  if (WEBKIT) stop = await serve({ ORIGINS: HERE });
+  if (WEBKIT) stop = await serve({ ORIGINS: HERE, PRIVACY_URL: 'https://example.org/privacy.html' });
   else await app();
   await ride();
   assert.deepEqual(errors, []);

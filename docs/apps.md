@@ -125,7 +125,8 @@ say what is new.
   each other; *Health or Wellness Topics*, the workouts; *Contests*, the races.
   No open web browsing (other addresses open in Safari) and no social media.
 - [ ] **App Privacy**: a privacy policy URL is required, and a link to it in the
-  app: fill in [privacy.md](privacy.md) and put it on the site. The app itself
+  app: fill in [privacy.md](privacy.md), put it on the site and set `PRIVACY_URL` on
+  the server, for the link in the help. The app itself
   collects nothing (`PrivacyInfo.xcprivacy`); what your server keeps (`-games`,
   the reverse proxy) and what you switch on there is yours to weigh against
   Apple's definitions.
