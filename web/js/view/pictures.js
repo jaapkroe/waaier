@@ -76,10 +76,10 @@ export class Pictures {
 
   // The photos and the model's pictures of these, those there are, over the painted.
   async #photos(kind, which) {
-    const { gl } = this, { list, of, url } = KINDS[kind], { n } = this.maps[kind] || {};
-    if (!url || !n) return;
-    const cut = kind === 'sheets' ? { resizeWidth: n, resizeHeight: n, resizeQuality: 'high' } : {};
-    const get = at => fetch(at).then(r => (r.ok ? r.blob() : null)).then(b => b && createImageBitmap(b, { premultiplyAlpha: 'none', ...cut })).catch(() => null);
+    const { gl } = this, { list, of, url } = KINDS[kind], there = this.maps[kind];
+    if (!url || !there) return;
+    // As large as they are: the painter makes them smaller. Asked to do so here, Firefox makes what is see-through as solid as it is light.
+    const get = at => fetch(at).then(r => (r.ok ? r.blob() : null)).then(b => b && createImageBitmap(b, { premultiplyAlpha: 'none' })).catch(() => null);
     const imgs = await Promise.all(which.map(async i => {
       for (const at of picturesOf(kind, list[i])) { const img = await get(at); if (img) return { img, photo: at.startsWith('photos/') }; }
       return null;

@@ -311,15 +311,15 @@ export class Painter {
 
   drop(a) { for (const t of [a?.map, a?.slopes]) if (t) this.gl.deleteTexture(t); }
 
-  // A sheet of n × n, painted on or a picture put on it, with its mipmaps.
-  #sheet(n, source, format) {
+  // A sheet of n × n, painted on or a picture put on it, with its mipmaps. times: its colours times its alpha.
+  #sheet(n, source, { format, times = true } = {}) {
     const { gl } = this, map = gl.createTexture(), last = Math.floor(Math.log2(n));
     gl.activeTexture(gl.TEXTURE0 + FROM);
     gl.bindTexture(gl.TEXTURE_2D, map);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     if (!source) gl.texStorage2D(gl.TEXTURE_2D, last + 1, format || (this.fine ? gl.RGBA16F : gl.RGBA8), n, n);
     else {
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, times);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.generateMipmap(gl.TEXTURE_2D);
@@ -364,7 +364,7 @@ export class Painter {
     // First small, to see what is lost of its lightest: that is added.
     let first = null;
     if (goal) {
-      first = this.#sheet(FIRST, null, gl.RGBA8);
+      first = this.#sheet(FIRST, null, { format: gl.RGBA8 });
       gl.activeTexture(gl.TEXTURE0 + FROM + 1);
       gl.bindTexture(gl.TEXTURE_2D, null);
       lay(FIRST, [...goal, 0], [[first.map]]);
@@ -461,13 +461,8 @@ export class Painter {
     this.#put(a, i, this.#sheet(img.width, img), { kind: worn ? 4 : 3, show, steep: (relief * a.n) / size });
   }
 
-  // One cut out (its alpha its own), as large as the layers are.
-  cut(a, i, img) {
-    const { gl } = this;
-    gl.activeTexture(gl.TEXTURE0 + FROM);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, a.map);
-    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, a.n, a.n, 1, gl.RGBA, gl.UNSIGNED_BYTE, img);
-  }
+  // One cut out (an ImageBitmap) as layer i of a, its colours and its alpha its own, its colours also where it is not there.
+  cut(a, i, img) { this.#put(a, i, this.#sheet(img.width, img, { times: false }), { kind: 0 }); }
 
   close() {
     this.gl.deleteFramebuffer(this.frame);

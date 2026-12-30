@@ -92,13 +92,14 @@ class Grower {
   }
 
   // A card of leaves: its middle, the way its spot of the crown faces, which way the card does and along it is up, half its width and
-  // height. part: from where to where, down its picture, it shows of that.
-  card(at, out, flat, up, w, h, tone, layer = this.leaf, sway = 0.25 + at[2] * at[2], part = [0.004, this.fine - 0.004]) {
-    const k = dot(up, flat), v = unit(up.map((c, i) => c - flat[i] * k)), u = cross(v, flat), big = Math.max(w, h), one = this.one(), q = [];
+  // height. part: from where to where, down its picture, it shows of that; foot: how light its foot is, of its tip; one: its rank.
+  card(at, out, flat, up, w, h, tone, { sway = 0.25 + at[2] * at[2], part = [0.004, this.fine - 0.004], foot = 1, one = this.one() } = {}) {
+    const k = dot(up, flat), v = unit(up.map((c, i) => c - flat[i] * k)), u = cross(v, flat), big = Math.max(w, h), q = [];
     for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
       const o = [0, 1, 2].map(i => u[i] * s * w + v[i] * t * h);
       const x = s > 0 ? this.fine - 0.004 : 0.004, y = part[t > 0 ? 0 : 1]; // where on the picture
-      q.push([...at.map((c, i) => c + o[i]), one, ...unit(this.stands === FIXED ? out.map((c, i) => c + (o[i] / big) * 0.5) : out), tone, x, y, layer + this.fine / 10, sway,
+      q.push([...at.map((c, i) => c + o[i]), one, ...unit(this.stands === FIXED ? out.map((c, i) => c + (o[i] / big) * 0.5) : out),
+        tone * (t > 0 ? 1 : foot), x, y, this.leaf + this.fine / 10, sway,
         ...at, this.stands, ...v.map(c => c * t * h), s * w]);
     }
     for (const j of [0, 1, 2, 0, 2, 3]) this.out.push(...q[j]);
@@ -192,7 +193,7 @@ class Grower {
   }
 
   // Boughs in rows round a trunk, from z0 to z1, as a fir's: reach(t) how far out at t of the way up, droop how they hang. each
-  // a card along it; and dark ones round the trunk.
+  // a card along it; and dark ones round the trunk. The most of them are there far off too: it has few, and is seen through without.
   tiers(z0, z1, rows, reach, { droop = 0.42, wide = 0.42, gap = 50, dark = 0.5, tone = 1 } = {}) {
     const { bare } = this, m = Math.max(4, Math.round(rows * Math.sqrt(this.full)));
     this.stands = ALONG;
@@ -203,18 +204,19 @@ class Grower {
         const along = unit([o[0], o[1], -droop * this.span(0.6, 1.25)]), flat = unit(cross(side, along).map((c, j) => c + side[j] * (this.rnd() - 0.5) * 1.5));
         const at = [o[0] * l * 0.54, o[1] * l * 0.54, z - droop * l * 0.4];
         this.card(at, unit([o[0], o[1], 0.5]), flat, along,
-          Math.max(0.028, l * wide), l * 0.52, tone * this.span(0.84, 1.08) * (0.86 + 0.14 * t));
+          l * Math.max(wide, 0.55 * t), l * 0.52, tone * this.span(0.88, 1.12) * (0.92 + 0.14 * t), { foot: 0.6, one: this.one() * 0.6 });
       }
     }
     // Its tip: a leader that stands.
-    for (const a of [0.4, 0.4 + Math.PI / 2]) this.card([0, 0, z1 - 0.02], [0, 0, 1], [Math.cos(a), Math.sin(a), 0], [0, 0, 1], 0.017, 0.042, tone);
+    this.card([0, 0, z1 - 0.03], [0, 0, 1], [1, 0, 0], [0, 0, 1], 0.014, 0.055, tone, { one: 0 });
     // Within, round the trunk: dark, and never quite dark.
     const inner = bare ? 0 : 7;
     for (let i = 0; i < inner; i++) {
       const t = (i + 0.3) / inner, z = z0 + (z1 - z0) * t * 0.88, h = ((z1 - z0) / inner) * 0.8, a = i * GOLDEN;
       for (const b of [a, a + Math.PI / 2]) {
         const o = [Math.cos(b), Math.sin(b), 0];
-        this.card([0, 0, Math.min(z + h * 0.55, z1 - h * 1.3)], unit([o[0], o[1], 0.4]), o, [0, 0, 1], reach(t) * 0.72, h, tone * dark, this.leaf, 0.1 + z * z);
+        this.card([0, 0, Math.min(z + h * 0.55, z1 - h * 1.3)], unit([o[0], o[1], 0.4]), o, [0, 0, 1], reach(t) * 0.72, h, tone * dark,
+          { sway: 0.1 + z * z, one: this.one() * 0.6 });
       }
     }
     this.stands = FIXED;
@@ -230,12 +232,14 @@ class Grower {
         const a = ((k + this.rnd() * 0.5) / n) * 2 * Math.PI + i * GOLDEN,
           o = [Math.cos(a), Math.sin(a), 0], q = r(t) * this.span(0.58, 0.97);
         const flat = unit([o[0] + (this.rnd() - 0.5) * 0.9, o[1] + (this.rnd() - 0.5) * 0.9, 0.12]);
-        this.card([o[0] * q, o[1] * q, z], unit([o[0], o[1], 0.35 + 0.8 * t * t]), flat, [o[0] * 0.12, o[1] * 0.12, 1], big * 0.62, big * this.span(0.95, 1.25),
+        // Not all of a row as high as each other, or one sees rings.
+        this.card([o[0] * q, o[1] * q, z + (this.rnd() - 0.5) * ((z1 - z0) / m)], unit([o[0], o[1], 0.35 + 0.8 * t * t]), flat,
+          [o[0] * 0.12, o[1] * 0.12, 1], big * 0.62, big * this.span(0.95, 1.25),
           (0.8 + 0.2 * t) * this.span(0.84, 1.08));
       }
       if (!(i % 2) && !this.bare) for (const b of [i * GOLDEN, i * GOLDEN + 1.57]) {
         const o = [Math.cos(b), Math.sin(b), 0];
-        this.card([0, 0, Math.min(z, z1 - big * 1.6)], unit([o[0], o[1], 0.3]), o, [0, 0, 1], r(t) * 0.9, big * 1.3, 0.5, this.leaf, 0.1 + z * z);
+        this.card([0, 0, Math.min(z, z1 - big * 1.6)], unit([o[0], o[1], 0.3]), o, [0, 0, 1], r(t) * 0.9, big * 1.3, 0.5, { sway: 0.1 + z * z });
       }
     }
     this.stands = FIXED;
@@ -401,7 +405,7 @@ const SHAPES = {
       for (const [down, part] of [[0, [0.5, 0.996]], [1.05, [0.004, 0.5]]]) {
         g.cards--; // both of one rank
         const d = unit([o[0], o[1], rise - down]), q = p.map((v, k) => v + d[k] * l), face = unit(cross(side, d));
-        g.card(p.map((v, k) => (v + q[k]) / 2), unit([o[0], o[1], 0.7]), unit(face.map((c, k) => c + side[k] * roll)), d, l * 0.52, l * 0.52, tone, g.leaf, 0.9, part);
+        g.card(p.map((v, k) => (v + q[k]) / 2), unit([o[0], o[1], 0.7]), unit(face.map((c, k) => c + side[k] * roll)), d, l * 0.52, l * 0.52, tone, { sway: 0.9, part });
         p = q;
       }
     }
@@ -452,7 +456,7 @@ const TUFTS = { sward: [0], grass: [4, 1.2, 0.3], tussock: [5, 1.35, 0.4], flowe
 function mound(g) {
   const lay = (n, r, z, lie, size, tone) => { for (let i = 0; i < n; i++) {
     const a = ((i + g.rnd() * 0.4) / n) * 2 * Math.PI, o = [Math.cos(a), Math.sin(a)], at = [o[0] * r, o[1] * r, z + g.span(-0.02, 0.02)];
-    g.card(at, unit([o[0] * 0.8, o[1] * 0.8, 1]), unit([o[0], o[1], lie]), [g.rnd() - 0.5, g.rnd() - 0.5, 1], size, size * 0.9, tone * g.span(0.92, 1.08), g.leaf, 0.15 + z);
+    g.card(at, unit([o[0] * 0.8, o[1] * 0.8, 1]), unit([o[0], o[1], lie]), [g.rnd() - 0.5, g.rnd() - 0.5, 1], size, size * 0.9, tone * g.span(0.92, 1.08), { sway: 0.15 + z });
   } };
   lay(8, 0.46, 0.03, 0.7, 0.2, 0.86);
   lay(6, 0.27, 0.17, 1.7, 0.22, 0.98);

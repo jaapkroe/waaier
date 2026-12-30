@@ -29,6 +29,24 @@ try {
     };
     const photo = await drawn(16, 32, ['rgb(90, 80, 70)', 0, 0, 8, 16], ['rgb(180, 160, 140)', 8, 0, 8, 16], ['#000', 0, 16, 8, 16], ['#fff', 8, 16, 8, 16]);
     const there = { 'textures/grass.webp': await drawn(16, 16, ['rgb(180, 60, 40)', 0, 0, 16, 16]), 'photos/ground/asphalt.webp': photo, 'photos/fronts/brick.webp': photo };
+    // A photo of oak leaves, 16 × 16: red all over, its left half there and its right half see-through.
+    there['plants/oak.webp'] = new Blob([Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAIElEQVR42mM8oWHznwE/YMQnycRAIRg1YNSAUQMGiwEAEmsCTLhnTnQAAAAASUVORK5CYII='), c => c.charCodeAt(0))]);
+    // As Firefox has it: asked for a picture of another size with its colours not times its alpha, it makes each pixel as solid as it is light.
+    const bitmap = window.createImageBitmap;
+    window.createImageBitmap = async (b, o = {}) => {
+      const img = await bitmap(b, o), t = gl.createTexture();
+      if (o.premultiplyAlpha !== 'none' || !o.resizeWidth) return img;
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, img);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, f);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, t, 0);
+      const px = new Uint8ClampedArray(4 * img.width * img.height);
+      gl.readPixels(0, 0, img.width, img.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, null, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      for (let i = 0; i < px.length; i += 4) px[i + 3] = Math.max(...px.subarray(i, i + 4));
+      return bitmap(new ImageData(px, img.width, img.height), { premultiplyAlpha: 'none' });
+    };
     window.fetch = url => Promise.resolve(there[url] ? new Response(there[url]) : new Response('', { status: 404 }));
     // A layer's pixels at a mip, n × n of them.
     const read = (map, layer, level, n) => {
@@ -86,10 +104,12 @@ try {
     });
     await m.all;
     window.fetch = real;
+    window.createImageBitmap = bitmap;
     out.after = ground();
     // Of the two photos a spot in the left and one in the right half: its colour, and how high.
     const spots = (map, layer) => { const p = read(map, layer, 0, 256), at = x => [...p.slice(4 * (128 * 256 + x), 4 * (128 * 256 + x) + 4)]; return [at(64), at(192)]; };
-    out.photos = { ground: spots(m.maps.ground.map, at.ground[asphalt]), fronts: spots(m.maps.fronts.map, at.fronts[FRONTS.findIndex(x => x.name === 'brick')]) };
+    out.photos = { ground: spots(m.maps.ground.map, at.ground[asphalt]), fronts: spots(m.maps.fronts.map, at.fronts[FRONTS.findIndex(x => x.name === 'brick')]),
+      leaves: spots(m.maps.sheets.map, at.sheets[SHEETS.findIndex(x => x.name === 'oak')]) };
     out.gl = gl.getError();
     // The sky by day, looking away from the sun, 45° up, with fewer and more clouds: how much of it is not blue. And broken
     // cloud 5 s on, as its picture of before is moved with the wind, not yet gone over into a new one: how far that is from one painted then, and from the one of before.
@@ -214,6 +234,9 @@ try {
   const [[low, high], [joint, brick]] = [got.photos.ground, got.photos.fronts];
   assert.ok(high[0] > 1.7 * low[0] && low[3] < 5 && high[3] > 250, `a photo's light and dark and its height: ${low} ${high}`);
   assert.ok(brick[0] > 1.7 * joint[0] && joint[1] > 250 && brick[1] < 5, `a wall's mortar lies low: ${joint} ${brick}`);
+  const [leaf, hole] = got.photos.leaves;
+  near(leaf, [200, 40, 60, 255], 2, 'a leaf of a photo');
+  near(hole, [200, 40, 60, 0], 2, 'beside a leaf one sees through its photo, whose colour goes on there');
   console.log('ok  a photo and a model\'s picture take the place of their own alone');
   const [none, few, more, full] = got.sky;
   assert.ok(none < 0.02 && few > none + 0.02 && more > few + 0.1 && full > 0.95, `the clouds in the sky: ${got.sky.map(v => v.toFixed(2))}`);
