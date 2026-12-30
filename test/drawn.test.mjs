@@ -1,6 +1,7 @@
 // What the 3D world draws besides its own meshes: the rider on the bike, the
 // trees with their leaves, and the maps the sun's shadows are made with.
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { BARE, EX, KIND, TREES } from '../web/js/engine/scenery.js';
 import { RIDERS } from '../web/js/engine/company.js';
@@ -8,21 +9,27 @@ import { COLOURS, DESIGNS, NAMED, outfit, seeded } from '../web/js/engine/kit.js
 import { dragged, eyesAt, lens, nearestFirst, onBike, turnedBy } from '../web/js/engine/seen.js';
 import { lightOf } from '../web/js/engine/sky.js';
 import { DRESS, GLOSS, PARTS, RIDER_CORNER, riderModel } from '../web/js/view/body3d.js';
-import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, lookFor, lookOf, lowOf, pose, riding } from '../web/js/view/rider3d.js';
+import { bound, human, ready } from '../web/js/view/human.js';
+import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, cross, lookFor, lookOf, lowOf, pose, riding, sub } from '../web/js/view/rider3d.js';
 import * as ground from '../web/js/view/shaders/ground.js';
 import * as trees from '../web/js/view/shaders/trees.js';
 import { Frame } from '../web/js/view/passes.js';
 import { LAYERS, Shadows, closest } from '../web/js/view/shadows.js';
 import { CORNER, model } from '../web/js/view/trees3d.js';
 
+await ready(() => readFile(new URL('../web/riders/body.bin', import.meta.url)));
 const bone = (m, k) => ({ x: m.slice(k * 16, k * 16 + 3), y: m.slice(k * 16 + 4, k * 16 + 7), z: m.slice(k * 16 + 8, k * 16 + 11), at: m.slice(k * 16 + 12, k * 16 + 15) });
 const dot = (a, b) => a.reduce((s, v, i) => s + v * b[i], 0);
-// The corners of a rider's model as they stand: [x, y, z] each, with its part's name.
-const stands = (bones, m) => {
-  const out = [];
+// The corners of a rider's model as they stand, moved by their bones as the shader does (body3d.js's ATTRIBUTES): [x, y, z] each, with its part's name.
+const stands = (bones, m, woman = false) => {
+  const out = [], by = bound(bones, woman), at = BONES.map((_, k) => bone(by, k));
   for (let i = 0; i < m.length; i += RIDER_CORNER) {
-    const b = bone(bones, m[i + 6]);
-    out.push(Object.assign([0, 1, 2].map(c => b.x[c] * m[i] + b.y[c] * m[i + 1] + b.z[c] * m[i + 2] + b.at[c]), { part: PARTS[m[i + 7]].name, bone: BONES[m[i + 6]] }));
+    const p = [0, 0, 0];
+    for (let j = 0; j < 4; j++) {
+      const b = at[m[i + 8 + j]], w = m[i + 12 + j];
+      if (w) for (let c = 0; c < 3; c++) p[c] += w * (b.x[c] * m[i] + b.y[c] * m[i + 1] + b.z[c] * m[i + 2] + b.at[c]);
+    }
+    out.push(Object.assign(p, { part: PARTS[m[i + 6]].name, bone: BONES[m[i + 8]] }));
   }
   return out;
 };
@@ -61,8 +68,8 @@ test('from the bike one sees one’s hands on the bars at the foot of the pictur
   }
   // My own model for it: finer, and without the head and the body.
   const parts = new Set(), own = riderModel(true, 2);
-  for (let i = 7; i < own.length; i += RIDER_CORNER) parts.add(PARTS[own[i]].name);
-  assert.ok(['jersey', 'face', 'helmet', 'hair', 'lens'].every(k => !parts.has(k)) && ['hand', 'thumb', 'fore', 'tape', 'frame'].every(k => parts.has(k)));
+  for (let i = 6; i < own.length; i += RIDER_CORNER) parts.add(PARTS[own[i]].name);
+  assert.ok(['jersey', 'face', 'eye', 'helmet', 'hair', 'lens'].every(k => !parts.has(k)) && ['hand', 'fore', 'sleeve', 'tape', 'frame'].every(k => parts.has(k)));
   assert.ok(own.length / RIDER_CORNER / 3 < 45000);
 });
 
@@ -107,19 +114,21 @@ for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bik
     assert.equal(m.length % RIDER_CORNER, 0);
     for (let i = 0; i < m.length; i += RIDER_CORNER) {
       assert.ok(Math.abs(Math.hypot(m[i + 3], m[i + 4], m[i + 5]) - 1) < 1e-3, 'normals of 1');
-      assert.ok(Number.isInteger(m[i + 6]) && m[i + 6] < BONES_N && Number.isInteger(m[i + 7]) && m[i + 7] < PARTS.length);
-      (parts[where(m[i + 6])] ||= new Set()).add(PARTS[m[i + 7]].name);
+      assert.ok(Number.isInteger(m[i + 6]) && m[i + 6] < PARTS.length && m[i + 7] >= 0 && m[i + 7] <= 1);
+      const [bones, weights] = [m.subarray(i + 8, i + 12), m.subarray(i + 12, i + 16)];
+      assert.ok(bones.every(k => Number.isInteger(k) && k < BONES_N) && weights.every(w => w >= 0) && Math.abs(weights.reduce((t, w) => t + w, 0) - 1) < 1e-3, 'it follows its bones, whole');
+      (parts[where(m[i + 8])] ||= new Set()).add(PARTS[m[i + 6]].name);
     }
     assert.deepEqual(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, [...v].sort().join(' ')])), {
-      bike: 'bottle chain dark disc frame steel tape tyre wall', head: 'face hair helmet lens stripe',
-      body: `fore hand jersey shin sleeve thigh${m === fine ? ' thumb' : ''}`, feet: 'shoe' });
+      bike: 'bottle chain dark disc frame steel tape tyre wall', head: `${m === fine ? 'eye ' : ''}face hair helmet jersey lens stripe`,
+      body: 'fore hand jersey shin sleeve thigh', feet: 'shoe' });
   }
   assert.ok(fine.length > coarse.length * 2.5, 'finer near by');
   const made = Object.fromEntries(PARTS.map(p => [p.name, p.kit || 'paint']));
   assert.ok(['frame', 'helmet', 'shoe', 'jersey', 'sleeve', 'thigh', 'shin', 'hand'].every(k => made[k] === 'paint') && made.face === 'skin');
-  const high = how => Math.max(...stands(pose(0, 3, how, look), coarse).map(p => p[2]));
+  const high = how => Math.max(...stands(pose(0, 3, how, look), coarse, woman).map(p => p[2]));
   for (const how of Object.values(MODED)) for (let a = 0; a < 6.3; a += 0.7) {
-    const bones = pose(a, a * 5, how, look), all = stands(bones, coarse);
+    const bones = pose(a, a * 5, how, look), all = stands(bones, coarse, woman);
     assert.ok(bones.every(Number.isFinite));
     for (let k = 0; k < BONES_N; k++) {
       const b = bone(bones, k);
@@ -132,16 +141,35 @@ for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bik
   assert.ok(high(MODED.relaxed) > 1.5 && high(MODED.relaxed) < 1.8 && high(MODED.racing) < high(MODED.relaxed) - 0.1);
 });
 
+// Between how it is bound and how it rides a corner goes with its bones: bound as it is, it stays where it is, and a bone that is
+// moved takes what is on it along, no more and no less.
+test('a body lies as it is bound, and goes where its bones do', () => {
+  for (const woman of [false, true]) {
+    const { bind } = human()[woman ? 'woman' : 'man'], still = bound(bind, woman);
+    for (let k = BONES.indexOf('torso'); k < BONES_N; k++) for (let i = 0; i < 16; i++) assert.ok(Math.abs(still[k * 16 + i] - (i % 5 ? 0 : 1)) < 1e-3, BONES[k]);
+    const moved = Float32Array.from(bind);
+    moved[BONES.indexOf('head') * 16 + 13] += 0.1;
+    assert.ok(Math.abs(bound(moved, woman)[BONES.indexOf('head') * 16 + 13] - 0.1) < 1e-3);
+  }
+});
+
 // All of a rider and its bike faces outward, so its light falls right on it, and it is made of
 // no more triangles than a group of them near by, or a bunch far off, has room for.
 test('a rider is whole from every side, of so many triangles', () => {
   for (const woman of [false, true]) for (const fine of [false, true]) {
-    const m = riderModel(woman, fine), volume = {};
+    const m = riderModel(woman, fine), volume = {}, body = new Set(human().parts), of = [0, 0];
     for (let i = 0; i < m.length; i += 3 * RIDER_CORNER) {
-      const [a, b, c] = [0, 1, 2].map(j => m.subarray(i + j * RIDER_CORNER, i + j * RIDER_CORNER + 3)), k = `${BONES[m[i + 6]]} ${PARTS[m[i + 7]].name}`;
+      const [a, b, c] = [0, 1, 2].map(j => m.subarray(i + j * RIDER_CORNER, i + j * RIDER_CORNER + 3)), part = PARTS[m[i + 6]].name, k = `${BONES[m[i + 8]]} ${part}`;
+      // The body is one skin, open where a shoe begins: there each triangle faces as its corners do, but for some small ones between the fingers.
+      if (body.has(part)) {
+        const flat = cross(sub(b, a), sub(c, a)), n = [0, 1, 2].map(x => m[i + 3 + x] + m[i + RIDER_CORNER + 3 + x] + m[i + 2 * RIDER_CORNER + 3 + x]);
+        of[dot(flat, n) > 0 ? 0 : 1] += Math.hypot(...flat) / 2;
+        continue;
+      }
       volume[k] = (volume[k] || 0) + a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
     }
     for (const [k, v] of Object.entries(volume)) assert.ok(v > 0, `${k} is inside out`);
+    assert.ok(of[0] > 1 && of[0] < 2 && of[1] < 0.01 * of[0], `of ${of[0]} m2 of body ${of[1]} inside out`);
     const n = m.length / RIDER_CORNER / 3;
     assert.ok(n <= (fine ? 19500 : 5800), `${n} triangles`);
   }
@@ -216,7 +244,7 @@ test('riders look as they are, each its own', () => {
     assert.ok(slot(l, 'accent').reduce((s, v, i) => s + Math.abs(v - slot(l, 'jersey')[i]), 0) > 0.45 * 255, 'a second colour of its own');
     assert.ok(l.paint.length === LOOKS.length * 3 && l.paint.every(v => v >= 0 && v <= 1));
     assert.ok(l.cut.slice(0, 3).every(c => c >= 0.55 && c <= 0.85) && [0.95, 2].includes(l.cut[3]));
-    assert.ok(l.girth === 1 && l.nod > 0 && l.elbows > 0);
+    assert.ok(l.heavy === 0 && l.nod > 0 && l.elbows > 0);
   }
   const kinds = f => new Set(all.map(f)).size;
   assert.equal(kinds(l => l.design), NAMED);
@@ -248,17 +276,21 @@ test('riders wear what goes together', () => {
   }
 });
 
-// A rider's weight, where known, makes it a little thicker or thinner than
-// its build, and changes nothing else of how it looks: 60 kg some 7 % thinner
-// than 75, 90 kg some 6 % thicker; a woman's against her own build.
+// A rider's weight, where known, makes it thicker or thinner than its build,
+// and changes nothing else of how it looks: a woman's against her own build.
+// The body is thicker where a person is: the belly most, the hands hardly.
 test('a heavier rider is built a little thicker', () => {
   const [light, mid, heavy] = [60, 75, 90].map(kg => lookOf('Bram', '#d9372c', { kg }));
-  assert.ok(light.girth < mid.girth && mid.girth < heavy.girth);
-  assert.ok(Math.abs(mid.girth - 1) < 1e-9 && light.girth > 0.92 && heavy.girth < 1.07);
-  assert.ok(Math.abs(lookOf('Eva', '#d9372c', { woman: true, kg: 62 }).girth - 1) < 1e-9);
-  assert.deepEqual({ ...light, girth: 0 }, { ...heavy, girth: 0 });
-  assert.deepEqual({ ...lookOf('Bram', '#d9372c'), girth: 0 }, { ...mid, girth: 0 });
-  assert.ok(lookOf('Bram', '#d9372c', { kg: 300 }).girth <= 1.12 && lookOf('Bram', '#d9372c', { kg: 30 }).girth >= 0.9);
+  assert.ok(light.heavy < -0.3 && mid.heavy === 0 && heavy.heavy > 0.3);
+  assert.equal(lookOf('Eva', '#d9372c', { woman: true, kg: 62 }).heavy, 0);
+  assert.deepEqual({ ...light, heavy: 0 }, { ...heavy, heavy: 0 });
+  assert.deepEqual(lookOf('Bram', '#d9372c'), mid);
+  assert.ok(lookOf('Bram', '#d9372c', { kg: 300 }).heavy === 1 && lookOf('Bram', '#d9372c', { kg: 30 }).heavy === -0.8);
+  for (const woman of [false, true]) {
+    const m = riderModel(woman, true), most = {};
+    for (let i = 0; i < m.length; i += RIDER_CORNER) { const k = PARTS[m[i + 6]].name; most[k] = Math.max(most[k] || 0, Math.hypot(m[i + 22], m[i + 23], m[i + 24])); }
+    assert.ok(most.jersey > 0.02 && most.jersey < 0.045 && most.hand < 0.01 && most.frame === 0 && most.helmet === 0, JSON.stringify(most));
+  }
 });
 
 // A rider's own skin and hair, chosen (1 to 7 and 1 to 8, from light and
@@ -296,7 +328,7 @@ test('a rider wears the kit it chose', () => {
     assert.equal(DESIGNS[l.design], DESIGNS[kit.design - 1]);
     for (const [k, part] of Object.entries(WORN)) assert.deepEqual([slot(l, part), l.wear[part]], [COLOURS[kit[k] - 1], COLOURS[kit[k] - 1]], k);
     assert.ok(kit.high === 1 ? l.cut[1] > 0.8 : l.cut[1] < 0.5, 'its socks short or long');
-    for (const k of ['woman', 'skin', 'hair', 'glasses', 'girth', 'nod', 'elbows', 'hunch']) assert.equal(l[k], named[k], k);
+    for (const k of ['woman', 'skin', 'hair', 'glasses', 'heavy', 'nod', 'elbows', 'hunch']) assert.equal(l[k], named[k], k);
     for (const k of ['jersey', 'skin', 'hair', 'lens', 'tyre']) assert.equal(slot(l, k), slot(named, k), k);
     assert.deepEqual([l.cut[0], l.cut[2], l.cut[3]], [named.cut[0], named.cut[2], named.cut[3]]);
     const helmet = lookOf(`rider ${i}`, color, { kit: { helmet: 4 } });
