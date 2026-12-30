@@ -420,7 +420,8 @@ A tree is a trunk that parts into roots at its foot, boughs that curve out of it
 and fork, and many cards in bunches, each light on top and darker below, each
 with a [picture](#pictures) of a spray of leaves (`trees3d.js`). On a tall
 tree's card that picture lies several times, so that a leaf is no larger than it
-is, and the card has a ragged edge and holes of its own (`spray` in
+is, and the card has a ragged edge of its own; one you see aslant is not
+drawn, for its leaves would be drawn out into strokes (`spray` and `EDGE` in
 `shaders/trees.js`). There is one model of each kind, and no two trees of it are
 alike: each bows its own way, is fuller here and thinner there (`grown`), and
 has sprays of its own greens; a fir or a cypress grows straight. The foot of a

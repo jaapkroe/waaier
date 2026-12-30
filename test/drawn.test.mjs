@@ -450,7 +450,7 @@ test('a card of leaves comes and goes whole', () => {
 // A trunk stands on roots, not like a pipe: at the ground it is wider than higher up, not as far every way. And each leaf's card says
 // how fine its picture lies on it, in the tenths of its layer, from which the layer still comes whole.
 test('a tree stands on its roots, and its leaves are as fine as their kind has them', () => {
-  for (const [kind, fine] of [['broad', 3], ['oak', 3], ['birch', 2], ['fir', 1], ['bush', 2]]) {
+  for (const [kind, fine] of [['broad', 2], ['oak', 2], ['birch', 2], ['fir', 1], ['bush', 2]]) {
     const m = model(kind, 0, 1), near = [], up = [];
     for (let i = 0; i < m.length; i += CORNER) {
       if (m[i + 3] < 1) { assert.equal(Math.round((m[i + 10] % 1) * 10), fine, kind); assert.ok(Math.max(m[i + 8], m[i + 9]) <= fine); continue; }

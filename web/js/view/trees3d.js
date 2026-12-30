@@ -243,24 +243,24 @@ const sown = (g, { tall }, dark) => {
 };
 // Of each kind of tree its picture (SHEETS), if not its own name's, how fine that lies on it (Grower's), and how it grows.
 const SHAPES = {
-  broad: { fine: 3, grow: g => {
+  broad: { fine: 2, grow: g => {
     g.trunk([[0, 0, -0.02], [0.004, 0, 0.1], [-0.006, 0.006, 0.34], [0.012, 0, 0.58], [0.004, 0.006, 0.82]], [0.022, 0.0165, 0.014, 0.008, 0.002], OAK);
     g.crown(g.egg(12, 0.62, 0.34, 0.375, 0.4, [0.24, 0.56], OAK, 0.0105, 8, 0.35), 16, 0.086);
   } },
-  lime: { leaf: 'poplar', fine: 3, grow: g => {
+  lime: { leaf: 'poplar', fine: 2, grow: g => {
     g.trunk([[0, 0, -0.02], [-0.003, 0, 0.12], [0.004, 0.004, 0.45], [0, 0, 0.88]], [0.021, 0.015, 0.0105, 0.002], BROWN);
     g.crown(g.egg(13, 0.565, 0.275, 0.43, 0.37, [0.15, 0.7], BROWN, 0.008, 9, 0.3), 15, 0.077, { up: 1.3 });
   } },
-  maple: { fine: 3, grow: g => {
+  maple: { fine: 2, grow: g => {
     g.trunk([[0, 0, -0.02], [0.005, 0, 0.1], [-0.006, 0.005, 0.28], [0.012, 0, 0.5], [0, 0.01, 0.78]], [0.024, 0.0175, 0.015, 0.009, 0.002], BROWN);
     g.crown(g.egg(13, 0.6, 0.41, 0.39, 0.4, [0.19, 0.48], BROWN, 0.0125, 9, 0.6), 15, 0.096, { up: 0.8, wild: 1.1 });
   } },
-  ash: { fine: 3, grow: g => {
+  ash: { fine: 2, grow: g => {
     g.trunk([[0, 0, -0.02], [0.003, 0, 0.1], [0.008, -0.004, 0.36], [-0.006, 0.004, 0.64], [0.006, 0, 0.92]], [0.019, 0.0142, 0.012, 0.007, 0.002], GREY);
     g.crown(g.egg(14, 0.655, 0.305, 0.35, 0.29, [0.28, 0.72], GREY, 0.0085, 11, 0.7), 11, 0.07, { up: 0.9, wild: 1.5, inside: 0.08, dark: 0.55 });
   } },
   // Its lumps lie side by side in a flat dome, on boughs that all begin where the trunk ends.
-  fig: { leaf: 'fruit', fine: 3, grow: g => {
+  fig: { leaf: 'fruit', fine: 2, grow: g => {
     g.trunk([[0, 0, -0.02], [0.01, 0, 0.12], [-0.01, 0.01, 0.3], [0.01, 0, 0.62]], [0.045, 0.034, 0.03, 0.008], SMOOTH);
     const lumps = Array.from({ length: 14 }, (_, i) => {
       const a = i * GOLDEN, r = 0.53 * Math.sqrt((i + 0.4) / 14);
@@ -269,7 +269,7 @@ const SHAPES = {
     g.boughs(lumps.slice(2), [0.24, 0.42], SMOOTH, 0.018);
     g.crown(lumps, 14, 0.1, { up: 0.6, inside: 0.12, middle: [0, 0, 0.5] });
   } },
-  oak: { fine: 3, grow: g => {
+  oak: { fine: 2, grow: g => {
     g.trunk([[0, 0, -0.02], [0.006, 0, 0.09], [-0.012, 0.01, 0.26], [0.02, -0.01, 0.52], [0.04, -0.05, 0.8]], [0.027, 0.02, 0.017, 0.01, 0.002], OAK);
     const lumps = [[0.2, 0.06, 0.56], [-0.19, 0.12, 0.6], [0.02, -0.22, 0.57], [-0.1, -0.12, 0.74], [0.13, 0.14, 0.76], [0.06, -0.07, 0.86], [-0.24, -0.1, 0.48], [0.26,
       -0.13, 0.47],
@@ -277,7 +277,7 @@ const SHAPES = {
     g.boughs(lumps, [0.2, 0.5], OAK, 0.0145);
     g.crown(lumps, 19, 0.088, { dark: 0.42 });
   } },
-  beech: { leaf: 'broad', fine: 3, grow: g => {
+  beech: { leaf: 'broad', fine: 2, grow: g => {
     g.trunk([[0, 0, -0.02], [0, 0.003, 0.08], [0.004, 0, 0.4], [-0.004, 0, 0.8]], [0.021, 0.0135, 0.0115, 0.003], SMOOTH);
     g.crown(g.egg(13, 0.65, 0.31, 0.35, 0.37, [0.3, 0.7], SMOOTH, 0.0085, 9, 0.4), 15, 0.078, { up: 0.6, wild: 1.0 });
   } },
@@ -316,7 +316,7 @@ const SHAPES = {
     for (let i = 0; i < 4; i++) { const a = i * 1.57 + 0.5; lumps.push([Math.cos(a) * 0.36, Math.sin(a) * 0.36, 0.36, 0.2, 0.19]); }
     g.crown(lumps, 8, 0.135, { up: 0.9, wild: 1.3, dark: 0.5, inside: 0.14, middle: [0, 0, 0.35] });
   } },
-  thorn: { leaf: 'bush', fine: 3, grow: g => {
+  thorn: { leaf: 'bush', fine: 2, grow: g => {
     g.trunk([[0, 0, -0.02], [0.015, 0, 0.16], [-0.01, 0.01, 0.5]], [0.04, 0.03, 0.012], OAK);
     const lumps = g.egg(9, 0.6, 0.5, 0.4, 0.42, [0.06, 0.3], OAK, 0.016, 5, 0.5);
     for (let i = 0; i < 4; i++) { const a = i * 1.57; lumps.push([Math.cos(a) * 0.3, Math.sin(a) * 0.3, 0.27, 0.22, 0.2]); }
@@ -361,14 +361,14 @@ const SHAPES = {
     g.trunk([[0, 0, -0.01], [0, 0, 0.12]], [0.012, 0.01], OAK);
     g.column(0.045, 0.95, 16, t => 0.066 * Math.min(1, 0.6 + t * 1.8) * Math.sqrt(Math.max(0.03, 1 - t ** 1.7)), 9, 0.055);
   } },
-  olive: { leaf: 'willow', fine: 3, grow: g => {
+  olive: { leaf: 'willow', fine: 2, grow: g => {
     g.trunk([[0, 0, -0.02], [0.03, 0.01, 0.12], [-0.02, 0.02, 0.27], [0, 0, 0.5]], [0.06, 0.044, 0.04, 0.016], GREY);
     const lumps = [[0.2, 0.06, 0.6, 0.23, 0.2], [-0.2, 0.12, 0.62, 0.22, 0.2], [0.0, -0.22, 0.57, 0.22, 0.19], [0.04, 0.05, 0.79, 0.23, 0.18], [-0.13, -0.12, 0.72, 0.19,
       0.17], [0.2, -0.16, 0.45, 0.17, 0.14]];
     g.boughs(lumps, [0.2, 0.28], GREY, 0.024);
     g.crown(lumps, 15, 0.14, { wild: 1.7, inside: 0.12, dark: 0.55 });
   } },
-  holm: { leaf: 'bush', fine: 3, grow: g => {
+  holm: { leaf: 'bush', fine: 2, grow: g => {
     g.trunk([[0, 0, -0.02], [0.02, 0, 0.12], [-0.01, 0.01, 0.3]], [0.042, 0.03, 0.026], OAK);
     g.crown(g.egg(10, 0.58, 0.44, 0.4, 0.42, [0.16, 0.3], OAK, 0.017, 7), 16, 0.115, { dark: 0.42 });
   } },
