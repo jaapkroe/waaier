@@ -25,7 +25,7 @@ export const PARTS = [
   { name: 'jersey', look: 'jersey' }, // the torso: the shorts below the jersey, the neck above
   { name: 'sleeve', look: 'jersey' }, { name: 'fore', look: 'skin' }, { name: 'hand', look: 'skin' }, { name: 'eye', look: 'eye' }, // the upper arm, the forearm, and a glove
   { name: 'thigh', look: 'shorts' }, { name: 'shin', look: 'skin' }, // the shorts' legs; a sock
-  { name: 'shoe', look: 'shoes' }, { name: 'face', look: 'skin', kit: 'skin' }, { name: 'helmet', look: 'helmet' }, { name: 'stripe', look: 'accent' },
+  { name: 'shoe', look: 'shoes' }, { name: 'face', look: 'skin', kit: 'skin' }, { name: 'helmet', look: 'helmet' },
   { name: 'hair', look: 'hair', kit: 'hair' }, { name: 'lens', look: 'lens' }, { name: 'bottle', look: 'accent' },
 ];
 const PART = Object.fromEntries(PARTS.map((p, i) => [p.name, i]));
@@ -37,9 +37,11 @@ export const RIDER_CORNER = 25;
 
 // The tables of shapes below are in mm.
 const mm = rows => rows.map(r => r.map(v => v / 1000));
-// The helmet: [height, half its width, and how far it reaches ahead and back].
-const HELMET = mm([[121, 12, 20, -20], [116, 82, 104, -100], [123, 93, 118, -126], [140, 97, 127, -162], [161, 96, 125, -178], [185, 89, 112, -168],
-  [207, 75, 86, -136], [224, 53, 54, -90], [235, 26, 20, -44], [239, 4, -6, -16]]);
+// The helmet, m: a dome, half so wide, from `back` to `front`, widest at `middle` and up to `top`. Its rim is close round the head, just over the
+// brows, over the ears and low behind: so high (RIM: before, at the side and behind); under the middle it goes in by `low`, as a ball so high.
+const DOME = { wide: 0.082, front: 0.107, back: -0.125, middle: 0.125, top: 0.213, low: 0.095 }, RIM = [0.12, 0.103, 0.064];
+const LONG = (DOME.front - DOME.back) / 2, AMID = (DOME.front + DOME.back) / 2; // half its length, and where it is widest
+const rim = s => RIM[1] + ((RIM[0] - RIM[2]) / 2) * s + ((RIM[0] + RIM[2]) / 2 - RIM[1]) * s * s;
 // Where on the torso the jersey ends below and the collar and the neck begin, m up the back,
 // lower in front by so much of how far that is.
 const HEM = 0.06, COLLAR = 0.545, NECK = 0.57, DIPS = 0.55;
@@ -145,19 +147,24 @@ export function riderModel(woman = false, level = 0) {
     part = PART.hair;
     lump([0, -0.018, 0.094], [0.076, 0.082, 0.07]);
     if (woman) limb([0, -0.092, 0.075], [0, -0.215, -0.085], [[0, 0.016], [0.15, 0.028], [0.5, 0.027], [0.8, 0.019], [1, 0.007]]);
-    // The helmet, narrower behind; the air goes in between its ribs (DRESS).
+    // The helmet, narrower behind, its rim turned in to the head; the air goes in between its ribs (DRESS). Of each ring: how far from the
+    // rim to the top, how much of its width, and how much higher.
     part = PART.helmet;
-    cuts(HELMET, ([z, w, ahead, back], c, s) => [c * w * (1 - 0.2 * Math.max(0, -s) ** 2), (ahead + back) / 2 + (s * (ahead - back)) / 2, z], F.around);
-    part = PART.stripe;
-    cuts(HELMET.slice(3), ([z, , ahead, back], c, s) => [c * 0.012, (ahead + back) / 2 + s * ((ahead - back) / 2 + 0.003), z + 0.003], 8);
+    const rings = [[0, 0.02, 0.03], [0, 0.86, 0.012], [0, 0.95, 0], [0.05, 1, 0], [0.2, 1, 0], [0.38, 1, 0], [0.56, 1, 0], [0.74, 1, 0], [0.9, 1, 0], [1, 1, 0]];
+    cuts(rings, ([t, wide, more], c, s) => {
+      const from = Math.asin((rim(s) - DOME.middle) / DOME.low), up = from + (Math.PI / 2 - from) * t, out = Math.max(0, Math.cos(up)) ** 0.9 * wide;
+      return [c * DOME.wide * out * (1 - 0.12 * Math.max(0, -s) ** 2), AMID + s * LONG * out,
+        DOME.middle + Math.sin(up) * (up > 0 ? DOME.top - DOME.middle : DOME.low) + more];
+    }, F.around);
     // Glasses round the face at the eyes: a shield out and back in, cut out over the nose.
     part = PART.lens;
-    const eyes = z => { const k = Math.sqrt(1 - ((z - 0.09) / 0.125) ** 2); return [0.076 * k, 0.095 * k]; };
+    const eyes = z => { const k = Math.sqrt(1 - ((z - 0.09) / 0.125) ** 2); return [0.071 * k, 0.095 * k]; };
     const arc = (z, out, n = F.limb) => Array.from({ length: n + 1 }, (_, i) => {
       const w = (i / n - 0.5) * 2.35, [rx, ry] = eyes(z), up = z < 0.075 ? 0.014 * hump(w, 0, 0.22) : 0;
       return [Math.sin(w) * rx * out, 0.01 + Math.cos(w) * ry * out, z + up + 0.012 * Math.abs(w / 1.35) ** 2 * (z < 0.09 ? 1 : 0)];
     });
     skin([0.071, 0.083, 0.098, 0.11].map(z => [...arc(z, 1.1).reverse(), ...arc(z, 1.05)]));
+    if (fine) for (const x of [-1, 1]) tube([x * 0.0705, 0.045, 0.1], [x * 0.0765, -0.02, 0.094], 0.0022, 4); // over the ears
   }
 
   // A shoe, from the heel to the toe: [along, half its width, top, bottom]; the ankle goes into it.
@@ -339,13 +346,21 @@ float face(highp vec3 p, vec3 n, float w) {
   dim *= 1.0 - 0.45 * in_(x, 0.015, 0.046, 0.005) * between(p.z - 0.004 * cos((x - 0.03) * 60.0), 0.1045, 0.1115, max(w, 0.002));
   return dim;
 }
-// The air holes between the ribs of a helmet: long, in five rows, and one low on each side.
-float holes(highp vec3 p, float w) {
-  highp float x = abs(p.x), lane = x < 0.016 ? 1.0 : x < 0.049 ? abs(x - 0.0325) / 0.009 : abs(x - 0.0655) / 0.008;
-  float rib = max(between(p.y, -0.062, -0.05, w), between(p.y, 0.022, 0.034, w)), run = in_(p.y, x < 0.049 ? -0.172 : -0.13, x < 0.049 ? 0.105 : 0.075, 0.006);
-  float up = (1.0 - over(lane * 0.01, 0.01, w)) * run * (1.0 - rib) * over(p.z, 0.15, w);
-  return max(up, (1.0 - over(length(vec2((p.y + 0.01) / 5.5, p.z - 0.157)), 0.0075, w)) * step(0.086, x));
+// The air holes between the ribs of a helmet: long ones from its front to its back, which draw together there, wide before and narrow
+// behind, in lanes to each side of its middle; those beside each other begin at other places. at: how far round it from side to side, and
+// from its front to its back, rad.
+float hole(highp vec2 at, float lane, float from, float to, float wide, float w) {
+  highp float t = (at.y - from) / (to - from), t1 = clamp(t, 0.0, 1.0);
+  float broad = wide * pow(4.0 * t1 * (1.0 - t1), 0.4) * (1.15 - 0.45 * t1);
+  return t > 0.0 && t < 1.0 ? 1.0 - over(abs(at.x - lane), broad, w) : 0.0;
 }
+float holes(highp vec2 at, float w) {
+  float a = max(hole(at, 0.25, 0.3, 1.28, 0.13, w), hole(at, 0.23, 1.42, 2.4, 0.12, w));
+  a = max(a, max(hole(at, 0.67, 0.38, 1.5, 0.145, w), hole(at, 0.65, 1.66, 2.5, 0.13, w)));
+  return max(a, max(hole(at, 1.1, 0.5, 1.3, 0.11, w), hole(at, 1.06, 1.46, 2.2, 0.1, w)));
+}
+const highp float ${Object.entries({ AMID, LONG, WIDE: DOME.wide, MIDDLE: DOME.middle, HIGH: DOME.top - DOME.middle }).map(([k, v]) => `${k} = ${v.toFixed(4)}`).join(', ')};
+const highp vec3 RIM = vec3(${RIM.map(v => v.toFixed(3))});
 const highp vec3 BOTTOM = vec3(${BOTTOM.map(v => v.toFixed(3))});
 int dress(int part, highp vec3 p, vec3 n, out int kit, out float two, out float dim, out float high) {
   int d = int(uDesign + 0.5), c = LOOK_OF[part];
@@ -412,8 +427,14 @@ int dress(int part, highp vec3 p, vec3 n, out int kit, out float two, out float 
     if (p.z < -0.0915) c = L_DARK;
   } else if (part == P_FACE) dim = face(p, n, w);
   else if (part == P_HELMET) {
-    c = p.z < 0.128 ? L_DARK : L_HELMET;
-    if (c == L_HELMET) dim = mix(1.0, 0.16, holes(p, w));
+    highp float along = clamp((p.y - AMID) / LONG, -1.0, 1.0), wide = sqrt(max(0.02, 1.0 - along * along));
+    highp vec2 at = vec2(atan(abs(p.x) / WIDE, (p.z - MIDDLE) / HIGH), acos(along));
+    // It is dark below, the more so behind, and a stripe over the middle in the second colour.
+    c = p.z < RIM.y + 0.5 * (RIM.x - RIM.z) * along + (0.5 * (RIM.x + RIM.z) - RIM.y) * along * along + 0.007 + 0.028 * smoothstep(0.5, -0.7, along) ? L_DARK : L_HELMET;
+    if (c == L_HELMET) {
+      two = 1.0 - over(abs(p.x), 0.006, w);
+      dim = mix(1.0, 0.13, holes(at, max(0.02, w / (WIDE * wide))));
+    }
   } else if (part == P_FRAME) {
     if (p.y > 0.42 && p.z < 0.62) two = 1.0 - over(p.z, 0.52, w); // the fork's ends in the second colour
   } else if (part == P_BOTTLE) dim = length(p - BOTTOM) > 0.3 ? 0.25 : 1.0;

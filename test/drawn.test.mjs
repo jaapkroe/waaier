@@ -120,7 +120,7 @@ for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bik
       (parts[where(m[i + 8])] ||= new Set()).add(PARTS[m[i + 6]].name);
     }
     assert.deepEqual(Object.fromEntries(Object.entries(parts).map(([k, v]) => [k, [...v].sort().join(' ')])), {
-      bike: 'bottle chain dark disc frame steel tape tyre wall', head: `${m === fine ? 'eye ' : ''}face hair helmet jersey lens stripe`,
+      bike: 'bottle chain dark disc frame steel tape tyre wall', head: `${m === fine ? 'eye ' : ''}face hair helmet jersey lens`,
       body: 'fore hand jersey shin sleeve thigh', feet: 'shoe' });
   }
   assert.ok(fine.length > coarse.length * 2.5, 'finer near by');
@@ -139,6 +139,21 @@ for (const woman of [false, true]) test(`a ${woman ? 'woman' : 'man'} fits a bik
     assert.ok(Math.max(...all.map(p => Math.abs(p[0]))) < 0.4 && Math.max(...all.map(p => Math.abs(p[1]))) < 1.05);
   }
   assert.ok(high(MODED.relaxed) > 1.5 && high(MODED.relaxed) < 1.8 && high(MODED.racing) < high(MODED.relaxed) - 0.1);
+});
+
+// A helmet sits close on the head: no skin comes through it, and it stands off no further than its foam is thick, some 3 cm, a little more
+// behind, where the head is round; and it leaves the eyes free.
+test('a helmet fits the head', () => {
+  for (const woman of [false, true]) for (const level of [0, 1]) {
+    const m = riderModel(woman, level), of = { face: [], helmet: [] };
+    for (let i = 0; i < m.length; i += RIDER_CORNER) if (BONES[m[i + 8]] === 'head') of[PARTS[m[i + 6]].name]?.push([m[i + 16], m[i + 17], m[i + 18]]);
+    const reach = (list, k, side) => Math.max(...list.map(p => p[k] * side)), skull = of.face.filter(p => p[2] > 0.125);
+    for (const [k, side, name, most] of [[0, 1, 'side', 0.03], [1, 1, 'front', 0.03], [1, -1, 'back', 0.05], [2, 1, 'top', 0.03]]) {
+      const off = reach(of.helmet, k, side) - reach(skull, k, side);
+      assert.ok(off > 0.004 && off < most, `${woman ? 'woman' : 'man'} ${level}, ${name}: ${(off * 1000).toFixed(0)} mm off the head`);
+    }
+    assert.ok(Math.min(...of.helmet.filter(p => p[1] > 0.05).map(p => p[2])) > 0.1, 'over the eyes');
+  }
 });
 
 // Between how it is bound and how it rides a corner goes with its bones: bound as it is, it stays where it is, and a bone that is
