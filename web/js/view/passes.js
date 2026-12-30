@@ -146,6 +146,9 @@ export class Frame {
   }
 }
 
+// Some more of the next picture of the clouds, which the sky and all that mirrors it look up; where the server has a photo of this sky, none.
+function clouds({ world }) { if (world.made.maps.wide && !world.light.span) world.clouds.tick(world); }
+
 // What the sun sees, into its maps (shadows.js): the riders and who moves in
 // the first, what stands still in the others (bridges and walls too), its
 // trees near by in the nearer. That goes over as many pictures as LAYERS says,
@@ -282,13 +285,13 @@ function banners(f) {
 
 // Only where nothing is in front of it.
 function sky(f) {
-  const { gl, sun, world: { skyP: { p, u }, skyVao }, from: { view, cam } } = f;
+  const { gl, sun, world: { skyP: { p, u }, skyVao }, from: { view } } = f;
   gl.useProgram(p);
   gl.bindVertexArray(skyVao);
   // In the water there is nothing but sky where no land is.
   gl.uniform1f(u.uHorizon, sun ? -2 : 1 - (2 * view.horizon) / f.world.c.clientHeight);
   gl.uniformMatrix3fv(u.uRay, false, rays(view.m));
-  gl.uniform2f(u.uEye, cam.x, cam.y);
+  gl.uniform2f(u.uGone, ...(f.world.clouds.gone || [0, 0]));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   f.count([1]);
 }
@@ -314,4 +317,4 @@ function signs(f) {
 }
 
 // In this order: what is whole from near to far, then the sky where nothing is, then what one sees through, and who is near by.
-export const PASSES = [sunMaps, relief, mirror, clear, land, fittings, onRoad, riders, life, banners, sky, forest, ghost, signs, nearBy];
+export const PASSES = [clouds, sunMaps, relief, mirror, clear, land, fittings, onRoad, riders, life, banners, sky, forest, ghost, signs, nearBy];

@@ -520,13 +520,22 @@ to every shader once a picture.
 ### The sky
 
 The app paints it: blue, deeper overhead, the sun, and clouds that drift with
-the wind: heaps on a flat foot, white on the side of the sun and grey in their
-own shade. The shader looks through them in a few steps (`painted` in
-`shaders/sky.js`). They go with the wind, as the rain falls aslant in it. How
-much of the sky they cover is one number, so it can change slowly. They throw
-their shadows over the land and over you. If the server has a photo of such a sky made by [a
-model](generate.md), it shows that, except with broken cloud, as a photo stands
-still.
+the wind: heaps on a flat foot, in ranks down to the horizon, white on the side
+of the sun, grey in their folds and shining at their edges before it, and high
+over them thin streaks of ice.
+
+To look through such clouds in steps, and from each step towards the sun, is far
+too much for every pixel of every picture. So a picture of the whole sky is
+painted ahead (`clouds.js`, `shaders/clouds.js`), a small part of it in each
+picture of the ride. What shows is the last one that is whole, moved on with the
+wind and with you, which then goes over into the new one; so a pixel of the sky
+costs a look or two. The water, the windows and a wet road mirror that same
+picture. How wide it is, `sky` in `LEVELS` says.
+
+They go with the wind, as the rain falls aslant in it. How much of the sky they
+cover is one number, so it can change slowly. They throw their shadows over the
+land and over you. Of fog and of rain the server may have a photo made by [a
+model](generate.md), and then that shows.
 
 ## Drawing it
 
@@ -536,7 +545,7 @@ page stays light (`choice3d.js`). The shaders are in `web/js/view/shaders/`.
 
 ### A picture, pass by pass
 
-`PASSES` in `web/js/view/passes.js` is the order: the sun's maps for the
+`PASSES` in `web/js/view/passes.js` is the order: a part of the clouds, the sun's maps for the
 shadows and what the water mirrors, then the land, the roads and houses, their
 fittings, what lies flat on the road, the riders, who is along it, the sky, and
 last what you can see through, the leaves and the plants. What is solid goes

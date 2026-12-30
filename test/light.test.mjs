@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { lightOf } from '../web/js/engine/sky.js';
 import { Light } from '../web/js/view/light.js';
 import { CLOUDS, SCENE } from '../web/js/view/shaders/scene.js';
-import { SKY_FS } from '../web/js/view/shaders/sky.js';
 import { aslant } from '../web/js/view/world.js';
 
 // Light, on a GPU that only keeps the block it is given.
@@ -37,13 +36,15 @@ test('the block of the light has each number where the shaders read it', () => {
   same('uHaze', l.haze); same('uTop', [...L.top, L.clouds.cover]); same('uLow', [...L.low, 1]);
   same('uSpan', [0, Math.atan2(L.sun[0], L.sun[1])]);
   same('uGale', [...l.blow, 0]);
+  l.cloudy([30, -20, 1, 0.5]);
+  assert.deepEqual([...l.data.slice(...at.uDome)], [30, -20, 1, 0.5]);
 });
 
 // The wind of the ride: the clouds go with it, faster the harder it blows; the leaves too (forest.js has the same).
 // The shaders look the clouds over a place up at that place and uSpan.zw: so for them to go east that points west.
 test('the clouds drift the way the ride’s wind goes', () => {
   const sky = { season: 'summer', time: 'day', weather: 'clouds', lat: 52 }, drift = wind => { const { l, write } = light({ ...sky, wind }); return { l, at: write(100, true).slice(38, 40).map(Math.round) }; };
-  for (const code of [CLOUDS, ...SKY_FS]) assert.match(code, / \+ uSpan\.zw/);
+  assert.match(CLOUDS, / \+ uSpan\.zw/);
   assert.deepEqual(drift({ bft: 3, from: 270 }).at.map(v => v + 0), [-1145, 0], 'from the west to the east');
   assert.deepEqual(drift({ bft: 6, from: 0 }).at.map(v => v + 0), [0, 2290], 'from the north to the south, twice as fast');
   const [x, y] = drift(null).at;

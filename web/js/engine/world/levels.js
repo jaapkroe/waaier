@@ -49,14 +49,18 @@ export const REACH = { aerialway_station: 7.5, water_tower: 5, wind_turbine: 3, 
 // ones (mid), and all of them, further off a picture of it (trees); the plants (plants;
 // view/forest.js); from `plain` on our road and what lies beside it is plain (KINDS). mirror: how large the picture of what water
 // mirrors is, as a part of the screen's (view/mirror.js); 0: it mirrors the sky alone. relief: how many pixels to a side the
-// relief of the mountains far off has (view/relief.js); 0: none, they are as smooth as their mesh.
+// relief of the mountains far off has (view/relief.js); 0: none, they are as smooth as their mesh. sky:
+// how many pixels round the picture of the clouds has (view/clouds.js).
 export const LEVELS = [
   { tris: 300e3, houses: 1800, roam: 4, roads: 300, glass: 60, fine: 60, whole: 18, furniture: 0, lines: 0, bushes: 25, vines: 45, crops: 45, woods: 550, life: 0.35,
-    small: 18, cells: [75, 190, 700], rough: true, deco: 0, fits: 160, bits: 0, plain: 30, marks: 320, near: 0, mid: 34, trees: 550, plants: 0, mirror: 0, relief: 0 },
+    small: 18, cells: [75, 190, 700], rough: true, deco: 0, fits: 160, bits: 0, plain: 30, marks: 320, near: 0, mid: 34, trees: 550, plants: 0, mirror: 0,
+    relief: 0, sky: 2048 },
   { tris: 1e6, houses: 6000, roam: 8, roads: 600, glass: 220, fine: 120, whole: 70, furniture: 150, lines: 320, bushes: 120, vines: 130, crops: 130, woods: 900, life: 0.8,
-    small: 26, cells: [150, 520, 1500], deco: 450, fits: 450, bits: 130, plain: 90, marks: 600, near: 48, mid: 130, trees: 1000, plants: 75, mirror: 0.35, relief: 1024 },
+    small: 26, cells: [150, 520, 1500], deco: 450, fits: 450, bits: 130, plain: 90, marks: 600, near: 48, mid: 130, trees: 1000, plants: 75, mirror: 0.35,
+    relief: 1024, sky: 3072 },
   { tris: 2e6, houses: 12000, roam: 12, roads: 1200, glass: 450, fine: 300, whole: 140, furniture: 280, lines: 600, bushes: 220, vines: 200, crops: 220, woods: 1300, life: 1,
-    small: 40, cells: [200, 700, 1800], deco: 800, fits: 800, bits: 220, plain: 360, marks: 1000, near: 72, mid: 210, trees: 1500, plants: 110, mirror: 0.5, relief: 1536 },
+    small: 40, cells: [200, 700, 1800], deco: 800, fits: 800, bits: 220, plain: 360, marks: 1000, near: 72, mid: 210, trees: 1500, plants: 110, mirror: 0.5,
+    relief: 1536, sky: 4096 },
 ];
 // The level a device starts at, until the rider chooses: low on a phone or
 // tablet with little memory or few cores, high where a graphics card of its

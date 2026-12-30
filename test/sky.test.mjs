@@ -203,12 +203,12 @@ test('the drawn road has its start, its finish and its segments as lines', async
   assert.equal(fills(lap / 2, line), fills(lap / 2), 'none half a lap off');
 });
 
-// The 3D world takes the one of its sky; make skies makes them all, or none are here. Broken cloud has none: its
-// clouds go by and throw shadows.
+// The 3D world takes the one of its sky; make skies makes them all, or none are here. A clear sky and broken
+// cloud have none: their clouds go by and throw shadows.
 test('a picture of the sky for each time of day and weather, but where clouds go by', () => {
   assert.equal(K.skyPicture({ season: 'winter', time: 'evening', weather: 'rain' }), 'skies/evening-rain.webp');
-  assert.equal(K.skyPicture({}), 'skies/day-clear.webp', 'as lightOf: by day and clear');
-  assert.equal(K.skyPicture({ time: 'day', weather: 'clouds' }), '');
+  assert.equal(K.skyPicture({ weather: 'fog' }), 'skies/day-fog.webp', 'as lightOf: by day');
+  for (const weather of ['clear', 'clouds']) assert.equal(K.skyPicture({ time: 'day', weather }), '');
   const all = K.TIMES.flatMap(t => K.PICTURED.map(w => `${t}-${w}.webp`));
   if (!existsSync('web/skies')) return console.log('skip  the skies: none here (make skies)');
   const there = readdirSync('web/skies');

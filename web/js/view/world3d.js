@@ -31,6 +31,7 @@ import { FOREST_UNITS, Forest } from './forest.js';
 import { Guide } from './guide3d.js';
 import { Letters } from './letters3d.js';
 import { Light } from './light.js';
+import { CLOUD_UNITS, Clouds } from './clouds.js';
 import { indexed } from './indexed.js';
 import { Frame, PASSES } from './passes.js';
 import { MIRROR_UNIT, Mirror } from './mirror.js';
@@ -62,7 +63,7 @@ const NEED = 400; // m: the next window of who explores (engine/explore.js) is b
 const PAINT_WAIT = 3000;
 // The texture units of the shaders' samplers of pictures.js.
 const SAMPLERS = { uLeaves: UNITS.sheets, uMats: UNITS.ground, uMatSlopes: UNITS.groundSlopes, uKit: UNITS.kit, uFronts: UNITS.fronts,
-  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide, uMirror: MIRROR_UNIT, uRelief: RELIEF_UNIT, uLand: COVER_UNIT, ...FOREST_UNITS };
+  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide, uMirror: MIRROR_UNIT, uRelief: RELIEF_UNIT, uLand: COVER_UNIT, ...CLOUD_UNITS, ...FOREST_UNITS };
 const ALIVE = 15; // pictures a second of who is along the road, while nothing else moves
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
@@ -271,6 +272,7 @@ export class World3D {
       this.guide?.close();
       this.mirror?.close();
       this.relief?.close();
+      this.clouds?.close();
       this.light.close();
       this.made?.close();
       gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -380,7 +382,8 @@ export class World3D {
     }
     this.patch = make(BOARD_VS, PATCH_FS);
     this.sign = make(BOARD_VS, SIGN_FS);
-    this.skyP = make(SKY_VS, SKY_FS[this.detail]);
+    this.skyP = make(SKY_VS, SKY_FS);
+    this.clouds = new Clouds(gl, make, LEVELS[this.detail].sky);
     // Who is along the road, and the word over the finish.
     this.actors = new Actors(gl, make, !!this.shadows, this.#cold);
     this.fittings = new Fittings(gl, make, !!this.shadows);
