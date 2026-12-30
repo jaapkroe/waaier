@@ -335,7 +335,9 @@ comes once you rode 80% of the last.
 
 ## The road ahead
 
-A climb is a rise of 10 m or more at 2% or more on average. A dip of less than 5
+A climb is a rise of 10 m or more. It starts at its foot, where the road gets
+steep: from there it is at 2% or more on average up to every point of it, so the
+flat road before it is not of it (`climbs` in `route.js`). A dip of less than 5
 m does not end it; 300 m without getting higher does. The profile looks 5 km
 ahead, names the next climb from 3 km out, and follows a long one to its real
 top. VAM is the height gained over the last minute, per hour.
