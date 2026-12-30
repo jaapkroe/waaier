@@ -25,8 +25,9 @@ export class Film {
     gl.viewport(0, 0, w, h);
   }
 
-  // What is on it to the screen. view: camera.js's lens; sun: towards it, shine: how much of it is out, 0..1; quick: without the shade, while pictures come late.
-  end(view, sun, shine, quick) {
+  // What is on it to the screen. view: camera.js's lens; sun: towards it, shine: how much of it is out, 0..1; quick: without the shade, while pictures come late;
+  // into: of what framebuffer that size, null: the canvas's.
+  end(view, sun, shine, quick, into) {
     const { gl, w, h, last } = this, { m } = view, dot = (a, b) => m[a] * m[b] + m[a + 4] * m[b + 4] + m[a + 8] * m[b + 8];
     // It looks along the last row of m; there what the depth is made of, and where the middle is (camera.js's lens).
     const lens = [dot(2, 3), m[14]], mx = dot(0, 3), my = dot(1, 3), ax = Math.sqrt(dot(0, 0) - mx * mx), ay = Math.sqrt(dot(1, 1) - my * my);
@@ -48,8 +49,8 @@ export class Film {
       gl.bindTexture(gl.TEXTURE_2D, map);
     }
     const run = ({ p, u }, to, set) => {
-      gl.bindFramebuffer(gl.FRAMEBUFFER, to ? to.to : null);
-      gl.viewport(0, 0, to ? to.w : w, to ? to.h : h);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, to.to);
+      gl.viewport(0, 0, to.w, to.h);
       gl.useProgram(p);
       for (const [name, unit] of Object.entries(UNIT)) if (u[name]) gl.uniform1i(u[name], unit);
       if (u.uLens) gl.uniform2f(u.uLens, ...lens);
@@ -68,7 +69,7 @@ export class Film {
       run(this.spread, to, u => { gl.uniform1f(u.uStep, step); gl.uniform1f(u.uReach, reach); });
     }
     gl.bindTexture(gl.TEXTURE_2D, b.map);
-    run(last, null, u => gl.uniform1f(u.uMuch, quick ? 0 : 1));
+    run(last, { to: into, w, h }, u => gl.uniform1f(u.uMuch, quick ? 0 : 1));
     for (const [unit, map] of maps) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, map); }
     gl.activeTexture(gl.TEXTURE0);
     gl.enable(gl.DEPTH_TEST);

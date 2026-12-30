@@ -22,6 +22,8 @@ export class Frame {
     // The camera as drawn: heights EX times as big, above the sea.
     this.eye = [cam.x, cam.y, cam.z - cam.ground * (1 - EX)];
     this.from = { view, cam }; // who looks: in the sun's maps the sun
+    // The pictures of the ground and the houses are read finer than the pixels drawn, as the screen's are finer: half way, as they would sparkle.
+    this.fine = Math.min(1, Math.sqrt(W / world.c.width));
     this.sun = false;
     this.cut = null; // of what is drawn into the sun's maps only a part: [which, of how many, how many draws were cut so far]
     this.glass = null; // what the water mirrors, once it is drawn: uGlass (shaders/ground.js)
@@ -55,6 +57,7 @@ export class Frame {
     if (u.uShade) world.shadows.tell(u);
     if (u.uMats) {
       gl.uniform1f(u.uPhotos, made.maps.ground && !plain ? 1 : 0);
+      gl.uniform1f(u.uFine, this.fine);
       gl.uniform1fv(u['uMatAt[0]'], made.at.ground);
       gl.uniform1f(u.uRockAt, made.at.ground[ROCK_AT]);
       gl.uniform1fv(u['uFrontAt[0]'], plain ? NONE : made.at.fronts);
@@ -200,9 +203,10 @@ const grassy = ({ world, fewer }) => world.lawn && !fewer;
 function lawnMap(f) { if (grassy(f)) f.world.lawn.draw(f); }
 function lawn(f) { if (grassy(f)) f.world.lawn.grow(f); }
 
-// What is drawn from now on is the picture, on the camera's film where there is one. Before NEARBY of its depth lies only what nearBy draws.
+// What is drawn from now on is the picture, on the camera's film where there is one; and it comes to the screen (screen). Before NEARBY of
+// its depth lies only what nearBy draws.
 function clear({ gl, W, H, world }) {
-  if (world.film) world.film.begin(W, H); else gl.viewport(0, 0, W, H);
+  (world.film || world.upscale).begin(W, H);
   gl.depthRange(NEARBY, 1);
   gl.clearColor(...world.light.haze, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
@@ -282,10 +286,11 @@ function nearBy(f) {
   f.cyclists(prog, f.eye, false, false, true);
 }
 
-// All of it to the screen.
-function film({ gl, world, view, fewer }) {
+// All of it to the screen: from the film, where there is one, and of more pixels where the screen has more (upscale.js).
+function screen({ gl, W, H, world, view, fewer }) {
   gl.depthRange(0, 1);
-  world.film?.end(view, world.light.L.sun, world.light.L.shine, fewer);
+  world.film?.end(view, world.light.L.sun, world.light.L.shine, fewer, world.upscale.under(W, H));
+  world.upscale.end();
 }
 
 function life(f) { f.count(f.world.actors.draw(p => f.use(p), f.shaded), 'life'); }
@@ -330,5 +335,5 @@ function signs(f) {
   f.over(false);
 }
 
-// In this order: what is whole from near to far, then the sky where nothing is, then what one sees through, who is near by, and the film it is all on.
-export const PASSES = [clouds, sunMaps, relief, mirror, lawnMap, clear, land, fittings, onRoad, lawn, riders, life, banners, sky, forest, ghost, signs, nearBy, film];
+// In this order: what is whole from near to far, then the sky where nothing is, then what one sees through, who is near by, and all of it to the screen.
+export const PASSES = [clouds, sunMaps, relief, mirror, lawnMap, clear, land, fittings, onRoad, lawn, riders, life, banners, sky, forest, ghost, signs, nearBy, screen];

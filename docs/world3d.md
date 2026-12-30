@@ -576,7 +576,7 @@ page stays light (`choice3d.js`). The shaders are in `web/js/view/shaders/`.
 maps for the shadows, what the water mirrors and the map of the lawn, then the land, the roads
 and houses, their fittings, what lies flat on the road, the lawn, the riders, who
 is along it, the sky, what you can see through, the leaves and the plants, and
-last the film all of it is on. What is solid goes
+last all of it to the screen, by way of the camera's film. What is solid goes
 first, so the GPU can skip what is hidden. What is in sight is decided in one
 place (`inSight` in `drawn.js`), for the page and for the test that counts
 triangles.
@@ -591,6 +591,21 @@ opened up, as the eye and a phone's camera do, so that under trees one sees more
 than black; at night it stays dark. At the high detail it is dimmer
 where things meet: under a hedge, at the foot of a wall, in a corner, by how much
 stands round each spot, but not while pictures come late.
+
+### Fewer pixels than the screen
+
+A phone's screen has more pixels than its GPU can draw at 30 pictures a second.
+So the picture is drawn of fewer (`SCALES` in `choice3d.js`) and brought to those
+of the screen last (`view/upscale.js`). Stretching it would blur it. Instead each
+pixel of the screen looks at the twelve drawn ones round it for an edge, and
+takes them wide along it and narrow across, so that edges are smooth and sharp
+(`shaders/upscale.js`, after AMD's FSR 1). Where nothing changes it takes the four
+nearest. The pictures of the ground and the walls are read somewhat finer than
+the pixels drawn (`fine` in `passes.js`), or their grain would be gone.
+
+It works on one picture alone. Building up detail over several of them, as games
+do, smears the riders, who stay in place while the road runs under them. Where there
+is a film, that is of the fewer pixels too, and this comes after it.
 
 ### Pictures
 
