@@ -67,7 +67,16 @@ export function helpSheet(app, topic) {
       link('https://github.com/jaapkroe/waaier', 'GitHub'), T('. Wat van anderen is, staat bij de ', '. What others made is listed with the ',
         '. Was von anderen stammt, steht bei den ', '. Ce qui vient d’autres personnes figure dans les '),
       h('a', { href: '/notices.txt', onclick: e => { e.preventDefault(); notices(); } }, T('licenties', 'licences', 'Lizenzen', 'licences')), '.'),
+    pages(app),
   ]);
+}
+
+// Who runs this server and what it keeps, on pages of its own (PRIVACY_URL, SUPPORT_URL).
+function pages(app) {
+  const { privacy, support } = app.config;
+  return (privacy || support) && h('p', { class: 'hint' },
+    privacy && link(privacy, T('Privacyverklaring', 'Privacy statement', 'Datenschutzerklärung', 'Politique de confidentialité')),
+    privacy && support && ' · ', support && link(support, T('Hulp en contact', 'Help and contact', 'Hilfe und Kontakt', 'Aide et contact')));
 }
 
 // A long line of a text file goes on in the next one, unless it ends in an address: whole again, for a narrow screen.

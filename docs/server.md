@@ -364,7 +364,8 @@ The phone apps have the web app in them, so their pages have an address of their
 own. `apps.go` lets those in, and the sites of `ORIGINS`, and no others.
 `oldestApp` is the oldest app this server still works with: an older one says
 so, and rides alone. `IOS_APP_URL` and `ANDROID_APP_URL` tell riders where to
-get them.
+get them, `PRIVACY_URL` and `SUPPORT_URL` where this server's own privacy
+statement and contact page are; without one, the help has no link to it.
 
 ## Addresses and flags
 
@@ -372,7 +373,7 @@ get them.
 |---|---|
 | `/`, `/<CODE>`, `/c/<name>` | the app; a room; a club |
 | `/ws` | the websocket |
-| `GET /api/config` | what this server offers: photos, map, STUN, apps, limits, version |
+| `GET /api/config` | what this server offers: photos, map, STUN, apps, the privacy and support pages, limits, version |
 | `GET /api/health` | `ok`, for the health check (`waaier -healthcheck`) |
 | `GET /api/open` | the open rides |
 | `POST /api/solo` | a ride alone, for the game log |
