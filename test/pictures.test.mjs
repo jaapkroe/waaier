@@ -29,12 +29,12 @@ test('everything the world is made of has a painting', () => {
 test('each photo is of a painting that asks for it', () => {
   const asked = Object.entries(KINDS).flatMap(([kind, { list, of }]) => list.filter(m => of[m.name].photo).map(m => picturesOf(kind, m)[0]));
   const web = new URL('../web/', import.meta.url);
-  const there = readdirSync(new URL('photos/', web), { recursive: true }).filter(f => f.endsWith('.webp')).map(f => `photos/${f}`);
-  for (const f of there) assert.ok(asked.includes(f), `${f} is of nothing`);
   assert.ok(asked.length > 10 && asked.every(f => /^photos\/(ground|fronts)\/[a-z_]+\.webp$/.test(f)), String(asked));
   assert.deepEqual(picturesOf('ground', { name: 'asphalt' }), ['photos/ground/asphalt.webp', 'textures/asphalt.webp']);
   assert.deepEqual(picturesOf('ground', { name: 'grass' }), ['textures/grass.webp'], 'without one, a model\'s');
   if (!existsSync(new URL('photos/', web))) return console.log('skip  the photos: none here (make photos)');
+  const there = readdirSync(new URL('photos/', web), { recursive: true }).filter(f => f.endsWith('.webp')).map(f => `photos/${f}`);
+  for (const f of there) assert.ok(asked.includes(f), `${f} is of nothing`);
   const size = there.reduce((n, f) => n + statSync(new URL(f, web)).size, 0);
   assert.ok(size < 2e6, `all of them together ${(size / 1e6).toFixed(2)} MB`);
 });
