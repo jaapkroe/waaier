@@ -5,8 +5,8 @@
 // of its own alone; and the sky has the more clouds the more they cover.
 // What is drawn of fewer pixels than the screen has comes to it with its
 // edges sharp and its colours as they were (view/upscale.js).
-// And every shader program of a world is well, at the low and the normal
-// detail, in summer and in winter: here also where there is no world.
+// And every shader program of a world is well, at every level of detail,
+// in summer and in winter: here also where there is no world.
 // node test/ui/pictures.mjs
 import assert from 'node:assert/strict';
 import { URL as APP, launch, serve } from './lib.mjs';
@@ -223,7 +223,7 @@ try {
   const wrong = await page.evaluate(async () => {
     const [{ World }, { World3D }, { unpack }] = await Promise.all(['/js/view/world.js', '/js/view/world3d.js', '/js/engine/route.js'].map(x => import(x)));
     const route = unpack(await (await fetch('/roads/huez.json')).json()), out = [];
-    for (const [detail, season] of [[0, 'summer'], [1, 'summer'], [1, 'winter']]) {
+    for (const [detail, season] of [[0, 'summer'], [1, 'summer'], [1, 'winter'], [2, 'summer']]) {
       localStorage.setItem('waaier.detail3d', detail);
       const w = new World3D(new World(document.body.appendChild(document.createElement('canvas'))), 'huez', route, { season, time: 'day', weather: 'clear', lat: 45 });
       w.begin();
@@ -234,7 +234,7 @@ try {
     return out;
   });
   assert.deepEqual(wrong, []);
-  console.log('ok  every shader program of a world, at the low and the normal detail, in summer and in winter');
+  console.log('ok  every shader program of a world, at every level of detail, in summer and in winter');
   assert.deepEqual(faults, []);
 } finally {
   await b.close();

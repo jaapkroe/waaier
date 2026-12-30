@@ -5,6 +5,7 @@
 import { EX, FAR_AT, KINDS, LEVELS, ORIGIN, inSight, look, rays, reachOf } from '../engine/seen.js';
 import { hex } from '../engine/things.js';
 import { ROCK_AT } from './shaders/ground.js';
+import { NEARBY } from './film.js';
 import { LAYERS } from './shadows.js';
 
 export class Frame {
@@ -196,9 +197,16 @@ function relief({ world }) {
   if (of && world.relief) world.relief.paint(of, world.light.L.sun, world.skyVao);
 }
 
-// What is drawn from now on is the picture; and it comes to the screen (upscale.js).
+// The map of the ground the lawn stands on; and the lawn.
+const grassy = ({ world, fewer }) => world.lawn && !fewer;
+function lawnMap(f) { if (grassy(f)) f.world.lawn.draw(f); }
+function lawn(f) { if (grassy(f)) f.world.lawn.grow(f); }
+
+// What is drawn from now on is the picture, on the camera's film where there is one; and it comes to the screen (screen). Before NEARBY of
+// its depth lies only what nearBy draws.
 function clear({ gl, W, H, world }) {
-  world.upscale.begin(W, H);
+  (world.film || world.upscale).begin(W, H);
+  gl.depthRange(NEARBY, 1);
   gl.clearColor(...world.light.haze, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 }
@@ -273,7 +281,7 @@ function ghost(f) { if (f.riders.some(o => o.r.ghost)) faint(f, 0.42, true); }
 function nearBy(f) {
   const { gl, world } = f, prog = world.rider[f.shaded];
   if (!f.riders.some(o => o.close)) return;
-  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.depthRange(0, NEARBY);
   f.from = { ...f.from, view: world.nearView };
   f.use(prog);
   f.cyclists(prog, f.eye, false, false, true);
@@ -281,7 +289,12 @@ function nearBy(f) {
   if (me) faint(f, me.whole, false, true, true);
 }
 
-function screen({ world }) { world.upscale.end(); }
+// All of it to the screen: from the film, where there is one, and of more pixels where the screen has more (upscale.js).
+function screen({ gl, W, H, world, view, fewer }) {
+  gl.depthRange(0, 1);
+  world.film?.end(view, world.light.L.sun, world.light.L.shine, fewer, world.upscale.under(W, H));
+  world.upscale.end();
+}
 
 function life(f) { f.count(f.world.actors.draw(p => f.use(p), f.shaded), 'life'); }
 
@@ -326,4 +339,4 @@ function signs(f) {
 }
 
 // In this order: what is whole from near to far, then the sky where nothing is, then what one sees through, who is near by, and all of it to the screen.
-export const PASSES = [clouds, sunMaps, relief, mirror, clear, land, fittings, onRoad, riders, life, banners, sky, forest, ghost, signs, nearBy, screen];
+export const PASSES = [clouds, sunMaps, relief, mirror, lawnMap, clear, land, fittings, onRoad, lawn, riders, life, banners, sky, forest, ghost, signs, nearBy, screen];

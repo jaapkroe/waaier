@@ -55,7 +55,7 @@ export class Pace {
 }
 
 // What the 3D world leaves out step by step, as [pixels to a CSS pixel, less]:
-// less 0: nothing; 1: the grass, and some of the people and the animals; 2: the shadows, the
+// less 0: nothing; 1: the grass, the shade where things meet, and some of the people and the animals; 2: the shadows, the
 // leaves near by and the water's mirror too. The pictures of the ground, the roads and the houses
 // always stay: without them it looks broken. First
 // fewer pixels, down to one, then those, and then fewer than one. scales:

@@ -482,6 +482,9 @@ test('the shader of a pixel looks up no layer in a list: that of a corner does',
   assert.match(ground.MESH_VS, /vAt = vec4\(layerOf/);
   assert.match(trees.TREE_VS, /vOf = sheet\(/);
   // And its lists are few: three of the materials, two of the fronts, and the waves.
+  // The lawn's map is the ground's own shader, but as far as its light.
+  assert.match(ground.LAWN_MAP_FS, /oWay = [^;]+;\n {2}return;/);
+  assert.doesNotMatch(ground.GROUND_FS, /oWay|LAWN/);
   assert.ok(ground.GROUND_FS.match(/^const (highp )?\w+ \w+\[\d+\] =/gm).length <= 6);
 });
 
