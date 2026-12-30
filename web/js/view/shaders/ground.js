@@ -107,7 +107,12 @@ const PATCHY = { grass: 1, meadow: 1, forest: 0.8, heath: 0.7, soil: 0.5, marsh:
 // What is laid in rows across the road, a whole number of its pictures to LAID m.
 const ROWS = ['setts', 'clinkers', 'slabs'];
 const v4 = (...of) => `vec4(${of.join(', ')})`;
-const groundFs = far => `#version 300 es
+// How thick a lawn's blades stand on each (view/lawn.js); on a field only round its parcels.
+const LAWNS = { grass: 1, meadow: 1, marsh: 0.9, verge: 0.6, heath: 0.45, forest: 0.2, field: 0.8 };
+// far: what lies far off; map: from above, for the lawn: the ground's own colour and how high its grass stands, and in oWay
+// how high it lies (LAWN_DEEP) and which way it faces.
+export const LAWN_DEEP = 128; // m from the lowest ground on that map to the highest
+const groundFs = (far, map = false) => `#version 300 es
 precision mediump float;
 precision mediump int;
 ${SCENE}
@@ -122,7 +127,7 @@ in vec3 vPart;
 in highp mat3 vCols;
 in vec3 vWet;
 in highp vec2 vOwn;
-uniform highp float uBase;
+${map ? 'layout(location = 1) out highp vec4 oWay;\n' : ''}uniform highp float uBase;
 uniform mediump sampler2DArray uMats; // MATERIALS' pictures, in alpha how high they are, and their slopes
 uniform mediump sampler2DArray uMatSlopes;
 uniform float uPhotos; // 1 with them
@@ -131,7 +136,7 @@ uniform mediump sampler2DArray uFronts; // and of FRONTS
 uniform mediump sampler2DArray uFrontSlopes;
 uniform highp vec2 uOrigin;
 ${HAZED}
-out vec4 o;
+layout(location = 0) out vec4 o;
 ${SUNLIT}
 ${LIGHT}
 ${GRADED}
@@ -144,6 +149,7 @@ ${TINT}
 // its floor), else 1; and how its picture shifts, and WORN.
 ${list('vec3', 'PLAIN', MATERIALS.map(m => `vec3(${m.plain.map(v => f3(v / 255))})`))}
 ${list('highp vec4', 'MADE', MATERIALS.map(m => v4(f6(m.size), f3(PATCHY[m.name] || 0), ROWS.includes(m.name) ? '-1.0' : m.lands ? '1.0' : '0.0', m.under ? '0.0' : '1.0')))}
+${map ? list('float', 'LAWN', MATERIALS.map(m => f3(LAWNS[m.name] || 0))) : ''}
 ${list('vec4', 'LAID', MATERIALS.map(m => v4(...[...(GROUNDS[m.name]?.step || [512, 512]), ...(WORN[m.name] || [0, 1])].map(f3))))}
 highp float hash(highp vec2 c) {
   highp vec3 p = fract(vec3(mod(c, ${f3(ORIGIN / CELL)}).xyx) * 0.1031);
@@ -445,7 +451,7 @@ void main() {
   float fine = 1.0 - smoothstep(${f3(FINE_FAR / 2)}, ${f3(FINE_FAR)}, away);`}
   vec3 c = vCols[0] + vCols[1] + vCols[2];
   // How much of this pixel is water, and of what colour; how high its spot lies in the picture of what it is, and in the wear.
-  float water = vWet.z, shore = 1.0, high = 0.5, low = 0.0;
+  float water = vWet.z, shore = 1.0, high = 0.5, low = 0.0, lawn = 0.0;
   vec3 deep = c;
   if (uPhotos > 0.0 && (vOf.x < ${N} || max(vOf.y, vOf.z) >= 0) && vOf.w < 0) {
     // The same material twice is one, of the colour between its corners'. Another has its own right up to where they meet:
@@ -544,12 +550,12 @@ void main() {
       g += at * p.rgb;
       slope += at * steep;
       high += at * p.a;
-      all += at;
+${map ? '      lawn += at * LAWN[m] * (field ? edge : 1.0) * smoothstep(0.75, 0.55, dot(own, LUMA));\n' : ''}      all += at;
     }
     all = max(all, 1e-6);
     c = g / all;
     high /= all;
-    slope /= all;
+${map ? '    lawn *= (0.4 + 0.6 * smoothstep(0.35, 0.65, 0.5 * mid.g + 0.5 * worn.b)) / all;\n' : ''}    slope /= all;
     highp vec3 to = slope.x * across + slope.y * up2;
     lit = normalize(n - to + n * dot(to, n));
     // Where the wheels of the cars go the tar is worn paler, and darker between them, where they drip; loose stuff they
@@ -559,7 +565,11 @@ void main() {
       c *= vOf.x == ${MATERIALS.findIndex(m => m.name === 'asphalt')} ? 1.0 + (0.09 * on2 - 0.07 * exp(-mid * mid)) * (0.4 + 1.2 * wide.b) : 0.92 + 0.16 * on2;
     }
   }
-  if (vAt.w >= 0.0) c = front(vOf.w, vAt.w, c, lit, ex, ey, fine);
+${map ? `  highp float up = floor(clamp(vP.z / ${f3(LAWN_DEEP)} + 0.5, 0.0, 1.0) * 65535.0);
+  o = vec4(c, vOf.w < 0 ? lawn * (1.0 - water) * smoothstep(0.7, 0.88, n.z) : 0.0);
+  oWay = vec4(floor(up / 256.0) / 255.0, mod(up, 256.0) / 255.0, n.xy * 0.5 + 0.5);
+  return;
+` : ''}  if (vAt.w >= 0.0) c = front(vOf.w, vAt.w, c, lit, ex, ey, fine);
 ${far ? '' : `  bool concrete = vOf.x == ${CONCRETE_MAT - 1};
   if (uPhotos > 0.0 && near > 0.0 && (concrete || vOf.x == ${STEEL_MAT - 1})) c = mix(c, weathered(c, concrete, ex, ey, n), near);
 `}  float s = sunlit(n, 1.0) * shaded(vW + uOrigin);
@@ -581,6 +591,7 @@ ${far ? '' : `  bool concrete = vOf.x == ${CONCRETE_MAT - 1};
   }
   o = vec4(hazed(mix(c, wave, water), vFog, vP), vOf.x == ${PAINT_MAT - 1} ? paint(near) : 1.0);
 }`;
+export const LAWN_MAP_FS = groundFs(false, true).replace(SUNLIT, OPEN);
 export const GROUND_FS = groundFs(false), FAR_FS = groundFs(true).replace(SUNLIT, OPEN);
 
 // For the sun's maps (shadows.js), which keep only how far it sees: but its

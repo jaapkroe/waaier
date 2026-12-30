@@ -29,6 +29,7 @@ import { SCALES, detail3d, most3d, scale3d, screenScale, textures3d, worldUrl } 
 import { Fittings } from './fittings3d.js';
 import { FOREST_UNITS, Forest } from './forest.js';
 import { Guide } from './guide3d.js';
+import { LAWN_UNITS, Lawn } from './lawn.js';
 import { Letters } from './letters3d.js';
 import { Light } from './light.js';
 import { indexed } from './indexed.js';
@@ -62,7 +63,7 @@ const NEED = 400; // m: the next window of who explores (engine/explore.js) is b
 const PAINT_WAIT = 3000;
 // The texture units of the shaders' samplers of pictures.js.
 const SAMPLERS = { uLeaves: UNITS.sheets, uMats: UNITS.ground, uMatSlopes: UNITS.groundSlopes, uKit: UNITS.kit, uFronts: UNITS.fronts,
-  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide, uMirror: MIRROR_UNIT, uRelief: RELIEF_UNIT, uLand: COVER_UNIT, ...FOREST_UNITS };
+  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide, uMirror: MIRROR_UNIT, uRelief: RELIEF_UNIT, uLand: COVER_UNIT, ...FOREST_UNITS, ...LAWN_UNITS };
 const ALIVE = 15; // pictures a second of who is along the road, while nothing else moves
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
@@ -267,6 +268,7 @@ export class World3D {
       this.actors?.close();
       this.fittings?.close();
       this.forest?.close();
+      this.lawn?.close();
       this.letters?.close();
       this.guide?.close();
       this.mirror?.close();
@@ -359,6 +361,7 @@ export class World3D {
     if (this.textures) this.surfaces = weathered();
     this.made = new Pictures(gl, { textures: this.textures, most: this.detail ? 512 : 256, come: kind => {
       this.drawn = null;
+      if (kind === 'ground' || kind === 'wide') this.lawn?.come();
       if (kind !== 'sheets') return;
       this.forest.come();
       // The shadows of the crowns again, now with their leaves.
@@ -386,7 +389,9 @@ export class World3D {
     this.fittings = new Fittings(gl, make, !!this.shadows);
     if (this.explorer) this.guide = new Guide(gl, make, getComputedStyle(document.documentElement).getPropertyValue('--go').trim());
     this.letters = new Letters(gl, make, !!this.shadows, target => this.#sharp(target));
-    this.forest = new Forest(gl, make, { detail: this.detail, shadows: !!this.shadows, still: matchMedia('(prefers-reduced-motion: reduce)').matches });
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.forest = new Forest(gl, make, { detail: this.detail, shadows: !!this.shadows, still });
+    if (LEVELS[this.detail].lawn) this.lawn = new Lawn(gl, make, { detail: this.detail, still, season: this.sky.season });
     this.linked = this.#link(all);
     this.linked.catch(() => {}); // who waits for it hears of it
   }
@@ -598,7 +603,7 @@ export class World3D {
     gl.depthFunc(gl.LEQUAL);
     const { plain, light } = this;
     light.write(this.time, !!this.made.maps.wide);
-    for (const k of [...KINDS, 'deco', 'trees', ...TREES, ...PLANTS, 'riders', 'life', 'fittings']) this.frame[k] = 0;
+    for (const k of [...KINDS, 'deco', 'trees', ...TREES, ...PLANTS, 'lawn', 'riders', 'life', 'fittings']) this.frame[k] = 0;
     const f = new Frame(this, view, W, H, riders);
     const rides = riders.filter(o => !o.r.ghost).map(({ at: [x, y], r, off, ahead }) => ({ x, y, ahead, d: place(this.route, r.d).x, off }));
     this.actors.frame(cam, { clock: this.clock, time: this.time, riders: rides, detail: this.fewer ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,

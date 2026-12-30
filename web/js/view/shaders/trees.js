@@ -37,7 +37,7 @@ float part(float a) { return a >= 1.0 ? 1.0 : a + (dither() - 0.5) * 0.24; }`, T
 
 // How far a leaf goes with the wind: it leans the way that goes, swaying, and
 // gusts run over the land. at: where it stands; k: how far, of its own.
-const WIND = `
+export const WIND = `
 uniform vec2 uWind; // the way the air goes, as long as it is hard (sky.js's blow); 0: still
 vec3 blown(highp vec2 at, highp vec3 q, float k) {
   highp float t = uTime, hard = length(uWind), along = dot(at, uWind) / hard, across = dot(at, vec2(-uWind.y, uWind.x)) / hard;

@@ -447,6 +447,22 @@ device for less motion.
 A crown is lit as leaves are (`leaflit`): some of the sun goes from leaf to leaf
 into its shade, and looking towards the sun you see it through them.
 
+### The lawn
+
+Round the camera all ground that has grass has blades of it, some 9 to a tuft
+(`view/lawn.js`), at the normal and the high detail. They are not in the world
+that is built. The ground near by is drawn once from above, with the shader it
+has anyway, as a map of its colours, how high and how steep it lies and how high
+its grass stands: high on a meadow, low in a wood, none on a road, on water or
+in a crop. The blades' corners read that map (`shaders/lawn.js`), so they grow
+on whatever ground there is, in its colours. When the camera has gone some way
+the map is made again.
+
+The tufts stand on grids over the whole land, closer together and finer near by
+(`engine/world/lawn.js`), and one ring grows down as the next comes up, so
+nothing pops. They sway in the wind, take the sun's shadows and let its light
+through. While pictures come late there are none.
+
 ### Life along the road
 
 Who lives, stands and drives there is one plan for every rider, made of the map
@@ -540,9 +556,10 @@ page stays light (`choice3d.js`). The shaders are in `web/js/view/shaders/`.
 ### A picture, pass by pass
 
 `PASSES` in `web/js/view/passes.js` is the order: the sun's maps for the
-shadows and what the water mirrors, then the land, the roads and houses, their
-fittings, what lies flat on the road, the riders, who is along it, the sky, and
-last what you can see through, the leaves and the plants. What is solid goes
+shadows, what the water mirrors and the map of the lawn, then the land, the roads
+and houses, their fittings, what lies flat on the road, the lawn, the riders, who
+is along it, the sky, and last
+what you can see through, the leaves and the plants. What is solid goes
 first, so the GPU can skip what is hidden. What is in sight is decided in one
 place (`inSight` in `drawn.js`), for the page and for the test that counts
 triangles.

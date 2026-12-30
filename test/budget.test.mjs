@@ -36,6 +36,7 @@ for (const [id, detail, season = 'summer'] of [['huez', 0], ['veluwezoom', 0], [
         for (const [kind, v] of Object.entries(S.trianglesOf(parts[k], detail, cam, models, Math.atan2(1280, 2 * view.F), k === at))) of[kind] = (of[kind] || 0) + v;
         n += [...S.KINDS, 'deco', ...FITS].reduce((t, kind) => t + [...S.inSight(parts[k], kind, ...S.reachOf(kind, detail))].length, 0);
       }
+      if (S.LEVELS[detail].lawn) of.lawn = S.ringsOf(detail).reduce((out, ring) => S.tufts(ring, cam, Math.atan2(1280, 2 * view.F), out), { a: new Float32Array(0), n: 0 }).n / 4 * S.BLADES * S.BLADE_TRIS;
       const all = Object.values(of).reduce((a, v) => a + v, 0);
       each.push(all);
       if (all > most[0]) most = [all, d, of];
@@ -68,6 +69,26 @@ test('a model’s corners are each there once, and its triangles are the same', 
     for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) if (own[idx[i] * size + k] !== data[i * size + k]) assert.fail(`corner ${i}`);
     assert.equal(new Set(Array.from({ length: own.length / size }, (_, i) => own.subarray(i * size, (i + 1) * size).join())).size, own.length / size, 'none twice');
   }
+});
+
+// The lawn's tufts stand where they stand, wherever the camera looks from: none twice, all in its reach and none behind it; and as it goes
+// on, those in sight of both places are the same.
+test('the lawn grows on one grid over the land', () => {
+  const cam = { x: 1000.3, y: -250.7, yaw: 0.6 }, half = 0.6, key = (a, i) => [a[i], a[i + 1]].map(v => v.toFixed(3)).join();
+  const all = (ring, c) => { const { a, n } = S.tufts(ring, c, half, { a: new Float32Array(0), n: 0 }); return new Map(Array.from({ length: n / 4 }, (_, i) => [key(a, i * 4), a[i * 4 + 3]])); };
+  for (const detail of [1, 2]) for (const ring of S.ringsOf(detail)) {
+    const { a, n } = S.tufts(ring, cam, half, { a: new Float32Array(0), n: 0 }), here = all(ring, cam);
+    assert.ok(n > 400, `${n / 4} tufts`);
+    assert.equal(here.size, n / 4, 'none twice');
+    for (let i = 0; i < n; i += 4) {
+      const dx = a[i] - cam.x, dy = a[i + 1] - cam.y, d = Math.hypot(dx, dy);
+      assert.ok(d <= ring.to + S.GOES + 0.01 && (d < 1.5 || dx * Math.sin(cam.yaw) + dy * Math.cos(cam.yaw) > 0), `${d} m off`);
+    }
+    const on = all(ring, { ...cam, x: cam.x + 1.1, y: cam.y + 1.7 }), both = [...on].filter(([k]) => here.has(k));
+    assert.ok(both.length > on.size / 2, `${both.length} of ${on.size}`);
+    for (const [k, own] of both) assert.equal(own, here.get(k));
+  }
+  assert.equal(S.ringsOf(0).length, 0, 'none at the low detail');
 });
 
 test('a device starts at the level it can draw', () => {

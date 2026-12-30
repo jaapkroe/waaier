@@ -191,6 +191,11 @@ function relief({ world }) {
   if (of && world.relief) world.relief.paint(of, world.light.L.sun, world.skyVao);
 }
 
+// The map of the ground the lawn stands on; and the lawn.
+const grassy = ({ world, fewer }) => world.lawn && !fewer;
+function lawnMap(f) { if (grassy(f)) f.world.lawn.draw(f); }
+function lawn(f) { if (grassy(f)) f.world.lawn.grow(f); }
+
 function clear({ gl, W, H, world }) {
   gl.viewport(0, 0, W, H);
   gl.clearColor(...world.light.haze, 1);
@@ -314,4 +319,4 @@ function signs(f) {
 }
 
 // In this order: what is whole from near to far, then the sky where nothing is, then what one sees through, and who is near by.
-export const PASSES = [sunMaps, relief, mirror, clear, land, fittings, onRoad, riders, life, banners, sky, forest, ghost, signs, nearBy];
+export const PASSES = [sunMaps, relief, mirror, lawnMap, clear, land, fittings, onRoad, lawn, riders, life, banners, sky, forest, ghost, signs, nearBy];
