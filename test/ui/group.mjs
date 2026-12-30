@@ -396,6 +396,13 @@ try {
   await until(`${wheel} has Bram behind`, async () => { const t = (await tiles(all.find(r => r.name === wheel))).Bram; return !t.up && /^\d+ m$/.test(t.text); }, 5000);
   await agreeing(3000);
   console.log(`ok  the wheel: Bram in ${wheel}'s, ahead on his screen and he behind on the other's, in metres; nobody leads without someone in the wheel`);
+  // Each across the road where its own phone has it: the same on every screen.
+  const across = r => peek(r.page, 'app => Object.fromEntries(app.session.racers.filter(o => !o.gone).map(o => [app.session.room.riders.find(x => x.id === o.id).name, app.session.bunch.goes(o.id)]))');
+  await until('the same places across the road on every screen', async () => {
+    const [mine, ...theirs] = await Promise.all(all.map(across)), names = Object.keys(mine);
+    return names.length >= 3 && theirs.every(o => names.every(n => Math.abs(o[n] - mine[n]) < 0.15));
+  }, 10000);
+  console.log('ok  everyone on the same side of each other on every screen');
   // Two screens, one truth: a busy phone that gets to a pack late still
   // knows when the places in it were true, by its own place in it, which it
   // timed as it sent it. Here a pack comes 400 ms late; another's place in

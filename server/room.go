@@ -816,7 +816,7 @@ func (c *client) handle(m *message) {
 	}
 	switch m.T {
 	case "pos": // several times a second, so first; nobody hears it before the next tick
-		if len(m.P) >= 7 && len(m.P) <= 9 && r.phase == "ride" && !p.Watch {
+		if len(m.P) >= 7 && len(m.P) <= 10 && r.phase == "ride" && !p.Watch {
 			if p.pos == nil {
 				p.from = m.P[0]
 			}

@@ -521,14 +521,17 @@ export class Session {
       this.told = t;
       const r = this.ride;
       net.send({ t: 'pos', p: [round(r.d, 2), round(r.v, 2), round(r.speed, 2), Math.round(s.power || 0), Math.round(s.cadence || 0),
-        Math.round(s.hr || 0), (r.passing ? 2 : 0) + (this.held ? 4 : 0), this.aim || 0, ...(this.lee ? [round(this.lee.of(this.you).y, 2)] : [])], at: Math.round(net.now()) });
+        Math.round(s.hr || 0), (r.passing ? 2 : 0) + (this.held ? 4 : 0), this.aim || 0,
+        round(this.bunch.goes(this.you), 2), ...(this.lee ? [round(this.lee.of(this.you).y, 2)] : [])], at: Math.round(net.now()) });
     }
   }
 
   // Each of us across the road (engine/bunch.js), dt s on; after a tab was
   // hidden, a second or two brings everyone to their place.
   #beside(dt) {
-    const all = [...(this.watching ? [] : [{ id: this.you, d: this.ride.d, v: this.ride.v, me: true }]), ...this.others];
+    const on = [...(this.watching ? [] : [{ id: this.you, d: this.ride.d, v: this.ride.v, me: true }]), ...this.others];
+    // In a group by the room's order, so that every phone gives them the same lines.
+    const row = this.solo ? [] : this.#rows().map(o => o.id), all = this.solo ? on : on.map(o => ({ ...o, n: row.indexOf(o.id) })).sort((a, b) => a.n - b.n);
     for (let left = Math.min(2, dt); left > 1e-6; left -= 0.1) {
       if (this.watching || this.wait > 0) this.lee?.step(Math.min(0.1, left), all, d => this.roadAt(d));
       this.bunch.step(Math.min(0.1, left), all, this.across, this.lee);
