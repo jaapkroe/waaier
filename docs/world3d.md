@@ -555,11 +555,26 @@ page stays light (`choice3d.js`). The shaders are in `web/js/view/shaders/`.
 
 `PASSES` in `web/js/view/passes.js` is the order: a part of the clouds, the sun's maps for the
 shadows and what the water mirrors, then the land, the roads and houses, their
-fittings, what lies flat on the road, the riders, who is along it, the sky, and
-last what you can see through, the leaves and the plants. What is solid goes
+fittings, what lies flat on the road, the riders, who is along it, the sky,
+what you can see through, the leaves and the plants, and last all of it to the
+screen. What is solid goes
 first, so the GPU can skip what is hidden. What is in sight is decided in one
 place (`inSight` in `drawn.js`), for the page and for the test that counts
 triangles.
+
+### Fewer pixels than the screen
+
+A phone's screen has more pixels than its GPU can draw at 30 pictures a second.
+So the picture is drawn of fewer (`SCALES` in `choice3d.js`) and brought to those
+of the screen last (`view/upscale.js`). Stretching it would blur it. Instead each
+pixel of the screen looks at the twelve drawn ones round it for an edge, and
+takes them wide along it and narrow across, so that edges are smooth and sharp
+(`shaders/upscale.js`, after AMD's FSR 1). Where nothing changes it takes the four
+nearest. The pictures of the ground and the walls are read somewhat finer than
+the pixels drawn (`fine` in `passes.js`), or their grain would be gone.
+
+It works on one picture alone. Building up detail over several of them, as games
+do, smears the riders, who stay in place while the road runs under them.
 
 ### Pictures
 

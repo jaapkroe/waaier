@@ -126,6 +126,7 @@ uniform highp float uBase;
 uniform mediump sampler2DArray uMats; // MATERIALS' pictures, in alpha how high they are, and their slopes
 uniform mediump sampler2DArray uMatSlopes;
 uniform float uPhotos; // 1 with them
+uniform highp float uFine; // how much finer they are read than the picture drawn has pixels (world3d.js's Frame): 1, or less for finer
 uniform float uRockAt; // the layer the rock has there, -1: none
 uniform mediump sampler2DArray uFronts; // and of FRONTS
 uniform mediump sampler2DArray uFrontSlopes;
@@ -161,7 +162,7 @@ float noise(highp vec2 x) {
 // shows. k: the noise; dx, dy: how the place changes to the next pixel across and down.
 vec4 photo(int m, float z, highp vec2 at, float k, highp vec2 dx, highp vec2 dy, float fine, out vec2 steep) {
   highp float size = MADE[m].x;
-  highp vec2 uv = at / size, ga = dx / size, gb = dy / size, by = LAID[m].xy;
+  highp vec2 uv = at / size, ga = dx * uFine / size, gb = dy * uFine / size, by = LAID[m].xy;
   float l = k * 8.0, i = floor(l);
   highp vec3 p = vec3(uv + floor(sin(vec2(3.0, 7.0) * i) * by) / by, z), q = vec3(uv + floor(sin(vec2(3.0, 7.0) * (i + 1.0)) * by) / by, z);
   // Which of the two: over most of the ground one alone, which is all that is read there.
@@ -201,7 +202,7 @@ vec3 front(int k, float z, vec3 c, inout highp vec3 n, highp vec3 dx, highp vec3
   highp vec3 q = vec3(level ? vec2(-out2.y, out2.x) : along(out2, 32.0), 0.0), o = vec3(uOrigin, uBase * ${f3(EX)}), p = vec3(vW, vZ);
   highp vec3 down = level ? vec3(out2, 0.0) : vec3(0.0, 0.0, -1.0); // the top of a wall as a roof
   highp vec3 uv = vec3(vec2(dot(p, q) + mod(dot(o, q), s), dot(p, down) + mod(dot(o, down), s)) / s, z);
-  highp vec2 ga = vec2(dot(dx, q), dot(dx, down)) / s, gb = vec2(dot(dy, q), dot(dy, down)) / s;
+  highp vec2 ga = vec2(dot(dx, q), dot(dx, down)) * uFine / s, gb = vec2(dot(dy, q), dot(dy, down)) * uFine / s;
   vec4 w = textureGrad(uFronts, uv, ga, gb);
   if (fine > 0.0) {
     vec2 steep = fine * (textureGrad(uFrontSlopes, uv, ga, gb).rg * 2.0 - 1.0);
