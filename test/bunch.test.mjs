@@ -117,6 +117,38 @@ test('where the road narrows on my side, I move in and who rides beside me makes
   assert.ok(close > 0.5, `no closer than ${close.toFixed(2)} m`);
 });
 
+// Each on a phone of its own, which hears where the others ride a little off and
+// where they go across 0.3 s late: a duo, and eight who pass each other all the
+// time on 3 m of road. Each phone had its own rider at the verge, so of two each
+// saw itself on the right.
+test('a group rides on the same side of each other on every phone', () => {
+  for (const [n, secs] of [[2, 30], [8, 60]]) {
+    const rnd = seeded(5), dt = 0.05, my = Array.from({ length: n }, () => ({ far: 1 + 3 * rnd(), slow: 6 + 10 * rnd(), from: 6 * rnd(), said: [] })), bunches = my.map(() => new Bunch());
+    const place = (i, t) => 100 + 9 * t + my[i].far * Math.sin(t / my[i].slow + my[i].from), seen = (i, me, t) => place(i, t) + (i === me ? 0 : 0.25 * Math.sin(1.3 * t + 3 * i + 5 * me));
+    let swapped = 0, over = 0, pairs = 0, off = 0;
+    for (let k = 0; k * dt < secs; k++) {
+      const t = k * dt;
+      for (const [me, b] of bunches.entries()) b.step(dt, my.map((r, i) => ({ id: 'r' + i, n: i, me: i === me, d: seen(i, me, t), v: (place(i, t + dt) - place(i, t)) / dt,
+        across: i === me ? undefined : r.said.findLast(([at]) => at < t - 0.3)?.[1] })), road(-1.8, 1.2, -0.6));
+      if (k % 5 === 0) for (const [i, r] of my.entries()) r.said.push([t, bunches[i].goes('r' + i)]);
+      const all = bunches.map((b, me) => my.map((_, i) => b.of('r' + i, seen(i, me, t))));
+      for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) {
+        if (Math.abs(place(i, t) - place(j, t)) > 6) continue;
+        const by = all.map(p => p[i].side - p[j].side);
+        pairs++;
+        off += Math.max(...by) - Math.min(...by);
+        if (Math.max(...by) > 0.3 && Math.min(...by) < -0.3) swapped++;
+        for (const p of all) if (through(p[i], p[j])) over += 1 / n;
+        if (n === 2) assert.ok(Math.min(...by.map(Math.abs)) > MIN, `beside each other, not in one line: ${by}`);
+      }
+    }
+    assert.ok(pairs > 100, `${pairs} times near each other`);
+    assert.ok(swapped / pairs < 0.005, `${n} riders: ${swapped} of ${pairs} times on another side`);
+    assert.ok(off / pairs < 0.1, `${n} riders: ${(off / pairs).toFixed(2)} m between the phones`);
+    assert.ok(over / pairs < 0.01, `${n} riders: ${over.toFixed(0)} of ${pairs} times through each other`);
+  }
+});
+
 // Two ride 0.7 to 0.85 m apart, and a third comes up between them, too fast to
 // drop behind either in time: they rode 2.2 s in each other.
 test('two with no room between them for who comes up there make room', () => {

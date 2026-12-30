@@ -37,7 +37,7 @@ is. The code of a message is in `room.go` and `hub.go`, on the app's side in
 | `say {k, n, text, to}` | the coach's word, large, to all or to one. `k` is a phrase each app says in its own language, or `count` for a countdown of `n` seconds; else `text` |
 | `chat {k, text}`, `cheer {id}` | anyone's small word to the room, or a thumbs-up |
 | `block {id, ok}`, `report {id, reason, text}` | [block](#blocking-and-reporting) a rider, or no longer; report one, also who just left. `reason` is `grof`, `seksueel`, `bedreigend` or `anders` |
-| `pos {p, at}` | four times a second: metres, speed (twice), watts, rpm, bpm, flags (2: passing, 4: a ceiling of the heart rate holds my target back), that target in watts and, in a wind, where I ride across the road (m right of its middle); `at` is when, by the server's clock |
+| `pos {p, at}` | four times a second: metres, speed (twice), watts, rpm, bpm, flags (2: passing, 4: a ceiling of the heart rate holds my target back), that target in watts, where I ride across the road (m right of its middle) and, in a wind, where I do for the lee (the same); `at` is when, by the server's clock |
 | `time {id, x}` | a time I rode: `fin` at the finish, `k1`, `k2`, … a climb, `s` the sprint |
 | `sum {s}` | my ride in a few numbers, for the overview after it |
 | `call`, `rtc` | who is in the call, and WebRTC's descriptions |

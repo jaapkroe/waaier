@@ -102,8 +102,9 @@ every phone. (In a wind they ride closer, as many side by side as fit.)
 **Across the road** each rider has a line of its own, and leaves it only to go
 round someone (`bunch.js`). They move out in time, make room for each other and
 for a car, and come back once past. On a trail all keep to the verge, and who
-comes past has the other side. This is only how it looks: it changes no
-speed and no gap.
+comes past has the other side. In a group your own phone picks your place and
+tells the others, so that everyone sees the same rider on the left and on the
+right. This is only how it looks: it changes no speed and no gap.
 
 **Sources.** Olds (1998), Eur J Appl Physiol 77:492-497, on Kyle (1979),
 Ergonomics 22:387-397. Barry et al. (2015), Sports Engineering 18:93-103.
