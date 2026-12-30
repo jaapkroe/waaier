@@ -292,8 +292,10 @@ In `web/js/engine/race.js`.
 - **Times** are kept of each lap, each climb of 20 m or more, the sprint (the
   last 500 m, unless it is uphill) and the finish. A stretch counts when you
   rode it whole, forward, in one lap.
-- **Records** stay on your device. What the demo trainer pedalled, or what you
-  jumped over, sets none, nor does a ride with a [wind](#wind).
+- **Records** stay on your device, a climb's with its length: when a climb
+  starts elsewhere, its times start afresh (`stretchKey`). What the demo trainer
+  pedalled, or what you jumped over, sets none, nor does a ride with a
+  [wind](#wind).
 - **Badges** and the **streak** come from the rides on the device: firsts, a
   win, a record, 100 and 1000 km, weeks in a row.
 
@@ -335,7 +337,9 @@ comes once you rode 80% of the last.
 
 ## The road ahead
 
-A climb is a rise of 10 m or more at 2% or more on average. A dip of less than 5
+A climb is a rise of 10 m or more. It starts at its foot, where the road gets
+steep: from there it is at 2% or more on average up to every point of it, so the
+flat road before it is not of it (`climbs` in `route.js`). A dip of less than 5
 m does not end it; 300 m without getting higher does. The profile looks 5 km
 ahead, names the next climb from 3 km out, and follows a long one to its real
 top. VAM is the height gained over the last minute, per hour.

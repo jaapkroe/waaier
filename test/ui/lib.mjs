@@ -224,6 +224,6 @@ export const pastRides = page => page.evaluate(async () => {
     }
   });
   await keep(rec);
-  store.set('records', { veluwezoom: { secs: 1500, at: Date.now() - 9 * DAY }, 'veluwezoom:k1': { secs: 400, at: Date.now() - 9 * DAY } });
+  store.set('records', { veluwezoom: { secs: 1500, at: Date.now() - 9 * DAY }, 'veluwezoom:k1-870': { secs: 400, at: Date.now() - 9 * DAY } });
   return rec.meta.start;
 });

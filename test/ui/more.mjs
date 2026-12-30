@@ -912,7 +912,8 @@ try {
     const { app } = await import('/js/main.js');
     const s = app.session;
     while (s.rec.samples.length < 2000) s.rec.samples.push([...s.rec.samples.at(-1)]);
-    const was = { [`${s.road}:k1`]: { secs: 500, at: 1 } };
+    s.segs = [{ id: 'k1', kind: 'kom', from: 100, to: 960 }, { id: 's', kind: 'sprint', from: 1000, to: 1500 }];
+    const was = { [`${s.road}:k1-860`]: { secs: 500, at: 1 } };
     localStorage.setItem('waaier.records', JSON.stringify(was));
     const times = [{ id: 'k1', secs: 400 }, { id: 's', secs: 30 }];
     s.splits = { step: () => times.splice(0), now: () => [] };

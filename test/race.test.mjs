@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { build, climbs, spot, unpack } from '../web/js/engine/route.js';
+import { build, climbs, outlook, spot, unpack } from '../web/js/engine/route.js';
 import { lines, passes, pattern } from '../web/js/engine/lines.js';
 import * as X from '../web/js/engine/race.js';
 import { ALPE, ROADS, leg, metreAt } from './roads.mjs';
@@ -118,7 +118,7 @@ test('the rounds ridden', () => {
 
 test('the climbs and the sprint of a route', () => {
   const z = X.segments(STEM);
-  assert.deepEqual(z.map(s => [s.id, s.kind, Math.round(s.from / 10) * 10, Math.round(s.to / 10) * 10, s.gain]), [['k1', 'kom', 1490, 2740, 41],
+  assert.deepEqual(z.map(s => [s.id, s.kind, Math.round(s.from / 10) * 10, Math.round(s.to / 10) * 10, s.gain]), [['k1', 'kom', 1530, 2740, 40],
     ['s', 'sprint', ...[-350, 150].map(d => Math.round((STEM.total + d) / 10) * 10), 0]], 'the sprint to the line');
   assert.deepEqual(X.segments(roads.amstel).map(s => s.id), ['k1', 'k2', 'k3', 's']);
   assert.deepEqual(X.segments(roads.alpe).map(s => s.id), ['k1', 's']);
@@ -141,6 +141,22 @@ test('the climbs and the sprint of a route', () => {
     return { lat: 50 + i * 0.0001, lon: 5, ele: ups[k] * (t < 1 ? t : 2 - t) };
   })), timed = X.segments(long).filter(s => s.kind === 'kom');
   assert.deepEqual(timed.map(s => s.id), ups.map((up, k) => [up, 'k' + (k + 1)]).filter(([up]) => up > 24 + 6 * 3).map(([, id]) => id));
+});
+
+// A climb starts where the road gets steep, not on the flat road to it: in Beek past the main street, at the bend up the hill; and what a
+// climb is called and timed as is what the profile says one is on, from its start to its top.
+test('a climb starts at its foot, and the profile says so all the way up', () => {
+  const r = roads.groesbeek, beek = X.segments(r).find(s => Math.abs(s.to - metreAt(r, [51.82265, 5.92230])) < 30), high = d => spot(r, d).ele;
+  near(beek.from, metreAt(r, [51.82800, 5.92690]), 30, 'the bend in Beek');
+  assert.ok(high(beek.from) - high(beek.from - 300) < 2 && high(beek.from + 200) - high(beek.from) > 7, 'flat before it, steep after it');
+  // Mont Ventoux from Bédoin and the Poggio, at the length they are known by; the way there is flatter.
+  for (const [id, km] of [['bedoin', 21.6], ['sanremo', 3.6]]) {
+    const s = X.segments(roads[id]).filter(s => s.kind === 'kom').at(-1);
+    near((s.to - s.from) / 1000, km, 0.3, id);
+  }
+  for (const id of ['groesbeek', 'amstel', 'heuvelland', 'bedoin', 'sanremo', 'huez']) for (const s of X.segments(roads[id]).filter(x => x.kind === 'kom')) {
+    for (let d = s.from + 30; d < s.to - 30; d += 50) assert.ok(outlook(roads[id], d).top, `${id} ${s.id}: ${Math.round(d - s.from)} m up`);
+  }
 });
 
 test('times over a lap, a climb, the sprint and to the finish', () => {
@@ -230,6 +246,11 @@ test('records: the best per road, and a PR only when one is beaten', () => {
   assert.deepEqual(X.record(book, 'amstel', 700.04, 1), { was: 0, pr: false }, 'the first time is a time, not a record beaten');
   assert.deepEqual(X.record(book, 'amstel', 720, 2), { was: 700, pr: false });
   assert.deepEqual(X.record(book, 'amstel', 690, 3), { was: 700, pr: true });
+  // A climb's is kept with its length: a time over it as it started before, or before that was kept, is none to beat.
+  const climb = { id: 'k1', kind: 'kom', from: 4630.3, to: 5490 }, key = X.stretchKey('groesbeek', climb);
+  assert.deepEqual([key, X.stretchKey('groesbeek', { ...climb, from: 4310 }), X.stretchKey('groesbeek', { id: 's', kind: 'sprint', from: 0, to: 500 })],
+    ['groesbeek:k1-860', 'groesbeek:k1-1180', 'groesbeek:s']);
+  assert.deepEqual(X.record({ 'groesbeek:k1': { secs: 90, at: 1 } }, key, 150, 2), { was: 0, pr: false });
   assert.deepEqual(book, { amstel: { secs: 690, at: 3 } });
 });
 
@@ -286,8 +307,8 @@ test('the lines across the road: the start, the finish, the climbs, the sprint a
     assert.deepEqual(all.map(l => l.kind + (l.end ? ' end' : '')), want.map(([what]) => what), why);
     want.forEach(([what, spot], i) => near(all[i].at, typeof spot === 'number' ? (spot < 0 ? roads[id].total : 0) + spot : metreAt(roads[id], spot), 15, `${id}: ${what}`));
   };
-  lies('ronde', 'BE', [['line end', 150], ['kom', [50.81301, 3.57166]], ['kom end', [50.81063, 3.58127]], ['kom', [50.80555, 3.61008]],
-    ['kom end', [50.79523, 3.59946]], ['kom', [50.78717, 3.52481]], ['kom end', [50.76921, 3.53089]], ['kom', [50.78216, 3.54404]],
+  lies('ronde', 'BE', [['line end', 150], ['kom', [50.81284, 3.57200]], ['kom end', [50.81063, 3.58127]], ['kom', [50.80551, 3.61036]],
+    ['kom end', [50.79523, 3.59946]], ['kom', [50.78565, 3.52488]], ['kom end', [50.76921, 3.53089]], ['kom', [50.78224, 3.54405]],
     ['kom end', [50.78267, 3.54889]], ['sprint', -350], ['cobbles', [50.81307, 3.57156]], ['cobbles end', [50.81082, 3.57960]], ['cobbles', [50.80514, 3.60847]],
     ['cobbles end', [50.80262, 3.61235]], ['cobbles', [50.78091, 3.52570]], ['cobbles end', [50.76870, 3.53070]], ['cobbles', [50.78266, 3.54405]],
     ['cobbles end', [50.78214, 3.54897]], ['cobbles', [50.79089, 3.51219]], ['cobbles end', [50.78995, 3.50984]], ['cobbles', [50.84116, 3.59770]],

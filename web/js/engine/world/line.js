@@ -15,14 +15,12 @@ export function hairpins(route) {
   }
   return out.filter(b => b.d < route.total - 200);
 }
-// The climb of a route, [foot, top] m along it: the one that goes up most, from where the road begins to climb in earnest (FOOT over a
-// km). Its boards and posts stand along that, not along the run-in or the way down again. A dip of up to DIP m does not end it.
-const DIP = 30, FOOT = 0.03;
+// The climb of a route, [foot, top] m along it: the one that goes up most. Its boards and posts stand along that, not along the
+// run-in or the way down again. A dip of up to DIP m does not end it.
+const DIP = 30;
 export function climbOf({ ele, step }) {
-  const all = climbs(ele, step, { dip: DIP }), c = all.reduce((a, b) => (b.gain > a.gain ? b : a), { from: 0, to: 0, gain: 0 }), km = Math.round(1000 / step);
-  let foot = c.from;
-  while (foot + km < c.to && ele[foot + km] - ele[foot] < FOOT * 1000) foot++;
-  return [foot * step, c.to * step];
+  const all = climbs(ele, step, { dip: DIP }), c = all.reduce((a, b) => (b.gain > a.gain ? b : a), { from: 0, to: 0, gain: 0 });
+  return [c.from * step, c.to * step];
 }
 // The hairpins of that climb with the number (n) on their boards: up from the foot, else down to the top.
 export function numbered(route, up) {
