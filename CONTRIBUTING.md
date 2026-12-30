@@ -51,7 +51,7 @@ ride is on the drawn road, and a test that needs a world skips it and says so.
 | `server/` | the Go server: rooms, the relays to Strava, Endurain and intervals.icu, the map's tiles, the game log |
 | `web/` | the app, served as it is: `js/engine/` the numbers, `js/ble/` Bluetooth, `js/screens/` the screens, `js/view/` the picture of the road, `vendor/` the packages it uses (`make vendor`) |
 | `routes/` | the routes' sources, and the scripts that build `web/routes.json`, `web/roads/` and `web/worlds/` |
-| `generate/` | the scripts that make pictures for the 3D world beforehand with a model: its skies, its materials, and its trees' and plants' pictures; and the one that fits its colour grade on photos ([docs/generate.md](docs/generate.md)) |
+| `generate/` | the scripts that make pictures for the 3D world beforehand with a model: its skies, its materials, and its trees' and plants' pictures; the one that makes its photos of free scans; and the one that fits its colour grade on photos ([docs/generate.md](docs/generate.md)) |
 | `test/` | the unit tests (`node --test`); `test/ui/` the browser checks; `ten.mjs` rides ten riders over every route and counts what is odd; `odd.mjs` finds what cannot be in the 3D worlds |
 | `docs/` | how it works: [physics](docs/physics.md), [server](docs/server.md), [3D world](docs/world3d.md), [sound](docs/sound.md), [generated pictures](docs/generate.md), [apps](docs/apps.md), [privacy](docs/privacy.md) |
 | `deploy/` | what hosting it takes ([how](docs/hosting.md)) |

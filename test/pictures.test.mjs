@@ -3,12 +3,13 @@
 // paint, and in the right colours, test/ui/pictures.mjs sees in a browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { MATERIALS, SHEETS } from '../web/js/engine/scenery.js';
 import { DEFAULTS, TIMES, WEATHERS, lightOf, skyOf } from '../web/js/engine/sky.js';
 import { FRONTS } from '../web/js/engine/things.js';
 import { LEAVES } from '../web/js/view/leaves.js';
 import { BARKS, GROUNDS, KITS, WALLS, WIDE } from '../web/js/view/paintings.js';
-import { UNITS } from '../web/js/view/pictures.js';
+import { KINDS, UNITS, pictureOf } from '../web/js/view/pictures.js';
 import { KIT } from '../web/js/view/body3d.js';
 import { GROUND_FS } from '../web/js/view/shaders/ground.js';
 import { SURFACES, weather } from '../web/js/view/signs3d.js';
@@ -24,6 +25,19 @@ test('everything the world is made of has a painting', () => {
   assert.deepEqual(Object.keys(WIDE), ['wear', 'clouds'], 'the shaders have the wear as layer 0, the clouds as layer 1');
 });
 
+// What says it has a photo (paintings.js) has one, of KINDS, and no photo lies there that is of nothing.
+test('each photo is of a painting that asks for it', () => {
+  const asked = Object.entries(KINDS).flatMap(([kind, { list, of }]) => list.filter(m => of[m.name].photo).map(m => pictureOf(kind, m))).sort();
+  const web = new URL('../web/', import.meta.url);
+  if (!existsSync(new URL('photos/', web))) return console.log('skip  the photos: none here (generate/scans.py)');
+  const there = readdirSync(new URL('photos/', web), { recursive: true }).filter(f => f.endsWith('.webp')).map(f => `photos/${f}`).sort();
+  assert.ok(asked.length > 10);
+  assert.deepEqual(there, asked);
+  const size = there.reduce((n, f) => n + statSync(new URL(f, web)).size, 0);
+  assert.ok(size < 2e6, `all of them together ${(size / 1e6).toFixed(2)} MB`);
+  assert.equal(pictureOf('ground', { name: 'grass' }), 'textures/grass.webp', 'without one, a model\'s');
+});
+
 // Its arrays lie on units of their own, none that the signs (0), the shadows
 // (1), the sky (3) or the painter (14, 15) use.
 test('each kind of picture has a texture unit of its own', () => {
@@ -37,11 +51,11 @@ test('each kind of picture has a texture unit of its own', () => {
 test('a bond is shifted by whole stones', () => {
   const steps = /const vec4 LAID\[\d+\] = vec4\[\]\((.*)\);/.exec(GROUND_FS)[1].split('vec4').filter(Boolean).map(v => v.match(/[\d.]+/g).slice(0, 2).map(Number));
   MATERIALS.forEach((m, i) => assert.deepEqual(steps[i], GROUNDS[m.name].step || [512, 512], m.name));
-  // Rows in half bond lie the same again after two.
+  // Rows in half bond lie the same again after two, those not shifted after one.
   const { setts, slabs } = GROUNDS;
   for (const g of [setts, slabs]) {
-    const [, across, , rows] = /bricks\(\w+, ivec2\((\d+)(, (\d+))?\)/.exec(g.glsl);
-    assert.deepEqual(g.step, [+across, (rows || across) / 2]);
+    const [, across, , rows, bond] = /bricks\(\w+, ivec2\((\d+)(, (\d+))?\), vec2\(S\), ([\d.]+)/.exec(g.glsl);
+    assert.deepEqual(g.step, [+across, (rows || across) / (+bond ? 2 : 1)]);
   }
 });
 

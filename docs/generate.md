@@ -5,7 +5,10 @@ can paint some of it better: the skies, what the ground, roads, houses and
 riders are made of, and the leaves, bark and plants. That happens once, on a
 computer with a GPU, not in the app.
 
-The pictures are not in git. `make skies`, `make textures` and `make plants` put
+Some of it comes with the app as photos ([the scans](#the-scans)). The rest
+can be made with a model.
+
+The model's pictures are not in git. `make skies`, `make textures` and `make plants` put
 them in `web/skies/`, `web/textures/` and `web/plants/`, and `make image` takes
 along what is there. The app asks for each one. If it is there, it replaces the
 app's own painting; if not, nobody notices. So making only a few is fine.
@@ -60,6 +63,23 @@ that go on in every direction. The lists of what there is are in the app:
 `view/body3d.js` (skin, hair, tyres), `SURFACES` in `view/signs3d.js` and
 `FRONTS` in `engine/things.js` (walls and roofs). Large patches of light and
 dark are evened out, or a field of them shows a pattern. Ten seconds each.
+
+## The scans
+
+What roads, pavements, walls, roofs, rock and bare ground are made of are photos
+of the real thing, in `web/photos/`: asphalt, cobbles, clinkers, brick,
+hewn stone, a wood's floor. They come before a model's picture of the same. They
+are scans of [Poly Haven](https://polyhaven.com) and
+[ambientCG](https://ambientcg.com), which are CC0: free for any use, without a
+credit. A scan also has how high each spot lies, so that the light finds the
+joints and the stones as they are.
+
+    python generate/scans.py [--only asphalt,brick]
+
+`generate/scans.py` has the list of which scan each is of, fetches them, and
+makes each small and even. It needs no GPU. `photo` at a painting in
+`web/js/view/paintings.js` says that there is one, and how high its relief is.
+The painting stays, for while the photo is on its way.
 
 ## The trees and plants
 
