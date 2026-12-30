@@ -444,6 +444,9 @@ the way the ride's [wind](physics.md#wind) blows, more the harder it does, or in
 a breeze without one (`blow` in `web/js/engine/sky.js`), unless you asked your
 device for less motion.
 
+A crown is lit as leaves are (`leaflit`): some of the sun goes from leaf to leaf
+into its shade, and looking towards the sun you see it through them.
+
 ### Life along the road
 
 Who lives, stands and drives there is one plan for every rider, made of the map

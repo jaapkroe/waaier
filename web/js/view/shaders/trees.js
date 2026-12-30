@@ -126,11 +126,11 @@ flat in vec2 vLies;
 vec4 spray(highp vec2 at, float layer) {
   if (vLies.x < 1.5) return texture(uLeaves, vec3(at, layer));
   highp vec2 u = at / vLies.x, v = at + vLies.y * vec2(7.3, 3.9);
-  vec4 t = texture(uLeaves, vec3(v, layer)), under = texture(uLeaves, vec3(v + 0.5, layer)) * vec4(vec3(0.68), 1.0);
+  vec4 t = texture(uLeaves, vec3(v, layer)), under = texture(uLeaves, vec3(v + 0.5, layer)) * vec4(vec3(0.78), 1.0);
   t = mix(under, t, clamp(t.a * 3.0 - 0.8, 0.0, 1.0));
   float s = vLies.y * 43.0, n = sin(13.0 * u.x + 2.5 * sin(8.0 * u.y + s) + s) * sin(12.0 * u.y + 2.5 * sin(9.0 * u.x + 1.7 * s));
   n += 0.35 * sin(31.0 * u.x + s) * sin(29.0 * u.y + s);
-  t.rgb *= 1.06 + 0.16 * n; // some of its twigs lie deeper than others
+  t.rgb *= 1.04 + 0.12 * n; // some of its twigs lie deeper than others
   t.a *= smoothstep(1.0, 0.85, 2.0 * length(u - 0.5) + 0.3 * n) * smoothstep(-0.62, -0.42, n);
   return t;
 }`;
@@ -172,7 +172,13 @@ const EDGE = `float edge(highp vec3 p, highp vec3 to) {
 }`;
 
 // How a leaf lies in the light: warm where that falls on the crown, cooler within.
-const CROWN = 'vec3 crown(float tone) { return mix(vec3(0.9, 0.98, 1.1), vec3(1.03, 1.0, 0.95), tone) * tone; }';
+const CROWN = 'vec3 crown(float tone) { return mix(vec3(0.9, 0.98, 1.1), vec3(1.03, 1.0, 0.95), tone) * (0.2 + 0.8 * tone); }';
+// The light on what is leaves for `leaf`, seen the way v looks, s of the sun on it: leaves hang all ways, so a crown takes less of the sun it
+// faces than a wall does; some of it goes from leaf to leaf into the shade, and through them it comes to who looks towards it, who sees them glow.
+const LEAFLIT = `vec3 leaflit(highp vec3 n, float s, float leaf, highp vec3 v) {
+  float to = max(dot(normalize(v), uToSun), 0.0);
+  return light(n, mix(s, 0.16 + 0.68 * s, leaf), 1.0, leaf * (0.75 + 0.8 * to * to * to));
+}`;
 
 export const TREE_FS = `#version 300 es
 precision mediump float;
@@ -191,6 +197,7 @@ ${LEAFY}
 ${GRADED}
 ${EDGE}
 ${CROWN}
+${LEAFLIT}
 void main() {
   vec4 c = leafy();
   c.a *= edge(vP, normalize(vP)) * part(vShow);
@@ -202,8 +209,7 @@ void main() {
     float patchy = sin(vAt.x * 7.0 + 2.0 * sin(vAt.y * 3.1)) * 0.3 + sin(vAt.y * 5.3 + vAt.x * 3.0) * 0.2;
     c.rgb = mix(c.rgb, vec3(0.42, 0.47, 0.24) * (0.35 + 1.7 * dot(c.rgb, vec3(0.33))), 0.75 * smoothstep(0.35, 0.85, vMoss * (0.75 + 0.3 * n.y) + patchy));
   }
-  // Leaves hang all ways: a crown takes less of the sun it faces than a wall does, and lets some through.
-  c.rgb *= crown(vTone) * light(n, vSunny * sunlit(n, leaf > 0.5 ? 4.0 : 1.0) * (1.0 - 0.18 * leaf), 1.0, leaf * 0.8);
+  c.rgb *= crown(vTone) * leaflit(n, vSunny * sunlit(n, leaf > 0.5 ? 4.0 : 1.0), leaf, vP);
   o = vec4(hazed(graded(c.rgb), vFog, vP), c.a);
 }`;
 
@@ -369,6 +375,7 @@ ${TINT}
 ${GRADED}
 ${PART}
 ${TILE}
+${LEAFLIT}
 void main() {
   // Between two sides the one goes over into the other.
   highp vec2 g = vAt.xy * vec2(0.25, 0.5), gx = dFdx(g), gy = dFdy(g), size = vec2(textureSize(uShots, 0).xy), x = gx * size, y = gy * size;
@@ -387,7 +394,7 @@ void main() {
   if (n.z < 0.0) n.xy = (1.0 - abs(n.yx)) * vec2(n.x < 0.0 ? -1.0 : 1.0, n.y < 0.0 ? -1.0 : 1.0);
   n = normalize(vec3(vTurn.x * n.x - vTurn.y * n.y, vTurn.y * n.x + vTurn.x * n.y, n.z));
   c = mix(c, tint(c, toward(vCol, SHEET[int(vOf.z + 0.5)])), w.z);
-  c *= light(n, vSunny * sunlit(n, 6.0) * (1.0 - 0.18 * w.z), 1.0, 0.8 * w.z);
+  c *= leaflit(n, vSunny * sunlit(n, 6.0), w.z, vP);
   o = vec4(hazed(graded(c), vFog, vP), a);
 }`;
 export const FAR_DEPTH_FS = `#version 300 es
