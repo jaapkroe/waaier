@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { ANIMALS, VEHICLES } from '../web/js/engine/actors.js';
 import { REGIONS } from '../web/js/engine/looks.js';
 import { REACH, bigOf, buildOf } from '../web/js/view/actors3d.js';
-import { CORNER, FOLK, JOINTS, PAINTS, SHAPES, modelOf } from '../web/js/view/models3d.js';
+import { CARS, CORNER, FOLK, JOINTS, PAINTS, SHAPES, drawnOn, modelOf } from '../web/js/view/models3d.js';
 
 const models = Object.fromEntries(SHAPES.map(k => [k, [0, 1, 2].map(l => modelOf(k, l))]));
 
@@ -34,6 +34,26 @@ test('each has fewer triangles the further off, and never more than a frame has 
     assert.ok(near >= mid && mid >= far, `${k}: ${near}, ${mid}, ${far}`);
     const folk = FOLK.includes(k), [a, b, c] = big ? [1700, 1050, 620] : folk ? [2300, 750, 130] : [950, 600, 210]; // a crowd is many of them, few near by
     assert.ok(near <= a && mid <= b && far <= c, `${k}: ${near}, ${mid}, ${far}`);
+  }
+});
+
+// What the pixels draw on a car (its doors, lamps and grille) has no shape that shows where it is: it must lie on the body, and the wheels in their arches.
+test('a car has its lamps, doors and grille on its body, and its wheels in open arches', () => {
+  assert.equal(drawnOn('cow'), null);
+  for (const [k, f] of Object.entries(CARS)) {
+    assert.equal(drawnOn(k).length, 24);
+    assert.ok(drawnOn(k).every(Number.isFinite), k);
+    const { doors, head, tail, grille } = f.on, [front, back] = f.axles, wide = f.low[5][2], ends = [[head, f.low.slice(0, 4)], [tail, f.low.slice(-4)], [[0, grille[1], grille[0], grille[2]], f.low.slice(0, 4)]];
+    for (const [[x, z, w, h], rows] of ends) {
+      assert.ok(x + w <= wide && z - h > Math.min(...rows.map(r => r[3])), `${k}: a lamp beside its body`);
+      assert.ok(z + h <= Math.max(...rows.map(r => r[1])) + (f.panel ? 0.15 : 0), `${k}: a lamp over its body`);
+    }
+    assert.ok(front > doors[0] && doors[0] > doors[1] && doors[1] > doors[2] && doors[2] > back, `${k}: its doors between its wheels`);
+    // Of its side nothing but the wheel itself lies where the wheel is; from far off it is painted on.
+    for (const { data } of models[k].slice(0, 2)) for (let i = 0; i < data.length; i += CORNER) {
+      const [x, y, z] = data.subarray(i, i + 3), paint = PAINTS[data[i + 6] % 32];
+      if (paint === 'a' && Math.abs(x) > 0.8 * wide) for (const axle of f.axles) assert.ok(Math.hypot(y - axle, z - f.wheel) > f.wheel, `${k}: its side before a wheel, at ${y}, ${z}`);
+    }
   }
 });
 

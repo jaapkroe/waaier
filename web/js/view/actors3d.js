@@ -8,7 +8,7 @@ import { GONE, bird, startles } from '../engine/herds.js';
 import { EX } from '../engine/seen.js';
 import { indexed } from './indexed.js';
 import { country } from '../engine/looks.js';
-import { CORNER, FOLK, LEVELS, SHAPES, modelOf } from './models3d.js';
+import { CORNER, FOLK, LEVELS, SHAPES, drawnOn, modelOf } from './models3d.js';
 import { ACTOR_FS, ACTOR_VS, FOOT_FS, FOOT_VS, HAS, POSES } from './shaders/actors.js';
 import { DEPTH_FS } from './shaders/ground.js';
 import { OPEN, SUNLIT } from './shadows.js';
@@ -23,6 +23,7 @@ const FURTHEST = 650; // m: none is drawn beyond, however big
 const STEP = 6;       // m the camera goes, or TURN rad it turns, before it is looked again who stands in sight
 const TURN = 0.15;
 const ROW = 16;       // numbers to one: 12, and its four colours
+const CAR_N = 24;     // and to what is drawn on a car: none on what is no car
 const FOOT = 16;      // and to its patch: 12, half as long and as wide as it is, how far it walks and whether it swims
 
 // ---------- how each of them looks ----------
@@ -147,7 +148,8 @@ export class Actors {
       let foot = [0, 0];
       for (let i = 0; i < m.data.length; i += CORNER) if (m.data[i + 2] < 0.3 * m.tall) foot = [Math.max(foot[0], Math.abs(m.data[i + 1])), Math.max(foot[1], Math.abs(m.data[i]))];
       if (/^(fly|umbrella|flag|arch|barrier)/.test(SHAPES[k])) foot = null;
-      this.models.set(key, { ...m, data: null, shape, corners, n: idx.length, k, kind: SHAPES[k], coat: COATS[SHAPES[k]] || {}, foot });
+      this.models.set(key, { ...m, data: null, shape, corners, n: idx.length, k, kind: SHAPES[k], coat: COATS[SHAPES[k]] || {}, foot,
+        car: new Float32Array(drawnOn(SHAPES[k]) || CAR_N) });
     }
     return this.models.get(key);
   }
@@ -371,6 +373,7 @@ export class Actors {
       gl.uniform1f(u.uFar, sun ? 1e6 : far);
       if (!sun) {
         gl.uniform1i(u.uCoat, coat.coat || 0);
+        gl.uniform4fv(u.uCar, m.car);
         gl.uniform1f(u.uShines, coat.coat || coat.of || m.kind === 'umbrella' || m.kind === 'flag' ? 0 : 0.75);
         gl.uniform1f(u.uThrough, m.kind.startsWith('fly') ? 0.6 : 0);
       }
