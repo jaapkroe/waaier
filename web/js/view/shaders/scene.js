@@ -125,6 +125,13 @@ highp vec3 skyGone(highp vec3 d, highp vec2 by) {
   return normalize(vec3(p, ${SKY_UP.toFixed(1)} - dot(p, p) / ${(2 * SKY_CURVE).toFixed(1)}));
 }`;
 
+// The gusts that run over a field with the wind and lay its grass or its corn over, light where they do: 0..1 at a place, m (but for a whole
+// number of ORIGIN). The harder it blows the faster they go.
+export const GUSTS = `float gusts(highp vec2 at, float lod) {
+  highp vec2 u = (at - uGale.xy * 6.5 * uTime) / 512.0;
+  return smoothstep(0.42, 0.7, 0.65 * textureLod(uWide, vec3(u * 3.0, 1.0), lod).a + 0.35 * textureLod(uWide, vec3(u.yx * 11.0 + 0.3, 0.0), lod).g);
+}`;
+
 // The sky's picture (uSkyMap) the way d looks, at mip level lod,
 // lifted (after GRADED; HAZED), or where there is none its colours without clouds;
 // docs/world3d.md, "The sky".

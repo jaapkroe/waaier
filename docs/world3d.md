@@ -579,7 +579,8 @@ with wide patches of wear over it: cracks and repairs in the asphalt, lush and
 dry spots in the grass, some metres wide and some hundreds. Farmland lies in
 parcels with straight sides, each with its own crop, its rows along it, tracks
 of wheels and grass round it (`fieldAt` in `land.js`, `parcel` in the shader).
-Setts lie in rows across their road, and asphalt is worn where the wheels go.
+The gusts of the ride's wind run over the crops and the grass, light where they
+lay them over (`gusts`). Setts lie in rows across their road, and asphalt is worn where the wheels go.
 Where two meet, the grass stands over the gravel instead of fading into it. On a
 steep face the picture lies against it, so that it is not drawn out; rock has
 ledges there, cracks and streaks of water (`ledges` in the shader). Far off it
@@ -622,7 +623,7 @@ water mirrors the sky alone. From force 6 on (`galeOf` in `sky.js`) the sea runs
 the wind in long waves with foam on their crests and in streaks between them, water
 inland half as much, and its spray blows over a road beside it (`spray` in
 `world.js`). The wind ruffles it in patches and leaves it still
-between them, and waves too small to see from afar smear what it mirrors up and
+between them, near by in ripples and far off in lanes, the sea breaks on its shore, and waves too small to see from afar smear what it mirrors up and
 down. At the shore you look through it at the wet bottom.
 
 ### Shadows
