@@ -6,15 +6,19 @@ riders are made of, and the leaves, bark and plants. That happens once, on a
 computer with a GPU, not in the app. The [riders' bodies](#the-riders) are made
 beforehand too, and need no GPU.
 
-The pictures are not in git. `make skies`, `make textures` and `make plants` put
-them in `web/skies/`, `web/textures/` and `web/plants/`, and `make image` takes
-along what is there. The app asks for each one. If it is there, it replaces the
-app's own painting; if not, nobody notices. So making only a few is fine.
+And of roads, walls, roofs and ground there are photos to be had, for which no
+GPU is needed ([the scans](#the-scans)).
+
+The pictures are not in git. `make skies`, `make textures`, `make plants` and
+`make photos` put them in `web/skies/`, `web/textures/`, `web/plants/` and
+`web/photos/`, and `make image` takes along what is there. The app asks for each
+one. If it is there, it replaces the app's own painting; if not, nobody notices.
+So making only a few is fine.
 
 The image that GitHub builds ([hosting.md](hosting.md#from-github)) takes them
 from a release named `pictures`, where anyone can fetch them:
 
-    tar -cf pictures.tar web/skies web/textures web/plants
+    tar -cf pictures.tar web/skies web/textures web/plants web/photos    # those there are
     gh release create pictures pictures.tar --prerelease --title "Generated pictures" --notes ""
     gh release upload pictures pictures.tar --clobber    # later ones, in place of those
     gh workflow run image                                # an image with them, at once
@@ -61,6 +65,23 @@ that go on in every direction. The lists of what there is are in the app:
 `view/body3d.js` (skin, hair, tyres), `SURFACES` in `view/signs3d.js` and
 `FRONTS` in `engine/things.js` (walls and roofs). Large patches of light and
 dark are evened out, or a field of them shows a pattern. Ten seconds each.
+
+## The scans
+
+`make photos` makes photos of the real thing for what roads, pavements, walls,
+roofs, rock and bare ground are made of: asphalt, cobbles, clinkers, brick, hewn
+stone, a wood's floor. The app shows them before a model's picture of the same.
+They are scans of [Poly Haven](https://polyhaven.com) and
+[ambientCG](https://ambientcg.com), which are CC0: free for any use, without a
+credit. A scan also has how high each spot lies, so that the light finds the
+joints and the stones as they are.
+
+    make photos [ONLY=asphalt,brick] [PYTHON=…]
+
+`generate/scans.py` has the list of which scan each is of, fetches them, and
+makes each small and even: 16, some 1.6 MB in all. It needs Python with Pillow
+and numpy. `photo` at a painting in `web/js/view/paintings.js` says that there
+can be one, and how high its relief is.
 
 ## The trees and plants
 
