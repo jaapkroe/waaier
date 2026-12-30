@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { eye, groups, outlines, over } from '../web/js/engine/globe.js';
+import { CLOSEST, NEAR, eye, groups, outlines, over } from '../web/js/engine/globe.js';
 
 const near = (a, b, what) => a.forEach((v, i) => assert.ok(Math.abs(v - b[i]) < 1e-9, `${what}: ${a}, not ${b}`));
 
@@ -19,6 +19,14 @@ test('dots close together are one, and the chosen one is always itself', () => {
   assert.deepEqual(groups(dots, 20).map(g => g.all.map(d => d.id)), [[0, 1, 3], [2]]);
   assert.deepEqual(groups(dots, 20, d => d.id === 1).map(g => g.all.map(d => d.id)), [[1], [0, 3], [2]]);
   assert.deepEqual(groups([], 20), []);
+});
+
+test('as close as it goes, each of our routes is a dot of its own', () => {
+  const roads = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
+  for (const r of roads) {
+    const see = eye(r.at), dots = roads.map(({ id, at }) => { const [x, y, z] = see(...at); return { id, x: x * CLOSEST, y: y * CLOSEST, z }; }).filter(d => d.z > 0);
+    assert.deepEqual(groups(dots, NEAR).find(g => g.all.some(d => d.id === r.id)).all.map(d => d.id), [r.id]);
+  }
 });
 
 test('where to look for some places: all of them in sight, as close as that goes', () => {

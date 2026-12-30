@@ -13,6 +13,11 @@ export function eye([lat0, lon0]) {
   };
 }
 
+// Dots this close on the screen are one, in px; and the radius of the earth,
+// in px, where one is as close as it goes: there the two nearest of our
+// routes, 3.6 km from each other in London, are still two.
+export const NEAR = 28, CLOSEST = 56000;
+
 // The dots {x, y, ...} of a screen in groups: those within `near` of the
 // first of a group with it. on(dot): the chosen one, alone and first.
 export function groups(dots, near, on = () => false) {
@@ -29,7 +34,7 @@ export function groups(dots, near, on = () => false) {
 // zoom 1 the whole earth in sight, at most `most`. All of them are in sight;
 // of more than ten the furthest tenth need not be, as one far island would
 // keep the others small.
-export function over(places, most = 60) {
+export function over(places, most = Infinity) {
   const sum = [0, 0, 0];
   for (const [lat, lon] of places) {
     const c = Math.cos(lat * RAD);
