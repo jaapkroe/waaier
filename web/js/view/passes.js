@@ -5,6 +5,7 @@
 import { EX, FAR_AT, KINDS, LEVELS, ORIGIN, inSight, look, rays, reachOf } from '../engine/seen.js';
 import { FRONTS, hex } from '../engine/things.js';
 import { ROCK_AT } from './shaders/ground.js';
+import { NEARBY } from './film.js';
 import { LAYERS } from './shadows.js';
 
 const NONE = new Float32Array(FRONTS.length).fill(-1); // no picture of any of them
@@ -196,8 +197,10 @@ const grassy = ({ world, fewer }) => world.lawn && !fewer;
 function lawnMap(f) { if (grassy(f)) f.world.lawn.draw(f); }
 function lawn(f) { if (grassy(f)) f.world.lawn.grow(f); }
 
+// What is drawn from now on is the picture, on the camera's film where there is one. Before NEARBY of its depth lies only what nearBy draws.
 function clear({ gl, W, H, world }) {
-  gl.viewport(0, 0, W, H);
+  if (world.film) world.film.begin(W, H); else gl.viewport(0, 0, W, H);
+  gl.depthRange(NEARBY, 1);
   gl.clearColor(...world.light.haze, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 }
@@ -270,10 +273,16 @@ function ghost(f) {
 function nearBy(f) {
   const { gl, world } = f, prog = world.rider[f.shaded];
   if (!f.riders.some(o => o.close)) return;
-  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.depthRange(0, NEARBY);
   f.from = { ...f.from, view: world.nearView };
   f.use(prog);
   f.cyclists(prog, f.eye, false, false, true);
+}
+
+// All of it to the screen.
+function film({ gl, world, view, fewer }) {
+  gl.depthRange(0, 1);
+  world.film?.end(view, world.light.L.sun, world.light.L.shine, fewer);
 }
 
 function life(f) { f.count(f.world.actors.draw(p => f.use(p), f.shaded), 'life'); }
@@ -318,5 +327,5 @@ function signs(f) {
   f.over(false);
 }
 
-// In this order: what is whole from near to far, then the sky where nothing is, then what one sees through, and who is near by.
-export const PASSES = [sunMaps, relief, mirror, lawnMap, clear, land, fittings, onRoad, lawn, riders, life, banners, sky, forest, ghost, signs, nearBy];
+// In this order: what is whole from near to far, then the sky where nothing is, then what one sees through, who is near by, and the film it is all on.
+export const PASSES = [sunMaps, relief, mirror, lawnMap, clear, land, fittings, onRoad, lawn, riders, life, banners, sky, forest, ghost, signs, nearBy, film];

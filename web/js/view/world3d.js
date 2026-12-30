@@ -27,6 +27,7 @@ import { pieces } from '../worlds.js';
 import { Actors } from './actors3d.js';
 import { SCALES, detail3d, most3d, scale3d, screenScale, textures3d, worldUrl } from './choice3d.js';
 import { Fittings } from './fittings3d.js';
+import { Film } from './film.js';
 import { FOREST_UNITS, Forest } from './forest.js';
 import { Guide } from './guide3d.js';
 import { LAWN_UNITS, Lawn } from './lawn.js';
@@ -121,7 +122,7 @@ export class World3D {
     this.c.setAttribute('aria-hidden', 'true');
     this.c.hidden = true;
     overlay.c.before(this.c);
-    const gl = (this.gl = this.c.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: false }));
+    const gl = (this.gl = this.c.getContext('webgl2', { antialias: !this.detail, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: false }));
     if (!gl) { this.failed = 'webgl2'; return; }
     this.most = most3d(gl);
     this.light = new Light(gl, this.sky, () => { this.drawn = null; });
@@ -272,6 +273,7 @@ export class World3D {
       this.letters?.close();
       this.guide?.close();
       this.mirror?.close();
+      this.film?.close();
       this.relief?.close();
       this.light.close();
       this.made?.close();
@@ -373,6 +375,7 @@ export class World3D {
     // Of what takes shadows two: in the open, and with them.
     const both = (vs, fs) => [make(vs, fs.replace(SUNLIT, OPEN)), ...(this.shadows ? [make(vs, fs)] : [])];
     if (LEVELS[this.detail].mirror) this.mirror = new Mirror(gl);
+    if (this.detail) this.film = new Film(gl, make, { shade: LEVELS[this.detail].shade });
     this.mesh = both(MESH_VS, GROUND_FS);
     this.far = make(MESH_VS, FAR_FS);
     if (LEVELS[this.detail].relief) this.relief = new Relief(gl, make, LEVELS[this.detail].relief);

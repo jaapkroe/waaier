@@ -558,11 +558,21 @@ page stays light (`choice3d.js`). The shaders are in `web/js/view/shaders/`.
 `PASSES` in `web/js/view/passes.js` is the order: the sun's maps for the
 shadows, what the water mirrors and the map of the lawn, then the land, the roads
 and houses, their fittings, what lies flat on the road, the lawn, the riders, who
-is along it, the sky, and last
-what you can see through, the leaves and the plants. What is solid goes
+is along it, the sky, what you can see through, the leaves and the plants, and
+last the film all of it is on. What is solid goes
 first, so the GPU can skip what is hidden. What is in sight is decided in one
 place (`inSight` in `drawn.js`), for the page and for the test that counts
 triangles.
+
+### The camera's film
+
+At the normal and the high detail the picture is drawn on a film first
+(`view/film.js`), and what is done to all of it is done there
+(`shaders/film.js`). Light spills round the sun and what is as light as it, and
+shines past the trees that stand before it. At the high detail it is dimmer
+where things meet: under a hedge, at the foot of a wall, in a corner, by how much
+stands round each spot. While pictures come late the film goes to the screen as
+it is.
 
 ### Pictures
 
@@ -739,7 +749,7 @@ detail and the sharpness, which is how many pixels it draws.
 
 The aim is an even 30 pictures a second (`Beat` and `Pace` in `engine/pace.js`).
 When more than a few of them come late it draws less, a step at a time: fewer pixels, then
-no grass and fewer people, then no shadows and pictures. It takes them back when
+no grass, no light round the sun and fewer people, then no shadows and pictures. It takes them back when
 there is room, and it waits longer each time so that it does not go back and
 forth. In the apps a hot phone does the same.
 
