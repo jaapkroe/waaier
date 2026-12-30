@@ -623,8 +623,8 @@ is in the shade (`shadows.js`). There are three such maps: the riders, new in
 every picture and as fine as who is there allows, so that the shadow of who rides
 alone has spokes; what is near; and all of it further off. Through the leaves the
 sun comes in flecks. The last two are
-only drawn again when the camera has come some way, a part each picture, so
-nothing hitches. No sun, no shadows, but there is always a dim patch under your
+only drawn again when the camera has come some way, over some pictures with as
+much in each, so nothing hitches. No sun, no shadows, but there is always a dim patch under your
 wheels.
 
 ### The riders
