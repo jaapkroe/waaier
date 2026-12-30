@@ -88,7 +88,7 @@ export class World3D {
     this.cam = null;
     this.pedal = new Map();
     this.drawn = '';
-    this.went = 0; // when the last picture was drawn, while it moves
+    this.went = false; // whether the picture before was drawn anew: while it moves
     this.pace = null;
     this.frame = { tris: 0, shade: 0, draws: 0, gpu: null, drew: false };
     this.built = null;
@@ -519,9 +519,9 @@ export class World3D {
       this.at, ...this.parts.keys(), alive, ...riders.flatMap(r => [...r.at, r.turned].map(v => v.toFixed(2)))].join();
     this.frame.drew = key !== this.drawn;
     if (this.frame.drew) { this.drawn = key; this.#render(view, w, h, scale, riders); }
-    // The time from one picture to the next, while it moves, sets the pace.
-    if (this.frame.drew && this.went) this.pace.frame(t0 - this.went, t0);
-    this.went = this.frame.drew ? t0 : 0;
+    // The time from one picture to the next, while it moves, sets the pace: the screen's (dt), as the page's own shakes with its work.
+    if (this.frame.drew && this.went) this.pace.frame((s.dt || 0) * 1000, t0);
+    this.went = this.frame.drew;
     this.#readTimer();
     this.#overlay(riders, w, h, s);
     this.frame.js = performance.now() - t0;

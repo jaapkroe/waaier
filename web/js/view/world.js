@@ -87,7 +87,6 @@ export class World {
     this.levels = Array.from({ length: 2 * R + 4 }, () => ({ squares: [], low: [], over: [], stands: [] }));
     this.flown = new Map(); // a flock → when it flew up
     this.cam = null;
-    this.last = 0;
     this.patience = 14; // ms of a frame for making what comes into sight; the rest, farther off, in the next ones
   }
 
@@ -170,8 +169,7 @@ export class World {
     // As sharp as the screen, or less where this device does not keep up (Pace).
     const most = Math.min(2, devicePixelRatio || 1);
     if (this.pace?.steps.at(-1) !== most) this.pace = new Pace([0.75, 1, 1.5, 2].filter(x => x < most).concat(most));
-    if (this.last) this.pace.frame(now - this.last, now);
-    this.last = now;
+    this.pace.frame(dt * 1000, now);
     const ratio = this.pace.step;
     if (c.width !== Math.round(w * ratio)) c.width = Math.round(w * ratio);
     if (c.height !== Math.round(h * ratio)) c.height = Math.round(h * ratio);
