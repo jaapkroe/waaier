@@ -5,6 +5,7 @@
 import { EX, FAR_AT, KINDS, LEVELS, ORIGIN, inSight, look, rays, reachOf } from '../engine/seen.js';
 import { FRONTS, hex } from '../engine/things.js';
 import { ROCK_AT } from './shaders/ground.js';
+import { LAYERS } from './shadows.js';
 
 const NONE = new Float32Array(FRONTS.length).fill(-1); // no picture of any of them
 
@@ -21,6 +22,7 @@ export class Frame {
     this.eye = [cam.x, cam.y, cam.z - cam.ground * (1 - EX)];
     this.from = { view, cam }; // who looks: in the sun's maps the sun
     this.sun = false;
+    this.cut = null; // of what is drawn into the sun's maps only a part: [which, of how many, how many draws were cut so far]
     this.glass = null; // what the water mirrors, once it is drawn: uGlass (shaders/ground.js)
     // Triangles and draws: of the picture (tris), and into the sun's maps and the water's mirror (shade).
     this.tris = this.shade = this.draws = 0;
@@ -32,6 +34,14 @@ export class Frame {
     if (this.sun) this.shade += tris; else this.tris += tris;
     this.draws += draws;
     if (kind && !this.sun) this.world.frame[kind] = (this.world.frame[kind] || 0) + tris;
+  }
+
+  // Of `n` things that are one draw those that go in this picture, [from, how many]: of all of them, but in the sun's maps the part of it
+  // (cut). What does not divide goes in another part for each draw, so that no part gets it all.
+  share(n) {
+    if (!this.cut) return [0, n];
+    const [i, of] = this.cut, k = this.cut[2]++ % of, from = Math.floor((n * i + k) / of);
+    return [from, Math.floor((n * (i + 1) + k) / of) - from];
   }
 
   // A program ({p, u}: world3d.js's) for use, as who looks sees.
@@ -78,8 +88,10 @@ export class Frame {
     for (const p of kind === 'far' ? [world.parts.get(world.at)] : this.parts) {
       gl.bindVertexArray(p.vao);
       for (const [first, count] of inSight(p, kind, lo, hi)) {
-        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
-        this.count([count / 3], kind);
+        const [from, n] = this.share(count / 3);
+        if (!n) continue;
+        gl.drawElements(gl.TRIANGLES, n * 3, gl.UNSIGNED_INT, (first + from * 3) * 4);
+        this.count([n], kind);
       }
     }
     if (relief) relief.tell(prog, null);
@@ -136,7 +148,8 @@ export class Frame {
 
 // What the sun sees, into its maps (shadows.js): the riders and who moves in
 // the first, what stands still in the others (bridges and walls too), its
-// trees near by in the nearer, in as many parts as LAYERS says.
+// trees near by in the nearer. That goes over as many pictures as LAYERS says,
+// a part of every draw in each (share), so that none has much more to do than the next.
 function sunMaps(f) {
   const { world } = f, { mesh, rider } = world.casts || {};
   if (!f.cast) return;
@@ -144,15 +157,13 @@ function sunMaps(f) {
   world.shadows.frame(f.cam, [...world.parts.keys()].join(), (k, v, c, part) => f.asSun(v, c, k > 0, () => {
     const actors = what => f.count(world.actors.draw(p => f.use(p), what));
     if (!k) { f.use(rider); f.cyclists(rider, [c.x, c.y, c.z], true); actors('moving'); return; }
-    if (part < 2) {
-      f.use(mesh);
-      for (const kind of part ? ['near', 'close'] : ['road', 'far', ...(k === 1 ? ['deco'] : [])]) f.meshes(kind);
-      if (part && k === 1) world.fittings.draw(f, 'sun');
-      return;
-    }
+    f.cut = [part, LAYERS[k].parts, 0];
+    f.use(mesh);
+    for (const kind of ['road', 'far', 'near', 'close', ...(k === 1 ? ['deco'] : [])]) f.meshes(kind);
+    if (k === 1) world.fittings.draw(f, 'sun');
     world.forest.cast(f, k, world.light.L.sun);
-    if (k > 1) return;
-    actors('near');
+    f.cut = null;
+    if (k === 1 && !part) actors('near');
   }), !f.shaded, [...f.riders.filter(r => !r.r.ghost).map(r => r.at), ...world.actors.movers]);
 }
 

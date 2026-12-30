@@ -8,9 +8,9 @@ import { EX } from '../engine/seen.js';
 const SIZE = 2048; // pixels to a side of each layer
 const DEEP = 700;  // m towards the sun and away from it
 // r: m from the middle to each side, the first's at most (closest); ahead: m from the camera to the middle;
-// parts: in how many goes what stands still is drawn in it; slope: how much
+// parts: over how many pictures what stands still is drawn in it, as much in each; slope: how much
 // further off than it is that is kept, times how steep it lies to the sun.
-export const LAYERS = [{ r: 26, ahead: 24, slope: 1.5 }, { r: 60, ahead: 48, parts: 3, slope: 1.5 }, { r: 360, ahead: 300, parts: 3, slope: 3 }];
+export const LAYERS = [{ r: 26, ahead: 24, slope: 1.5 }, { r: 60, ahead: 48, parts: 5, slope: 1.5 }, { r: 360, ahead: 300, parts: 5, slope: 3 }];
 const MOVES = 0.12; // of r: how far the middle goes before what stands still is drawn again
 const LEAPS = 0.5;  // of r: how far it is before that is drawn at once, not in parts
 // The map of the riders and who moves (LAYERS' first) is the smallest of these, r in m, that has all of them in it that the

@@ -11,6 +11,7 @@ import { DRESS, GLOSS, PARTS, RIDER_CORNER, riderModel } from '../web/js/view/bo
 import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, lookFor, lookOf, lowOf, pose, riding } from '../web/js/view/rider3d.js';
 import * as ground from '../web/js/view/shaders/ground.js';
 import * as trees from '../web/js/view/shaders/trees.js';
+import { Frame } from '../web/js/view/passes.js';
 import { LAYERS, Shadows, closest } from '../web/js/view/shadows.js';
 import { CORNER, model } from '../web/js/view/trees3d.js';
 
@@ -421,8 +422,8 @@ test('the sun’s maps', () => {
   const s = new Shadows(gl), drawn = [];
   s.aim(sun);
   const cam = (x, y) => ({ x, y, z: 102.4, ground: 100, yaw: 0.7, pitch: 0 });
-  const go = (x, y, key = 'a', late = false) => { drawn.length = 0; s.frame(cam(x, y), key, (k, v, at, part) => drawn.push(k + ['a', 'b', 'c', 'd'][part]), late); return drawn.join(); };
-  const of = k => Array.from({ length: LAYERS[k].parts || 1 }, (_, i) => k + ['a', 'b', 'c', 'd'][i]), all = LAYERS.flatMap((_, k) => of(k)).join();
+  const go = (x, y, key = 'a', late = false) => { drawn.length = 0; s.frame(cam(x, y), key, (k, v, at, part) => drawn.push(k + 'abcde'[part]), late); return drawn.join(); };
+  const of = k => Array.from({ length: LAYERS[k].parts || 1 }, (_, i) => k + 'abcde'[i]), all = LAYERS.flatMap((_, k) => of(k)).join();
   assert.equal(go(0, 0), all);
   assert.equal(go(1, 1), '0a');
   // Another key (a piece of the world comes): layer by layer, a part each time, and only when it is all there does it show.
@@ -455,6 +456,19 @@ test('the sun’s maps', () => {
   // Alone, the riders' map is a third as wide, and as wide as it was with a group ahead or a car coming; who is out of it all does not count.
   const here = { x: 100, y: 50, yaw: 0 };
   assert.deepEqual([[[100, 57]], [[100, 57], [101, 70]], [[100, 57], [103, 85]], [[100, 57], [100, 300]]].map(who => closest(here, who)), [9, 15, LAYERS[0].r, 9]);
+});
+
+// What stands still goes into the sun's maps over some pictures, a part of every draw in each: all of it once, and in each as much.
+test('the parts of the sun’s maps are all of it, and as large', () => {
+  const draws = [1, 1, 1, 2, 3, 7, 1, 0, 40, 1201, 1, 1], of = LAYERS[1].parts, seen = draws.map(n => new Uint8Array(n)), sums = [];
+  for (let part = 0; part < of; part++) {
+    const f = { cut: [part, of, 0] };
+    sums.push(0);
+    draws.forEach((n, k) => { const [from, many] = Frame.prototype.share.call(f, n); sums[part] += many; for (let i = from; i < from + many; i++) seen[k][i]++; });
+  }
+  assert.ok(seen.every(s => s.every(v => v === 1)), 'each once');
+  assert.ok(Math.max(...sums) - Math.min(...sums) < 6, sums.join()); // not each remainder in the last
+  assert.deepEqual(Frame.prototype.share.call({ cut: null }, 9), [0, 9]);
 });
 
 // The leaves in front are painted first, so that those behind them need no painting: some 3 to 10% of a picture.

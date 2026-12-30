@@ -128,25 +128,28 @@ export class Forest {
   // Before a picture: from cam, which sees `half` rad to each side; layers: of the leaves' pictures (pictures.js's at). Who is
   // near, again as the camera goes or turns; and the pictures of the kinds far off.
   frame(cam, half, layers) {
-    const { gl, at } = this;
+    const { at } = this;
     if (!this.shots) this.#shoot(layers);
     const turned = at ? Math.abs(((cam.yaw - at.yaw + 3 * Math.PI) % (2 * Math.PI)) - Math.PI) : 9;
     if (at && at.half >= half && turned < TURN && Math.hypot(cam.x - at.x, cam.y - at.y) < STEP) return;
     this.at = { x: cam.x, y: cam.y, yaw: cam.yaw, half: half + 0.05 };
-    for (const l of this.near) {
-      const all = l.reach === 'cast', r = all ? CAST : this.level[l.reach], out = this.found;
-      out.n = 0;
-      for (const kind of l.kinds) {
-        const o = l.of[kind];
-        if (!o) continue;
-        o.first = out.n / 8;
-        if (r) for (const { p } of this.parts.values()) within(p, kind, cam, r + STEP, out, all ? Math.PI : this.at.half);
-        if (!all) nearestFirst(out, o.first * 8, cam);
-        o.count = out.n / 8 - o.first;
-      }
-      gl.bindBuffer(gl.ARRAY_BUFFER, l.inst);
-      gl.bufferData(gl.ARRAY_BUFFER, out.a.subarray(0, out.n), gl.DYNAMIC_DRAW);
+    for (const l of this.near) if (l.reach !== 'cast') this.#find(l, cam);
+  }
+
+  // Who is in reach of cam in one level (this.near's): in sight, the nearest first; of those that throw a shadow all round.
+  #find(l, cam) {
+    const { gl } = this, all = l.reach === 'cast', r = all ? CAST : this.level[l.reach], out = this.found;
+    out.n = 0;
+    for (const kind of l.kinds) {
+      const o = l.of[kind];
+      if (!o) continue;
+      o.first = out.n / 8;
+      if (r) for (const { p } of this.parts.values()) within(p, kind, cam, r + STEP, out, all ? Math.PI : this.at.half);
+      if (!all) nearestFirst(out, o.first * 8, cam);
+      o.count = out.n / 8 - o.first;
     }
+    gl.bindBuffer(gl.ARRAY_BUFFER, l.inst);
+    gl.bufferData(gl.ARRAY_BUFFER, out.a.subarray(0, out.n), gl.DYNAMIC_DRAW);
   }
 
   // The picture of each kind there is, from VIEWS sides, of its near model.
@@ -211,12 +214,13 @@ export class Forest {
     const { gl } = this;
     for (const kind of l.kinds) {
       const { vao, first, count } = l.of[kind] || {};
-      if (!count) continue;
+      const [from, n] = f.share(count || 0);
+      if (!n) continue;
       gl.bindVertexArray(vao);
-      this.#each(l.inst, first);
+      this.#each(l.inst, first + from);
       gl.uniform1f(u.uOwn, ownOf(kind));
-      gl.drawElementsInstanced(gl.TRIANGLES, vao.n, vao.type, 0, count);
-      f.count([(count * vao.n) / 3], kind);
+      gl.drawElementsInstanced(gl.TRIANGLES, vao.n, vao.type, 0, n);
+      f.count([(n * vao.n) / 3], kind);
     }
   }
 
@@ -227,9 +231,11 @@ export class Forest {
     for (const { p, inst, vao } of this.parts.values()) {
       gl.bindVertexArray(vao);
       for (const [first, count] of inSight(p, 'trees', 0, hi)) {
-        this.#each(inst, first);
-        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, count);
-        f.count([2 * count], 'trees');
+        const [from, n] = f.share(count);
+        if (!n) continue;
+        this.#each(inst, first + from);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
+        f.count([2 * n], 'trees');
       }
     }
   }
@@ -269,11 +275,13 @@ export class Forest {
     gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
   }
 
-  // Into the sun's maps, layer k: those near by, or all of them as their pictures, turned to the sun.
+  // Into the sun's maps, layer k: those near by, or all of them as their pictures, turned to the sun. Who is near by is looked for with
+  // the first part (passes.js's cut) and stays so for the others, so that none is missed or drawn twice.
   cast(f, k, sun) {
     const { gl } = this, prog = k === 1 ? this.casts.tree : this.casts.far;
     f.use(prog);
     if (k === 1) {
+      if (!f.cut[0]) this.#find(this.near[3], f.world.cam);
       gl.uniform2f(prog.u.uReach, 0, 1e6);
       gl.uniform1f(prog.u.uGrow, 0);
       gl.uniform2f(prog.u.uWind, 0, 0);

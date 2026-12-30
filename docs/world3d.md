@@ -623,8 +623,8 @@ is in the shade (`shadows.js`). There are three such maps: the riders, new in
 every picture and as fine as who is there allows, so that the shadow of who rides
 alone has spokes; what is near; and all of it further off. Through the leaves the
 sun comes in flecks. The last two are
-only drawn again when the camera has come some way, a part each picture, so
-nothing hitches. No sun, no shadows, but there is always a dim patch under your
+only drawn again when the camera has come some way, over some pictures with as
+much in each, so nothing hitches. No sun, no shadows, but there is always a dim patch under your
 wheels.
 
 ### The riders
@@ -718,7 +718,7 @@ graphics card of its own, else normal (`startLevel`). *Settings → View* has th
 detail and the sharpness, which is how many pixels it draws.
 
 The aim is an even 30 pictures a second (`Beat` and `Pace` in `engine/pace.js`).
-When that does not work out it draws less, a step at a time: fewer pixels, then
+When more than a few of them come late it draws less, a step at a time: fewer pixels, then
 no grass and fewer people, then no shadows and pictures. It takes them back when
 there is room, and it waits longer each time so that it does not go back and
 forth. In the apps a hot phone does the same.
