@@ -102,22 +102,28 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
   return { x: c.x, y: c.y, ground: c.z, z: c.z + high, yaw: wrap(yaw), pitch, zoom };
 }
 
-// The view from the bike: over my hands and the bars, from where my head is, a little back, so that they are at the foot of the
-// picture as one sees them in life: `at` m ahead of the middle of the bike and over the road under it, sitting up and (low) in the
-// drops. It leans with the bike, the horizon stays level. It looks the way the bike goes, only so far (turn, rad) towards the road
-// `look` m ahead in a bend, and so many rad down, through a lens so much of the usual one (zoom). near: m, nothing nearer is drawn.
+// The view from the bike: over my hands and the bars, from a camera at my chest. From my eyes the bars lie so far down that only a very
+// wide lens has them in it with the road, which draws out all that is aside; from here they are at the foot of a narrower one. `at`: m
+// ahead of the middle of the bike and over the road under it, sitting up and (low) in the drops. It goes aside with the leaning bike as
+// far as the bars, `bars` m high, which so stay in the middle; the horizon stays level. It looks the way the bike goes, only so far
+// (turn, rad) towards the road `look` m ahead in a bend, and so many rad down. corner: how far from its middle the lens sees, to the
+// corners of the picture whatever its shape (half: as camera's), as a tangent. near: m, nothing nearer is drawn.
 // on: how the bike stands (world3d.js's stance): its place p, dir, up its slope and roll how it leans, rad. It turns softly, as a
 // head does. was, dt: as camera's.
-export const ONBIKE = { at: [0.02, 1.56], low: [0.08, 1.45], look: 14, turn: 0.2, down: 0.27, zoom: 0.62, near: 0.5 };
+export const ONBIKE = { at: [0, 1.2], low: [0, 1.1], bars: 0.92, look: 14, turn: 0.2, down: 0.13, corner: 0.88, near: 0.5 };
 export const eyesAt = low => ONBIKE.at.map((v, i) => v + (ONBIKE.low[i] - v) * low);
-export function onBike(place, d, eye, { p, dir, up, roll }, low = 0, was = null, dt = 0) {
+export function onBike(place, d, eye, { p, dir, up, roll }, low = 0, was = null, dt = 0, half = null) {
   const [ahead, high] = eyesAt(low), t = place.ride(d + ONBIKE.look, eye), way = wrap(Math.atan2(t.x - p.x, t.y - p.y) - dir);
-  const near = (a, b, k) => (was ? a + wrap(b - a) * Math.min(1, dt * k) : b), lean = Math.sin(roll) * high, stands = Math.cos(roll) * high;
+  const near = (a, b, k) => (was ? a + wrap(b - a) * Math.min(1, dt * k) : b), lean = Math.sin(roll) * ONBIKE.bars, stands = Math.cos(roll) * high;
   const on = ahead * Math.cos(up) - stands * Math.sin(up), rise = Math.atan2((t.z - p.z) * EX, Math.hypot(t.x - p.x, t.y - p.y));
   return { x: p.x + Math.sin(dir) * on + Math.cos(dir) * lean, y: p.y + Math.cos(dir) * on - Math.sin(dir) * lean, ground: p.z,
     z: p.z + ahead * Math.sin(up) + stands * Math.cos(up), yaw: wrap(near(was?.yaw, dir + ONBIKE.turn * Math.tanh(way / 2 / ONBIKE.turn), 8)),
-    pitch: near(was?.pitch, (up + rise) / 2 - ONBIKE.down, 4), zoom: ONBIKE.zoom };
+    pitch: near(was?.pitch, (up + rise) / 2 - ONBIKE.down, 4), zoom: half ? Math.hypot(half.w, half.h) / ONBIKE.corner : 1 };
 }
+
+// From behind me (a) onto my bike (b): the camera k of the way, 0 to 1, for the glide from the one view to the other.
+export const between = (a, b, k) => ({ ...Object.fromEntries(['x', 'y', 'ground', 'z', 'pitch', 'zoom'].map(v => [v, a[v] + (b[v] - a[v]) * k])),
+  yaw: wrap(a.yaw + wrap(b.yaw - a.yaw) * k) });
 
 // The camera as the rider dragged the picture: turned `turn` rad to the right, and `tilt` rad higher, looking down. dragged: what
 // that is after a pull of dx, dy px over a picture w px wide: the picture goes with the finger, half round from edge to edge.

@@ -3,7 +3,7 @@
 // kinds and materials, and what of a built world is in sight. The page loads
 // this for a ride in 3D; the drawn road takes only world/camera.js, levels.js
 // and line.js.
-export { BACK, UP, LOOK, DOWN, NEAR, FAR, camera, ONBIKE, eyesAt, onBike, dragged, turnedBy, half, WIDE, wideBack, tailOf, upFor, leewayOf, pathAt, acrossAt,
+export { BACK, UP, LOOK, DOWN, NEAR, FAR, camera, ONBIKE, eyesAt, onBike, between, dragged, turnedBy, half, WIDE, wideBack, tailOf, upFor, leewayOf, pathAt, acrossAt,
   riseAt, liftOf, lens, rays, room, hidden, sight, CLEAR, shownAt } from './world/camera.js';
 export { OVER, STEP, TURN, inSight, look, nearestFirst, reachOf, trianglesOf, within, woodsOf } from './world/drawn.js';
 export { Grid, Ground } from './world/grids.js';

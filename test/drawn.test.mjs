@@ -6,11 +6,11 @@ import test from 'node:test';
 import { BARE, EX, KIND, TREES } from '../web/js/engine/scenery.js';
 import { RIDERS } from '../web/js/engine/company.js';
 import { COLOURS, DESIGNS, NAMED, outfit, seeded } from '../web/js/engine/kit.js';
-import { dragged, eyesAt, lens, nearestFirst, onBike, turnedBy } from '../web/js/engine/seen.js';
+import { between, camera, dragged, eyesAt, half, lens, nearestFirst, onBike, turnedBy } from '../web/js/engine/seen.js';
 import { lightOf } from '../web/js/engine/sky.js';
 import { DRESS, GLOSS, PARTS, RIDER_CORNER, riderModel } from '../web/js/view/body3d.js';
 import { bound, human, ready } from '../web/js/view/human.js';
-import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, cross, lookFor, lookOf, lowOf, pose, riding, sub } from '../web/js/view/rider3d.js';
+import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, cross, lookFor, lookOf, lowOf, pose, riding, sub, swing } from '../web/js/view/rider3d.js';
 import * as ground from '../web/js/view/shaders/ground.js';
 import * as trees from '../web/js/view/shaders/trees.js';
 import { Frame } from '../web/js/view/passes.js';
@@ -37,21 +37,24 @@ const MODED = { relaxed: {}, racing: { racing: 1 }, sprinting: { racing: 1, spri
 
 // From the bike one looks over one's own bars, which are at the foot of the picture, as they are in life: one lens for them and for
 // the road, so the wheel stands on it, below the bars, and no higher in the picture sprinting than sitting up; the hands on the
-// bars, the arms from under the picture, and nothing else of oneself in it. Leaning into a bend the bars stay in its middle, and it
-// looks into the bend a little only.
+// bars, the arms from under the picture, and nothing else of oneself in it. Whatever the shape of the picture, on its side or upright, the
+// lens is no wider than draws a ball in its corner a third longer than it is wide, and the bars take a good part of its width. Leaning
+// into a bend the bars stay in its middle, and it looks into the bend a little only.
 test('from the bike one sees one’s hands on the bars at the foot of the picture, and the road over them', () => {
-  const place = { ride: (y, x) => ({ x, y, z: 0, dir: 0 }) }, [w, h] = [1280, 720];
-  for (const [name, mode] of Object.entries(MODED)) for (const roll of [0, 0.3]) for (const a of [0.7, 2.3, 5]) {
+  const place = { ride: (y, x) => ({ x, y, z: 0, dir: 0 }) };
+  for (const [w, h] of [[1280, 720], [412, 650]]) for (const [name, mode] of Object.entries(MODED)) for (const roll of [0, mode.sprinting ? 0.1 : 0.3]) for (const a of [0.7, 2.3, 5]) {
     const who = { who: 'Anna', color: '#1f6feb', woman: true, ...mode }, low = lowOf(who), stance = { p: { x: 0, y: 100, z: 0 }, dir: 0, up: 0, roll };
-    const cam = onBike(place, 100, 0, stance, low), view = lens(cam, w, h, undefined, 0.1, 30), bones = pose(a, 0, who, lookFor(who), eyesAt(low));
+    const cam = onBike(place, 100, 0, { ...stance, roll: roll + swing(a, who.sprinting) / 2 }, low, null, 0, half({ w, h })), view = lens(cam, w, h, undefined, 0.1, 30), bones = pose(a, 0, who, lookFor(who), eyesAt(low));
     // Where a point of one of its bones is in the picture, the bike leaning.
     const at = (k, p = [0, 0, 0]) => {
       const b = bone(bones, BONES.indexOf(k)), [x, y, z] = [0, 1, 2].map(c => b.x[c] * p[0] + b.y[c] * p[1] + b.z[c] * p[2] + b.at[c]);
       return view.project(x * Math.cos(roll) + z * Math.sin(roll), 100 + y, (z * Math.cos(roll) - x * Math.sin(roll)) / EX);
     };
-    const say = `${name}, leaning ${roll}, the cranks at ${a}`, inside = q => q && q[0] > 0 && q[0] < w && q[1] > 0 && q[1] < h;
+    const say = `${w} × ${h}, ${name}, leaning ${roll}, the cranks at ${a}`, inside = q => q && q[0] > 0 && q[0] < w && q[1] > 0 && q[1] < h;
     const [l, r, wheel] = [at('handL'), at('handR'), at('front', [0, 0, 0])];
-    for (const q of [l, r]) assert.ok(q[0] > 0.15 * w && q[0] < 0.85 * w && q[1] > 0.6 * h && q[1] < 1.1 * h, `${say}: a hand at ${q.map(Math.round)}`);
+    for (const q of [l, r]) assert.ok(q[0] > 0 && q[0] < w && q[1] > 0.6 * h && q[1] < 1.2 * h, `${say}: a hand at ${q.map(Math.round)}`);
+    assert.ok(Math.hypot(1, Math.hypot(w, h) / 2 / view.F) < 1.34, `${say}: a fish eye, ${(w / 2 / view.F).toFixed(2)} aside`);
+    assert.ok(r[0] - l[0] > 0.3 * w, `${say}: the bars ${Math.round(r[0] - l[0])} px wide`);
     assert.ok(Math.abs((l[0] + r[0]) / 2 - w / 2) < 0.16 * w, `${say}: the bars in the middle`);
     assert.ok(wheel[1] > (l[1] + r[1]) / 2, `${say}: the hub of the wheel under the bars, at ${Math.round(wheel[1])}`);
     for (const k of ['armL', 'armR', 'foreL', 'foreR']) assert.ok(!inside(at(k)), `${say}: ${k} begins in the picture`);
@@ -71,6 +74,24 @@ test('from the bike one sees one’s hands on the bars at the foot of the pictur
   for (let i = 6; i < own.length; i += RIDER_CORNER) parts.add(PARTS[own[i]].name);
   assert.ok(['jersey', 'face', 'eye', 'helmet', 'hair', 'lens'].every(k => !parts.has(k)) && ['hand', 'fore', 'sleeve', 'tape', 'frame'].every(k => parts.has(k)));
   assert.ok(own.length / RIDER_CORNER / 3 < 45000);
+});
+
+// From behind me onto my bike the camera glides: it begins and ends as the two views, and on its way, over a road that bends north past
+// where it looked, it goes steadily nearer and never turns the long way round; my arms begin where they are.
+test('from behind me the camera glides onto my bike', () => {
+  const at = d => ({ x: 200 - 200 * Math.cos(d / 200), y: 200 * Math.sin(d / 200), z: 30 + d * 0.08, dir: d / 200 }), size = half({ w: 412, h: 650 });
+  const place = Object.assign(at, { total: 1e4, loop: false, ride: (d, x) => { const p = at(d); return { ...p, x: p.x + Math.cos(p.dir) * x, y: p.y - Math.sin(p.dir) * x }; } });
+  const p = place.ride(100, 0), a = { ...camera(place, 100, 0, null, 0, 0.3, 7, size), yaw: 3.1 }, b = { ...onBike(place, 100, 0, { p, dir: p.dir, up: 0.08, roll: 0 }, 0, null, 0, size), yaw: -3.1 };
+  const off = c => Math.hypot(c.x - b.x, c.y - b.y), near = (c, e) => Object.keys(e).every(k => Math.abs(c[k] - e[k]) < 1e-9);
+  assert.ok(near(between(a, b, 0), a) && near(between(a, b, 1), b));
+  for (let k = 0.05, was = a; k < 1; k += 0.05) {
+    const c = between(a, b, k);
+    assert.ok(off(c) < off(was) && Math.abs(c.yaw) > 3.09 && Math.abs(c.yaw) <= Math.PI + 1e-9, `at ${k.toFixed(2)}: ${JSON.stringify(c)}`);
+    was = c;
+  }
+  const bones = k => pose(1, 0, {}, undefined, k === null ? null : [...eyesAt(0), k]);
+  assert.deepEqual(bones(0), bones(null));
+  assert.deepEqual(bones(1), pose(1, 0, {}, undefined, eyesAt(0)));
 });
 
 // Dragged, the picture goes with the finger. The camera goes round me: I stay where I was in the picture, seen from any side; beside me

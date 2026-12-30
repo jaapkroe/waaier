@@ -104,10 +104,11 @@ export class Frame {
   // The riders, from `eye`; coarse: as the sun sees them, whose map has no room for more.
   // ghost: my best ride (session.js's haunted), else all others.
   // close: those so near the camera that they have a lens of their own (nearBy), and I as I see myself from the bike; else all others.
-  cyclists({ u }, eye, coarse, ghost = false, close = false) {
+  // whole: of those only I as others see me, as far as I still show (world3d.js's #riders).
+  cyclists({ u }, eye, coarse, ghost = false, close = false, whole = false) {
     const { gl, world } = this;
-    for (const r of this.riders.filter(o => !!o.r.ghost === ghost && (coarse || o.close === close))) {
-      const own = r.own && !coarse, body = world.body(r.look.woman, own ? 2 : r.fine && !coarse ? 1 : 0);
+    for (const r of this.riders.filter(o => !!o.r.ghost === ghost && (coarse || o.close === close) && (!whole || o.whole > 0))) {
+      const own = r.own && !coarse, body = world.body(r.look.woman, own && !whole ? 2 : r.fine && !coarse ? 1 : 0);
       gl.bindVertexArray(body);
       gl.uniform3f(u.uAt, ...r.at.map((v, i) => v - eye[i]));
       gl.uniformMatrix4fv(u['uBone[0]'], false, own ? r.own : r.bones);
@@ -260,23 +261,25 @@ function riders(f) {
   f.cyclists(prog, f.eye);
 }
 
-// My best ride, which one sees the road through: first how near it is, so that only its outside shows, then its colours over what is there.
-function ghost(f) {
-  if (!f.riders.some(o => o.r.ghost)) return;
+// Riders one sees the road through, there for so much: first how near they are, so that only their outside shows, then their colours over what is there.
+function faint(f, there, ...which) {
   const { gl } = f, prog = f.world.rider[f.shaded];
   f.use(prog);
   gl.colorMask(false, false, false, false);
-  f.cyclists(prog, f.eye, false, true);
+  f.cyclists(prog, f.eye, false, ...which);
   gl.colorMask(true, true, true, true);
   f.over(true, false);
-  gl.blendColor(0, 0, 0, 0.42);
+  gl.blendColor(0, 0, 0, there);
   gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
-  f.cyclists(prog, f.eye, false, true);
+  f.cyclists(prog, f.eye, false, ...which);
   f.over(false);
 }
 
+// My best ride.
+function ghost(f) { if (f.riders.some(o => o.r.ghost)) faint(f, 0.42, true); }
+
 // Who is so near the camera that the usual lens would cut a hole in them: before all else, through the same lens beginning nearer.
-// Seen from my bike that is also I, with my arms and its bars.
+// Seen from my bike that is also I, with my arms and its bars, and the rest of me while the camera is on its way there.
 function nearBy(f) {
   const { gl, world } = f, prog = world.rider[f.shaded];
   if (!f.riders.some(o => o.close)) return;
@@ -284,6 +287,8 @@ function nearBy(f) {
   f.from = { ...f.from, view: world.nearView };
   f.use(prog);
   f.cyclists(prog, f.eye, false, false, true);
+  const me = f.riders.find(o => o.whole > 0);
+  if (me) faint(f, me.whole, false, true, true);
 }
 
 // All of it to the screen: from the film, where there is one, and of more pixels where the screen has more (upscale.js).
