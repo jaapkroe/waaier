@@ -702,16 +702,24 @@ bird minds it.
 ### The camera
 
 It rides behind you, looks up with a climb and turns softly into a bend, no
-further than keeps you in sight. A tap on the picture takes it back over your
-group and who is chasing it. Heights are drawn a little steeper than they are,
+further than keeps you in sight. In the wide view it is back over your group and
+who is chasing it. Heights are drawn a little steeper than they are,
 because on a screen even the Alpe looks flat.
 
-A tap on the picture gives the wide view, the next one the view from your own
-bike (`onBike` in `world/camera.js`): over your hands and the bars, from about
-where your head is, leaning with the bike while the horizon stays level, and
-looking into a bend only a little. You and the road are seen through one lens,
-so the wheel stands on it. What you see of yourself is a finer model, without a
-head or a body, whose arms come from under the picture. Who is so near the
+Its three views are from your own bike, from behind you, and wide. A tap on the
+left half of the picture goes one further out, on the right half one nearer, and
+past the last they begin again. The camera glides from the one to the other
+(`between` in `world/camera.js`): onto your bike it comes up behind you, and your
+back fades just before it is where the camera goes.
+
+From your bike (`onBike`) you look over your hands and the bars, from the height
+of your chest: from your eyes only a very wide lens has both the bars and the
+road in it, and that draws out all that is aside and makes who rides ahead thin.
+The lens sees as far to its corners in every shape of picture. The camera goes
+aside with the leaning bike while the horizon stays level, and looks into a bend
+only a little. You and the road are seen through one lens, so the wheel stands on
+it. What you see of yourself is a finer model, without a head or a body, whose
+arms come from under the picture. Who is so near the
 camera that the lens would cut a hole in them is drawn last, through the same
 lens beginning nearer (`nearBy` in `passes.js`).
 

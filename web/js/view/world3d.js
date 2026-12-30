@@ -15,8 +15,9 @@
 import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at, place } from '../engine/route.js';
-import { BACK, EX, Grid, Ground, Held, KINDS, MATERIALS, NEAR, ONBIKE, PLANTS, ROAD_STEP, TREES, camera, eyesAt, half, hidden, lens, onBike, materialPicture,
+import { BACK, EX, Grid, Ground, Held, KINDS, MATERIALS, NEAR, ONBIKE, PLANTS, ROAD_STEP, TREES, between, camera, eyesAt, half, hidden, lens, onBike, materialPicture,
   acrossAt, LEVELS, liftOf, pathAt, riseAt, placer, room, lookOf, stretched, turnedBy } from '../engine/seen.js';
+import { smooth } from '../engine/world/maths.js';
 import { FITS } from '../engine/fittings.js';
 import { FRONT_AT } from '../engine/things.js';
 import { wordsOf } from '../engine/looks.js';
@@ -40,7 +41,7 @@ import { linked, pause, program } from './programs.js';
 import { COVER_UNIT, RELIEF_UNIT, Relief } from './relief.js';
 import { RIDER_CORNER, laidOut, packed, riderModel } from './body3d.js';
 import { bound, ready as body } from './human.js';
-import { lookFor, lowOf, pose } from './rider3d.js';
+import { lookFor, lowOf, pose, swing } from './rider3d.js';
 import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
 import { CAST_VS, DEPTH_FS, FAR_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
 import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
@@ -495,7 +496,7 @@ export class World3D {
   // The room across the road at d, for engine/bunch.js: less where a car comes.
   across(d) { d -= this.from; return makeWay(acrossAt(this.path, this.route, d), at(this.route, d).x, this.actors.coming); }
 
-  // s: as World's: {route, d, dt, eye, riders, wider}, bars (seen from my bike, over its bars), turned (engine/world/camera.js's dragged),
+  // s: as World's: {route, d, dt, eye, riders, wider}, bars (how far the camera is onto my bike, 0 behind me to 1 over its bars), turned (engine/world/camera.js's dragged),
   // clock: the ride's, s, the same for all in it (engine/actors.js's driving), and cam: the camera, where it does not go by the rider (stage.js).
   draw(s) {
     if (!this.ready) return;
@@ -510,15 +511,18 @@ export class World3D {
     // The part of the screen the numbers leave free: the picture is made
     // for that, and goes on under them.
     const fr = s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame : { x: 0, y: 0, w, h };
-    // From one view to the other at once. Which way it looks as the rider dragged it (turned) comes over that.
-    const me = s.bars && s.riders.find(r => r.me), dt = s.dt || 0.03, side = pathAt(this.path, this.route, s.d, s.eye || 0), was = !!me === !!this.bars ? this.aim : null;
-    this.bars = !!me;
-    this.aim = me ? onBike(this.place, s.d, side, this.#stance(me), lowOf(me), was, dt)
-      : camera(this.place, s.d, side, was, dt, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr));
+    // Behind me (aim), over my bars (eyes), or on its way between the two. Which way each looks as the rider dragged it (turned) comes over that.
+    const me = s.bars && s.riders.find(r => r.me), dt = s.dt || 0.03, side = pathAt(this.path, this.route, s.d, s.eye || 0);
+    const k = this.bars = me ? +s.bars : 0;
+    const mine = k > 0 && this.#stance(me);
+    if (mine) mine.roll += swing(this.pedal.get(me.id) || 0, me.sprinting) / 2; // I go half as far aside as the bike under me
+    this.eyes = mine ? onBike(this.place, s.d, side, mine, lowOf(me), this.eyes, dt, half(fr)) : null;
+    this.aim = k < 1 ? camera(this.place, s.d, side, this.aim, dt, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr)) : null;
     const across = acrossAt(this.path, this.route, s.d), free = 1.9, ground = this.parts.get(this.at).ground, i = this.place.ride(s.d, side);
-    this.cam = s.cam || turnedBy(this.aim, s.turned || STRAIGHT, me ? null : i, { left: (s.eye || 0) - across.lo + free, right: across.hi - (s.eye || 0) + free },
-      (x, y) => (ground.inside(x, y) ? ground.at(x, y) : -Infinity));
-    const view = lens(this.cam, w, h, fr, me ? ONBIKE.near : NEAR);
+    const turn = (cam, me) => cam && turnedBy(cam, s.turned || STRAIGHT, me, { left: (s.eye || 0) - across.lo + free, right: across.hi - (s.eye || 0) + free },
+      (x, y) => (ground.inside(x, y) ? ground.at(x, y) : -Infinity)), [behind, over] = [turn(this.aim, i), turn(this.eyes, null)];
+    this.cam = s.cam || (behind && over ? between(behind, over, k) : behind || over);
+    const view = lens(this.cam, w, h, fr, k ? ONBIKE.near : NEAR);
     this.nearView = lens(this.cam, w, h, fr, 0.08, 30);
     const cam = this.cam;
     const scale = this.scale;
@@ -553,7 +557,7 @@ export class World3D {
     const { cam } = this, ground = this.parts.get(this.at).ground, out = [];
     for (const r of s.riders) {
       const { p, off, dir, up, roll } = this.#stance(r), { x, y } = p;
-      const mine = r.me && this.bars, q = mine ? [w / 2, 0, 1, 1e3] : view.project(x, y, p.z + 0.04) || (this.bars ? this.nearView.project(x, y, p.z + 1) : null);
+      const mine = r.me && this.bars > 0, q = mine ? [w / 2, 0, 1, 1e3] : view.project(x, y, p.z + 0.04) || (this.bars ? this.nearView.project(x, y, p.z + 1) : null);
       const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
       this.pedal.set(r.id, turned);
       // Nor one the camera would ride through: the picture would be from inside it.
@@ -563,7 +567,8 @@ export class World3D {
       const at = [x, y, p.z * EX + 0.1 * liftOf(q[2])], look = lookFor(r), stand = eyes => bound(standing(pose(turned, r.d, r, look, eyes), dir, up, roll), look.woman);
       const ahead = [Math.sin(dir) * Math.cos(up), Math.cos(dir) * Math.cos(up), Math.sin(up)];
       out.push({ r, q, at, off, turned, ahead, look, close: !r.ghost && (mine || q[2] < view.near + LONG), fine: this.detail > 0 && !this.plain && q[3] > FINE,
-        bones: stand(null), own: mine && stand(eyesAt(lowOf(r))) });
+        // As the camera comes onto my bike the rest of me fades (whole) right before it is where I am, and my arms go to where I see them from there.
+        bones: stand(null), own: mine && stand([...eyesAt(lowOf(r)), smooth(0.85, 1, this.bars)]), whole: mine ? 1 - smooth(0.8, 0.95, this.bars) : 0 });
     }
     return out;
   }

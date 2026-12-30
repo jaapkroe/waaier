@@ -115,15 +115,16 @@ function bend(a, c, l0, l1, to) {
 }
 
 const PLAIN = lookOf('', '#888888');
+// Sprinting, the bike leans from side to side under the rider, about the road: rad.
+export const swing = (a, sprinting = 0) => Math.sin(a) * sprinting * 0.13;
 // The bones of a rider, 16 numbers each, column by column. a: the cranks' angle, 0 with the right foot
 // down; rolled: m the wheels have gone; how: its modes (riding()), each 0 to 1; look: lookOf's. eyes: of my own as I see myself
-// from there (engine/world/camera.js's eyesAt), my arms come from under them, into the foot of the picture.
+// from there (engine/world/camera.js's eyesAt), my arms come from under them, into the foot of the picture; a third number: how far they have, 0 to 1.
 export const lowOf = ({ racing = 0, sprinting = 0 }) => Math.max(racing, sprinting);
 export function pose(a, rolled = 0, { racing = 0, sprinting = 0 } = {}, look = PLAIN, eyes = null) {
   const out = new Float32Array(16 * BONES_N), build = buildOf(look.woman), low = lowOf({ racing, sprinting });
   const put = (k, x, y, z, at) => out.set([...x, 0, ...y, 0, ...z, 0, ...at, 1], BONE[k] * 16);
-  // Sprinting, the bike leans from side to side under the rider, about the road.
-  const tilt = Math.sin(a) * sprinting * 0.13, ct = Math.cos(tilt), st = Math.sin(tilt);
+  const tilt = swing(a, sprinting), ct = Math.cos(tilt), st = Math.sin(tilt);
   const lean = ([x, y, z]) => [x * ct + z * st, y, z * ct - x * st];
   const X = lean([1, 0, 0]), Z = lean([0, 0, 1]), Y = [0, 1, 0];
   const turned = w => [add(Y.map(v => v * Math.cos(w)), Z, -Math.sin(w)), add(Y.map(v => v * Math.sin(w)), Z, Math.cos(w))];
@@ -158,7 +159,8 @@ export function pose(a, rolled = 0, { racing = 0, sprinting = 0 } = {}, look = P
     const knee = bend(hip, ankle, THIGH, SHIN, [s * 0.12, 1, 0.3]);
     limb('thigh' + k, 'shin' + k, hip, knee, ankle, 1);
     put('foot' + k, [1, 0, 0], foot, rise, ankle);
-    const shoulder = eyes ? [s * 0.17, eyes[0] - 0.02, eyes[1] - 0.42] : add(add(hips, spine, SPINE - 0.055), right, s * build.shoulder);
+    const own = add(add(hips, spine, SPINE - 0.055), right, s * build.shoulder);
+    const shoulder = eyes ? [s * 0.17, eyes[0] - 0.02, eyes[1] - 0.42].map((v, c) => lerp(own[c], v, eyes[2] ?? 1)) : own;
     const hand = lean([s * grip[0], grip[1], grip[2]]);
     const wrist = add(add(add(hand, X, s * WRIST[0]), Y2, WRIST[1]), Z2, WRIST[2]), elbow = bend(shoulder, wrist, UPPER, FORE, [s * look.elbows, -0.25, -0.6]);
     limb('arm' + k, 'fore' + k, shoulder, elbow, wrist, -1);
