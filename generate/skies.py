@@ -1,7 +1,7 @@
 """The skies of the 3D world: for each time of day and weather a picture of the sky all the way round, in
 web/skies/TIME-WEATHER.webp, but for broken cloud, which the app paints (docs/generate.md; how the world draws it: docs/world3d.md, "The sky").
 
-    python generate/skies.py [--only day-clear,evening-rain] [--seeds 1,2,3 --out DIR]
+    python generate/skies.py [--only day-fog,evening-rain] [--seeds 1,2,3 --out DIR]
 
 From the repository's root, with node (for the colours of web/js/engine/sky.js). Without --seeds each is made with the
 seed SKIES has for it, into web/skies/; with them, each seed of each into DIR, to choose from.
@@ -21,9 +21,9 @@ from model import Model
 # The seed of each, chosen from three made (--seeds 1,2,3): not two suns, no tree left on the horizon, and as little
 # alike as may be.
 SKIES = {
-    "morning-clear": 1, "morning-fog": 1, "morning-rain": 2,
-    "day-clear": 1, "day-fog": 2, "day-rain": 3,
-    "evening-clear": 2, "evening-fog": 1, "evening-rain": 3,
+    "morning-fog": 1, "morning-rain": 2,
+    "day-fog": 2, "day-rain": 3,
+    "evening-fog": 1, "evening-rain": 3,
 }
 # How wide and high it is made: all the way round, and the upper half and more.
 WIDE, HIGH = 4096, 1024
@@ -36,7 +36,6 @@ TIME = {
     "evening": "Evening, the sun low in the sky, a little above the horizon, golden light.",
 }
 WEATHER = {
-    "clear": "A clear blue sky with a few thin wisps of high cloud.",
     "fog": "Thick fog: a pale grey misty sky without any shape, everything soft and white-grey. The sun not to be seen.",
     "rain": "A rainy sky as a photo shows it: one even sheet of low pale grey cloud, bright, with veils of rain. "
             "The sun not to be seen.",
@@ -45,7 +44,7 @@ WEATHER = {
 
 def words(name):
     t, w = name.split("-")
-    return " ".join([LOOK, TIME[t] if w == "clear" else TIME[t].split(",")[0] + ".", WEATHER[w]])
+    return " ".join([LOOK, TIME[t].split(",")[0] + ".", WEATHER[w]])
 
 
 def haze(name):
@@ -87,7 +86,7 @@ def finish(pic, name):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--only", help="those named, as day-clear,evening-rain")
+    ap.add_argument("--only", help="those named, as day-fog,evening-rain")
     ap.add_argument("--seeds", help="instead of SKIES's: these, into --out")
     ap.add_argument("--out", default="web/skies")
     ap.add_argument("--raw", action="store_true", help="also the picture as it was made, into --out")

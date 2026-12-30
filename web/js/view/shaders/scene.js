@@ -14,6 +14,8 @@ import { LUMA, SOFT } from '../../engine/sky.js';
 // at its top and low; uTop.a: how much of it the clouds cover, 0..1, uLow.a:
 // 1 once they are painted. uSpan: how high the sky's picture reaches (rad; 0: none),
 // where the sun stands (rad from the north), and how far back into the wind the clouds over a place come from (m east and north).
+// uDome: how far the clouds went since their picture was painted (DOME), m east and north, and 1 where there is one, 2 where the next
+// comes over it; uDome.w: how much of that one.
 // uGale: the way the air goes, as long as it is hard (sky.js's blow), and how much of a storm it is, 0..1 (galeOf).
 export const SCENE = `layout(std140) uniform Scene {
   highp vec3 uSun; highp float uShine;
@@ -27,6 +29,7 @@ export const SCENE = `layout(std140) uniform Scene {
   highp vec4 uLow;
   highp vec4 uSpan;
   highp vec4 uGale;
+  highp vec4 uDome;
 };`;
 
 // The light on what faces n (of length 1), to be multiplied by its colour (a
@@ -91,13 +94,13 @@ export const CURVE = `highp float fall(highp vec2 p) { return dot(p, p) / ${(2 *
 // how thick they are over a place, 0 at their edges to some 2, fine: how far
 // those fray.
 // shaded: how much of the sun they let through to a place at (m).
-export const SKY_WIDE = 6144;
+export const SKY_WIDE = 12288;
 export const SKY_UP = 1200;
 export const CLOUDS = `uniform mediump sampler2DArray uWide;
 float thick(highp vec2 at, float fine) {
   highp vec2 u = at / ${SKY_WIDE.toFixed(1)};
-  vec4 c = textureLod(uWide, vec3(u, 1.0), fine > 0.0 ? 0.0 : 2.0);
-  float k = c.r + 0.35 * (c.a - 0.5), over = 1.0 - uTop.a;
+  vec4 c = textureLod(uWide, vec3(u, 1.0), fine > 0.0 ? 0.0 : 1.0);
+  float k = c.r + 0.75 * (c.a - 0.5), over = 1.0 - uTop.a;
   if (fine > 0.0) k -= fine * (0.17 * (1.0 - textureLod(uWide, vec3(u * 2.0, 1.0), 0.0).g) + 0.055 * (1.0 - textureLod(uWide, vec3(u * 7.0, 1.0), 0.0).b));
   return max((k - over) / 0.32, 0.0);
 }
@@ -106,10 +109,34 @@ float shaded(highp vec2 at) {
   return 1.0 - 0.7 * smoothstep(0.0, 0.7, thick(at + uToSun.xy / max(uToSun.z, 0.2) * ${SKY_UP.toFixed(1)} + uSpan.zw, 0.0));
 }`;
 
+// The picture of the clouds all round (view/clouds.js): which way a place on it (0..1) looks (skyWay), and where on it one looks that way (onDome). The nearer the
+// horizon the more of it there is. skyOver: where a way comes through the clouds' feet, m from the eye, as they lie round the earth, but
+// one so small (SKY_CURVE) that they go down to the horizon some 20 km off. skyGone: the way to look for what has since gone on by, m.
+export const SKY_CURVE = 200000;
+export const DOME = `const highp float DOME_K = 1.1;
+highp vec3 skyWay(highp vec2 u) {
+  highp float a = (u.x - 0.5) * 6.2831853, z = DOME_K * u.y / (1.0 + DOME_K - u.y), l = sqrt(max(1.0 - z * z, 0.0));
+  return vec3(sin(a) * l, cos(a) * l, z);
+}
+highp vec2 onDome(highp vec3 d) { return vec2(0.5 + atan(d.x, d.y) / 6.2831853, max(d.z, 0.0) * (1.0 + DOME_K) / (max(d.z, 0.0) + DOME_K)); }
+highp vec2 skyOver(highp vec3 d) { return d.xy * ${(2 * SKY_UP).toFixed(1)} / (sqrt(d.z * d.z + ${((2 * SKY_UP) / SKY_CURVE).toFixed(6)} * dot(d.xy, d.xy)) + d.z); }
+highp vec3 skyGone(highp vec3 d, highp vec2 by) {
+  highp vec2 p = skyOver(d) + by;
+  return normalize(vec3(p, ${SKY_UP.toFixed(1)} - dot(p, p) / ${(2 * SKY_CURVE).toFixed(1)}));
+}`;
+
+// The gusts that run over a field with the wind and lay its grass or its corn over, light where they do: 0..1 at a place, m (but for a whole
+// number of ORIGIN). The harder it blows the faster they go.
+export const GUSTS = `float gusts(highp vec2 at, float lod) {
+  highp vec2 u = (at - uGale.xy * 6.5 * uTime) / 512.0;
+  return smoothstep(0.42, 0.7, 0.65 * textureLod(uWide, vec3(u * 3.0, 1.0), lod).a + 0.35 * textureLod(uWide, vec3(u.yx * 11.0 + 0.3, 0.0), lod).g);
+}`;
+
 // The sky's picture (uSkyMap) the way d looks, at mip level lod,
 // lifted (after GRADED; HAZED), or where there is none its colours without clouds;
 // docs/world3d.md, "The sky".
 export const SKY_AT = `uniform sampler2D uSkyMap;
+${DOME}
 vec3 blue(highp vec3 d) {
   float up = max(d.z, 0.0), s = max(dot(d, uToSun), 0.0);
   vec3 top = uTop.rgb * mix(vec3(1.0), uTop.rgb, 0.9 * uShine), c = mix(uLow.rgb, top, 1.0 - exp2(-4.5 * up));
@@ -117,7 +144,11 @@ vec3 blue(highp vec3 d) {
   return mix(c, hazeTo(d), exp2(-22.0 * up));
 }
 vec3 skyAt(highp vec3 d, float lod) {
-  if (uSpan.x <= 0.0) return mix(blue(d), 0.5 * (uLow.rgb + uTop.rgb), 0.6 * uTop.a);
+  if (uSpan.x <= 0.0) {
+    if (uDome.z <= 0.0) return mix(blue(d), 0.5 * (uLow.rgb + uTop.rgb), 0.6 * uTop.a);
+    vec4 c = textureLod(uSkyMap, onDome(skyGone(d, uDome.xy)), lod);
+    return blue(d) * (1.0 - c.a) + c.rgb;
+  }
   return lifted(textureLod(uSkyMap, vec2(0.5 + (atan(d.x, d.y) - uSpan.y) / 6.2831853, 1.0 - asin(d.z) / uSpan.x), lod).rgb);
 }`;
 

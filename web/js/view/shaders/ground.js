@@ -4,7 +4,7 @@ import { ALONG, EX, MATERIALS, ORIGIN, PAINT_MAT, PARCEL, CONCRETE_MAT, RUN, STE
 import { FRONTS, FRONT_AT } from '../../engine/things.js';
 import { GROUNDS } from '../paintings.js';
 import { OPEN, SUNLIT } from '../shadows.js';
-import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, SKY_AT, TINT } from './scene.js';
+import { CLOUDS, CURVE, GRADED, GUSTS, HAZE, HAZED, LIGHT, SCENE, SKY_AT, TINT } from './scene.js';
 
 const f3 = v => v.toFixed(3), f6 = v => v.toFixed(6);
 const N = MATERIALS.length;
@@ -138,6 +138,7 @@ ${LIGHT}
 ${GRADED}
 ${SKY_AT}
 ${CLOUDS}
+${GUSTS}
 ${TINT}
 // Of each material, in as few lists as can be: its plain colour; how large its picture
 // is, m, how much of PATCHY, whether it is land (1) or laid in ROWS (-1), and 0 where it lies under what stands over it (MATERIALS:
@@ -404,7 +405,7 @@ vec3 waves(vec3 c, vec3 l, float s, highp vec2 dx, highp vec2 dy) {
   float wind = mix(0.2, 1.2, smoothstep(0.4, 0.62, gust.g + 0.25 * (warp.r - 0.5))) * min(0.35 + 0.65 * length(uGale.xy), 1.5);
   for (int i = 0; i < ${WAVES.length}; i++) {
     highp vec4 w = WAVES[i];
-    float seen = 1.0 - smoothstep(0.15, 0.5, pixel * length(w.xy)), a = w.w * wind * own[i % 3] * (0.1 + 0.9 * open);
+    float seen = 1.0 - smoothstep(0.15, 0.5, max(abs(dot(dx, w.xy)), abs(dot(dy, w.xy))) / ${f3(ORIGIN)}), a = w.w * wind * own[i % 3] * (0.1 + 0.9 * open);
     slope += normalize(w.xy) * a * seen * cos(6.2831853 * fract(dot(t, w.xy) - uTime / 3600.0 * w.z + 3.0 * warp.g + (i < 2 ? 0.6 : 1.6) * fine.r));
     rough += 0.5 * a * a * (1.0 - seen * seen);
   }
@@ -429,8 +430,23 @@ vec3 waves(vec3 c, vec3 l, float s, highp vec2 dx, highp vec2 dy) {
     foam = sea * max(smoothstep(0.8, 1.0, 0.62 * crest.x + 0.3 * crest.y + 0.9 * (torn - 0.42)),
       0.6 * uGale.z * smoothstep(0.53, 0.66, along + 0.12 * crest.x));
   }
+  // Ripples on them, finer than those waves, near by: two nets of them that go through each other.
+  float small = 1.0 - smoothstep(0.12, 0.7, sqrt(length(dx) * length(dy)));
+  if (small > 0.0) {
+    highp vec2 at = t * 181.0, go = uGale.xy * uTime * 0.13;
+    vec2 a = textureGrad(uWide, vec3(at - go, 1.0), dx * ${f6(181 / ORIGIN)}, dy * ${f6(181 / ORIGIN)}).gb;
+    vec2 b = textureGrad(uWide, vec3(at.yx * 1.37 + go.yx * 0.8, 1.0), dx * ${f6(248 / ORIGIN)}, dy * ${f6(248 / ORIGIN)}).bg;
+    slope += (a + b - 1.08) * 0.4 * small * (0.35 + wind) * (0.2 + 0.8 * open);
+  }
+  // Where the sea or a lake runs up its shore the water breaks, white, now higher and now lower.
+  float edge = vWet.z + 0.07 * sin(uTime * 0.9 + 9.0 * warp.g + 5.0 * fine.g) + 0.16 * (fine.b - 0.5);
+  foam = max(foam, 0.75 * step(vWet.z, 0.999) * open * small * smoothstep(0.66, 0.56, edge) * smoothstep(0.35, 0.6, fine.r + 0.25 * warp.b));
   highp vec3 n = normalize(vec3(-slope, 1.0)), r = reflect(v, n), h = normalize(uToSun - v);
-  r = normalize(vec3(r.xy, abs(r.z) + 1.2 * rough / max(abs(v.z), 0.05)));
+  // Where the wind ruffles it far off it is darker and bluer, in lanes; where it lies still it is as pale as the sky it shows.
+  float lane = textureGrad(uWide, vec3(t.x, t.y * 3.0 - t.x, 1.0), dx * ${f6(3 / ORIGIN)}, dy * ${f6(3 / ORIGIN)}).a, lanes = smoothstep(0.35, 0.65, 0.55 * gust.g + 0.45 * lane);
+  rough *= mix(0.45, 1.5, lanes);
+  // What one sees of far waves is their near sides, which look up: so it is as blue as the sky higher up, not as pale as at the horizon.
+  r = normalize(vec3(r.xy, abs(r.z) + 3.2 * rough / max(abs(v.z), 0.05)));
   float f = 0.02 + 0.98 * pow(1.0 - max(-dot(v, n), 0.02), 5.0) * (1.0 - min(25.0 * rough, 0.35)) * (0.55 + 0.45 * open);
   // How much steeper a wave has to stand here to show the sun.
   highp vec2 tilt = h.xy / max(h.z, 0.05) + slope;
@@ -515,6 +531,7 @@ void main() {
     }
     vec3 g = vec3(0.0);
     vec2 slope = vec2(0.0);
+    float blows = 0.0; // of what is here the wind goes over
     high = 0.0;
     low = 0.5 - 0.35 * worn.r - 0.65 * wide.g;
     for (int i = 0; i < 3; i++) if (w[i] > 0.0) {
@@ -543,12 +560,16 @@ void main() {
       // Where two meet, the higher of them.
       float at = w[i] * exp2(6.0 * near * (p.a - 0.5));
       g += at * p.rgb;
+      // A crop, and what is green or heath, but not a wood's floor.
+      blows += at * (field ? 1.0 : step(0.55, MADE[m].y) * MADE[m].y * MADE[m].w);
       slope += at * steep;
       high += at * p.a;
       all += at;
     }
     all = max(all, 1e-6);
     c = g / all;
+    blows = blows / all * (1.0 - water) * (1.0 - smoothstep(600.0, 1500.0, away));
+    if (blows > 0.02 && !road) c *= mix(vec3(1.0), mix(vec3(0.93, 0.94, 0.95), vec3(1.17, 1.15, 1.08), gusts(vW, max(0.0, log2(max(length(dx), length(dy)) * 8.0)))), blows);
     high /= all;
     slope /= all;
     highp vec3 to = slope.x * across + slope.y * up2;

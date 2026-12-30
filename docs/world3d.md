@@ -528,13 +528,22 @@ to every shader once a picture.
 ### The sky
 
 The app paints it: blue, deeper overhead, the sun, and clouds that drift with
-the wind: heaps on a flat foot, white on the side of the sun and grey in their
-own shade. The shader looks through them in a few steps (`painted` in
-`shaders/sky.js`). They go with the wind, as the rain falls aslant in it. How
-much of the sky they cover is one number, so it can change slowly. They throw
-their shadows over the land and over you. If the server has a photo of such a sky made by [a
-model](generate.md), it shows that, except with broken cloud, as a photo stands
-still.
+the wind: heaps on a flat foot, in ranks down to the horizon, white on the side
+of the sun, grey in their folds and shining at their edges before it, and high
+over them thin streaks of ice.
+
+To look through such clouds in steps, and from each step towards the sun, is far
+too much for every pixel of every picture. So a picture of the whole sky is
+painted ahead (`clouds.js`, `shaders/clouds.js`), a small part of it in each
+picture of the ride. What shows is the last one that is whole, moved on with the
+wind and with you, which then goes over into the new one; so a pixel of the sky
+costs a look or two. The water, the windows and a wet road mirror that same
+picture. How wide it is, `sky` in `LEVELS` says.
+
+They go with the wind, as the rain falls aslant in it. How much of the sky they
+cover is one number, so it can change slowly. They throw their shadows over the
+land and over you. Of fog and of rain the server may have a photo made by [a
+model](generate.md), and then that shows.
 
 ## Drawing it
 
@@ -544,7 +553,7 @@ page stays light (`choice3d.js`). The shaders are in `web/js/view/shaders/`.
 
 ### A picture, pass by pass
 
-`PASSES` in `web/js/view/passes.js` is the order: the sun's maps for the
+`PASSES` in `web/js/view/passes.js` is the order: a part of the clouds, the sun's maps for the
 shadows and what the water mirrors, then the land, the roads and houses, their
 fittings, what lies flat on the road, the riders, who is along it, the sky,
 what you can see through, the leaves and the plants, and last all of it to the
@@ -593,7 +602,8 @@ with wide patches of wear over it: cracks and repairs in the asphalt, lush and
 dry spots in the grass, some metres wide and some hundreds. Farmland lies in
 parcels with straight sides, each with its own crop, its rows along it, tracks
 of wheels and grass round it (`fieldAt` in `land.js`, `parcel` in the shader).
-Setts lie in rows across their road, and asphalt is worn where the wheels go.
+The gusts of the ride's wind run over the crops and the grass, light where they
+lay them over (`gusts`). Setts lie in rows across their road, and asphalt is worn where the wheels go.
 Where two meet, the grass stands over the gravel instead of fading into it. On a
 steep face the picture lies against it, so that it is not drawn out; rock has
 ledges there, cracks and streaks of water (`ledges` in the shader). Far off it
@@ -636,7 +646,7 @@ water mirrors the sky alone. From force 6 on (`galeOf` in `sky.js`) the sea runs
 the wind in long waves with foam on their crests and in streaks between them, water
 inland half as much, and its spray blows over a road beside it (`spray` in
 `world.js`). The wind ruffles it in patches and leaves it still
-between them, and waves too small to see from afar smear what it mirrors up and
+between them, near by in ripples and far off in lanes, the sea breaks on its shore, and waves too small to see from afar smear what it mirrors up and
 down. At the shore you look through it at the wet bottom.
 
 ### Shadows
@@ -653,15 +663,24 @@ wheels.
 ### The riders
 
 A person on a racing bike, 1.7 m to the helmet, with bones, so the legs go
-round as fast as yours do (`rider3d.js`, their shape in `body3d.js`). They are
-as lean as who rides a lot, with the thighs and calves of it, and a face. The
-bike (`bike3d.js`) is an aero one, with deep rims, disc brakes, a chain over
-its cogs, bottles, and taped bars, which the hands hold with their fingers
-round them: they hang on bones of their own, which lie on the bars. The shader
-draws the rest as small as a pixel shows it (`DRESS`): the pockets, the zip and
-the folds of the jersey, the air holes of the helmet, the eyes, the turns of
-the tape, and the shade of a hem on the skin under it. What is painted, glass
-or steel shines (`GLOSS`). Far off a rider is a simpler model.
+round as fast as yours do (`rider3d.js`). The body is that of a man or a
+woman, one skin from the neck to the ankles, made beforehand from a model of
+real people ([generated pictures](generate.md#the-riders)) in
+`web/riders/body.bin`, which `human.js` reads. They are as lean as who rides a
+lot; who weighs more has more of a belly. Each corner of the skin follows up to
+four bones, so knees, hips and shoulders bend as one. `body3d.js` puts the
+head's hair, helmet and glasses on it, the shoes, and the bike (`bike3d.js`):
+an aero one, with deep rims, disc brakes, a chain over its cogs, bottles, and
+taped bars, which the hands hold with their fingers round them.
+
+The shader draws the rest as small as a pixel shows it (`DRESS`): the pockets
+and the zip of the jersey, the air holes of the helmet, the brows and the eyes,
+the turns of the tape. Cloth folds at the waist and from the arms, and the
+light falls on the folds as on any shape. Light goes a little way through skin,
+so it is redder where it turns from the sun. How much of the sky each spot of
+the body sees is worked out beforehand, so it is darker under the arms and
+between the legs. What is painted, glass or steel shines (`GLOSS`). Far off a
+rider is a simpler model.
 
 By how hard you ride you sit up, get down in
 the drops, or stand and sprint. You wear what you picked in the wardrobe

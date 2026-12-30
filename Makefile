@@ -49,12 +49,15 @@ worlds: ## the 3D worlds of our routes in web/worlds/, not in git: some 15 minut
 
 # With a GPU and Python with diffusers (docs/generate.md): PYTHON=~/venv/bin/python for one of its own.
 PYTHON ?= python3
-skies: ## the 3D world's skies in web/skies/, not in git: with a GPU, some 10 minutes (ONLY=day-clear,evening-rain for some)
+skies: ## the 3D world's skies in web/skies/, not in git: with a GPU, some 10 minutes (ONLY=day-fog,evening-rain for some)
 	$(PYTHON) generate/skies.py $(if $(ONLY),--only $(ONLY))
 textures: ## the pictures of what the 3D world is made of in web/textures/, not in git: with a GPU, some 7 minutes (ONLY=grass,asphalt for some)
 	$(PYTHON) generate/textures.py $(if $(ONLY),--only $(ONLY))
 plants: ## the pictures of the 3D world's trees and plants in web/plants/, not in git: with a GPU, some 3 minutes (ONLY=broad,grass for some)
 	$(PYTHON) generate/plants.py $(if $(ONLY),--only $(ONLY))
+
+riders: ## the bodies of the riders, web/riders/body.bin, from MakeHuman's people in DATA (docs/generate.md): a minute, no GPU
+	$(PYTHON) generate/riders.py --data $(DATA)
 
 previews: ## the picture of each route in the route choice, web/previews/, from its world: some 40 minutes (IDS="huez ronde" for some)
 	node routes/previews.mjs $(IDS)
@@ -127,4 +130,4 @@ follow: ## run the image GitHub builds of main, and each newer one by itself (do
 	printf '[Timer]\nOnCalendar=\nOnCalendar=*:0/10\nRandomizedDelaySec=1m\n' >$(HOME)/.config/systemd/user/podman-auto-update.timer.d/often.conf
 	systemctl --user daemon-reload && systemctl --user restart waaier && systemctl --user enable --now podman-auto-update.timer
 
-.PHONY: help dev test lint ui worlds skies textures plants previews countries pictures views vendor app ios apk image unit install deploy follow
+.PHONY: help dev test lint ui worlds skies textures plants riders previews countries pictures views vendor app ios apk image unit install deploy follow

@@ -1,4 +1,4 @@
-// The racing bike of a rider in the 3D world (body3d.js's riderModel), and the hands that hold it: an aero frame, deep rims,
+// The racing bike of a rider in the 3D world (body3d.js's riderModel): an aero frame, deep rims,
 // disc brakes, and bars and stem in one. on(bone, part): what is made next hangs there; S: the shapes it is made with; F: how
 // fine (FINENESS). In mm here, x to the right, y ahead, z up: from the road under the bike, or from the hub or the axle it turns on.
 import { BOTTOM, CRANK, FRONT, REAR, SADDLE, WHEEL } from './rider3d.js';
@@ -122,32 +122,4 @@ export function bikeOf(on, { sweep, cord, tube, lump, cuts, band, hoop }, F) {
   hoop([[60, 97], [59, 74], [54, 74], [54, 97]], F.hoop * 0.75);
   on('cranks', 'steel');
   hoop([[56.5, 101], [56.5, 96], [54, 96], [54, 101]], F.hoop * 0.75);
-}
-
-// A hand on the bars, from the middle of its grip: y along the bar to where the thumb and the first finger are, z to the palm on
-// it, x outward (mirrored on the left). The back of the hand: its middle, half of it across, and half of it thick.
-const BACK = [[0, -82, 36, 19, 1, -2, 1, 1, 13], [1, -66, 36, 22, 0, -4, 2, 1, 15], [4, -48, 35, 26, -3, -6, 4, 1, 16], [10, -20, 31, 25, -13, -9, 6, 1, 14],
-  [20, 5, 23, 17, -23, -11, 8, 1, 11], [26, 15, 16, 13, -19, -9, 6, 0, 7]];
-// The fingers from the knuckle: the middle of each joint, and how thick it is there. The first lies on the lever.
-const FINGERS = [
-  [[13, 26, 25, 9.8], [24, 46, 19, 9], [31, 61, 5, 9], [26, 71, -11, 8], [13, 75, -22, 6.8]],
-  [[22, 13, 21, 10.2], [35, 27, 12, 9.2], [40, 35, -5, 9.2], [30, 38, -20, 8.2], [13, 38, -28, 7]],
-  [[30, 2, 14, 9.8], [41, 11, 2, 9], [41, 16, -14, 9], [28, 17, -26, 8], [12, 17, -30, 6.8]],
-  [[36, -10, 6, 8.8], [44, -4, -5, 8], [40, -2, -19, 7.8], [27, -1, -28, 7], [12, -1, -30, 6]],
-];
-const THUMB = [[-4, -46, 27, 13], [-14, -22, 19, 12], [-21, 2, 10, 9.6], [-22, 22, 4, 8.8], [-18, 40, -1, 7.4], [-14, 48, -4, 6]];
-
-export function handOf(on, { loft, cord }, F, side) {
-  const s = side === 'L' ? -1 : 1, near = F.along > 1, mirror = r => r.map((v, i) => (i % 3 ? v : s * v)), cordOf = rows => cord(rows.map(([x, ...r]) => [s * x, ...r]), F.finger);
-  on('hand' + side, 'hand');
-  loft(BACK.filter((_, i) => near || i % 2 === 0).map(mirror));
-  if (near) FINGERS.forEach(cordOf);
-  // Far off the four of them are one.
-  else loft([1, 2, 4].map(j => {
-    const [a, b] = [FINGERS[0][j], FINGERS[3][j]];
-    return [0, 1, 2].map(i => (a[i] + b[i]) / 2).concat((b[0] - a[0]) / 2, (b[1] - a[1]) / 2 - 7, (b[2] - a[2]) / 2, 7, 0, j - 5);
-  }).map(mirror));
-  if (!near) return;
-  on('hand' + side, 'thumb');
-  cordOf(THUMB);
 }

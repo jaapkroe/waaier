@@ -85,17 +85,20 @@ try {
     window.fetch = real;
     out.after = ground();
     out.gl = gl.getError();
-    // The sky by day straight up from the horizon, with fewer and more clouds: how much of it is not blue.
-    const [{ Light }, { SKY_FS, SKY_VS }, { skyOf }] = await Promise.all(['/js/view/light.js', '/js/view/shaders/sky.js', '/js/engine/sky.js'].map(x => import(x)));
-    const p = gl.createProgram();
-    for (const [kind, src] of [[gl.VERTEX_SHADER, SKY_VS], [gl.FRAGMENT_SHADER, SKY_FS[2]]]) { const s = gl.createShader(kind); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); }
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p));
-    const u = k => gl.getUniformLocation(p, k), target = gl.createTexture();
-    gl.useProgram(p);
-    for (const [k, unit] of [['uWide', 10], ['uSkyMap', 3]]) gl.uniform1i(u(k), unit);
-    gl.uniformBlockBinding(p, gl.getUniformBlockIndex(p, 'Scene'), 0);
-    gl.bindVertexArray(gl.createVertexArray());
+    // The sky by day, looking away from the sun, 45° up, with fewer and more clouds: how much of it is not blue. And broken
+    // cloud 5 s on, as its picture of before is moved with the wind, not yet gone over into a new one: how far that is from one painted then, and from the one of before.
+    const [{ Light }, { SKY_FS, SKY_VS }, { skyOf }, { CLOUD_UNITS, Clouds }, { linked, program }] = await Promise.all(
+      ['/js/view/light.js', '/js/view/shaders/sky.js', '/js/engine/sky.js', '/js/view/clouds.js', '/js/view/programs.js'].map(x => import(x)));
+    const programs = [], make = (...x) => { const q = program(gl, ...x); programs.push(q); return q; }, sky = make(SKY_VS, SKY_FS), l = new Light(gl, skyOf({}), () => {}), target = gl.createTexture();
+    const heaven = new Clouds(gl, make, 1024);
+    for (const q of programs) {
+      await linked(gl, q);
+      l.bind(q.p, q.u);
+      gl.useProgram(q.p);
+      for (const [k, unit] of Object.entries({ uWide: 10, ...CLOUD_UNITS })) if (q.u[k]) gl.uniform1i(q.u[k], unit);
+    }
+    const vao = gl.createVertexArray();
+    gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
     gl.enableVertexAttribArray(0);
@@ -103,25 +106,37 @@ try {
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, target);
     gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, 128, 128);
-    out.sky = [0, 0.45, 0.6, 1].map(cover => {
-      const l = new Light(gl, skyOf({}), () => {});
+    const seen = (cover, time, anew) => {
       l.L.clouds.cover = cover;
-      l.write(0, true);
+      if (anew) heaven.shown = null;
+      l.write(time, true);
+      heaven.tick({ light: l, cam: { x: 0, y: 0 }, time });
       gl.bindFramebuffer(gl.FRAMEBUFFER, f);
       gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, target, 0);
+      gl.disable(gl.DEPTH_TEST);
       gl.viewport(0, 0, 128, 128);
-      // Looking away from the sun, 45° up.
+      gl.useProgram(sky.p);
+      gl.bindVertexArray(vao);
       const way = l.L.sun.slice(0, 2).map(v => -v / Math.hypot(l.L.sun[0], l.L.sun[1])), r = Math.SQRT1_2;
-      gl.uniformMatrix3fv(u('uRay'), false, [way[1], -way[0], 0, -way[0] * r, -way[1] * r, r, way[0] * r, way[1] * r, r]);
-      gl.uniform1f(u('uHorizon'), -2);
-      gl.uniform2f(u('uEye'), 0, 0);
+      gl.uniformMatrix3fv(sky.u.uRay, false, [way[1], -way[0], 0, -way[0] * r, -way[1] * r, r, way[0] * r, way[1] * r, r]);
+      gl.uniform1f(sky.u.uHorizon, -2);
+      gl.uniform2f(sky.u.uGone, ...(heaven.gone || [0, 0]));
       gl.drawArrays(gl.TRIANGLES, 0, 3);
       const px = new Uint8Array(4 * 128 * 128);
       gl.readPixels(0, 0, 128, 128, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return px;
+    };
+    out.sky = [0, 0.31, 0.45, 1].map(cover => {
+      const px = seen(cover, 0, true);
       let grey = 0;
       for (let k = 64 * 128 * 4; k < px.length; k += 4) if (px[k + 2] - px[k] < 40) grey++;
       return grey / (64 * 128);
     });
+    const off = (a, b) => a.reduce((sum, v, k) => sum + Math.abs(v - b[k]), 0) / a.length;
+    const before = seen(0.45, 0, true), moved = seen(0.45, 5, false), after = seen(0.45, 5, true);
+    out.moved = [off(moved, after), off(before, after)];
+    out.skyGl = gl.getError();
+    heaven.close();
     m.close();
     return out;
   });
@@ -192,7 +207,9 @@ try {
   console.log('ok  a model\'s picture takes the place of its own alone');
   const [none, few, more, full] = got.sky;
   assert.ok(none < 0.02 && few > none + 0.02 && more > few + 0.1 && full > 0.95, `the clouds in the sky: ${got.sky.map(v => v.toFixed(2))}`);
-  console.log('ok  the sky has the more clouds the more they cover, none to all of it');
+  assert.equal(got.skyGl, 0);
+  assert.ok(got.moved[0] < 0.6 * got.moved[1], `moved with the wind they are where they would be painted: ${got.moved}`);
+  console.log('ok  the sky has the more clouds the more they cover, none to all of it, and they go with the wind');
   const wrong = await page.evaluate(async () => {
     const [{ World }, { World3D }, { unpack }] = await Promise.all(['/js/view/world.js', '/js/view/world3d.js', '/js/engine/route.js'].map(x => import(x)));
     const route = unpack(await (await fetch('/roads/huez.json')).json()), out = [];

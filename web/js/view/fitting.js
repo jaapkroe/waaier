@@ -24,7 +24,7 @@ export function fitting() {
   const open = async with3d => {
     const own = (canvas = h('canvas'));
     fill(el, own);
-    const made = with3d ? (await import('./fitting3d.js').catch(() => null))?.three(own) : null;
+    const made = with3d ? (await Promise.all([import('./fitting3d.js'), import('./human.js').then(m => m.ready())]).catch(() => null))?.[0].three(own) : null;
     if (canvas !== own) { made?.stop(); return; }
     if (made) own.addEventListener('webglcontextlost', () => { if (gpu) { gpu = null; open(false); } });
     else if (with3d) { open(false); return; }
