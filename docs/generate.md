@@ -6,8 +6,9 @@ riders are made of, and the leaves, bark and plants. That happens once, on a
 computer with a GPU, not in the app. The [riders' bodies](#the-riders) are made
 beforehand too, and need no GPU.
 
-And of roads, walls, roofs and ground there are photos to be had, for which no
-GPU is needed ([the scans](#the-scans)).
+And of roads, walls, roofs, ground, leaves and bark there are photos to be had,
+for which no GPU is needed ([the scans](#the-scans), [real leaves and
+bark](#real-leaves-and-bark)).
 
 The pictures are not in git. `make skies`, `make textures`, `make plants` and
 `make photos` put them in `web/skies/`, `web/textures/`, `web/plants/` and
@@ -90,6 +91,24 @@ photographed on white and cut out, without the studio's shadows and without a
 light rim. Bark is made like a material. Each is brought to its plain colour,
 with its lights and darks kept, so that the world's own colour for each kind
 still counts. Five seconds each.
+
+## Real leaves and bark
+
+Most trees can do without the model: `generate/leaves.py` makes their pictures
+from photos of real leaves, needles and bark, and needs no GPU, only Python with
+Pillow and numpy, and node:
+
+    make photos [ONLY=oak,bark]
+
+The photos are scans of the same two sites as [those of the roads and
+walls](#the-scans). The script cuts out each leaf and lays a spray of them on
+twigs, the way `web/js/view/leaves.js` paints one, but each leaf with its
+shadow on the next. The bark is a part of a scan, so that its furrows show from
+the bike. A minute and a half in all.
+
+They go into `web/plants/` under the same names as the model's, so whichever is
+made last is what you see: `make photos` after `make plants`. The plants, the
+bare twigs, the palm and the birch's bark have no scan and stay as they are.
 
 ## The riders
 

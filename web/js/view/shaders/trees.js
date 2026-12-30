@@ -124,16 +124,17 @@ void main() {
 const LEAVES = `uniform mediump sampler2DArray uLeaves;
 flat in vec2 vLies;
 // What a card has at a place on its picture. Where that lies on it more than once, the leaves go on over all of it, laid twice, half
-// a picture aside and the lower ones darker, so that no row of them shows; and the card has a ragged edge and holes of its own.
-vec4 spray(highp vec2 at, float layer) {
-  if (vLies.x < 1.5) return texture(uLeaves, vec3(at, layer));
+// a picture aside and the lower ones darker, so that no row of them shows; and the card has a ragged edge of its own.
+// there: how much of it is there, 0 to 1 (edge): it goes twig by twig, never half through.
+vec4 spray(highp vec2 at, float layer, float there) {
+  if (vLies.x < 1.5) return texture(uLeaves, vec3(at, layer)) * vec4(1.0, 1.0, 1.0, there);
   highp vec2 u = at / vLies.x, v = at + vLies.y * vec2(7.3, 3.9);
   vec4 t = texture(uLeaves, vec3(v, layer)), under = texture(uLeaves, vec3(v + 0.5, layer)) * vec4(vec3(0.78), 1.0);
   t = mix(under, t, clamp(t.a * 3.0 - 0.8, 0.0, 1.0));
   float s = vLies.y * 43.0, n = sin(13.0 * u.x + 2.5 * sin(8.0 * u.y + s) + s) * sin(12.0 * u.y + 2.5 * sin(9.0 * u.x + 1.7 * s));
   n += 0.35 * sin(31.0 * u.x + s) * sin(29.0 * u.y + s);
   t.rgb *= 1.04 + 0.12 * n; // some of its twigs lie deeper than others
-  t.a *= smoothstep(1.0, 0.85, 2.0 * length(u - 0.5) + 0.3 * n) * smoothstep(-0.62, -0.42, n);
+  t.a *= smoothstep(1.0, 0.85, 2.0 * length(u - 0.5) + 0.3 * n) * smoothstep(-0.1, 0.1, n + 3.0 * there - 1.5);
   return t;
 }`;
 
@@ -150,12 +151,12 @@ ${LEAVES}
 ${SHEET}
 ${TINT}
 float chroma(vec3 c) { return max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b)); }
-vec4 leafy() {
+vec4 leafy(float there) {
   vec3 plain = SHEET[int(vOf.x + 0.5)];
   vec4 to = toward(vCol, plain);
   float layer = vOf.z;
   if (layer < 0.0) { float r = length(fract(vAt) - 0.5); return vec4(vCol, vOf.y < 0.5 ? 1.0 : smoothstep(0.5, 0.42, r)); }
-  vec4 t = spray(vAt, layer);
+  vec4 t = spray(vAt, layer, there);
   if (vOf.y < 0.5) return vec4(tint(t.rgb, to), 1.0);
   highp vec2 at = vAt * vec2(textureSize(uLeaves, 0).xy), x = dFdx(at), y = dFdy(at);
   float a = t.a * (1.0 + 0.25 * max(0.0, 0.5 * log2(max(dot(x, x), dot(y, y)))));
@@ -168,9 +169,11 @@ vec4 leafy() {
   return vec4(tint(t.rgb, vec4(to.rgb * clamp(chroma(t.rgb) / max(chroma(plain), 0.05), 0.0, 1.0), to.a)), a);
 }`;
 
-// A card of leaves seen from its side is but a spike: it goes. p: a place on it; to: along the look.
+// A card of leaves seen from its side is but a spike: it goes. One in a crown, where others hang behind it, goes sooner: aslant its
+// leaves are drawn out into strokes, as of a brush. p: a place on it; to: along the look.
 const EDGE = `float edge(highp vec3 p, highp vec3 to) {
-  return vOf.y < 0.5 ? 1.0 : smoothstep(0.13, 0.22, abs(dot(normalize(cross(dFdx(p), dFdy(p))), to)));
+  vec2 go = vLies.x > 1.5 ? vec2(0.4, 0.6) : vec2(0.13, 0.22);
+  return vOf.y < 0.5 ? 1.0 : smoothstep(go.x, go.y, abs(dot(normalize(cross(dFdx(p), dFdy(p))), to)));
 }`;
 
 // How a leaf lies in the light: warm where that falls on the crown, cooler within.
@@ -201,8 +204,8 @@ ${EDGE}
 ${CROWN}
 ${LEAFLIT}
 void main() {
-  vec4 c = leafy();
-  c.a *= edge(vP, normalize(vP)) * part(vShow);
+  vec4 c = leafy(edge(vP, normalize(vP)));
+  c.a *= part(vShow);
   if (c.a < 0.2) discard;
   highp vec3 n = normalize(vN);
   float leaf = vOf.y;
@@ -241,7 +244,7 @@ flat in vec3 vOf;
 ${LEAVES}
 void main() {
   float layer = vOf.z;
-  if (vOf.y > 0.5 && (fleck(0.8) || (layer >= 0.0 ? spray(vAt, layer).a < 0.5 : length(fract(vAt) - 0.5) > 0.45))) discard;
+  if (vOf.y > 0.5 && (fleck(0.8) || (layer >= 0.0 ? spray(vAt, layer, 1.0).a < 0.5 : length(fract(vAt) - 0.5) > 0.45))) discard;
 }`;
 
 // The picture of a kind, from one of VIEWS sides (uSide: towards who looks,
@@ -288,8 +291,7 @@ ${CROWN}
 layout(location = 0) out vec4 oCol;
 layout(location = 1) out vec4 oWay;
 void main() {
-  vec4 c = leafy();
-  c.a *= edge(vP, vec3(uSide, 0.0));
+  vec4 c = leafy(edge(vP, vec3(uSide, 0.0)));
   if (c.a < (vOf.x == ${TWIGS} ? 0.1 + 0.8 * dither() : 0.4)) discard;
   vec3 n = normalize(vN);
   n /= abs(n.x) + abs(n.y) + abs(n.z);
