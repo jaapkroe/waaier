@@ -179,14 +179,15 @@ export function viewField(app, draw, { world = true, street = true } = {}) {
         [[0, T('Laag', 'Low', 'Niedrig', 'Bas')], [1, T('Normaal', 'Normal', 'Normal', 'Normal')], [2, T('Hoog', 'High', 'Hoch', 'Haut')]], detail3d(),
         x => { store.set('detail3d', x); draw(); app.refresh(); })),
     v !== '2d' && h('div', { class: 'field tall' }, named(T('Scherpte', 'Sharpness', 'Schärfe', 'Netteté'),
-      T(`Automatisch tekent zo fijn als je scherm, hier ${times(screenScale())}. Meer is fijner dan het scherm: gladdere randen, maar meer rekenwerk. `
-        + 'Is het te zwaar, dan tekent hij vanzelf grover.',
-      `Automatic draws as finely as your screen, here ${times(screenScale())}. More is finer than the screen: smoother edges, but more work. `
-        + 'When it is too heavy, it draws coarser by itself.',
-      `Automatisch zeichnet so fein wie dein Bildschirm, hier ${times(screenScale())}. Mehr ist feiner als der Bildschirm: glattere Kanten, aber mehr Rechenarbeit. `
-        + 'Ist es zu schwer, wird von selbst gröber gezeichnet.',
-      `Automatique dessine aussi finement que ton écran, ici ${times(screenScale())}. Au-delà, c’est plus fin que l’écran : des bords plus lisses, mais plus de `
-        + 'calcul. Si c’est trop lourd, le dessin devient plus grossier de lui-même.')),
+      T(`Hoeveel beeldpunten je toestel tekent. Automatisch kiest wat bij je scherm past, hier ${times(screenScale())}, en maakt het beeld zo scherp als je scherm. `
+        + 'Meer geeft meer detail en gladdere randen, maar ook meer rekenwerk. Is het te zwaar, dan tekent hij vanzelf grover.',
+      `How many pixels your device draws. Automatic picks what suits your screen, here ${times(screenScale())}, and makes the picture as sharp as your screen. `
+        + 'More gives more detail and smoother edges, but also more work. When it is too heavy, it draws coarser by itself.',
+      `Wie viele Bildpunkte dein Gerät zeichnet. Automatisch wählt, was zu deinem Bildschirm passt, hier ${times(screenScale())}, und macht das Bild so scharf wie `
+        + 'deinen Bildschirm. Mehr bringt mehr Details und glattere Kanten, aber auch mehr Rechenarbeit. Ist es zu schwer, wird von selbst gröber gezeichnet.',
+      `Le nombre de pixels que ton appareil dessine. Automatique choisit ce qui convient à ton écran, ici ${times(screenScale())}, et rend l’image aussi nette que `
+        + 'ton écran. Plus de pixels, c’est plus de détails et des bords plus lisses, mais aussi plus de calcul. Si c’est trop lourd, le dessin devient plus '
+        + 'grossier de lui-même.')),
       h('div', { class: 'thirds' }, choice(T('Scherpte', 'Sharpness', 'Schärfe', 'Netteté'),
         [[0, T('Automatisch', 'Automatic', 'Automatisch', 'Automatique')], ...SCALES.map(x => [x, times(x)])], scale3d(),
         x => { store.set('scale3d', x || undefined); draw(); app.refresh(); }))),

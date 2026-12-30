@@ -45,6 +45,7 @@ import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
 import { SKY_FS, SKY_VS } from './shaders/sky.js';
 import { OPEN, SUNLIT, Shadows } from './shadows.js';
 import { PX, SURFACES, boardOf, surfaceOf, weathered } from './signs3d.js';
+import { Upscale } from './upscale.js';
 import { aslant, names, rain, spray } from './world.js';
 
 // The pieces of a world, [{from, to, url}], a long one of one file in
@@ -120,7 +121,7 @@ export class World3D {
     this.c.setAttribute('aria-hidden', 'true');
     this.c.hidden = true;
     overlay.c.before(this.c);
-    const gl = (this.gl = this.c.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: false }));
+    const gl = (this.gl = this.c.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: false }));
     if (!gl) { this.failed = 'webgl2'; return; }
     this.most = most3d(gl);
     this.light = new Light(gl, this.sky, () => { this.drawn = null; });
@@ -271,6 +272,7 @@ export class World3D {
       this.guide?.close();
       this.mirror?.close();
       this.relief?.close();
+      this.upscale?.close();
       this.light.close();
       this.made?.close();
       gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -378,6 +380,7 @@ export class World3D {
       const cast = vs => make(vs, DEPTH_FS);
       this.casts = { mesh: cast(CAST_VS), rider: cast(RIDER_VS) };
     }
+    this.upscale = new Upscale(gl, make);
     this.patch = make(BOARD_VS, PATCH_FS);
     this.sign = make(BOARD_VS, SIGN_FS);
     this.skyP = make(SKY_VS, SKY_FS[this.detail]);
@@ -590,8 +593,10 @@ export class World3D {
   #render(view, w, h, scale, riders) {
     const { gl, cam } = this;
     const sharp = Math.min(scale, this.most / Math.max(w, h)), W = Math.round(w * sharp), H = Math.round(h * sharp);
-    if (this.c.width !== W) this.c.width = W;
-    if (this.c.height !== H) this.c.height = H;
+    // The canvas has the screen's pixels, or those drawn where they are more (upscale.js).
+    const full = Math.max(sharp, Math.min(devicePixelRatio || 1, this.most / Math.max(w, h))), over = [Math.round(w * full), Math.round(h * full)];
+    if (this.c.width !== over[0]) this.c.width = over[0];
+    if (this.c.height !== over[1]) this.c.height = over[1];
     const timing = this.timer && this.queries.length < 4 ? gl.createQuery() : null;
     if (timing) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, timing);
     gl.enable(gl.DEPTH_TEST);

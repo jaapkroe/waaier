@@ -3,6 +3,8 @@
 // they are when more come; each has the colour it is to have on the whole, its
 // edges meet, no part of it stands out, the light finds it flat on the whole; a model's takes the place
 // of its own alone; and the sky has the more clouds the more they cover.
+// What is drawn of fewer pixels than the screen has comes to it with its
+// edges sharp and its colours as they were (view/upscale.js).
 // And every shader program of a world is well, at the low and the normal
 // detail, in summer and in winter: here also where there is no world.
 // node test/ui/pictures.mjs
@@ -123,6 +125,43 @@ try {
     m.close();
     return out;
   });
+  // A white slanting half on dark blue, drawn 100 pixels wide and brought to 180, and to 100: along each row the edge is narrower than when
+  // it is stretched, no pixel is lighter or darker than the two, away from it all are as they were, and of the same size it is left alone.
+  const edge = await page.evaluate(async () => {
+    const [{ Upscale }, { linked, program }] = await Promise.all(['/js/view/upscale.js', '/js/view/programs.js'].map(m => import(m)));
+    const c = new OffscreenCanvas(180, 180), gl = c.getContext('webgl2', { antialias: false, alpha: false }), all = [];
+    const make = (vs, fs) => { const q = program(gl, vs, fs); all.push(q); return q; };
+    const up = new Upscale(gl, make), half = make(`#version 300 es
+      void main() { gl_Position = vec4(vec2[3](vec2(-0.4, -1.0), vec2(5.0, -1.0), vec2(0.4, 1.0))[gl_VertexID], 0.0, 1.0); }`,
+      '#version 300 es\nprecision mediump float; out vec4 o; void main() { o = vec4(1.0); }');
+    for (const q of all) await linked(gl, q);
+    const draw = size => {
+      c.width = c.height = size;
+      up.begin(100, 100);
+      gl.clearColor(0, 0.2, 0.4, 1);
+      gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.useProgram(half.p);
+      gl.bindVertexArray(up.none);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      up.end();
+      const px = new Uint8Array(4 * size * size);
+      gl.readPixels(0, 0, size, size, gl.RGBA, gl.UNSIGNED_BYTE, px);
+      return px;
+    };
+    const wide = (px, n) => { let k = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 25 && px[i] < 230) k++; return k / n; };
+    const same = draw(100), large = draw(180), [r, g, b] = [0, 1, 2].map(k => large.filter((_, i) => i % 4 === k));
+    // Stretched, as a browser does it.
+    const small = new OffscreenCanvas(100, 100), to = new OffscreenCanvas(180, 180).getContext('2d');
+    small.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(same), 100, 100), 0, 0);
+    to.drawImage(small, 0, 0, 180, 180);
+    return { same: wide(same, 100), large: wide(large, 180), stretched: wide(to.getImageData(0, 0, 180, 180).data, 180), corner: [...large.slice(0, 3)],
+      last: [...large.slice(4 * 179, 4 * 179 + 3)], least: [r, g, b].map(v => v.reduce((x, y) => Math.min(x, y))), gl: gl.getError() };
+  });
+  assert.equal(edge.gl, 0);
+  assert.deepEqual([edge.corner, edge.last, edge.least], [[0, 51, 102], [255, 255, 255], [0, 51, 102]], 'the colours are as they were');
+  assert.ok(edge.large < 0.8 * edge.stretched, `an edge is ${edge.large.toFixed(2)} pixels wide, stretched ${edge.stretched.toFixed(2)}`);
+  assert.ok(edge.same <= 1.5, `and as drawn where nothing is made larger: ${edge.same}`);
+  console.log(`ok  a picture of fewer pixels comes to the screen with an edge of ${edge.large.toFixed(2)} pixels, not ${edge.stretched.toFixed(2)}`);
   assert.equal(got.error, '');
   assert.equal(got.gl, 0);
   assert.deepEqual(got.first.kinds, ['wide', 'kit', 'ground'], 'what nobody asked for is not painted');
