@@ -56,7 +56,7 @@ void main() {
   // It has the ground's colour, darker at its foot, where the others shade it, and lighter at its tip; some are dry.
   // Far off, where one sees but its tip, as light as the ground.
   float afar = smoothstep(5.0, 28.0, d);
-  vec3 c = ground.rgb * mix(mix(0.55, 0.92, afar), mix(1.22, 1.12, afar), up) * (0.86 + 0.28 * r.y);
+  vec3 c = ground.rgb * mix(mix(0.66, 0.95, afar), mix(1.32, 1.18, afar), up) * (0.86 + 0.28 * r.y);
   c = mix(c, c * vec3(1.25, 1.12, 0.75), up * r.x * 0.7);
   vec3 face = normalize(n + vec3(lean * (0.35 + 0.4 * up) * (r.y - 0.3), 0.0));
   float s = uShine > 0.02 ? shaded(at) * sunlit(n, 1.0) : 1.0;

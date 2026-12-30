@@ -25,7 +25,7 @@ export class Film {
     gl.viewport(0, 0, w, h);
   }
 
-  // What is on it to the screen. view: camera.js's lens; sun: towards it, shine: how much of it is out, 0..1; quick: as it is, with neither, while pictures come late.
+  // What is on it to the screen. view: camera.js's lens; sun: towards it, shine: how much of it is out, 0..1; quick: without the shade, while pictures come late.
   end(view, sun, shine, quick) {
     const { gl, w, h, last } = this, { m } = view, dot = (a, b) => m[a] * m[b] + m[a + 4] * m[b + 4] + m[a + 8] * m[b + 8];
     // It looks along the last row of m; there what the depth is made of, and where the middle is (camera.js's lens).
@@ -60,14 +60,14 @@ export class Film {
     };
     if (this.shade && !quick) run(this.shades, this.open, u => gl.uniform2f(u.uMiddle, ...middle));
     const [a, b] = this.lights;
-    if (!quick) run(this.light, a);
-    // Twice, the second time over what the first has spread.
-    for (const [from, to, step, reach] of quick ? [] : [[a, b, 1.5, 0.12], [b, a, 4.5, 0.85]]) {
+    run(this.light, a);
+    // Three times, each over what the one before has spread.
+    for (const [from, to, step, reach] of [[a, b, 1.5, 0.12], [b, a, 4.5, 0.85], [a, b, 11, 0]]) {
       gl.activeTexture(gl.TEXTURE0 + UNIT.uLight);
       gl.bindTexture(gl.TEXTURE_2D, from.map);
       run(this.spread, to, u => { gl.uniform1f(u.uStep, step); gl.uniform1f(u.uReach, reach); });
     }
-    gl.bindTexture(gl.TEXTURE_2D, a.map);
+    gl.bindTexture(gl.TEXTURE_2D, b.map);
     run(last, null, u => gl.uniform1f(u.uMuch, quick ? 0 : 1));
     for (const [unit, map] of maps) { gl.activeTexture(gl.TEXTURE0 + unit); gl.bindTexture(gl.TEXTURE_2D, map); }
     gl.activeTexture(gl.TEXTURE0);

@@ -49,7 +49,7 @@ void main() {
   o = vec4(mix(open, 1.0, smoothstep(${(SHADE_FAR * 0.5).toFixed(1)}, ${SHADE_FAR.toFixed(1)}, p.z)), floor(far) / 255.0, fract(far), 1.0);
 }`;
 
-// What is lightest in the picture, a quarter as large, and in alpha how much of the sun's own light comes from there: from the sky near it,
+// A quarter as large as the picture: in red what is lightest in it, in green how light it is, and in alpha how much of the sun's own light comes from there: from the sky near it,
 // where nothing stands before it. uSun2: where it stands in the picture; how much it counts there, 0..1.
 const NEAR_SUN = `uniform highp vec3 uSunAt;
 uniform highp vec2 uBroad;
@@ -66,7 +66,8 @@ void main() {
   vec3 c = texture(uPicture, vAt + px * vec2(-1.0, 1.0)).rgb, d = texture(uPicture, vAt + px).rgb, all = 0.25 * (a + b + c + d);
   float light = min(all.r, min(all.g, all.b)), most = max(all.r, max(all.g, all.b));
   float off = offSun(vAt);
-  o = vec4(all * smoothstep(0.84, 1.0, 0.5 * (light + most)), uSunAt.z * smoothstep(0.45, 0.85, most) * (0.75 * exp(-7.0 * off) + 0.25 * exp(-2.0 * off)));
+  o = vec4(most * smoothstep(0.84, 1.0, 0.5 * (light + most)), dot(all, vec3(0.3, 0.59, 0.11)), 0.0,
+    uSunAt.z * smoothstep(0.45, 0.85, most) * (0.75 * exp(-7.0 * off) + 0.25 * exp(-2.0 * off)));
 }`;
 
 // Spread: what is light all round, by \`uStep\` pixels, the sun's along the way from it, as far as it still goes on (shafts: Mitchell, GPU Gems 3, 13).
@@ -92,13 +93,14 @@ void main() {
   o = vec4(c, all / ${ALONG.toFixed(1)});
 }`;
 
-// All of it together. The shade takes from what is dim more than from what is light: that is lit by the sun, not by the sky.
+// All of it together. As the eye and a phone's camera do, it opens up what is dark for some way round (lift), but where all is dark, as at
+// night, so that under trees one sees more than black. The shade takes from what is dim more than from what is light: that is lit by the sun, not by the sky.
 export const FILM_FS = shade => `#version 300 es
 precision mediump float;
 ${SCENE}
 in highp vec2 vAt;
 uniform sampler2D uPicture, uLight;
-uniform float uMuch; // 0: neither the shade nor the light
+uniform float uMuch; // 0: without the shade
 ${shade ? `uniform sampler2D uOpen;
 ${DEEP}` : ''}
 out vec4 o;
@@ -119,9 +121,12 @@ ${shade ? `  highp float f = deep(vAt);
     float open = all / much, y = dot(c, vec3(0.3, 0.59, 0.11));
     c *= mix(vec3(1.0), mix(vec3(open), vec3(1.0), 0.45 * smoothstep(0.35, 0.9, y)), 1.0 - 0.8 * float(f > ${SHADE_FAR.toFixed(1)}));
   }` : ''}
-  vec4 l = texture(uLight, vAt) * uMuch;
+  vec4 l = texture(uLight, vAt);
+  float day = smoothstep(0.25, 0.75, dot(sqrt(uSky + uSun * uShine * 0.5), vec3(0.3, 0.59, 0.11))), y1 = dot(c, vec3(0.3, 0.59, 0.11));
+  float lift = pow(0.46 / clamp(l.g, 0.14, 0.46), 0.5 * day);
+  c *= lift / (1.0 + (lift - 1.0) * y1);
   vec3 sun = uSun / max(max(uSun.r, max(uSun.g, uSun.b)), 1e-3);
-  vec3 more = 0.3 * l.rgb + l.a * sun * mix(vec3(1.0), uHaze, 0.35);
+  vec3 more = vec3(0.3 * l.r) + l.a * sun * mix(vec3(1.0), uHaze, 0.35);
   c = 1.0 - (1.0 - c) * (1.0 - min(more, 1.0));
   // No bands in a sky that goes over from one blue into another.
   highp float grain = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));

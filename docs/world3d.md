@@ -569,10 +569,11 @@ triangles.
 At the normal and the high detail the picture is drawn on a film first
 (`view/film.js`), and what is done to all of it is done there
 (`shaders/film.js`). Light spills round the sun and what is as light as it, and
-shines past the trees that stand before it. At the high detail it is dimmer
+shines past the trees that stand before it. What is dark for some way round is
+opened up, as the eye and a phone's camera do, so that under trees one sees more
+than black; at night it stays dark. At the high detail it is dimmer
 where things meet: under a hedge, at the foot of a wall, in a corner, by how much
-stands round each spot. While pictures come late the film goes to the screen as
-it is.
+stands round each spot, but not while pictures come late.
 
 ### Pictures
 
@@ -749,7 +750,7 @@ detail and the sharpness, which is how many pixels it draws.
 
 The aim is an even 30 pictures a second (`Beat` and `Pace` in `engine/pace.js`).
 When more than a few of them come late it draws less, a step at a time: fewer pixels, then
-no grass, no light round the sun and fewer people, then no shadows and pictures. It takes them back when
+no grass, no shade where things meet and fewer people, then no shadows and pictures. It takes them back when
 there is room, and it waits longer each time so that it does not go back and
 forth. In the apps a hot phone does the same.
 
