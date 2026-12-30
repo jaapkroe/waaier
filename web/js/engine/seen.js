@@ -5,7 +5,7 @@
 // and line.js.
 export { BACK, UP, LOOK, DOWN, NEAR, FAR, camera, ONBIKE, eyesAt, onBike, between, dragged, turnedBy, half, WIDE, wideBack, tailOf, upFor, leewayOf, pathAt, acrossAt,
   riseAt, liftOf, lens, rays, room, hidden, sight, CLEAR, shownAt } from './world/camera.js';
-export { OVER, STEP, TURN, inSight, look, nearestFirst, reachOf, trianglesOf, within, woodsOf } from './world/drawn.js';
+export { FULL, OVER, STEP, THIN, TURN, grades, inSight, look, nearestFirst, reachOf, trianglesOf, within, woodsOf } from './world/drawn.js';
 export { Grid, Ground } from './world/grids.js';
 export { KIND, TREES, BARE, LOW, CROP, beltAt, likeOf, pickOf } from './world/kinds.js';
 export { ORIGIN, MATERIALS, materialPicture, GROUND, WATER, WATERS, PAINT_MAT, WATER_MAT, CONCRETE_MAT, STEEL_MAT, RUN, PARCEL, CLASSES, PLANTS, SHEETS, sheetPicture,

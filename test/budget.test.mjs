@@ -28,7 +28,7 @@ for (const [id, detail, season = 'summer'] of [['huez', 0], ['veluwezoom', 0], [
     const world = () => all().world, { route } = all(), sky = { season, lat: route.lat[0] };
     const held = new S.Held(S.stretched([{ from: 0, to: Infinity }], route.total, route.loop), route);
     const parts = held.pieces.map((p, k) => S.build(p.cut ? S.crop(world(), route, [p.from, p.to]) : world(), route, { detail, sky, ...held.share(k) })), [w] = parts, place = S.placer(route, w.lat0, w.lon0);
-    const models = Object.fromEntries([...S.TREES, ...S.PLANTS].map(kind => [kind, [0, 1].map(level => model(kind, level, detail, w.uses.bare.includes(kind)).length / CORNER / 3)]));
+    const models = Object.fromEntries([...S.TREES, ...S.PLANTS].map(kind => [kind, [...S.THIN.keys()].map(level => model(kind, level, detail, w.uses.bare.includes(kind)).length / CORNER / 3)]));
     let most = [0], draws = 0;
     const each = [];
     for (let i = 0; i < 40; i++) {

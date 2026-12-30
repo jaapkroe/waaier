@@ -8,7 +8,7 @@ import { gunzipSync } from 'node:zlib';
 import { Explorer, MOST_LAT, frameAt, graphOf, startIn } from '../web/js/engine/explore.js';
 import { at, outlook, place, startOf, unpack } from '../web/js/engine/route.js';
 import { crop, decode, raise } from '../web/js/engine/scenery.js';
-import { BACK, LEVELS, PLANTS, camera, half, lens, look, pathAt, placer, room, trianglesOf } from '../web/js/engine/seen.js';
+import { BACK, LEVELS, PLANTS, THIN, camera, half, lens, look, pathAt, placer, room, trianglesOf } from '../web/js/engine/seen.js';
 import { Grid } from '../web/js/engine/world/grids.js';
 import { TREES } from '../web/js/engine/world/kinds.js';
 import { packWorld } from '../web/js/engine/world/pack.js';
@@ -398,7 +398,7 @@ test('left, straight on or right at a junction, the world round it is the same, 
   }
   assert.ok(off < 40, `${off} m beside a road`);
   // And no more in a picture than the detail may, as on a route (budget.test.mjs).
-  const p = packWorld(W), models = Object.fromEntries([...TREES, ...PLANTS].map(kind => [kind, [0, 1].map(level => model(kind, level, 1, p.uses.bare.includes(kind)).length / CORNER / 3)]));
+  const p = packWorld(W), models = Object.fromEntries([...TREES, ...PLANTS].map(kind => [kind, [...THIN.keys()].map(level => model(kind, level, 1, p.uses.bare.includes(kind)).length / CORNER / 3)]));
   for (let e = d - c.from; e < d - c.from + 400; e += 50) {
     const cam = camera(c.place, e, 0), view = lens(cam, 1280, 800);
     look(p, view, cam);
