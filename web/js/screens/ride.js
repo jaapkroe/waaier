@@ -190,16 +190,20 @@ export function rideScreen(app) {
   // Top right, beside the riders' tiles, two by two (refresh): always the settings, zen and stop.
   const stopBtn = () => btn('Stop', () => stop(), { ic: 'stop', bare: true, cls: 'stop-btn' });
   const tools = h('div', { class: 'tools' }, gear, zenBtn, stopBtn());
-  // The picture fills the screen; all else lies over it. A tap on it, and
-  // only on it, gives the wide view, the camera further back and higher,
-  // over who rides behind me; in the 3D world the next one the view from my
-  // bike, over its bars; and the next the usual one. Kept on the device.
+  // The picture fills the screen; all else lies over it. Its views, from
+  // near to far: in the 3D world from my bike, over its bars; the usual one;
+  // and the wide one, the camera further back and higher, over who rides
+  // behind me. A tap on its left half, and only on the picture, goes one
+  // further out, on its right half one nearer, and past the last begins
+  // again; a key goes out. Kept on the device.
   let wide = store.get('wide') === true, bars = !wide && store.get('bars') === true;
   const over = () => T('Wijd beeld, ook wie achter je rijdt', 'Wide view, also who rides behind you',
     'Weites Bild, auch wer hinter dir fährt', 'Vue large, avec ceux qui roulent derrière toi');
   let in3d = false; // the picture is the 3D world's, and I ride in it (loop)
-  const flipWide = () => {
-    [wide, bars] = wide ? [false, in3d] : [!(bars && in3d), false];
+  const nextView = out => {
+    const views = [...(in3d ? ['bars'] : []), 'usual', 'wide'], now = views.indexOf(wide ? 'wide' : bars && in3d ? 'bars' : 'usual');
+    const next = views.at((now + (out ? 1 : -1)) % views.length);
+    [wide, bars] = [next === 'wide', next === 'bars'];
     store.set('wide', wide);
     store.set('bars', bars);
     scene.setAttribute('aria-pressed', String(wide));
@@ -213,10 +217,10 @@ export function rideScreen(app) {
   const SLIP = 8, ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
   let turned = { turn: 0, tilt: 0 }, straighten = false, drags = false, grip = null, pulled = false;
   const pull = (dx, dy) => { turned = dragged(turned, dx, dy, scene.clientWidth, bars && in3d); straighten = false; };
-  const tap = () => { if (turned.turn || turned.tilt) straighten = true; else flipWide(); };
+  const tap = out => { if (turned.turn || turned.tilt) straighten = true; else nextView(out); };
   const drop = () => { grip = null; setTimeout(() => { pulled = false; }); }; // after the click that ends a drag
   const scene = h('div', { class: 'scene', role: 'button', tabindex: '0', 'aria-pressed': String(wide),
-    'aria-label': over(), onclick: () => { if (!pulled) tap(); },
+    'aria-label': over(), onclick: e => { if (!pulled) tap(!e.detail || e.clientX < scene.getBoundingClientRect().left + scene.clientWidth / 2); },
     onpointerdown: e => {
       if (!drags || !e.isPrimary || e.button) return;
       grip = [e.clientX, e.clientY];
@@ -233,7 +237,7 @@ export function rideScreen(app) {
     onpointerup: drop, onpointercancel: drop,
     onkeydown: e => {
       const by = drags && !choose && ARROWS[e.key];
-      if (by) pull(...by.map(v => (v * scene.clientWidth) / 18)); else if (e.key === 'Enter' || e.key === ' ') tap(); else return;
+      if (by) pull(...by.map(v => (v * scene.clientWidth) / 18)); else if (e.key === 'Enter' || e.key === ' ') tap(true); else return;
       e.preventDefault();
     } }, streetEl, worldEl);
   // The demo trainer's legs: lighter or harder with a tap, by so many watts; how hard, the cycle computer says.
@@ -1179,10 +1183,11 @@ export function rideScreen(app) {
             `Ton meilleur ${s.route.loop ? 'tour' : 'temps'} ici : ${fmt.time(lapRec.secs)}. Bonne chance !`);
         // The wide view, once: the first ride with others on the road.
         const wideTip = !store.get('wideSaid') && s.room.riders.length > 1 && store.set('wideSaid', true)
-          && T('Tik op het beeld voor een wijd beeld, ook van wie achter je rijdt. Nog eens tikken: vanaf je fiets, en dan terug. Sleep om rond te kijken.',
-            'Tap the picture for a wide view, also of who rides behind you. Tap again: from your bike, and then back. Drag to look around.',
-            'Tippe auf das Bild für ein weites Bild, auch von denen hinter dir. Noch einmal tippen: vom Rad aus, und dann zurück. Zieh, um dich umzusehen.',
-            'Touche l’image pour une vue large, avec ceux qui roulent derrière toi. Touche encore : depuis ton vélo, puis retour. Fais glisser pour regarder autour.');
+          && T('Tik links op het beeld voor een wijder beeld, ook van wie achter je rijdt. Tik rechts voor dichterbij, tot vanaf je fiets. Sleep om rond te kijken.',
+            'Tap the left of the picture for a wider view, also of who rides behind you. Tap the right to come nearer, up to on your bike. Drag to look around.',
+            'Tippe links auf das Bild für ein weiteres Bild, auch von denen hinter dir. Tippe rechts für näher heran, bis auf dein Rad. Zieh, um dich umzusehen.',
+            'Touche la gauche de l’image pour une vue plus large, avec ceux derrière toi. Touche la droite pour te rapprocher, jusque sur ton vélo. '
+              + 'Fais glisser pour regarder autour.');
         // Shifting on the screen, once, for a trainer that takes orders, as
         // long as nobody chose: it is off unless turned on (it was on).
         const gearsTip = sensors.controls && !s.erg && store.get('gears') == null && !store.get('gearsSaid') && store.set('gearsSaid', true)
@@ -1212,6 +1217,8 @@ export function rideScreen(app) {
   let slow = 0;
   const beat = new Beat();
   let wider = 0; // m further back than usual: the wide view
+  let seat = bars ? 1 : 0; // how far the camera is from behind me onto my bike, 0 to 1, in GLIDE s
+  const GLIDE = 1.1;
   const loop = t => {
     raf = requestAnimationFrame(loop);
     if (!beat.due(t)) return;
@@ -1268,8 +1275,12 @@ export function rideScreen(app) {
       corner.update(!s.watching && { ...here, c: hue.get(s.you) }, here,
         moved.map(o => ({ ...spot(s.route, o.d), c: hue.get(o.id) || hexOf() })));
     }
-    const to = wide && !bare ? wideBack(d, moved.map(o => o.d)) - BACK : 0;
-    wider += (to - wider) * Math.min(1, dt * 1.5);
+    // From the wide view it comes behind me first, and then onto my bike; and so back.
+    const to = wide && !bare ? wideBack(d, moved.map(o => o.d)) - BACK : 0, onto = !in3d ? +bars : bars && wider < 8 ? 1 : 0;
+    seat += Math.max(-dt / GLIDE, Math.min(dt / GLIDE, onto - seat));
+    if (!in3d) seat = onto;
+    const glide = in3d ? seat * seat * (3 - 2 * seat) : 0;
+    wider += (to - wider) * Math.min(1, dt * (bars ? 2.5 : 1.5)) * (to > wider ? 1 - glide : 1);
     // Each on its own line across the road, round who is beside (engine/bunch.js).
     // Everyone in front of the camera, so one coming up or seen as the camera
     // goes back is drawn as soon as it is in the picture, not only once it is
@@ -1279,11 +1290,11 @@ export function rideScreen(app) {
     // The frame: between the tiles and the profile, as far as the camera has
     // gone back; from my bike all of it down to the profile, so that my hands are not under that. In zen nothing lies over the picture:
     // no frame, all of it.
-    const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);
-    const frame = zen ? null : !free || !between ? free : bars && in3d ? { ...free, h: between.y + between.h }
-      : { ...free, y: part(free.y, between.y), h: part(free.h, between.h) };
+    const k = Math.min(1, wider / 10), part = (a, b, c) => Math.round((a + (b - a) * k) * (1 - glide) + c * glide);
+    const frame = zen ? null : !free || !between ? free
+      : { ...free, y: part(free.y, between.y, free.y), h: part(free.h, between.h, between.y + between.h) };
     if (!dark || bare) view.draw({
-      route: s.route, lines: across, d, dt, clock: s.now() / 1000, bare, eye: mine.side, frame, wider, bars: bars && in3d, turned, riders: [
+      route: s.route, lines: across, d, dt, clock: s.now() / 1000, bare, eye: mine.side, frame, wider, bars: glide, turned, riders: [
         // In zen no names over us either: no text at all. My weight, which only my device knows, for my build.
         !s.watching && { id: s.you, who: myName(), ...looksOf(me), kg: me.kg, d, me: true, color: hexOf(me.color), cadence: cad,
           ...mode(s.you, s.ride.power, s.ride.ftp, cad, dt), v: s.ride.v, ...mine,

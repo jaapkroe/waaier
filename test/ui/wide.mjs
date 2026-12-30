@@ -1,5 +1,6 @@
-// The wide view: a tap on the picture takes the camera back and up, over who
+// The wide view: a tap on the left of the picture takes the camera back and up, over who
 // rides behind me; a tap on a tile does not switch it. In 3D and in 2D. In 3D
+// taps on the left go through all views outwards and on the right inwards, the camera gliding between them;
 // a drag takes the camera round me, and a tap then straight again. And
 // zen: the picture with the riders alone; and a 3D world that loses the GPU.
 import assert from 'node:assert/strict';
@@ -28,7 +29,7 @@ try {
   await page.getByRole('button', { name: /Alleen rijden/ }).click();
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   // The first ride with others, once it has begun (it waits for the 3D world, a minute at most): once, how to get it.
-  await until('the tip', () => page.evaluate(() => /^Tik op het beeld voor een wijd beeld/.test(document.getElementById('note').textContent)), 90000);
+  await until('the tip', () => page.evaluate(() => /^Tik links op het beeld voor een wijder beeld/.test(document.getElementById('note').textContent)), 90000);
   // With a trainer that takes orders, once: shifting on the screen is off, and where it goes on.
   await until('the gears tip', () => page.evaluate(() => /^Schakelen op het scherm \(virtuele versnellingen\) staat uit\..*Instellingen, onder Rijden/.test(document.getElementById('note').textContent)), 12000);
   assert.equal(await page.evaluate(() => localStorage.getItem('waaier.gearsSaid')), 'true');
@@ -124,10 +125,10 @@ try {
     });
   };
   const wide = page.getByRole('button', { name: 'Wijd beeld, ook wie achter je rijdt' });
-  // A free spot on the picture, with nothing over it.
+  // A free spot on the left of the picture, with nothing over it, nor over the one as high on its right.
   const free = () => page.evaluate(() => {
-    const scene = document.querySelector('.ride > .scene'), v = document.querySelector('.view').getBoundingClientRect();
-    for (let y = v.bottom - 20; y > v.top; y -= 10) for (let x = v.left + 20; x < v.right; x += 20) if (document.elementFromPoint(x, y) === scene) return { x, y };
+    const scene = document.querySelector('.ride > .scene'), v = document.querySelector('.view').getBoundingClientRect(), [x, right] = [0.25, 0.75].map(k => v.left + v.width * k);
+    for (let y = v.bottom - 20; y > v.top; y -= 10) if ([x, right].every(x => document.elementFromPoint(x, y) === scene)) return { x, y, right };
     return null;
   });
   for (const three of alpe ? [true, false] : [false]) {
@@ -188,6 +189,29 @@ try {
     console.log(`ok  ${three ? '3D' : '2D'}: a tap on the picture gives the wide view, the one 40 m behind in sight, in a hairpin the one 8 m behind, `
       + `a group 45 to 50 m behind all of it; a tile does not switch; Enter ${three ? 'the view from my bike, and once more ' : ''}back`);
     if (three) {
+      // A tap on the right comes nearer, on the left goes further out, and both go round. Onto my bike it is no cut: who rides 5 m
+      // ahead grows a picture at a time; and there my own bars are drawn, not I as others see me.
+      const views = () => page.evaluate(() => ['bars', 'wide'].filter(k => localStorage.getItem('waaier.' + k) === 'true').join() || 'usual');
+      const place = await free(), on = side => page.touchscreen.tap(place[side], place.y);
+      const sizes = page.evaluate(async () => {
+        const c = document.querySelector('canvas.world'), out = [];
+        for (const t0 = Date.now(); Date.now() - t0 < 25000 && out.length < 60;) {
+          await new Promise(res => setTimeout(res, 20));
+          const k = c.riders.find(x => x.id === 'bot0')?.k;
+          if (k && k !== out.at(-1)) out.push(k);
+          else if (out.length > 1 && Date.now() - (out.t || t0) > 6000) break;
+          if (k !== out.was) { out.was = k; out.t = Date.now(); }
+        }
+        return [...out];
+      });
+      const seen = [];
+      await on('right');
+      seen.push(await views());
+      const grew = await sizes;
+      assert.ok(grew.length > 4 && grew.at(-1) > 1.3 * grew[0] && grew.every((k, i) => !i || k < grew[i - 1] * 1.6), `no glide: ${grew.map(k => k.toFixed(0))}`);
+      for (const side of ['right', 'right', 'x', 'x', 'x']) { await on(side); seen.push(await views()); }
+      assert.deepEqual(seen, ['bars', 'wide', 'usual', 'wide', 'bars', 'usual']);
+      console.log(`ok  3D: a tap on the right comes nearer, on the left goes further out, both round; onto my bike in ${grew.length} pictures`);
       // Dragged a third of the picture aside, the camera goes round me: I stay where I was, the one ahead of me comes beside me, and no
       // view is changed; the next tap brings it back and changes none either, and with the arrow keys it goes round too.
       await still();
