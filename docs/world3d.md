@@ -587,8 +587,10 @@ it goes (`usesOf`), and `pictures.js` keeps in which layer each picture lies.
 The shaders look that up at the corners. When more comes than there was, as
 another piece of a route or another way brings it, they go into a longer array,
 the old layers painted over into it: copied, a phone's GPU read the first of
-them for all. If the server has a picture by a [model](generate.md), it takes
-that one's place. *Settings → View → Textures* turns them off.
+them for all. If the server has a photo of what a road, a wall or the ground is
+made of, with its real relief ([the scans](generate.md#the-scans)), or a picture
+by a [model](generate.md), it takes that one's place, in as many pixels.
+*Settings → View → Textures* turns them off.
 
 ### Materials
 

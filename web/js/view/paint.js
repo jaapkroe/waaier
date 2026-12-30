@@ -106,6 +106,17 @@ out vec4 o;
 ${GIVEN}
 ${glsl}
 void main() { o = max(paint(gl_FragCoord.xy / uN), 0.0); }`;
+// A photo (generate/scans.py) as a painting: its colours in its upper half, how high it is in its lower. worn: laid over a paint, as
+// paintings.js has it: how light it is, its mortar, up to joint high, and how much warmer than the rest of it.
+const PHOTO = (worn, joint = 0) => `
+uniform sampler2D uPhoto;
+vec4 paint(vec2 u) {
+  vec2 at = u * vec2(1.0, 0.5);
+  vec3 c = textureLod(uPhoto, at, 0.0).rgb;
+  float high = textureLod(uPhoto, at + vec2(0.0, 0.5), 0.0).g;
+  ${worn ? `float y = dot(c, vec3(${LUMA})), mortar = ${joint ? `smoothstep(${(joint + 0.1).toFixed(2)}, ${(joint - 0.1).toFixed(2)}, high)` : '0.0'};
+  return vec4(y, mortar, clamp(0.5 + 0.8 * (c.r - c.b) / max(y, 0.1), 0.0, 1.0), high);` : 'return vec4(c, high);'}
+}`;
 // What is strewn over it (paintings.js: strew), n of them, one over the
 // other: blades, leaves, twigs. lie: how long and how wide it is (m; 0: not
 // there), which way it lies and how far it bends, of where it lies (at),
@@ -420,6 +431,28 @@ export class Painter {
     gl.activeTexture(gl.TEXTURE0 + FROM);
     for (const t of [a.map, a.slopes]) if (t) { gl.bindTexture(gl.TEXTURE_2D_ARRAY, t); gl.generateMipmap(gl.TEXTURE_2D_ARRAY); }
     gl.activeTexture(gl.TEXTURE0);
+  }
+
+  // The photo (an ImageBitmap) of what a painting is of (paintings.js's photo), as layer i of a: finish() when all are there. False when the GPU is gone.
+  async photo(a, i, img, { painting: { worn, relief, own, photo }, plain, size }) {
+    const { gl } = this, it = { relief, own, ...photo }, q = program(gl, VS, ground(PHOTO(worn, it.joint)));
+    if (!(await linked(gl, q))) return false;
+    const from = this.#sheet(img.width, img), sheet = this.#sheet(a.n);
+    gl.useProgram(q.p);
+    gl.activeTexture(gl.TEXTURE0 + FROM + 1);
+    gl.bindTexture(gl.TEXTURE_2D, from.map);
+    gl.uniform1i(q.u.uPhoto, FROM + 1);
+    gl.uniform1f(q.u.uN, a.n);
+    this.#draw(a.n, [[sheet.map]]);
+    gl.deleteProgram(q.p);
+    gl.deleteTexture(from.map);
+    gl.activeTexture(gl.TEXTURE0 + FROM);
+    gl.bindTexture(gl.TEXTURE_2D, sheet.map);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    this.#put(a, i, sheet, { kind: worn ? WORN : 0, goal: worn ? undefined : wholeOf(it, plain).map(v => v / 255), show: it.show, steep: (it.relief * a.n) / size });
+    gl.activeTexture(gl.TEXTURE0);
+    await this.#keepUp();
+    return !gl.isContextLost();
   }
 
   // A model's picture (an ImageBitmap) as layer i of a, its colours its own: finish() when all are there.

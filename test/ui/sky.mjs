@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lapsOf } from '../../web/js/engine/race.js';
 import { MATERIALS, SHEETS, materialPicture, sheetPicture } from '../../web/js/engine/scenery.js';
+import { picturesOf } from '../../web/js/view/pictures.js';
 import { skyPicture } from '../../web/js/engine/sky.js';
 import { KIT } from '../../web/js/view/body3d.js';
 import { SURFACES } from '../../web/js/view/signs3d.js';
@@ -154,21 +155,23 @@ try {
     const sky = await c.page.evaluate(() => window.builds.at(-1).sky), there = existsSync(join('web', skyPicture(sky)));
     await until('the picture of its sky', async () => pictures.includes(`/${skyPicture(sky)} ${there ? 200 : 404}`));
     // And those of its materials, of all that this world has, once each stretch the ride holds is built: there where make
-    // textures made them. They are asked for once they are painted (pictures.js), which without a GPU takes a while (the
+    // photos or make textures made them. They are asked for once they are painted (pictures.js), which without a GPU takes a while (the
     // less at the low detail, in few pixels).
     let still = 0;
     await until('all its stretches', async () => (still = await c.page.evaluate(() => window.built === window.builds.length) ? still + 1 : 0) > 20, 300000);
-    const uses = await c.page.evaluate(() => window.uses), leaves = new Set(), ask = list => list.map(p => `/${p} ${existsSync(join('web', p)) ? 200 : 404}`);
+    const uses = await c.page.evaluate(() => window.uses), leaves = new Set(), is = p => existsSync(join('web', p)), ask = list => list.map(p => `/${p} ${is(p) ? 200 : 404}`);
+    // Of one that may have a photo or a model's: those asked for, up to the first there is.
+    const tried = (kind, m) => { const all = picturesOf(kind, m), n = all.findIndex(is); return n < 0 ? all : all.slice(0, n + 1); };
     const has = m => uses.mats.includes(m.at || MATERIALS.indexOf(m) + 1), all = [...MATERIALS, ...FRONTS];
     assert.ok(all.some(has) && !all.every(has), `some it has, some not: ${uses.mats}`);
-    await until('the pictures of its materials', async () => ask(MATERIALS.filter(has).map(materialPicture)).every(a => pictures.includes(a)), 120000);
+    await until('the pictures of its materials', async () => ask(MATERIALS.filter(has).flatMap(m => tried('ground', m))).every(a => pictures.includes(a)), 120000);
     // And those of its trees and plants: there where make plants made them.
     for (const kind of uses.trees) for (const level of [0, 1]) layersOf(model(kind, level, 0, uses.bare.includes(kind)), leaves);
     await until('the pictures of its trees and plants', async () => ask([...leaves].map(i => sheetPicture(SHEETS[i]))).every(a => pictures.includes(a)), 60000);
     // And of what its riders, signs and houses are made of: there where make textures made them.
-    await until('the pictures of its riders, signs and houses', async () => ask([...KIT, ...SURFACES, ...FRONTS.filter(has)].map(materialPicture)).every(a => pictures.includes(a)));
+    await until('the pictures of its riders, signs and houses', async () => ask([...[...KIT, ...SURFACES].map(materialPicture), ...FRONTS.filter(has).flatMap(m => tried('fronts', m))]).every(a => pictures.includes(a)));
     // None of what it has not (a sign's wood or iron may be a roof's too).
-    const others = [...all.filter(m => !has(m) && !SURFACES.some(s => s.name === m.name)).map(materialPicture), ...SHEETS.filter((_, i) => !leaves.has(i)).map(sheetPicture)];
+    const others = [...all.filter(m => !has(m) && !SURFACES.some(s => s.name === m.name)).flatMap(m => picturesOf(m.at ? 'fronts' : 'ground', m)), ...SHEETS.filter((_, i) => !leaves.has(i)).map(sheetPicture)];
     assert.deepEqual(others.filter(p => pictures.some(a => a.startsWith(`/${p} `))), [], 'nor any it has not');
     // Under another sky, the picture of that: the weather may change on the way.
     const next = { ...sky, time: 'evening', weather: 'rain' };

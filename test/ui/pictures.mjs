@@ -21,12 +21,15 @@ try {
     const [{ Pictures }, { wholeOf }, { GROUNDS, WALLS, KITS, BARKS }, { MATERIALS, SHEETS }, { FRONTS }, { KIT }] = await Promise.all(['/js/view/pictures.js', '/js/view/paint.js', '/js/view/paintings.js',
       '/js/engine/scenery.js', '/js/engine/things.js', '/js/view/body3d.js'].map(m => import(m)));
     const gl = new OffscreenCanvas(8, 8).getContext('webgl2'), f = gl.createFramebuffer(), real = window.fetch;
-    // A model's picture of asphalt, all of one colour, and of nothing else.
-    const flat = new OffscreenCanvas(16, 16), g = flat.getContext('2d');
-    g.fillStyle = 'rgb(180, 60, 40)';
-    g.fillRect(0, 0, 16, 16);
-    const blob = await flat.convertToBlob();
-    window.fetch = url => Promise.resolve(String(url).endsWith('textures/asphalt.webp') ? new Response(blob) : new Response('', { status: 404 }));
+    // A model's picture of grass, all of one colour; a photo of asphalt and one of brick, its right half high and lighter; and of nothing else.
+    const drawn = (w, h, ...parts) => {
+      const c = new OffscreenCanvas(w, h), g = c.getContext('2d');
+      for (const [colour, ...at] of parts) { g.fillStyle = colour; g.fillRect(...at); }
+      return c.convertToBlob();
+    };
+    const photo = await drawn(16, 32, ['rgb(90, 80, 70)', 0, 0, 8, 16], ['rgb(180, 160, 140)', 8, 0, 8, 16], ['#000', 0, 16, 8, 16], ['#fff', 8, 16, 8, 16]);
+    const there = { 'textures/grass.webp': await drawn(16, 16, ['rgb(180, 60, 40)', 0, 0, 16, 16]), 'photos/ground/asphalt.webp': photo, 'photos/fronts/brick.webp': photo };
+    window.fetch = url => Promise.resolve(there[url] ? new Response(there[url]) : new Response('', { status: 404 }));
     // A layer's pixels at a mip, n × n of them.
     const read = (map, layer, level, n) => {
       gl.bindFramebuffer(gl.FRAMEBUFFER, f);
@@ -84,6 +87,9 @@ try {
     await m.all;
     window.fetch = real;
     out.after = ground();
+    // Of the two photos a spot in the left and one in the right half: its colour, and how high.
+    const spots = (map, layer) => { const p = read(map, layer, 0, 256), at = x => [...p.slice(4 * (128 * 256 + x), 4 * (128 * 256 + x) + 4)]; return [at(64), at(192)]; };
+    out.photos = { ground: spots(m.maps.ground.map, at.ground[asphalt]), fronts: spots(m.maps.fronts.map, at.fronts[FRONTS.findIndex(x => x.name === 'brick')]) };
     out.gl = gl.getError();
     // The sky by day, looking away from the sun, 45° up, with fewer and more clouds: how much of it is not blue. And broken
     // cloud 5 s on, as its picture of before is moved with the wind, not yet gone over into a new one: how far that is from one painted then, and from the one of before.
@@ -203,8 +209,12 @@ try {
     assert.ok(bark ? full > 0.99 : full > 0.1 && full < 0.8, `${name}: how much of its card it fills: ${full.toFixed(2)}`);
   }
   console.log('ok  what the ground, the houses, the riders and the trees are made of is painted, in its plain colour, its edges meeting');
-  got.after.forEach(({ name, got: c }, i) => (name === 'asphalt' ? near(c, [180, 60, 40], 3, 'the model\'s asphalt') : assert.deepEqual(c, got.ground[i].got, `${name} stays the app's own`)));
-  console.log('ok  a model\'s picture takes the place of its own alone');
+  got.after.forEach(({ name, got: c }, i) => (name === 'grass' ? near(c, [180, 60, 40], 3, 'the model\'s grass')
+    : name === 'asphalt' ? near(c, got.ground[i].want, 4, 'the photo of asphalt on the whole') : assert.deepEqual(c, got.ground[i].got, `${name} stays the app's own`)));
+  const [[low, high], [joint, brick]] = [got.photos.ground, got.photos.fronts];
+  assert.ok(high[0] > 1.7 * low[0] && low[3] < 5 && high[3] > 250, `a photo's light and dark and its height: ${low} ${high}`);
+  assert.ok(brick[0] > 1.7 * joint[0] && joint[1] > 250 && brick[1] < 5, `a wall's mortar lies low: ${joint} ${brick}`);
+  console.log('ok  a photo and a model\'s picture take the place of their own alone');
   const [none, few, more, full] = got.sky;
   assert.ok(none < 0.02 && few > none + 0.02 && more > few + 0.1 && full > 0.95, `the clouds in the sky: ${got.sky.map(v => v.toFixed(2))}`);
   assert.equal(got.skyGl, 0);

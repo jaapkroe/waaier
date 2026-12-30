@@ -10,7 +10,7 @@ with them, each seed of each into DIR, to choose from.
 
 A picture is a photo of its material straight from above, or of a wall or roof straight on, in its own colours, its
 edges meeting the other side's. Its patches of light, dark or colour, of a quarter of its width and more, are evened
-out, so that laid side by side it shows no pattern.
+out, so that laid side by side it shows no pattern. What has a photo in web/photos/ (scans.py) is shown by that instead.
 """
 import argparse, json, os, subprocess, sys
 

@@ -13,10 +13,13 @@
 // differ counts; show: how much of that it shows, 1 where not said. own: its
 // colour where that is not its plain one, as light (a wood's floor is not of
 // its crowns' green).
-// step: over which parts of its width it is the same bond, so that it can be shifted by so many of them.
+// step: over which parts of its width it is the same bond, its photo too, so that it can be shifted by so many of them.
 // worn: laid over a paint of any colour. It gives then: how light, 1 as the
 // paint; how much it is a joint's mortar, not the paint; how much its own hue
 // goes to red (1) or to grey (0) from the paint's (0.5); how high.
+// photo: the server may have a photo of it, web/photos/KIND/NAME.webp (generate/scans.py),
+// which takes the painting's place as it comes: painted by paint.js's PHOTO, with what of the above is otherwise for it.
+// joint: how high its pale mortar lies at most, of a wall that has some.
 
 const EARTH = 'vec3(0.30, 0.235, 0.17)', STRAW = 'vec3(0.74, 0.66, 0.42)';
 
@@ -62,7 +65,7 @@ vec4 paint(vec2 u) {
     vec3 c = P * mix(0.78, 1.06, k) * (0.9 + 0.2 * r.x) * mix(0.7, 1.05, z) * (1.0 + 0.2 * fbm(u, 4, 7));
     return vec4(c * mix(vec3(1.0), vec3(1.1, 1.0, 0.8), step(0.7, q.z)) * (1.0 - 0.2 * x * x), 0.35 + 0.35 * z + 0.2 * k);` }] },
   // A wood's floor: fallen leaves over dark earth, twigs, moss.
-  forest: { relief: 0.05, own: '#6a5a42', glsl: `
+  forest: { photo: { relief: 0.05 }, relief: 0.05, own: '#6a5a42', glsl: `
 vec4 paint(vec2 u) {
   return vec4(vec3(0.2, 0.155, 0.11) * (1.0 + 0.6 * grit(u, 60, 17) + 0.4 * fbm(u, 8, 3)), 0.08 + 0.1 * fbm(u, 30, 5));
 }`, strew: [{ n: 3800, leaf: 1, lie: 'return vec4(0.085 * (0.6 + 0.7 * r.x), 0.042 * (0.7 + 0.5 * r.y), 6.2832 * r.z, 0.35 * (q.x - 0.5));', look: `
@@ -101,7 +104,7 @@ vec4 paint(vec2 u) {
   return vec4(c, clamp(0.3 + 0.45 * ripple + 0.05 * grain + 0.14 * n, 0.0, 1.0));
 }` },
   // Bare rock: beds one over the other, their edges broken into blocks, cracks, lichen.
-  rock: { relief: 0.4, glsl: `
+  rock: { photo: { relief: 0.25 }, relief: 0.4, glsl: `
 // A broken face: each piece flat, tilted its own way.
 float face(vec2 u, ivec2 per, int s, out float crack) {
   vec4 c = cells(u, per, s, 1.0);
@@ -148,7 +151,7 @@ vec4 paint(vec2 u) {
     if (q.y > 0.72) c = vec3(0.72, 0.64, 0.40) * mix(0.55, 1.05, k) * mix(0.6, 1.0, z);
     return vec4(c * (1.0 - 0.2 * x * x), 0.2 + 0.4 * z + 0.2 * k + 0.2 * dome);` }] },
   // A vineyard's soil: dry clods and pale stones.
-  soil: { relief: 0.05, own: '#92785a', glsl: `
+  soil: { photo: { relief: 0.05 }, relief: 0.05, own: '#92785a', glsl: `
 vec4 paint(vec2 u) {
   vec4 clod = cells(u + 0.01 * fbm(u, 20, 3), ivec2(30), 1, 1.0), small = cells(u, ivec2(84), 3, 1.0);
   vec3 a = pebble(u, 15, 7, 0.45), b = pebble(u, 37, 8, 0.6);
@@ -159,7 +162,7 @@ vec4 paint(vec2 u) {
   return vec4(c, 0.18 + 0.4 * lump + 0.12 * n + 0.4 * a.x + 0.15 * b.x);
 }` },
   // Paving slabs of concrete, 33 cm, laid in half bond, sand and moss in the joints.
-  slabs: { relief: 0.012, step: [6, 3], glsl: `
+  slabs: { photo: { relief: 0.012 }, relief: 0.012, step: [6, 3], glsl: `
 vec4 paint(vec2 u) {
   Brick b = bricks(u, ivec2(6), vec2(S), 0.5, 0.006, 0.008, 0.35, 1);
   float n = fbm(u, 5, 3), grit = grit(u, 230, 7) + 0.7 * grit(u, 140, 9), on = smoothstep(-0.001, 0.005, b.edge);
@@ -171,7 +174,7 @@ vec4 paint(vec2 u) {
   return vec4(mix(joint, c, on), clamp(0.15 + 0.6 * on + 0.12 * b.own.z * on + 0.05 * grit, 0.0, 1.0));
 }` },
   // Asphalt: the stones of its mix, pale and dark, worn bare, in bitumen with pores.
-  asphalt: { relief: 0.0045, show: 0.6, glsl: `
+  asphalt: { photo: { relief: 0.005 }, relief: 0.0045, show: 0.6, glsl: `
 vec4 paint(vec2 u) {
   vec4 a = cells(u, ivec2(128), 1, 1.0), b = cells(u, ivec2(230), 3, 1.0);
   float n = fbm(u, 6, 5), worn = fbm(u, 11, 15);
@@ -185,12 +188,12 @@ vec4 paint(vec2 u) {
   return vec4(c, clamp(0.3 + 0.32 * s * (0.6 + 0.4 * a.z) + 0.2 * t + 0.08 * n - 0.3 * pore, 0.0, 1.0));
 }` },
   // Setts of stone in rows, their heads worn round, each its own grey; earth, grit and some moss between.
-  setts: { relief: 0.03, show: 0.8, step: [12, 7], glsl: `
+  setts: { photo: { relief: 0.035 }, relief: 0.03, show: 0.8, step: [12, 8], glsl: `
 vec4 paint(vec2 u) {
   vec2 w = u + 0.006 * vec2(fbm(u, 16, 3), fbm(u, 16, 4));
-  Brick b = bricks(w, ivec2(12, 14), vec2(S), 0.5, 0.013, 0.026, 0.8, 1);
+  Brick b = bricks(w, ivec2(12, 16), vec2(S), 0.5, 0.013, 0.026, 0.8, 1);
   float n = fbm(u, 5, 5), rough = grit(u, 40, 7), on = smoothstep(-0.003, 0.009, b.edge);
-  vec2 q = b.at / vec2(S / 24.0, S / 28.0);
+  vec2 q = b.at / vec2(S / 24.0, S / 32.0);
   q *= q;
   float head = max(0.0, 1.0 - q.x * q.x) * max(0.0, 1.0 - q.y * q.y);
   vec3 c = P * (0.8 + 0.36 * b.own.x) * mix(vec3(1.05, 1.0, 0.93), vec3(0.96, 1.0, 1.03), b.own.y);
@@ -201,7 +204,7 @@ vec4 paint(vec2 u) {
   return vec4(mix(joint, c, on), clamp(0.06 + on * (0.3 + 0.38 * head + 0.2 * b.own.z) + 0.07 * rough, 0.0, 1.0));
 }` },
   // Clinkers of baked brick, 20 × 10 cm, in herringbone, sand in the joints.
-  clinkers: { relief: 0.012, step: [5, 5], glsl: `
+  clinkers: { photo: { relief: 0.01, own: '#7d5f53' }, relief: 0.012, step: [5, 5], glsl: `
 vec4 paint(vec2 u) {
   // Of cells 10 cm wide: each brick two, lying or standing, four to a step of the pattern.
   vec2 x = u * 20.0;
@@ -221,7 +224,7 @@ vec4 paint(vec2 u) {
   return vec4(mix(joint, c, on), clamp(0.12 + on * (0.45 + 0.3 * smoothstep(0.0, 0.012, d) * (0.6 + 0.4 * q.y)) + 0.06 * rough, 0.0, 1.0));
 }` },
   // Gravel, rolled into its dust: pale stones of all sizes.
-  gravel: { relief: 0.022, show: 0.7, glsl: `
+  gravel: { photo: { relief: 0.012 }, relief: 0.022, show: 0.7, glsl: `
 vec4 paint(vec2 u) {
   vec4 a = cells(u, ivec2(46), 1, 1.0), b = cells(u, ivec2(92), 3, 1.0), d = cells(u, ivec2(180), 5, 1.0);
   float n = fbm(u, 4, 7), dust = fbm(u, 30, 9);
@@ -233,7 +236,7 @@ vec4 paint(vec2 u) {
   return vec4(c, clamp(0.12 + 0.55 * s * (0.7 + 0.3 * smoothstep(0.6, 0.0, a.x)) + 0.3 * t * (1.0 - s) + 0.12 * f + 0.1 * n, 0.0, 1.0));
 }` },
   // A path of trodden earth: small stones, dry leaves, some grass that comes up.
-  dirt: { relief: 0.03, glsl: `
+  dirt: { photo: { relief: 0.01, show: 0.6 }, relief: 0.03, glsl: `
 vec4 paint(vec2 u) {
   float n = fbm(u, 4, 1), fine = fbm(u, 28, 3), sand = grit(u, 170, 5);
   vec3 a = pebble(u, 23, 5, 0.8), b = pebble(u, 61, 7, 0.6);
@@ -260,7 +263,7 @@ vec4 paint(vec2 u) {
 
 export const WALLS = {
   // Brick in half bond, courses of 6.4 cm, each brick its own from its place in the kiln, pale mortar drawn back.
-  brick: { worn: true, relief: 0.016, glsl: `
+  brick: { photo: { relief: 0.016, joint: 0.3 }, worn: true, relief: 0.016, glsl: `
 vec4 paint(vec2 u) {
   Brick b = bricks(u, ivec2(6, 22), vec2(S), 0.5, 0.011, 0.003, 0.3, 1);
   float n = fbm(u, 4, 3), rough = grit(u, 60, 5), on = smoothstep(-0.0015, 0.002, b.edge);
@@ -271,7 +274,7 @@ vec4 paint(vec2 u) {
   return vec4(mix(joint, tone, on), 1.0 - on, clamp(0.5 + 0.45 * (b.own.y - 0.5) - 0.3 * burnt, 0.0, 1.0), clamp(0.12 + 0.66 * on + 0.08 * b.own.z * on + 0.1 * rough, 0.0, 1.0));
 }` },
   // Lime plaster: the trowel's soft waves, sandy grain, rain's grey streaks, hairline cracks.
-  plaster: { worn: true, relief: 0.012, glsl: `
+  plaster: { photo: { relief: 0.006 }, worn: true, relief: 0.012, glsl: `
 vec4 paint(vec2 u) {
   float wave = fbm(u, ivec2(7, 5), 1), grain = grit(u, 120, 7), run = fbm(u, ivec2(24, 2), 11), stain = fbm(u, 3, 21);
   vec4 k = cells(u + 0.05 * vec2(fbm(u, 6, 31), fbm(u, 6, 32)), ivec2(3), 33, 1.0);
@@ -280,7 +283,7 @@ vec4 paint(vec2 u) {
   return vec4(tone, 0.0, clamp(0.5 + 0.12 * stain, 0.0, 1.0), clamp(0.5 + 0.28 * wave + 0.12 * grain - 0.4 * crack, 0.0, 1.0));
 }` },
   // Blocks of natural stone in rough courses, long and short, their faces dressed by hand.
-  stone: { worn: true, relief: 0.045, glsl: `
+  stone: { photo: { relief: 0.06 }, worn: true, relief: 0.045, glsl: `
 vec4 paint(vec2 u) {
   // Courses of two heights, each with its own lengths of block.
   float y = u.y * 4.0, base = floor(y), f = fract(y), cut = 0.42 + 0.2 * rnd(ivec2(0, int(base)), ivec2(1, 4), 3).x;
@@ -302,7 +305,7 @@ vec4 paint(vec2 u) {
   return vec4(mix(joint, tone, on), 0.6 * (1.0 - on), clamp(0.5 + 0.4 * (own.y - 0.5), 0.0, 1.0), clamp(high, 0.0, 1.0));
 }` },
   // Boards of larch, one lapped over the next: their grain, knots and dark laps.
-  wood: { worn: true, relief: 0.024, glsl: `
+  wood: { photo: { relief: 0.02 }, worn: true, relief: 0.024, glsl: `
 vec4 paint(vec2 u) {
   float y = u.y * 9.0, f = fract(y);
   int row = int(floor(y));
@@ -319,7 +322,7 @@ vec4 paint(vec2 u) {
   return vec4(tone, 0.0, clamp(0.5 + 0.25 * (own.y - 0.5) - 0.25 * silver, 0.0, 1.0), clamp(0.2 + 0.55 * f * (1.0 - lap) + 0.12 * ring - 0.1 * k, 0.0, 1.0));
 }` },
   // Pantiles: rows that overlap, each tile a wave, the fired clay each its own.
-  roof_tiles: { worn: true, relief: 0.12, glsl: `
+  roof_tiles: { photo: { relief: 0.07 }, worn: true, relief: 0.12, glsl: `
 vec4 paint(vec2 u) {
   vec2 x = u * vec2(18.0, 12.0);
   float row = floor(x.y);
@@ -335,7 +338,7 @@ vec4 paint(vec2 u) {
   return vec4(tone, 0.0, clamp(0.5 + 0.42 * (r.z - 0.5) - 0.3 * moss, 0.0, 1.0), clamp(0.06 + 0.5 * roll + 0.3 * f.y + 0.05 * rough, 0.0, 1.0));
 }` },
   // Slates in half bond, each split a little otherwise, thin dark gaps.
-  slate: { worn: true, relief: 0.02, glsl: `
+  slate: { photo: { relief: 0.02 }, worn: true, relief: 0.02, glsl: `
 vec4 paint(vec2 u) {
   vec2 x = u * vec2(8.0, 12.0);
   x.x += 0.5 * mod(floor(x.y), 2.0);
@@ -352,7 +355,7 @@ vec4 paint(vec2 u) {
   return vec4(tone, 0.0, clamp(0.5 + 0.3 * (r.z - 0.5) + 0.2 * lichen, 0.0, 1.0), clamp(high, 0.0, 1.0));
 }` },
   // Corrugated iron: waves down the slope, sheet over sheet, nails in rows, rust that runs from them.
-  iron: { worn: true, relief: 0.03, glsl: `
+  iron: { photo: { relief: 0.03 }, worn: true, relief: 0.03, glsl: `
 vec4 paint(vec2 u) {
   float wave = 0.5 + 0.5 * cos(u.x * 12.0 * 6.2831853), y = fract(u.y * 1.0 + 0.3), n = fbm(u, 4, 3), run = fbm(u, ivec2(30, 2), 7);
   vec3 sheet = rnd(ivec2(int(floor(u.x * 2.0)), 0), ivec2(2, 1), 5);
