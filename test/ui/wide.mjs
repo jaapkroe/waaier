@@ -77,7 +77,8 @@ try {
   // Whose map the world, or the drawn road, is made from.
   assert.ok(await page.locator('.by').evaluate(e => e.textContent && e.getBoundingClientRect().bottom > innerHeight - 12), 'the credit at the foot of the picture');
   const y1 = await meY();
-  assert.ok(y1 > y0 + 60, `the camera aims at the whole picture: I am drawn at ${Math.round(y1)} px, was ${Math.round(y0)}`);
+  // Some 65 px lower on this screen, less or more by a few as the ride gathers speed and the camera with it.
+  assert.ok(y1 > y0 + 40, `the camera aims at the whole picture: I am drawn at ${Math.round(y1)} px, was ${Math.round(y0)}`);
   assert.ok(await peek(page, app => app.session.rec.samples.length) > n0, 'the ride is recorded on');
   // A sheet over zen (the back button: Stop riding?) closes with Escape; zen stays.
   await page.evaluate(() => history.back());

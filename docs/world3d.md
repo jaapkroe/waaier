@@ -446,6 +446,25 @@ the way the ride's [wind](physics.md#wind) blows, more the harder it does, or in
 a breeze without one (`blow` in `web/js/engine/sky.js`), unless you asked your
 device for less motion.
 
+A crown is lit as leaves are (`leaflit`): some of the sun goes from leaf to leaf
+into its shade, and looking towards the sun you see it through them.
+
+### The lawn
+
+Round the camera all ground that has grass has blades of it, some 9 to a tuft
+(`view/lawn.js`), at the normal and the high detail. They are not in the world
+that is built. The ground near by is drawn once from above, with the shader it
+has anyway, as a map of its colours, how high and how steep it lies and how high
+its grass stands: high on a meadow, low in a wood, none on a road, on water or
+in a crop. The blades' corners read that map (`shaders/lawn.js`), so they grow
+on whatever ground there is, in its colours. When the camera has gone some way
+the map is made again.
+
+The tufts stand on grids over the whole land, closer together and finer near by
+(`engine/world/lawn.js`), and one ring grows down as the next comes up, so
+nothing pops. They sway in the wind, take the sun's shadows and let its light
+through. While pictures come late there are none.
+
 ### Life along the road
 
 Who lives, stands and drives there is one plan for every rider, made of the map
@@ -553,14 +572,25 @@ page stays light (`choice3d.js`). The shaders are in `web/js/view/shaders/`.
 
 ### A picture, pass by pass
 
-`PASSES` in `web/js/view/passes.js` is the order: a part of the clouds, the sun's maps for the
-shadows and what the water mirrors, then the land, the roads and houses, their
-fittings, what lies flat on the road, the riders, who is along it, the sky,
-what you can see through, the leaves and the plants, and last all of it to the
-screen. What is solid goes
+`PASSES` in `web/js/view/passes.js` is the order: a part of the clouds, the sun's
+maps for the shadows, what the water mirrors and the map of the lawn, then the land, the roads
+and houses, their fittings, what lies flat on the road, the lawn, the riders, who
+is along it, the sky, what you can see through, the leaves and the plants, and
+last all of it to the screen, by way of the camera's film. What is solid goes
 first, so the GPU can skip what is hidden. What is in sight is decided in one
 place (`inSight` in `drawn.js`), for the page and for the test that counts
 triangles.
+
+### The camera's film
+
+At the normal and the high detail the picture is drawn on a film first
+(`view/film.js`), and what is done to all of it is done there
+(`shaders/film.js`). Light spills round the sun and what is as light as it, and
+shines past the trees that stand before it. What is dark for some way round is
+opened up, as the eye and a phone's camera do, so that under trees one sees more
+than black; at night it stays dark. At the high detail it is dimmer
+where things meet: under a hedge, at the foot of a wall, in a corner, by how much
+stands round each spot, but not while pictures come late.
 
 ### Fewer pixels than the screen
 
@@ -574,7 +604,8 @@ nearest. The pictures of the ground and the walls are read somewhat finer than
 the pixels drawn (`fine` in `passes.js`), or their grain would be gone.
 
 It works on one picture alone. Building up detail over several of them, as games
-do, smears the riders, who stay in place while the road runs under them.
+do, smears the riders, who stay in place while the road runs under them. Where there
+is a film, that is of the fewer pixels too, and this comes after it.
 
 ### Pictures
 
@@ -771,7 +802,7 @@ detail and the sharpness, which is how many pixels it draws.
 
 The aim is an even 30 pictures a second (`Beat` and `Pace` in `engine/pace.js`).
 When more than a few of them come late it draws less, a step at a time: fewer pixels, then
-no grass and fewer people, then no shadows and pictures. It takes them back when
+no grass, no shade where things meet and fewer people, then no shadows and pictures. It takes them back when
 there is room, and it waits longer each time so that it does not go back and
 forth. In the apps a hot phone does the same.
 

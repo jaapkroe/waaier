@@ -130,7 +130,9 @@ highp vec3 skyGone(highp vec3 d, highp vec2 by) {
 export const GUSTS = `float gusts(highp vec2 at, float lod) {
   highp vec2 u = (at - uGale.xy * 6.5 * uTime) / 512.0;
   return smoothstep(0.42, 0.7, 0.65 * textureLod(uWide, vec3(u * 3.0, 1.0), lod).a + 0.35 * textureLod(uWide, vec3(u.yx * 11.0 + 0.3, 0.0), lod).g);
-}`;
+}
+// What they make of a colour, much: how much of it they go over.
+vec3 gusty(highp vec2 at, float lod, float much) { return mix(vec3(1.0), mix(vec3(0.93, 0.94, 0.95), vec3(1.17, 1.15, 1.08), gusts(at, lod)), much); }`;
 
 // The sky's picture (uSkyMap) the way d looks, at mip level lod,
 // lifted (after GRADED; HAZED), or where there is none its colours without clouds;
