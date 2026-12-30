@@ -152,7 +152,7 @@ export class Forest {
     gl.bufferData(gl.ARRAY_BUFFER, out.a.subarray(0, out.n), gl.DYNAMIC_DRAW);
   }
 
-  // The picture of each kind there is, from VIEWS sides, of its near model.
+  // The picture of each kind there is, from VIEWS sides, of as much of its model as shows where that picture takes over.
   #shoot(layers) {
     const { gl } = this, kinds = TREES.filter(kind => [...this.parts.values()].some(({ p }) => p.trees[kind].length));
     this.uKind = new Float32Array(TREES.length * 4).fill(-1);
@@ -176,7 +176,7 @@ export class Forest {
     gl.bindRenderbuffer(gl.RENDERBUFFER, deep);
     gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT16, W, H);
     gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, deep);
-    const { p, u } = this.shot;
+    const { p, u } = this.shot, { near, mid } = this.level, much = Math.max(THIN.at(-1), Math.min(1, (FULL * near) / mid));
     gl.useProgram(p);
     gl.uniform1fv(u['uSheetAt[0]'], layers);
     gl.enable(gl.DEPTH_TEST);
@@ -190,6 +190,7 @@ export class Forest {
       gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
       gl.uniform3f(u.uBox, ...this.boxes[kind]);
       gl.uniform1f(u.uTall, 14);
+      gl.uniform3f(u.uMany, much, much, much);
       const v = this.trees[0].of[kind].vao;
       gl.bindVertexArray(v);
       // Its trees are not read, but must be there.

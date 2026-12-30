@@ -63,7 +63,9 @@ vec3 stands(vec3 mid, highp vec3 to, vec3 lengthways, float wide, float up, floa
     return mid + right * q.x + top * q.y + to * dot(q, vec2(cos(b), sin(b))) * 0.5;
   }
   vec3 bough = lengthways * up - vec3(0.0, 0.0, 0.3 * length(lengthways.xy));
-  return mid + normalize(cross(bough, to) + vec3(1e-5, 0.0, 0.0)) * wide + bough * up;
+  // A bough's twigs lie flat: from the side one sees it thin, and between it and the next into the tree.
+  vec3 side = normalize(cross(bough, to) + vec3(1e-5, 0.0, 0.0));
+  return mid + side * wide * (1.0 - 0.5 * abs(side.z)) + bough * up;
 }`;
 
 // How much of a card or a bough of a rank there is where so much of its tree shows (uMany): it comes from nothing, slowly, and what is
@@ -81,7 +83,8 @@ layout(location = 0) in vec4 aPos;  // the place, and what it is of: WOOD's numb
 layout(location = 1) in vec4 aN;    // the way it faces, and how light its spot of the crown is
 layout(location = 4) in vec4 aCard; // where on its picture it is, that picture's layer and a tenth of how fine it lies there, and how far it goes with the wind
 layout(location = 5) in vec4 aMid;  // the middle of its card, or of the bough there; and how that stands (trees3d.js's FIXED, ...)
-layout(location = 6) in vec4 aLong; // half that card's length, the way it goes, and half its width; or a bough's rank; 0: it stands on its foot, corn say, and is never larger
+layout(location = 6) in vec4 aLong; // half that card's length, the way it goes, and half its width; or a bough's rank; 0: it stands on its
+// foot, corn say, and is never larger
 ${ONE}
 ${SHEET}
 uniform mat4 uM;
@@ -135,7 +138,9 @@ void main() {
   vOn = aCard.xy / max(fine, 1.0);
   if (how == ${FIXED.toFixed(1)}) q = mix(mid, round * (grown(aPos.xyz, turn, uOwn) * wide) * size, grows);
   else {
-    vec3 off = stands(vec3(0.0), uToward.w > 0.5 ? uToward.xyz : normalize(-(b + mid)), round * aLong.xyz, aLong.w, vOn.y < 0.5 ? 1.0 : -1.0, how, own) * size * grows;
+    // One along a bough grows wider for others, never longer.
+    vec3 to = uToward.w > 0.5 ? uToward.xyz : normalize(-(b + mid)), lengthways = round * aLong.xyz * (how == ${ALONG.toFixed(1)} ? thin.x / thin.y : 1.0);
+    vec3 off = stands(vec3(0.0), to, lengthways, aLong.w, vOn.y < 0.5 ? 1.0 : -1.0, how, own) * size * grows;
     n = normalize(n + 0.25 * normalize(off));
     q = mid + off;
   }
@@ -290,6 +295,8 @@ void main() {
 // high). What it has: its colour, its leaves in the plain one of their
 // picture, times how much is there; and the way each spot faces, as
 // round() lays it flat, and how much of it is leaves.
+// Of a slender one the picture is as wide as it is high: squeezed to its width it would be made smaller far off by that, and lose its boughs up and down too.
+const ACROSS = 'float across(vec3 box) { return max(box.x, 0.5 * (box.z - box.y)); }';
 export const SHOT_VS = `#version 300 es
 layout(location = 0) in vec4 aPos;
 layout(location = 1) in vec4 aN;
@@ -310,11 +317,18 @@ flat out vec3 vOf;
 ${SHEET_AT}
 flat out vec2 vLies;
 ${STANDS}
+${THINNED}
+${ACROSS}
 void main() {
   float leaf = float(aPos.w < 1.0), fine = floor(0.5 + fract(aCard.z) * 10.0);
   vOn = aCard.xy / max(fine, 1.0);
-  vP = aMid.w == ${FIXED.toFixed(1)} ? aPos.xyz : stands(aMid.xyz, vec3(uSide, 0.0), aLong.xyz, aLong.w, vOn.y < 0.5 ? 1.0 : -1.0, aMid.w, aPos.w);
-  gl_Position = vec4(dot(vP.xy, vec2(-uSide.y, uSide.x)) / uBox.x, 2.0 * (vP.z - uBox.y) / (uBox.z - uBox.y) - 1.0, -0.5 * dot(vP.xy, uSide) / uBox.x, 1.0);
+  // As much of it as there is of a tree where its picture takes over (TREE_VS).
+  vec2 thin = thinned(1.0, leaf > 0.5 ? aPos.w : aLong.w);
+  float grows = leaf > 0.5 && aLong.w != 0.0 ? thin.y : thin.x;
+  if (grows <= 0.0) { gl_Position = ${OFF}; return; }
+  vP = aMid.xyz + grows * (aMid.w == ${FIXED.toFixed(1)} ? aPos.xyz - aMid.xyz
+    : stands(vec3(0.0), vec3(uSide, 0.0), aLong.xyz * (aMid.w == ${ALONG.toFixed(1)} ? thin.x / thin.y : 1.0), aLong.w, vOn.y < 0.5 ? 1.0 : -1.0, aMid.w, aPos.w));
+  gl_Position = vec4(dot(vP.xy, vec2(-uSide.y, uSide.x)) / across(uBox), 2.0 * (vP.z - uBox.y) / (uBox.z - uBox.y) - 1.0, -0.5 * dot(vP.xy, uSide) / uBox.x, 1.0);
   vOf = sheet(leaf > 0.5 ? floor(aCard.z) : WOOD[int(aPos.w) - 1].w, leaf);
   vLies = vec2(leaf * fine, aPos.w);
   vCol = leaf > 0.5 ? SHEET[int(aCard.z)] : WOOD[int(aPos.w) - 1].rgb;
@@ -372,6 +386,7 @@ ${HAZE}
 ${CURVE}
 ${CLOUDS}
 ${OWN}
+${ACROSS}
 void main() {
   float turn = mod(aLeaf.w, 8.0), d = distance(aAt.xy, uEye);
   int kind = int(aLeaf.w / 8.0);
@@ -394,7 +409,7 @@ void main() {
   float side = mod((atan(way.y, way.x) - turn) / 6.2831853 + 2.0, 1.0) * ${VIEWS.toFixed(1)}, one = floor(side);
   vSide = smoothstep(0.3, 0.7, side - one);
   vOf = vec4(one, mod(one + 1.0, ${VIEWS.toFixed(1)}), uPlain[kind].x, wide);
-  vAt = vec3(aPos.x * 0.5 + 0.5, aPos.y, box.w);
+  vAt = vec3(aPos.x * 0.5 * box.x / across(box.xyz) + 0.5, aPos.y, box.w);
   vTurn = vec2(cos(turn), sin(turn));
   vCol = aLeaf.rgb;
   vSunny = shaded(aAt.xy);

@@ -423,10 +423,11 @@ tree's card that picture lies several times, so that a leaf is no larger than it
 is, and the card has a ragged edge of its own (`spray` in `shaders/trees.js`). A
 crown's cards stand to who looks, each turned its own way, so that none is seen
 from its side; a birch's and a willow's hang; a fir's stand along their bough
-(`STANDS`). There is one model of each kind, and no two trees of it are alike:
-each bows its own way, is fuller here and thinner there (`grown`), and has
-sprays of its own greens; a fir or a cypress grows straight. The foot of a trunk
-has moss.
+and are thin from the side, dark at the trunk and light at the tip, so that its
+boughs lie in layers under a pointed top (`STANDS`, `tiers`). There is one model
+of each kind, and no two trees of it are alike: each bows its own way, is fuller
+here and thinner there (`grown`), and has sprays of its own greens; a fir or a
+cypress grows straight. The foot of a trunk has moss.
 
 A tree gains detail all the way as you ride up to it. Every card and bough has a
 rank: near by all are there, and the further off a tree is, the more of the last
@@ -434,11 +435,12 @@ ones are left out and the larger the others are, so that the crown stays as full
 (`THINNED`). One that comes grows from nothing over many metres, so nothing
 pops. For the triangles that are not there `forest.js` has models of the first
 cards alone (`THIN` and `grades` in `world/drawn.js`). Furthest off a tree is a
-flat picture, which the app takes itself from its model; that comes first, and
-then the cards before it shrink away. In winter they are bare. Nothing hides
-you: what of a tree or a plant comes between the camera and you is left out, and
-what hangs within some 2.5 m of the lens (`shownAt` in `world/camera.js`). What
-you pass stays till it is out of the picture.
+flat picture, which the app takes itself from as much of its model as shows
+there; that comes first, and then the cards before it shrink away. In winter
+they are bare. Nothing hides you: what of a tree or a plant comes between the
+camera and you is left out, and what hangs within some 2.5 m of the lens
+(`shownAt` in `world/camera.js`). What you pass stays till it is out of the
+picture.
 
 Along the road grow the plants of its land: grass, cow parsley in spring,
 poppies by the corn, daisies, thistles, nettles and dock, willowherb at a wood's

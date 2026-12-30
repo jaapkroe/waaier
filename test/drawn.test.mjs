@@ -461,6 +461,20 @@ test('a tree further off is the same tree with fewer leaves', () => {
   }
 });
 
+// A spruce ends in a point, near by and far off: its topmost card is always there and slender, and the boughs just under it are short.
+test('a spruce, a fir and a larch have a pointed top', () => {
+  for (const kind of ['fir', 'spruce', 'larch', 'cedar']) for (const level of THIN.keys()) {
+    const m = model(kind, level, 1), cards = [];
+    for (let i = 0; i < m.length; i += 6 * CORNER) if (m[i + 3] < 1) {
+      const [x, y, z] = m.subarray(i + 12, i + 15), long = Math.hypot(...m.subarray(i + 16, i + 19));
+      cards.push({ rank: m[i + 3], z, top: z + Math.abs(m[i + 18]), out: Math.hypot(x, y) + Math.hypot(m[i + 16], m[i + 17]), wide: Math.abs(m[i + 19]), long });
+    }
+    const top = cards.reduce((a, c) => (c.top > a.top ? c : a)), low = Math.min(...cards.map(c => c.z)), near = cards.filter(c => c.z > top.top - 0.1 * (top.top - low));
+    assert.ok(top.rank === 0 && top.wide < 0.35 * top.long, `${kind} ${level}: ${JSON.stringify(top)}`);
+    assert.ok(Math.max(...near.map(c => c.out)) < 0.4 * Math.max(...cards.map(c => c.out)), `${kind} ${level}: its top is blunt`);
+  }
+});
+
 // A trunk stands on roots, not like a pipe: at the ground it is wider than higher up, not as far every way. And each leaf's card says
 // how fine its picture lies on it, in the tenths of its layer, from which the layer still comes whole.
 test('a tree stands on its roots, and its leaves are as fine as their kind has them', () => {
