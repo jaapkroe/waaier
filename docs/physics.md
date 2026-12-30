@@ -292,8 +292,10 @@ In `web/js/engine/race.js`.
 - **Times** are kept of each lap, each climb of 20 m or more, the sprint (the
   last 500 m, unless it is uphill) and the finish. A stretch counts when you
   rode it whole, forward, in one lap.
-- **Records** stay on your device. What the demo trainer pedalled, or what you
-  jumped over, sets none, nor does a ride with a [wind](#wind).
+- **Records** stay on your device, a climb's with its length: when a climb
+  starts elsewhere, its times start afresh (`stretchKey`). What the demo trainer
+  pedalled, or what you jumped over, sets none, nor does a ride with a
+  [wind](#wind).
 - **Badges** and the **streak** come from the rides on the device: firsts, a
   win, a record, 100 and 1000 km, weeks in a row.
 

@@ -8,7 +8,7 @@ import { COLOURS, hues, looksOf, outfit, seeded } from './engine/kit.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, crrOf, slopeOf } from './engine/physics.js';
 import { ghostOf } from './engine/ghost.js';
-import { Splits, Trail, field, finishLine, grid, raceLength, record, result, roadKey, rounds, segments } from './engine/race.js';
+import { Splits, Trail, field, finishLine, grid, raceLength, record, result, roadKey, rounds, segments, stretchKey } from './engine/race.js';
 import { Ride } from './engine/ride.js';
 import { heading, roomAt, spot, startOf, surfaceAt } from './engine/route.js';
 import { Lee, airAt, windOf } from './engine/wind.js';
@@ -404,7 +404,7 @@ export class Session {
       return;
     }
     const book = store.get('records') || {};
-    const key = id === 'lap' ? this.road : id === 'fin' ? `${this.road}:fin:${this.long}` : `${this.road}:${id}`;
+    const key = id === 'lap' ? this.road : id === 'fin' ? `${this.road}:fin:${this.long}` : stretchKey(this.road, this.segs.find(x => x.id === id));
     this.booked[key] ??= book[key] || 0;
     const was = record(book, key, secs);
     store.set('records', book);

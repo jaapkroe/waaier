@@ -246,6 +246,11 @@ test('records: the best per road, and a PR only when one is beaten', () => {
   assert.deepEqual(X.record(book, 'amstel', 700.04, 1), { was: 0, pr: false }, 'the first time is a time, not a record beaten');
   assert.deepEqual(X.record(book, 'amstel', 720, 2), { was: 700, pr: false });
   assert.deepEqual(X.record(book, 'amstel', 690, 3), { was: 700, pr: true });
+  // A climb's is kept with its length: a time over it as it started before, or before that was kept, is none to beat.
+  const climb = { id: 'k1', kind: 'kom', from: 4630.3, to: 5490 }, key = X.stretchKey('groesbeek', climb);
+  assert.deepEqual([key, X.stretchKey('groesbeek', { ...climb, from: 4310 }), X.stretchKey('groesbeek', { id: 's', kind: 'sprint', from: 0, to: 500 })],
+    ['groesbeek:k1-860', 'groesbeek:k1-1180', 'groesbeek:s']);
+  assert.deepEqual(X.record({ 'groesbeek:k1': { secs: 90, at: 1 } }, key, 150, 2), { was: 0, pr: false });
   assert.deepEqual(book, { amstel: { secs: 690, at: 3 } });
 });
 

@@ -7,7 +7,7 @@ import { call } from '../call.js';
 import { against } from '../engine/history.js';
 import { COLOUR, marks } from '../engine/lines.js';
 import { spot } from '../engine/route.js';
-import { ranking, standings } from '../engine/race.js';
+import { ranking, standings, stretchKey } from '../engine/race.js';
 import { rainOf } from '../engine/sky.js';
 import { ambience, birds, heard, loudest, stepCue } from '../engine/sounds.js';
 import { at, length, loose, zone } from '../engine/workout.js';
@@ -85,7 +85,7 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
   const flag = sign();
   s.marks = s.explorer ? [] : marks(s.route, land);
   ride(true);
-  const book = id => s.book[`${s.road}:${id}`]?.secs;
+  const book = m => s.book[stretchKey(s.road, m)]?.secs;
 
   // ---------- the lines ----------
 
@@ -146,7 +146,7 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
   const sprint = () => T('Sprint!', 'Sprint!', 'Sprint!', 'Sprint !');
   // A climb, a sprint or cobbles begin.
   function begins(m) {
-    const len = far(m.to - m.from), best = !s.workout && book(m.id), rec = best ? `${T('Record', 'Record', 'Rekord', 'Record')} ${fmt.time(best)}` : '';
+    const len = far(m.to - m.from), best = !s.workout && book(m), rec = best ? `${T('Record', 'Record', 'Rekord', 'Record')} ${fmt.time(best)}` : '';
     if (m.kind === 'cobbles') return { ic: 'stones', colour: COLOUR.cobbles, ink: COLOUR.line, ms: 3000, cue: 'same', title: T('Kasseien!', 'Cobbles!',
       'Kopfsteinpflaster!', 'Pavés !'), more: [len] };
     if (m.kind === 'sprint') return { ic: 'bolt', colour: COLOUR.sprint, ms: 3000, cue: 'sprint', title: `${sprint()} ${len}`, more: [rec], line: sprint() };
