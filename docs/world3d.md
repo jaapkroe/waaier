@@ -467,6 +467,12 @@ clothes and hair of their own, and they turn their heads to who comes by. Some o
 who cheers has a flag, which streams with the ride's wind. What is near is also what
 you [hear](sound.md).
 
+A car's model has what shows against the sky and the road: its outline, wheel
+arches, pillars, mirrors. What lies flat on it (the gaps round its doors, lamps,
+grille, spokes, the seats behind the glass) costs no triangles: the shader draws
+it by where a pixel is on the car (`CAR` in `shaders/actors.js`), out of the
+measures in `CARS`.
+
 ### A corner
 
 Everything built becomes corners of triangles, 24 bytes each on the GPU: the
