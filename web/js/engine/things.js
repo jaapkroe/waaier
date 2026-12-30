@@ -233,7 +233,7 @@ export function lookOf(R) {
   if (!LOOKED.has(R)) {
     const c = v => (!v ? null : [v].flat().map(hex)), own = v => (v === 'brick' ? null : hex(v));
     LOOKED.set(R, { frame: c(R.frame), doors: c(R.doors), shutters: c(R.shutters), wood: c(R.balcony), timber: c(R.timber), upper: c(R.upper), plinth: c(R.plinth),
-      trim: c(R.trim), gutter: c(R.gutter), shops: c(R.shopWalls), wall: own(R.wall), fence: hex(R.fence),
+      trim: c(R.trim), courses: hex(R.courseOf), gutter: c(R.gutter), shops: c(R.shopWalls), wall: own(R.wall), fence: hex(R.fence),
       church: R.church && { ...R.church, wall: own(R.church.wall), roof: hex(R.church.roof) } });
   }
   return LOOKED.get(R);
