@@ -528,13 +528,22 @@ to every shader once a picture.
 ### The sky
 
 The app paints it: blue, deeper overhead, the sun, and clouds that drift with
-the wind: heaps on a flat foot, white on the side of the sun and grey in their
-own shade. The shader looks through them in a few steps (`painted` in
-`shaders/sky.js`). They go with the wind, as the rain falls aslant in it. How
-much of the sky they cover is one number, so it can change slowly. They throw
-their shadows over the land and over you. If the server has a photo of such a sky made by [a
-model](generate.md), it shows that, except with broken cloud, as a photo stands
-still.
+the wind: heaps on a flat foot, in ranks down to the horizon, white on the side
+of the sun, grey in their folds and shining at their edges before it, and high
+over them thin streaks of ice.
+
+To look through such clouds in steps, and from each step towards the sun, is far
+too much for every pixel of every picture. So a picture of the whole sky is
+painted ahead (`clouds.js`, `shaders/clouds.js`), a small part of it in each
+picture of the ride. What shows is the last one that is whole, moved on with the
+wind and with you, which then goes over into the new one; so a pixel of the sky
+costs a look or two. The water, the windows and a wet road mirror that same
+picture. How wide it is, `sky` in `LEVELS` says.
+
+They go with the wind, as the rain falls aslant in it. How much of the sky they
+cover is one number, so it can change slowly. They throw their shadows over the
+land and over you. Of fog and of rain the server may have a photo made by [a
+model](generate.md), and then that shows.
 
 ## Drawing it
 
@@ -544,7 +553,7 @@ page stays light (`choice3d.js`). The shaders are in `web/js/view/shaders/`.
 
 ### A picture, pass by pass
 
-`PASSES` in `web/js/view/passes.js` is the order: the sun's maps for the
+`PASSES` in `web/js/view/passes.js` is the order: a part of the clouds, the sun's maps for the
 shadows and what the water mirrors, then the land, the roads and houses, their
 fittings, what lies flat on the road, the riders, who is along it, the sky, and
 last what you can see through, the leaves and the plants. What is solid goes
@@ -578,7 +587,8 @@ with wide patches of wear over it: cracks and repairs in the asphalt, lush and
 dry spots in the grass, some metres wide and some hundreds. Farmland lies in
 parcels with straight sides, each with its own crop, its rows along it, tracks
 of wheels and grass round it (`fieldAt` in `land.js`, `parcel` in the shader).
-Setts lie in rows across their road, and asphalt is worn where the wheels go.
+The gusts of the ride's wind run over the crops and the grass, light where they
+lay them over (`gusts`). Setts lie in rows across their road, and asphalt is worn where the wheels go.
 Where two meet, the grass stands over the gravel instead of fading into it. On a
 steep face the picture lies against it, so that it is not drawn out; rock has
 ledges there, cracks and streaks of water (`ledges` in the shader). Far off it
@@ -621,7 +631,7 @@ water mirrors the sky alone. From force 6 on (`galeOf` in `sky.js`) the sea runs
 the wind in long waves with foam on their crests and in streaks between them, water
 inland half as much, and its spray blows over a road beside it (`spray` in
 `world.js`). The wind ruffles it in patches and leaves it still
-between them, and waves too small to see from afar smear what it mirrors up and
+between them, near by in ripples and far off in lanes, the sea breaks on its shore, and waves too small to see from afar smear what it mirrors up and
 down. At the shore you look through it at the wet bottom.
 
 ### Shadows

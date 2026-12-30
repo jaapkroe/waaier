@@ -470,7 +470,7 @@ float heaps(vec2 u, int per, int s) {
 }
 vec4 paint(vec2 u) {
   vec2 w = u + 0.012 * vec2(fbm(u, 12, 1), fbm(u, 12, 2));
-  float big = heaps(w, 6, 3), n = fbm(u, 5, 11);
-  return vec4(clamp(0.1 + 0.95 * big + 0.32 * n, 0.0, 1.0), clamp(heaps(w, 26, 13), 0.0, 1.0), clamp(heaps(u, 60, 23) + 0.2 * fbm(u, 60, 5), 0.0, 1.0), 0.5 + 0.5 * fbm(u, 3, 31));
+  float big = heaps(w, 10, 3), n = fbm(u, 9, 11);
+  return vec4(clamp(0.1 + 0.95 * big + 0.32 * n, 0.0, 1.0), clamp(heaps(w, 26, 13), 0.0, 1.0), clamp(heaps(u, 60, 23) + 0.2 * fbm(u, 60, 5), 0.0, 1.0), 0.5 + 0.5 * fbm(u, 4, 31));
 }` },
 };

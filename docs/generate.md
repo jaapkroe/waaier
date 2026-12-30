@@ -38,17 +38,17 @@ from Hugging Face.
 Each script keeps the words and the seed of every picture that was chosen, so it
 makes the same one again. To choose a new one, let it paint a few and look:
 
-    make skies [ONLY=day-clear] [PYTHON=…]
-    python generate/skies.py --only day-clear --seeds 1,2,3 --out /tmp/skies
+    make skies [ONLY=day-fog] [PYTHON=…]
+    python generate/skies.py --only day-fog --seeds 1,2,3 --out /tmp/skies
 
 `make textures` with `textures.py` and `make plants` with `plants.py` work the
 same way.
 
 ## The skies
 
-Nine, in `generate/skies.py`: one for each time of day with a clear sky, with
-fog and with rain (`PICTURED` in `web/js/engine/sky.js`). Where clouds go by and
-throw shadows, the app's own sky stays. A sky is painted 4096 × 1024, cut off at
+Six, in `generate/skies.py`: one for each time of day with fog and with rain
+(`PICTURED` in `web/js/engine/sky.js`). Where clouds go by and throw shadows,
+the app's own sky stays. A sky is painted 4096 × 1024, cut off at
 its horizon, turned until its brightest part is in the middle, and brought to
 the colour of the world's haze just above the horizon. Half a minute each on an
 RTX 5070 Ti.

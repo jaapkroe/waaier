@@ -49,7 +49,7 @@ worlds: ## the 3D worlds of our routes in web/worlds/, not in git: some 15 minut
 
 # With a GPU and Python with diffusers (docs/generate.md): PYTHON=~/venv/bin/python for one of its own.
 PYTHON ?= python3
-skies: ## the 3D world's skies in web/skies/, not in git: with a GPU, some 10 minutes (ONLY=day-clear,evening-rain for some)
+skies: ## the 3D world's skies in web/skies/, not in git: with a GPU, some 10 minutes (ONLY=day-fog,evening-rain for some)
 	$(PYTHON) generate/skies.py $(if $(ONLY),--only $(ONLY))
 textures: ## the pictures of what the 3D world is made of in web/textures/, not in git: with a GPU, some 7 minutes (ONLY=grass,asphalt for some)
 	$(PYTHON) generate/textures.py $(if $(ONLY),--only $(ONLY))

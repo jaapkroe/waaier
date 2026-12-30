@@ -4,7 +4,7 @@
 import { CLEAR, EX, OVER } from '../../engine/seen.js';
 import { SUNLIT } from '../shadows.js';
 import { LAYER, LAYERS, SHEET } from '../trees3d.js';
-import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, TINT } from './scene.js';
+import { CLOUDS, CURVE, GRADED, GUSTS, HAZE, HAZED, LIGHT, SCENE, TINT } from './scene.js';
 
 const span = ([a, b]) => `${a.toFixed(3)}, ${b.toFixed(3)}`; // a smoothstep's
 const BARK = 0.9; // m: a bark's picture is so high
@@ -81,6 +81,7 @@ flat out float vSunny; // how much of the sun the clouds let through
 ${HAZE}
 ${CURVE}
 ${CLOUDS}
+${GUSTS}
 ${OWN}
 ${WIND}
 void main() {
@@ -111,7 +112,8 @@ void main() {
   float each = fract(own * 13.7);
   vCol = leaf > 0.5 ? aLeaf.rgb * mix(vec3(0.9, 0.95, 1.04), vec3(1.1, 1.05, 0.9), each) : WOOD[int(aPos.w) - 1].rgb;
   vMoss = (1.0 - leaf) * (1.0 - smoothstep(0.1, 2.2, q.z)) * step(5.0, size);
-  vTone = aN.w;
+  // A plant that a gust lays over shows its light side, as the field it stands in does.
+  vTone = aN.w * (uGrow > 0.5 ? 0.92 + 0.24 * gusts(aAt.xy, 0.0) : 1.0);
   vAt = leaf > 0.5 ? aCard.xy : vec2(aCard.x, aCard.y * size / ${BARK.toFixed(1)});
   vOf = sheet(leaf > 0.5 ? floor(aCard.z) : WOOD[int(aPos.w) - 1].w, leaf);
   vLies = vec2(leaf * round(fract(aCard.z) * 10.0), own);

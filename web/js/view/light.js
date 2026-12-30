@@ -15,10 +15,11 @@ export class Light {
     this.gl = gl;
     this.come = come;
     this.far = Infinity;
-    this.data = new Float32Array(44);
+    this.data = new Float32Array(48);
     this.buffer = gl.createBuffer();
     gl.bindBufferBase(gl.UNIFORM_BUFFER, AT, this.buffer);
     gl.bufferData(gl.UNIFORM_BUFFER, this.data.byteLength, gl.DYNAMIC_DRAW);
+    this.dome = [0, 0, 0, 0]; // uDome (view/clouds.js)
     this.picture = null; // of the sky: {url, map, span, come: the promise of it}
     this.set(sky);
   }
@@ -32,6 +33,7 @@ export class Light {
     this.blow = blow(wind);
     this.gale = galeOf(wind);
     this.url = skyPicture(sky);
+    this.look = [time, lat, to ? 'changing' : weather].join(); // which sky it is, while the weather changes the same
     return true;
   }
 
@@ -65,24 +67,36 @@ export class Light {
   // How far one sees on the level, m.
   get fog() { return Math.min(this.far, this.L.far); }
 
+  // How high the sky's picture reaches, rad; 0: none.
+  get span() { return this.picture?.url === this.url ? this.picture.span : 0; }
+
   // As this frame has it: into the block, and the sky's picture on unit 3. time: s of riding; clouds:
   // whether they are painted (pictures.js).
   write(time, clouds) {
     // The clouds over a place are those that lay so far back, the way the wind comes from.
-    const back = this.blow.map(v => (-v * DRIFT * time) % SKY_WIDE);
-    const { gl, L } = this, p = this.picture?.url === this.url ? this.picture : null, span = p?.span || 0;
+    this.drift = this.blow.map(v => -v * DRIFT * time);
+    const back = this.drift.map(v => v % SKY_WIDE);
+    const { gl, L, span } = this;
     // Lifted as the sky's picture is, which the haze meets; the painted sky has its own colours.
     const up = [L.top, L.low, L.haze].map(c => graded([1, span ? L.grade[3] : 0, 1], c));
     this.haze = up[2];
     this.data.set([...L.sunlight, L.shine, ...L.sun, time % 3600, ...L.skylight, L.clouds.grey, ...L.groundlight, L.wet, ...up[2], this.fog, ...L.air, L.rain,
       ...L.grade, ...up[0], L.clouds.cover, ...up[1], clouds ? 1 : 0, span, Math.atan2(L.sun[0], L.sun[1]), ...back,
-      ...this.blow, this.gale, 0]);
+      ...this.blow, this.gale, 0, ...this.dome]);
     gl.bindBufferBase(gl.UNIFORM_BUFFER, AT, this.buffer);
     gl.bufferSubData(gl.UNIFORM_BUFFER, 0, this.data);
     if (!span) return;
     gl.activeTexture(gl.TEXTURE3);
-    gl.bindTexture(gl.TEXTURE_2D, p.map);
+    gl.bindTexture(gl.TEXTURE_2D, this.picture.map);
     gl.activeTexture(gl.TEXTURE0);
+  }
+
+  // Where the clouds' picture has gone (view/clouds.js), known only once the rest is: [m east, m north, 1 where there is one, how much of the next].
+  cloudy(dome) {
+    const { gl } = this;
+    this.data.set((this.dome = dome), 44);
+    gl.bindBufferBase(gl.UNIFORM_BUFFER, AT, this.buffer);
+    gl.bufferSubData(gl.UNIFORM_BUFFER, 44 * 4, this.data, 44, 4);
   }
 
   // A program just made: its block, and the unit of the sky's picture.
