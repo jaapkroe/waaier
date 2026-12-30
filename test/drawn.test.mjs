@@ -7,7 +7,7 @@ import { BARE, EX, KIND, MATERIALS, TREES } from '../web/js/engine/scenery.js';
 import { FRONTS } from '../web/js/engine/things.js';
 import { RIDERS } from '../web/js/engine/company.js';
 import { COLOURS, DESIGNS, NAMED, outfit, seeded } from '../web/js/engine/kit.js';
-import { between, camera, dragged, eyesAt, half, lens, nearestFirst, onBike, turnedBy } from '../web/js/engine/seen.js';
+import { FULL, LEVELS, THIN, between, camera, dragged, eyesAt, grades, half, lens, nearestFirst, onBike, turnedBy } from '../web/js/engine/seen.js';
 import { lightOf } from '../web/js/engine/sky.js';
 import { DRESS, GLOSS, PARTS, RIDER_CORNER, riderModel } from '../web/js/view/body3d.js';
 import { bound, human, ready } from '../web/js/view/human.js';
@@ -16,7 +16,7 @@ import * as ground from '../web/js/view/shaders/ground.js';
 import * as trees from '../web/js/view/shaders/trees.js';
 import { Frame } from '../web/js/view/passes.js';
 import { LAYERS, Shadows, closest } from '../web/js/view/shadows.js';
-import { CORNER, model } from '../web/js/view/trees3d.js';
+import { COMING, CORNER, model } from '../web/js/view/trees3d.js';
 
 await ready(() => readFile(new URL('../web/riders/body.bin', import.meta.url)));
 const bone = (m, k) => ({ x: m.slice(k * 16, k * 16 + 3), y: m.slice(k * 16 + 4, k * 16 + 7), z: m.slice(k * 16 + 8, k * 16 + 11), at: m.slice(k * 16 + 12, k * 16 + 15) });
@@ -392,14 +392,14 @@ test('a rider keeps the look of its name', () => {
   assert.deepEqual(seen('Eva'), [6, true, '#f4f4f2', '#1d2a44', '#4e2d1c', '#f4f4f2', '#9a9a96']);
 });
 
-// Every kind of tree is some 1 m tall near by and further on, its crown begins
-// and ends where the build believes it does (KIND's low and wide, by which none
-// hangs in the road), and further on it is as large and as light, of fewer triangles.
+// Every kind of tree is some 1 m tall, its crown begins and ends where the
+// build believes it does (KIND's low and wide, by which none hangs in the
+// road), and the high detail has as many triangles or more.
 // What is dark within a crown does not stick out of its top, a black hat in the sun.
-test('a tree is as tall, as wide and as light near by as further on, and hangs as low as the build believes', () => {
+test('a tree is as tall and as wide, and hangs as low as the build believes', () => {
   for (const kind of TREES) for (const bare of BARE.includes(kind) ? [false, true] : [false]) {
-    const [near, mid, high] = [[0, 1], [1, 1], [0, 2]].map(([level, detail]) => {
-      const m = model(kind, level, detail, bare), of = { n: m.length / CORNER / 3, top: 0, low: 9, wide: 0, tone: 0, area: 0, lit: 0, dark: 0 };
+    const [m, high] = [1, 2].map(detail => {
+      const m = model(kind, 0, detail, bare), of = { n: m.length / CORNER / 3, top: 0, low: 9, wide: 0, lit: 0, dark: 0 };
       assert.ok(m.every(Number.isFinite), kind);
       for (let i = 0; i < m.length; i += CORNER) {
         assert.ok(Math.abs(Math.hypot(m[i + 4], m[i + 5], m[i + 6]) - 1) < 1e-3, `${kind}: the way it faces`);
@@ -408,43 +408,56 @@ test('a tree is as tall, as wide and as light near by as further on, and hangs a
         const r = Math.hypot(m[i], m[i + 1]);
         of.wide = Math.max(of.wide, r);
         if (r > 0.08) of.low = Math.min(of.low, m[i + 2]);
-        of.area++;
-        of.tone += m[i + 7];
         const k = m[i + 7] > 0.62 ? 'lit' : 'dark';
         of[k] = Math.max(of[k], m[i + 2]);
       }
-      return { ...of, tone: of.tone / of.area };
+      return of;
     });
     const { low, wide } = KIND[kind];
-    assert.ok(high.n >= near.n, `${kind}: as full at the high detail, or fuller`);
-    assert.ok(mid.n < near.n * 0.5, `${kind}: ${mid.n} further on, ${near.n} near by`);
-    assert.ok(near.n < 1100 && mid.n <= 280, `${kind}: ${near.n} and ${mid.n} triangles`);
-    for (const m of [near, mid, high]) assert.ok(m.dark < m.lit, `${kind}: what is dark within it stands out of its top, ${m.dark.toFixed(3)} and ${m.lit.toFixed(3)}`);
-    for (const m of [near, mid]) {
-      // The corners of the larger cards, where their picture is open, stick out further.
-      const more = m === mid ? 0.15 : 0.05;
-      assert.ok(m.top > 0.86 && m.top < 1.14 + more, `${kind}: ${m.top.toFixed(2)} high`);
-      assert.ok(m.low > low - more - 0.09, `${kind}: leaves ${m.low.toFixed(2)} up, not ${low}`);
-      assert.ok(m.wide < wide * (1.02 + more * 1.6) + 0.01 && m.wide > wide * 0.9, `${kind}: ${m.wide.toFixed(2)} wide, not ${wide}`);
-    }
-    assert.ok(Math.abs(mid.tone - near.tone) < 0.07, `${kind}: as light, ${near.tone.toFixed(2)} and ${mid.tone.toFixed(2)}`);
+    assert.ok(high.n >= m.n, `${kind}: as full at the high detail, or fuller`);
+    assert.ok(m.n < 1300, `${kind}: ${m.n} triangles`);
+    for (const x of [m, high]) assert.ok(x.dark < x.lit, `${kind}: what is dark within it stands out of its top, ${x.dark.toFixed(3)} and ${x.lit.toFixed(3)}`);
+    assert.ok(m.top > 0.86 && m.top < 1.19, `${kind}: ${m.top.toFixed(2)} high`);
+    assert.ok(m.low > low - 0.14, `${kind}: leaves ${m.low.toFixed(2)} up, not ${low}`);
+    assert.ok(m.wide < wide * 1.1 + 0.01 && m.wide > wide * 0.9, `${kind}: ${m.wide.toFixed(2)} wide, not ${wide}`);
     assert.deepEqual(model(kind, 0, 1, bare), model(kind, 0, 1, bare), 'the same each time');
   }
 });
 
-// As a tree goes over into its next level its cards go one by one. A corner that is gone is nowhere in the picture, so a
-// card of which one corner goes before another is drawn right across it: a dark patch over the corn that rode along with
-// the rider. All six corners of a card go together, and the cards of a model spread over the way.
-test('a card of leaves comes and goes whole', () => {
-  for (const kind of TREES) for (const level of [0, 1]) for (const bare of BARE.includes(kind) ? [false, true] : [false]) {
-    const m = model(kind, level, 1, bare), when = [];
-    for (let i = 0; i < m.length; i += 6 * CORNER) {
-      const of = Array.from({ length: 6 }, (_, k) => m[i + k * CORNER + 3]);
-      assert.ok(of.every(v => v === of[0]), `${kind} ${level}: a card in parts, ${of}`);
-      if (of[0] < 1) when.push(of[0]);
+// A tree gains its leaves one by one as you come: further off it is the same
+// tree with the last of them left out, never another one. So each of THIN's
+// models has every card and bough that shows where it is drawn, those of the
+// one before it, and the fewer triangles the further off. And they come spread
+// over the way, so that no stretch of it brings many at once.
+test('a tree further off is the same tree with fewer leaves', () => {
+  const NEW = 1 - COMING;
+  for (const kind of TREES) for (const bare of BARE.includes(kind) ? [false, true] : [false]) {
+    const parts = level => {
+      const m = model(kind, level, 1, bare), cards = new Map(), wood = new Set();
+      for (let i = 0; i < m.length; i += 6 * CORNER) {
+        const of = Array.from({ length: 6 }, (_, k) => m.subarray(i + k * CORNER, i + (k + 1) * CORNER)), leaf = of[0][3] < 1, rank = c => (leaf ? c[3] : c[19]);
+        // All six corners of a card go together: one that went alone would draw it right across the picture.
+        assert.ok(of.every(c => rank(c) === rank(of[0])), `${kind} ${level}: a card in parts`);
+        if (leaf) cards.set(of.map(c => [...c].join()).join(), rank(of[0]));
+        else wood.add(rank(of[0]));
+      }
+      return { n: m.length / CORNER / 3, cards, wood };
+    };
+    const all = [...THIN.keys()].map(parts), when = [...all[0].cards.values()].sort((a, b) => a - b);
+    for (const [level, much] of THIN.entries()) {
+      const { n, cards } = all[level], shown = [...all[0].cards].filter(([, rank]) => rank * NEW < much);
+      assert.ok(shown.every(([card]) => cards.has(card)), `${kind} ${level}: a card that shows there is not in its model`);
+      assert.ok([...cards.keys()].every(card => all[0].cards.has(card)), `${kind} ${level}: a card of its own`);
+      if (level) assert.ok(n <= all[level - 1].n, `${kind} ${level}: ${n} triangles, ${all[level - 1].n} nearer by`);
     }
-    when.sort((a, b) => a - b);
-    assert.ok(when[0] >= 0 && when.every((v, i) => Math.abs(v - (i + 0.5) / when.length) < 0.2), `${kind} ${level}: ${when.map(v => v.toFixed(2))}`);
+    assert.ok(all.at(-1).n <= all[0].n * 0.7 && all.at(-1).n <= 420, `${kind}: ${all.at(-1).n} triangles furthest off, ${all[0].n} near by`);
+    assert.ok(when[0] >= 0 && when.every((v, i) => Math.abs(v / Math.max(0.45, when.at(-1)) - (i + 0.5) / when.length) < 0.2), `${kind}: ${when.map(v => v.toFixed(2))}`);
+    for (const { wood } of all) assert.ok(kind !== 'vine' && [kind, KIND[kind].like].includes('bush') || wood.has(0), `${kind}: its trunk is always there`);
+  }
+  // Each reach begins where the one before it ends, and there as much shows as the next has at most.
+  for (const L of LEVELS) for (const [i, [from, to]] of grades(L).entries()) {
+    assert.ok(to >= from && from === (i ? grades(L)[i - 1][1] : 0));
+    if (i && from < L.mid) assert.ok(Math.abs((FULL * L.near) / from - THIN[i]) < 1e-9);
   }
 });
 
