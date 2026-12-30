@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
-import { BARE, EX, KIND, TREES } from '../web/js/engine/scenery.js';
+import { BARE, EX, KIND, MATERIALS, TREES } from '../web/js/engine/scenery.js';
+import { FRONTS } from '../web/js/engine/things.js';
 import { RIDERS } from '../web/js/engine/company.js';
 import { COLOURS, DESIGNS, NAMED, outfit, seeded } from '../web/js/engine/kit.js';
 import { between, camera, dragged, eyesAt, half, lens, nearestFirst, onBike, turnedBy } from '../web/js/engine/seen.js';
@@ -524,6 +525,22 @@ test('the sun’s maps', () => {
   // Alone, the riders' map is a third as wide, and as wide as it was with a group ahead or a car coming; who is out of it all does not count.
   const here = { x: 100, y: 50, yaw: 0 };
   assert.deepEqual([[[100, 57]], [[100, 57], [101, 70]], [[100, 57], [103, 85]], [[100, 57], [100, 300]]].map(who => closest(here, who)), [9, 15, LAYERS[0].r, 9]);
+});
+
+// Without them the road and the houses are bare colours, which looks broken. What the shaders are told of their pictures is the same
+// with nothing left out and with all of it (engine/pace.js's ladder).
+test('the road, the houses and the riders keep their pictures however slow it is', () => {
+  const told = less => {
+    const got = {}, gl = new Proxy({}, { get: (_, k) => (name, ...v) => { if (k.startsWith('uniform')) got[name] = v; } });
+    const at = { ground: MATERIALS.map((_, i) => i), fronts: FRONTS.map((_, i) => i) }, cam = { x: 0, y: 0, z: 2, ground: 0 };
+    const world = { gl, cam, detail: 1, fewer: less > 0, plain: less > 1, light: { L: { shine: 0 } }, parts: new Map(), c: { width: 100 }, fields: [], made: { maps: { ground: {}, kit: {} }, at } };
+    const names = ['uMats', 'uPhotos', 'uMatAt[0]', 'uFrontAt[0]', 'uKit', 'uKits'];
+    new Frame(world, {}, 100, 100, []).use({ p: null, u: Object.fromEntries(names.map(n => [n, n])) });
+    return got;
+  };
+  const all = told(0);
+  assert.deepEqual([all.uPhotos, all.uKits, all['uFrontAt[0]'][0][0]], [[1], [1], 0], 'they are there');
+  for (const less of [1, 2]) assert.deepEqual(told(less), all, `less ${less}`);
 });
 
 // What stands still goes into the sun's maps over some pictures, a part of every draw in each: all of it once, and in each as much.

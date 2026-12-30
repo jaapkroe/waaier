@@ -1294,7 +1294,7 @@ export function rideScreen(app) {
     const frame = zen ? null : !free || !between ? free
       : { ...free, y: part(free.y, between.y, free.y), h: part(free.h, between.h, between.y + between.h) };
     if (!dark || bare) view.draw({
-      route: s.route, lines: across, d, dt, clock: s.now() / 1000, bare, eye: mine.side, frame, wider, bars: glide, turned, riders: [
+      route: s.route, lines: across, d, dt, past, clock: s.now() / 1000, bare, eye: mine.side, frame, wider, bars: glide, turned, riders: [
         // In zen no names over us either: no text at all. My weight, which only my device knows, for my build.
         !s.watching && { id: s.you, who: myName(), ...looksOf(me), kg: me.kg, d, me: true, color: hexOf(me.color), cadence: cad,
           ...mode(s.you, s.ride.power, s.ride.ftp, cad, dt), v: s.ride.v, ...mine,

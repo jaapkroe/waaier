@@ -255,7 +255,7 @@ export class World3D {
 
   get coarser() { return this.scale < this.chosen || this.step[1] > 0; }
 
-  // Without the grass and some of the people; and without shadows, loose leaves and pictures too.
+  // Without the grass and some of the people; and without shadows, the leaves near by and the water's mirror too.
   get fewer() { return this.step[1] > 0; }
 
   get plain() { return this.step[1] > 1; }
@@ -496,7 +496,7 @@ export class World3D {
   // The room across the road at d, for engine/bunch.js: less where a car comes.
   across(d) { d -= this.from; return makeWay(acrossAt(this.path, this.route, d), at(this.route, d).x, this.actors.coming); }
 
-  // s: as World's: {route, d, dt, eye, riders, wider}, bars (how far the camera is onto my bike, 0 behind me to 1 over its bars), turned (engine/world/camera.js's dragged),
+  // s: as World's: {route, d, dt, past, eye, riders, wider}, bars (how far the camera is onto my bike, 0 behind me to 1 over its bars), turned (engine/world/camera.js's dragged),
   // clock: the ride's, s, the same for all in it (engine/actors.js's driving), and cam: the camera, where it does not go by the rider (stage.js).
   draw(s) {
     if (!this.ready) return;
@@ -535,8 +535,8 @@ export class World3D {
       this.at, ...this.parts.keys(), alive, ...riders.flatMap(r => [...r.at, r.turned].map(v => v.toFixed(2)))].join();
     this.frame.drew = key !== this.drawn;
     if (this.frame.drew) { this.drawn = key; this.#render(view, w, h, scale, riders); }
-    // The time from one picture to the next, while it moves, sets the pace: the screen's (dt), as the page's own shakes with its work.
-    if (this.frame.drew && this.went) this.pace.frame((s.dt || 0) * 1000, t0);
+    // The time from one picture to the next, while it moves, sets the pace: the screen's (past), as the page's own shakes with its work.
+    if (this.frame.drew && this.went) this.pace.frame((s.past ?? s.dt ?? 0) * 1000, t0);
     this.went = this.frame.drew;
     this.#readTimer();
     this.#overlay(riders, w, h, s);

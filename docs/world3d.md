@@ -770,8 +770,9 @@ graphics card of its own, else normal (`startLevel`). *Settings → View* has th
 detail and the sharpness, which is how many pixels it draws.
 
 The aim is an even 30 pictures a second (`Beat` and `Pace` in `engine/pace.js`).
-When more than a few of them come late it draws less, a step at a time: fewer pixels, then
-no grass and fewer people, then no shadows and pictures. It takes them back when
+When more than a few of them come late, for some seconds, it draws less, a step at a time: fewer pixels, then
+no grass and fewer people, then no shadows, then fewer pixels still. The pictures of the
+ground, the roads and the houses always stay. It takes the rest back when
 there is room, and it waits longer each time so that it does not go back and
 forth. In the apps a hot phone does the same.
 

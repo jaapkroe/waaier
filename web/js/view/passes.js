@@ -3,11 +3,9 @@
 // function of the Frame, which knows what is seen and from where, uses the
 // programs, and counts. docs/world3d.md, "A picture, pass by pass".
 import { EX, FAR_AT, KINDS, LEVELS, ORIGIN, inSight, look, rays, reachOf } from '../engine/seen.js';
-import { FRONTS, hex } from '../engine/things.js';
+import { hex } from '../engine/things.js';
 import { ROCK_AT } from './shaders/ground.js';
 import { LAYERS } from './shadows.js';
-
-const NONE = new Float32Array(FRONTS.length).fill(-1); // no picture of any of them
 
 export class Frame {
   // world: the World3D, ready; view: scenery.js's lens, from its cam, W by H pixels; riders: world3d.js's #riders.
@@ -48,23 +46,23 @@ export class Frame {
 
   // A program ({p, u}: world3d.js's) for use, as who looks sees.
   use({ p, u }) {
-    const { gl, made, plain, world, from: { view, cam } } = this;
+    const { gl, made, world, from: { view, cam } } = this;
     gl.useProgram(p);
     gl.uniformMatrix4fv(u.uM, false, view.m);
     gl.uniform3f(u.uCam, cam.x, cam.y, cam.z);
     gl.uniform1f(u.uBase, cam.ground);
     if (u.uShade) world.shadows.tell(u);
     if (u.uMats) {
-      gl.uniform1f(u.uPhotos, made.maps.ground && !plain ? 1 : 0);
+      gl.uniform1f(u.uPhotos, made.maps.ground ? 1 : 0);
       gl.uniform1f(u.uFine, this.fine);
       gl.uniform1fv(u['uMatAt[0]'], made.at.ground);
       gl.uniform1f(u.uRockAt, made.at.ground[ROCK_AT]);
-      gl.uniform1fv(u['uFrontAt[0]'], plain ? NONE : made.at.fronts);
+      gl.uniform1fv(u['uFrontAt[0]'], made.at.fronts);
       gl.uniform3fv(u['uFields[0]'], world.fields);
       gl.uniform2f(u.uOrigin, Math.floor(cam.x / ORIGIN) * ORIGIN, Math.floor(cam.y / ORIGIN) * ORIGIN);
     }
     if (u.uGlass) gl.uniform4f(u.uGlass, ...(this.glass || [0, 0, 0, 0]));
-    if (u.uKit) gl.uniform1f(u.uKits, made.maps.kit && !plain ? 1 : 0);
+    if (u.uKit) gl.uniform1f(u.uKits, made.maps.kit ? 1 : 0);
     if (u.uEye) gl.uniform2f(u.uEye, this.cam.x, this.cam.y);
     if (u.uLeaves) gl.uniform1fv(u['uSheetAt[0]'], made.at.sheets);
   }
