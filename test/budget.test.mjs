@@ -5,10 +5,13 @@ import { gunzipSync } from 'node:zlib';
 import { FITS } from '../web/js/engine/fittings.js';
 import * as S from '../web/js/engine/scenery.js';
 import * as R from '../web/js/engine/route.js';
+import { ready } from '../web/js/view/human.js';
 import { indexed } from '../web/js/view/indexed.js';
 import { RIDER_CORNER, riderModel } from '../web/js/view/body3d.js';
 import { CORNER, model } from '../web/js/view/trees3d.js';
 import { ALPE, NIJMEGEN, ROADS, SCHAUINSLAND, WOODS, leg } from './roads.mjs';
+
+await ready(async () => readFileSync(new URL('../web/riders/body.bin', import.meta.url)));
 
 // Of a long lap one stretch: the climb to the Alpe d'Huez, the town of Nijmegen, the climb of the Schauinsland, the woods of the Veluwezoom.
 const LEGS = { huez: ALPE, freiburg: SCHAUINSLAND, groesbeek: NIJMEGEN, veluwezoom: WOODS };
