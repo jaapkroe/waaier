@@ -3,7 +3,8 @@
 The 3D world paints everything itself, down to the grass and the sky. A model
 can paint some of it better: the skies, what the ground, roads, houses and
 riders are made of, and the leaves, bark and plants. That happens once, on a
-computer with a GPU, not in the app.
+computer with a GPU, not in the app. The [riders' bodies](#the-riders) are made
+beforehand too, and need no GPU.
 
 And of roads, walls, roofs and ground there are photos to be had, for which no
 GPU is needed ([the scans](#the-scans)).
@@ -89,6 +90,24 @@ photographed on white and cut out, without the studio's shadows and without a
 light rim. Bark is made like a material. Each is brought to its plain colour,
 with its lights and darks kept, so that the world's own colour for each kind
 still counts. Five seconds each.
+
+## The riders
+
+Not a picture but a shape, and in git: `web/riders/body.bin`, some 260 kB, made
+by `generate/riders.py` in a minute, the same each time. It starts from the
+people of [MakeHuman](http://www.makehumancommunity.org), whose data is in the
+public domain (CC0) and comes in the Python package `anny`; none of that
+package's code is used. The script makes a lean man and woman of it, and a
+heavier one of each, bends them over the bars with their hands round the hoods,
+draws cloth over what is hollow, leaves out what a shoe or the helmet hides, and
+takes away corners until there are three left: one for near by, one for far off,
+and my own arms and legs as I see them from the bike. It needs node, numpy and scipy:
+
+    pip download --no-deps anny==0.6.2 && unzip anny-0.6.2-py3-none-any.whl 'anny/data/mpfb2/*' -d /tmp/anny
+    make riders DATA=/tmp/anny/anny/data/mpfb2 [PYTHON=…]
+
+It takes the lengths of the bones from `web/js/view/rider3d.js`: after a change
+there, make it again.
 
 ## The grade
 

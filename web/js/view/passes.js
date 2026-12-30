@@ -107,7 +107,7 @@ export class Frame {
       gl.bindVertexArray(body);
       gl.uniform3f(u.uAt, ...r.at.map((v, i) => v - eye[i]));
       gl.uniformMatrix4fv(u['uBone[0]'], false, own ? r.own : r.bones);
-      gl.uniform1f(u.uGirth, r.look.girth);
+      gl.uniform1f(u.uHeavy, r.look.heavy);
       gl.uniform1f(u.uGlasses, r.look.glasses ? 1 : 0);
       if (u['uPaint[0]']) {
         gl.uniform3fv(u['uPaint[0]'], r.look.paint);

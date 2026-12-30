@@ -58,6 +58,9 @@ photos: ## photos of what roads, walls, roofs and ground are made of in web/phot
 plants: ## the pictures of the 3D world's trees and plants in web/plants/, not in git: with a GPU, some 3 minutes (ONLY=broad,grass for some)
 	$(PYTHON) generate/plants.py $(if $(ONLY),--only $(ONLY))
 
+riders: ## the bodies of the riders, web/riders/body.bin, from MakeHuman's people in DATA (docs/generate.md): a minute, no GPU
+	$(PYTHON) generate/riders.py --data $(DATA)
+
 previews: ## the picture of each route in the route choice, web/previews/, from its world: some 40 minutes (IDS="huez ronde" for some)
 	node routes/previews.mjs $(IDS)
 countries: ## the outlines of the countries on the globe there, web/countries.json, from npm's world-atlas
@@ -129,4 +132,4 @@ follow: ## run the image GitHub builds of main, and each newer one by itself (do
 	printf '[Timer]\nOnCalendar=\nOnCalendar=*:0/10\nRandomizedDelaySec=1m\n' >$(HOME)/.config/systemd/user/podman-auto-update.timer.d/often.conf
 	systemctl --user daemon-reload && systemctl --user restart waaier && systemctl --user enable --now podman-auto-update.timer
 
-.PHONY: help dev test lint ui worlds skies textures photos plants previews countries pictures views vendor app ios apk image unit install deploy follow
+.PHONY: help dev test lint ui worlds skies textures photos plants riders previews countries pictures views vendor app ios apk image unit install deploy follow

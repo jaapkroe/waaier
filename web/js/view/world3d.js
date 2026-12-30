@@ -37,7 +37,8 @@ import { MIRROR_UNIT, Mirror } from './mirror.js';
 import { Pictures, UNITS } from './pictures.js';
 import { linked, pause, program } from './programs.js';
 import { COVER_UNIT, RELIEF_UNIT, Relief } from './relief.js';
-import { RIDER_CORNER, riderModel } from './body3d.js';
+import { RIDER_CORNER, laidOut, packed, riderModel } from './body3d.js';
+import { bound, ready as body } from './human.js';
 import { lookFor, lowOf, pose } from './rider3d.js';
 import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
 import { CAST_VS, DEPTH_FS, FAR_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
@@ -387,6 +388,7 @@ export class World3D {
     if (this.explorer) this.guide = new Guide(gl, make, getComputedStyle(document.documentElement).getPropertyValue('--go').trim());
     this.letters = new Letters(gl, make, !!this.shadows, target => this.#sharp(target));
     this.forest = new Forest(gl, make, { detail: this.detail, shadows: !!this.shadows, still: matchMedia('(prefers-reduced-motion: reduce)').matches });
+    body().catch(() => {}); // the riders' own; #setup hears of it
     this.linked = this.#link(all);
     this.linked.catch(() => {}); // who waits for it hears of it
   }
@@ -406,6 +408,7 @@ export class World3D {
   // And their shapes: the riders, and the trees as the season has them.
   async #setup(m) {
     if (!(await this.linked)) return false;
+    await body();
     const gl = this.gl;
     this.actors.land = m.land;
     this.fittings.say(wordsOf(m.style, m.land), target => this.#sharp(target));
@@ -430,7 +433,10 @@ export class World3D {
     // before the ride; my own as I see myself once I look from my bike.
     const bodies = [[], []];
     this.body = (woman, level) => (bodies[woman ? 1 : 0][level] ||= (() => {
-      const { data, idx } = indexed(riderModel(woman, level), RIDER_CORNER), v = vao(data, 3, 3, RIDER_CORNER - 6);
+      const { data, idx } = indexed(riderModel(woman, level), RIDER_CORNER), v = gl.createVertexArray();
+      gl.bindVertexArray(v);
+      buffer(packed(data));
+      laidOut(gl);
       numbers(idx);
       gl.bindVertexArray(null);
       return Object.assign(v, { n: idx.length, type: type(idx) });
@@ -548,7 +554,7 @@ export class World3D {
       const away = Math.hypot(x - cam.x, y - cam.y);
       if (!q || q[2] > 300 || (!r.me && (away < (this.bars ? 0.4 : 1.4) || hidden(ground, cam, x, y, p.z + 1)))) continue;
       // On the road as it is drawn (the mesh's uLift).
-      const at = [x, y, p.z * EX + 0.1 * liftOf(q[2])], look = lookFor(r), stand = eyes => standing(pose(turned, r.d, r, look, eyes), dir, up, roll);
+      const at = [x, y, p.z * EX + 0.1 * liftOf(q[2])], look = lookFor(r), stand = eyes => bound(standing(pose(turned, r.d, r, look, eyes), dir, up, roll), look.woman);
       const ahead = [Math.sin(dir) * Math.cos(up), Math.cos(dir) * Math.cos(up), Math.sin(up)];
       out.push({ r, q, at, off, turned, ahead, look, close: !r.ghost && (mine || q[2] < view.near + LONG), fine: this.detail > 0 && !this.plain && q[3] > FINE,
         bones: stand(null), own: mine && stand(eyesAt(lowOf(r))) });

@@ -640,15 +640,24 @@ wheels.
 ### The riders
 
 A person on a racing bike, 1.7 m to the helmet, with bones, so the legs go
-round as fast as yours do (`rider3d.js`, their shape in `body3d.js`). They are
-as lean as who rides a lot, with the thighs and calves of it, and a face. The
-bike (`bike3d.js`) is an aero one, with deep rims, disc brakes, a chain over
-its cogs, bottles, and taped bars, which the hands hold with their fingers
-round them: they hang on bones of their own, which lie on the bars. The shader
-draws the rest as small as a pixel shows it (`DRESS`): the pockets, the zip and
-the folds of the jersey, the air holes of the helmet, the eyes, the turns of
-the tape, and the shade of a hem on the skin under it. What is painted, glass
-or steel shines (`GLOSS`). Far off a rider is a simpler model.
+round as fast as yours do (`rider3d.js`). The body is that of a man or a
+woman, one skin from the neck to the ankles, made beforehand from a model of
+real people ([generated pictures](generate.md#the-riders)) in
+`web/riders/body.bin`, which `human.js` reads. They are as lean as who rides a
+lot; who weighs more has more of a belly. Each corner of the skin follows up to
+four bones, so knees, hips and shoulders bend as one. `body3d.js` puts the
+head's hair, helmet and glasses on it, the shoes, and the bike (`bike3d.js`):
+an aero one, with deep rims, disc brakes, a chain over its cogs, bottles, and
+taped bars, which the hands hold with their fingers round them.
+
+The shader draws the rest as small as a pixel shows it (`DRESS`): the pockets
+and the zip of the jersey, the air holes of the helmet, the brows and the eyes,
+the turns of the tape. Cloth folds at the waist and from the arms, and the
+light falls on the folds as on any shape. Light goes a little way through skin,
+so it is redder where it turns from the sun. How much of the sky each spot of
+the body sees is worked out beforehand, so it is darker under the arms and
+between the legs. What is painted, glass or steel shines (`GLOSS`). Far off a
+rider is a simpler model.
 
 By how hard you ride you sit up, get down in
 the drops, or stand and sprint. You wear what you picked in the wardrobe
