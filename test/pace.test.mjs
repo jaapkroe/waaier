@@ -46,12 +46,12 @@ test('how much is drawn follows the frame rate, never more than chosen', () => {
   // `secs` of frames `ms` apart.
   const run = (ms, secs) => { for (const end = t + secs * 1000; t < end; t += ms) p.frame(ms, t); };
   assert.equal(p.step, 1.5, 'the chosen one first');
-  run(100, MANY / 10);
+  run(100, 3.9);
   assert.equal(p.step, 1.5, 'not on a moment');
   run(100, 0.1);
-  assert.equal(p.step, 1, 'a step down once more than MANY are late');
-  run(100, 2);
-  assert.equal(p.step, 0.5, 'and down to the least');
+  assert.equal(p.step, 1, 'a step down once it is slow for two looks');
+  run(100, 4);
+  assert.equal(p.step, 0.5, 'and down to the least, a step a look');
   run(100, 4);
   assert.equal(p.step, 0.5, 'not below it');
   run(25, 10);
@@ -65,7 +65,7 @@ test('how much is drawn follows the frame rate, never more than chosen', () => {
   p.frame(NaN, t);
   assert.equal(p.n, n, 'a pause is no frame');
   // Down once more: now it waits two minutes before it tries more.
-  run(50, 0.35);
+  while (p.step === 1.5) run(50, 0.05);
   assert.equal(p.step, 1, '20 pictures a second is slow');
   assert.equal(p.until - t, 120000 - 50);
   run(25, 116);
@@ -74,11 +74,25 @@ test('how much is drawn follows the frame rate, never more than chosen', () => {
   assert.equal(p.step, 1.5);
   assert.equal(new Pace([1]).step, 1);
   assert.ok(1000 / 30 < LATE - 3 && LATE + 3 < 5 * (1000 / 120), 'on time is in time with room to spare; one refresh too late at 120 Hz is late');
-  // `late` of every LOOK pictures a refresh of 120 Hz too late, for a minute.
-  const some = late => { const q = new Pace([1, 1.5]); q.i = late > MANY ? 1 : 0; for (let n = 0, now = 0; n < 1800; n++) { const ms = n % LOOK < late ? 41.7 : 33.3; q.frame(ms, now += ms); } return q.step; };
+  // `late` of every 60 pictures a refresh of 120 Hz too late, for a minute.
+  const some = late => { const q = new Pace([1, 1.5]); q.i = late > MANY * 60 ? 1 : 0; for (let n = 0, now = 0; n < 1800; n++) { const ms = n % 60 < late ? 41.7 : 33.3; q.frame(ms, now += ms); } return q.step; };
   assert.equal(some(8), 1, '29 a second, of which 8 of 60 late: less');
   assert.equal(some(4), 1, 'a few late: no more than it does');
   assert.equal(some(1), 1.5, 'one late, as a piece of the world comes: more again');
+});
+
+// As something is built, or another window is busy, pictures come late for a moment. That once took a step for every 7 of them, so that
+// 1.4 s of it left the road without its picture for two minutes.
+test('a hitch of up to two seconds takes a step at most, whenever it comes', () => {
+  for (const secs of [0.5, 1.4, 2]) for (let at = 0; at < LOOK; at += 100) {
+    const p = new Pace([1, 2, 3, 4, 5]);
+    let t = 0;
+    const run = (ms, secs) => { for (const end = t + secs * 1000; t < end; t += ms) p.frame(ms, t); };
+    run(33.3, 10 + at / 1000);
+    run(50, secs);
+    run(33.3, 10);
+    assert.ok(p.step >= 4, `${secs} s of it, ${at} ms into a look: ${5 - p.step} steps`);
+  }
 });
 
 test('less is drawn step by step: pixels, then the grass and people, then the shadows, then pixels again; and on a hot phone', () => {

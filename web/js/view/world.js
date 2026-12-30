@@ -157,7 +157,8 @@ export class World {
   #haze(f) { return this.p.L.fog ? 1 - Math.exp(-f / 55) : Math.min(0.3, Math.max(0, f - 110) / 800); }
 
   // s: {route, d, riders: [{id, who, kg, d, color, name, hue, cadence, racing, sprinting, side, lead, me, woman, skin, hair, kit}],
-  // eye, bare, dt, wider, lines, frame, horizon, center}
+  // eye, bare, dt, past, wider, lines, frame, horizon, center}
+  // dt: s since the picture before, at most 0.2; past: all of them, also after a pause.
   // lines: those across the road (engine/lines.js).
   // side and eye: metres right of the riders' path, of a rider and of the camera.
   // wider: m further back, for the wide view. frame: the part of the picture
@@ -169,7 +170,7 @@ export class World {
     // As sharp as the screen, or less where this device does not keep up (Pace).
     const most = Math.min(2, devicePixelRatio || 1);
     if (this.pace?.steps.at(-1) !== most) this.pace = new Pace([0.75, 1, 1.5, 2].filter(x => x < most).concat(most));
-    this.pace.frame(dt * 1000, now);
+    this.pace.frame((s.past ?? dt) * 1000, now);
     const ratio = this.pace.step;
     if (c.width !== Math.round(w * ratio)) c.width = Math.round(w * ratio);
     if (c.height !== Math.round(h * ratio)) c.height = Math.round(h * ratio);

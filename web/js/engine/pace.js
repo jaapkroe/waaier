@@ -20,16 +20,17 @@ export class Beat {
 
 // How much to draw: one of `steps`, from little to all that is chosen (the
 // last), so that a weak GPU keeps up. A picture more than LATE ms after the one
-// before missed its refresh. Of each LOOK pictures, some two seconds, more than MANY late
-// is a step less, at once; none but one a step more again, but not within `wait` of going down, which
+// before missed its refresh. It looks at the pictures of LOOK ms at a time. More than MANY of them
+// late, and of those before too, is a step less: one hitch, as something is built, takes a step at most.
+// None but one late is a step more again, but not within `wait` of going down, which
 // doubles each time (to 2 minutes), so it does not swing to and fro.
-export const LATE = 37, LOOK = 60, MANY = 6;
+export const LATE = 37, LOOK = 2000, MANY = 0.1;
 export class Pace {
   constructor(steps) {
     this.steps = steps;
     this.i = steps.length - 1;
-    this.n = 0;
-    this.late = 0;
+    this.n = this.late = this.ms = 0;
+    this.slow = false; // whether it was in the look before
     this.wait = 20000;
     this.until = 0;
   }
@@ -40,11 +41,12 @@ export class Pace {
   frame(gap, now) {
     if (!(gap > 0 && gap < 1000)) return; // a pause, a hidden page: not a frame's time
     this.n++;
+    this.ms += gap;
     if (gap > LATE) this.late++;
-    const { late } = this;
-    if (late <= MANY && this.n < LOOK) return;
-    this.n = this.late = 0;
-    if (late > MANY && this.i > 0) {
+    if (this.ms < LOOK) return;
+    const { late, slow: before } = this, slow = (this.slow = late > MANY * this.n);
+    this.n = this.late = this.ms = 0;
+    if (slow && before && this.i > 0) {
       this.i--;
       this.until = now + this.wait;
       this.wait = Math.min(120000, this.wait * 2);
@@ -53,8 +55,9 @@ export class Pace {
 }
 
 // What the 3D world leaves out step by step, as [pixels to a CSS pixel, less]:
-// less 0: nothing; 1: the grass, and some of the people and the animals; 2: the shadows, the
-// leaves near by, and the pictures of the ground and the houses too. First
+// less 0: nothing; 1: the grass, the shade where things meet, and some of the people and the animals; 2: the shadows, the
+// leaves near by and the water's mirror too. The pictures of the ground, the roads and the houses
+// always stay: without them it looks broken. First
 // fewer pixels, down to one, then those, and then fewer than one. scales:
 // the sharpnesses there are; chosen: the most; heat: how hot the phone is
 // (where.js): from 2 it is less 1 or more, and at 3 less 2.
