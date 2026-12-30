@@ -4,7 +4,7 @@
 import { EX, liftOf } from '../../engine/seen.js';
 import { FIXED_AT, JOINTS, PAINTS, fixed } from '../models3d.js';
 import { SUNLIT } from '../shadows.js';
-import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE } from './scene.js';
+import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, SKY_AT } from './scene.js';
 
 const f3 = v => v.toFixed(3), J = Object.fromEntries(JOINTS.map((k, i) => [k, i]));
 // What one has besides its model, as bits of aHow.z: a cap, long hair, horns (of someone a beard, or a tail of hair); lying down; bare shins and bare forearms.
@@ -211,6 +211,7 @@ ${SUNLIT}
 ${LIGHT}
 ${GRADED}
 ${HAZED}
+${SKY_AT}
 highp float hash(highp vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float noise(highp vec3 p) {
   highp vec3 i = floor(p), f = fract(p);
@@ -259,8 +260,12 @@ void main() {
   if (shines > 0.0) {
     highp vec3 v = normalize(vP), r = reflect(v, n);
     float edge = pow(1.0 - clamp(-dot(v, n), 0.0, 1.0), 4.0);
-    vec3 sky = r.z > 0.0 ? mix(uLow.rgb, uTop.rgb, smoothstep(0.05, 0.7, r.z)) : uLow.rgb * mix(0.55, 0.3, min(1.0, -4.0 * r.z));
-    c = mix(c, sky, shines * (0.07 + 0.55 * edge)) + shines * uShine * s * pow(max(dot(r, uToSun), 0.0), 90.0) * 0.7;
+    // What stands round it: over the road a dark line of trees and houses, now higher, now lower, and the sky with its clouds over that. Glass
+    // shows more of it than paint does.
+    float hill = 0.06 + 0.3 * noise(vec3(normalize(r.xy) * 3.0, vSeed * 9.0)), open = smoothstep(hill - 0.03, hill + 0.05 + 0.1 * (1.0 - shines), r.z);
+    vec3 about = sqrt(uSky + uSun * uShine * 0.4), sky = mix(vec3(0.17, 0.2, 0.15) * about, skyAt(vec3(r.xy, max(r.z, 0.02)), 2.5), open);
+    sky = mix(vec3(0.33, 0.33, 0.34) * about, sky, smoothstep(-0.06, 0.02, r.z));
+    c = mix(c, sky, shines * (mix(0.08, 0.3, smoothstep(0.75, 0.9, shines)) + 0.55 * edge)) + shines * uShine * s * pow(max(dot(r, uToSun), 0.0), 90.0) * 0.7;
   }
   // Under a grey sky and a low sun they drive with their lamps on.
   c = mix(c, min(vCol.rgb * 1.5, 1.0), vLit * (1.0 - uShine * smoothstep(0.15, 0.4, uToSun.z)));
