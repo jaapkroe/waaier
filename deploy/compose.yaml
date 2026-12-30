@@ -13,9 +13,9 @@
 # riders' own routes, not who asked (docs/server.md).
 services:
   waaier:
-    # Built from this checkout. Once a v tag has put the image on ghcr.io and
-    # its package is public, this line can take the build's place:
-    #image: ghcr.io/jaapkroe/waaier:latest
+    # Built from this checkout. Once the package on ghcr.io is public, the
+    # image GitHub builds of main can take the build's place:
+    #image: ghcr.io/jaapkroe/waaier:main
     build: { context: .., dockerfile: Containerfile, args: { GIT_SHA: "${GIT_SHA:-dev}" } }
     restart: unless-stopped
     # Only the reverse proxy may reach this, so the address it names counts
