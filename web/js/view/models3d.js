@@ -512,84 +512,112 @@ function flag(level) {
 // From the front to the back, m. low: rows of the body [y, top, half wide,
 // bottom]; cabin: rows [y, roof, half wide at the glass's top], the first
 // and the last on the body (where the windscreen and the rear window meet
-// it), belt: where the glass begins; pillars: rows of the cabin beside which
-// the side is painted; panel: no glass behind row `panel`. axles, wheel: its radius.
-const CARS = {
-  hatch: { low: [[2.02, 0.56, 0.6, 0.3], [1.97, 0.68, 0.74, 0.22], [1.78, 0.79, 0.84, 0.19], [1.25, 0.9, 0.87, 0.18], [0.82, 0.965, 0.88, 0.18], [0, 0.95, 0.88, 0.18],
-    [-0.9, 0.97, 0.88, 0.18], [-1.55, 0.99, 0.87, 0.2], [-1.88, 0.98, 0.81, 0.26], [-2.0, 0.84, 0.76, 0.3], [-2.02, 0.6, 0.72, 0.32]],
-    cabin: [[0.98, 0.95, 0.73], [0.16, 1.4, 0.6], [-0.35, 1.475, 0.6], [-1.2, 1.455, 0.58], [-1.62, 1.4, 0.55], [-1.93, 0.98, 0.66]], belt: 0.95, pillars: [2, 4],
-      axles: [1.27, -1.26], wheel: 0.315 },
-  estate: { low: [[2.32, 0.55, 0.62, 0.3], [2.26, 0.68, 0.77, 0.21], [2.05, 0.77, 0.87, 0.18], [1.45, 0.88, 0.9, 0.17], [0.98, 0.945, 0.91, 0.17],
-    [0, 0.93, 0.91, 0.17], [-1.1, 0.95, 0.91, 0.17], [-1.85, 0.97, 0.9, 0.19], [-2.17, 0.97, 0.83, 0.26], [-2.3, 0.83, 0.78, 0.3], [-2.32, 0.58, 0.74, 0.32]],
-    cabin: [[1.14, 0.93, 0.76], [0.26, 1.38, 0.62], [-0.3, 1.465, 0.62], [-1.2, 1.455, 0.61], [-1.92, 1.4, 0.57], [-2.24, 0.96, 0.68]], belt: 0.935, pillars: [2, 3],
-      axles: [1.42, -1.38], wheel: 0.33 },
-  suv: { low: [[2.22, 0.62, 0.66, 0.36], [2.17, 0.8, 0.79, 0.28], [1.96, 0.95, 0.89, 0.25], [1.4, 1.04, 0.92, 0.25], [0.98, 1.09, 0.93, 0.25], [0, 1.07, 0.93, 0.25],
-    [-1.1, 1.09, 0.93, 0.25], [-1.8, 1.1, 0.92, 0.27], [-2.08, 1.09, 0.85, 0.32], [-2.2, 0.92, 0.8, 0.36], [-2.22, 0.66, 0.76, 0.38]],
-    cabin: [[1.12, 1.08, 0.77], [0.36, 1.56, 0.64], [-0.2, 1.655, 0.65], [-1.2, 1.64, 0.63], [-1.78, 1.57, 0.6], [-2.12, 1.09, 0.7]], belt: 1.075, pillars: [2, 4],
-      axles: [1.36, -1.32], wheel: 0.37, sill: true },
-  van: { low: [[2.64, 0.6, 0.72, 0.32], [2.58, 0.84, 0.86, 0.26], [2.36, 1.04, 0.96, 0.24], [1.95, 1.16, 0.99, 0.24], [1.6, 1.2, 1, 0.24], [0.6, 1.2, 1, 0.24],
+// it), belt: where the glass begins; glass: from this row on its side is
+// painted, and the rear window too where it is a panel van's (panel). axles, wheel: its
+// radius. What lies on it without a shape of its own is drawn for each pixel
+// (CAR in shaders/actors.js), out of `on`: the front, the middle and the back edge
+// of its doors, y; its head lamps and its tail lamps [x, z, half wide, half high] and its grille [half wide, z, half high].
+export const CARS = {
+  hatch: { low: [[2.03, 0.64, 0.56, 0.26], [2.0, 0.75, 0.7, 0.2], [1.9, 0.82, 0.8, 0.18], [1.62, 0.885, 0.86, 0.17], [1.2, 0.935, 0.88, 0.17], [0.85, 0.965, 0.88, 0.17],
+    [0, 0.955, 0.88, 0.17], [-0.95, 0.975, 0.88, 0.17], [-1.55, 0.995, 0.865, 0.19], [-1.88, 0.985, 0.8, 0.25], [-2.0, 0.86, 0.75, 0.28], [-2.03, 0.64, 0.7, 0.3]],
+    cabin: [[1.02, 0.945, 0.74], [0.2, 1.4, 0.605], [-0.3, 1.475, 0.605], [-1.2, 1.455, 0.585], [-1.66, 1.4, 0.555], [-1.93, 0.99, 0.67]], belt: 0.95, glass: 3,
+    axles: [1.27, -1.26], wheel: 0.315, on: { doors: [0.78, -0.22, -1.02], head: [0.6, 0.715, 0.17, 0.062], tail: [0.63, 0.84, 0.14, 0.085], grille: [0.36, 0.665, 0.035] } },
+  estate: { low: [[2.33, 0.64, 0.58, 0.26], [2.3, 0.74, 0.73, 0.2], [2.18, 0.81, 0.83, 0.17], [1.82, 0.87, 0.89, 0.16], [1.4, 0.91, 0.91, 0.16], [1, 0.945, 0.91, 0.16],
+    [0, 0.935, 0.91, 0.16], [-1.1, 0.955, 0.91, 0.16], [-1.85, 0.975, 0.895, 0.18], [-2.17, 0.97, 0.83, 0.25], [-2.3, 0.85, 0.78, 0.28], [-2.33, 0.62, 0.73, 0.3]],
+    cabin: [[1.18, 0.93, 0.77], [0.3, 1.38, 0.625], [-0.28, 1.465, 0.625], [-1.78, 1.42, 0.595], [-1.98, 1.39, 0.58], [-2.24, 0.965, 0.69]], belt: 0.935,
+    glass: 3, axles: [1.42, -1.38], wheel: 0.33, rails: true,
+    on: { doors: [0.92, -0.14, -1.06], head: [0.62, 0.705, 0.18, 0.055], tail: [0.62, 0.83, 0.18, 0.065], grille: [0.38, 0.645, 0.06] } },
+  suv: { low: [[2.23, 0.72, 0.6, 0.34], [2.2, 0.88, 0.75, 0.27], [2.08, 0.97, 0.86, 0.25], [1.75, 1.025, 0.915, 0.24], [1.35, 1.06, 0.93, 0.24], [0.98, 1.09, 0.93, 0.24],
+    [0, 1.075, 0.93, 0.24], [-1.1, 1.095, 0.93, 0.24], [-1.8, 1.11, 0.915, 0.26], [-2.08, 1.1, 0.85, 0.32], [-2.2, 0.95, 0.8, 0.35], [-2.23, 0.72, 0.75, 0.37]],
+    cabin: [[1.14, 1.075, 0.78], [0.38, 1.56, 0.645], [-0.18, 1.655, 0.65], [-1.2, 1.64, 0.635], [-1.82, 1.57, 0.605], [-2.12, 1.1, 0.71]], belt: 1.075, glass: 3,
+    axles: [1.36, -1.32], wheel: 0.37, sill: true, rails: true,
+    on: { doors: [0.86, -0.18, -1.02], head: [0.63, 0.85, 0.17, 0.052], tail: [0.66, 0.96, 0.13, 0.1], grille: [0.4, 0.76, 0.085] } },
+  van: { low: [[2.65, 0.76, 0.7, 0.3], [2.62, 0.96, 0.85, 0.26], [2.45, 1.09, 0.95, 0.24], [2.05, 1.17, 0.99, 0.24], [1.6, 1.2, 1, 0.24], [0.6, 1.2, 1, 0.24],
     [-1.2, 1.2, 1, 0.24], [-2.4, 1.2, 1, 0.26], [-2.62, 1.2, 0.97, 0.32], [-2.65, 0.6, 0.94, 0.36]],
-    cabin: [[2.02, 1.17, 0.88], [1.2, 2.12, 0.8], [0.85, 2.31, 0.83], [0.4, 2.35, 0.85], [-2.35, 2.33, 0.85], [-2.612, 1.2, 0.93]], belt: 1.19, pillars: [2], panel: 2,
-      axles: [1.68, -1.62], wheel: 0.35 },
+    cabin: [[2.02, 1.18, 0.88], [1.2, 2.12, 0.8], [0.95, 2.29, 0.83], [0.4, 2.35, 0.85], [-2.35, 2.33, 0.85], [-2.612, 1.2, 0.93]], belt: 1.19, glass: 2, panel: true,
+    axles: [1.68, -1.62], wheel: 0.35, on: { doors: [1.62, 0.52, -0.72], head: [0.74, 0.9, 0.14, 0.09], tail: [0.93, 1.12, 0.06, 0.22], grille: [0.46, 0.83, 0.07] } },
 };
+// What the shader is told of a car to draw that (uCar), six times four numbers.
+export function drawnOn(kind) {
+  const f = CARS[kind];
+  if (!f) return null;
+  const { doors, head, tail, grille } = f.on, first = f.low[0], last = f.low.at(-1), roof = Math.max(...f.cabin.map(r => r[1]));
+  return [...doors, f.belt, f.cabin[0][0], first[0], last[0], f.panel ? 1 : 0, ...head, ...tail, ...grille, f.low[5][2], f.wheel, ...f.axles, roof];
+}
+// The row of `rows` at y, between those round it.
+function rowAt(rows, y) {
+  const i = Math.min(rows.length - 2, Math.max(0, rows.findIndex(r => r[0] < y) - 1)), [a, b] = [rows[i], rows[i + 1]], t = Math.max(0, Math.min(1, (a[0] - y) / (a[0] - b[0])));
+  return a.map((v, k) => (k ? v + (b[k] - v) * t : y));
+}
 function car(name, level) {
-  const f = CARS[name], S = new Shape(), near = !level, far = level > 1;
-  // A ring round the body at row [y, top, w, bottom]: its left half, from below to the middle of the top, mirrored.
-  const body = ([y, top, w, z0]) => whole(far ? [[0, y, z0], [-w, y, z0 + 0.06], [-w * 0.93, y, top], [0, y, top + 0.02]]
-    : [[0, y, z0], [-w * 0.86, y, z0], [-w * 0.975, y, z0 + 0.09], [-w, y, z0 + (top - z0) * 0.55], [-w * 0.985, y, top - (top - z0) * 0.16], [-w * 0.9, y, top],
-      [0, y, top + 0.025]]);
-  const low = far ? [f.low[0], f.low[2], f.low[4], f.low.at(-3), f.low.at(-1)] : level ? f.low.filter((_, i) => i !== 1 && i !== 5) : f.low;
-  const N = body(low[0]).length;
-  S.skin(low.map(body), (i, k) => (!far && (k === 0 || k === N - 1 || k === 1 || k === N - 2) ? 'trim' : 'a'));
-  const cab = ([y, z, w], i, all) => {
-    const end = !i || i === all.length - 1, b = Math.min(f.belt, z), h = z - b, W = (f.low[4][2] || 0.9) * (end ? 0.9 : 0.93);
-    return whole(far ? [[0, y, b - 0.05], [-W, y, b], [-w, y, z - h * 0.05], [0, y, z]] : [[0, y, b - 0.05], [-W, y, b - 0.005],
-      [-(w + (W - w) * 0.1), y, z - h * 0.13], [-w * 0.9, y, z - h * 0.02], [0, y, z + (end ? 0 : 0.015)]]);
+  const f = CARS[name], S = new Shape(), near = !level, far = level > 1, r = f.wheel, W = f.low[5][2], ARCH = r + 0.045;
+  // The rows of the body, and round each wheel some more, by which its side goes up over it: how high it is open there (from), or 0.
+  const arch = f.axles.flatMap(ya => (far ? [] : near ? [0, 28, 58, 90, 122, 152, 180] : [0, 55, 125, 180]).map(deg => {
+    const a = (deg * Math.PI) / 180;
+    return [ya + Math.cos(a) * ARCH, r + Math.sin(a) * ARCH];
+  }));
+  const beside = near ? f.axles.flatMap(ya => [[ya + ARCH + 0.004, 0], [ya - ARCH - 0.004, 0]]) : [];
+  const kept = f.low.filter(([y], i) => (far ? [0, 2, 5, f.low.length - 3, f.low.length - 1].includes(i) : (near || (i !== 1 && i !== 6)))
+    && (far || !f.axles.some(ya => Math.abs(y - ya) < ARCH + 0.03)));
+  const at = [...kept.map(([y]) => [y, 0]), ...arch, ...beside].sort((a, b) => b[0] - a[0]);
+  // Round it: its left half, from below to the middle of the top, mirrored.
+  const body = ([y, open]) => {
+    const [, top, w, z0] = rowAt(f.low, y), high = top - z0;
+    if (far) return whole([[0, y, z0], [-w, y, z0 + 0.06], [-w * 0.95, y, top], [0, y, top + 0.02]]);
+    const lip = open ? 0.012 : 0, up = z => Math.max(z, open);
+    const side = [[0.975, z0 + 0.02], [1, z0 + 0.16], [1.006, z0 + high * 0.55], [0.985, top - high * 0.17], [0.93, top - 0.012]];
+    return whole([[0, y, z0], [-w * (open ? 0.72 : 0.9), y, open || z0], ...(near ? side : side.slice(1)).map(([k, z]) => [-w * k - (z < open ? lip : 0), y, up(z)]),
+      ...(near ? [[-w * 0.62, y, top + 0.018]] : []), [0, y, top + 0.03]]);
   };
-  // With pillars: beside those rows once more, a hand further on.
-  const rows = f.cabin.flatMap((r, i) => (!far && f.pillars.includes(i) ? [[r[0] + 0.045, r[1], r[2], 1], [r[0] - 0.045, r[1], r[2]]] : [r])),
-    C = cab(rows[0], 0, rows).length, back = rows.length - 2;
-  const first = f.cabin[f.panel || 0][0];
+  const rings = at.map(body), N = rings[0].length, dark = near ? 2 : 1;
+  S.skin(rings, (i, k) => (far ? 'a' : Math.min(k, N - 1 - k) < dark ? 'black' : near && f.sill && Math.min(k, N - 1 - k) === dark ? 'trim' : 'a'), undefined, ['a', 'a']);
+  // The cabin: the glass at its side, the pillar or the edge of the roof over that, the roof (in front and behind
+  // the glass of the windows there), bent forward and back in the middle.
+  const cab = ([y, z, w], i, all) => {
+    const end = !i || i === all.length - 1, b = Math.min(f.belt, z), h = z - b;
+    const out = end ? Math.min(W * 0.92, rowAt(f.low, y)[2] * 0.96) : W * 0.945, bow = i < 2 ? 0.1 : i > all.length - 3 ? -0.06 : 0;
+    const half = far ? [[0, b - 0.05], [out, b], [w, z - 0.03], [0, z + 0.01]] : [[0, b - 0.06], [out, b - 0.012],
+      [end ? out * 0.985 : w + (out - w) * (0.075 / h), end ? z + 0.004 : z - 0.075],
+      [end ? out * 0.9 : w * 0.93, end ? z + 0.012 : z - 0.012], ...(near ? [[(end ? out : w) * 0.6, z + (end ? 0.016 : 0.012)]] : []), [0, z + 0.022]];
+    return whole(half.map(([x, zz]) => [-x, y + bow * (1 - (x / out) ** 2), zz]));
+  };
+  const rows = f.cabin, C = far ? 6 : near ? 10 : 8, back = rows.length - 2;
   S.skin(rows.map(cab), (i, k) => {
-    if (k === 0 || k === C - 1) return far ? 'trim' : 'trim'; // under it
-    const side = k === 1 || k === C - 2, roof = far ? !side : k === (C >> 1) - 1 || k === C >> 1, mid = rows[i][0] + rows[i + 1][0];
-    if (f.panel && mid / 2 < first - 0.02 && i !== back) return 'a';
-    if (f.panel && i === back) return 'a';
-    if (side) return rows[i][3] ? 'a' : 'glass';
-    return roof && (i === 0 || i === back) ? 'glass' : 'a';
-  });
+    const from = Math.min(k, C - 1 - k); // 0 under it, 1 its side, 2 the pillar, or far off the roof
+    if (!from) return null;
+    if (from === 1) return i < f.glass ? 'glass' : 'a';
+    if (from === 2 && !far) return 'a';
+    return i === 0 || (i === back && !f.panel) ? 'glass' : 'a';
+  }, undefined, [false, false]);
   if (far) {
-    for (const y of f.axles) for (const e of SIDES) { const x = e * (f.low[4][2] + 0.01), r = f.wheel; const a = [x, y - r * 0.85, 0], b = [x, y + r * 0.85, 0],
+    for (const y of f.axles) for (const e of SIDES) { const x = e * (W + 0.01), a = [x, y - r * 0.85, 0], b = [x, y + r * 0.85, 0],
       c = [x, y + r, r], d = [x, y + r * 0.6, 2 * r], g = [x, y - r * 0.6, 2 * r], h = [x, y - r, r];
     for (const t of [[a, b, c], [a, c, d], [a, d, g], [a, g, h]]) S.tri(...(e > 0 ? t : [t[0], t[2], t[1]]), 'tyre'); }
-    const [y1, t1, w1] = f.low[2], [y2, t2, w2] = f.low.at(-2);
-    for (const e of SIDES) { S.box([e * w1 * 0.7 - 0.12, y1, t1 - 0.17], [e * w1 * 0.7 + 0.12, y1 + 0.16, t1 - 0.05], 'lamp');
-      S.box([e * w2 * 0.82 - 0.09, y2 - 0.03, t2 - 0.12], [e * w2 * 0.82 + 0.09, y2 + 0.1, t2 + 0.06], 'tail'); }
-    return { shape: S, head: [0, 0, 0, 0], walks: 0 };
+  } else {
+    const n = near ? 14 : 9;
+    for (const y of f.axles) for (const e of SIDES) {
+      // Its tyre, and its rim sunk in that; the spokes are CAR's.
+      const x = e * (W - 0.012), turn = i => (i / n) * 2 * Math.PI * -e;
+      const ring = (dx, k) => Array.from({ length: n }, (_, i) => [x - e * dx, y + Math.cos(turn(i)) * r * k, r + Math.sin(turn(i)) * r * k]);
+      S.skin([ring(0.2, 1), ring(0.02, 1), ...(near ? [ring(0, 0.93), ring(0.004, 0.68), ring(0.035, 0.62)] : [])], 'tyre', ['wheel', x, y, r], [false, true]);
+    }
+    for (const e of SIDES) {
+      // The mirrors, on a foot.
+      const [my, mz] = [f.on.doors[0] - 0.13, f.belt + 0.09], tall = name === 'van' ? 0.13 : 0.068, mx = W * 0.95 + 0.1;
+      S.tube([[e * mx, my + 0.07, mz, 0.06, tall * 0.6], [e * mx, my + 0.035, mz, 0.1, tall], [e * mx, my - 0.05, mz, 0.105, tall]],
+        near ? 8 : 5, near ? 'a' : 'trim', undefined, { pow: 3, ends: [true, 'glass'] });
+      if (near) S.box([e * (W * 0.92 + 0.02) - 0.05, my - 0.02, f.belt - 0.005], [e * (W * 0.92 + 0.02) + 0.05, my + 0.03, f.belt + 0.05], 'black');
+      if (near && f.rails) S.tube([[-0.05, 0], [-0.15, 0.045], [-1.35, 0.045], [-1.45, 0]].map(([y, up]) => {
+        const [, z, w] = rowAt(f.cabin, y);
+        return [e * w * 0.9, y, z + up, 0.014];
+      }), 4, 'trim');
+    }
   }
-  // The wheels in their arches.
-  const wx = f.low[4][2], r = f.wheel, sides = near ? 14 : 8;
-  for (const y of f.axles) for (const e of SIDES) {
-    S.wheel(e * (wx - 0.075), y, r, 0.2, sides);
-    S.mouth(e * (wx + 0.004), y, r, near ? 10 : 6);
-  }
-  const [y1, t1, w1] = f.low[1], [y2, t2, w2] = f.low.at(-2), h1 = t1 * 0.94;
-  for (const e of SIDES) {
-    // The lamps, half sunk in its corners.
-    S.egg([e * w1 * 0.8, y1 - 0.05, h1], [0.15, 0.12, 0.07], near ? 8 : 5, near ? 5 : 3, 'lamp');
-    if (name === 'van') S.box([e * 0.9 - 0.05, -2.67, 0.95], [e * 0.9 + 0.05, -2.5, 1.35], 'tail');
-    else S.box([e * w2 * 0.81 - w2 * 0.17, y2 - 0.036, t2 - 0.19], [e * w2 * 0.81 + w2 * 0.17, y2 + 0.1, t2 - 0.01], 'tail');
-    const [my, mz] = [f.cabin[0][0] - 0.28, f.belt + 0.1];
-    S.egg([e * (wx * 0.95 + 0.06), my, mz], [0.12, 0.05, name === 'van' ? 0.14 : 0.065], near ? 8 : 5, near ? 5 : 3, near ? 'a' : 'trim');
-    if (near && f.sill) S.box([e * (wx + 0.012) - 0.012, f.axles[1] + 0.42, 0.27], [e * (wx + 0.012) + 0.012, f.axles[0] - 0.42, 0.42], 'trim');
-  }
-  const [y0] = f.low[0], [yb] = f.low.at(-1);
-  S.box([-0.42, y0 - 0.08, 0.36], [0.42, y0 + 0.012, 0.5], 'black');
   // Its number plates, each of its country's colour (looks.js).
-  S.box([-0.26, y0 - 0.02, 0.4], [0.26, y0 + 0.024, 0.49], 'b');
-  S.box([-0.26, yb - 0.018, 0.5], [0.26, yb + 0.05, 0.61], 'c');
-  if (name === 'van' && near) { S.box([-0.008, -2.655, 0.5], [0.008, -2.6, 2.2], 'trim'); for (const e of SIDES) S.box([e * 1.004 - 0.004, 0.3, 0.45],
-    [e * 1.004 + 0.004, 0.32, 1.95], 'trim'); }
+  const [y0] = f.low[0], [yb] = f.low.at(-1);
+  S.box([-0.26, y0 - 0.03, 0.42], [0.26, y0 + 0.012, 0.53], 'b');
+  const zb = f.panel ? 0.62 : f.on.tail[1] - 0.19;
+  S.box([-0.26, yb - 0.012, zb], [0.26, yb + 0.05, zb + 0.11], 'c');
   return { shape: S, head: [0, 0, 0, 0], walks: 0 };
 }
 

@@ -33,13 +33,15 @@ import { Guide } from './guide3d.js';
 import { LAWN_UNITS, Lawn } from './lawn.js';
 import { Letters } from './letters3d.js';
 import { Light } from './light.js';
+import { CLOUD_UNITS, Clouds } from './clouds.js';
 import { indexed } from './indexed.js';
 import { Frame, PASSES } from './passes.js';
 import { MIRROR_UNIT, Mirror } from './mirror.js';
 import { Pictures, UNITS } from './pictures.js';
 import { linked, pause, program } from './programs.js';
 import { COVER_UNIT, RELIEF_UNIT, Relief } from './relief.js';
-import { RIDER_CORNER, riderModel } from './body3d.js';
+import { RIDER_CORNER, laidOut, packed, riderModel } from './body3d.js';
+import { bound, ready as body } from './human.js';
 import { lookFor, lowOf, pose } from './rider3d.js';
 import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
 import { CAST_VS, DEPTH_FS, FAR_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
@@ -64,7 +66,7 @@ const NEED = 400; // m: the next window of who explores (engine/explore.js) is b
 const PAINT_WAIT = 3000;
 // The texture units of the shaders' samplers of pictures.js.
 const SAMPLERS = { uLeaves: UNITS.sheets, uMats: UNITS.ground, uMatSlopes: UNITS.groundSlopes, uKit: UNITS.kit, uFronts: UNITS.fronts,
-  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide, uMirror: MIRROR_UNIT, uRelief: RELIEF_UNIT, uLand: COVER_UNIT, ...FOREST_UNITS, ...LAWN_UNITS };
+  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide, uMirror: MIRROR_UNIT, uRelief: RELIEF_UNIT, uLand: COVER_UNIT, ...CLOUD_UNITS, ...FOREST_UNITS, ...LAWN_UNITS };
 const ALIVE = 15; // pictures a second of who is along the road, while nothing else moves
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
@@ -275,6 +277,7 @@ export class World3D {
       this.mirror?.close();
       this.film?.close();
       this.relief?.close();
+      this.clouds?.close();
       this.light.close();
       this.made?.close();
       gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -386,7 +389,8 @@ export class World3D {
     }
     this.patch = make(BOARD_VS, PATCH_FS);
     this.sign = make(BOARD_VS, SIGN_FS);
-    this.skyP = make(SKY_VS, SKY_FS[this.detail]);
+    this.skyP = make(SKY_VS, SKY_FS);
+    this.clouds = new Clouds(gl, make, LEVELS[this.detail].sky);
     // Who is along the road, and the word over the finish.
     this.actors = new Actors(gl, make, !!this.shadows, this.#cold);
     this.fittings = new Fittings(gl, make, !!this.shadows);
@@ -395,6 +399,7 @@ export class World3D {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.forest = new Forest(gl, make, { detail: this.detail, shadows: !!this.shadows, still });
     if (LEVELS[this.detail].lawn) this.lawn = new Lawn(gl, make, { detail: this.detail, still, season: this.sky.season });
+    body().catch(() => {}); // the riders' own; #setup hears of it
     this.linked = this.#link(all);
     this.linked.catch(() => {}); // who waits for it hears of it
   }
@@ -414,6 +419,7 @@ export class World3D {
   // And their shapes: the riders, and the trees as the season has them.
   async #setup(m) {
     if (!(await this.linked)) return false;
+    await body();
     const gl = this.gl;
     this.actors.land = m.land;
     this.fittings.say(wordsOf(m.style, m.land), target => this.#sharp(target));
@@ -438,7 +444,10 @@ export class World3D {
     // before the ride; my own as I see myself once I look from my bike.
     const bodies = [[], []];
     this.body = (woman, level) => (bodies[woman ? 1 : 0][level] ||= (() => {
-      const { data, idx } = indexed(riderModel(woman, level), RIDER_CORNER), v = vao(data, 3, 3, RIDER_CORNER - 6);
+      const { data, idx } = indexed(riderModel(woman, level), RIDER_CORNER), v = gl.createVertexArray();
+      gl.bindVertexArray(v);
+      buffer(packed(data));
+      laidOut(gl);
       numbers(idx);
       gl.bindVertexArray(null);
       return Object.assign(v, { n: idx.length, type: type(idx) });
@@ -556,7 +565,7 @@ export class World3D {
       const away = Math.hypot(x - cam.x, y - cam.y);
       if (!q || q[2] > 300 || (!r.me && (away < (this.bars ? 0.4 : 1.4) || hidden(ground, cam, x, y, p.z + 1)))) continue;
       // On the road as it is drawn (the mesh's uLift).
-      const at = [x, y, p.z * EX + 0.1 * liftOf(q[2])], look = lookFor(r), stand = eyes => standing(pose(turned, r.d, r, look, eyes), dir, up, roll);
+      const at = [x, y, p.z * EX + 0.1 * liftOf(q[2])], look = lookFor(r), stand = eyes => bound(standing(pose(turned, r.d, r, look, eyes), dir, up, roll), look.woman);
       const ahead = [Math.sin(dir) * Math.cos(up), Math.cos(dir) * Math.cos(up), Math.sin(up)];
       out.push({ r, q, at, off, turned, ahead, look, close: !r.ghost && (mine || q[2] < view.near + LONG), fine: this.detail > 0 && !this.plain && q[3] > FINE,
         bones: stand(null), own: mine && stand(eyesAt(lowOf(r))) });

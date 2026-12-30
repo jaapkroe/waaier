@@ -3,7 +3,7 @@
 import { COMES } from '../../engine/seen.js';
 import { SUNLIT } from '../shadows.js';
 import { LAWN_DEEP } from './ground.js';
-import { CLOUDS, GRADED, HAZE, HAZED, LIGHT, SCENE } from './scene.js';
+import { CLOUDS, GRADED, GUSTS, HAZE, HAZED, LIGHT, SCENE } from './scene.js';
 import { WIND } from './trees.js';
 
 const HIGH = 0.2; // m: a blade at the most, as drawn; some are half as high again
@@ -28,6 +28,7 @@ ${HAZED}
 ${LIGHT}
 ${GRADED}
 ${CLOUDS}
+${GUSTS}
 ${WIND}
 void main() {
   vec4 r = fract(aTuft.w * vec4(17.3, 41.9, 73.1, 11.7) + aBlade.z * vec4(7.13, 3.71, 5.37, 9.91));
@@ -57,7 +58,7 @@ void main() {
   // Far off, where one sees but its tip, as light as the ground.
   float afar = smoothstep(5.0, 28.0, d);
   vec3 c = ground.rgb * mix(mix(0.66, 0.95, afar), mix(1.32, 1.18, afar), up) * (0.86 + 0.28 * r.y);
-  c = mix(c, c * vec3(1.25, 1.12, 0.75), up * r.x * 0.7);
+  c = mix(c, c * vec3(1.25, 1.12, 0.75), up * r.x * 0.7) * gusty(at, 0.0, 1.0);
   vec3 face = normalize(n + vec3(lean * (0.35 + 0.4 * up) * (r.y - 0.3), 0.0));
   float s = uShine > 0.02 ? shaded(at) * sunlit(n, 1.0) : 1.0;
   vCol = min(hazed(graded(c * light(face, s, mix(0.75, 1.0, up), 0.7 * up)), haze(vP), vP), 1.0);

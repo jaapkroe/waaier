@@ -197,7 +197,7 @@ export function house(ctx, h) {
     });
   }
   const garage = kind === 'garage' || kind === 'garages' || kind === 'carport';
-  const D = { ...O, ctx, zf, floors, storey: Math.min(3.5, (zt - zf) / floors), rise, below, belowOf, seed, street: h.street, gap: h.gap ?? 5, kind };
+  const D = { ...O, ctx, zf, floors, storey: Math.min(3.5, (zt - zf) / floors), rise, below, belowOf, seed, street: h.street, gap: h.gap ?? 5, kind, holes: new Map() };
   // What a wall is of at height z, for the depth of its windows.
   D.wallAt = z => (z >= zu - 0.2 ? wall : below);
   if (wet) { works(D, facing[front] > 0.3 ? front : 0); return; }
@@ -220,6 +220,8 @@ export function house(ctx, h) {
     if (shop && (isFront || (along && s.w > 3))) return shopFront(D, s, use || (hash(seed * 41) < 0.25 ? 'cafe' : 'shop'), i);
     home(D, s, isFront ? 'front' : along ? 'along' : facing[i] < -0.7 || (shape !== 'gabled' && facing[i] < 0.3) ? 'back' : 'side', i);
   });
+  if (whole && !blind && !farm && !big) dressed(D, { facing, eaves: pitched && !gable,
+    courses: !flats && !upper && !look.timber && made(walling) === made('brick') && hash(kin * 31.3) < R.courses });
   // Before a shop or a café a bigger square.
   if ((!blind || garage) && !farm && facing[front] > 0.9 && !D.garden) yard(D, sides[front], shop ? 11 : 6);
   // An old block's ledge over its ground floor, along the street.
@@ -236,10 +238,33 @@ export function house(ctx, h) {
 function put(D, side, s, z, w, h, o) {
   const [x, y] = side.at(s, 0.3, 0), floor = o.what && ['door', 'boarded', 'garage', 'barn', 'shop', 'glazed', 'roller'].includes(o.what);
   if (D.rise(x, y) > z + (floor ? 0.45 : -0.12) || D.h.covered?.(...side.at(s, 0.7, 0))) return false;
-  const [px, py] = side.at(s, 0, 0), { look, R } = D;
+  const [px, py] = side.at(s, 0, 0), { look, R } = D, round_ = (o.band ?? R.band) + 0.03;
+  if (D.holes) (D.holes.get(side) || D.holes.set(side, []).get(side)).push([s - w / 2 - round_, s + w / 2 + round_, z - 0.1, z + h + round_]);
   D.F.open(px, py, z, side.u, w, h, { frame: pick(look.frame, D.seed * 2.3), wall: D.wallAt(z + h / 2), round: pick(R.round, (R.alike ? D.kin : D.seed) * 4.7), band: R.band,
     deep: R.deep, seed: hash(s * 3.1 + z * 7.7 + D.seed), ...o });
   return true;
+}
+
+// What lies on its walls round what is put in them: courses of pale stone in the brick between its windows, and under the eaves along the street a
+// board with a moulding, as its region has them (looks.js's courses and frieze). On a shop's floor its front takes their place.
+const COURSE = 0.12;
+function dressed(D, { facing, eaves, courses }) {
+  const { F, R, look, sides, zf, zt, floors, storey, kin, trim } = D;
+  sides.forEach((s, i) => {
+    if (s.party || s.w < 2 || facing[i] < -0.3 || D.h.hidden?.(s)) return;
+    if (eaves && i % 2 === 0 && facing[i] > 0.6 && hash(kin * 33.7) < R.frieze) F.plank(s.at(0, 0.05, zt - 0.2), s.at(s.w, 0.05, zt - 0.2), 0.16, 0.36, trim, undefined,
+      { of: 'cornice', small: false });
+    const holes = D.holes.get(s) || [];
+    if (courses) for (let f = holes.some(([, , , top]) => top < zf + storey) && !D.shops?.has(s) ? 0 : 1; f < floors; f++) for (const up of [0.62, 1.3, 2.1]) {
+      const z = zf + f * storey + up;
+      if (z + COURSE > zt - 0.4) break;
+      let from = 0;
+      for (const [a, b] of [...holes.filter(([, , low, top]) => low < z + COURSE && top > z).sort((p, q) => p[0] - q[0]), [s.w, s.w]]) {
+        if (a - from > 0.12) F.plank(s.at(from, 0, z + COURSE / 2), s.at(a, 0, z + COURSE / 2), 0.05, COURSE, look.courses, undefined, { of: 'stone', small: true });
+        from = Math.max(from, b);
+      }
+    }
+  });
 }
 
 // ---------- roofs ----------
@@ -734,6 +759,10 @@ function balcony(D, side, z, front) {
 function block(D, side, isFront, turn) {
   const { zf, floors, storey, F, R, look, seed } = D, n = Math.max(1, Math.floor((side.w - 0.4) / 3)), step = side.w / n, doorAt = isFront ? Math.floor(n / 2) : -1,
     rail = pick(look.trim || [WHITE], D.kin * 7.7);
+  // Half of them have their windows in frames of pale concrete, the others the edge of each floor (Mapillary, by the station of Arnhem and in Huy).
+  const framed = hash(D.kin * 35.1) < 0.5, round = framed ? { round: 'white', band: 0.09 } : { band: 0 };
+  if (D.whole && !framed) for (let f = 1; f < floors; f++) F.plank(side.at(0, 0, zf + f * storey - 0.1), side.at(side.w, 0, zf + f * storey - 0.1), 0.08, 0.2, CONCRETE, undefined,
+    { of: 'stone', small: true });
   for (let f = 0; f < floors; f++) for (let k = 0; k < n; k++) {
     const s = (k + 0.5) * step, z = zf + f * storey;
     if (f === 0 && k === doorAt) { put(D, side, s, zf, 1.8, 2.4, { what: 'glazed', deep: 0.3, band: 0 });
@@ -743,7 +772,7 @@ function block(D, side, isFront, turn) {
     }
     const out = f > 0 && side.w > 8 && (k + (turn < 0.5 ? 0 : 1)) % 2 === 0 && roomy(D, side, 1.3);
     if (!put(D, side, s, z + (out ? 0.1 : 0.85), Math.min(out ? 2 : 1.7, step - 0.6), Math.min(out ? 2.2 : 1.45, storey - 0.65),
-      { what: out ? 'glazed' : pick(R.panes, D.kin * 1.9), band: 0 }) || !out) continue;
+      { what: out ? 'glazed' : pick(R.panes, D.kin * 1.9), ...round }) || !out) continue;
     F.plank(side.at(s - step * 0.44, 0.6, z), side.at(s + step * 0.44, 0.6, z), 1.2, 0.16, CONCRETE, undefined, { small: false });
     F.plank(side.at(s - step * 0.44, 1.17, z + 0.58), side.at(s + step * 0.44, 1.17, z + 0.58), 0.05, 0.98, rail, undefined,
       { small: false, of: D.kin * 13 % 1 < 0.5 ? 'rails' : 'paint' });
@@ -780,6 +809,7 @@ const sign = (D, side, s, w, z, c, eats = false) => {
 function shopFront(D, side, use, i) {
   // Its number says what stands behind the glass (view/shaders/fittings.js): below a half tables, else shelves.
   const eats = use === 'cafe', inside = n => (0.98 * hash(n) + (eats ? 0 : 1.02)) / 2;
+  (D.shops ||= new Set()).add(side);
   const { F, zf, storey, seed, look, R, ctx } = D, c = pick(eats ? AWNINGS : SHOPS, seed * 1.3), z = zf, w = side.w,
     hi = Math.min(2.6, storey - 0.75);
   if (R.stalls && w > 2.6) {

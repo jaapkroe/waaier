@@ -19,6 +19,10 @@ https://ecoregions.appspot.com , https://creativecommons.org/licenses/by/4.0/
 The countries on the globe of the route choice (countries.json): Natural Earth, in the public domain.
 The map after a ride and in the corner: OpenStreetMap's own (https://www.openstreetmap.org), © OpenStreetMap contributors.
 
+THE RIDERS
+The bodies of the riders (riders/body.bin): made from the people of MakeHuman (http://www.makehumancommunity.org),
+whose data is in the public domain, CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
 THE LETTERS
 Overpass, SIL Open Font License 1.1: fonts/OFL.txt
 

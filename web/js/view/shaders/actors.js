@@ -64,6 +64,8 @@ uniform float uFar;   // m: none is drawn beyond; as the sun sees them 1e6: half
 uniform vec4 uHead;   // models3d.js's head
 uniform vec4 uWays;   // m it walks at a time; how much of the time its nose is in the grass; whether it swims; how high its belly is, m
 uniform float uTall;  // m
+uniform highp vec4 uCar[6]; // of a car what is drawn on it (CAR); else 0
+flat out int vKind;   // of that: 1 its paint, 2 its glass, 3 a wheel
 out vec4 vCol;        // its paint, and how much that shines
 out highp vec3 vOn;   // where on it, m
 out highp vec3 vN;
@@ -75,7 +77,9 @@ flat out float vThere; // how far it is there, 0..1
 flat out float vSeed;
 flat out float vOwn;  // 1: the paint is its coat; 2: what someone wears below it
 flat out vec3 vPatch; // its second colour
-flat out float vLit;  // 1: the lamp of one that drives
+flat out float vLit;  // 1: one that drives, with its lamps on
+out highp vec3 vOnN;  // the way it faces on it, not turned, and the way one looks at it there
+out highp vec3 vInto;
 const vec4 FIXED[${fixed.length}] = vec4[](${fixed.map(c => `vec4(${c.map(f3)})`)});
 ${HAZE}
 ${CURVE}
@@ -183,7 +187,131 @@ void main() {
   vSeed = seed;
   vSunny = shaded(aAt.xy);
   vPatch = aB.rgb;
-  vLit = aLean.w > 0.5 && (paint == ${PAINTS.indexOf('lamp')} || paint == ${PAINTS.indexOf('tail')}) ? 1.0 : 0.0;
+  vLit = aLean.w > 0.5 && (uCar[4].w > 0.0 || paint == ${PAINTS.indexOf('lamp')} || paint == ${PAINTS.indexOf('tail')}) ? 1.0 : 0.0;
+  vKind = uCar[4].w <= 0.0 ? 0 : paint == 0 ? 1 : paint == ${PAINTS.indexOf('glass')} ? 2 : paint == ${PAINTS.indexOf('tyre')} ? 3 : 0;
+  vOnN = aN;
+  vInto = vec3(c * b.x - s * b.y, s * b.x + c * b.y, b.z);
+}`;
+
+// What a car has besides its shape (models3d.js's CARS), worked out for each pixel by where on it that lies, so it costs no triangles and
+// is as sharp as the picture: the gaps round its doors, bonnet and boot, their handles, its lamps, its grille, the spokes of its wheels, and behind
+// its glass the seats and what one sees through the windows across. uCar: models3d.js's drawnOn. A line thinner than a pixel dims it by as much as it covers.
+const CAR = `
+uniform highp vec4 uCar[6];
+flat in int vKind;
+in highp vec3 vOnN;
+in highp vec3 vInto;
+float box_(highp vec2 p, vec2 half_, float r) { highp vec2 q = abs(p) - half_ + r; return length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - r; }
+float line_(highp float x, float half_, float w) { return clamp((half_ - abs(x)) / w + 0.5, 0.0, min(1.0, 2.0 * half_ / w)); }
+float in_(float d, float w) { return clamp(0.5 - d / w, 0.0, 1.0); }
+// c: the colour there, shines: how much it does, glow: how much of it is light of its own, lit: whether its lamps are on.
+// tilt: how much further up it faces than its shape does, for the folds in its sides.
+void car(inout vec3 c, inout float shines, inout float glow, inout float tilt, float lit) {
+  highp vec3 o = vOn, n = normalize(vOnN);
+  highp float x = abs(o.x), w = max(length(fwidth(o)) * 0.7, 1e-4);
+  float belt = uCar[0].w, r = uCar[5].x, middle = 0.5 * (uCar[5].y + uCar[5].z), axle = o.y > middle ? uCar[5].y : uCar[5].z;
+  vec3 dark = vec3(0.045, 0.048, 0.052);
+  if (vKind == 3) {
+    highp vec2 q = vec2(o.y - axle, o.z - r) / r;
+    float e = length(q), v = w / r, many = 5.0 + floor(3.0 * fract(vSeed * 71.3)), turn = atan(q.y, q.x) * many / 6.2831853;
+    if (abs(n.x) < 0.6 || e > 0.7) { shines = 0.05; return; }
+    float spoke = in_((abs(fract(turn) - 0.5) * 6.2831853 / many) * e - mix(0.1, 0.05 + 0.035 * fract(vSeed * 37.7), e / 0.66), v), hub = in_(e - 0.17, v), lip = in_(0.6 - e, v);
+    vec3 alloy = fract(vSeed * 19.7) < 0.3 ? vec3(0.16, 0.165, 0.17) : vec3(0.86, 0.87, 0.88);
+    vec3 well = mix(vec3(0.035), vec3(0.24, 0.235, 0.23), in_(abs(e - 0.36) - 0.13, v)); // the brake behind them
+    c = mix(well, alloy * (1.0 + 0.5 * e), max(max(spoke, hub), lip));
+    c *= 1.0 - 0.6 * in_(abs(e - 0.1) - 0.012, v);
+    shines = 0.4;
+    return;
+  }
+  bool side = abs(n.x) > 0.62, van = uCar[1].w > 0.5;
+  if (vKind == 2) {
+    // The pillar between the doors and the rubber round the glass; behind it, where the way one looks leaves the cabin: by its floor, its lining, or
+    // a window across, through which it is light; before that the seats.
+    highp vec3 d = normalize(vInto), box = vec3(uCar[4].w * 0.72, o.y, 0.0);
+    float roof = uCar[5].w, front = uCar[1].x - 0.35, back = van ? uCar[0].y : uCar[1].z + 0.35;
+    vec3 far_ = vec3(((d.x > 0.0 ? box.x : -box.x) - o.x) / (abs(d.x) < 1e-3 ? 1e-3 : d.x), ((d.y > 0.0 ? front : back) - o.y) / (abs(d.y) < 1e-3 ? 1e-3 : d.y),
+      ((d.z > 0.0 ? roof - 0.06 : belt - 0.22) - o.z) / (abs(d.z) < 1e-3 ? 1e-3 : d.z));
+    far_ = mix(far_, vec3(50.0), lessThan(far_, vec3(0.02)));
+    float t = min(far_.x, min(far_.y, far_.z));
+    highp vec3 q = o + d * t;
+    vec3 round_ = sqrt(uSky + uSun * uShine * 0.4), light_ = vec3(0.4, 0.42, 0.39) * round_, seen = vec3(0.05, 0.05, 0.052);
+    float over_ = smoothstep(belt - 0.01, belt + 0.03, q.z) * (1.0 - smoothstep(roof - 0.17, roof - 0.11, q.z));
+    if (t == far_.x) seen = mix(seen, light_, over_ * step(0.05, abs(q.y - uCar[0].y)) * step(uCar[0].z - (van ? -1.0 : 0.35), q.y));
+    else if (t == far_.y) seen = mix(seen, light_, over_ * step(abs(q.x), 0.55) * (van && d.y < 0.0 ? 0.0 : 1.0));
+    else seen = d.z > 0.0 ? vec3(0.16, 0.155, 0.145) : vec3(0.075, 0.075, 0.08);
+    float seat = 0.0;
+    for (int i = 0; i < 2; i++) {
+      float at = i == 0 ? uCar[0].y + 0.12 : uCar[0].z + 0.02, s = i == 0 ? 1.0 : 0.94;
+      if (i == 1 && van) break;
+      highp vec2 g;
+      highp float k;
+      if (side) { k = ((o.x > 0.0 ? 0.36 : -0.36) - o.x) / d.x; highp vec3 h = o + d * k; g = vec2(h.y - at + 0.22 * (h.z - belt), h.z); }
+      else { k = (at - o.y) / d.y; highp vec3 h = o + d * k; g = vec2(abs(h.x) - 0.36, h.z); }
+      if (k < 0.0 || k > t) continue;
+      vec2 half_ = side ? vec2(0.05, 0.085) : vec2(0.13, 0.085);
+      seat = max(seat, max(in_(box_(g - vec2(0.0, belt + 0.19 * s), half_, 0.045), w), in_(box_(g - vec2(0.0, belt - 0.13), half_ * vec2(1.8, 2.6), 0.07), w)));
+    }
+    seen = mix(seen, vec3(0.085, 0.085, 0.09), seat);
+    c = seen;
+    float edge = side ? max(in_(abs(o.y - uCar[0].y) - 0.045, w), in_(o.z - belt - 0.018, w)) : in_(o.z - belt - 0.035, w);
+    if (side && !van) edge = max(edge, in_(abs(o.y - uCar[0].z + 0.1) - 0.022, w));
+    c = mix(c, dark, edge);
+    shines = mix(0.9, 0.4, edge);
+    return;
+  }
+  float gap = 0.0, sill = belt - 0.62, low = in_(o.z - sill - 0.02, w);
+  if (o.z < belt + 0.05) {
+    if (side) {
+      float up = step(sill, o.z), between = step(uCar[0].z, o.y) * step(o.y, uCar[0].x);
+      gap = max(max(line_(o.y - uCar[0].x, 0.005, w), line_(o.y - uCar[0].y, 0.005, w)), line_(o.y - uCar[0].z, 0.005, w)) * up;
+      gap = max(gap, line_(o.z - sill, 0.005, w) * between);
+      float under = belt - 0.2 - o.z, over_ = o.z - sill - 0.05;
+      tilt = 0.3 * (-smoothstep(0.0, 0.012, under) * exp(-7.0 * max(under, 0.0)) + smoothstep(0.1, 0.0, over_) * step(0.0, over_));
+      // The handles at the back of its doors: a light bar over its shade.
+      for (int i = 0; i < 2; i++) {
+        if (i == 1 && van) break;
+        highp vec2 q = vec2(o.y - (i == 0 ? uCar[0].y : uCar[0].z) - 0.15, o.z - belt + 0.13);
+        c *= 1.0 - 0.5 * in_(box_(q + vec2(0.0, 0.012), vec2(0.095, 0.026), 0.02), w);
+        c = mix(c, vCol.rgb * 1.12 + 0.02, in_(box_(q, vec2(0.085, 0.012), 0.01), w));
+      }
+    } else if (n.z > 0.6 && o.y > uCar[1].x) gap = line_(x - 0.86 * uCar[4].w * mix(1.0, 0.8, (o.y - uCar[1].x) / (uCar[1].y - uCar[1].x)), 0.005, w); // the bonnet's
+  }
+  bool ahead = o.y > uCar[5].y + 0.3, behind = o.y < uCar[5].z - 0.3;
+  if (ahead) {
+    // Its grille with a badge, the mouth in its bumper, and its lamps, drawn back round its corners.
+    highp vec2 g = vec2(o.x, o.z - uCar[4].y);
+    if (o.y > uCar[1].y - 0.14) {
+      float slats = mix(0.55, 0.3 + 0.7 * step(0.5, fract(o.z / 0.03)), clamp(1.6 - w / 0.01, 0.0, 1.0));
+      float is = in_(box_(g, uCar[4].xz, 0.03), w), mouth = in_(box_(vec2(o.x, o.z - sill + 0.02), vec2(uCar[4].x + 0.12, 0.05), 0.04), w);
+      c = mix(c, vec3(0.1) * slats, max(is, mouth));
+      shines = mix(shines, 0.3, max(is, mouth));
+      gap = max(gap, line_(o.z - uCar[4].y - uCar[4].z - 0.03, 0.004, w) * step(x, 0.45));
+      float badge = in_(length(g) - 0.045, w);
+      c = mix(c, vec3(0.7), badge);
+    }
+    highp vec2 q = vec2(x, o.z) - uCar[2].xy;
+    q.y -= 0.22 * q.x;
+    float d = box_(q, uCar[2].zw, 0.045), is = in_(d, w), core = max(in_(length(q + vec2(0.05, 0.0)) - 0.042, w), in_(length(q - vec2(0.06, 0.0)) - 0.036, w)),
+      day = in_(abs(q.y + uCar[2].w * 0.72) - 0.009, w) * step(d, -0.006);
+    vec3 lamp = mix(vec3(0.2, 0.21, 0.22), vec3(0.86, 0.87, 0.88), max(core, day));
+    c = mix(c, lamp, is);
+    shines = mix(shines, 0.8, is);
+    glow = max(glow, is * mix(0.35, 1.0, max(core, day)) * lit);
+  } else if (behind) {
+    highp vec2 q = vec2(x, o.z) - uCar[3].xy;
+    float d = box_(q, uCar[3].zw, 0.035), is = in_(d, w), bar_ = max(in_(abs(q.y - 0.3 * uCar[3].w) - 0.013, w), in_(abs(q.x + 0.5 * uCar[3].z) - 0.02, w));
+    if (n.y < 0.3) {
+      // The boot's lid, and a lower half of the bumper that is not painted.
+      float lid = van ? line_(o.x, 0.006, w)
+        : max(line_(x - 0.8 * uCar[4].w, 0.005, w) * step(uCar[3].y - 0.27, o.z), line_(o.z - uCar[3].y + 0.27, 0.005, w) * step(x, 0.8 * uCar[4].w));
+      gap = max(gap, lid * step(n.y, -0.3) * (1.0 - is));
+    }
+    c = mix(c, mix(vec3(0.36, 0.03, 0.03), vec3(0.75, 0.1, 0.07), bar_), is);
+    shines = mix(shines, 0.7, is);
+    glow = max(glow, is * mix(0.4, 1.0, bar_) * lit);
+  }
+  if (ahead || behind) { c = mix(c, dark, low); shines = mix(shines, 0.15, low); }
+  c *= 1.0 - 0.82 * gap;
 }`;
 
 // Lit for each pixel. A coat (uCoat, actors3d.js's COATS): 1 patches of its
@@ -212,6 +340,7 @@ ${LIGHT}
 ${GRADED}
 ${HAZED}
 ${SKY_AT}
+${CAR}
 highp float hash(highp vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
 float noise(highp vec3 p) {
   highp vec3 i = floor(p), f = fract(p);
@@ -255,6 +384,9 @@ void main() {
       n = normalize(n + 0.3 * fine * vec3(noise(q + 5.0) - 0.5, noise(q + 9.0) - 0.5, fold));
     } else c = mix(c, vec3(0.86, 0.8, 0.7), (1.0 - smoothstep(-0.8, -0.35, vN.z)) * 0.8);
   }
+  float glow = vLit;
+  if (vKind > 0) { glow = 0.0; float tilt = 0.0; car(c, shines, glow, tilt, vLit); n = normalize(n + vec3(0.0, 0.0, tilt)); }
+  vec3 plain = c;
   float s = sunlit(n, 1.0) * vSunny;
   c = graded(c * light(n, s, uThrough > 0.0 ? 1.0 : vAo, uThrough));
   if (shines > 0.0) {
@@ -268,8 +400,8 @@ void main() {
     c = mix(c, sky, shines * (mix(0.08, 0.3, smoothstep(0.75, 0.9, shines)) + 0.55 * edge)) + shines * uShine * s * pow(max(dot(r, uToSun), 0.0), 90.0) * 0.7;
   }
   // Under a grey sky and a low sun they drive with their lamps on.
-  c = mix(c, min(vCol.rgb * 1.5, 1.0), vLit * (1.0 - uShine * smoothstep(0.15, 0.4, uToSun.z)));
-  o = vec4(hazed(min(c, 1.0), vFog * (1.0 - 0.4 * vLit), vP), vThere); // as much of each pixel (actors3d.js's draw)
+  c = mix(c, min(plain * 1.5, 1.0), glow * (1.0 - uShine * smoothstep(0.15, 0.4, uToSun.z)));
+  o = vec4(hazed(min(c, 1.0), vFog * (1.0 - 0.4 * glow), vP), vThere); // as much of each pixel (actors3d.js's draw)
 }`;
 
 // The dim patch under each of them, where little of the sky's light comes: 6 corners, no buffer of their own.

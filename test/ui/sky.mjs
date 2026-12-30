@@ -101,7 +101,7 @@ try {
       if (!e.data.progress) window.built++; }); }
     return post.call(this, m, ...more); }; };
   const c = await rider(b, 'Foto', { ftp: 250 }, { before: ctx => ctx.addInitScript(keep),
-    set: { view: 'street', detail3d: 0, scale3d: 0.25, solo: { plan: { mode: 'ride', route: 'boxmeer', even: false, bots: 0 }, road: null, v: 2 } } });
+    set: { view: 'street', detail3d: 0, scale3d: 0.25, solo: { plan: { mode: 'ride', route: 'boxmeer', even: false, bots: 0, sky: { weather: 'fog' } }, road: null, v: 2 } } });
   all.push(c);
   const pictures = [];
   c.page.on('response', r => { const p = new URL(r.url()).pathname; if (/^\/(skies|textures|plants)\//.test(p)) pictures.push(`${p} ${r.status()}`); });
