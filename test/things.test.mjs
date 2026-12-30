@@ -90,6 +90,22 @@ test('a house near has windows and a door; at the low detail, or far off, none',
   assert.ok(-doors[0].x * sa + doors[0].y * ca < -3.9 && Math.abs(doors[0].z - 0.3) < 0.01, `its door at ${doors[0].x}, ${doors[0].y}, ${doors[0].z}`);
 });
 
+// Courses of pale stone run through the brick between the windows, never across one, only where the region has them and never through plaster.
+test('courses of stone lie on a wall round its windows and doors', () => {
+  const of = (R, seed, front = 'brick') => { const { m, ctx } = ctxAt(1, { region: { ...region('nl'), ...R } }); house(ctx, { ...HOUSE, ang: 0, front, seed, kin: seed });
+    return { open: readBack(m.fits, WINDOWS).filter(o => o.what !== 'pane'), stones: readBack(m.fits, ['box', 'bit']).filter(b => b.what === 'stone' && Math.abs(b.h - 0.12) < 0.01 && Math.abs(b.w - 0.05) < 0.01) }; };
+  for (let seed = 0.05; seed < 1; seed += 0.1) {
+    assert.equal(of({ courses: 0 }, seed).stones.length, 0);
+    assert.equal(of({ courses: 1 }, seed, 'plaster').stones.length, 0);
+    const { open, stones } = of({ courses: 1 }, seed);
+    assert.ok(stones.length > 12, `${stones.length} stones`);
+    for (const b of stones) for (const o of open) {
+      const c = Math.cos(b.turn), s = Math.sin(b.turn), along = Math.abs((o.x - b.x) * c + (o.y - b.y) * s), off = Math.abs((o.y - b.y) * c - (o.x - b.x) * s);
+      assert.ok(off > 0.3 || along >= (b.l + o.l) / 2 - 0.01 || b.z >= o.z + o.h || b.z + b.h <= o.z, `a course across a ${o.what} at ${b.x.toFixed(1)}, ${b.y.toFixed(1)}, ${b.z.toFixed(1)}`);
+    }
+  }
+});
+
 // Near the route a house is built whole: its roof as thick as it is, over
 // walls on a foot, so of more faces, and none of it below the ground's foot.
 test('a house by the route has a roof with a thickness, a foot and gutters', () => {

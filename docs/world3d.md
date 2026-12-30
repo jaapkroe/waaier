@@ -343,7 +343,9 @@ tall windows over shops. What is higher, or of glass, is an office. Elsewhere a
 large building is flats where people may live in it (`isRooms`).
 
 Near the road a house has everything: a thick roof, gutters, steps, a hedge or a
-wall round its garden with a path to the door. Further off it is walls and a
+wall round its garden with a path to the door. Where the region has them, courses
+of pale stone run through the brick and a moulding lies under the eaves
+(`dressed`). Further off it is walls and a
 roof, and a wall that nobody sees from the road is bare (`hidden` in
 `houses.js`). A house that the map puts in a road is moved to its edge, or left
 out; a path goes in at its wall. One in the water is a works, as at a lock.

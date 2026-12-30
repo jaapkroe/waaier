@@ -58,6 +58,8 @@ export const BASE = {
   barge: 0.25, thick: 0.17, trim: ['#d8d2c4', '#5f4a38'], under: null, gutter: ['#8a9196'], parapet: 0.45, cornice: false,
   // The foot of its walls: colours, m high, of one of FRONTS.
   plinth: ['#6f6a63'], foot: 0.4, footOf: null,
+  // On its walls: the share of its houses with courses of pale stone in them, and of what colour; and of those with a moulding under the eaves along the street.
+  courses: 0, courseOf: '#cfc4a8', frieze: 0,
   // Its windows: one every bay m, [wide, high], or downstairs one so wide (wide);
   // what they are (fittings.js's OPENINGS), what lies round them (SURROUNDS)
   // and how wide that is, how deep they lie; the share of houses with their shutters.
@@ -145,7 +147,8 @@ const ALPINE = {
 };
 // The heart of an old Dutch town: homes of a few metres wide and three floors and more, tall windows with
 // small panes in white frames, dark brick, high doors, under a gable or a cornice (Amsterdam #6117 #612).
-const OLD_TOWN = { row: [5.2, 6.8], alike: false, floors: [3, 3, 2], shapes: ['gabled'], pitch: 50, gables: ['cornice', 'cornice', 'neck', 'bell', 'cornice', 'spout', 'step'],
+const OLD_TOWN = { courses: 0,
+  row: [5.2, 6.8], alike: false, floors: [3, 3, 2], shapes: ['gabled'], pitch: 50, gables: ['cornice', 'cornice', 'neck', 'bell', 'cornice', 'spout', 'step'],
   garden: [null, null], bay: 1.75, window: [1, 1.75], wide: 0, panes: ['bars', 'sash', 'bars', 'cross'], round: ['white sill', 'bricks', 'white sill'], band: 0.16, deep: 0.1,
   trim: ['#e4e0d4', '#dcd7ca'], frame: '#efece2', doors: ['#1f3328', '#23302c', '#2a2a2a', '#5a2a24', '#24395a'], plinth: ['#74777a', '#5c5f62'], foot: 0.8,
   footOf: 'stone', walls: ['#6d4a3d', '#7c5443', '#5d4238', '#86604c', '#c9c2b0'], cornice: true, porch: 0, oriels: 0, toplight: 1, old: 23,
@@ -176,8 +179,8 @@ export const RED_PATH = '#80574f';
 
 export const REGIONS = {
   // Brick houses of two floors under tiles, behind hedges (Zevenheuvelen #4
-  // #9, Mook #5, Cauberg #3); as the style was.
-  nl: { inner: OLD_TOWN, garden: [['hedge', 0.9], ['hedge', 1.3], ['wall', 0.6], ['hedge', 0.6], null],
+  // #9, Mook #5, Cauberg #3); as the style was. Some with courses of pale stone and a moulding under the eaves (Mapillary, Beek, by the church).
+  nl: { courses: 0.3, frieze: 0.5, inner: OLD_TOWN, garden: [['hedge', 0.9], ['hedge', 1.3], ['wall', 0.6], ['hedge', 0.6], null],
     ditches: 0.45,
     row: [5.2, 6.6], alike: true, trim: ['#dcd7ca', '#cfc9ba', '#46564a'], gutter: ['#d5d0c4', '#8a9196'], plinth: ['#5c554f', '#66574d'], footOf: 'brick',
     window: [1.2, 1.4], wide: 2.3, panes: ['cross', 'cross', 'pane', 'pair'], round: ['bricks', 'bricks', 'plain'], band: 0.2, toplight: 0.6, porch: 0.35, oriels: 0.35,
@@ -224,8 +227,9 @@ export const REGIONS = {
     cobble: '#7f7a72', brickFarms: true, front: BRICKS, trees: { ...LOW, forest: { ...LOW.forest, oak: 0.45, pine: 0, larch: 0, beech: 0.26 }, open: { broad: 0.45,
       willow: 0.25, oak: 0.2, poplar: 0.1 } }, rows: [0.45, { broad: 0.4, poplar: 0.4, willow: 0.2 }, 9], pollards: true },
   // The Meuse: terraces of grey stone, red brick and cream render by turns, two and three floors, under
-  // blue-grey slate (Huy #4 #5 #1 #2).
-  meuse: { inner: OLD_STREETS, row: [5.4, 7.4], trim: ['#d8d2c4', '#6a6f73', '#4a4038'], plinth: ['#7d8287', '#73777b'], foot: 0.7, footOf: 'stone', window: [0.95, 1.65],
+  // blue-grey slate (Huy #4 #5 #1 #2); some with courses of stone (Mapillary, Huy, 50.5185, 5.2390).
+  meuse: { inner: OLD_STREETS, courses: 0.3, courseOf: '#a9a89f', frieze: 0.4, row: [5.4, 7.4],
+    trim: ['#d8d2c4', '#6a6f73', '#4a4038'], plinth: ['#7d8287', '#73777b'], foot: 0.7, footOf: 'stone', window: [0.95, 1.65],
     panes: ['pair', 'pane', 'bars'],
     round: ['bluestone band', 'bluestone', 'bluestone'], band: 0.16, toplight: 0.95, porch: 0.05, dormers: 0.3, dormer: '#4a4d52', chimneys: 0.9, skylights: 0.2, shops: 0.25,
     walls: ['#a8a194', '#8a5343', '#e2dbcc', '#7c4b3e', '#b3ab9c'], road: '#726e6a', roofs: ['#434447', '#4c4d50', '#3c3d3f'], path: RED_PATH, verge: '#6b6e42',
