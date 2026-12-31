@@ -251,7 +251,7 @@ export function layGround(W) {
       own[v] = z;
       // The water lies level up to under the side of ours. Under another road the land lies lower, near its edge only a little: from
       // there it rises to the paving beside the road, which would hang.
-      drawn[v] = z === water ? Math.max(z - 0.04, Math.min(z, cap[v])) : Math.min(way[v] < 0.1 && d < 1e8 ? z - Math.min(0.2, 0.03 + 0.1 * Math.max(0, -way[v])) : z, cap[v]);
+      drawn[v] = z === water ? Math.max(z - 0.04, Math.min(z, cap[v])) : Math.min(way[v] < 0.1 && d < 1e8 ? z - Math.min(0.2, 0.02 + 0.25 * Math.max(0, -way[v])) : z, cap[v]);
     }
   }
   Object.assign(small, { own, drawn, hid });

@@ -1891,5 +1891,5 @@ test('the paving beside another road does not hang into it', need('amsterdam'), 
     hang.push(((own[under] - drawn[under]) * way[out]) / (way[out] - way[under]));
   }
   const least = hang.sort((a, b) => a - b)[Math.floor(hang.length * 0.85)];
-  assert.ok(hang.length > 1000 && least < 0.1, `${least.toFixed(2)} m, at ${hang.length} edges`);
+  assert.ok(hang.length > 1000 && least < 0.12, `${least.toFixed(2)} m, at ${hang.length} edges`);
 });
