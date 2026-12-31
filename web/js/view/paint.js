@@ -23,7 +23,8 @@ uvec3 pcg(uvec3 v) {
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
   return v;
 }
-ivec2 wrap(ivec2 c, ivec2 per) { return ((c % per) + per) % per; }
+// A cell that lies up to 8 paintings before the first, as one of the painting: what % gives below 0 is each GPU's own.
+ivec2 wrap(ivec2 c, ivec2 per) { return (c + 8 * per) % per; }
 // Three numbers, 0..1, of a cell.
 vec3 rnd(ivec2 c, ivec2 per, int s) { return vec3(pcg(uvec3(wrap(c, per), s)) >> 8u) / 16777215.0; }
 // Noise of all sizes, some -1..1, the largest of per cells (a whole number of times 4, 8, 16 or 32), read from
@@ -205,8 +206,8 @@ layout(location = 1) out vec4 oSlope;
 const vec3 LUMA = vec3(${LUMA});
 vec4 at(vec2 p) { return textureLod(uFrom, p / uN, log2(float(textureSize(uFrom, 0).x) / uN)); }
 float high(vec2 p) { return uKind < 3 ? at(p).a : dot(textureLod(uFrom, p / uN, log2(float(textureSize(uFrom, 0).x) / uN) + 1.0).rgb, LUMA); }
-// How much of the goal the first try, uFirst, fell short (uGoal.a 1), as what is lightest is white already.
-vec3 lost() { return uGoal.rgb - textureLod(uFirst, vec2(0.5), 7.0).rgb; }
+// How much of the goal the first try, uFirst, fell short (uGoal.a 1), as what is lightest is white already; of one with holes, where it is there.
+vec3 lost() { vec4 f = textureLod(uFirst, vec2(0.5), 7.0); return uGoal.rgb - f.rgb / (uKind == 1 ? max(f.a, 0.001) : 1.0); }
 void main() {
   vec2 p = gl_FragCoord.xy;
   vec4 c = at(p), all = textureLod(uFrom, vec2(0.5), uLast);
@@ -223,6 +224,8 @@ void main() {
   if (uKind == 2) o = vec4(0.5 * c.r / max(all.r, 0.02), c.gba);
   else if (uKind == 4) o = vec4(0.5 * mix(1.0, y / mean, uShow), 0.0, 0.5, y);
   else o = vec4(mix(goal, c.rgb * goal / max(all.rgb, vec3(0.004)), uShow), uKind == 3 ? y : c.a);
+  o = clamp(o, 0.0, 1.0); // as a layer holds it, so that the first try shows what is lost
+  if (uKind == 1 && uGoal.a < 0.5) o.rgb *= o.a;
   vec2 g = vec2(high(p + vec2(1, 0)) - high(p - vec2(1, 0)), high(p + vec2(0, 1)) - high(p - vec2(0, 1))) * 0.5 * uSteep;
   oSlope = vec4(g / max(1.0, max(abs(g.x), abs(g.y))) * 0.5 + 0.5, 0.0, 1.0);
 }`;
@@ -312,12 +315,12 @@ export class Painter {
   drop(a) { for (const t of [a?.map, a?.slopes]) if (t) this.gl.deleteTexture(t); }
 
   // A sheet of n × n, painted on or a picture put on it, with its mipmaps. times: its colours times its alpha.
-  #sheet(n, source, { format, times = true } = {}) {
+  #sheet(n, source, times = true) {
     const { gl } = this, map = gl.createTexture(), last = Math.floor(Math.log2(n));
     gl.activeTexture(gl.TEXTURE0 + FROM);
     gl.bindTexture(gl.TEXTURE_2D, map);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    if (!source) gl.texStorage2D(gl.TEXTURE_2D, last + 1, format || (this.fine ? gl.RGBA16F : gl.RGBA8), n, n);
+    if (!source) gl.texStorage2D(gl.TEXTURE_2D, last + 1, this.fine ? gl.RGBA16F : gl.RGBA8, n, n);
     else {
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, times);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
@@ -364,7 +367,7 @@ export class Painter {
     // First small, to see what is lost of its lightest: that is added.
     let first = null;
     if (goal) {
-      first = this.#sheet(FIRST, null, { format: gl.RGBA8 });
+      first = this.#sheet(FIRST);
       gl.activeTexture(gl.TEXTURE0 + FROM + 1);
       gl.bindTexture(gl.TEXTURE_2D, null);
       lay(FIRST, [...goal, 0], [[first.map]]);
@@ -462,7 +465,7 @@ export class Painter {
   }
 
   // One cut out (an ImageBitmap) as layer i of a, its colours and its alpha its own, its colours also where it is not there.
-  cut(a, i, img) { this.#put(a, i, this.#sheet(img.width, img, { times: false }), { kind: 0 }); }
+  cut(a, i, img) { this.#put(a, i, this.#sheet(img.width, img, false), { kind: 0 }); }
 
   close() {
     this.gl.deleteFramebuffer(this.frame);

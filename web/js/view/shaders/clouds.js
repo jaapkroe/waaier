@@ -17,7 +17,7 @@ uniform float uDeep;
 out vec4 o;
 uvec3 pcg(uvec3 v) { v = v * 1664525u + 1013904223u; v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y; v ^= v >> 16u; v.x += v.y * v.z; v.y += v.z * v.x;
   v.z += v.x * v.y; return v; }
-vec3 rnd(ivec3 c, int per) { c = ((c % per) + per) % per; return vec3(pcg(uvec3(c) + uint(per) * 97u) >> 8u) / 16777215.0; }
+vec3 rnd(ivec3 c, int per) { c = (c + 8 * per) % per; return vec3(pcg(uvec3(c) + uint(per) * 97u) >> 8u) / 16777215.0; }
 float heaps(vec3 u, int per) {
   vec3 x = u * float(per), f = fract(x);
   ivec3 i = ivec3(floor(x));
