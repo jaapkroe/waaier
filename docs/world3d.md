@@ -648,8 +648,9 @@ of wheels and grass round it (`fieldAt` in `land.js`, `parcel` in the shader).
 The gusts of the ride's wind run over the crops and the grass, light where they
 lay them over (`gusts`). Setts lie in rows across their road, and asphalt is worn where the wheels go.
 Where two meet, the grass stands over the gravel instead of fading into it. On a
-steep face the picture lies against it, so that it is not drawn out; rock has
-ledges there, cracks and streaks of water (`ledges` in the shader). Far off it
+slope the picture lies against it: from above, at 45° or from the side,
+whichever is nearest, so that it is not drawn out. Rock has ledges where it is
+steep, cracks and streaks of water (`ledges` in the shader). Far off it
 is only its mean colour. A wet road mirrors the sky, a little.
 
 Concrete and steel have no picture: the shader weathers them (`weathered`).

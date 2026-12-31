@@ -151,6 +151,29 @@ test('where a wall gives way to rock or a bank it comes down along the foot of t
   assert.ok(high(true).length && Math.max(...high(true)) < o.h - 1 && Math.max(...high(false)) > o.h - 0.8, `${Math.max(...high(true))} m of wall, ${Math.max(...high(false))} m in all`);
 });
 
+// So the shader lays its pictures against them (view/shaders/ground.js): not drawn out over an edge, nor askew on a wall.
+test('each piece of a face of rock faces its own way, and the top of a wall tells which way the wall runs', () => {
+  const { s } = world({ z: (x, y) => 800 - 0.35 * x + 0.09 * y }), rock = S.MATERIALS.findIndex(m => m.name === 'rock') + 1, off = [];
+  for (let i = 0; i < s.idx.length; i += 3) {
+    const v = [...s.idx.subarray(i, i + 3)], [a, b, c] = v.map(k => [...s.pos.subarray(k * 3, k * 3 + 3)]);
+    if (!v.every(k => s.mat[k * 4] === rock) || !(Math.abs(a[0]) < 5.8)) continue;
+    const [p, q] = [b, c].map(o => [o[0] - a[0], o[1] - a[1], (o[2] - a[2]) * EX]), n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], l = Math.hypot(...n);
+    if (l < 1e-3 || Math.abs(n[2]) > 0.8 * l) continue;
+    const m = [0, 1, 2].map(j => v.reduce((t, k) => t + S.unpacked(s.nrm[k])[j], 0));
+    off.push((Math.acos(Math.min(1, Math.abs(m[0] * n[0] + m[1] * n[1] + m[2] * n[2]) / l / Math.hypot(...m))) * 180) / Math.PI);
+  }
+  off.sort((a, b) => a - b);
+  assert.ok(off.length > 300 && off[Math.floor(0.95 * off.length)] < 30, `${off.length} triangles, one in twenty over ${off[Math.floor(0.95 * off.length)]}° off`);
+  let tops = 0;
+  for (let i = 0; i < s.pos.length / 3; i++) {
+    const [x, y, z] = S.unpacked(s.nrm[i]);
+    if (s.mat[i * 4] <= S.MATERIALS.length || s.mat[i * 4 + 3] !== 3 || Math.hypot(x, y) > 0.07 || z < 0 || Math.abs(s.pos[i * 3]) > 6) continue;
+    tops++;
+    assert.ok(Math.abs(x) > 0.02 && Math.abs(y) < 0.2 * Math.abs(x), `a wall's top along the road leans ${x}, ${y}`);
+  }
+  assert.ok(tops > 100, `${tops} corners of a wall's top`);
+});
+
 test("where the land falls beside our road its face stands under the road's edge or out from it, never in under it", () => {
   const { s, world: w, route } = world({ z: x => 800 - 0.35 * x }), W = S.raise(w, route, { detail: 1 }), rock = S.MATERIALS.findIndex(m => m.name === 'rock') + 1;
   const falls = W.road.map((p, n) => ({ y: p.y, o: W.beside[n][1], hw: p.q.w / 2 })).filter(({ y, o }) => y > 60 && y < 540 && o.of === 'rock' && o.h < -1);
