@@ -182,7 +182,8 @@ export const RED_PATH = '#80574f';
 export const REGIONS = {
   // Brick houses of two floors under tiles, behind hedges (Zevenheuvelen #4
   // #9, Mook #5, Cauberg #3); as the style was. Some with courses of pale stone and a moulding under the eaves (Mapillary, Beek, by the church).
-  nl: { courses: 0.3, frieze: 0.5, inner: OLD_TOWN, garden: [['hedge', 0.9], ['hedge', 1.3], ['wall', 0.6], ['hedge', 0.6], null],
+  // Pale shell grit and sand on its paths (Mapillary, the Veluwe).
+  nl: { gravel: '#cbbda4', dirt: '#c0b29d', courses: 0.3, frieze: 0.5, inner: OLD_TOWN, garden: [['hedge', 0.9], ['hedge', 1.3], ['wall', 0.6], ['hedge', 0.6], null],
     ditches: 0.45,
     row: [5.2, 6.6], alike: true, trim: ['#dcd7ca', '#cfc9ba', '#46564a'], gutter: ['#d5d0c4', '#8a9196'], plinth: ['#5c554f', '#66574d'], footOf: 'brick',
     window: [1.2, 1.4], wide: 2.3, panes: ['cross', 'cross', 'pane', 'pair'], round: ['bricks', 'bricks', 'plain'], band: 0.2, toplight: 0.6, porch: 0.35, oriels: 0.35,
