@@ -58,7 +58,7 @@ jobs:
       - run: node test/ui/${{ matrix.check }}.mjs shots/${{ matrix.check }}
       - name: The pictures in Firefox too, which loads and draws them in its own way
         if: matrix.check == 'pictures'
-        run: npx playwright install --with-deps firefox && WAAIER_UI_BROWSER=firefox node test/ui/pictures.mjs
+        run: npx playwright install --with-deps firefox && WAAIER_UI_BROWSER=firefox xvfb-run -a node test/ui/pictures.mjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:

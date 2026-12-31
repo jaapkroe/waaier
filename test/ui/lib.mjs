@@ -86,9 +86,9 @@ export const world = id => existsSync(join('web', 'worlds', `${id}.bin`));
 export const skip = (id, what) => console.log(`skip  ${what}: no world of ${id} here (make worlds)`);
 
 // WAAIER_UI_BROWSER=webkit: Safari's engine, for the check that asks for it (app.mjs); =firefox: Firefox, for the
-// pictures (pictures.mjs), with WebGL also where there is no GPU.
+// pictures (pictures.mjs), in a window, as it has no WebGL without; where there is no screen, under xvfb-run.
 export const WEBKIT = process.env.WAAIER_UI_BROWSER === 'webkit', FIREFOX = process.env.WAAIER_UI_BROWSER === 'firefox';
-export const launch = () => WEBKIT ? webkit.launch() : FIREFOX ? firefox.launch({ firefoxUserPrefs: { 'webgl.force-enabled': true } }) : chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'] });
+export const launch = () => WEBKIT ? webkit.launch() : FIREFOX ? firefox.launch({ headless: false, firefoxUserPrefs: { 'webgl.force-enabled': true } }) : chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'] });
 
 // Safari on an iPhone, which has no Bluetooth, as no browser there has.
 export const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
