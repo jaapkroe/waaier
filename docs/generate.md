@@ -132,9 +132,9 @@ there, make it again.
 
 A few numbers instead of a picture, and in git: `CONTRAST` and `GRADE` in
 `web/js/engine/sky.js`. They do what a photographer does afterwards, for each
-time of day and weather. The world's own colours come from photos of the real
-places, so those two of the grade are near to nothing and set by hand. The
-third, of the sky, comes from this script:
+time of day and weather. How light and how colourful a time of day is, is set by
+hand, so that the greens are nearly as colourful as on street photos of the same
+spots. The third number, of the sky, comes from this script:
 
     node generate/grade.mjs CLIPS
 
