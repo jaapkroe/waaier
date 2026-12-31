@@ -99,7 +99,7 @@ export const SKY_UP = 1200;
 export const CLOUDS = `uniform mediump sampler2DArray uWide;
 float thick(highp vec2 at, float fine) {
   highp vec2 u = at / ${SKY_WIDE.toFixed(1)};
-  vec4 c = textureLod(uWide, vec3(u, 1.0), fine > 0.0 ? 0.0 : 3.5);
+  vec4 c = textureLod(uWide, vec3(u, 1.0), fine > 0.0 ? 0.0 : 2.5);
   float k = c.r + 0.75 * (c.a - 0.5), over = 1.0 - uTop.a;
   if (fine > 0.0) k -= fine * (0.17 * (1.0 - textureLod(uWide, vec3(u * 2.0, 1.0), 0.0).g) + 0.055 * (1.0 - textureLod(uWide, vec3(u * 7.0, 1.0), 0.0).b));
   return max((k - over) / 0.22 - 0.01, 0.0);

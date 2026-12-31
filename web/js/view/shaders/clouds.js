@@ -54,7 +54,7 @@ float upTo(vec3 d, float h) { float l = dot(d.xy, d.xy); return 2.0 * h / (sqrt(
 // How thick a cloud is at a place on the field, h of TALL up, 0..1; t: thick there; fine: its sides frayed.
 float dense(vec2 at, float h, float t, bool fine) {
   // Flat below, and the thicker the higher: a dome over its middle.
-  float high = 0.1 + 0.6 * min(t, 1.4) / 1.4, up = h / high;
+  float high = 0.12 + 0.7 * min(t, 1.4) / 1.4, up = h / high;
   if (up >= 1.0) return 0.0;
   vec3 p = vec3(at, h * TALL);
   float a = textureLod(uPuffs, p / 1755.0, 0.0).r, b = textureLod(uPuffs, p.yxz / 768.0 + 0.37, 0.0).r;
