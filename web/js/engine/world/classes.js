@@ -20,9 +20,9 @@ export const isTrail = k => k === 'path' || k === 'bridleway';
 // it there. { w: m wide, colour, mat: its material (land.js), mid: whether it
 // has the country's line down the middle, or 'path' that of a path, edge:
 // and those along its edges }. Setts and clinkers are in the place's colour
-// (red-brown in the Low Countries, grey stone in the mountains), red ones on
-// a cycle path, which is red itself but in a hill land; without lines, as
-// gravel and earth are.
+// (red-brown in the Low Countries, grey stone in the mountains); a cycle path,
+// but in a hill land, is of small red pavers, however large the setts of the
+// roads there are. Without lines, as gravel and earth are.
 export function lookOf([k, surf], S, has = {}) {
   const { hill } = S, on = has.surface ?? surf, cycles = k === 'cycleway', path = isTrail(k) || k === 'footway', lined = LINED.test(k);
   const known = on === '' || on === 'paved' ? 'asphalt' : on === 'paving_stones' ? (PAVEMENTS.test(k) ? 'slabs' : 'setts') : on === 'gravel' ? on
@@ -32,7 +32,7 @@ export function lookOf([k, surf], S, has = {}) {
   const of = k === 'steps' || k === 'sidewalk' ? 'slabs' : laid ? 'asphalt' : known || UNKNOWN[k] || 'asphalt';
   const w = path || (cycles && of === 'dirt' && on === 'dirt') ? PATH_WIDE[of] : WIDE[k] ?? (hill ? 6.4 : 3.4);
   const red = !hill && (cycles || !WIDE[k]) && !path, bare = { w, mid: false, edge: false };
-  if (of === 'setts') return { ...bare, ...paved(S, red ? S.path : S.cobble) };
+  if (of === 'setts') return { ...bare, ...(red ? { colour: S.path, mat: 'clinkers' } : paved(S, S.cobble)) };
   if (of === 'gravel') return { ...bare, colour: S.gravel, mat: of };
   if (of === 'dirt') return { ...bare, colour: S.dirt, mat: of };
   if (of === 'slabs') return { ...bare, colour: SLABS, mat: of };

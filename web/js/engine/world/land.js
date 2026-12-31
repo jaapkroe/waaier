@@ -60,16 +60,16 @@ export const LAND_MAT = new Uint8Array(VINEYARD + 1);
 MATERIALS.forEach((m, i) => { for (const k of m.lands || []) LAND_MAT[k] = i + 1; });
 // The classes by the names looks.js gives them.
 export const CLASS = { grass: GRASS, farm: FARM, meadow: MEADOW, forest: FOREST, heath: HEATH, sand: SAND, rock: ROCK, town: TOWN, wet: WET, orchard: ORCHARD,
-  paved: PAVED, park: PARK, scrub: SCRUB, vineyard: VINEYARD };
+  paved: PAVED, park: PARK, scrub: SCRUB, vineyard: VINEYARD, sea: SEA };
 export const CLASSES = Object.keys(CLASS);
 // And every class's name, by its number.
-export const NAMED = Object.fromEntries(Object.entries({ ...CLASS, water: WATER, sea: SEA, snow: SNOW, cemetery: CEMETERY, pitch: PITCH }).map(([k, v]) => [v, k]));
+export const NAMED = Object.fromEntries(Object.entries({ ...CLASS, water: WATER, snow: SNOW, cemetery: CEMETERY, pitch: PITCH }).map(([k, v]) => [v, k]));
 
 // Each class of ground: two colours, mixed by noise (FARM: one of five fields).
 export const GROUND = {
   [GRASS]: ['#6a7a38', '#828b46', 1], [MEADOW]: ['#6a7a38', '#828b46', 1], [PARK]: ['#687c38', '#7a8843', 1],
   [FOREST]: ['#4b5330', '#625c40', 1], [HEATH]: ['#6a6640', '#63504a', 1], [SAND]: ['#cbbb93', '#cbbb93', 0],
-  [ROCK]: ['#8b897c', '#a3a096', 1], [TOWN]: ['#74803f', '#85806a', 1], [PAVED]: ['#a7a299', '#a7a299', 0],
+  [ROCK]: ['#8b897c', '#a3a096', 1], [TOWN]: ['#74803f', '#85806a', 1], [PAVED]: [SLABS, SLABS, 0],
   [WATER]: ['#3e5049', '#3e5049', 0], [SEA]: ['#254b5c', '#2f5c6b', 1], [SNOW]: ['#eef1f4', '#eef1f4', 0],
   [WET]: ['#707d4c', '#707d4c', 0], [ORCHARD]: ['#72803f', '#72803f', 0], [SCRUB]: ['#626c37', '#76794a', 1],
   [CEMETERY]: ['#6f8045', '#7c8a4e', 0.5], [PITCH]: ['#5f7f39', '#6a8a41', 0.3], [VINEYARD]: ['#64712f', '#8c7a57', 1],
@@ -155,7 +155,7 @@ export const sheetPicture = s => `plants/${s.name}.webp`;
 // its own leaves keep them all year, as the holm oaks, olives and cypresses
 // of the south do. bare: the kinds of tree without leaves now; flowers:
 // whether the flowers of spring and summer are out; season: what of the year it is
-// there, summer where the place has none.
+// there, summer where the place has none; cool: how much of a year it has, 0 in the tropics to 1.
 export function seasonColours(season, lat, hill = false, place = {}) {
   const s = SEASON[season], k = s ? seasonal(lat) : 0;
   const base = { ...GROUND };
@@ -168,6 +168,6 @@ export function seasonColours(season, lat, hill = false, place = {}) {
   const fields = FIELDS.map((c, i) => blend(c, hex(s?.fields[i] || '#000000'), s ? k : 0));
   return {
     ground, fields, leaf: leavesOf(season, k > 0.5, place.leaf), bare: new Set(season === 'winter' && k > 0.5 ? BARE.filter(x => !ownLeaf(place.leaf, x)) : []),
-    season: s && k > 0.5 ? season : 'summer', flowers: !(['autumn', 'winter'].includes(season) && k > 0.5),
+    season: s && k > 0.5 ? season : 'summer', flowers: !(['autumn', 'winter'].includes(season) && k > 0.5), cool: seasonal(lat),
   };
 }

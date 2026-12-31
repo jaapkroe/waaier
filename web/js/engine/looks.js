@@ -109,9 +109,9 @@ export const BASE = {
   // belt over the last; no kinds: over the tree line); rows: trees in a row
   // along a road through open land, so much of it, of these kinds, so far
   // apart (m); pollards: willows along the ditches; dry: summers too dry for
-  // ferns along the road; thicket: its scrub and heath stand as close as a wood along the road, higher than a rider. Which: the photos and films of the
-  // routes.
-  ground: {}, leaf: {}, rows: null, pollards: false, dry: false, thicket: false,
+  // ferns along the road; thicket: its scrub and heath stand as close as a wood along the road, higher than a rider; dunes: its scrub is
+  // dune grass, with few bushes. Which: the photos and films of the routes.
+  ground: {}, leaf: {}, rows: null, pollards: false, dry: false, thicket: false, dunes: false,
   // herds: who lives on a class of land, kinds (herds.js's KINDS) and how
   // often a field of it has some (`open`: grass and meadow; `water`: the sea
   // too; `high`: above that height, over the land's own).
@@ -168,6 +168,8 @@ const CHURCH_SOUTH = { wall: '#e6dfd0', roof: '#9c6a50', roofOf: 'roof_tiles', s
 // The tropics: green all year, dark woods, red earth.
 const TROPIC = { grass: ['#6c8038', '#788a42', 0.6], meadow: ['#6c8038', '#788a42', 0.6], forest: ['#364a24', '#46552b', 1], sand: ['#b0714c', '#b29d7c', 1],
   scrub: ['#5b6b33', '#67753b', 1], heath: ['#5b6b33', '#67753b', 1] };
+// The sea over white coral sand, within a reef.
+const LAGOON = ['#1f7f8c', '#4aa7aa', 1];
 export const TROPIC_LEAF = { broad: ['#4c6430', '#567037', '#435828', '#607639'], bush: ['#48602c', '#536a34', '#5b7239'] };
 // The dry hills of the New World: golden grass, grey-green leaves.
 const DRY = { grass: ['#847852', '#a08f64', 1], meadow: ['#847852', '#a08f64', 1], scrub: ['#6e6c49', '#86805a', 1], forest: ['#4e5331', '#5e6047', 1],
@@ -180,7 +182,8 @@ export const RED_PATH = '#80574f';
 export const REGIONS = {
   // Brick houses of two floors under tiles, behind hedges (Zevenheuvelen #4
   // #9, Mook #5, Cauberg #3); as the style was. Some with courses of pale stone and a moulding under the eaves (Mapillary, Beek, by the church).
-  nl: { courses: 0.3, frieze: 0.5, inner: OLD_TOWN, garden: [['hedge', 0.9], ['hedge', 1.3], ['wall', 0.6], ['hedge', 0.6], null],
+  // Pale shell grit and sand on its paths (Mapillary, the Veluwe).
+  nl: { gravel: '#cbbda4', dirt: '#c0b29d', courses: 0.3, frieze: 0.5, inner: OLD_TOWN, garden: [['hedge', 0.9], ['hedge', 1.3], ['wall', 0.6], ['hedge', 0.6], null],
     ditches: 0.45,
     row: [5.2, 6.6], alike: true, trim: ['#dcd7ca', '#cfc9ba', '#46564a'], gutter: ['#d5d0c4', '#8a9196'], plinth: ['#5c554f', '#66574d'], footOf: 'brick',
     window: [1.2, 1.4], wide: 2.3, panes: ['cross', 'cross', 'pane', 'pair'], round: ['bricks', 'bricks', 'plain'], band: 0.2, toplight: 0.6, porch: 0.35, oriels: 0.35,
@@ -191,7 +194,7 @@ export const REGIONS = {
     wall: 'brick', front: BRICKS, bare: 'sand', trees: { ...LOW, forest: PINEWOODS }, rows: LANES, pollards: true },
   // Zeeland: Dutch, by the sea; its scrub is dune grass and buckthorn, and
   // what the map has as bare is old sand grown over with it, but the beaches; pines on the dunes.
-  coast: { inner: OLD_TOWN, garden: [['hedge', 0.9], ['hedge', 1.2], ['wall', 0.6], ['planks', 0.9], null],
+  coast: { dunes: true, inner: OLD_TOWN, garden: [['hedge', 0.9], ['hedge', 1.2], ['wall', 0.6], ['planks', 0.9], null],
     ditches: 0.45,
     row: [5.2, 6.6], alike: true, trim: ['#dcd7ca', '#cfc9ba', '#46564a'], gutter: ['#d5d0c4', '#8a9196'], plinth: ['#5c554f', '#66574d'], footOf: 'brick',
     window: [1.2, 1.4], wide: 2.3, panes: ['cross', 'cross', 'pane', 'pair'], round: ['bricks', 'bricks', 'plain'], band: 0.2, toplight: 0.6, porch: 0.35, oriels: 0.35,
@@ -200,7 +203,7 @@ export const REGIONS = {
     cobble: '#75655c', paving: 'clinkers',
     shapes: ['gabled', 'gabled', 'gabled', 'hipped'], doors: ['#2f4a3a', '#24395a', '#6b2b26', '#2a2a2a', '#f2f0ea', '#7a5a3a'], brickFarms: true, solar: 0.3,
     wall: 'brick', front: BRICKS, pollards: true,
-    bare: 'scrub', ground: { heath: ['#656b3c', '#7f7c50', 1], scrub: ['#5f6638', '#7a784c', 1], sand: ['#beb08a', '#c8bc99', 1] },
+    bare: 'scrub', ground: { heath: ['#656b3c', '#7f7c50', 1], scrub: ['#6f7142', '#8b8556', 1], sand: ['#beb08a', '#c8bc99', 1] },
     trees: { ...LOW, forest: { bush: 0.45, birch: 0.15, broad: 0.3, pine: 0.1 }, open: { bush: 1 }, scrub: { bush: 1 }, heath: { bush: 1 }, rest: { bush: 0.8, broad: 0.2 },
       map: { poplar: 0.2, broad: 0.8 } },
     waders: { goose: 0.14, heron: 0.05 },
@@ -414,7 +417,7 @@ export const REGIONS = {
     front: ['plaster', 'plaster', 'plaster', 'brick', 'plaster'], roofing: ['iron', 'iron', 'iron', 'roof_tiles'],
     cobble: '#7d776c', gravel: '#c49a78', hill: true, floors: [1, 1, 1, 1, 2], shapes: ['hipped', 'hipped', 'hipped', 'flat', 'skillion'], pitch: 17, eaves: 0.7,
     frame: '#ece8de', doors: ['#6b4a32', '#3f6a5a', '#4f6f86', '#8a3a2f'], wall: '#5e5a56',
-    ground: { ...TROPIC, town: ['#8f8655', '#b09a78', 1], sand: ['#a9694a', '#b29374', 1] }, leaf: TROPIC_LEAF,
+    ground: { ...TROPIC, town: ['#6f7c3e', '#98855a', 1], sand: ['#a9694a', '#b29374', 1] }, leaf: TROPIC_LEAF,
     trees: { orchard: { fruit: 1 }, forest: { gum: 0.7, broad: 0.3 }, rest: { broad: 0.5, gum: 0.35, palm: 0.15 }, map: { broad: 0.6, gum: 0.4 } },
     rows: [0.85, { gum: 0.65, broad: 0.35 }, 9],
     raptor: 'eagle', waders: { stork: 0.04 },
@@ -734,8 +737,10 @@ export const OWN = {
     herds: { open: { deer: 0.15, goat: 0.1 }, forest: { monkey: 0.08 }, scrub: { deer: 0.1 }, water: { duck: 0.2 } } },
   // Rio itself: Copacabana and Ipanema lie level behind their beach.
   'rio BR': { towers: true },
-  // Bogotá's own streets: blocks of four to eight floors wall to wall, shops below (bogota #3731).
-  'andes CO': { inner: { old: 34, floors: [5, 7, 4, 8, 3], shapes: ['flat'], garden: [null, null], shops: 0.6 } },
+  // Bogotá's own streets: blocks of four to eight floors wall to wall, shops below (bogota #3731), nearly all of bare brick, orange to
+  // brown, the rest cream and grey.
+  'andes CO': { shopWalls: ['#a8573f', '#b5694a', '#9c4f3a', '#d9cdb2', '#a9764f', '#b9b2a4'],
+    inner: { old: 34, floors: [5, 7, 4, 8, 3], shapes: ['flat'], garden: [null, null], shops: 0.6 } },
   // Mexico City, by its photos: render in ochre, cream and red over two and three floors
   // under flat roofs, shops below all along the street, ash trees and palms along the avenues (mexico #14554 #17353).
   'andes MX': { old: 16, hill: false, garden: [['rails', 1.6], ['wall', 1.8], null], floors: [2, 3, 3, 2, 4], shapes: ['flat'],
@@ -771,7 +776,7 @@ export const OWN = {
   'rio CW': { garden: [['wall', 1.2], ['rails', 1.3], null], floors: [1], shapes: ['hipped', 'flat', 'gabled'], shops: 0.1, road: '#8d8c87', verge: '#8a8350', gravel: '#c9b48e',
     walls: ['#e0b04a', '#5fa09a', '#e6dfcc', '#d98a5a', '#7fa3b5', '#c9705a'], cut: { wall: 0, rock: 0.5 }, stone: '#a59a80', soil: '#9a7f5c', dry: true, thicket: true,
     ground: { grass: ['#8a8350', '#9c9260', 1], meadow: ['#8a8350', '#9c9260', 1], scrub: ['#5d6b38', '#747847', 1], heath: ['#5d6b38', '#747847', 1],
-      forest: ['#4b5c30', '#5f6b3c', 1], sand: ['#cfc0a0', '#ded2b6', 1], rock: ['#9a8f78', '#aea38b', 1] },
+      forest: ['#4b5c30', '#5f6b3c', 1], sand: ['#cfc0a0', '#ded2b6', 1], rock: ['#9a8f78', '#aea38b', 1], sea: LAGOON },
     trees: { orchard: { fruit: 1 }, forest: { bush: 0.55, holm: 0.45 }, scrub: { bush: 0.75, holm: 0.25 }, heath: { bush: 1 }, open: { bush: 0.7, holm: 0.3 },
       rest: { broad: 0.6, palm: 0.4 }, map: { palm: 0.5, broad: 0.5 } },
     herds: { open: { goat: 0.35, donkey: 0.08 }, scrub: { goat: 0.15 }, farm: { goat: 0.12 }, water: { duck: 0.1 } } },
@@ -779,7 +784,7 @@ export const OWN = {
   // palms and fruit trees, white coral sand, a dark green mountain.
   'rio PF': { garden: [['hedge', 1.2], null, null], floors: [1], shapes: ['hipped', 'gabled'], roofing: 'iron', roofs: ['#7d8f7a', '#8a5a48', '#7d7f81', '#5f7f8a'], shops: 0.1,
     walls: ['#efe9dc', '#dfe6dc', '#e6d3b0', '#cfdde0'], cut: { wall: 0.05, rock: 0.3 }, stone: '#6d6a62', soil: '#8a5c42',
-    ground: { ...TROPIC, sand: ['#dccfb0', '#e8dec5', 1] },
+    ground: { ...TROPIC, sand: ['#dccfb0', '#e8dec5', 1], sea: LAGOON },
     trees: { orchard: { palm: 1 }, forest: { broad: 0.65, palm: 0.25, bush: 0.1 }, scrub: { bush: 0.7, palm: 0.3 }, open: { palm: 0.8, broad: 0.2 },
       rest: { palm: 0.6, broad: 0.4 }, map: { palm: 0.7, broad: 0.3 } }, herds: { open: { horse: 0.05 }, water: { duck: 0.05 } } },
   // The red south of New Caledonia: earth red of nickel and iron, low dark scrub close along the road with pines standing out of it, no tall
@@ -787,14 +792,15 @@ export const OWN = {
   'rio NC': { garden: [null, null], floors: [1], roofing: 'iron', cut: { wall: 0, rock: 0.5 },
     stone: '#8f5038', soil: '#99502f', gravel: '#a85c38', dirt: '#93634b', verge: '#8a5a3a', road: '#7b7571', dry: true, thicket: true, bare: 'sand',
     ground: { grass: ['#7a6a3e', '#94613a', 1], meadow: ['#7a6a3e', '#94613a', 1], scrub: ['#5f6236', '#87603a', 1], heath: ['#5f6236', '#87603a', 1],
-      forest: ['#47542c', '#5c5f36', 1], sand: ['#99502f', '#ad6841', 1], rock: ['#8a4b32', '#a26345', 1], wet: ['#6d6638', '#87603a', 1], farm: ['#7a6a3e', '#94613a', 1] },
+      forest: ['#47542c', '#5c5f36', 1], sand: ['#99502f', '#ad6841', 1], rock: ['#8a4b32', '#a26345', 1], wet: ['#6d6638', '#87603a', 1], farm: ['#7a6a3e', '#94613a', 1],
+      sea: LAGOON },
     trees: { forest: { bush: 0.9, spruce: 0.06, pine: 0.04 }, scrub: { bush: 1 }, heath: { bush: 1 }, open: { bush: 1 }, rest: { bush: 0.7, pine: 0.3 },
       map: { broad: 0.6, pine: 0.4 } }, leaf: { bush: ['#4b5334', '#565b3a', '#434b2e'] }, herds: { open: { deer: 0.1 }, water: { duck: 0.25 } } },
   // Saipan, as it is known, no photo: green over pale limestone, concrete houses
   // under flat roofs, flame trees and palms.
   'rio MP': { floors: [1, 1, 2], shapes: ['flat', 'flat', 'hipped'], roofing: 'iron', garden: [['hedge', 1], null, null], cut: { wall: 0.05, rock: 0.6 },
     stone: '#cbc4b2', soil: '#94603f', walls: ['#e6e1d4', '#d9d5cb', '#e3cfa8', '#c9d3cf'], shops: 0.15,
-    ground: { ...TROPIC, sand: ['#dccfb0', '#e8dec5', 1], rock: ['#b8b09d', '#cbc4b2', 1] },
+    ground: { ...TROPIC, sand: ['#dccfb0', '#e8dec5', 1], rock: ['#b8b09d', '#cbc4b2', 1], sea: LAGOON },
     trees: { orchard: { palm: 1 }, forest: { broad: 0.75, bush: 0.15, palm: 0.1 }, scrub: { bush: 0.8, broad: 0.2 }, open: { palm: 0.5, broad: 0.5 },
       rest: { palm: 0.4, broad: 0.6 }, map: { palm: 0.5, broad: 0.5 } }, herds: { open: { cow: 0.12, deer: 0.06 }, water: { duck: 0.05 } } },
   // Round Llao Llao, by its photos: dark woods of coihue, cypress and planted pines up to the

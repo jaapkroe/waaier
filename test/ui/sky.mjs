@@ -105,7 +105,7 @@ try {
     set: { view: 'street', detail3d: 0, scale3d: 0.25, solo: { plan: { mode: 'ride', route: 'boxmeer', even: false, bots: 0, sky: { weather: 'fog' } }, road: null, v: 2 } } });
   all.push(c);
   const pictures = [];
-  c.page.on('response', r => { const p = new URL(r.url()).pathname; if (/^\/(skies|textures|plants)\//.test(p)) pictures.push(`${p} ${r.status()}`); });
+  c.page.on('response', r => { const p = new URL(r.url()).pathname; if (/^\/(skies|textures|plants|photos)\//.test(p)) pictures.push(`${p} ${r.status()}`); });
   const asked = [];
   const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC', 'base64');
   const points = await c.page.evaluate(async () => {

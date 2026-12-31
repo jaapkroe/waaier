@@ -199,25 +199,26 @@ export const skyPicture = sky => (sky.to || !PICTURED.includes(sky.weather ?? 'c
 // The sky is a picture made like a photo, and the haze meets it at the
 // horizon: both only lighter, like the photos' sky, by h in log-odds, as
 // fitted on photos (0 where the sky has no picture). The contrast is the camera's; of each time of day and
-// weather [b, s, h]. The colours are photos' own (scenery.js, looks.js), so
-// CONTRAST, b and s do little: flat ground in the sun by day keeps its own.
+// weather [b, s, h]. The colours are photos' own (scenery.js, looks.js), and CONTRAST
+// makes them more so: s is what brings the greens back to how colourful they are on
+// street photos of the same spots of our routes.
 export const CONTRAST = 1.14;
 export const GRADE = {
-  'day-clear': [0.02, 1.12, 0],
-  'day-clouds': [0.02, 1.08, 0],
-  'day-overcast': [-0.02, 0.95, 0],
-  'day-fog': [0.02, 0.86, 0.457],
-  'day-rain': [-0.08, 0.9, 1.248],
-  'evening-clear': [0.02, 1.1, 0],
-  'evening-clouds': [0.02, 1.08, 0],
-  'evening-overcast': [-0.02, 0.98, 0],
-  'evening-fog': [0.02, 0.88, 0.444],
-  'evening-rain': [-0.08, 0.92, 1.543],
-  'morning-clear': [0.02, 1.08, 0],
-  'morning-clouds': [0.02, 1.05, 0],
-  'morning-overcast': [-0.02, 0.95, 0],
-  'morning-fog': [0.02, 0.86, 0.269],
-  'morning-rain': [-0.08, 0.9, 0.851],
+  'day-clear': [-0.08, 0.90, 0],
+  'day-clouds': [-0.08, 0.86, 0],
+  'day-overcast': [-0.02, 0.84, 0],
+  'day-fog': [0.02, 0.76, 0.457],
+  'day-rain': [-0.08, 0.79, 1.248],
+  'evening-clear': [-0.08, 0.88, 0],
+  'evening-clouds': [-0.08, 0.86, 0],
+  'evening-overcast': [-0.02, 0.86, 0],
+  'evening-fog': [0.02, 0.77, 0.444],
+  'evening-rain': [-0.08, 0.81, 1.543],
+  'morning-clear': [-0.08, 0.86, 0],
+  'morning-clouds': [-0.08, 0.84, 0],
+  'morning-overcast': [-0.02, 0.84, 0],
+  'morning-fog': [0.02, 0.76, 0.269],
+  'morning-rain': [-0.08, 0.79, 0.851],
 };
 // How much each of red, green and blue makes a colour light.
 export const LUMA = [0.3, 0.59, 0.11];
