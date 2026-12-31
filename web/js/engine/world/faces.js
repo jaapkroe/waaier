@@ -15,6 +15,8 @@ export const FIRM = { earth: 1, rock: 2, wall: 3 };
 const ROWS = [3, 5, 6], LONG = [2.5, 1.25, 0.9];
 // What a bank is not overgrown with but with grass: it is of a field, a vineyard, a yard or beside water.
 const BARE = new Set([MAT.field, MAT.soil, MAT.slabs, WATER_MAT, 0]);
+// How much green stands on the bank of a wood, whose leaves slide off it: moss, ivy and fern on dark earth.
+const MOSSY = 0.6;
 // The coping of a wall, seen along it: [m to the road, m over the wall].
 const COPING = [[0.07, 0], [0.07, 0.11], [0.04, 0.14], [-0.34, 0.14], [-0.36, -0.1]];
 
@@ -24,6 +26,7 @@ export function faces(W, snowed) {
   const { detail, S, now, own, verge, colour, blockAt, meshOf, grow } = W;
   const rows = ROWS[detail], long = LONG[detail], wallMat = FRONTS.find(f => f.name === 'stone').at;
   const [rockA, rockB] = own[ROCK], STONE = hex(S.stone), EARTH = blend(hex(S.soil), now.ground[FOREST][0], 0.12).map(k => Math.min(255, k * 1.18));
+  const MOSS = blend(hex(S.soil), verge, MOSSY).map(k => k * 0.72);
   // How far a face stands out from its plane, m, at d along the road and y up its h m.
   const swell = (of, d, s, y, h) => {
     if (of === 'wall') return 0;
@@ -77,7 +80,7 @@ export function faces(W, snowed) {
       const d = PA.m + len * t, n1 = noise(d + s * 9, P[2] * 1.4, 3), n2 = noise(d * 1.3, P[2] * 2.2, 1.1);
       // How far a bank is grown over there, least at its foot and where it is steep, and as what land.
       const grown = Math.max(smooth(0.3, 0.52, 0.4 * v + 0.62 * n1 + 0.04 - bare), 1 - (A.own + (B.own - A.own) * t)), land = kind === 'earth' && colour(...P, 1.6, 0.9, 0);
-      const over = land && (r < R && BARE.has(land[3]) ? [...snowed(verge, P[2]), MAT.verge] : land);
+      const bank = land && r < R && (land[3] === MAT.forest ? MOSS : BARE.has(land[3]) && verge), over = bank ? [...snowed(bank, P[2]), MAT.verge] : land;
       const [col, mat] = kind === 'wall' ? [STONE.map(k => k * (0.88 + 0.2 * noise(d, s * 5, 5))), wallMat]
         : kind === 'rock' ? [blend(rockA, rockB, n1).map(k => k * (0.86 + 0.24 * n2)), MAT.rock]
           : r === R ? [over, over[3]] : [blend(snowed(EARTH, P[2] - 150 * (1 - v)), over, grown).map(k => k * (0.86 + 0.24 * n2)), grown > 0.5 ? over[3] : MAT.dirt];

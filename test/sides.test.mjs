@@ -67,7 +67,7 @@ test('a low face holds the foot of a slope over the road, and only where that is
   assert.ok(walled.wall > 4, JSON.stringify(walled));
 });
 
-test('a bank of earth is grown over as the land it is cut from, bare in patches, and with grass where that is a field', () => {
+test('a bank of earth is grown over as the land it is cut from, bare in patches, with grass where that is a field and moss where it is a wood', () => {
   const on = land => {
     const { W, s } = world({ z: (x, y) => 800 - 0.3 * x + y * 0.05, land, style: 'vosges' }), n = {};
     for (const [k, p] of W.road.entries()) {
@@ -77,9 +77,11 @@ test('a bank of earth is grown over as the land it is cut from, bare in patches,
     }
     return n;
   };
-  const wood = on(CLASS.forest), field = on(CLASS.farm);
-  assert.ok(wood.forest > wood.dirt && wood.dirt > 5, JSON.stringify(wood));
+  const heath = on(CLASS.heath), field = on(CLASS.farm), wood = on(CLASS.forest);
+  assert.ok(heath.heath > heath.dirt && heath.dirt > 5, JSON.stringify(heath));
   assert.ok(field.verge > field.dirt && !field.field, JSON.stringify(field));
+  // Fallen leaves slide off it.
+  assert.ok(wood.verge > wood.dirt && !wood.forest, JSON.stringify(wood));
 });
 
 test("where the route's heights are not the map's the land comes along with the road: one still looks out to the valley", () => {
@@ -1645,4 +1647,19 @@ test('a gate over a bridge of which the map has the roof alone stands on walls, 
   assert.ok(!at.some(([, , z]) => z > 107.6 && z < 114.9), 'a leg has no roof of its own');
   const dome = world({ z: () => 100, land: 1, parts: [[square(30, 300, 12, 12), 27, 22, 'dome', 7, '', '']] });
   assert.ok(corners(dome.s, 'near').some(([x, y, z]) => Math.abs(x - 30) < 13 && Math.abs(y - 300) < 13 && z < 101), 'the walls under a dome');
+});
+
+test('no field lies on a slope too steep to till: it is meadow', () => {
+  // How many corners there are of each on a slope up to the left of the road, beyond what holds it; a step in it lies level.
+  const count = (slope, to) => {
+    const { s } = world({ z: x => 800 - slope * x, land: CLASS.farm, style: 'vosges' }), n = { field: 0, meadow: 0 };
+    for (let i = 0; i < s.pos.length / 3; i++) {
+      const [x, y] = s.pos.subarray(i * 3, i * 3 + 2), own = s.mat[i * 4 + 3];
+      if (x < -15 && x > -40 && y > 50 && y < 550 && S.unpacked(s.nrm[i])[2] < to) n[nameOf(s.mat[i * 4 + (own < 3 ? own : 0)])]++;
+    }
+    return n;
+  };
+  const level = count(0.1, 2), steep = count(0.6, 0.88);
+  assert.ok(level.field > 1000 && !level.meadow, `on level land ${level.field} corners of a field, ${level.meadow} of a meadow`);
+  assert.ok(steep.meadow > 1000 && !steep.field, `on a steep slope ${steep.field} corners of a field, ${steep.meadow} of a meadow`);
 });
