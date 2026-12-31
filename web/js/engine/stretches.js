@@ -174,6 +174,11 @@ export const STRETCHES = {
       [50.78265, 3.54405], [50.78272, 3.54474], [50.78211, 3.54801], [50.78207, 3.54899]] },
   ],
   maras: [{ at: [-13.333, -72.183], r: 2700, has: { surface: 'unpaved' } }],
+  // The planes of the Paseo del Prado and Recoletos.
+  madrid: [
+    { at: [40.4125, -3.6932], r: 700, has: { rows: [{ broad: 1 }, 9] } },
+    { at: [40.4235, -3.6915], r: 500, has: { rows: [{ broad: 1 }, 9] } },
+  ],
   marin: [
     // The Headlands' own roads have the lines of a larger one (marin #15474 #17854 #20235).
     { at: [37.83, -122.503], r: 2500, has: { mid: { double: true }, edge: {} } },
@@ -189,6 +194,8 @@ export const STRETCHES = {
       [-35.28855, 138.57587], [-35.28907, 138.57585], [-35.28966, 138.57612], [-35.28977, 138.57641], [-35.28963, 138.57704], [-35.28995, 138.57753],
       [-35.29, 138.57818], [-35.29121, 138.57911]] },
   ],
+  // The trees along the Reforma and the avenues north of it.
+  mexico: [{ at: [19.447, -99.155], r: 6000, has: { rows: [{ broad: 0.85, palm: 0.15 }, 10] } }],
   montreal: [{ from: [45.50992, -73.59198], to: [45.50945, -73.59122], has: { banks: [7, 7], cut: { wall: 0, rock: 1 } } }],
   neringa: [{ at: [55.42, 21.07], r: 12000, has: { mid: null, path: '#8f8d88' } }],
   // Its trails are cycle paths on the map, of earth, but for the road down and along the river.
