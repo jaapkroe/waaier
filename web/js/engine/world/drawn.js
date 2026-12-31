@@ -2,7 +2,7 @@
 // of its blocks and groves, as its level of detail has it (LEVELS). The page
 // draws just this (view/passes.js), and test/budget.test.mjs counts it.
 import { FACE_TRIS, FITS, SMALL, TRIS } from '../fittings.js';
-import { sight } from './camera.js';
+import { sights } from './camera.js';
 import { TREES } from './kinds.js';
 import { PLANTS } from './land.js';
 import { KINDS, LEVELS } from './levels.js';
@@ -13,7 +13,7 @@ import { KINDS, LEVELS } from './levels.js';
 // 'eye', or 'sun' for its maps: what the eye saw stays (p.seen.eye).
 export function look(p, view, cam, who = 'eye') {
   p.far = (p.seen ||= {})[who] ||= Object.fromEntries(['boxes', 'groves', 'decos'].map(k => [k, new Float32Array(p[k].length / 6)]));
-  for (const k in p.far) { const far = p.far[k], b = p[k]; for (let n = 0; n < far.length; n++) far[n] = sight(view, cam, b, n * 6); }
+  for (const k in p.far) sights(view, cam, p[k], p.far[k]);
 }
 
 // All its trees in one: grove by grove, and in each kind by kind, so that
@@ -42,19 +42,18 @@ export function woodsOf(p) {
 
 // Its runs of a kind in sight from lo to hi m ahead (scenery.js's KINDS or
 // 'deco': [first, count] of its indices; 'trees': of woodsOf's), as few
-// as there can be: what lies next to each other is one.
-export function* inSight(p, kind, lo = 0, hi = Infinity) {
-  const runs = p.runs[kind], far = p.far[kind === 'deco' || FITS.includes(kind) ? 'decos' : KINDS.includes(kind) ? 'boxes' : 'groves'];
-  let first = -1, count = 0;
+// as there can be: what lies next to each other is one. Those within CLOSE m first, so
+// that the GPU need not work out what they hide.
+const CLOSE = 120;
+export function inSight(p, kind, lo = 0, hi = Infinity) {
+  const runs = p.runs[kind], far = p.far[kind === 'deco' || FITS.includes(kind) ? 'decos' : KINDS.includes(kind) ? 'boxes' : 'groves'], close = [], further = [];
   for (let i = 0; i < runs.length; i += 3) {
     const at = far[runs[i]];
     if (at >= hi || at < lo || at === Infinity) continue;
-    if (first >= 0 && runs[i + 1] === first + count) { count += runs[i + 2]; continue; }
-    if (first >= 0) yield [first, count];
-    first = runs[i + 1];
-    count = runs[i + 2];
+    const to = at < CLOSE ? close : further, last = to.at(-1);
+    if (last && runs[i + 1] === last[0] + last[1]) last[1] += runs[i + 2]; else to.push([runs[i + 1], runs[i + 2]]);
   }
-  if (first >= 0) yield [first, count];
+  return [...close, ...further];
 }
 
 // From how far off to how far a kind of mesh is drawn, m.

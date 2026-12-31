@@ -299,22 +299,24 @@ export function hidden(ground, cam, x, y, z) {
   return false;
 }
 
-// How far ahead a box (minx, miny, minz, maxx, maxy, maxz, at o) is at its
-// nearest corner; Infinity when it is out of sight: all its corners beyond
-// one edge of the screen, or behind the camera.
-export function sight(view, cam, box, o = 0) {
-  const { m, low, curve, near: least } = view; // no calls: some thousands of boxes a picture
-  let left = 0, right = 0, below = 0, above = 0, behind = 0, near = Infinity;
-  for (let c = 0; c < 8; c++) {
-    const dx = box[o + (c & 1 ? 3 : 0)] - cam.x, dy = box[o + (c & 2 ? 4 : 1)] - cam.y, dz = box[o + (c & 4 ? 5 : 2)] * EX + low - (dx * dx + dy * dy) * curve;
-    const X = m[0] * dx + m[4] * dy + m[8] * dz + m[12], Y = m[1] * dx + m[5] * dy + m[9] * dz + m[13];
-    const W = m[3] * dx + m[7] * dy + m[11] * dz + m[15];
-    if (X < -W) left++;
-    if (X > W) right++;
-    if (Y < -W) below++;
-    if (Y > W) above++;
-    if (W < least) behind++;
-    near = Math.min(near, W);
+// How far ahead each of `boxes` is at its nearest corner, into `out` (minx, miny, minz, maxx, maxy, maxz each, one after the other);
+// Infinity for one out of sight: all of it beyond one edge of the screen, or behind the camera. Some thousands a picture, so not
+// corner by corner: of all its corners the most a side of the picture has of it is what its middle has and what half its size adds
+// (Akenine-Möller and others, "Real-Time Rendering", "Plane/Box Intersection"). The earth's curve lowers its top by its nearest
+// corner and its foot by its furthest.
+export function sights({ m, low, curve, near: least }, cam, boxes, out) {
+  // How far within the left, the right, the lower and the upper edge a point is, and how far ahead.
+  const row = (r, k) => [0, 4, 8, 12].map(c => m[c + 3] + k * m[c + r]), sides = [row(0, 1), row(0, -1), row(1, 1), row(1, -1), row(0, 0)];
+  const [[la, lb, lc, ld], [ra, rb, rc, rd], [ba, bb, bc, bd], [ta, tb, tc, td], [wa, wb, wc, wd]] = sides;
+  const [[la1, lb1, lc1], [ra1, rb1, rc1], [ba1, bb1, bc1], [ta1, tb1, tc1], [wa1, wb1, wc1]] = sides.map(s => s.map(Math.abs));
+  for (let n = 0, o = 0; n < out.length; n++, o += 6) {
+    const x = (boxes[o] + boxes[o + 3]) / 2 - cam.x, y = (boxes[o + 1] + boxes[o + 4]) / 2 - cam.y, hx = (boxes[o + 3] - boxes[o]) / 2, hy = (boxes[o + 4] - boxes[o + 1]) / 2;
+    const ax = Math.abs(x), ay = Math.abs(y), nx = Math.max(0, ax - hx), ny = Math.max(0, ay - hy);
+    const top = boxes[o + 5] * EX + low - (nx * nx + ny * ny) * curve, foot = boxes[o + 2] * EX + low - ((ax + hx) * (ax + hx) + (ay + hy) * (ay + hy)) * curve;
+    const z = (top + foot) / 2, hz = (top - foot) / 2, w = wa * x + wb * y + wc * z + wd, hw = wa1 * hx + wb1 * hy + wc1 * hz;
+    out[n] = w + hw < least || la * x + lb * y + lc * z + ld + la1 * hx + lb1 * hy + lc1 * hz < 0 || ra * x + rb * y + rc * z + rd + ra1 * hx + rb1 * hy + rc1 * hz < 0
+      || ba * x + bb * y + bc * z + bd + ba1 * hx + bb1 * hy + bc1 * hz < 0 || ta * x + tb * y + tc * z + td + ta1 * hx + tb1 * hy + tc1 * hz < 0 ? Infinity : Math.max(0, w - hw);
   }
-  return left === 8 || right === 8 || below === 8 || above === 8 || behind === 8 ? Infinity : Math.max(0, near);
+  return out;
 }
+export const sight = (view, cam, box) => sights(view, cam, box, [0])[0];

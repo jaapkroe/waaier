@@ -249,9 +249,9 @@ export class Forest {
     return this.goes;
   }
 
-  // Into the picture: the nearest first. f: passes.js's Frame.
+  // Into the picture: those near by and the plants, the nearest first. f: passes.js's Frame.
   draw(f) {
-    const { gl, level, plants } = this, tree = this.tree[f.shaded], far = this.far[f.shaded], me = f.riders.find(r => r.r.me)?.at, M = this.#less(f);
+    const { gl, level, plants } = this, tree = this.tree[f.shaded], me = f.riders.find(r => r.r.me)?.at, M = this.#less(f);
     f.use(tree);
     // My middle, from the camera; not seen: a little ahead of it.
     const at = me ? [me[0], me[1], me[2] + 1.1].map((v, i) => v - f.eye[i]) : [Math.sin(f.cam.yaw) * 7, Math.cos(f.cam.yaw) * 7, -1.4];
@@ -273,8 +273,15 @@ export class Forest {
       gl.uniform3f(tree.u.uMany, 1, 1, 1);
       this.#some(f, plants, tree);
     }
+    gl.disable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+  }
+
+  // And the pictures of those further off, after draw.
+  pictures(f) {
+    const { gl, level } = this, far = this.far[f.shaded];
     f.use(far);
-    gl.uniform2f(far.u.uReach, M, 0);
+    gl.enable(gl.SAMPLE_ALPHA_TO_COVERAGE);
+    gl.uniform2f(far.u.uReach, this.goes, 0);
     gl.uniform1f(far.u.uFar, level.trees);
     gl.uniform4f(far.u.uToward, 0, 0, 0, 0);
     this.#all(f, far, level.trees);
