@@ -8,12 +8,13 @@ const LEAST = 0.002; // how much of what one sees (sr) is water, at least
 const STAYS = 1.5;   // so many times as much of another there has to be before the mirror goes there
 
 export class Mirror {
-  constructor(gl) { this.gl = gl; this.at = null; }
+  // seen: whether any of its water shows, as the last picture said that was asked (ask); until one has, it may. waters: where that lies.
+  constructor(gl) { Object.assign(this, { gl, at: null, seen: true, asked: null, waters: [] }); }
 
   // How high the water lies that one sees most of from cam (m, on the map), of the pieces' blocks in sight (drawn.js's look)
   // with their waters ([block, height, m²]: pack.js); none: null.
   height(parts, view, cam) {
-    const all = new Map();
+    const all = new Map(), lies = [];
     for (const { waters, far, boxes } of parts) {
       for (let i = 0; i < waters.length; i += 3) {
         const b = waters[i] * 6, up = -view.lift(waters[i + 1]);
@@ -24,13 +25,40 @@ export class Mirror {
         one.much += much;
         one.sum += much * waters[i + 1];
         all.set(z, one);
+        lies.push([z, boxes.subarray(b, b + 6), waters[i + 1]]);
       }
     }
     const [z, best] = [...all].reduce((a, b) => (b[1].much > a[1].much ? b : a), [null, { much: 0 }]), was = all.get(this.at);
-    if (best.much < LEAST) return (this.at = null);
+    if (best.much < LEAST) { this.waters = []; this.seen = true; return (this.at = null); }
     if (!was || was.much * STAYS < best.much) this.at = z;
     const { sum, much } = all.get(this.at);
+    this.waters = lies.filter(([z]) => z === this.at);
     return sum / much;
+  }
+
+  // Whether any of that water shows behind all that is drawn (f: passes.js's Frame), which the GPU says some pictures later: its blocks are in
+  // sight also where a hill, a house or a wood hides them, and then nothing need be mirrored. Each as a level board, a little over the water
+  // as that is drawn more coarsely further off.
+  ask(f) {
+    const { gl, asked } = this, { world, eye, cam } = f, { patch } = world;
+    if (asked) {
+      if (!gl.getQueryParameter(asked, gl.QUERY_RESULT_AVAILABLE)) return;
+      this.seen = !this.waters.length || !!gl.getQueryParameter(asked, gl.QUERY_RESULT);
+    }
+    if (!this.waters.length) return;
+    this.asked ||= gl.createQuery();
+    gl.colorMask(false, false, false, false);
+    gl.depthMask(false);
+    f.use(patch);
+    gl.bindVertexArray(world.boardVao);
+    gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, this.asked);
+    for (const [, [x0, y0, , x1, y1], z] of this.waters) {
+      const x = (x0 + x1) / 2, away = Math.hypot(x - cam.x, (y0 + y1) / 2 - cam.y);
+      f.board(patch, [x, y0, eye[2] + f.view.lift(z, away) + 0.3 + away / 500], [x1 - x0, 0, 0], [0, y1 - y0, 0]);
+    }
+    gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE);
+    gl.depthMask(true);
+    gl.colorMask(true, true, true, true);
   }
 
   // What the eye's view (camera.js's lens) sees mirrored in a level at height z, for `sight` and the shaders: each thing at
@@ -85,6 +113,7 @@ export class Mirror {
 
   close() {
     const { gl } = this;
+    gl.deleteQuery(this.asked);
     if (!this.map) return;
     gl.deleteTexture(this.map);
     for (const f of [this.to, this.flat]) gl.deleteFramebuffer(f);

@@ -685,7 +685,7 @@ Water mirrors the land and the sky on its waves (`waves` in
 `shaders/ground.js`), the more the flatter one looks along it. For that the land,
 its houses and trees are drawn once more as they stand on their heads in it,
 smaller (`mirror.js`): only where water is in sight, at the height of the one
-you see most of, and not at the low detail or while frames are slow. Any other
+you see most of, not while a hill, a house or a wood hides all of it (`ask`), and not at the low detail or while frames are slow. Any other
 water mirrors the sky alone. From force 6 on (`galeOf` in `sky.js`) the sea runs before
 the wind in long waves with foam on their crests and in streaks between them, water
 inland half as much, and its spray blows over a road beside it (`spray` in
