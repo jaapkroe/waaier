@@ -30,7 +30,7 @@ export const KIND = {
   birch: { tall: 12, low: 0.34, wide: 0.26, bare: true, leaf: { summer: ['#7f9149', '#88994f', '#788a45'], spring: ['#92a250', '#9aa756'],
     autumn: ['#c29d40', '#caa849', '#b59036'], winter: ['#847768', '#8d8071'] } },
   // The Lombardy poplar.
-  poplar: { tall: 21, low: 0.05, wide: 0.12, bare: true, leaf: { summer: ['#667d3e', '#6e8544'], spring: ['#819848', '#889d50'], autumn: ['#bf9e41', '#b59440'],
+  poplar: { tall: 21, low: 0.05, wide: 0.1, bare: true, leaf: { summer: ['#667d3e', '#6e8544'], spring: ['#819848', '#889d50'], autumn: ['#bf9e41', '#b59440'],
     winter: ['#726558', '#7a6d5f'] } },
   // A pollard: cut back to a knot each few years.
   willow: { tall: 6.5, low: 0.3, wide: 0.55, bare: true, leaf: { summer: ['#7b8a55', '#84935d', '#72814e'], spring: ['#8e9d58', '#97a45e'], autumn: ['#a6a05b', '#989651'],

@@ -222,20 +222,23 @@ class Grower {
     this.stands = FIXED;
   }
 
-  // A column of leaves that all stand, as a cypress's: r(t) thick at t of the way from z0 to z1.
-  column(z0, z1, rows, r, round, size) {
+  // A column of leaves that all stand, as a cypress's: r(t) thick at t of the way from z0 to z1. plumes: how deep the folds are between
+  // the shoots that go up it, as a poplar has, dark within, 0 to 1.
+  column(z0, z1, rows, r, round, size, plumes = 0) {
     const m = Math.round(rows * Math.sqrt(this.full)), big = size;
     this.stands = ALONG;
     for (let i = 0; i < m; i++) {
       const t = (i + 0.5) / m, z = z0 + (z1 - z0) * t, n = Math.max(3, Math.round((round * (0.45 + r(t) / r(0.4) / 1.8) * (this.bare ? 0.6 : 1))));
       for (let k = 0; k < n; k++) {
         const a = ((k + this.rnd() * 0.5) / n) * 2 * Math.PI + i * GOLDEN,
-          o = [Math.cos(a), Math.sin(a), 0], q = r(t) * this.span(0.58, 0.97);
+          fold = plumes * (1 - t ** 3) * (0.5 + 0.5 * Math.cos(5 * a + 7 * t)),
+          o = [Math.cos(a), Math.sin(a), 0], q = r(t) * this.span(0.58, 0.97) * (1 - fold);
         const flat = unit([o[0] + (this.rnd() - 0.5) * 0.9, o[1] + (this.rnd() - 0.5) * 0.9, 0.12]);
         // Not all of a row as high as each other, or one sees rings.
+        // Leaves hang from a poplar's shoots: its cards the other way up.
         this.card([o[0] * q, o[1] * q, z + (this.rnd() - 0.5) * ((z1 - z0) / m)], unit([o[0], o[1], 0.35 + 0.8 * t * t]), flat,
-          [o[0] * 0.12, o[1] * 0.12, 1], big * 0.62, big * this.span(0.95, 1.25),
-          (0.8 + 0.2 * t) * this.span(0.84, 1.08));
+          plumes ? [-o[0] * 0.2, -o[1] * 0.2, -1] : [o[0] * 0.12, o[1] * 0.12, 1], big * 0.62, big * this.span(0.95, 1.25),
+          (0.8 + 0.2 * t) * this.span(0.84, 1.08) * (1 - fold));
       }
       if (!(i % 2) && !this.bare) for (const b of [i * GOLDEN, i * GOLDEN + 1.57]) {
         const o = [Math.cos(b), Math.sin(b), 0];
@@ -300,7 +303,7 @@ const SHAPES = {
   } },
   poplar: { fine: 2, grow: g => {
     g.trunk([[0, 0, -0.01], [0, 0, 0.12], [0, 0, 0.8]], [0.02, 0.014, 0.004], OAK);
-    g.column(0.1, 0.96, 15, t => 0.105 * Math.min(1, 0.55 + t * 2.2) * Math.sqrt(Math.max(0.05, 1 - t ** 3.2)), 10, 0.062);
+    g.column(0.06, 0.945, 17, t => 0.095 * Math.min(1, 0.35 + t * 2.4) * Math.max(0.12, 1 - t ** 2.4), 9, 0.056, 0.45);
   } },
   willow: { fine: 2, grow: g => {
     g.trunk([[0, 0, -0.02], [0.02, 0, 0.18], [-0.01, 0.01, 0.4], [0, 0, 0.47]], [0.085, 0.066, 0.074, 0.05], OAK);
