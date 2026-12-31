@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Beat, LATE, LOOK, MANY, Pace, ladder, pictures } from '../web/js/engine/pace.js';
+import { Beat, LATE, LOOK, MANY, Pace, ladder, pictures, since } from '../web/js/engine/pace.js';
 
 // Refreshes of a screen of hz, 20 s of them, each up to shake ms off (the same
 // each time), and after a drawn one as many missed as its work takes (work
@@ -44,7 +44,7 @@ test('between two pictures the page sleeps, and draws as many', t => {
     t.mock.timers.enable({ apis: ['setTimeout'] });
     const one = 1000 / hz;
     let now = 0, asked = null, answered = -1, woken = 0;
-    const at = [], rest = pictures(d => at.push(d), f => { asked = f; return 1; }, () => { asked = null; });
+    const at = [], rest = pictures(d => at.push(d), f => { asked = f; return 1; }, () => { asked = null; }, () => now);
     for (; now < 10000; now++) {
       if (now >= late) t.mock.timers.tick(at.length && now - at.at(-1) < late ? 0 : 1);
       const k = Math.floor(now / one);
@@ -58,6 +58,21 @@ test('between two pictures the page sleeps, and draws as many', t => {
     assert.ok(!asked && at.length === now, 'stopped');
     t.mock.timers.reset();
   }
+});
+
+// The page comes to a picture some ms sooner or later each time, and works out the ride 20 times a second at moments of its own. What
+// moves goes on as far from each picture to the next all the same, also when the ride was worked out just after the picture's time.
+test('the road goes on evenly however late the page draws', () => {
+  let seed = 3, last = 0, d = 0, was = null;
+  const chance = () => (seed = (seed * 16807) % 2147483647) / 2147483647, v = 10;
+  for (let k = 1; k < 600; k++) {
+    const t = (k * 1000) / 30, drawn = t + 1 + 14 * chance(); // when the page draws the picture of t
+    while (last + 50 < drawn) { const next = last + 50 + 5 * chance(); d += (v * (next - last)) / 1000; last = next; }
+    const at = d + v * since(t, last);
+    if (was !== null) assert.ok(Math.abs(at - was - v / 30) < 1e-6, `${at - was} m at picture ${k}`);
+    was = at;
+  }
+  assert.deepEqual([since(5000, 1000), since(1000, 5000)], [0.12, -0.12], 'a ride that stands still is not carried on for ever');
 });
 
 // A weak GPU: 10 pictures a second of all that is chosen. It does less

@@ -7,7 +7,7 @@ import { hexOf, looksOf } from '../engine/kit.js';
 import { keepsLeft } from '../engine/lands.js';
 import { lines } from '../engine/lines.js';
 import { nameAt, names } from '../engine/names.js';
-import { pictures } from '../engine/pace.js';
+import { pictures, since as sinceLast } from '../engine/pace.js';
 import { BIKE_LEN } from '../engine/physics.js';
 import { FELT, leads, wheels } from '../engine/race.js';
 import { stats } from '../engine/recorder.js';
@@ -1224,7 +1224,7 @@ export function rideScreen(app) {
     if (mo.due() || t - slow > 250) { slow = t; refresh(); numbers(); }
     // Positions move on 20 times a second; drawn more often, each is carried
     // on at its speed for the time since, so nothing stutters.
-    const since = Math.max(0, Math.min(0.12, (performance.now() - s.last) / 1000));
+    const since = sinceLast(t, s.last);
     const d = s.watching ? follow(since, dt) : (s.ride.d ?? s.start) + (s.ride.d == null ? 0 : s.ride.speed * since);
     // Over a photo only the riders are drawn: the 3D world waits under it
     // (.photos hides it) for where there is none. A long route's is built a
@@ -1281,7 +1281,7 @@ export function rideScreen(app) {
     // Everyone in front of the camera, so one coming up or seen as the camera
     // goes back is drawn as soon as it is in the picture, not only once it is
     // beside me.
-    const line = moved.filter(o => o.d > d - BACK - wider - ALONG), ghost = !s.watching && s.haunted(since);
+    const line = moved.filter(o => o.d > d - BACK - wider - ALONG), ghost = !s.watching && s.haunted((t - performance.now()) / 1000);
     const front = s.bunch.order[0], mine = s.bunch.of(s.you, d, since);
     // The frame: between the tiles and the profile, as far as the camera has
     // gone back; from my bike all of it down to the profile, so that my hands are not under that. In zen nothing lies over the picture:
@@ -1290,7 +1290,7 @@ export function rideScreen(app) {
     const frame = zen ? null : !free || !between ? free
       : { ...free, y: part(free.y, between.y, free.y), h: part(free.h, between.h, between.y + between.h) };
     if (!dark || bare) view.draw({
-      route: s.route, lines: across, d, dt, past, clock: s.now() / 1000, bare, eye: mine.side, frame, wider, bars: glide, turned, riders: [
+      route: s.route, lines: across, d, dt, past, clock: (s.now() + t - performance.now()) / 1000, bare, eye: mine.side, frame, wider, bars: glide, turned, riders: [
         // In zen no names over us either: no text at all. My weight, which only my device knows, for my build.
         !s.watching && { id: s.you, who: myName(), ...looksOf(me), kg: me.kg, d, me: true, color: hexOf(me.color), cadence: cad,
           ...mode(s.you, s.ride.power, s.ride.ftp, cad, dt), v: s.ride.v, ...mine,
