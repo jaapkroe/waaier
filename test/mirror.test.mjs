@@ -54,3 +54,22 @@ test('a world says where its water lies and how high', () => {
   assert.ok(all > 14000 && all < 20500, `${all} m2`);
   assert.equal(world({ z: () => 100 }).s.waters.length, 0, 'none where there is none');
 });
+
+// Nothing is mirrored in water that a hill hides: the GPU says so, some pictures later. It is asked once at a time, and until it has said
+// so of any water, or once there is none in sight, the water may show.
+test('water that is hidden mirrors nothing, some pictures later', () => {
+  let said = null, drawn = 0;
+  const gl = new Proxy({ QUERY_RESULT: 1, createQuery: () => ({}), getQueryParameter: (q, what) => (what === 1 ? said : said !== null) }, { get: (o, k) => o[k] ?? (() => {}) });
+  const view = S.lens(CAM, 1280, 720), m = new Mirror(gl), box = [-20, 20, 90, 20, 60, 100];
+  const at = far => m.height([{ boxes: Float32Array.from(box), far: { boxes: [far] }, waters: Float32Array.of(0, 98, 1600) }], view, CAM);
+  const f = { world: { patch: {} }, view, cam: CAM, eye: [0, 0, 106], use() {}, board() { drawn++; } };
+  const next = (answer, far = 40) => { said = answer; at(far); m.ask(f); return m.seen; };
+  assert.equal(next(null), true, 'not asked yet');
+  assert.equal(next(null), true, 'no answer yet');
+  assert.equal(drawn, 1, 'and not asked again meanwhile');
+  assert.equal(next(false), false, 'hidden');
+  assert.equal(next(null), false, 'still, as far as it knows');
+  assert.equal(next(true), true, 'it shows');
+  assert.equal(next(false), false);
+  assert.equal(next(false, Infinity), true, 'out of sight: of the next water nothing is known');
+});

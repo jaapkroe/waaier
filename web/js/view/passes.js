@@ -176,7 +176,7 @@ function sunMaps(f) {
 // What the water mirrors, where one sees some and there is time for it: the land without its pictures, the trees and the sky.
 function mirror(f) {
   const { gl, world, plain, level, view, cam, W, H } = f, { mirror: m, far } = world, z = m && !plain ? m.height(f.parts, view, cam) : null;
-  if (z === null) return;
+  if (z === null || !m.seen) return;
   const under = m.view(view, z);
   m.draw(Math.round(W * level.mirror), Math.round(H * level.mirror), () => f.asSun(under, cam, true, () => {
     f.use(far);
@@ -318,8 +318,13 @@ function sky(f) {
   f.count([1]);
 }
 
-// The trees and the plants, after all that is whole: a pixel their leaves cover in part shows what is behind.
-function forest(f) { f.world.forest.draw(f); }
+// The trees near by and the plants: before the ground, which is then not worked out where they hide it. A pixel their leaves cover in part
+// is so in some of its samples, and what is behind comes in the others. Further off their pictures, after all that may hide them.
+function trees(f) { f.world.forest.draw(f); }
+function forest(f) { f.world.forest.pictures(f); }
+
+// Whether any of the water the mirror is of shows, for the next pictures (view/mirror.js).
+function water(f) { if (f.world.mirror && !f.plain) f.world.mirror.ask(f); }
 
 // The signs, each standing across the road towards the riders as they come, lit as it faces; their edges over what is behind.
 function signs(f) {
@@ -338,5 +343,9 @@ function signs(f) {
   f.over(false);
 }
 
-// In this order: what is whole from near to far, then the sky where nothing is, then what one sees through, who is near by, and all of it to the screen.
-export const PASSES = [clouds, sunMaps, relief, mirror, lawnMap, clear, land, fittings, onRoad, lawn, riders, life, banners, sky, forest, ghost, signs, nearBy, screen];
+// In this order: what is whole and hides most first, so that nothing is drawn that it hides; then the sky where nothing is, what one
+// sees through or has soft edges (the forest's pictures), who is near by, and all of it to the screen.
+export const PASSES = [
+  clouds, sunMaps, relief, mirror, lawnMap, clear, riders, life, trees, land, fittings, onRoad, lawn, water, banners,
+  sky, forest, ghost, signs, nearBy, screen,
+];

@@ -5,11 +5,12 @@
 // y ahead, z up, from the road under the bike.
 import { COLOURS, DESIGNS, NAMED, kitOf, rgb, seeded, toward } from '../engine/kit.js';
 
-export const add = (a, b, t = 1) => a.map((v, i) => v + b[i] * t);
-export const sub = (a, b) => a.map((v, i) => v - b[i]);
+// Of three numbers each.
+export const add = (a, b, t = 1) => [a[0] + b[0] * t, a[1] + b[1] * t, a[2] + b[2] * t];
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const lerp = (a, b, t) => a + (b - a) * t;
-export const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+export const unit = ([x, y, z]) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
 
 // A rider's colours (lookOf), by name.
 export const LOOKS = ['frame', 'dark', 'steel', 'tyre', 'jersey', 'accent', 'shorts', 'skin', 'socks', 'shoes', 'helmet', 'gloves', 'hair', 'lens', 'wall', 'eye'];
@@ -123,7 +124,11 @@ export const swing = (a, sprinting = 0) => Math.sin(a) * sprinting * 0.13;
 export const lowOf = ({ racing = 0, sprinting = 0 }) => Math.max(racing, sprinting);
 export function pose(a, rolled = 0, { racing = 0, sprinting = 0 } = {}, look = PLAIN, eyes = null) {
   const out = new Float32Array(16 * BONES_N), build = buildOf(look.woman), low = lowOf({ racing, sprinting });
-  const put = (k, x, y, z, at) => out.set([...x, 0, ...y, 0, ...z, 0, ...at, 1], BONE[k] * 16);
+  const put = (k, x, y, z, at) => {
+    const o = BONE[k] * 16;
+    for (let i = 0; i < 3; i++) { out[o + i] = x[i]; out[o + 4 + i] = y[i]; out[o + 8 + i] = z[i]; out[o + 12 + i] = at[i]; }
+    out[o + 15] = 1;
+  };
   const tilt = swing(a, sprinting), ct = Math.cos(tilt), st = Math.sin(tilt);
   const lean = ([x, y, z]) => [x * ct + z * st, y, z * ct - x * st];
   const X = lean([1, 0, 0]), Z = lean([0, 0, 1]), Y = [0, 1, 0];

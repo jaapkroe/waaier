@@ -277,19 +277,19 @@ export class Painter {
 
   // An array of n × n pixels for `layers` pictures: map, and slopes with it
   // (its light: which way and how steep it slopes, per m, ±1 over 0..1). Its
-  // colours are sharp also where they are seen at a slant. null: no room.
-  array(n, layers, sloping) {
-    const { gl } = this, make = (format, slant) => {
+  // colours are sharp also where they are seen at a slant, in up to so many looks (slant). null: no room.
+  array(n, layers, sloping, slant = 4) {
+    const { gl } = this, make = (format, looks) => {
       const map = gl.createTexture(), an = gl.getExtension('EXT_texture_filter_anisotropic');
       gl.activeTexture(gl.TEXTURE0 + FROM);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, map);
       gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(n) + 1, format, n, n, layers);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(slant, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(looks, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
       return map;
     };
     while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost());
-    const out = { n, layers, map: make(gl.RGBA8, 4), slopes: sloping ? make(gl.RG8, 1) : null };
+    const out = { n, layers, map: make(gl.RGBA8, slant), slopes: sloping ? make(gl.RG8, 1) : null };
     if (gl.getError() === gl.NO_ERROR) return out;
     this.drop(out);
     return null;

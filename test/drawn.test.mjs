@@ -7,8 +7,9 @@ import { BARE, EX, KIND, MATERIALS, TREES } from '../web/js/engine/scenery.js';
 import { FRONTS } from '../web/js/engine/things.js';
 import { RIDERS } from '../web/js/engine/company.js';
 import { COLOURS, DESIGNS, NAMED, outfit, seeded } from '../web/js/engine/kit.js';
-import { FULL, LEVELS, THIN, between, camera, dragged, eyesAt, grades, half, lens, nearestFirst, onBike, turnedBy } from '../web/js/engine/seen.js';
+import { FULL, LEVELS, THIN, between, camera, dragged, eyesAt, grades, half, inSight, lens, nearestFirst, onBike, turnedBy } from '../web/js/engine/seen.js';
 import { lightOf } from '../web/js/engine/sky.js';
+import { sights } from '../web/js/engine/world/camera.js';
 import { DRESS, GLOSS, PARTS, RIDER_CORNER, riderModel } from '../web/js/view/body3d.js';
 import { bound, human, ready } from '../web/js/view/human.js';
 import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, cross, lookFor, lookOf, lowOf, pose, riding, sub, swing } from '../web/js/view/rider3d.js';
@@ -594,4 +595,36 @@ test('the trees near the camera are drawn the nearest first, each with all its n
   assert.deepEqual([0, 1, 2, 3].map(k => out.a[8 + k * 8]), [1, 0, -12, 30]);
   assert.deepEqual([...out.a.slice(24, 32)], tree(-12, 0));
   assert.deepEqual([...out.a.slice(40)], tree(7, 7), 'and what lies after them');
+});
+
+// Of a piece's blocks those near by are drawn before those further off, each once and all in reach, and what lies next to each other as one.
+test('the ground near by is drawn before what it hides, all of it once', () => {
+  const p = { runs: { near: Int32Array.of(0, 0, 3, 1, 3, 6, 2, 9, 3, 3, 12, 3, 4, 15, 9, 5, 24, 3) }, far: { boxes: Float32Array.of(300, 40, 0, 900, Infinity, 500) } };
+  assert.deepEqual(inSight(p, 'near'), [[3, 9], [0, 3], [12, 3], [24, 3]]);
+  assert.deepEqual(inSight(p, 'near', 30, 900), [[3, 6], [0, 3], [24, 3]], 'in reach alone');
+});
+
+// Of 3000 boxes anywhere round the camera none is left out that has a spot in the picture (of 125 in it), and few are drawn that have none.
+test('no block that shows is left out of the picture', () => {
+  let seed = 5;
+  const chance = most => ((seed = (seed * 16807) % 2147483647) / 2147483647) * most, cam = { x: 3, y: -5, z: 106, ground: 100, yaw: 0.4, pitch: -0.12, zoom: 1 };
+  const view = lens(cam, 1280, 720), { m } = view, n = 3000, boxes = new Float64Array(n * 6), far = new Float64Array(n), fifths = [0, 1, 2, 3, 4];
+  for (let i = 0; i < n; i++) {
+    const at = [chance(1000) - 500, chance(1000) - 500, 80 + chance(50)];
+    boxes.set([...at, at[0] + chance(80), at[1] + chance(80), at[2] + chance(20)], i * 6);
+  }
+  sights(view, cam, boxes, far);
+  const inside = b => fifths.some(i => fifths.some(j => fifths.some(k => {
+    const x = b[0] + ((b[3] - b[0]) * i) / 4 - cam.x, y = b[1] + ((b[4] - b[1]) * j) / 4 - cam.y, z = view.lift(b[2] + ((b[5] - b[2]) * k) / 4, x, y);
+    const [u, v, , w] = [0, 1, 2, 3].map(r => m[r] * x + m[4 + r] * y + m[8 + r] * z + m[12 + r]);
+    return w > view.near && Math.abs(u) <= w && Math.abs(v) <= w;
+  })));
+  let shown = 0, drawn = 0;
+  for (let i = 0; i < n; i++) {
+    const shows = inside(boxes.subarray(i * 6, i * 6 + 6));
+    assert.ok(!shows || far[i] < Infinity, `box ${i} shows`);
+    shown += shows;
+    drawn += far[i] < Infinity;
+  }
+  assert.ok(shown > 300 && drawn < shown * 1.2, `${drawn} drawn, ${shown} show`);
 });

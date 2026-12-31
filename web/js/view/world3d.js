@@ -245,7 +245,7 @@ export class World3D {
 
   // The sharpness chosen; and the one drawn, and what is left out (engine/pace.js's
   // ladder): less while frames are slow or the phone is hot.
-  get chosen() { return scale3d() || screenScale(); }
+  get chosen() { return scale3d() || screenScale(this.detail); }
 
   get step() {
     const { chosen } = this, hot = heat();
@@ -666,8 +666,11 @@ export class World3D {
     const ratio = Math.min(2, devicePixelRatio || 1);
     if (c.width !== Math.round(w * ratio)) c.width = Math.round(w * ratio);
     if (c.height !== Math.round(h * ratio)) c.height = Math.round(h * ratio);
+    // Left alone while there is nothing on it: the page then has one layer less to put over the picture anew.
+    const some = !!this.L.rain || !!this.light.gale || riders.some(({ r }) => r.name);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, w, h);
+    if (some || this.written) ctx.clearRect(0, 0, w, h);
+    this.written = some;
     c.riders = riders.map(({ r, q }) => ({ id: r.id, x: q[0], y: q[1], k: q[3] })); // who was drawn where, for the checks
     names(ctx, riders, w, (s.wider || 0) > 5);
     this.time += s.dt || 0;

@@ -14,9 +14,10 @@ import { BARKS, GROUNDS, KITS, WALLS, WIDE } from './paintings.js';
 import { KIT } from './body3d.js';
 
 // Of each kind its pictures (list), what paints them, by name (of), the unit of its array and that of its slopes,
-// how large its layers are at most, and where the server has a model's.
+// how large its layers are at most, and where the server has a model's. slant: paint.js's array; the wear is soft patches that every
+// pixel of the ground looks up some four times, so one look each: more took a quarter of all the ground costs, and does not show.
 export const KINDS = {
-  wide: { list: Object.keys(WIDE).map(name => ({ name })), of: WIDE, unit: 10, n: 512 },
+  wide: { list: Object.keys(WIDE).map(name => ({ name })), of: WIDE, unit: 10, n: 512, slant: 1 },
   ground: { list: MATERIALS, of: GROUNDS, unit: 4, slopes: 8, n: 512, url: materialPicture },
   sheets: { list: SHEETS, of: { ...LEAVES, ...BARKS }, unit: 2, n: 512, url: sheetPicture },
   fronts: { list: FRONTS, of: WALLS, unit: 6, slopes: 9, n: 512, url: materialPicture },
@@ -60,8 +61,8 @@ export class Pictures {
   // Those asked for that have no layer yet, in an array of one more for each, which then takes the place of the one
   // there was. Returns which.
   async #paint(kind) {
-    const { gl, painter } = this, { list, of, unit, slopes, n } = KINDS[kind], old = this.maps[kind], at = this.at[kind], first = old?.layers || 0;
-    const more = this.closed ? [] : [...this.asked[kind]].filter(i => at[i] < 0), a = more.length && painter.array(Math.min(n, this.most), first + more.length, !!slopes);
+    const { gl, painter } = this, { list, of, unit, slopes, n, slant } = KINDS[kind], old = this.maps[kind], at = this.at[kind], first = old?.layers || 0;
+    const more = this.closed ? [] : [...this.asked[kind]].filter(i => at[i] < 0), a = more.length && painter.array(Math.min(n, this.most), first + more.length, !!slopes, slant);
     if (!a) return null;
     if (old && !(await painter.copy(old, a))) { painter.drop(a); return null; }
     if (!(await painter.paint(a, more.map(i => ({ ...list[i], painting: of[list[i].name] })), first)) || this.closed) { painter.drop(a); return null; }

@@ -585,11 +585,12 @@ page stays light (`choice3d.js`). The shaders are in `web/js/view/shaders/`.
 ### A picture, pass by pass
 
 `PASSES` in `web/js/view/passes.js` is the order: a part of the clouds, the sun's
-maps for the shadows, what the water mirrors and the map of the lawn, then the land, the roads
-and houses, their fittings, what lies flat on the road, the lawn, the riders, who
-is along it, the sky, what you can see through, the leaves and the plants, and
-last all of it to the screen, by way of the camera's film. What is solid goes
-first, so the GPU can skip what is hidden. What is in sight is decided in one
+maps for the shadows, what the water mirrors and the map of the lawn, then the riders, who
+is along the road, the trees and plants near by, the land, the roads and houses,
+their fittings, what lies flat on the road, the lawn, the sky, the trees further off, what you can see through, and
+last all of it to the screen, by way of the camera's film. What hides most goes
+first, and what is near before what is far, so the GPU can skip what is hidden:
+working out the light of the ground is most of its work. What is in sight is decided in one
 place (`inSight` in `drawn.js`), for the page and for the test that counts
 triangles.
 
@@ -606,8 +607,9 @@ stands round each spot, but not while pictures come late.
 
 ### Fewer pixels than the screen
 
-A phone's screen has more pixels than its GPU can draw at 30 pictures a second.
-So the picture is drawn of fewer (`SCALES` in `choice3d.js`) and brought to those
+The screen of a phone, a tablet or a good laptop has more pixels than its GPU can draw at 30 pictures a
+second without getting hot. So the picture is drawn of fewer (`FINE` in `choice3d.js`), at the low detail of
+fewer still, and brought to those
 of the screen last (`view/upscale.js`). Stretching it would blur it. Instead each
 pixel of the screen looks at the twelve drawn ones round it for an edge, and
 takes them wide along it and narrow across, so that edges are smooth and sharp
@@ -688,7 +690,7 @@ Water mirrors the land and the sky on its waves (`waves` in
 `shaders/ground.js`), the more the flatter one looks along it. For that the land,
 its houses and trees are drawn once more as they stand on their heads in it,
 smaller (`mirror.js`): only where water is in sight, at the height of the one
-you see most of, and not at the low detail or while frames are slow. Any other
+you see most of, not while a hill, a house or a wood hides all of it (`ask`), and not at the low detail or while frames are slow. Any other
 water mirrors the sky alone. From force 6 on (`galeOf` in `sky.js`) the sea runs before
 the wind in long waves with foam on their crests and in streaks between them, water
 inland half as much, and its spray blows over a road beside it (`spray` in
@@ -812,9 +814,11 @@ for cobbles.
 
 A device starts at the detail that suits it: low on an old phone, high with a
 graphics card of its own, else normal (`startLevel`). *Settings → View* has the
-detail and the sharpness, which is how many pixels it draws.
+detail and the sharpness, which is how many pixels it draws. Low draws fewer
+pixels, trees and houses and no shadows; high draws further and finer than normal, for some more work.
 
-The aim is an even 30 pictures a second (`Beat` and `Pace` in `engine/pace.js`).
+The aim is an even 30 pictures a second (`Beat` and `Pace` in `engine/pace.js`), and
+between two of them the page sleeps (`pictures`).
 When more than a few of them come late, for some seconds, it draws less, a step at a time: fewer pixels, then
 no grass, no shade where things meet and fewer people, then no shadows, then fewer pixels still. The pictures of the
 ground, the roads and the houses always stay. It takes the rest back when
