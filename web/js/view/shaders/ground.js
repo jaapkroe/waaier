@@ -479,21 +479,23 @@ void main() {
     if (vOf.z == vOf.x) { w.x += w.z; w.z = 0.0; of3[0] += of3[2]; } else if (vOf.z == vOf.y) { w.y += w.z; w.z = 0.0; of3[1] += of3[2]; }
     for (int i = 0; i < 3; i++) of3[i] /= max(w[i], 1e-4);
     float k = near > 0.0 ? noise(vW / ${f3(CELL)}) : 0.0, all = 0.0;
-    // A steep face, by the way the triangle itself faces, has them against it, its rows level, not from above. What is
-    // laid in rows on a road lies as the road runs. (across, up2): the ways a picture lies along.
-    highp vec3 f = cross(ex, ey);
+    // A slope has them against it, its rows level, or they would be drawn out down it: from
+    // above, at 45° or from the side (lean: 0, 1, 2), which is nearest, a little more or less by turns. What is laid in rows on a
+    // road lies as the road runs. (across, up2): the ways a picture lies along.
     bool road = vOf.z == -2, rows = road && MADE[vOf.x].z < 0.0;
-    bool face = near > 0.0 && !road && abs(f.z) <= (0.58 + 0.16 * k) * length(f);
+    float lean = near > 0.0 && !road ? floor(acos(clamp(n.z, -1.0, 1.0)) * ${f6(4 / Math.PI)} + 0.35 + 0.3 * k) : 0.0;
+    bool face = lean > 0.0;
     highp vec2 on = vW, ax = dx, ay = dy;
     highp vec3 across = vec3(1.0, 0.0, 0.0), up2 = vec3(0.0, 1.0, 0.0);
     if (face) {
-      highp vec2 q = along(f.xy, 8.0);
-      on = vec2(dot(vW, q) + mod(dot(uOrigin, q), ${f3(ORIGIN)}), vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)}));
-      ax = vec2(dot(ex.xy, q), ex.z);
-      ay = vec2(dot(ey.xy, q), ey.z);
+      highp float a = lean * ${f6(Math.PI / 4)};
+      highp vec3 o = vec3(uOrigin, uBase * ${f3(EX)}), p = vec3(vW, vZ);
+      across = vec3(along(n.xy, 8.0), 0.0);
+      up2 = vec3(vec2(-across.y, across.x) * cos(a), sin(a));
+      on = vec2(dot(p, across) + mod(dot(o, across), ${f3(ORIGIN)}), dot(p, up2) + mod(dot(o, up2), ${f3(ORIGIN)}));
+      ax = vec2(dot(ex, across), dot(ex, up2));
+      ay = vec2(dot(ey, across), dot(ey, up2));
       k = noise(on / ${f3(CELL)});
-      across = vec3(q, 0.0);
-      up2 = vec3(0.0, 0.0, 1.0);
     } else if (rows) {
       on = vec2((vOwn.x - 0.5) * 16.0, vOwn.y * ${f3(ALONG)});
       ax = dFdx(on);
@@ -508,8 +510,8 @@ void main() {
     vec4 worn = ${far ? 'vec4(0.5)' : 'mix(texture(uWide, vec3(dot(t, vec2(39.0, 8.0)), dot(t, vec2(-8.0, 39.0)), 0.0)), vec4(0.5), gone)'};
     vec4 wide = mix(texture(uWide, vec3(dot(t, vec2(5.0, 3.0)), dot(t, vec2(-3.0, 5.0)), 0.0)), texture(uWide, vec3(t.x + t.y, t.y - t.x, 0.0)), 0.75 * gone);
     // On a slope from the side, or it would be drawn out down it.
-    float lean = road ? 0.0 : smoothstep(0.92, 0.78, n.z);
-    if (lean > 0.0) wide = mix(wide, over(vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), ex, ey, sides(n), ${f3(ORIGIN / 4)}), lean);
+    float side = road ? 0.0 : smoothstep(0.92, 0.78, n.z);
+    if (side > 0.0) wide = mix(wide, over(vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), ex, ey, sides(n), ${f3(ORIGIN / 4)}), side);
     // In patches of some metres the land is lusher and darker, or drier and thin.
     vec4 mid = near > 0.0 && !road ? texture(uWide, vec3(dot(t, vec2(17.0, 9.0)), dot(t, vec2(-9.0, 17.0)), 0.0)) : vec4(0.5);
     vec3 patchy = mix(vec3(1.0), mix(vec3(1.13, 1.04, 1.02), vec3(0.79, 0.87, 0.88), smoothstep(0.4, 0.62, 0.7 * mid.g + 0.3 * worn.b)), near);
@@ -562,7 +564,7 @@ void main() {
         p.rgb *= (1.0 + of.x * (0.95 * old * (2.0 * worn.r - 1.0) + 0.5 * (2.0 * wide.g - 1.0))) * (1.0 + of.y * (0.7 * (2.0 * worn.g - 1.0) + 1.1 * (2.0 * wide.g - 1.0)))
           * (1.0 + dry * vec3(0.22, 0.02, -0.3)) * mix(vec3(1.0), patchy, MADE[m].y) * shore;
       }
-      if (m == ${ROCK_AT} && face) p.rgb = ledges(p.rgb, vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), ex, ey, steep, near);
+      if (m == ${ROCK_AT} && face) p.rgb = ledges(p.rgb, vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), ex, ey, steep, near * smoothstep(0.8, 0.6, abs(n.z)));
       // Where two meet, the higher of them.
       float at = w[i] * exp2(6.0 * near * (p.a - 0.5));
       g += at * p.rgb;

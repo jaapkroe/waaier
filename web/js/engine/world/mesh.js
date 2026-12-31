@@ -63,6 +63,8 @@ export const packed = n => {
 // And back.
 export const unpacked = n => [0, 10, 20].map(k => ((n << (22 - k)) >> 22) / 511);
 export const LEVEL = [0, 0, 1];
+// How far the level top of a wall leans to a side of it: too little to see, but it tells the shader which way its stones lie (ground.js's front).
+export const TOP_LEANS = 0.05;
 
 // The corners of meshes one after another, as the GPU has them (pack), of nv
 // corners and ni indices at most. A triangle whose corners are of more than

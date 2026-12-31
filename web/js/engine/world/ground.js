@@ -7,6 +7,9 @@ import { noise, smooth } from './maths.js';
 import { WALL } from './quays.js';
 import { FINE } from './small.js';
 
+// How steep (1 less the upward part of the way it faces) land can be and still be tilled, some 26°: steeper farmland is meadow.
+const TILLED = 0.1;
+
 // How far the land lies from our road, and so how fine it is.
 export function sizeTiles(W) {
   const { world, DET, piece, some, near, dist } = W;
@@ -101,6 +104,7 @@ export function mixColours(W) {
       // Far out the classes are coarse, and the sea's reach over the foot of a hill on the other shore: what stands over it is land.
       if (k === SEA && z > 4 && !near.inside(x, y)) k = GRASS;
       if (k === ROCK) k = bare;
+      if (k === FARM && 1 - nz > TILLED) k = MEADOW;
       if (k === FOREST || k === MEADOW || k === GRASS || k === SCRUB || (k === HEATH && hill)) wild++;
       if (wet(k)) water++;
       ks[n++] = k;
