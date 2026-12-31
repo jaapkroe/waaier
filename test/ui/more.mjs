@@ -37,6 +37,25 @@ try {
   await a.page.unroute('**/api/config');
   await a.page.reload();
   console.log('ok  a new version is loaded by itself, and the home screen says which');
+  // A page from before a deploy that hears only of the new version: the code of the 3D world, which comes as a ride is planned, does not
+  // fit it (here a file without what that asks of it). The app loads itself again, once, and then has it.
+  let old = true, loads = 0;
+  await a.page.route('**/engine/world/camera.js', async r => (old ? r.fulfill({ contentType: 'text/javascript', body: (await (await r.fetch()).text()).replace('export function sights', 'function sights') }) : r.continue()));
+  const plan = () => a.page.evaluate(async () => (await import('/js/view/choice3d.js')).load3d()).catch(() => null); // null: the page went
+  await a.page.reload();
+  a.page.on('load', () => loads++);
+  await plan();
+  await until('loaded again for the 3D world', async () => loads === 1);
+  await a.page.waitForLoadState();
+  assert.equal(await plan(), false, 'still the old file');
+  await sleep(1000);
+  assert.equal(loads, 1, 'not again and again');
+  old = false;
+  await a.page.evaluate(() => sessionStorage.clear());
+  await a.page.reload();
+  assert.equal(await plan(), true);
+  await a.page.unroute('**/engine/world/camera.js');
+  console.log('ok  a page from before a deploy loads itself again when the 3D world does not fit it, once');
   // A middle dot takes its room, so that the space after it shows: Overpass has it as an accent, of no width.
   assert.ok(await a.page.evaluate(async () => { await document.fonts.load('17px Overpass'); const g = document.createElement('canvas').getContext('2d'); g.font = '17px Overpass';
     return g.measureText('·').width; }) > 2);

@@ -7,10 +7,12 @@ import { served } from '../worlds.js';
 
 // World3D, null until its code is here: load3d fetches it, as a ride in 3D is
 // planned or begins. False where it did not come (no network): the next one
-// asks again.
+// asks again. Or where it does not fit the page, one from before a deploy,
+// which stays so until the app is loaded again (main.js's newer).
 export let World3D = null;
 let coming = null;
-export const load3d = () => (coming ||= import('./world3d.js').then(m => { World3D = m.World3D; return true; }, err => { console.warn('3D:', err); coming = null; return false; }));
+export const load3d = () => (coming ||= import('./world3d.js').then(m => { World3D = m.World3D; return true; },
+  err => { console.warn('3D:', err); coming = null; app.mixed(); return false; }));
 
 // The world of a route: its id for one of ours that has one (`world` in
 // routes.json; web/worlds/<id>.bin); for one of one's own that the server
