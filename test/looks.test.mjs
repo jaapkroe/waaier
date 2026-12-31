@@ -12,6 +12,7 @@ import { CLASSES, KIND, seasonColours } from '../web/js/engine/scenery.js';
 import { OPENINGS, STUFFS, SURROUNDS } from '../web/js/engine/fittings.js';
 import { GABLES, form } from '../web/js/engine/house.js';
 import { FRONTS, hex } from '../web/js/engine/things.js';
+import { lookOf } from '../web/js/engine/world/classes.js';
 import { kinOf } from '../web/js/engine/world/kin.js';
 
 const ROUTES = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
@@ -60,7 +61,7 @@ const REGION = {
     && Object.keys(t).every(k => ['forest', 'heath', 'scrub', 'wet', 'orchard', 'open', 'rest', 'map', 'shore', 'high'].includes(k)),
   cut: v => v.wall >= 0 && v.rock >= 0 && v.wall + v.rock <= 1, stone: colour, soil: colour, ditches: v => v >= 0 && v <= 1,
   rows: v => v === null || (v[0] > 0 && v[0] < 1 && mix(v[1]) && v[2] >= 5),
-  pollards: v => typeof v === 'boolean', thicket: v => typeof v === 'boolean', towers: v => typeof v === 'boolean', dry: v => typeof v === 'boolean',
+  pollards: v => typeof v === 'boolean', thicket: v => typeof v === 'boolean', dunes: v => typeof v === 'boolean', towers: v => typeof v === 'boolean', dry: v => typeof v === 'boolean',
   herds: (t, R) => (t.open || R.old) && Object.entries(t).every(([k, v]) => ['open', 'high', 'water', ...CLASSES].includes(k)
     && Object.keys(k === 'high' ? v[1] : v).every(x => KINDS[x])),
   raptor: v => ['buzzard', 'eagle', 'vulture'].includes(v), waders: t => Object.entries(t).every(([k, v]) => ANIMALS[k] && v > 0 && v < 0.5),
@@ -191,4 +192,11 @@ test('a region on another land has its houses and that land', () => {
   const read = id => JSON.parse(readFileSync(new URL(`../routes/${id}.json`, import.meta.url), 'utf8'));
   for (const { id, land } of ROUTES) { const { style } = read(id).world; assert.equal(region(style, land, 10), named(style, land), id); }
   assert.equal(region('andes CO/monsoon', 'EC').inner.floors, OWN['andes CO'].inner.floors, "another country's own, by its name");
+});
+
+// A cycle path of paving stones is of small red pavers, also in a region whose roads are of large setts (on De Panne's lap it had red setts).
+test('a paved cycle path is of clinkers, whatever the setts of the roads there are', () => {
+  const S = named('flemish', 'BE', 51), of = k => lookOf([k, 'paving_stones'], S);
+  assert.equal(S.paving, 'setts');
+  assert.deepEqual([of('cycleway').mat, of('cycleway').colour, of('secondary').mat], ['clinkers', S.path, 'setts']);
 });

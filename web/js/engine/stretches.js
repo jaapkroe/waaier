@@ -65,9 +65,13 @@ export const STRETCHES = {
     { at: [43.237, -5.912], r: 2700, has: { edge: null, cut: { wall: 0.05, rock: 0.9 } } },
     { at: [43.2269, -5.9412], r: 408, has: { open: 0 } },
   ],
-  antigua: [{ at: [14.5565, -90.7325], r: 520, has: { surface: 'paving_stones' } }],
-  bariloche: [{ at: [-41.07, -71.525], r: 6000, has: { edge: null, kerb: false, rows: [{ pine: 0.5, spruce: 0.3, cypress: 0.2 }, 8] } }],
+  antigua: [
+    { at: [14.5565, -90.7325], r: 520, has: { surface: 'paving_stones' } },
+    { from: [14.54857, -90.73017], to: [14.55243, -90.73028], has: { surface: 'paving_stones' } },
+  ],
+  bariloche: [{ at: [-41.07, -71.525], r: 6000, has: { mid: every(4.5, 12, { c: YELLOW }), edge: null, kerb: false, rows: [{ pine: 0.5, spruce: 0.3, cypress: 0.2 }, 8] } }],
   bealach: [
+    { at: [57.4035, -5.603], r: 2000, has: NONE },
     { at: [57.425, -5.715], r: 6250, has: { ...NONE, rail: { of: 'beam', c: STEEL } } },
     { at: [57.4165, -5.7005], r: 1500, has: { edge: { c: WHITE } } },
   ],
@@ -170,6 +174,11 @@ export const STRETCHES = {
       [50.78265, 3.54405], [50.78272, 3.54474], [50.78211, 3.54801], [50.78207, 3.54899]] },
   ],
   maras: [{ at: [-13.333, -72.183], r: 2700, has: { surface: 'unpaved' } }],
+  // The planes of the Paseo del Prado and Recoletos.
+  madrid: [
+    { at: [40.4125, -3.6932], r: 700, has: { rows: [{ broad: 1 }, 9] } },
+    { at: [40.4235, -3.6915], r: 500, has: { rows: [{ broad: 1 }, 9] } },
+  ],
   marin: [
     // The Headlands' own roads have the lines of a larger one (marin #15474 #17854 #20235).
     { at: [37.83, -122.503], r: 2500, has: { mid: { double: true }, edge: {} } },
@@ -185,6 +194,8 @@ export const STRETCHES = {
       [-35.28855, 138.57587], [-35.28907, 138.57585], [-35.28966, 138.57612], [-35.28977, 138.57641], [-35.28963, 138.57704], [-35.28995, 138.57753],
       [-35.29, 138.57818], [-35.29121, 138.57911]] },
   ],
+  // The trees along the Reforma and the avenues north of it.
+  mexico: [{ at: [19.447, -99.155], r: 6000, has: { rows: [{ broad: 0.85, palm: 0.15 }, 10] } }],
   montreal: [{ from: [45.50992, -73.59198], to: [45.50945, -73.59122], has: { banks: [7, 7], cut: { wall: 0, rock: 1 } } }],
   neringa: [{ at: [55.42, 21.07], r: 12000, has: { mid: null, path: '#8f8d88' } }],
   // Its trails are cycle paths on the map, of earth, but for the road down and along the river.
@@ -214,6 +225,8 @@ export const STRETCHES = {
     { from: [51.69202, 3.78761], to: [51.67865, 3.7632], has: { open: 0 }, via: [
       [51.68914, 3.78596], [51.68782, 3.78554], [51.6871, 3.78471], [51.68476, 3.77851], [51.68059, 3.76925]] },
   ],
+  // The planes of the Boulevard Malesherbes.
+  paris: [{ at: [48.8725, 2.3215], r: 300, has: { rows: [{ broad: 1 }, 9] } }],
   prato: [
     { at: [46.541, 10.482], r: 2800, has: { mid: null, rail: { of: 'wall' }, cut: { wall: 0.85, rock: 0.1 } } },
   ],
@@ -224,6 +237,8 @@ export const STRETCHES = {
     { at: [43.8215, 7.7868], r: 900, has: { rows: [{ palm: 0.7, broad: 0.3 }, 11] } },
   ],
   siena: [{ at: [43.275, 11.539], r: 4300, has: { bare: 'grass', cut: { wall: 0, rock: 0 }, rail: {}, kerb: false } }],
+  // Big trees close together along its avenues.
+  singapore: [{ at: [1.2905, 103.856], r: 1500, has: { rows: [{ broad: 1 }, 9] } }],
   sintra: [{ at: [38.71, -9.46], r: 3000, has: { path: '#8a5548' } }],
   teide: [
     { at: [28.2, -16.655], r: 4600, has: { rail: { of: 'logs', c: LOGS } } },

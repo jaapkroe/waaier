@@ -8,7 +8,7 @@ import * as R from '../web/js/engine/route.js';
 import { keepsLeft } from '../web/js/engine/lands.js';
 import { LANDS, RED_PATH, REGIONS, region } from '../web/js/engine/looks.js';
 import { NEAR, heavy, odd } from './odd.mjs';
-import { ALPE, CAUBERG, GLOCKNER, GOLDEN, HILLS, KWAREMONT, NIJMEGEN, POSBANK, ROADS, SCHAUINSLAND, leg, metreAt, upAndDown } from './roads.mjs';
+import { ALPE, CAUBERG, DUNES, GLOCKNER, GOLDEN, HILLS, KWAREMONT, NIJMEGEN, POSBANK, ROADS, SCHAUINSLAND, VISSERPLEIN, leg, metreAt, upAndDown } from './roads.mjs';
 import { BELOW, bake } from '../web/js/engine/bake.js';
 import { tile } from './webp.mjs';
 import { KIT } from '../web/js/view/body3d.js';
@@ -1509,6 +1509,9 @@ test('plants grow beside the road, as its land and the season have them', need('
   assert.ok(s.trees.blooms.length && !winter.trees.blooms.length && !winter.trees.flowers.length, 'no flowers in winter, nor in the tubs along a street');
   assert.ok(winter.trees.grass.length > 0, 'but grass');
   assert.equal(S.build(w.world, w.route, { detail: 0, sky: sky('summer') }).stats.plants, 0, 'none at low detail');
+  // Willowherb and thistles are of cool lands: in the tropics the same road has none (they stood on Bora Bora and by Hell's Gate).
+  const hot = S.build(w.world, w.route, { sky: { ...sky('summer'), lat: 5 } }).trees;
+  assert.ok(!hot.spires.length && !hot.thistle.length && hot.grass.length, 'no willowherb nor thistles in the tropics');
 });
 
 test('in a hairpin the road above shows a bank, never its underside', need('huez'), () => {
@@ -1864,4 +1867,29 @@ test('the way a point of the screen looks is the way to what lens draws there, a
       unit(way).forEach((c, i) => assert.ok(Math.abs(c - unit(to)[i]) < 1e-5, `${[x, y, z]}: ${way} towards ${to}`));
     }
   }
+});
+
+// The dunes north of Noordwijk are grass with a bush here and there, as on photos, and no wood of bushes.
+test('dunes are grass with few bushes', need('bollenstreek'), () => {
+  const w = load('bollenstreek'), D = metreAt(w.route, DUNES), span = [D - 150, D + 150];
+  const W = S.raise(S.crop(w.world, w.route, span), w.route, { span }), p = S.placer(w.route, W.world.lat0, W.world.lon0)(D), { trees } = packWorld(W);
+  const near = kind => { let n = 0; for (let i = 0; i < trees[kind].length; i += 8) n += Math.hypot(trees[kind][i] - p.x, trees[kind][i + 1] - p.y) < 100; return n; };
+  const bushes = ['bush', 'hazel', 'thorn'].reduce((n, k) => n + (trees[k] ? near(k) : 0), 0);
+  assert.ok(bushes > 0 && bushes < 450, `${bushes} bushes on 3 ha`);
+  assert.ok(near('grass') > 100 && !near('fern'), 'grass, no ferns');
+});
+
+// Under another road the land is lowered, so that it does not come through; the pavement beside it goes down to that, and hung in pits
+// behind the kerb. On Mr. Visserplein (Amsterdam), nearly all of it hangs less than 10 cm at the road's edge.
+test('the paving beside another road does not hang into it', need('amsterdam'), () => {
+  const w = load('amsterdam'), D = metreAt(w.route, VISSERPLEIN), span = [D - 150, D + 150];
+  const W = S.raise(S.crop(w.world, w.route, span), w.route, { span }), { slots, way, own, drawn } = W.small, n = W.near.w, hang = [];
+  const at = (i, j) => { const s = slots[(j >> 2) * n + (i >> 2)]; return s >= 0 ? s * 16 + (j & 3) * 4 + (i & 3) : -1; };
+  for (let j = 0; j < W.near.h * 4 - 4; j++) for (let i = 0; i < n * 4 - 4; i++) for (const [a, b] of [[at(i, j), at(i + 1, j)], [at(i, j), at(i, j + 1)]]) {
+    if (a < 0 || b < 0 || way[a] < 0.1 === way[b] < 0.1) continue;
+    const [under, out] = way[a] < 0.1 ? [a, b] : [b, a];
+    hang.push(((own[under] - drawn[under]) * way[out]) / (way[out] - way[under]));
+  }
+  const least = hang.sort((a, b) => a - b)[Math.floor(hang.length * 0.85)];
+  assert.ok(hang.length > 1000 && least < 0.12, `${least.toFixed(2)} m, at ${hang.length} edges`);
 });

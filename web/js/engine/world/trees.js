@@ -16,6 +16,7 @@ import { blend, cellKey, hash, hash2, noise, smooth } from './maths.js';
 // dwarf pine, where a region has those for trees, so many times as many.
 const DENSE = { [FOREST]: 480, [PARK]: 26, [TOWN]: 14, [MEADOW]: 3, [GRASS]: 5, [FARM]: 0.6, [HEATH]: 10, [SCRUB]: 22, [ORCHARD]: 260, [WET]: 11, [CEMETERY]: 17, [PAVED]: 6 };
 const SHRUBS = { [SCRUB]: 22, [HEATH]: 12, [FOREST]: 0.8, [ROCK]: 4 };
+const DUNE = 0.15; // of a scrub's in dunes, which are grass with a bush here and there
 // By how far off our road, [from, to] m: a tree a square of so many m at most, and how much larger it is.
 const BANDS = [[0, 16, 3, 1], [16, 60, 4.6, 1], [60, 160, 7, 1.08], [160, 450, 11, 1.25], [450, 1000, 16, 1.5], [1000, 1600, 23, 1.8]];
 // On open land the trees stand in groups.
@@ -131,7 +132,7 @@ export function plantTrees(W) {
       if (!many || r > many * (SHRUBS[k] || 1) * 2.4) return;
       const [mix, share] = grows(k, G.at(x, y));
       if (!mix || (k === ROCK && !beltAt(T, G.at(x, y)))) return;
-      const kind = pick(mix, hash2(i + 1, j * 9)), low = LOW.includes(kind), thin = S.dry && k === FOREST && !low ? 0.6 : 1; // a dry wood is open
+      const kind = pick(mix, hash2(i + 1, j * 9)), low = LOW.includes(kind), thin = S.dry && k === FOREST && !low ? 0.6 : S.dunes && k === SCRUB ? DUNE : 1; // a dry wood is open
       // Low ones are not seen from afar.
       if (low && lo >= 160 && kind !== 'dwarf') return;
       // On open land the trees stand in groups, and what is low on a mountain in patches.
@@ -146,7 +147,7 @@ export function plantTrees(W) {
   if (DET.bushes) squares(0, DET.bushes, 2.6, (x, y, i, j) => {
     // Where the scrub of a region is as close as a wood (looks.js's thicket), a wall of it along our road, taller than elsewhere.
     const k = cls.nearest(x, y), wall = S.thicket && (k === SCRUB || k === HEATH) && far2(x, y) < WALL;
-    const r = hash2(i * 7, j * 11), many = k === FOREST || wall ? EDGE : UNDER[k] || 0;
+    const r = hash2(i * 7, j * 11), many = k === FOREST || wall ? EDGE : (UNDER[k] || 0) * (S.dunes && k === SCRUB ? DUNE : 1);
     if (r > many || (wall && nearRoad(x, y, WALL).d < THICKET)) return;
     const belt = beltAt(T, G.at(x, y));
     if (belt && (!belt[1] || r > many * (belt[2] ?? 1))) return;
@@ -255,8 +256,9 @@ export function growPlants(W) {
     // in a house, on water, on a steep cut, nor where snow lies; flowers
     // only where they are out.
     const wet = { fern: 1.3, grass: 0.5, brush: 0.9, weeds: 0.2 }, spring = now.season === 'spring', summer3 = now.season === 'summer', F = now.flowers ? 1 : 0;
-    // Tussocks, pale and fine, where it is dry or high; and in summer thistles where nobody mows, spires of willowherb at a wood's edge.
-    const pale = S.dry ? 0.7 : S.hill ? 0.35 : 0, spires = summer3 ? 0.22 * F : 0, thistle = summer3 ? 0.2 * F : 0, umbels = (spring ? 0.7 : 0.2) * F;
+    // Tussocks, pale and fine, where it is dry or high; and in summer thistles where nobody mows, and in a cool land spires of willowherb at a wood's edge.
+    const pale = S.dry ? 0.7 : S.hill ? 0.35 : 0, umbels = (spring ? 0.7 : 0.2) * F;
+    const spires = summer3 && now.cool === 1 ? 0.1 * F : 0, thistle = summer3 ? 0.15 * F * now.cool : 0;
     const heath = S.hill ? { sward: 0.8, grass: 0.6, tussock: 0.6, flowers: 0.8 * F, brush: 0.8 } : { sward: 0.6, grass: 1.2, tussock: 0.4, heather: 5, brush: 0.4 };
     const GROWS = {
       [GRASS]: { sward: 1, grass: 1.4 - pale, tussock: pale, flowers: 0.5 * F, daisies: 0.35 * F, umbels, thistle, weeds: 0.3 },
@@ -264,7 +266,7 @@ export function growPlants(W) {
       [FARM]: { sward: 0.95, grass: 0.8, flowers: 0.2 * F, daisies: 0.15 * F, poppies: summer3 ? 0.4 : 0, umbels: 0.2 * F, thistle, weeds: 0.3 },
       [ORCHARD]: { sward: 0.7, grass: 1, flowers: 0.25 * F, daisies: 0.25 * F },
       [FOREST]: S.dry ? { sward: 0.5, grass: 0.4, tussock: 0.3, brush: 0.5 } : { sward: 0.55, spires, ...wet },
-      [SCRUB]: S.dry ? { sward: 0.8, grass: 0.8, tussock: 0.6, thistle, brush: 0.5 } : { sward: 0.9, fern: 0.6, grass: 0.8, brush: 0.7, spires, weeds: 0.2 },
+      [SCRUB]: S.dry || S.dunes ? { sward: 0.8, grass: 0.8, tussock: 0.6, thistle, brush: 0.5 } : { sward: 0.9, fern: 0.6, grass: 0.8, brush: 0.7, weeds: 0.2 },
       [HEATH]: heath, [WET]: { sward: 1.1, reed: 1.8, grass: 0.6 }, [VINEYARD]: { sward: 0.6, grass: 0.8, flowers: 0.2 * F },
       [ROCK]: { grass: 0.2, tussock: 0.4 }, [SAND]: { grass: 0.4, tussock: 0.5 },
       [PARK]: { sward: 0.45, grass: 0.4 }, [TOWN]: { sward: 0.4, grass: 0.4 }, [CEMETERY]: { sward: 0.35, grass: 0.4 }, [PITCH]: { grass: 0.2 },
