@@ -225,6 +225,8 @@ export const STRETCHES = {
     { from: [51.69202, 3.78761], to: [51.67865, 3.7632], has: { open: 0 }, via: [
       [51.68914, 3.78596], [51.68782, 3.78554], [51.6871, 3.78471], [51.68476, 3.77851], [51.68059, 3.76925]] },
   ],
+  // The planes of the Boulevard Malesherbes.
+  paris: [{ at: [48.8725, 2.3215], r: 300, has: { rows: [{ broad: 1 }, 9] } }],
   prato: [
     { at: [46.541, 10.482], r: 2800, has: { mid: null, rail: { of: 'wall' }, cut: { wall: 0.85, rock: 0.1 } } },
   ],
