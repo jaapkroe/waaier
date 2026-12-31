@@ -24,14 +24,14 @@ export const worldFor = s => (s.explorer ? s.explorer.graph.url : worldOf(s.plan
 export const worldUrl = id => new URL(`../../worlds/${id}.bin`, import.meta.url).href;
 
 // How many pixels are drawn to a CSS pixel; upscale.js brings them to those of
-// the screen. Unless chosen the screen's own, up to 2, but PHONE on the finer
-// screen of a phone: brought to that it shows edges as sharp as 2 that is only
-// stretched, for some half the work. A choice goes above the screen's too, and
+// the screen. Unless chosen the screen's own, but FINE on a finer one, a phone's,
+// a tablet's or a laptop's: brought to that it shows edges as sharp as 2 that is only
+// stretched, for some half the work; at the low detail fewer still, as the pixels are most of the work. A choice goes above the screen's too, and
 // is then drawn finer than it shows (smoother edges). Below 1 for a weak GPU;
 // while frames are slow it goes coarser by itself (engine/pace.js).
 export const SCALES = [0.5, 0.75, 1, 1.5, 2];
-const PHONE = 1.5;
-export const screenScale = () => (devicePixelRatio > SCALES.at(-1) ? PHONE : Math.max(1, devicePixelRatio || 1));
+const FINE = [1, 1.5, 1.5]; // at each detail
+export const screenScale = (detail = detail3d()) => Math.min(FINE[detail], Math.max(1, devicePixelRatio || 1));
 // The one chosen (the nearest of SCALES, as an older app kept others too), or 0: by the screen.
 export function scale3d() {
   const v = store.get('scale3d');

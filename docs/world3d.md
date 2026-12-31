@@ -605,8 +605,9 @@ stands round each spot, but not while pictures come late.
 
 ### Fewer pixels than the screen
 
-A phone's screen has more pixels than its GPU can draw at 30 pictures a second.
-So the picture is drawn of fewer (`SCALES` in `choice3d.js`) and brought to those
+The screen of a phone, a tablet or a good laptop has more pixels than its GPU can draw at 30 pictures a
+second without getting hot. So the picture is drawn of fewer (`FINE` in `choice3d.js`), at the low detail of
+fewer still, and brought to those
 of the screen last (`view/upscale.js`). Stretching it would blur it. Instead each
 pixel of the screen looks at the twelve drawn ones round it for an edge, and
 takes them wide along it and narrow across, so that edges are smooth and sharp
@@ -809,7 +810,8 @@ for cobbles.
 
 A device starts at the detail that suits it: low on an old phone, high with a
 graphics card of its own, else normal (`startLevel`). *Settings → View* has the
-detail and the sharpness, which is how many pixels it draws.
+detail and the sharpness, which is how many pixels it draws. Low draws fewer
+pixels, trees and houses and no shadows; high draws further and finer than normal, for some more work.
 
 The aim is an even 30 pictures a second (`Beat` and `Pace` in `engine/pace.js`).
 When more than a few of them come late, for some seconds, it draws less, a step at a time: fewer pixels, then

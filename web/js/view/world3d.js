@@ -245,7 +245,7 @@ export class World3D {
 
   // The sharpness chosen; and the one drawn, and what is left out (engine/pace.js's
   // ladder): less while frames are slow or the phone is hot.
-  get chosen() { return scale3d() || screenScale(); }
+  get chosen() { return scale3d() || screenScale(this.detail); }
 
   get step() {
     const { chosen } = this, hot = heat();
