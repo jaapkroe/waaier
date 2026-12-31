@@ -259,6 +259,8 @@ water runs off, and tilts into a bend; what stands or rides on it follows that
 In the hills the road was cut into the slope. Where the land rises beside it a
 low face holds the foot of that slope: rock, a bank of earth or a wall of stone,
 as the region has them (`faces.js`), and high only where the land is a cliff.
+A bank is grown over as the land it is of, one in a wood with moss, as leaves
+slide off it.
 Where it drops there is one below you. A face comes up from nothing at its ends,
 and where two kinds meet the firmer runs on before the other. Along a lake or a
 river the side runs on down into the water. Inside a hairpin the land goes evenly
@@ -645,11 +647,13 @@ with wide patches of wear over it: cracks and repairs in the asphalt, lush and
 dry spots in the grass, some metres wide and some hundreds. Farmland lies in
 parcels with straight sides, each with its own crop, its rows along it, tracks
 of wheels and grass round it (`fieldAt` in `land.js`, `parcel` in the shader).
+Too steep to till it is meadow (`TILLED` in `ground.js`).
 The gusts of the ride's wind run over the crops and the grass, light where they
 lay them over (`gusts`). Setts lie in rows across their road, and asphalt is worn where the wheels go.
 Where two meet, the grass stands over the gravel instead of fading into it. On a
-steep face the picture lies against it, so that it is not drawn out; rock has
-ledges there, cracks and streaks of water (`ledges` in the shader). Far off it
+slope the picture lies against it: from above, at 45° or from the side,
+whichever is nearest, so that it is not drawn out. Rock has ledges where it is
+steep, cracks and streaks of water (`ledges` in the shader). Far off it
 is only its mean colour. A wet road mirrors the sky, a little.
 
 Concrete and steel have no picture: the shader weathers them (`weathered`).
