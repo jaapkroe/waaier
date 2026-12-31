@@ -237,6 +237,8 @@ export const STRETCHES = {
     { at: [43.8215, 7.7868], r: 900, has: { rows: [{ palm: 0.7, broad: 0.3 }, 11] } },
   ],
   siena: [{ at: [43.275, 11.539], r: 4300, has: { bare: 'grass', cut: { wall: 0, rock: 0 }, rail: {}, kerb: false } }],
+  // Big trees close together along its avenues.
+  singapore: [{ at: [1.2905, 103.856], r: 1500, has: { rows: [{ broad: 1 }, 9] } }],
   sintra: [{ at: [38.71, -9.46], r: 3000, has: { path: '#8a5548' } }],
   teide: [
     { at: [28.2, -16.655], r: 4600, has: { rail: { of: 'logs', c: LOGS } } },
