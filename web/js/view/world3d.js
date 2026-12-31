@@ -23,6 +23,7 @@ import { FRONT_AT } from '../engine/things.js';
 import { wordsOf } from '../engine/looks.js';
 import { region } from '../engine/places.js';
 import { Pace, ladder } from '../engine/pace.js';
+import { me } from '../store.js';
 import { heat } from '../where.js';
 import { pieces } from '../worlds.js';
 import { Actors } from './actors3d.js';
@@ -444,8 +445,8 @@ export class World3D {
       sizes.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, all * 4, at * 4); at += n; });
       return Object.assign(v, { n: data.length / all });
     };
-    // A man's and a woman's model, each as fine as it is asked for (riderModel's level), made then: coarse, and but at the low detail fine,
-    // before the ride; my own as I see myself once I look from my bike.
+    // A man's and a woman's model, each as fine as it is asked for (riderModel's level): coarse, but at the low detail fine too, and my own as
+    // I see myself from my bike, all before the ride, as one made on the way holds it up; else once it is asked for.
     const bodies = [[], []];
     this.body = (woman, level) => (bodies[woman ? 1 : 0][level] ||= (() => {
       const { data, idx } = indexed(riderModel(woman, level), RIDER_CORNER), v = gl.createVertexArray();
@@ -456,7 +457,7 @@ export class World3D {
       gl.bindVertexArray(null);
       return Object.assign(v, { n: idx.length, type: type(idx) });
     })());
-    for (const woman of [false, true]) for (const level of this.detail ? [0, 1] : [0]) { this.body(woman, level); await pause(); }
+    for (const woman of [false, true]) for (const level of [0, ...(this.detail ? [1] : []), ...(woman === !!me.woman ? [2] : [])]) { this.body(woman, level); await pause(); }
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     // Those a model made, as they come (make views waits for them).

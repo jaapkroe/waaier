@@ -175,6 +175,9 @@ try {
     // Keyboard too: the picture is the button. And kept on the device.
     assert.equal(await page.evaluate(() => localStorage.getItem('waaier.wide')), 'true');
     await wide.focus();
+    // What goes onto the GPU from here on, in bytes.
+    if (three) await page.evaluate(() => { const gl = document.querySelector('canvas.world3d').getContext('webgl2'), put = gl.bufferData; window.put = [];
+      gl.bufferData = (to, data, ...more) => { window.put.push(data?.byteLength ?? data); return put.call(gl, to, data, ...more); }; });
     await page.keyboard.press('Enter');
     // In the 3D world the next is the view from my own bike, which the drawn road has not; then the usual one.
     if (three) {
@@ -182,6 +185,9 @@ try {
       await bars.waitFor();
       assert.deepEqual(await page.evaluate(() => ['wide', 'bars'].map(k => localStorage.getItem('waaier.' + k))), ['false', 'true']);
       await sleep(1500);
+      // My arms and bike as I see them were made before the ride: made now they would hold it up.
+      const most = await page.evaluate(() => Math.max(0, ...window.put));
+      assert.ok(most < 300e3, `made on the way: ${most} bytes`);
       await page.keyboard.press('Enter');
     }
     assert.equal(await wide.getAttribute('aria-pressed'), 'false');
