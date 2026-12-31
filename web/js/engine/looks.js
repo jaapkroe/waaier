@@ -109,9 +109,9 @@ export const BASE = {
   // belt over the last; no kinds: over the tree line); rows: trees in a row
   // along a road through open land, so much of it, of these kinds, so far
   // apart (m); pollards: willows along the ditches; dry: summers too dry for
-  // ferns along the road; thicket: its scrub and heath stand as close as a wood along the road, higher than a rider. Which: the photos and films of the
-  // routes.
-  ground: {}, leaf: {}, rows: null, pollards: false, dry: false, thicket: false,
+  // ferns along the road; thicket: its scrub and heath stand as close as a wood along the road, higher than a rider; dunes: its scrub is
+  // dune grass, with few bushes. Which: the photos and films of the routes.
+  ground: {}, leaf: {}, rows: null, pollards: false, dry: false, thicket: false, dunes: false,
   // herds: who lives on a class of land, kinds (herds.js's KINDS) and how
   // often a field of it has some (`open`: grass and meadow; `water`: the sea
   // too; `high`: above that height, over the land's own).
@@ -193,7 +193,7 @@ export const REGIONS = {
     wall: 'brick', front: BRICKS, bare: 'sand', trees: { ...LOW, forest: PINEWOODS }, rows: LANES, pollards: true },
   // Zeeland: Dutch, by the sea; its scrub is dune grass and buckthorn, and
   // what the map has as bare is old sand grown over with it, but the beaches; pines on the dunes.
-  coast: { inner: OLD_TOWN, garden: [['hedge', 0.9], ['hedge', 1.2], ['wall', 0.6], ['planks', 0.9], null],
+  coast: { dunes: true, inner: OLD_TOWN, garden: [['hedge', 0.9], ['hedge', 1.2], ['wall', 0.6], ['planks', 0.9], null],
     ditches: 0.45,
     row: [5.2, 6.6], alike: true, trim: ['#dcd7ca', '#cfc9ba', '#46564a'], gutter: ['#d5d0c4', '#8a9196'], plinth: ['#5c554f', '#66574d'], footOf: 'brick',
     window: [1.2, 1.4], wide: 2.3, panes: ['cross', 'cross', 'pane', 'pair'], round: ['bricks', 'bricks', 'plain'], band: 0.2, toplight: 0.6, porch: 0.35, oriels: 0.35,
@@ -202,7 +202,7 @@ export const REGIONS = {
     cobble: '#75655c', paving: 'clinkers',
     shapes: ['gabled', 'gabled', 'gabled', 'hipped'], doors: ['#2f4a3a', '#24395a', '#6b2b26', '#2a2a2a', '#f2f0ea', '#7a5a3a'], brickFarms: true, solar: 0.3,
     wall: 'brick', front: BRICKS, pollards: true,
-    bare: 'scrub', ground: { heath: ['#656b3c', '#7f7c50', 1], scrub: ['#5f6638', '#7a784c', 1], sand: ['#beb08a', '#c8bc99', 1] },
+    bare: 'scrub', ground: { heath: ['#656b3c', '#7f7c50', 1], scrub: ['#6f7142', '#8b8556', 1], sand: ['#beb08a', '#c8bc99', 1] },
     trees: { ...LOW, forest: { bush: 0.45, birch: 0.15, broad: 0.3, pine: 0.1 }, open: { bush: 1 }, scrub: { bush: 1 }, heath: { bush: 1 }, rest: { bush: 0.8, broad: 0.2 },
       map: { poplar: 0.2, broad: 0.8 } },
     waders: { goose: 0.14, heron: 0.05 },

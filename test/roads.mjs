@@ -23,6 +23,8 @@ export function metreAt(route, [lat, lon], from = 0) {
 export const ALPE = [[45.06304, 6.0373], [45.08946, 6.07441]];
 // The way from Nukerke over the Oude Kwaremont and the Paterberg on the lap in Flanders.
 export const KWAREMONT = [[50.79929, 3.58178], [50.78902, 3.54368]];
+// The dunes on the lap of the Bollenstreek.
+export const DUNES = [52.32995, 4.49903];
 // Mr. Visserplein, on the lap of Amsterdam.
 export const VISSERPLEIN = [52.36878, 4.90448];
 // Nijmegen on the lap there: De Oversteek, Lent, the Waalbrug and up to the Valkhof.
