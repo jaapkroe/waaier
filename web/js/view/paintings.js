@@ -210,7 +210,7 @@ vec4 paint(vec2 u) {
   vec2 x = u * 20.0;
   ivec2 i = ivec2(floor(x));
   vec2 f = fract(x);
-  int k = ((i.x - i.y) % 4 + 4) % 4;
+  int k = (i.x - i.y + 4096) % 4;
   vec2 mid; bool flat_ = k < 2;
   mid = k == 0 ? vec2(1.0, 0.5) : k == 1 ? vec2(0.0, 0.5) : k == 2 ? vec2(0.5, 0.0) : vec2(0.5, 1.0);
   ivec2 c0 = k == 1 ? i - ivec2(1, 0) : k == 2 ? i - ivec2(0, 1) : i;

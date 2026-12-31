@@ -67,7 +67,7 @@ test('a low face holds the foot of a slope over the road, and only where that is
   assert.ok(walled.wall > 4, JSON.stringify(walled));
 });
 
-test('a bank of earth is grown over as the land it is cut from, bare in patches, and with grass where that is a field', () => {
+test('a bank of earth is grown over as the land it is cut from, bare in patches, with grass where that is a field and moss where it is a wood', () => {
   const on = land => {
     const { W, s } = world({ z: (x, y) => 800 - 0.3 * x + y * 0.05, land, style: 'vosges' }), n = {};
     for (const [k, p] of W.road.entries()) {
@@ -77,9 +77,11 @@ test('a bank of earth is grown over as the land it is cut from, bare in patches,
     }
     return n;
   };
-  const wood = on(CLASS.forest), field = on(CLASS.farm);
-  assert.ok(wood.forest > wood.dirt && wood.dirt > 5, JSON.stringify(wood));
+  const heath = on(CLASS.heath), field = on(CLASS.farm), wood = on(CLASS.forest);
+  assert.ok(heath.heath > heath.dirt && heath.dirt > 5, JSON.stringify(heath));
   assert.ok(field.verge > field.dirt && !field.field, JSON.stringify(field));
+  // Fallen leaves slide off it.
+  assert.ok(wood.verge > wood.dirt && !wood.forest, JSON.stringify(wood));
 });
 
 test("where the route's heights are not the map's the land comes along with the road: one still looks out to the valley", () => {
@@ -149,6 +151,29 @@ test('where a wall gives way to rock or a bank it comes down along the foot of t
   const stones = S.MATERIALS.length, by = (from, to) => [...Array(s.pos.length / 3).keys()].filter(v => { const [x, y] = s.pos.subarray(v * 3); return x > 3 && x < 6 && y > from && y < to; });
   const high = own => by(p.y + 0.1, p.y + 2.4).filter(v => (s.mat[v * 4] > stones) === own).map(v => s.pos[v * 3 + 2] - 800);
   assert.ok(high(true).length && Math.max(...high(true)) < o.h - 1 && Math.max(...high(false)) > o.h - 0.8, `${Math.max(...high(true))} m of wall, ${Math.max(...high(false))} m in all`);
+});
+
+// So the shader lays its pictures against them (view/shaders/ground.js): not drawn out over an edge, nor askew on a wall.
+test('each piece of a face of rock faces its own way, and the top of a wall tells which way the wall runs', () => {
+  const { s } = world({ z: (x, y) => 800 - 0.35 * x + 0.09 * y }), rock = S.MATERIALS.findIndex(m => m.name === 'rock') + 1, off = [];
+  for (let i = 0; i < s.idx.length; i += 3) {
+    const v = [...s.idx.subarray(i, i + 3)], [a, b, c] = v.map(k => [...s.pos.subarray(k * 3, k * 3 + 3)]);
+    if (!v.every(k => s.mat[k * 4] === rock) || !(Math.abs(a[0]) < 5.8)) continue;
+    const [p, q] = [b, c].map(o => [o[0] - a[0], o[1] - a[1], (o[2] - a[2]) * EX]), n = [p[1] * q[2] - p[2] * q[1], p[2] * q[0] - p[0] * q[2], p[0] * q[1] - p[1] * q[0]], l = Math.hypot(...n);
+    if (l < 1e-3 || Math.abs(n[2]) > 0.8 * l) continue;
+    const m = [0, 1, 2].map(j => v.reduce((t, k) => t + S.unpacked(s.nrm[k])[j], 0));
+    off.push((Math.acos(Math.min(1, Math.abs(m[0] * n[0] + m[1] * n[1] + m[2] * n[2]) / l / Math.hypot(...m))) * 180) / Math.PI);
+  }
+  off.sort((a, b) => a - b);
+  assert.ok(off.length > 300 && off[Math.floor(0.95 * off.length)] < 30, `${off.length} triangles, one in twenty over ${off[Math.floor(0.95 * off.length)]}° off`);
+  let tops = 0;
+  for (let i = 0; i < s.pos.length / 3; i++) {
+    const [x, y, z] = S.unpacked(s.nrm[i]);
+    if (s.mat[i * 4] <= S.MATERIALS.length || s.mat[i * 4 + 3] !== 3 || Math.hypot(x, y) > 0.07 || z < 0 || Math.abs(s.pos[i * 3]) > 6) continue;
+    tops++;
+    assert.ok(Math.abs(x) > 0.02 && Math.abs(y) < 0.2 * Math.abs(x), `a wall's top along the road leans ${x}, ${y}`);
+  }
+  assert.ok(tops > 100, `${tops} corners of a wall's top`);
 });
 
 test("where the land falls beside our road its face stands under the road's edge or out from it, never in under it", () => {
@@ -1622,4 +1647,19 @@ test('a gate over a bridge of which the map has the roof alone stands on walls, 
   assert.ok(!at.some(([, , z]) => z > 107.6 && z < 114.9), 'a leg has no roof of its own');
   const dome = world({ z: () => 100, land: 1, parts: [[square(30, 300, 12, 12), 27, 22, 'dome', 7, '', '']] });
   assert.ok(corners(dome.s, 'near').some(([x, y, z]) => Math.abs(x - 30) < 13 && Math.abs(y - 300) < 13 && z < 101), 'the walls under a dome');
+});
+
+test('no field lies on a slope too steep to till: it is meadow', () => {
+  // How many corners there are of each on a slope up to the left of the road, beyond what holds it; a step in it lies level.
+  const count = (slope, to) => {
+    const { s } = world({ z: x => 800 - slope * x, land: CLASS.farm, style: 'vosges' }), n = { field: 0, meadow: 0 };
+    for (let i = 0; i < s.pos.length / 3; i++) {
+      const [x, y] = s.pos.subarray(i * 3, i * 3 + 2), own = s.mat[i * 4 + 3];
+      if (x < -15 && x > -40 && y > 50 && y < 550 && S.unpacked(s.nrm[i])[2] < to) n[nameOf(s.mat[i * 4 + (own < 3 ? own : 0)])]++;
+    }
+    return n;
+  };
+  const level = count(0.1, 2), steep = count(0.6, 0.88);
+  assert.ok(level.field > 1000 && !level.meadow, `on level land ${level.field} corners of a field, ${level.meadow} of a meadow`);
+  assert.ok(steep.meadow > 1000 && !steep.field, `on a steep slope ${steep.field} corners of a field, ${steep.meadow} of a meadow`);
 });

@@ -7,7 +7,7 @@
 // edges sharp and its colours as they were (view/upscale.js).
 // And every shader program of a world is well, at every level of detail,
 // in summer and in winter: here also where there is no world.
-// node test/ui/pictures.mjs
+// node test/ui/pictures.mjs; WAAIER_UI_BROWSER=firefox: in Firefox, as GitHub does too.
 import assert from 'node:assert/strict';
 import { URL as APP, launch, serve } from './lib.mjs';
 
@@ -57,7 +57,8 @@ try {
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
       return px;
     };
-    const mean = (map, layer, n) => [...read(map, layer, Math.log2(n), 1)];
+    // Of its pixels themselves, not its last mip: a GPU may round each smaller one up, which adds up.
+    const mean = (map, layer, n) => { const px = read(map, layer, 0, n), sum = [0, 0, 0, 0]; px.forEach((v, i) => { sum[i & 3] += v; }); return sum.map(v => v / n / n); };
     // As a phone with an Adreno GPU has it: of an array one copies out of (copyTexSubImage3D) it reads the first layer, whichever is asked for.
     const { framebufferTextureLayer: attach, copyTexSubImage3D: copied } = WebGL2RenderingContext.prototype;
     let from = null;
@@ -218,14 +219,14 @@ try {
   assert.deepEqual(got.kinds.map(k => k.kind), ['wide', 'kit', 'ground', 'sheets', 'fronts']);
   const near = (a, b, most, what) => b.forEach((v, i) => assert.ok(Math.abs(a[i] - v) <= most, `${what}: ${a.slice(0, b.length).map(Math.round)}, not ${b.map(Math.round)}`));
   for (const { name, want, got: c, slope, seams, patches } of got.ground) {
-    near(c, want, 4, `${name} on the whole`);
+    near(c, want, 3, `${name} on the whole`);
     near(slope, [127.5, 127.5], 4, `${name}: how it slopes on the whole`);
     for (const [there, most] of seams) assert.ok(there <= most * 1.2 + 2, `${name}: its edges meet (${there.toFixed(1)}, elsewhere ${most.toFixed(1)} at most)`);
     assert.ok(patches < 1.16, `${name}: no part of it so light or dark that one sees it again and again: ${patches.toFixed(2)}`);
   }
   for (const { name, worn, got: c } of [...got.fronts, ...got.kit]) { assert.ok(worn); near(c, [128], 3, `${name}: as light as its paint on the whole`); }
   for (const { name, bark, want, got: c, full } of got.sheets) {
-    near(c, want, bark ? 4 : 14, `${name} on the whole`);
+    near(c, want, 4, `${name} on the whole`);
     assert.ok(bark ? full > 0.99 : full > 0.1 && full < 0.8, `${name}: how much of its card it fills: ${full.toFixed(2)}`);
   }
   console.log('ok  what the ground, the houses, the riders and the trees are made of is painted, in its plain colour, its edges meeting');
