@@ -18,6 +18,23 @@ export class Beat {
   }
 }
 
+// Calls draw(t) at each of those refreshes, until the function it returns is called. ask, drop: the browser's requestAnimationFrame and
+// cancelAnimationFrame. After a picture it sleeps REST ms before it asks for a refresh again: for each one asked for, the browser goes
+// through the whole page, drawn or not, which on a phone's screen of 120 Hz was three times for nothing. A browser that is asked between
+// two refreshes may answer at once with the time of the one before; so it is once for nothing now, at 60 Hz as well, as it was.
+export const REST = NEXT;
+export function pictures(draw, ask = requestAnimationFrame, drop = cancelAnimationFrame) {
+  const beat = new Beat(), next = () => { asked = ask(frame); };
+  let asked = 0, rest = 0;
+  const frame = t => {
+    if (!beat.due(t)) { next(); return; }
+    rest = setTimeout(next, REST);
+    draw(t);
+  };
+  next();
+  return () => { drop(asked); clearTimeout(rest); };
+}
+
 // How much to draw: one of `steps`, from little to all that is chosen (the
 // last), so that a weak GPU keeps up. A picture more than LATE ms after the one
 // before missed its refresh. It looks at the pictures of LOOK ms at a time. More than MANY of them

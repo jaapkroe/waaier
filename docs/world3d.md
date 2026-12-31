@@ -813,7 +813,8 @@ graphics card of its own, else normal (`startLevel`). *Settings → View* has th
 detail and the sharpness, which is how many pixels it draws. Low draws fewer
 pixels, trees and houses and no shadows; high draws further and finer than normal, for some more work.
 
-The aim is an even 30 pictures a second (`Beat` and `Pace` in `engine/pace.js`).
+The aim is an even 30 pictures a second (`Beat` and `Pace` in `engine/pace.js`), and
+between two of them the page sleeps (`pictures`).
 When more than a few of them come late, for some seconds, it draws less, a step at a time: fewer pixels, then
 no grass, no shade where things meet and fewer people, then no shadows, then fewer pixels still. The pictures of the
 ground, the roads and the houses always stay. It takes the rest back when

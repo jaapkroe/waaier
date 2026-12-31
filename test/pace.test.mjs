@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Beat, LATE, LOOK, MANY, Pace, ladder } from '../web/js/engine/pace.js';
+import { Beat, LATE, LOOK, MANY, Pace, ladder, pictures } from '../web/js/engine/pace.js';
 
 // Refreshes of a screen of hz, 20 s of them, each up to shake ms off (the same
 // each time), and after a drawn one as many missed as its work takes (work
@@ -34,6 +34,29 @@ test('a picture at every so many refreshes, near 30 a second on any screen and n
   for (const hz of [90, 120]) for (const [work, more] of [[10, 14], [17, 7], [17, 14]]) {
     const got = drawn(hz, { work, more });
     assert.ok(Math.abs(got.fps - 30) < 0.4 && got.gaps.size === 1, `${got.fps} at ${hz} Hz with ${work} to ${work + more} ms of work: ${[...got.gaps]}`);
+  }
+});
+
+// The page is not woken for refreshes at which nothing is drawn, but for one a picture: a browser asked for a refresh between two gives
+// that of the one before, late. `late` ms: how much later than asked it wakes from its sleep. Then the pictures come as evenly.
+test('between two pictures the page sleeps, and draws as many', t => {
+  for (const [hz, fps] of [[60, 30], [90, 30], [120, 30]]) for (const late of [0, 3]) {
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    const one = 1000 / hz;
+    let now = 0, asked = null, answered = -1, woken = 0;
+    const at = [], rest = pictures(d => at.push(d), f => { asked = f; return 1; }, () => { asked = null; });
+    for (; now < 10000; now++) {
+      if (now >= late) t.mock.timers.tick(at.length && now - at.at(-1) < late ? 0 : 1);
+      const k = Math.floor(now / one);
+      if (asked && k > answered) { const f = asked; asked = null; answered = k; woken++; f(k * one); }
+    }
+    assert.ok(Math.abs(at.length / 10 - fps) < 0.5, `${at.length / 10} a second at ${hz} Hz`);
+    assert.ok(woken <= at.length * 2 + 2, `${woken} times awake for ${at.length} pictures at ${hz} Hz`);
+    rest();
+    now = at.length;
+    t.mock.timers.tick(1000);
+    assert.ok(!asked && at.length === now, 'stopped');
+    t.mock.timers.reset();
   }
 });
 
