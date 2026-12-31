@@ -42,9 +42,9 @@ const mm = rows => rows.map(r => r.map(v => v / 1000));
 const DOME = { wide: 0.082, front: 0.107, back: -0.125, middle: 0.125, top: 0.213, low: 0.095 }, RIM = [0.12, 0.103, 0.064];
 const LONG = (DOME.front - DOME.back) / 2, AMID = (DOME.front + DOME.back) / 2; // half its length, and where it is widest
 const rim = s => RIM[1] + ((RIM[0] - RIM[2]) / 2) * s + ((RIM[0] + RIM[2]) / 2 - RIM[1]) * s * s;
-// Where on the torso the jersey ends below and the collar and the neck begin, m up the back,
-// lower in front by so much of how far that is.
-const HEM = 0.06, COLLAR = 0.545, NECK = 0.57, DIPS = 0.55;
+// Where on the torso the jersey ends below, and where at the foot of the neck its collar and the bare neck begin: m up the back,
+// a little higher behind than before (DIPS: by so much of how far that is), and past the neck's own width as much further up as further out.
+const HEM = 0.06, COLLAR = 0.537, NECK = 0.55, DIPS = 0.2;
 // What is worn on the head is made round one of another size: how much wider, longer and higher the body's is.
 const WORN = [1.05, 1.03, 1];
 // How many corners round and along: far off, near by, and of my own as I see it from the bike. path: along a bent tube.
@@ -371,7 +371,7 @@ int dress(int part, highp vec3 p, vec3 n, out int kit, out float two, out float 
   dim = 1.0;
   high = 0.0;
   if (part == P_JERSEY) {
-    highp float neck = abs(p.x) < 0.095 ? p.z + ${DIPS} * p.y : 0.0; // not on the shoulders
+    highp float neck = p.z + ${DIPS} * p.y - max(0.0, length(vec2(p.x, p.y + 0.014)) - 0.058);
     c = p.z < ${HEM} ? L_SHORTS : neck > ${NECK} ? L_SKIN : L_JERSEY;
     if (c == L_JERSEY) {
       two = max(over(neck, ${COLLAR}, w), onTorso(d, p, n, w));
