@@ -12,6 +12,7 @@ import { CLASSES, KIND, seasonColours } from '../web/js/engine/scenery.js';
 import { OPENINGS, STUFFS, SURROUNDS } from '../web/js/engine/fittings.js';
 import { GABLES, form } from '../web/js/engine/house.js';
 import { FRONTS, hex } from '../web/js/engine/things.js';
+import { lookOf } from '../web/js/engine/world/classes.js';
 import { kinOf } from '../web/js/engine/world/kin.js';
 
 const ROUTES = JSON.parse(readFileSync(new URL('../web/routes.json', import.meta.url), 'utf8'));
@@ -191,4 +192,11 @@ test('a region on another land has its houses and that land', () => {
   const read = id => JSON.parse(readFileSync(new URL(`../routes/${id}.json`, import.meta.url), 'utf8'));
   for (const { id, land } of ROUTES) { const { style } = read(id).world; assert.equal(region(style, land, 10), named(style, land), id); }
   assert.equal(region('andes CO/monsoon', 'EC').inner.floors, OWN['andes CO'].inner.floors, "another country's own, by its name");
+});
+
+// A cycle path of paving stones is of small red pavers, also in a region whose roads are of large setts (on De Panne's lap it had red setts).
+test('a paved cycle path is of clinkers, whatever the setts of the roads there are', () => {
+  const S = named('flemish', 'BE', 51), of = k => lookOf([k, 'paving_stones'], S);
+  assert.equal(S.paving, 'setts');
+  assert.deepEqual([of('cycleway').mat, of('cycleway').colour, of('secondary').mat], ['clinkers', S.path, 'setts']);
 });

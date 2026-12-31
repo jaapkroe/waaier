@@ -443,8 +443,8 @@ camera and you is left out, and what hangs within some 2.5 m of the lens
 picture.
 
 Along the road grow the plants of its land: grass, cow parsley in spring,
-poppies by the corn, daisies, thistles, nettles and dock, willowherb at a wood's
-edge, pale tussocks where it is high or dry, ferns, bilberry, heather, reeds.
+poppies by the corn, daisies, nettles and dock, where a year has seasons
+thistles and willowherb at a wood's edge, pale tussocks where it is high or dry, ferns, bilberry, heather, reeds.
 Each kind grows in drifts of its own with little between them (`DRIFT` in
 `trees.js`), and the long grass beside the road is high here, low there and worn
 away in places. Their cards lean out from the middle, and heather and bilberry
@@ -551,8 +551,8 @@ to every shader once a picture.
 - **Haze** lies thick in the valley and thin up high, and turns blue what is far
   off.
 - **A grade**, as a photographer would do it, last ([generated
-  pictures](generate.md#the-grade)). It does little: the colours come from
-  photos of the places already.
+  pictures](generate.md#the-grade)). It keeps the greens as quiet as on street
+  photos of the same spots.
 
 ### The sky
 

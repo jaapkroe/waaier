@@ -65,9 +65,13 @@ export const STRETCHES = {
     { at: [43.237, -5.912], r: 2700, has: { edge: null, cut: { wall: 0.05, rock: 0.9 } } },
     { at: [43.2269, -5.9412], r: 408, has: { open: 0 } },
   ],
-  antigua: [{ at: [14.5565, -90.7325], r: 520, has: { surface: 'paving_stones' } }],
-  bariloche: [{ at: [-41.07, -71.525], r: 6000, has: { edge: null, kerb: false, rows: [{ pine: 0.5, spruce: 0.3, cypress: 0.2 }, 8] } }],
+  antigua: [
+    { at: [14.5565, -90.7325], r: 520, has: { surface: 'paving_stones' } },
+    { from: [14.54857, -90.73017], to: [14.55243, -90.73028], has: { surface: 'paving_stones' } },
+  ],
+  bariloche: [{ at: [-41.07, -71.525], r: 6000, has: { mid: every(4.5, 12, { c: YELLOW }), edge: null, kerb: false, rows: [{ pine: 0.5, spruce: 0.3, cypress: 0.2 }, 8] } }],
   bealach: [
+    { at: [57.4035, -5.603], r: 2000, has: NONE },
     { at: [57.425, -5.715], r: 6250, has: { ...NONE, rail: { of: 'beam', c: STEEL } } },
     { at: [57.4165, -5.7005], r: 1500, has: { edge: { c: WHITE } } },
   ],
