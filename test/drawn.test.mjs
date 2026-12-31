@@ -522,8 +522,8 @@ test('the sun’s maps', () => {
   const s = new Shadows(gl), drawn = [];
   s.aim(sun);
   const cam = (x, y) => ({ x, y, z: 102.4, ground: 100, yaw: 0.7, pitch: 0 });
-  const go = (x, y, key = 'a', late = false) => { drawn.length = 0; s.frame(cam(x, y), key, (k, v, at, part) => drawn.push(k + 'abcde'[part]), late); return drawn.join(); };
-  const of = k => Array.from({ length: LAYERS[k].parts || 1 }, (_, i) => k + 'abcde'[i]), all = LAYERS.flatMap((_, k) => of(k)).join();
+  const go = (x, y, key = 'a', late = false) => { drawn.length = 0; s.frame(cam(x, y), key, (k, v, at, part) => drawn.push(k + 'abcdefghij'[part]), late); return drawn.join(); };
+  const of = k => Array.from({ length: LAYERS[k].parts || 1 }, (_, i) => k + 'abcdefghij'[i]), all = LAYERS.flatMap((_, k) => of(k)).join();
   assert.equal(go(0, 0), all);
   assert.equal(go(1, 1), '0a');
   // Another key (a piece of the world comes): layer by layer, a part each time, and only when it is all there does it show.
@@ -538,6 +538,12 @@ test('the sun’s maps', () => {
   for (const part of of(2).slice(1)) assert.equal(go(60, 60, 'b'), `0a,${part}`);
   s.aim(sun.map((v, i) => v + (i ? 0 : 0.001)));
   assert.equal(go(60, 60, 'b'), '0a');
+  // At 20 m/s, 30 pictures a second, neither layer waits so long for the other that it is drawn at once.
+  drawn.length = 0;
+  for (let y = 60; y < 460; y += 20 / 30) s.frame(cam(60, y), 'b', (k, v, at, part) => drawn.push(k ? `${k}` : '|'));
+  assert.ok(Math.max(...drawn.join('').split('|').map(v => v.length)) === 1 && drawn.filter(k => k === '2').length >= 3 * LAYERS[2].parts, 'a part a picture, of both');
+  go(60, 60, 'b');
+  while (go(60, 60, 'b') !== '0a');
   // Before the sun is out nothing hurries.
   s.aim(sun.map((v, i) => v + (i ? 0 : 0.02)));
   assert.equal(go(60, 60, 'b', true), '0a,1a');
