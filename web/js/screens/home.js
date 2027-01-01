@@ -22,8 +22,8 @@ export function home(app) {
   const sign = (text, sub, fn, cls = '') => h('button', { type: 'button', class: 'sign ' + cls, onclick: fn }, h('b', {}, text), h('small', {}, sub));
   const el = h('section', { class: 'home' }, canvas,
     h('header', { class: 'home-head' }, h('h1', {}, mark(), 'Indoor Tourist'), h('div', { class: 'me-slot' }),
-      h('p', { class: 'tagline' }, h('span', {}, T('Samen fietsen op je trainer', 'Ride your trainer together',
-        'Zusammen fahren auf dem Trainer', 'Pédaler ensemble, chez soi')))),
+      h('p', { class: 'tagline' }, h('span', {}, T('Echte ritten. Echte training.', 'Real rides. Real training.',
+        'Echte Fahrten. Echtes Training.', 'Vraies sorties. Vrai entraînement.')))),
     h('nav', { class: 'post', 'aria-label': 'Menu' },
       sign(T('Samen rijden', 'Ride together', 'Zusammen fahren', 'Rouler ensemble'),
         T('Begin een groep en deel de code', 'Start a group and share the code', 'Starte eine Gruppe und teile den Code', 'Crée et partage un groupe'),

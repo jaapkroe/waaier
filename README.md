@@ -1,5 +1,7 @@
 # Indoor Tourist
 
+**Real rides. Real training.**
+
 See the world from your home trainer. Indoor Tourist puts you and your friends
 on your trainers together: you ride real roads, from the Alpe d'Huez to the
 Golden Gate, see and hear each other, and sit on each other's wheels. The app
