@@ -6,7 +6,7 @@
     <color name="icon">#0b7a4b</color>
 
     <!-- The start screen has the page's own ground, so nothing flashes before it is there. -->
-    <style name="Velovous" parent="android:Theme.Material.Light.NoActionBar">
+    <style name="IndoorTourist" parent="android:Theme.Material.Light.NoActionBar">
         <item name="android:windowBackground">@color/sky</item>
         <item name="android:colorAccent">@color/go</item>
         <item name="android:forceDarkAllowed">false</item>

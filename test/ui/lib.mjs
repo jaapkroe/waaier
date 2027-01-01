@@ -11,8 +11,8 @@ import { crc32, deflateSync } from 'node:zlib';
 const require = createRequire(import.meta.url);
 const { chromium, firefox, webkit } = (() => { for (const p of ['playwright', '/opt/node22/lib/node_modules/playwright']) { try { return require(p); } catch { /* the next */ } } throw new Error('npm i playwright'); })();
 
-// VELOVOUS_UI_PORT: another port, for checks that run beside others.
-export const PORT = Number(process.env.VELOVOUS_UI_PORT) || 18111;
+// INDOOR_TOURIST_UI_PORT: another port, for checks that run beside others.
+export const PORT = Number(process.env.INDOOR_TOURIST_UI_PORT) || 18111;
 export const URL = `http://localhost:${PORT}/`;
 
 // env: more settings for the server, as in waaier.env; flags: its flags, as
@@ -24,7 +24,7 @@ export const URL = `http://localhost:${PORT}/`;
 export async function serve(env = {}, flags = []) {
   const answers = () => fetch(URL + 'api/health').then(r => r.ok, () => false);
   for (let i = 0; await answers(); i++) { if (i > 20) throw new Error(`there is a server on port ${PORT} already`); await new Promise(r => setTimeout(r, 100)); }
-  const dir = env.TILE_URL && mkdtempSync(join(tmpdir(), 'velovous-tiles-'));
+  const dir = env.TILE_URL && mkdtempSync(join(tmpdir(), 'indoor-tourist-tiles-'));
   const tiles = env.TILE_URL ? { TILES: 'on', TILE_DIR: dir } : { TILES: 'off' };
   const s = spawn('go', ['run', './server', '-addr', `127.0.0.1:${PORT}`, '-web', 'web', ...flags], { stdio: 'inherit', detached: true, env: { ...process.env, BAKE: 'off', ...tiles, ...env } });
   const stop = () => { try { process.kill(-s.pid); } catch { /* gone */ } if (dir) rmSync(dir, { recursive: true, force: true }); };
@@ -85,9 +85,9 @@ function mapTile(tx, ty) {
 export const world = id => existsSync(join('web', 'worlds', `${id}.bin`));
 export const skip = (id, what) => console.log(`skip  ${what}: no world of ${id} here (make worlds)`);
 
-// VELOVOUS_UI_BROWSER=webkit: Safari's engine, for the check that asks for it (app.mjs); =firefox: Firefox, for the
+// INDOOR_TOURIST_UI_BROWSER=webkit: Safari's engine, for the check that asks for it (app.mjs); =firefox: Firefox, for the
 // pictures (pictures.mjs), in a window, as it has no WebGL without; where there is no screen, under xvfb-run.
-export const WEBKIT = process.env.VELOVOUS_UI_BROWSER === 'webkit', FIREFOX = process.env.VELOVOUS_UI_BROWSER === 'firefox';
+export const WEBKIT = process.env.INDOOR_TOURIST_UI_BROWSER === 'webkit', FIREFOX = process.env.INDOOR_TOURIST_UI_BROWSER === 'firefox';
 export const launch = () => WEBKIT ? webkit.launch() : FIREFOX ? firefox.launch({ headless: false, firefoxUserPrefs: { 'webgl.force-enabled': true } }) : chromium.launch({ args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream', '--enable-unsafe-swiftshader', '--disable-features=WebRtcHideLocalIpsWithMdns', '--autoplay-policy=no-user-gesture-required'] });
 
 // Safari on an iPhone, which has no Bluetooth, as no browser there has.

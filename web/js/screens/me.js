@@ -96,10 +96,10 @@ export function profileSheet(app, { first = false, then } = {}) {
     // The guess; behind its ?, that it may stay as it is.
     const est = h('span');
     const guess = h('p', { class: 'hint', 'aria-live': 'polite' }, est, ask('ftp',
-      T('Laat hem gerust zo: rij je eens 20 minuten flink door, dan zegt Velovous het als hij hoger is.',
-        'Feel free to leave it: ride hard for 20 minutes once, and Velovous says so when it is higher.',
-        'Lass sie ruhig so: Fährst du mal 20 Minuten kräftig durch, sagt Velovous Bescheid, wenn sie höher ist.',
-        'Tu peux la laisser ainsi : roule une fois 20 minutes à fond, et Velovous te dira si elle est plus haute.')));
+      T('Laat hem gerust zo: rij je eens 20 minuten flink door, dan zegt Indoor Tourist het als hij hoger is.',
+        'Feel free to leave it: ride hard for 20 minutes once, and Indoor Tourist says so when it is higher.',
+        'Lass sie ruhig so: Fährst du mal 20 Minuten kräftig durch, sagt Indoor Tourist Bescheid, wenn sie höher ist.',
+        'Tu peux la laisser ainsi : roule une fois 20 minutes à fond, et Indoor Tourist te dira si elle est plus haute.')));
     const say = () => { est.textContent = T(`Dan schatten we je FTP op ${myFtp()} W.`, `Then we estimate your FTP at ${myFtp()} W.`,
       `Dann schätzen wir deine FTP auf ${myFtp()} W.`, `Nous estimons alors ta FTP à ${myFtp()} W.`); };
     say();
@@ -259,8 +259,8 @@ async function copyLog() {
 
 // Why there is no Bluetooth here, and where there is. Every browser on an
 // iPhone is Safari inside; the app (docs/apps.md) brings Bluetooth, and its
-// user agent ends in Velovous/<version>, on Android too; that of an app until 1.1,
-// which shows the site, in Velovous/<version>. A web app on the home screen has the
+// user agent ends in IndoorTourist/<version>, on Android too; that of an app until 1.1,
+// which shows the site, in Waaier/<version>. A web app on the home screen has the
 // same icon as the app, and no Bluetooth either. Elsewhere: Firefox has none;
 // Chrome on Linux has it behind a switch; a laptop may have no Bluetooth LE,
 // or the browser may not use it. why: sensors.none, or 'api' when the
@@ -287,23 +287,23 @@ function noBluetooth(app, why) {
       'Dieses Gerät hat kein Bluetooth LE, also keinen Trainer.', 'Cet appareil n’a pas de Bluetooth LE, donc pas de home-trainer.') + rest,
       h('p', {}, dongle));
   }
-  if (/ (Velovous|Velovous)\//.test(ua)) {
+  if (/ (IndoorTourist|Waaier)\//.test(ua)) {
     // Its Bluetooth is there, so the phone holds it back.
     if (why !== 'api') {
-      return box((/Android/.test(ua) ? T('Velovous mag Bluetooth niet gebruiken. Open de instellingen van de app, kies Machtigingen en sta Apparaten in de buurt toe.',
-        'Velovous may not use Bluetooth. Open the app’s settings, choose Permissions and allow Nearby devices.',
-        'Velovous darf Bluetooth nicht benutzen. Öffne die Einstellungen der App, wähle Berechtigungen und erlaube Geräte in der Nähe.',
-        'Velovous n’a pas le droit d’utiliser le Bluetooth. Ouvre les paramètres de l’application, choisis Autorisations et permets Appareils à proximité.')
-        : T('Velovous mag Bluetooth niet gebruiken. Open Instellingen, kies Velovous en zet Bluetooth aan.',
-          'Velovous may not use Bluetooth. Open Settings, choose Velovous and turn on Bluetooth.',
-          'Velovous darf Bluetooth nicht benutzen. Öffne die Einstellungen, wähle Velovous und schalte Bluetooth ein.',
-          'Velovous n’a pas le droit d’utiliser le Bluetooth. Ouvre Réglages, choisis Velovous et active Bluetooth.')) + rest,
+      return box((/Android/.test(ua) ? T('Indoor Tourist mag Bluetooth niet gebruiken. Open de instellingen van de app, kies Machtigingen en sta Apparaten in de buurt toe.',
+        'Indoor Tourist may not use Bluetooth. Open the app’s settings, choose Permissions and allow Nearby devices.',
+        'Indoor Tourist darf Bluetooth nicht benutzen. Öffne die Einstellungen der App, wähle Berechtigungen und erlaube Geräte in der Nähe.',
+        'Indoor Tourist n’a pas le droit d’utiliser le Bluetooth. Ouvre les paramètres de l’application, choisis Autorisations et permets Appareils à proximité.')
+        : T('Indoor Tourist mag Bluetooth niet gebruiken. Open Instellingen, kies Indoor Tourist en zet Bluetooth aan.',
+          'Indoor Tourist may not use Bluetooth. Open Settings, choose Indoor Tourist and turn on Bluetooth.',
+          'Indoor Tourist darf Bluetooth nicht benutzen. Öffne die Einstellungen, wähle Indoor Tourist und schalte Bluetooth ein.',
+          'Indoor Tourist n’a pas le droit d’utiliser le Bluetooth. Ouvre Réglages, choisis Indoor Tourist et active Bluetooth.')) + rest,
       APP?.settings && btn(T('Open de instellingen', 'Open the settings', 'Einstellungen öffnen', 'Ouvrir les réglages'), () => APP.settings(), { ic: 'tune' }));
     }
-    return box(T('De Velovous-app kon Bluetooth niet klaarzetten. Sluit de app helemaal af (omhoog vegen) en open hem opnieuw. ',
-      'The Velovous app could not set up Bluetooth. Close the app fully (swipe it up) and open it again. ',
-      'Die Velovous-App konnte Bluetooth nicht einrichten. Schließ die App ganz (nach oben wischen) und öffne sie neu. ',
-      'L’application Velovous n’a pas pu préparer le Bluetooth. Ferme-la complètement (glisse vers le haut) et rouvre-la. ')
+    return box(T('De Indoor Tourist-app kon Bluetooth niet klaarzetten. Sluit de app helemaal af (omhoog vegen) en open hem opnieuw. ',
+      'The Indoor Tourist app could not set up Bluetooth. Close the app fully (swipe it up) and open it again. ',
+      'Die App Indoor Tourist konnte Bluetooth nicht einrichten. Schließ die App ganz (nach oben wischen) und öffne sie neu. ',
+      'L’application Indoor Tourist n’a pas pu préparer le Bluetooth. Ferme-la complètement (glisse vers le haut) et rouvre-la. ')
       + T('Helpt dat niet, laat het weten.', 'If that does not help, let us know.', 'Hilft das nicht, sag Bescheid.', 'Si ça n’aide pas, dis-le-nous.'));
   }
   if (/iPhone|iPad/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1)) {
@@ -313,14 +313,14 @@ function noBluetooth(app, why) {
     // The way to the app; or, where this server offers none, honestly so,
     // and what to do then.
     const way = ios ? [h('a', { class: 'btn go', href: ios, target: '_blank', rel: 'noopener' },
-      flight ? T('Velovous-app via TestFlight', 'Velovous app via TestFlight', 'Velovous-App über TestFlight', 'Application Velovous via TestFlight')
-        : T('Velovous in de App Store', 'Velovous in the App Store', 'Velovous im App Store', 'Velovous dans l’App Store')),
+      flight ? T('Indoor Tourist-app via TestFlight', 'Indoor Tourist app via TestFlight', 'App Indoor Tourist über TestFlight', 'Application Indoor Tourist via TestFlight')
+        : T('Indoor Tourist in de App Store', 'Indoor Tourist in the App Store', 'Indoor Tourist im App Store', 'Indoor Tourist dans l’App Store')),
     btn(T('Hoe gaat dat? Stap voor stap', 'How does that go? Step by step', 'Wie geht das? Schritt für Schritt', 'Comment faire ? Pas à pas'),
       () => appSheet(ios, device), { ic: 'list' })]
-      : [h('p', {}, T('Deze server biedt de app niet aan: hij heeft er geen link naar. Vraag wie je Velovous liet zien of er een link naar de app is.',
-        'This server does not offer the app: it has no link to it. Ask whoever showed you Velovous whether there is a link to the app.',
-        'Dieser Server bietet die App nicht an: Er hat keinen Link dazu. Frag die Person, die dir Velovous gezeigt hat, ob es einen Link zur App gibt.',
-        'Ce serveur ne propose pas l’application : il n’a pas de lien vers elle. Demande à qui t’a montré Velovous s’il existe un lien.')),
+      : [h('p', {}, T('Deze server biedt de app niet aan: hij heeft er geen link naar. Vraag wie je Indoor Tourist liet zien of er een link naar de app is.',
+        'This server does not offer the app: it has no link to it. Ask whoever showed you Indoor Tourist whether there is a link to the app.',
+        'Dieser Server bietet die App nicht an: Er hat keinen Link dazu. Frag die Person, die dir Indoor Tourist gezeigt hat, ob es einen Link zur App gibt.',
+        'Ce serveur ne propose pas l’application : il n’a pas de lien vers elle. Demande à qui t’a montré Indoor Tourist s’il existe un lien.')),
       h('p', {}, T(`Of verbind je trainer met Chrome op een laptop of een Android-telefoon. Je ${device} kan dan meedoen voor beeld en geluid, `
         + 'of als tweede scherm naast de laptop, met je getallen groot.',
       `Or connect your trainer with Chrome on a laptop or an Android phone. Your ${device} can then join for picture and sound, `
@@ -330,14 +330,14 @@ function noBluetooth(app, why) {
       `Ou connecte ton home-trainer avec Chrome sur un ordinateur ou un téléphone Android. Ton ${device} peut alors servir pour l’image et le son, ou de second `
         + 'écran à côté de l’ordinateur, avec tes chiffres en grand.'))];
     if (navigator.standalone) {
-      return box(T('Dit is Velovous als webapp op je beginscherm, en die kan geen trainer verbinden. ',
-        'This is Velovous as a web app on your home screen, which cannot connect a trainer. ',
-        'Das ist Velovous als Web-App auf deinem Home-Bildschirm, und die kann keinen Trainer verbinden. ',
-        'Ceci est Velovous en application web sur ton écran d’accueil, et elle ne peut pas connecter de home-trainer. ')
-        + T(`De Velovous-app voor ${device} kan dat wel. Ze hebben hetzelfde pictogram: heb je de app al, open die dan, en verwijder deze webapp gerust.`,
-          `The Velovous app for ${device} can. They share the icon: if you have the app, open that, and feel free to remove this web app.`,
-          `Die Velovous-App für ${device} kann es. Sie haben dasselbe Symbol: Hast du die App schon, öffne sie, und lösche diese Web-App ruhig.`,
-          `L’application Velovous pour ${device} le peut. Elles ont la même icône : si tu as déjà l’application, ouvre-la, et supprime cette application web `
+      return box(T('Dit is Indoor Tourist als webapp op je beginscherm, en die kan geen trainer verbinden. ',
+        'This is Indoor Tourist as a web app on your home screen, which cannot connect a trainer. ',
+        'Das ist Indoor Tourist als Web-App auf deinem Home-Bildschirm, und die kann keinen Trainer verbinden. ',
+        'Ceci est Indoor Tourist en application web sur ton écran d’accueil, et elle ne peut pas connecter de home-trainer. ')
+        + T(`De Indoor Tourist-app voor ${device} kan dat wel. Ze hebben hetzelfde pictogram: heb je de app al, open die dan, en verwijder deze webapp gerust.`,
+          `The Indoor Tourist app for ${device} can. They share the icon: if you have the app, open that, and feel free to remove this web app.`,
+          `Die App Indoor Tourist für ${device} kann es. Sie haben dasselbe Symbol: Hast du die App schon, öffne sie, und lösche diese Web-App ruhig.`,
+          `L’application Indoor Tourist pour ${device} le peut. Elles ont la même icône : si tu as déjà l’application, ouvre-la, et supprime cette application web `
             + 'sans crainte.'), way);
     }
     return box(T('Op een iPhone of iPad kan geen browser een trainer verbinden, ook Chrome niet: Apple laat websites daar geen Bluetooth gebruiken. '
@@ -348,10 +348,10 @@ function noBluetooth(app, why) {
       + 'coachen und ein zweiter Bildschirm neben dem Laptop gehen: Dafür braucht es kein Bluetooth. ',
     'Sur un iPhone ou un iPad, aucun navigateur ne peut connecter un home-trainer, pas même Chrome : Apple n’y laisse aucun site utiliser le Bluetooth. Regarder, '
       + 'appeler, coacher et servir de second écran marchent : cela se passe de Bluetooth. ')
-      + T('Zelf fietsen kan met de Velovous-app voor iPhone en iPad, of met Chrome op Android of een computer.',
-        'To ride, use the Velovous app for iPhone and iPad, or Chrome on Android or a computer.',
-        'Selbst fahren geht mit der Velovous-App für iPhone und iPad, oder mit Chrome auf Android oder einem Computer.',
-        'Pour rouler, utilise l’application Velovous pour iPhone et iPad, ou Chrome sur Android ou un ordinateur.'), way);
+      + T('Zelf fietsen kan met de Indoor Tourist-app voor iPhone en iPad, of met Chrome op Android of een computer.',
+        'To ride, use the Indoor Tourist app for iPhone and iPad, or Chrome on Android or a computer.',
+        'Selbst fahren geht mit der App Indoor Tourist für iPhone und iPad, oder mit Chrome auf Android oder einem Computer.',
+        'Pour rouler, utilise l’application Indoor Tourist pour iPhone et iPad, ou Chrome sur Android ou un ordinateur.'), way);
   }
   // Chrome says no when asked in both cases; a tap on Connect tells which.
   if (why === 'unavailable') {

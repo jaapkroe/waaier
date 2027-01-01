@@ -1,5 +1,5 @@
-// Package velovous holds the web app, built into the server.
-package velovous
+// Package indoortourist holds the web app, built into the server.
+package indoortourist
 
 import "embed"
 

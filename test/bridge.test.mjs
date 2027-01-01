@@ -2,13 +2,13 @@
 // what a page asks reaches the shell in its form, what the shell answers
 // comes back as a browser would give it, and the app's own Bluetooth code
 // (sensors.js) connects and drives a trainer through it. The shell is an
-// iPhone's, or with VELOVOUS_SHELL=android (bridge-android.test.mjs) Android's.
+// iPhone's, or with INDOOR_TOURIST_SHELL=android (bridge-android.test.mjs) Android's.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import vm from 'node:vm';
 
-const ANDROID = process.env.VELOVOUS_SHELL === 'android';
+const ANDROID = process.env.INDOOR_TOURIST_SHELL === 'android';
 const B = '-0000-1000-8000-00805f9b34fb';
 const full = n => n.toString(16).padStart(8, '0') + B;
 const b64 = a => Buffer.from(a).toString('base64');
@@ -26,7 +26,7 @@ const SERVICES = {
   [full(0x1826)]: { [full(0x2ad2)]: { notify: true }, [full(0x2ad9)]: { write: true, indicate: true } },
   [full(0x180a)]: { [full(0x2a29)]: { read: true } },
 };
-const emit = e => queueMicrotask(() => (ANDROID ? velovousPort.onmessage({ data: JSON.stringify({ event: e }) }) : globalThis.__velovous(e)));
+const emit = e => queueMicrotask(() => (ANDROID ? indoorTouristPort.onmessage({ data: JSON.stringify({ event: e }) }) : globalThis.__indoorTourist(e)));
 const need = () => { if (!st.connected) throw new Error('NetworkError: GATT Server is disconnected.'); };
 const drop = () => { st.connected = false; st.notifying.clear(); clearInterval(st.timer); };
 const ops = {
@@ -65,16 +65,16 @@ const answer = async m => { sent.push(structuredClone(m)); return (await ops[m.o
 // the page of the bundle (app/bundle.mjs) runs it before its own scripts.
 globalThis.window = globalThis;
 if (ANDROID) {
-  globalThis.velovousPort = { postMessage: text => {
+  globalThis.indoorTouristPort = { postMessage: text => {
     assert.equal(typeof text, 'string');
     const { n, ...m } = JSON.parse(text);
-    answer(m).then(value => ({ n, value }), e => ({ n, error: e.message })).then(data => velovousPort.onmessage({ data: JSON.stringify(data) }));
+    answer(m).then(value => ({ n, value }), e => ({ n, error: e.message })).then(data => indoorTouristPort.onmessage({ data: JSON.stringify(data) }));
   } };
-} else globalThis.webkit = { messageHandlers: { velovous: { postMessage: answer } } };
+} else globalThis.webkit = { messageHandlers: { indoorTourist: { postMessage: answer } } };
 const edges = {};
 globalThis.document = Object.assign(new EventTarget(), { hidden: false, documentElement: { style: { setProperty: (k, v) => { edges[k] = v; } } } });
-globalThis.location = { href: 'https://velovous.example.org/ABCD' };
-globalThis.velovousApp = { server: 'https://velovous.example.org', version: '1.1' };
+globalThis.location = { href: 'https://indoor-tourist.example.org/ABCD' };
+globalThis.indoorTouristApp = { server: 'https://indoor-tourist.example.org', version: '1.1' };
 Object.defineProperty(globalThis, 'navigator', { value: {}, configurable: true, writable: true });
 vm.runInThisContext(readFileSync(new URL('../app/bridge.js', import.meta.url), 'utf8'));
 const { sensors, supported } = await import('../web/js/ble/sensors.js');
@@ -195,10 +195,10 @@ test('the screen stays on until released or hidden', async () => {
 });
 
 test('a ride is shared as a file, and closing the sheet is an AbortError', async () => {
-  await navigator.share({ files: [new File([Uint8Array.of(14, 16, 0, 255)], 'velovous-2026-12-10-0930.fit')] });
-  assert.deepEqual(st.shared.files, [{ name: 'velovous-2026-12-10-0930.fit', type: '', data: b64([14, 16, 0, 255]) }]);
-  await navigator.share({ title: 'Velovous', text: 'Fiets je mee?', url: '/ABCD' });
-  assert.deepEqual(st.shared, { op: 'share', files: [], title: 'Velovous', text: 'Fiets je mee?', url: 'https://velovous.example.org/ABCD' });
+  await navigator.share({ files: [new File([Uint8Array.of(14, 16, 0, 255)], 'indoor-tourist-2026-12-10-0930.fit')] });
+  assert.deepEqual(st.shared.files, [{ name: 'indoor-tourist-2026-12-10-0930.fit', type: '', data: b64([14, 16, 0, 255]) }]);
+  await navigator.share({ title: 'Indoor Tourist', text: 'Fiets je mee?', url: '/ABCD' });
+  assert.deepEqual(st.shared, { op: 'share', files: [], title: 'Indoor Tourist', text: 'Fiets je mee?', url: 'https://indoor-tourist.example.org/ABCD' });
   st.cancel = true;
   await assert.rejects(navigator.share({ text: 'x' }), { name: 'AbortError' });
   await assert.rejects(navigator.share({}), TypeError);
@@ -211,7 +211,7 @@ test('the phone says how hot it is and what its bars take, and its settings open
   assert.deepEqual(edges, { '--l': '0px', '--r': '0px', '--t': '24.5px', '--b': '16px' });
   emit({ type: 'heat', level: 3 });
   await until(() => heat() === 3);
-  await velovousApp.settings();
+  await indoorTouristApp.settings();
   assert.equal(st.settings, true);
 });
 
@@ -221,11 +221,11 @@ test('back closes a sheet or leaves a screen, and leaves the app only at home', 
   globalThis.dispatchEvent = e => { if (e.type === 'popstate') closed++; }; // main.js closes its sheets on it
   globalThis.history = { state: { screen: 'ride' }, back: () => gone++ };
   document.querySelector = s => (s === 'dialog[open]' && open ? {} : null);
-  assert.equal(__velovous({ type: 'back' }), true);
+  assert.equal(__indoorTourist({ type: 'back' }), true);
   history.state = { screen: 'home' };
-  assert.equal(__velovous({ type: 'back' }), false);
+  assert.equal(__indoorTourist({ type: 'back' }), false);
   open = true;
-  assert.equal(__velovous({ type: 'back' }), true);
+  assert.equal(__indoorTourist({ type: 'back' }), true);
   assert.deepEqual([gone, closed], [1, 1], 'a sheet closes without going back: at the start there is nothing before home');
 });
 

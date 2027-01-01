@@ -1,4 +1,4 @@
-// Velovous's server: the web app, the rooms people ride in, rides passed on
+// Indoor Tourist's server: the web app, the rooms people ride in, rides passed on
 // to Strava, Endurain and intervals.icu with each rider's own keys, and the
 // tiles of the map under a ride. Rooms live in memory; there are no
 // accounts. With -games, the rides of groups, and those alone that the app
@@ -24,7 +24,7 @@ import (
 	"syscall"
 	"time"
 
-	"velovous"
+	"indoortourist"
 )
 
 // The commit it was built from: put in by make image, else as Go wrote it in
@@ -79,7 +79,7 @@ func main() {
 	if *dir != "" {
 		web = os.DirFS(*dir)
 	} else {
-		web, _ = fs.Sub(velovous.Web, "web")
+		web, _ = fs.Sub(indoortourist.Web, "web")
 		if info, ok := debug.ReadBuildInfo(); ok && version == "dev" {
 			version = builtFrom(info.Settings)
 		}
@@ -106,7 +106,7 @@ func main() {
 		defer cancel()
 		srv.Shutdown(ctx)
 	}()
-	log.Printf("velovous %s on http://%s", version, *addr)
+	log.Printf("indoor-tourist %s on http://%s", version, *addr)
 	if err := srv.ListenAndServe(); err != http.ErrServerClosed {
 		log.Fatal(err)
 	}

@@ -244,7 +244,7 @@ test('a bake takes the newest release that has been out a week', () => {
 // flat, as the sea of the square beside it, whatever the height map has there.
 // The first answer breaks off halfway: it asks again.
 test('a square of the sea is baked from what the server posts, as one piece', async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'velovous-square-')), empty = JSON.stringify({ schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] });
+  const dir = mkdtempSync(join(tmpdir(), 'indoor-tourist-square-')), empty = JSON.stringify({ schema: [{ 4: 'schema', 5: 0 }], files: [], groups: [] });
   let broken = false;
   const server = createServer((req, res) => {
     if (broken) return res.end(req.url.startsWith('/api/overture/plan') ? empty : Buffer.from(rough));

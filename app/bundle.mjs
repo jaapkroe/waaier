@@ -47,7 +47,7 @@ mkdirSync(out, { recursive: true });
 cpSync(web, out, { recursive: true, dereference: true, filter: f => !SITE.includes(relative(web, f)) && !/(^|\/)\./.test(relative(web, f)) });
 cpSync(join(root, 'app', 'bridge.js'), join(out, 'bridge.js'));
 writeFileSync(join(out, 'app.json'), JSON.stringify(about) + '\n');
-writeFileSync(join(out, 'app.js'), `// Which server this app asks: app/bundle.mjs.\nglobalThis.velovousApp = ${JSON.stringify(about)};\n`);
+writeFileSync(join(out, 'app.js'), `// Which server this app asks: app/bundle.mjs.\nglobalThis.indoorTouristApp = ${JSON.stringify(about)};\n`);
 
 // The modules main.js takes, and theirs: asked for all at once, not one
 // after the other as each turns out to need the next.
@@ -78,5 +78,5 @@ const routes = JSON.parse(readFileSync(join(web, 'routes.json'), 'utf8')).map(r 
 const none = routes.filter(id => !existsSync(join(out, 'worlds', id + '.bin')));
 if (none.length && args.includes('--worlds')) stop(`no 3D world of ${none.join(', ')}: make worlds`);
 const files = readdirSync(out, { recursive: true }).map(f => statSync(join(out, f))).filter(s => s.isFile());
-console.log(`${out}: Velovous ${version} (${about.build}), ${server ? 'with a server' : 'without a server: it rides alone'}, ` +
+console.log(`${out}: Indoor Tourist ${version} (${about.build}), ${server ? 'with a server' : 'without a server: it rides alone'}, ` +
   `${files.length} files, ${(files.reduce((n, s) => n + s.size, 0) / 1e6).toFixed(1)} MB, ${routes.length - none.length} of ${routes.length} worlds`);

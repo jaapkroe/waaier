@@ -46,7 +46,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 
 /**
- * Velovous on an Android phone or tablet (docs/apps.md): the web app, which
+ * Indoor Tourist on an Android phone or tablet (docs/apps.md): the web app, which
  * lies in this app (Site), in a web view, and what a web view lacks added by
  * the shell: Bluetooth for the trainer and the sensors, sharing and saving,
  * the screen kept on. The page reaches under the system's bars and the
@@ -123,13 +123,13 @@ class MainActivity : Activity(), Shell {
                 mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
                 textZoom = 100 // the page has large numbers of its own, and its screens are measured without
                 // The page and the server's log can tell the app from Chrome.
-                userAgentString = "$userAgentString Velovous/${packageManager.getPackageInfo(packageName, 0).versionName}"
+                userAgentString = "$userAgentString IndoorTourist/${packageManager.getPackageInfo(packageName, 0).versionName}"
             }
         }
         // An app without a server is for trying out: that one, and one built to look into, can be read from a computer (probe.mjs).
         WebView.setWebContentsDebuggingEnabled(site.server == null || applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0)
         if (WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER)) {
-            WebViewCompat.addWebMessageListener(web, "velovousPort", setOf(Site.ORIGIN)) { _, message, _, main, proxy ->
+            WebViewCompat.addWebMessageListener(web, "indoorTouristPort", setOf(Site.ORIGIN)) { _, message, _, main, proxy ->
                 message.data?.let { if (main) { page = proxy; call(JSONObject(it), proxy) } }
             }
         }
@@ -218,7 +218,7 @@ class MainActivity : Activity(), Shell {
         }
     }
 
-    /** What did not come, over the page, with a button back to Velovous. */
+    /** What did not come, over the page, with a button back to Indoor Tourist. */
     private fun unreachable() {
         if (problem != null) return
         val px = resources.displayMetrics.density
@@ -239,7 +239,7 @@ class MainActivity : Activity(), Shell {
                 setPadding(0, 0, 0, (20 * px).toInt())
             })
             addView(Button(context).apply {
-                text = Words.t("Terug naar Velovous", "Back to Velovous", "Zurück zu Velovous", "Retour à Velovous")
+                text = Words.t("Terug naar Indoor Tourist", "Back to Indoor Tourist", "Zurück zu Indoor Tourist", "Retour à Indoor Tourist")
                 isAllCaps = false
                 setTextColor(Look.PAPER)
                 backgroundTintList = android.content.res.ColorStateList.valueOf(Look.GO)
@@ -266,7 +266,7 @@ class MainActivity : Activity(), Shell {
         val here = web.url?.let(Uri::parse)
         if (problem != null) web.loadUrl(Site.HOME.toString())
         else if (here != null && !site.own(here)) { if (web.canGoBack()) web.goBack() else web.loadUrl(Site.HOME.toString()) }
-        else web.evaluateJavascript("window.__velovous?.({ type: 'back' }) ?? false") { if (it != "true") moveTaskToBack(true) }
+        else web.evaluateJavascript("window.__indoorTourist?.({ type: 'back' }) ?? false") { if (it != "true") moveTaskToBack(true) }
     }
 
     // ---------- the page's calls ----------

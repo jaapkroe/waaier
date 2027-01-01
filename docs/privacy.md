@@ -1,13 +1,13 @@
-# Privacy statement: an example for who hosts Velovous
+# Privacy statement: an example for who hosts Indoor Tourist
 
-For whoever runs a Velovous server, in Dutch and in English. Fill in what is in
+For whoever runs an Indoor Tourist server, in Dutch and in English. Fill in what is in
 [brackets], leave out what your server does not offer, say what your reverse
-proxy keeps, and put it where your riders find it. It describes Velovous as it is
+proxy keeps, and put it where your riders find it. It describes Indoor Tourist as it is
 in this repository ([the server](server.md)). It is not legal advice.
 
 ## Nederlands
 
-[Naam] beheert Velovous op [velovous.example.org]. Vragen? [e-mailadres].
+[Naam] beheert Indoor Tourist op [indoor-tourist.example.org]. Vragen? [e-mailadres].
 
 ### In het kort
 
@@ -233,7 +233,7 @@ je indienen bij de Autoriteit Persoonsgegevens.
 
 ## English
 
-[Name] runs Velovous at [velovous.example.org]. Questions? [e-mail address].
+[Name] runs Indoor Tourist at [indoor-tourist.example.org]. Questions? [e-mail address].
 
 ### In short
 

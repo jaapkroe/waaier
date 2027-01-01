@@ -24,7 +24,7 @@ import (
 
 	"github.com/coder/websocket"
 
-	"velovous/server/words"
+	"indoortourist/server/words"
 )
 
 const (
@@ -376,7 +376,7 @@ func (h *hub) ice() []map[string]any {
 		out = append(out, map[string]any{"urls": h.cfg.Stun})
 	}
 	if h.cfg.TurnURL != "" && h.cfg.TurnSecret != "" {
-		user := fmt.Sprintf("%d:velovous", time.Now().Add(12*time.Hour).Unix())
+		user := fmt.Sprintf("%d:indoor-tourist", time.Now().Add(12*time.Hour).Unix())
 		m := hmac.New(sha1.New, []byte(h.cfg.TurnSecret))
 		m.Write([]byte(user))
 		out = append(out, map[string]any{"urls": strings.Split(h.cfg.TurnURL, ","), "username": user, "credential": base64.StdEncoding.EncodeToString(m.Sum(nil))})

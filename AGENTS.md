@@ -42,5 +42,5 @@ is what an agent does beyond them.
   another repository.
 - **Beside other agents**, work in a worktree of your own and never change
   another's checkout or branch. Run `make dev` and the checks from the
-  worktree's root, so they serve its `web/`. `VELOVOUS_UI_PORT` moves a
+  worktree's root, so they serve its `web/`. `INDOOR_TOURIST_UI_PORT` moves a
   browser check off port 18111; it takes that port and the two above it.

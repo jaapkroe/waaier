@@ -74,7 +74,7 @@ export const GROUPS = {
     else DRAW[how](D, { x, y, z0: 0, ang: FACING, rise: () => 0, text: LANDMARKS.find(l => l.draw === how)?.text });
   } }) },
   signs: { names: ['town', ...Object.keys(SIZE)], of: look => ({ x: X, apart: 3, put: (W, x, y, i) => {
-    const says = look === 'town' ? { kind: 'town', name: 'Velovous' } : look === 'km' ? { kind: 'km', left: 5 - i, grade: 7.4 }
+    const says = look === 'town' ? { kind: 'town', name: 'Indoor Tourist' } : look === 'km' ? { kind: 'km', left: 5 - i, grade: 7.4 }
       : { kind: 'bend', look, n: 7 + i, ele: 1210, turn: i % 2 ? -1 : 1 };
     putSign(W, W.signs, { x, y, z: 0, dir: Math.PI / 2, ...says });
   } }) },

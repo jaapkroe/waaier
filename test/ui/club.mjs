@@ -18,7 +18,7 @@ const shot = async (r, name) => { if (out) await r.page.screenshot({ path: `${ou
 // Five places: four riders without a browser fill the room. A club of
 // CLUBS, with the key of its host.
 const KEY = '0123456789abcdef0123';
-const dir = mkdtempSync(join(tmpdir(), 'velovous-clubs-'));
+const dir = mkdtempSync(join(tmpdir(), 'indoor-tourist-clubs-'));
 const env = { MAX_RIDERS: '5', CLUBS: `dinsdag-team host=${KEY}`, CLUBS_FILE: join(dir, 'clubs.jsonl') };
 let stop = await serve(env);
 const b = await launch();

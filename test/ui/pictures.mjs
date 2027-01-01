@@ -7,7 +7,7 @@
 // edges sharp and its colours as they were (view/upscale.js).
 // And every shader program of a world is well, at every level of detail,
 // in summer and in winter: here also where there is no world.
-// node test/ui/pictures.mjs; VELOVOUS_UI_BROWSER=firefox: in Firefox, as GitHub does too.
+// node test/ui/pictures.mjs; INDOOR_TOURIST_UI_BROWSER=firefox: in Firefox, as GitHub does too.
 import assert from 'node:assert/strict';
 import { URL as APP, launch, serve } from './lib.mjs';
 

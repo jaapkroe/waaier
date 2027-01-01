@@ -1,4 +1,4 @@
-module velovous
+module indoortourist
 
 go 1.24
 

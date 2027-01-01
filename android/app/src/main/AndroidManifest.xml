@@ -27,7 +27,7 @@
         android:label="@string/app_name"
         android:networkSecurityConfig="@xml/network"
         android:supportsRtl="false"
-        android:theme="@style/Velovous">
+        android:theme="@style/IndoorTourist">
 
         <!-- Turned, folded or split, the page stays: a ride does not start again. -->
         <activity

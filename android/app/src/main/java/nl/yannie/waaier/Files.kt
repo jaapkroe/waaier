@@ -64,6 +64,6 @@ class Files(private val context: Context) {
     companion object {
         /** A name for a file: the last part, nothing that climbs out of the folder. */
         fun name(asked: String): String =
-            asked.substringAfterLast('/').substringAfterLast('\\').replace(':', '-').takeUnless { it.isEmpty() || it == "." || it == ".." } ?: "velovous"
+            asked.substringAfterLast('/').substringAfterLast('\\').replace(':', '-').takeUnless { it.isEmpty() || it == "." || it == ".." } ?: "indoor-tourist"
     }
 }

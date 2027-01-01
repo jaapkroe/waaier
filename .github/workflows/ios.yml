@@ -63,8 +63,8 @@ jobs:
           cd ios && APP_VERSION=$(cat ../app/version.txt) xcodegen
       - name: Server for the probe
         run: |
-          go build -o velovous-server ./server
-          BAKE=off TILES=off ./velovous-server -web web > server.log 2>&1 &
+          go build -o indoor-tourist-server ./server
+          BAKE=off TILES=off ./indoor-tourist-server -web web > server.log 2>&1 &
           for i in $(seq 30); do curl -fs localhost:8111/api/health && exit 0; sleep 1; done
           cat server.log; echo "::error::the server did not start"; exit 1
       - name: Build and probe on a simulator
@@ -92,7 +92,7 @@ jobs:
           for try in 1 2; do
             xcrun simctl bootstatus "$udid" -b || true
             rm -rf probe.xcresult
-            xcodebuild test -project ios/Velovous.xcodeproj -scheme Velovous \
+            xcodebuild test -project ios/IndoorTourist.xcodeproj -scheme IndoorTourist \
               -resultBundlePath probe.xcresult \
               -destination "id=$udid" CODE_SIGNING_ALLOWED=NO 2>&1 | tee test.log | tail -40 && break
             if [ $try = 1 ] && grep -q 'Failed to launch' test.log; then
@@ -110,7 +110,7 @@ jobs:
         timeout-minutes: 12
         run: |
           npm i --no-save playwright && npx playwright install webkit
-          VELOVOUS_UI_BROWSER=webkit node test/ui/app.mjs shots
+          INDOOR_TOURIST_UI_BROWSER=webkit node test/ui/app.mjs shots
       # The pictures small, as text in the log too (a JPEG in base64).
       - name: What the probes saw
         if: always()
@@ -141,10 +141,10 @@ jobs:
             node app/bundle.mjs --worlds
           fi
           set -o pipefail
-          xcodebuild archive -project ios/Velovous.xcodeproj -scheme Velovous \
-            -destination 'generic/platform=iOS' -archivePath build/Velovous.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 \
+          xcodebuild archive -project ios/IndoorTourist.xcodeproj -scheme IndoorTourist \
+            -destination 'generic/platform=iOS' -archivePath build/IndoorTourist.xcarchive CODE_SIGNING_ALLOWED=NO 2>&1 \
             | tee archive.log | tail -20 || { grep -E 'error:' archive.log | head -20 | sed 's/^/::error::/'; exit 1; }
-          app=build/Velovous.xcarchive/Products/Applications/Velovous.app
+          app=build/IndoorTourist.xcarchive/Products/Applications/IndoorTourist.app
           # App Store Connect refuses an app without its privacy manifest,
           # and the app is nothing without its page; the probe is not for riders.
           for f in PrivacyInfo.xcprivacy takeover.js app/index.html app/app.json app/worlds/huez.bin; do
@@ -172,7 +172,7 @@ jobs:
           ASC_KEY_ID=$(printf %s "$ASC_KEY_ID" | tr -d '[:space:]')
           ASC_ISSUER_ID=$(printf %s "$ASC_ISSUER_ID" | tr -d '[:space:]')
           TEAM=$(printf %s "$TEAM" | tr -d '[:space:]')
-          app=build/Velovous.xcarchive/Products/Applications/Velovous.app
+          app=build/IndoorTourist.xcarchive/Products/Applications/IndoorTourist.app
           info() { /usr/libexec/PlistBuddy -c "Print :$1" "$app/Info.plist"; }
           key=$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8
           printf '%s\n' "$ASC_KEY" > "$key"
@@ -188,7 +188,7 @@ jobs:
           codesign --force --sign - --timestamp=none --generate-entitlement-der \
             --entitlements "$RUNNER_TEMP/app.entitlements" "$app"
           set -o pipefail
-          xcodebuild -exportArchive -archivePath build/Velovous.xcarchive -exportPath build/export \
+          xcodebuild -exportArchive -archivePath build/IndoorTourist.xcarchive -exportPath build/export \
             -exportOptionsPlist "$RUNNER_TEMP/export.plist" -allowProvisioningUpdates \
             -authenticationKeyPath "$key" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID" 2>&1 \
             | tee export.log | tail -30 || { grep -iE 'error' export.log | head -20 | sed 's/^/::error::/'; exit 1; }

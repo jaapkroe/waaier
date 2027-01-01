@@ -49,7 +49,7 @@ const endurainHere = (route, req) => {
   json(200, job[1].length ? { status: 'succeeded', activity_ids: job[1] } : { status: 'failed', error_code: 'no_activities_found', activity_ids: [] });
 };
 const tiles = await tileHost();
-const games = mkdtempSync(join(tmpdir(), 'velovous-games-'));
+const games = mkdtempSync(join(tmpdir(), 'indoor-tourist-games-'));
 const stop = await serve({ TILE_URL: tiles.url, TILE_CREDIT: 'CyclOSM' }, ['-games', games]);
 // The records of rides: the server's own, of its start, aside.
 const logged = () => readdirSync(games).flatMap(f => readFileSync(join(games, f), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)))
@@ -77,7 +77,7 @@ try {
   await page.getByText('Vul het adres van je Endurain in.').waitFor();
   await addr.fill('http://thuis.example.org:8080');
   await press('Koppel Endurain');
-  await page.getByText('Dit adres kan Velovous niet gebruiken.', { exact: false }).waitFor();
+  await page.getByText('Dit adres kan Indoor Tourist niet gebruiken.', { exact: false }).waitFor();
   await addr.fill('Endurain.Example.org/');
   assert.equal(await page.getByRole('link', { name: 'Beveiliging in je Endurain' }).getAttribute('href'), `${MINE}/settings/security`);
   await field.fill('iets anders');
@@ -184,10 +184,10 @@ try {
     app.go('summary', { ride: (await rides.all())[0] });
   });
   const [file] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Deel het FIT-bestand' }).click()]);
-  assert.match(file.suggestedFilename(), /^velovous-\d{4}-\d\d-\d\d-\d{4}\.fit$/);
+  assert.match(file.suggestedFilename(), /^indoor-tourist-\d{4}-\d\d-\d\d-\d{4}\.fit$/);
   const bytes = await (await import('node:fs/promises')).readFile(await file.path());
   assert.equal(bytes.subarray(8, 12).toString(), '.FIT');
-  await page.getByText(/^Bewaard als velovous-/).waitFor();
+  await page.getByText(/^Bewaard als indoor-tourist-/).waitFor();
   // Strava not linked: Strava by hand comes first, the file saved, and its
   // upload page opened. And the way to Koppelen.
   assert.deepEqual(await page.locator('.send > button.btn').allInnerTexts(), ['Zet op Strava', 'Zet op Garmin', 'Apps koppelen'], 'Endurain has it already');
@@ -255,7 +255,7 @@ try {
   const sentIcu = icu.find(x => x.path === '/api/intervals/upload');
   assert.equal(sentIcu.id, 'i12345');
   assert.equal(sentIcu.q.get('name'), name);
-  assert.match(sentIcu.q.get('description'), /^.+\. Gemiddeld \d+ W, NP \d+ W, TSS \d+\. Gereden met Velovous\.$/);
+  assert.match(sentIcu.q.get('description'), /^.+\. Gemiddeld \d+ W, NP \d+ W, TSS \d+\. Gereden met Indoor Tourist\.$/);
   assert.equal(sentIcu.body.subarray(8, 12).toString(), '.FIT');
   assert.equal(await page.evaluate(async () => (await (await import('/js/store.js')).rides.all())[0].intervals), 'i77', 'kept with the ride');
   console.log('ok  intervals.icu connected with its id and key; a ride sent with a tap, its name and a few lines, and a link to it');
@@ -543,11 +543,11 @@ try {
   await tilesAt(Number(zoom));
   assert.deepEqual(await road(), whole);
   assert.equal(await all.isVisible(), false);
-  // Through the server: the host was asked as Velovous, without the rider's
+  // Through the server: the host was asked as Indoor Tourist, without the rider's
   // address, and the browser asked nothing outside.
   const atZ = tiles.asked.filter(x => x.url.includes(`/${zoom}/`));
   assert.ok(atZ.length >= phone.n && atZ.every(x => /^\/[abc]\//.test(x.url)), tiles.asked.map(x => x.url).join());
-  assert.ok(tiles.asked.every(x => /^Velovous\/\S+ \(\+https:\/\/github\.com\/jaapkroe\/waaier\)$/.test(x.head['user-agent']) && !x.head['x-forwarded-for']));
+  assert.ok(tiles.asked.every(x => /^IndoorTourist\/\S+ \(\+https:\/\/github\.com\/jaapkroe\/waaier\)$/.test(x.head['user-agent']) && !x.head['x-forwarded-for']));
   assert.deepEqual(j.outside, []);
   await jp.getByRole('button', { name: /intensiteit \(IF\)/ }).click();
   await jp.getByRole('dialog', { name: 'Intensiteit (IF)' }).getByText(/^In deze rit: \d+ W gedeeld door je FTP van 250 W\.$/).waitFor();
@@ -804,12 +804,12 @@ try {
   await jp.getByRole('radio', { name: 'Ritten' }).click();
   const count = await jp.evaluate(async () => (await (await import('/js/store.js')).rides.all()).length);
   const [json] = await Promise.all([jp.waitForEvent('download'), jp.getByRole('button', { name: 'Bewaar alles in één bestand' }).click()]);
-  assert.match(json.suggestedFilename(), /^velovous-\d{4}-\d\d-\d\d\.json$/);
+  assert.match(json.suggestedFilename(), /^indoor-tourist-\d{4}-\d\d-\d\d\.json$/);
   const kept = JSON.parse(await readFile(await json.path(), 'utf8'));
   assert.equal(kept.rides.length, count);
   assert.equal(kept.settings.me.name, 'Joris');
   const [zipped] = await Promise.all([jp.waitForEvent('download'), jp.getByRole('button', { name: 'Alle ritten als FIT (zip)' }).click()]);
-  assert.match(zipped.suggestedFilename(), /^velovous-\d{4}-\d\d-\d\d-fit\.zip$/);
+  assert.match(zipped.suggestedFilename(), /^indoor-tourist-\d{4}-\d\d-\d\d-fit\.zip$/);
   const z = await readFile(await zipped.path());
   assert.equal(z.readUInt32LE(0), 0x04034b50);
   assert.equal(z.readUInt16LE(z.length - 12), count, 'a FIT file for each ride');
@@ -818,7 +818,7 @@ try {
   await np.evaluate(async () => (await import('/js/main.js')).app.go('rides'));
   await np.getByText('Nog geen ritten.', { exact: false }).waitFor();
   await np.locator('input[type=file]').setInputFiles({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"rides":[]}') });
-  await np.getByText('Dit is geen back-up van Velovous.').waitFor();
+  await np.getByText('Dit is geen back-up van Indoor Tourist.').waitFor();
   await np.locator('input[type=file]').setInputFiles(await json.path());
   const back = np.getByRole('dialog', { name: 'Back-up terugzetten' });
   await back.getByText(`Nieuw hier: ${count} ritten.`).waitFor();

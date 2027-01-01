@@ -1,6 +1,6 @@
 import SwiftUI
 
-// Velovous on an iPhone or iPad (docs/apps.md): one scene with the web app,
+// Indoor Tourist on an iPhone or iPad (docs/apps.md): one scene with the web app,
 // which lies in this app (SiteFiles), in a WKWebView, and what WebKit in an
 // app lacks added by the shell: Bluetooth for the trainer and the sensors,
 // the share sheet, the screen kept on. The page reaches under the notch and
@@ -8,7 +8,7 @@ import SwiftUI
 // the safe-area insets of its CSS). During a ride the status bar and the
 // home indicator are gone.
 @main
-struct VelovousApp: App {
+struct IndoorTouristApp: App {
     @ObservedObject private var ride = Ride.now
 
     var body: some Scene {

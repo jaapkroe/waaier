@@ -111,7 +111,7 @@ const META = {
 export function ride(r) {
   if (!r || typeof r !== 'object' || !Number.isSafeInteger(r.id) || r.id <= 0 || !r.meta || typeof r.meta !== 'object' || !Array.isArray(r.samples)) return null;
   if (r.samples.length < 30 || !r.samples.every(s => Array.isArray(s) && s.length >= 9 && s.length <= 11 && s.every(x => x === null || num(x)))) return null;
-  const meta = { ...r.meta, start: r.id, name: text(r.meta.name, 100) || 'Velovous', ftp: num(r.meta.ftp) ? r.meta.ftp : 0 };
+  const meta = { ...r.meta, start: r.id, name: text(r.meta.name, 100) || 'Indoor Tourist', ftp: num(r.meta.ftp) ? r.meta.ftp : 0 };
   if (!Array.isArray(meta.partners) || !meta.partners.every(p => typeof p === 'string')) delete meta.partners;
   for (const k of ['road', 'code']) if (meta[k] !== undefined && typeof meta[k] !== 'string') delete meta[k];
   // Of what the screens read, as the app keeps it; else not at all.

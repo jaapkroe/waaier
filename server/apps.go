@@ -15,7 +15,7 @@ import (
 // do more than any program can that asks this server.
 
 // appOrigins: where the apps' own pages come from: on an iPhone the scheme
-// of ios/Velovous/SiteFiles.swift, on Android the address WebViewAssetLoader
+// of ios/IndoorTourist/SiteFiles.swift, on Android the address WebViewAssetLoader
 // keeps for what is in an app, which is on no network.
 var appOrigins = []string{"waaier://app", "https://appassets.androidplatform.net"}
 

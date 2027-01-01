@@ -183,7 +183,7 @@ export function editor(workout, done, old = false) {
     const about = Array.isArray(workout?.about) ? T(...workout.about) : workout?.about || '';
     if (!valid({ steps })) { note(T('Te lang: een training heeft hooguit 300 stappen.', 'Too long: a workout has at most 300 steps.',
       'Zu lang: Ein Training hat höchstens 300 Schritte.', 'Trop long : un entraînement a 300 étapes au maximum.'), { kind: 'bad' }); return; }
-    const file = name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'velovous';
+    const file = name.replace(/[^\p{L}\p{N} _-]+/gu, '').trim().replace(/\s+/g, '-') || 'indoor-tourist';
     saveFile(kind === 'zwo' ? new File([toZwo({ name, about, steps })], file + '.zwo', { type: 'application/xml' })
       : new File([workoutFit({ name, steps }, { allOut: T('Alles wat je hebt', 'All out',
         'Alles, was du hast', 'À fond') })], file + '.fit', { type: 'application/octet-stream' }));
