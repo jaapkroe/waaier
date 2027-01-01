@@ -1439,6 +1439,19 @@ test('the road goes under an arch through a tower on its bridge, and only betwee
   assert.equal(river({ parts: wings }).s.stats.bridges.hung, 0, 'two palaces round its ends');
 });
 
+// The Rijksmuseum, which the map has as blocks across our road: its passage is open, as its mark says (landmarks.js). Any other building
+// across the road is left out.
+test('the road goes through the passage of the Rijksmuseum, and through no other building', () => {
+  const ring = (x, y, a, b) => [[x - a, y - b], [x + a, y - b], [x + a, y + b], [x - a, y + b]], parts = [[ring(0, 300, 30, 12), 27, 0, 'gabled', 8, '', '']];
+  // Within its mark, but off the vaults and pillars that lie the way of the real one.
+  const [here, there] = [[52.35944, 4.88562], [52.1, 5.1]].map(([lat, lon]) => corners(world({ z: () => 100, land: 1, from: [lat - 300 / M, lon], parts }).s, 'near')
+    .filter(([x, y]) => Math.abs(x) < 31 && Math.abs(y - 300) < 11));
+  const high = (all, x0, x1) => all.filter(([x, , z]) => x >= x0 && x <= x1 && z > 100.5).map(([, , z]) => z - 100);
+  assert.ok(Math.min(...high(here, -3, 3)) > 4, `something ${Math.min(...high(here, -3, 3))} m up over the road`);
+  assert.ok(Math.max(...high(here, -31, 31)) > 20, 'the building stands');
+  assert.ok(Math.max(0, ...high(there, -31, 31)) < 15, 'another across the road is left out');
+});
+
 // A river 300 m wide, as the Thames at Westminster: what the map does not say, an arch over the road, is not made up.
 test('a long bridge over a river stands on piers, with an arch only where landmarks.js knows one', () => {
   const at = from => world({ from, z: (x, y) => (y > 145 && y < 455 ? 92 : 100), runs: () => 100, style: 'nl', country: 'NL', land: (x, y) => (y > 150 && y < 450 ? WATER : 4),

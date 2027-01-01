@@ -931,7 +931,8 @@ function timber(F, side, z0, zt, floors, c) {
 // ground (under) is closed below, and where it is a roof over an open floor (a
 // forecourt's) it has posts. of: what its walls are made of, where the map does
 // not say; F: for the windows in one that is flat on top, near only, no tower's: in bands, or
-// as an old house of region R has them (isOld); rise(x, y): the ground's height; covered(x, y, z): whether another part is there.
+// as an old house of region R has them (isOld), and where R's storey says how high each is, under a pitched roof too and with a band of stone
+// at each; rise(x, y): the ground's height; covered(x, y, z): whether another part is there.
 const DOMES = new Set(['dome', 'onion', 'round', 'spherical']);
 export function part(P, ring, z0, z1, { roof, rh, fc, rc }, wall, roofC, under, { of = 0, F = null, R = null, rise = () => z0, covered = () => false } = {}) {
   const r = area(ring) < 0 ? [...ring].reverse() : ring, n = r.length;
@@ -949,10 +950,14 @@ export function part(P, ring, z0, z1, { roof, rh, fc, rc }, wall, roofC, under, 
     const l = Math.hypot(mx - x, my - y) || 1, px = x + ((mx - x) / l) * 0.8, py = y + ((my - y) / l) * 0.8, g = rise(px, py);
     if (z0 - g > 2 && z0 - g < 9 && !covered(px, py, z0 - 0.5)) P.cyl(px, py, g - 0.2, z0, 0.14, 0.14, 8, wall);
   }
-  if (F && !under && !h && z1 - z0 > 3 && Math.abs(area(r)) > (R ? 60 : 150)) {
-    const floors = Math.max(1, Math.round((z1 - z0) / 3.3)), storey = (z1 - z0) / floors, bay = R ? R.bay : 4.2;
+  if (F && (R?.storey || (!under && !h)) && zt - z0 > 3 && Math.abs(area(r)) > (R ? 60 : 150)) {
+    const floors = Math.max(1, Math.round((zt - z0) / (R?.storey || 3.3))), storey = (zt - z0) / floors, bay = R ? R.bay : 4.2;
     for (let i = 0; i < n; i++) {
       const s = new Side(r[i], r[(i + 1) % n]), bays = Math.max(1, Math.floor((s.w - 0.6) / bay)), w = s.w / bays;
+      for (let f = 1; R?.storey && f <= floors; f++) {
+        const [a, b] = [0, s.w].map(m => s.at(m, 0.02, z0 + f * storey - 0.3));
+        F.plank(a, b, 0.14, 0.45, hex(R.courseOf), undefined, { of: 'stone', small: false });
+      }
       if (s.w > 1.1) for (let f = 0; f < floors; f++) for (let k = 0; k < bays; k++) {
         const m = (k + 0.5) * w, z = z0 + f * storey + 1.2, [ox, oy] = s.at(m, 0.6, 0), [x, y] = s.at(m, 0, 0);
         if (rise(ox, oy) >= z - 0.1 || covered(ox, oy, z)) continue;

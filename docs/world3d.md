@@ -396,9 +396,9 @@ The buildings by which you know a road, and which the map has only as an outline
 or not at all: the tower on the Ventoux, the church in the lake of Bled, the
 winding towers of Arenberg, the stand by the track of Roubaix, the chapel on the
 Muur of Geraardsbergen, the cyclists' chapel on the Ghisallo, the Eiffel Tower,
-the Colosseum, the Piazza del Campo with its tower, the piers in the
-Oosterschelde. Each is at its place on earth (`landmarks.js`), so a GPX of your
-own that passes there has them too.
+the Colosseum, the Piazza del Campo with its tower, the Rijksmuseum with the
+road through its passage, the piers in the Oosterschelde. Each is at its place
+on earth (`landmarks.js`), so a GPX of your own that passes there has them too.
 
 ### Signs
 

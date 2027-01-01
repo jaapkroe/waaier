@@ -207,16 +207,17 @@ export function drawHouses(W) {
     }
     return inside ? 0 : best;
   };
-  // A tower on a bridge that the road goes through (Tower Bridge's), which the map has as one block from the deck up: over the road it begins
-  // ARCH m over the deck, and below that it stands in the water on what is left of it on both sides.
+  // What the road goes through, as the map has it a block: a tower on a bridge (Tower Bridge's), from the deck up, and a building with a
+  // passage (landmarks.js's through: [half its width, its height]). Over the road it begins ARCH m, or the passage's height, over that, and
+  // below it stands on what is left of it on both sides.
   const ARCH = 7.5;
   function arched(q, z) {
-    const off = offRing(q.ring), through = [];
-    around(q.x, q.y, q.r, (p, n) => { if (deck[n] && off(p.x, p.y) === 0) through.push(p); });
-    const p = through[through.length >> 1], up = p && p.z + ARCH - z;
-    if (!p || z + q.bottom > p.z + ARCH || q.top < up + 3) return [q];
-    const ca = Math.cos(p.dir), sa = Math.sin(p.dir), side = e => halved(q.ring, ([x, y]) => e * ((x - p.x) * ca - (y - p.y) * sa) - p.q.w / 2 - 0.8);
-    const legs = [1, -1].map(side).filter(ring => ring.length > 2).map(ring => ({ ...q, ...ringed(ring), bottom: 0, top: up, map: { ...q.map, roof: '', rh: 0 } }));
+    const off = offRing(q.ring), through = [], way = dressAt(q.x, q.y)?.dress.through;
+    around(q.x, q.y, q.r, (p, n) => { if ((way || deck[n]) && off(p.x, p.y) === 0) through.push(p); });
+    const p = through[through.length >> 1], [half, high] = way || [p && p.q.w / 2 + 0.8, ARCH], up = p && p.z + high - z;
+    if (!p || z + q.bottom > p.z + high || q.top < up + 3) return [q];
+    const ca = Math.cos(p.dir), sa = Math.sin(p.dir), side = e => halved(q.ring, ([x, y]) => e * ((x - p.x) * ca - (y - p.y) * sa) - half);
+    const legs = [1, -1].map(side).filter(ring => ring.length > 2).map(ring => ({ ...q, ...ringed(ring), bottom: 0, top: up, leg: true, map: { ...q.map, roof: '', rh: 0 } }));
     return [{ ...q, bottom: up }, ...legs];
   }
   // One that is all roof, with nothing of the map's under it (the gate of Tower Bridge on the north bank, the dome of a cinema), has its
@@ -240,7 +241,7 @@ export function drawHouses(W) {
       if (deck[n] && p.x >= bx0 && p.x <= bx1 && p.y >= by0 && p.y <= by1) zs.push(p.z);
     });
     const g = all.filter(q => !(q.bottom > 0 && q.top - q.bottom <= 3 && zs.some(zr => z + q.bottom >= zr - 2 && z + q.bottom <= zr + 15)))
-      .map(walled).flatMap(q => (zs.length ? arched(q, z) : [q]));
+      .map(walled).flatMap(q => arched(q, z));
     partsOf.deck += all.length - g.length;
     if (!g.length) continue;
     const [x0, y0, x1, y1] = box(g);
@@ -271,7 +272,8 @@ export function drawHouses(W) {
       const of = made(its.front === 'stone' && q.top - q.bottom > 11 ? 'plaster' : its.front), region = mark?.dress.look ? mark.R : S;
       const R = isOld(region, { ht: q.top, more: q.map }) ? region : null;
       const more = { ...q.map, ...mark?.dress.more, ...(crown && q.bottom >= crown.from ? crown.more : null) };
-      if (P) part(P, ring, q.bottom > 0 ? z0 + q.bottom : z0 - 0.3, z0 + q.top, more, its.wall, its.roofC, q.bottom > 0, { of, F: mark?.dress.solid ? null : F, rise, covered, R });
+      if (P) part(P, ring, q.bottom > 0 ? z0 + q.bottom : z0 - 0.3, z0 + q.top, more, its.wall, its.roofC, q.bottom > 0,
+        { of, F: mark?.dress.solid || q.leg ? null : F, rise, covered, R });
       const key = cellKey(Math.floor(qx / BUCKET), Math.floor(qy / BUCKET));
       (built.get(key) || built.set(key, []).get(key)).push([qx, qy, 1, 0, (q.box[2] - q.box[0]) / 2, (q.box[3] - q.box[1]) / 2]);
     }
