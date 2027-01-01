@@ -1,7 +1,7 @@
 // The sounds: cues (sounds.js, CUES), the surroundings of the road and, for
 // who wants it, a voice. All made here in the browser (Web Audio); nothing is
 // fetched, and nothing goes anywhere. docs/sound.md.
-import { CALL, CALLS, CUES, LOOP, NEAR } from './engine/sounds.js';
+import { CALL, CALLS, CUES, FADE, LOOP, NEAR } from './engine/sounds.js';
 import { store } from './store.js';
 import { lang } from './ui.js';
 
@@ -27,7 +27,7 @@ let spoken = -Infinity; // when someone in the call was last heard
 let inCall = false;
 let talking = false;   // the voice
 let saying = 0;        // ... and what it is about to say
-const cut = new Map(); // name → its sound, rendered once
+export const cut = new Map(); // name → its sound, rendered once
 const due = new Set(); // the cues that have not ended yet
 let all = false;       // ... each of them
 
@@ -72,12 +72,37 @@ function rest() {
 async function render() {
   // The crowds, of hundreds of notes, last: the start may be seconds away.
   for (const [name, notes] of Object.entries({ ...CUES, ...CALLS }).sort((a, b) => a[1].length - b[1].length)) {
-    const len = Math.max(...notes.map(([t, , l]) => t + l)) + 0.1;
-    const off = new OfflineAudioContext(1, Math.ceil(len * ctx.sampleRate), ctx.sampleRate);
-    for (const [t, hz, l, level, kind] of notes) note(off, off.destination, kind, t, hz, l, level);
-    cut.set(name, await off.startRendering());
+    cut.set(name, await (notes[0][5] ? crowd : made)(notes, ctx.sampleRate));
   }
   all = true;
+}
+
+// Notes as a sound.
+export async function made(notes, rate) {
+  const off = new OfflineAudioContext(1, Math.ceil((lasts(notes) + 0.1) * rate), rate);
+  for (const [t, hz, l, level, kind] of notes) note(off, off.destination, kind, t, hz, l, level);
+  return off.startRendering();
+}
+const lasts = notes => Math.max(...notes.map(([t, , l]) => t + l));
+
+// The same for a crowd, whose notes say where they come from (from): each
+// shout and clap is made once at some heights, and played from there higher or
+// lower. What sounds on past the LOOP comes round at its start, so that one
+// does not hear it go round.
+export async function crowd(notes, rate) {
+  const off = new OfflineAudioContext(2, Math.ceil((lasts(notes) + ECHO) * rate), rate), place = from(off), takes = new Map();
+  for (const [t, hz, l, level, kind, at] of notes) {
+    const near = 2 ** (Math.round(4 * Math.log2(hz)) / 4), key = `${kind} ${near} ${l}`;
+    if (!takes.has(key)) takes.set(key, await made([[0, near, l, 1, kind]], rate));
+    const n = off.createBufferSource(), g = gain(off, level);
+    n.buffer = takes.get(key);
+    n.playbackRate.value = hz / near;
+    n.connect(g).connect(place(at));
+    n.start(t);
+  }
+  const sound = await off.startRendering(), end = Math.round(LOOP * rate);
+  for (const d of [0, 1].map(i => sound.getChannelData(i))) for (let k = end; k < d.length; k++) d[k - end] += d[k];
+  return sound;
 }
 
 // ---------- the cues ----------
@@ -188,7 +213,8 @@ class Scene {
       this.on[kind] = { g, pan };
       return pan;
     };
-    const water = steady('stream'), people = source(cut.get('crowd'), steady('crowd'));
+    const water = steady('stream'), people = source(cut.get('crowd'), (this.air = filter(ctx, 'lowpass', 1000, 0.5)));
+    this.air.connect(steady('crowd'));
     for (const [hz, q, level] of [[700, 0.8, 0.5], [2400, 0.7, 0.35]]) src.connect(filter(ctx, 'bandpass', hz, q)).connect(gain(ctx, level)).connect(water);
     Object.assign(people, { loop: true, loopEnd: LOOP });
     people.start(0, Math.random() * LOOP);
@@ -208,6 +234,7 @@ class Scene {
       const [one, level] = most(kind);
       ramp(x.g.gain, Math.min(1, (kind === 'crowd' ? 0.5 : 0.18) * level));
       if (one) ramp(x.pan.pan, one.pan);
+      if (one && kind === 'crowd') ramp(this.air.frequency, 1000 * 18 ** one.gain); // from afar the roar alone, then each clap
     }
     this.#now('bird', birds?.rate ? 60 / birds.rate : 0, () => [birds.calls[Math.floor(between(0, birds.calls.length))], between(0.15, 0.6), between(-0.9, 0.9)]);
     const some = near.filter(o => NEAR[o.kind].length);
@@ -271,6 +298,32 @@ function noiseOf(c) {
   return noise;
 }
 
+// Where the people of a crowd stand, [side, how far]: gives what a note of
+// theirs goes to. Near by it comes from its side as it is; the further, the
+// duller, and the more of it comes back from all round: from far the voices
+// run together into a roar.
+const ECHO = 1.1; // s
+function from(c) {
+  const all = gain(c, 1), echo = c.createConvolver(), back = c.createBuffer(2, ECHO * c.sampleRate, c.sampleRate), places = new Map();
+  for (let i = 0, s = 7; i < 2; i++) {
+    const d = back.getChannelData(i);
+    for (let k = 0; k < d.length; k++) { s = (s * 16807) % 2147483647; d[k] = (s / 1073741823.5 - 1) * Math.exp((-5 * k) / d.length); }
+  }
+  echo.buffer = back;
+  echo.connect(gain(c, 1.4)).connect(all).connect(c.destination);
+  return ([side, far]) => {
+    const key = `${Math.round(side * 4)} ${Math.round(far * 5)}`;
+    if (!places.has(key)) {
+      const pan = c.createStereoPanner(), dull = filter(c, 'lowpass', 9000 - 5500 * far, 0.5);
+      pan.pan.value = side * 0.9;
+      dull.connect(pan).connect(gain(c, 1 - far)).connect(all);
+      pan.connect(gain(c, 0.1 + 0.9 * far)).connect(echo);
+      places.set(key, dull);
+    }
+    return places.get(key);
+  };
+}
+
 // The struck ones, as sines: [times the pitch, level, how long of the length].
 const STRUCK = {
   pip: [[1, 1, 1], [2, 0.15, 1]], bell: [[1, 1, 1], [2, 0.35, 0.6], [3.01, 0.15, 0.35]],
@@ -278,13 +331,19 @@ const STRUCK = {
   clonk: [[1, 1, 0.5], [1.48, 0.8, 0.4], [2.7, 0.4, 0.25], [4.3, 0.25, 0.15]],
 };
 // The voices, through formants: [Hz, how sharp, level], and how the pitch
-// runs (shares of it, evenly spread).
+// runs (shares of it, evenly spread). Of who calls a word the mouth moves, so
+// those Hz run as well; rasp: how hoarse; loud: how loud, evenly spread.
 const VOICE = {
   moo: { formants: [[320, 4, 1], [760, 5, 0.5]], pitch: [0.85, 1.05, 1, 0.8] },
   gull: { formants: [[1400, 3, 1], [2800, 4, 0.7]], pitch: [0.8, 1.1, 1, 0.75] },
-  hey: { formants: [[560, 4, 1], [1850, 6, 0.9], [2700, 6, 0.6]], pitch: [0.85, 1.18, 1.12, 0.8] },
-  yeah: { formants: [[780, 4, 1], [1450, 5, 0.9], [2700, 6, 0.5]], pitch: [0.85, 1.2, 1.15, 0.95, 0.7] },
-  woo: { formants: [[380, 3, 1], [880, 5, 0.55], [2400, 7, 0.12]], pitch: [0.75, 1.25, 1.35, 1.2] },
+  hey: { formants: [[[760, 720, 560], 4, 1], [[1700, 1900, 2200], 7, 0.9], [2800, 7, 0.45]], pitch: [0.9, 1.06, 1.08, 1.05, 0.9], rasp: 0.3 },
+  yeah: { formants: [[[650, 920, 960, 940, 880], 4, 1], [[2000, 1700, 1400, 1250], 6, 0.9], [2800, 7, 0.4]], pitch: [0.88, 1.06, 1.09, 1.08, 1.05, 0.9], rasp: 0.3 },
+  woo: { formants: [[[450, 540, 600], 4, 1], [[800, 950, 1000], 6, 0.7], [2600, 7, 0.15]], pitch: [0.8, 1.1, 1.28, 1.3, 1.22, 1.05], rasp: 0.12 },
+  allez: { formants: [[[800, 820, 480, 560, 480], 5, 1], [[1350, 1400, 1600, 1900, 2100], 6, 0.9], [2750, 7, 0.4]], pitch: [0.9, 0.95, 0.95, 1.2, 0.95],
+    rasp: 0.2, loud: [0, 0.9, 0.8, 0.4, 1, 0.9, 0] },
+  hup: { formants: [[[520, 560, 480], 5, 1], [[1000, 1100, 1000], 6, 0.8], [2500, 7, 0.35]], pitch: [1.05, 1.1, 0.95], rasp: 0.35, loud: [0, 1, 0.9, 0.5, 0] },
+  bravo: { formants: [[[650, 820, 780, 450, 500, 460], 5, 1], [[1200, 1350, 1300, 900, 850, 800], 6, 0.8], [2650, 7, 0.35]], pitch: [0.9, 1.1, 1, 1.15, 1.1, 0.85],
+    rasp: 0.2, loud: [0, 0.9, 1, 0.35, 0.9, 1, 0.7, 0] },
   quack: { formants: [[900, 4, 1], [1700, 5, 0.8], [2900, 5, 0.4]], pitch: [1, 1.05, 0.9] },
 };
 
@@ -333,12 +392,32 @@ function note(c, to, kind, t, hz, len, level) {
     up(level, 0.001);
     away();
     hiss().connect(f).connect(g);
-  } else if (kind === 'click' || kind === 'clap') {
+  } else if (kind === 'click') {
     up(level, 0.001);
     away();
-    hiss().connect(filter(c, 'bandpass', hz || 2600, kind === 'clap' ? 1.2 : 2)).connect(g);
+    hiss().connect(filter(c, 'bandpass', hz || 2600, 2)).connect(g);
+  } else if (kind === 'clap') {
+    // Two hands: a crack, and the hollow between them.
+    up(level, 0.0008);
+    g.gain.exponentialRampToValueAtTime(level * 0.15, t + len * 0.25);
+    away();
+    const n = hiss();
+    for (const [by, q, l] of [[1, 2.5, 1.6], [2.2, 1.2, 0.8]]) n.connect(filter(c, 'bandpass', hz * by, q)).connect(gain(c, l)).connect(g);
+  } else if (kind === 'hands') {
+    // A great many that clap: as it crackles.
+    const n = c.createBufferSource(), d = (n.buffer = c.createBuffer(1, len * c.sampleRate, c.sampleRate)).getChannelData(0);
+    for (let k = 0, s = 3; k < d.length;) {
+      s = (s * 16807) % 2147483647;
+      d[k] = (s % 2 ? 1 : -1) * (0.2 + 0.8 * ((s % 997) / 997) ** 3) * 8;
+      k += 1 - Math.floor(Math.log(s / 2147483647) * (c.sampleRate / 220)); // so many a second
+    }
+    n.start(t);
+    up(level, FADE);
+    g.gain.setValueAtTime(level, end - FADE);
+    up(0, len);
+    for (const [by, q, l] of [[1, 1.5, 1], [2.1, 1, 0.6]]) n.connect(filter(c, 'bandpass', hz * by, q)).connect(gain(c, l)).connect(g);
   } else if (kind === 'bird' || kind === 'flute' || kind === 'whistle') {
-    const o = osc('sine', hz), bend = { bird: [1.35, 0.9], flute: [1.01, 0.98], whistle: [1.3, 0.8] }[kind];
+    const o = osc('sine', hz), bend = { bird: [1.35, 0.9], flute: [1.01, 0.98], whistle: [1.55, 1.25] }[kind];
     o.frequency.setValueAtTime(hz, t);
     o.frequency.exponentialRampToValueAtTime(hz * bend[0], t + len / 2);
     o.frequency.exponentialRampToValueAtTime(hz * bend[1], end);
@@ -359,11 +438,20 @@ function note(c, to, kind, t, hz, len, level) {
     hiss().connect(filter(c, 'bandpass', 3400, 0.9)).connect(gain(c, BAA.breath)).connect(body);
     body.connect(g);
   } else if (VOICE[kind]) {
-    const { formants, pitch } = VOICE[kind], o = osc('sawtooth', hz);
-    o.frequency.setValueCurveAtTime(Float32Array.from(pitch, x => x * hz), t, len);
-    up(level, Math.min(0.08, len / 4));
-    g.gain.setValueAtTime(level, t + len * 0.7);
-    away();
-    for (const [f, q, l] of formants) o.connect(filter(c, 'bandpass', f, q)).connect(gain(c, l)).connect(g);
+    const { formants, pitch, rasp, loud } = VOICE[kind], o = osc('sawtooth', hz), run = (param, list) => param.setValueCurveAtTime(Float32Array.from(list), t, len);
+    run(o.frequency, pitch.map(x => x * hz));
+    if (loud) run(g.gain, loud.map(x => x * level));
+    else {
+      up(level, Math.min(0.08, len / 4));
+      g.gain.setValueAtTime(level, t + len * 0.7);
+      away();
+    }
+    const breath = rasp && hiss().connect(gain(c, rasp));
+    for (const [f, q, l] of formants) {
+      const mouth = filter(c, 'bandpass', f.at ? f[0] : f, q);
+      if (f.at) run(mouth.frequency, f);
+      o.connect(mouth).connect(gain(c, l)).connect(g);
+      breath?.connect(mouth);
+    }
   }
 }

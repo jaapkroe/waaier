@@ -17,19 +17,19 @@ const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date
 // sound is at most. window.held: as before the first tap of a visit.
 const listen = ctx => ctx.addInitScript(() => {
   window.played = [];
-  window.peaks = [];
+  window.peaks = new Map();
   const [start, end, cut] = [AudioBufferSourceNode.prototype.start, AudioScheduledSourceNode.prototype.stop, OfflineAudioContext.prototype.startRendering];
   const state = Object.getOwnPropertyDescriptor(BaseAudioContext.prototype, 'state').get;
   Object.defineProperty(AudioContext.prototype, 'state', { get() { return window.held ? 'suspended' : state.call(this); } });
   OfflineAudioContext.prototype.startRendering = async function () {
     const made = await cut.call(this);
-    made.nth = window.peaks.push(made.getChannelData(0).reduce((a, x) => Math.max(a, Math.abs(x)), 0)) - 1;
+    window.peaks.set(made, [0, made.numberOfChannels - 1].flatMap(i => [...made.getChannelData(i)]).reduce((a, x) => Math.max(a, Math.abs(x)), 0));
     return made;
   };
   AudioBufferSourceNode.prototype.start = function (at = 0, ...rest) {
     const { currentTime, outputLatency } = this.context;
     window.audio = this.context;
-    if (this.buffer?.nth !== undefined) window.played.push(this.is = { nth: this.buffer.nth, at: Date.now() + (Math.max(at, currentTime) - currentTime + (at > currentTime ? Math.min(0.4, outputLatency || 0) : 0)) * 1000 });
+    if (window.peaks.has(this.buffer) && !(this.context instanceof OfflineAudioContext)) window.played.push(this.is = { buffer: this.buffer, at: Date.now() + (Math.max(at, currentTime) - currentTime + (at > currentTime ? Math.min(0.4, outputLatency || 0) : 0)) * 1000 });
     return start.call(this, at, ...rest);
   };
   // Two voices: one of the device, one that asks a server. What is said: [text, voice].
@@ -48,10 +48,11 @@ try {
   all.push(r);
   const { page } = r;
   const tap = (name, o = {}) => page.getByRole('button', { name, exact: true, ...o }).first().click();
-  const names = await page.evaluate(async () => { const { CALLS, CUES } = await import('/js/engine/sounds.js'); return Object.entries({ ...CUES, ...CALLS }).sort((a, b) => a[1].length - b[1].length).map(x => x[0]); });
+  // What sounded, by the name its sound is kept under: [{name, at, off}].
+  const played = page => page.evaluate(async () => { const { cut } = await import('/js/sound.js'), names = new Map([...cut].map(([k, v]) => [v, k])); return window.played.splice(0).map(({ buffer, at, off }) => ({ name: names.get(buffer), at, off })); });
   const calls = new Set(await page.evaluate(async () => Object.keys((await import('/js/engine/sounds.js')).CALLS)));
   // The cues since the last look that did sound, or will, in that order: [name, ms].
-  const cues = async () => (await page.evaluate(() => window.played.splice(0))).filter(x => !x.off).map(x => [names[x.nth], x.at]).filter(x => !calls.has(x[0])).sort((x, y) => x[1] - y[1]);
+  const cues = async () => (await played(page)).filter(x => !x.off).map(x => [x.name, x.at]).filter(x => !calls.has(x[0])).sort((x, y) => x[1] - y[1]);
   const on = () => peek(page, '(app) => (app.session?.wait > 0 ? 0 : app.session?.elapsed)');
   const seek = x => page.evaluate(async t => { (await import('/js/main.js')).app.session.op('seek', t); }, x);
   // When the workout's clock is, or was, at t s: ms.
@@ -74,8 +75,9 @@ try {
   assert.equal(await voice.getAttribute('aria-checked'), 'false');
   await voice.click();
   await page.keyboard.press('Escape');
-  await until('each sound made', async () => (await page.evaluate(() => window.peaks.length)) === names.length);
-  for (const [i, x] of (await page.evaluate(() => window.peaks)).entries()) assert.ok(x > 0.02 && x < 1, `${names[i]} peaks at ${x}`);
+  const peaks = () => page.evaluate(async () => { const { cut } = await import('/js/sound.js'), { CALLS, CUES } = await import('/js/engine/sounds.js');
+    return cut.size === Object.keys({ ...CUES, ...CALLS }).length && [...cut].map(([k, v]) => [k, window.peaks.get(v)]); });
+  for (const [name, x] of await until('each sound made', peaks)) assert.ok(x > 0.02 && x < 1, `${name} peaks at ${x}`);
 
   // The start, and the change to a harder step: each on its second.
   await page.getByRole('button', { name: /Alleen rijden/ }).click();
@@ -163,7 +165,7 @@ try {
   await q.page.getByRole('button', { name: 'Start', exact: true }).first().click();
   await until('on the road', () => peek(q.page, '(app) => app.session?.ride.d > app.session.start + 4'));
   const near = laps => q.page.evaluate(async n => { const { app } = await import('/js/main.js'); app.session.ride.d = app.session.start + n * app.session.route.total - 8; window.played.splice(0); }, laps);
-  const sounded = async () => (await q.page.evaluate(() => window.played.splice(0))).filter(x => !x.off).map(x => names[x.nth]).filter(x => !calls.has(x));
+  const sounded = async () => (await played(q.page)).filter(x => !x.off).map(x => x.name).filter(x => !calls.has(x));
   const sign = () => q.page.locator('.moment.show').innerText();
   await near(1);
   await until('the last lap, and the climb on the same flag', async () => /^Laatste ronde!\nRonde 1: .*\nKlim 1: 1,2 km · 5,4%$/s.test(await sign()));

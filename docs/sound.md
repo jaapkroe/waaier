@@ -59,8 +59,12 @@ Stop pedalling and the freewheel ticks. Rain falls as hard as it looks
 the rain (`birds`).
 
 What stands beside the road is heard from its own side, louder as you come near
-(`heard`): cows, with bells in the mountains, sheep, gulls, a stream, people
-who clap and shout.
+(`heard`): cows, with bells in the mountains, sheep, gulls, a stream, people.
+A crowd (`cheering`) is a roar of many voices that run together, and before it a
+few people near by of whom you hear each clap, shout and whistle. From afar
+there is only the roar, dull; the rest comes as you get there. How loud it is
+at which pitch was set beside a film of the Amstel Gold Race. At the finish the
+same people burst out.
 Animals call a few times in a ride (`CALL`); you pass most of them in silence.
 Both the 3D world and the drawn road give a list of what they show there
 (`nearby`).
