@@ -46,6 +46,7 @@ const COATS = {
   deer: { coat: 4, of: [['#94683f', '#6a4a2f'], ['#85603f', '#5a4030']], grazes: 0.5 },
   kangaroo: { coat: 4, of: [['#a07f5c', '#7a5f45'], ['#8c7863', '#6a5a4a']], grazes: 0.4 },
   monkey: { of: [['#7a7060', '#54423a'], ['#6d6050', '#54423a']], grazes: 0.25 },
+  marmot: { coat: 3, of: [['#8d7656', '#544436', '#b9a98c'], ['#7d6a52', '#493c31', '#ab9c84']], grazes: 0.55 },
   duck: { of: [['#a09a90', '#2f5a45', '#7a7066'], ['#8a7355', '#7d684e', '#6d5a43']], grazes: 0.2, swims: true },
   swan: { of: [['#f0ede6', '#f0ede6']], grazes: 0.25, swims: true },
   goose: { of: [['#8d8375', '#6a6056'], ['#e8e4da', '#d8d2c6']], grazes: 0.7 },

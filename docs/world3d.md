@@ -507,8 +507,8 @@ they move aside, you make room, and if that fails the car is not there. They
 follow the ride's clock, so everyone meets the same one.
 
 `actors3d.js` draws them, each kind a small model at its real size
-(`models3d.js`), with joints: cows graze, wheels turn. What is near is
-also what you [hear](sound.md).
+(`models3d.js`), with joints: cows graze, a marmot high in
+the Alps sits up to look round. What is near is also what you [hear](sound.md).
 
 The people are made [beforehand](generate.md#the-crowd): a man, an older one, a
 woman and a child, in pieces of which each wears some (`folk.js`). By a seed, the
