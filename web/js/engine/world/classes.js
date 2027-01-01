@@ -34,6 +34,7 @@ export function lookOf([k, surf], S, has = {}) {
   const of = k === 'steps' || k === 'sidewalk' ? 'slabs' : laid ? 'asphalt' : known || UNKNOWN[k] || 'asphalt';
   const w = path || (cycles && of === 'dirt' && on === 'dirt') ? PATH_WIDE[of] : WIDE[k] ?? (hill ? 6.4 : 3.4);
   const red = !hill && (cycles || !WIDE[k]) && !path, bare = { w, mid: false, edge: false };
+  if (of === 'setts' && has.paving) return { ...bare, colour: SLABS, mat: has.paving };
   if (of === 'setts') return { ...bare, ...(red ? { colour: S.path, mat: 'clinkers' } : paved(S, S.cobble)) };
   if (of === 'gravel') return { ...bare, colour: S.gravel, mat: of };
   if (of === 'dirt') return { ...bare, colour: S.dirt, mat: of };

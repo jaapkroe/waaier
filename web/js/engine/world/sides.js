@@ -245,6 +245,12 @@ export function shapeSides(W) {
       const least = road[n].has.track ? 1 : MOUTH;
       if (from < o.to) Object.assign(o, { to: Math.min(o.to, Math.max(least, from)), cut: true, shut: from < least });
     });
+    // Nor does a lone one between two such reach out further than they do: it would stand there as a spike.
+    const cut = list.map(o => !!o?.cut);
+    list.forEach((o, n) => {
+      if (!o || cut[n] || o.deck || o.leg || road[n].has.track || !cut[n - 1] || !cut[n + 1]) return;
+      Object.assign(o, { to: Math.min(o.to, Math.max(list[n - 1].to, list[n + 1].to)), cut: true });
+    });
   });
   const roomOf = o => Math.min(o.to, o.room);
   // How high the face or the bank beside it is: where a hill road was cut into the slope, a low face that holds the slope's foot, and as

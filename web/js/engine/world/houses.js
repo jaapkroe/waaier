@@ -255,19 +255,23 @@ export function drawHouses(W) {
     if (!to) { partsOf.left += g.length; continue; }
     if (to[0] || to[1]) partsOf.moved += g.length;
     partsOf.drawn += g.length;
-    const z0 = ground(all, to), cx = (x0 + x1) / 2 + to[0], cy = (y0 + y1) / 2 + to[1], own = coloursAt(cx, cy, z0),
+    const z0 = ground(all, to), cx = (x0 + x1) / 2 + to[0], cy = (y0 + y1) / 2 + to[1], whole = dressAt(cx, cy), own = coloursAt(cx, cy, z0, null, whole?.R),
       // An office of today, as high and as wide as that and flat on top, is of metal and glass, not of what the place builds of.
       { wall, front, roofC } = g.some(q => q.top > OFFICE && q.r > 15 && /^(flat)?$/.test(q.map.roof)) ? { ...own, wall: METAL, front: null } : own;
     // By a bridge it keeps to the bridge's height, not its own.
-    const dress = dressAt(cx, cy)?.dress, foot = zs.length ? null : z0, P = mine(cx, cy) && penAt(cx, cy, 'near', foot);
+    const dress = whole?.dress, foot = zs.length ? null : z0, P = mine(cx, cy) && penAt(cx, cy, 'near', foot);
     const F = P && !dress?.solid && foot !== null && far2(cx, cy) < DET.glass ? fitAt(cx, cy, foot) : null;
     const rise = (x, y) => (foot === null ? G.at(x, y) : z0 + (G.at(x, y) - z0) * EX),
       covered = (x, y, z) => g.some(q => z > z0 + q.bottom && z < z0 + q.top && offRing(q.ring)(x - to[0], y - to[1]) === 0);
     for (const q of g) {
       const ring = q.ring.map(([x, y]) => [x + to[0], y + to[1]]), [qx, qy] = [q.x + to[0], q.y + to[1]];
       // High walls of stone are of dressed stone, smooth.
-      const of = made(front === 'stone' && q.top - q.bottom > 11 ? 'plaster' : front), R = isOld(S, { ht: q.top, more: q.map }) ? S : null;
-      if (P) part(P, ring, q.bottom > 0 ? z0 + q.bottom : z0 - 0.3, z0 + q.top, { ...q.map, ...dress?.more }, wall, roofC, q.bottom > 0, { of, F, rise, covered, R });
+      // A part with a mark of its own looks as that says, over the whole's; its crown is what lies from so high up on.
+      const mark = dressAt(qx, qy) || whole, its = mark === whole ? { wall, front, roofC } : coloursAt(qx, qy, z0, null, mark.R), crown = mark?.dress.crown;
+      const of = made(its.front === 'stone' && q.top - q.bottom > 11 ? 'plaster' : its.front), region = mark?.dress.look ? mark.R : S;
+      const R = isOld(region, { ht: q.top, more: q.map }) ? region : null;
+      const more = { ...q.map, ...mark?.dress.more, ...(crown && q.bottom >= crown.from ? crown.more : null) };
+      if (P) part(P, ring, q.bottom > 0 ? z0 + q.bottom : z0 - 0.3, z0 + q.top, more, its.wall, its.roofC, q.bottom > 0, { of, F: mark?.dress.solid ? null : F, rise, covered, R });
       const key = cellKey(Math.floor(qx / BUCKET), Math.floor(qy / BUCKET));
       (built.get(key) || built.set(key, []).get(key)).push([qx, qy, 1, 0, (q.box[2] - q.box[0]) / 2, (q.box[3] - q.box[1]) / 2]);
     }

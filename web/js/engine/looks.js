@@ -156,7 +156,7 @@ const OLD_TOWN = { courses: 0,
 // The heart of a town of Flanders, the north of France or on the Meuse: houses of two and three floors wall to wall on the pavement, shops among
 // them, and what is large there is as old (ronde #1659, depanne #6562, fleche #21426).
 export const OLD_STREETS = { old: 17, floors: [2, 3, 3], garden: [null, null], shops: 0.3 };
-// Of a town of Italy, Spain or Portugal, and of the lakes: a floor more (ghisallo #24837, siena #41290).
+// Of a town of Italy, Spain or Portugal, and of the lakes: a floor more (ghisallo #24837, campo #41290).
 const OLD_HILL = { old: 20, floors: [3, 4, 3], garden: [null, null], shops: 0.3 };
 // Walls of brick, but the pale fifth rendered.
 const BRICKS = ['brick', 'brick', 'brick', 'brick', 'plaster'];
