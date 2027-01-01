@@ -41,10 +41,10 @@ const MODED = { relaxed: {}, racing: { racing: 1 }, sprinting: { racing: 1, spri
 // the road, so the wheel stands on it, below the bars, and no higher in the picture sprinting than sitting up; the hands on the
 // bars, the arms from under the picture, and nothing else of oneself in it. Whatever the shape of the picture, on its side or upright, the
 // lens is no wider than draws a ball in its corner a third longer than it is wide, and the bars take a good part of its width. Leaning
-// into a bend the bars stay in its middle, and it looks into the bend a little only.
+// into a bend the bars stay in its middle, and it looks into the bend a little only. It looks up the road, as far as the hoods stay in it.
 test('from the bike one sees one’s hands on the bars at the foot of the picture, and the road over them', () => {
   const place = { ride: (y, x) => ({ x, y, z: 0, dir: 0 }) };
-  for (const [w, h] of [[1280, 720], [412, 650]]) for (const [name, mode] of Object.entries(MODED)) for (const roll of [0, mode.sprinting ? 0.1 : 0.3]) for (const a of [0.7, 2.3, 5]) {
+  for (const [w, h] of [[1280, 720], [412, 650], [876, 324]]) for (const [name, mode] of Object.entries(MODED)) for (const roll of [0, mode.sprinting ? 0.1 : 0.3]) for (const a of [0.7, 2.3, 5]) {
     const who = { who: 'Anna', color: '#1f6feb', woman: true, ...mode }, low = lowOf(who), stance = { p: { x: 0, y: 100, z: 0 }, dir: 0, up: 0, roll };
     const cam = onBike(place, 100, 0, { ...stance, roll: roll + swing(a, who.sprinting) / 2 }, low, null, 0, half({ w, h })), view = lens(cam, w, h, undefined, 0.1, 30), bones = pose(a, 0, who, lookFor(who), eyesAt(low));
     // Where a point of one of its bones is in the picture, the bike leaning.
@@ -54,14 +54,16 @@ test('from the bike one sees one’s hands on the bars at the foot of the pictur
     };
     const say = `${w} × ${h}, ${name}, leaning ${roll}, the cranks at ${a}`, inside = q => q && q[0] > 0 && q[0] < w && q[1] > 0 && q[1] < h;
     const [l, r, wheel] = [at('handL'), at('handR'), at('front', [0, 0, 0])];
-    for (const q of [l, r]) assert.ok(q[0] > 0 && q[0] < w && q[1] > 0.6 * h && q[1] < 1.2 * h, `${say}: a hand at ${q.map(Math.round)}`);
+    for (const q of [l, r]) assert.ok(q[0] > -0.02 * w && q[0] < 1.02 * w && q[1] > 0.55 * h, `${say}: a hand at ${q.map(Math.round)}`);
+    const hoods = [-0.2, 0.2].map(x => at('bike', [x, 0.63, 0.96])[1]);
+    assert.ok(Math.min(...hoods) > 0.5 * h && Math.min(...hoods) < 0.95 * h && (roll > 0 || Math.max(...hoods) < h), `${say}: the hoods at ${hoods.map(Math.round)}`);
     assert.ok(Math.hypot(1, Math.hypot(w, h) / 2 / view.F) < 1.34, `${say}: a fish eye, ${(w / 2 / view.F).toFixed(2)} aside`);
     assert.ok(r[0] - l[0] > 0.3 * w, `${say}: the bars ${Math.round(r[0] - l[0])} px wide`);
     assert.ok(Math.abs((l[0] + r[0]) / 2 - w / 2) < 0.16 * w, `${say}: the bars in the middle`);
     assert.ok(wheel[1] > (l[1] + r[1]) / 2, `${say}: the hub of the wheel under the bars, at ${Math.round(wheel[1])}`);
     for (const k of ['armL', 'armR', 'foreL', 'foreR']) assert.ok(!inside(at(k)), `${say}: ${k} begins in the picture`);
     const ahead = view.project(0, 120, 0);
-    assert.ok(ahead[1] > 0.25 * h && ahead[1] < 0.6 * h, `the road ahead at ${ahead[1].toFixed(0)}`);
+    assert.ok(ahead[1] > 0.35 * h && ahead[1] < 0.65 * h, `the road ahead at ${ahead[1].toFixed(0)}`);
   }
   // Round a hairpin of 8 m: the way I look is no more than some 12° from the way the bike goes.
   const round = { ride: d => ({ x: 8 - 8 * Math.cos(d / 8), y: 8 * Math.sin(d / 8), z: 0, dir: d / 8 }) };
@@ -71,10 +73,10 @@ test('from the bike one sees one’s hands on the bars at the foot of the pictur
     cam = onBike(round, d, 0, { p, dir: p.dir, up: 0, roll: 0.2 }, 0, cam, 0.05);
     assert.ok(Math.abs(Math.atan2(Math.sin(cam.yaw - p.dir), Math.cos(cam.yaw - p.dir))) < 0.21, `at ${d.toFixed(1)} m`);
   }
-  // My own model for it: finer, and without the head and the body.
+  // My own model for it: finer, and without the head, the body and the legs.
   const parts = new Set(), own = riderModel(true, 2);
   for (let i = 6; i < own.length; i += RIDER_CORNER) parts.add(PARTS[own[i]].name);
-  assert.ok(['jersey', 'face', 'eye', 'helmet', 'hair', 'lens'].every(k => !parts.has(k)) && ['hand', 'fore', 'sleeve', 'tape', 'frame'].every(k => parts.has(k)));
+  assert.ok(['jersey', 'face', 'eye', 'helmet', 'hair', 'lens', 'thigh', 'shin', 'shoe'].every(k => !parts.has(k)) && ['hand', 'fore', 'sleeve', 'tape', 'frame'].every(k => parts.has(k)));
   assert.ok(own.length / RIDER_CORNER / 3 < 45000);
 });
 

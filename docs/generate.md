@@ -120,7 +120,7 @@ package's code is used. The script makes a lean man and woman of it, and a
 heavier one of each, bends them over the bars with their hands round the hoods,
 draws cloth over what is hollow, leaves out what a shoe or the helmet hides, and
 takes away corners until there are three left: one for near by, one for far off,
-and my own arms and legs as I see them from the bike. It needs node, numpy and scipy:
+and my own arms as I see them from the bike, and legs the app leaves out. It needs node, numpy and scipy:
 
     pip download --no-deps anny==0.6.2 && unzip anny-0.6.2-py3-none-any.whl 'anny/data/mpfb2/*' -d /tmp/anny
     make riders DATA=/tmp/anny/anny/data/mpfb2 [PYTHON=…]

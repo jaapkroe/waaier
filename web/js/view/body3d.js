@@ -59,7 +59,7 @@ const finer = (rows, k) => rows.flatMap((r, i) => (i + 1 < rows.length ? Array.f
 }) : [r]));
 
 // The model: for each corner its place and normal on its bone, the bone and the part (RIDER_CORNER). level: how fine (FINENESS);
-// 2: as I see myself, without my head and my body.
+// 2: as I see myself: my arms and the bike, without the rest of me.
 export function riderModel(woman = false, level = 0) {
   const out = [], who = woman ? 'woman' : 'man', { [who]: { bind } } = human(), F = FINENESS[+level], fine = level > 0;
   let bone = 0, part = 0, size = 1; // size: m to one of what the shapes are given in
@@ -170,8 +170,8 @@ export function riderModel(woman = false, level = 0) {
   // A shoe, from the heel to the toe: [along, half its width, top, bottom]; the ankle goes into it.
   const square = v => Math.sign(v) * Math.abs(v) ** 0.85;
   for (const s of ['L', 'R']) {
-    on('foot' + s, 'shoe');
-    cuts(mm([[-100, 8, -30, -70], [-92, 26, -8, -86], [-60, 34, 4, -92], [-20, 34, 2, -90], [40, 39, -22, -90], [100, 45, -42, -93], [145, 37, -54, -90],
+    on('foot' + s, level < 2 ? 'shoe' : 'dark'); // of my own bike I see the pedal alone
+    if (level < 2) cuts(mm([[-100, 8, -30, -70], [-92, 26, -8, -86], [-60, 34, 4, -92], [-20, 34, 2, -90], [40, 39, -22, -90], [100, 45, -42, -93], [145, 37, -54, -90],
       [168, 8, -66, -80]]),
       ([y, w, up, low], c, n) => [n * w, y, (up + low) / 2 + (square(c) * (up - low)) / 2]);
     if (fine) lump([0, 0.085, -0.102], [0.03, 0.042, 0.011], small); // the pedal under it
@@ -181,10 +181,12 @@ export function riderModel(woman = false, level = 0) {
 }
 
 // The body itself (human.js), as fine as lod says. My own arms (own) do not follow the body, which I do not see: pose() has them from under my eyes.
+// Nor do I see my legs.
 function flesh(out, who, lod) {
   const H = human(), { pos, normal, heavy, bind } = H[who], three = (a, i, unit) => [a[3 * i] * unit, a[3 * i + 1] * unit, a[3 * i + 2] * unit];
-  const parts = H.parts.map(k => PART[k]);
-  for (const i of H.lod[lod]) {
+  const parts = H.parts.map(k => PART[k]), legs = H.parts.map(k => k === 'thigh' || k === 'shin');
+  for (const [j, i] of H.lod[lod].entries()) {
+    if (lod === 'own' && legs[H.part[H.lod[lod][j - (j % 3)]]]) continue;
     const b = Array.from(H.bones.subarray(4 * i, 4 * i + 4)), w = Array.from(H.weights.subarray(4 * i, 4 * i + 4), v => v * UNIT.weight), n = three(normal, i, UNIT.normal);
     const own = b.map((k, j) => (lod === 'own' && k === BONE.torso ? 0 : w[j])), all = own.reduce((s, v) => s + v, 0), k = b[0] * 16;
     out.push(...three(pos, i, UNIT.place), ...unit(n), parts[H.part[i]], H.shade[i] * UNIT.shade, ...b, ...(all > 0.02 ? own.map(v => v / all) : w),

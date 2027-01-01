@@ -525,7 +525,7 @@ export class World3D {
     const k = this.bars = me ? +s.bars : 0;
     const mine = k > 0 && this.#stance(me);
     if (mine) mine.roll += swing(this.pedal.get(me.id) || 0, me.sprinting) / 2; // I go half as far aside as the bike under me
-    this.eyes = mine ? onBike(this.place, s.d, side, mine, lowOf(me), this.eyes, dt, half(fr)) : null;
+    this.eyes = mine ? onBike(this.place, s.d, side, mine, lowOf(me), this.eyes, dt, half(fr, h)) : null;
     this.aim = k < 1 ? camera(this.place, s.d, side, this.aim, dt, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr)) : null;
     const across = acrossAt(this.path, this.route, s.d), free = 1.9, ground = this.parts.get(this.at).ground, i = this.place.ride(s.d, side);
     const turn = (cam, me) => cam && turnedBy(cam, s.turned || STRAIGHT, me, { left: (s.eye || 0) - across.lo + free, right: across.hi - (s.eye || 0) + free },

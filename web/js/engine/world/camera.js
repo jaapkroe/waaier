@@ -106,19 +106,23 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
 // wide lens has them in it with the road, which draws out all that is aside; from here they are at the foot of a narrower one. `at`: m
 // ahead of the middle of the bike and over the road under it, sitting up and (low) in the drops. It goes aside with the leaning bike as
 // far as the bars, `bars` m high, which so stay in the middle; the horizon stays level. It looks the way the bike goes, only so far
-// (turn, rad) towards the road `look` m ahead in a bend, and so many rad down. corner: how far from its middle the lens sees, to the
-// corners of the picture whatever its shape (half: as camera's), as a tangent. near: m, nothing nearer is drawn.
+// (turn, rad) towards the road `look` m ahead in a bend, and so many rad (over) over the road, which so goes on to the middle of
+// the picture; but in a low one no further up than keeps the hoods in it (m ahead and up; foot: how far down from the middle of the
+// screen's free part, of all there is to its edge, they may be). corner: how far from its middle the lens sees, to the corners of
+// the picture whatever its shape (half: as camera's), as a tangent. near: m, nothing nearer is drawn.
 // on: how the bike stands (world3d.js's stance): its place p, dir, up its slope and roll how it leans, rad. It turns softly, as a
 // head does. was, dt: as camera's.
-export const ONBIKE = { at: [0, 1.2], low: [0, 1.1], bars: 0.92, look: 14, turn: 0.2, down: 0.13, corner: 0.88, near: 0.5 };
+export const ONBIKE = { at: [0, 1.2], low: [0, 1.1], bars: 0.92, hoods: [0.63, 0.96], foot: 0.8, look: 14, turn: 0.2, over: 0.03, corner: 0.88, near: 0.5 };
 export const eyesAt = low => ONBIKE.at.map((v, i) => v + (ONBIKE.low[i] - v) * low);
 export function onBike(place, d, eye, { p, dir, up, roll }, low = 0, was = null, dt = 0, half = null) {
   const [ahead, high] = eyesAt(low), t = place.ride(d + ONBIKE.look, eye), way = wrap(Math.atan2(t.x - p.x, t.y - p.y) - dir);
   const near = (a, b, k) => (was ? a + wrap(b - a) * Math.min(1, dt * k) : b), lean = Math.sin(roll) * ONBIKE.bars, stands = Math.cos(roll) * high;
   const on = ahead * Math.cos(up) - stands * Math.sin(up), rise = Math.atan2((t.z - p.z) * EX, Math.hypot(t.x - p.x, t.y - p.y));
+  const zoom = half ? Math.hypot(half.w, half.h) / ONBIKE.corner : 1, hoods = Math.atan2(high - ONBIKE.hoods[1], ONBIKE.hoods[0] - ahead);
+  const most = half ? up - hoods + Math.atan((ONBIKE.foot * half.foot) / zoom) : Infinity;
   return { x: p.x + Math.sin(dir) * on + Math.cos(dir) * lean, y: p.y + Math.cos(dir) * on - Math.sin(dir) * lean, ground: p.z,
     z: p.z + ahead * Math.sin(up) + stands * Math.cos(up), yaw: wrap(near(was?.yaw, dir + ONBIKE.turn * Math.tanh(way / 2 / ONBIKE.turn), 8)),
-    pitch: near(was?.pitch, (up + rise) / 2 - ONBIKE.down, 4), zoom: half ? Math.hypot(half.w, half.h) / ONBIKE.corner : 1 };
+    pitch: near(was?.pitch, Math.min(most, (up + rise) / 2 + ONBIKE.over), 4), zoom };
 }
 
 // From behind me (a) onto my bike (b): the camera k of the way, 0 to 1, for the glide from the one view to the other.
@@ -127,7 +131,7 @@ export const between = (a, b, k) => ({ ...Object.fromEntries(['x', 'y', 'ground'
 
 // The camera as the rider dragged the picture: turned `turn` rad to the right, and `tilt` rad higher, looking down. dragged: what
 // that is after a pull of dx, dy px over a picture w px wide: the picture goes with the finger, half round from edge to edge.
-// From the bike (bars) as far as one looks over one's shoulder, and down to my knees.
+// From the bike (bars) as far as one looks over one's shoulder, and down to the front wheel.
 const TURNS = { turn: Math.PI, tilt: [-0.5, 1.1] }, HEAD = { turn: 1.9, tilt: [-0.7, 0.5] };
 export function dragged({ turn, tilt }, dx, dy, w, bars = false) {
   const k = Math.PI / w, to = turn - dx * k, { turn: most, tilt: [up, down] } = bars ? HEAD : TURNS;
@@ -150,8 +154,11 @@ export function turnedBy(cam, { turn, tilt }, me, { left, right }, ground) {
 const BESIDE = 4.5; // m: from there I am whole in the picture, seen from the side
 
 // How wide and high a picture made for fr is from its middle, at the usual
-// lens: the tangents of its half angles (lens), for camera.
-export const half = fr => { const F = Math.max(fr.h * 0.95, fr.w * 0.5); return { w: fr.w / 2 / F, h: fr.h / 2 / F }; };
+// lens: the tangents of its half angles (lens), for camera. foot: and how far down it goes on, under what lies over it, to `end` px.
+export const half = (fr, end = (fr.y || 0) + fr.h) => {
+  const F = Math.max(fr.h * 0.95, fr.w * 0.5);
+  return { w: fr.w / 2 / F, h: fr.h / 2 / F, foot: (end - (fr.y || 0) - fr.h / 2) / F };
+};
 
 // The wide view, on a tap: the camera back far enough to see the rest of my
 // group behind me (no gap over WIDE.group m) and the nearest group coming up
