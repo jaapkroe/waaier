@@ -1,0 +1,29 @@
+{
+  "name": "Muur van Geraardsbergen",
+  "land": "BE",
+  "kind": "cobbles",
+  "hint": [
+    "Over de Muur, langs de kapel, en de Bosberg naar Ninove",
+    "Over the Muur, past its chapel, and the Bosberg to Ninove",
+    "Über die Mauer an der Kapelle vorbei und den Bosberg nach Ninove",
+    "Par le Mur, sa chapelle et le Bosberg jusqu’à Ninove"
+  ],
+  "mood": ["race"],
+  "sky": { "season": "spring", "time": "day", "weather": "clear" },
+  "view": { "at": 4768 },
+  "note": "The last 22 km of the Omloop, as the Ronde ended till 2011: from Deftinge over the Dender, up through Geraardsbergen and the Vesten to the Muur and the chapel on the Oudenberg, by the Brusselsestraat to the Bosberg, and by Waarbeke, Nieuwenhove and Denderwindeke to the Elisabethlaan of Ninove.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 60,
+  "way": {
+    "bbox": [3.82, 50.74, 4.05, 50.85],
+    "costs": {"residential": 1.1, "living_street": 1.2, "unclassified": 1.1, "tertiary": 1, "service": 2.5, "secondary": 1, "primary": 1.1},
+    "via": [
+      [50.78719, 3.83973], [50.7848, 3.84379], [50.77984, 3.85604], [50.77517, 3.85885], [50.77307, 3.86579], [50.77175, 3.87627], [50.77153, 3.881],
+      [50.77187, 3.8847], [50.77389, 3.88684], [50.77236, 3.88841], [50.77143, 3.88885], [50.77214, 3.88953], [50.77255, 3.89095], [50.7731, 3.89049],
+      [50.7742, 3.89197], [50.77471, 3.89573], [50.77124, 3.90719], [50.76879, 3.91702], [50.76776, 3.92611], [50.78157, 3.96566], [50.78652, 3.97968],
+      [50.78898, 3.99264], [50.79748, 4.02177], [50.82237, 4.02573], [50.82803, 4.02544], [50.83198, 4.0125]
+    ]
+  },
+  "world": { "margin": 900, "far": false, "style": "flemish", "fog": 4000 }
+}
