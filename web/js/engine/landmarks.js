@@ -36,6 +36,9 @@ export const LANDMARKS = [
     look: { uppers: 0, balconies: 0, porch: 0, shuts: 0, flowers: 0, pitch: 44, window: [0.8, 1.2], eaves: 0.4 } } },
   // The chapel on top of the Muur of Geraardsbergen.
   { at: [50.772386, 3.890254], ang: 54, clear: 8, bare: 14, draw: 'chapel' },
+  // The cyclists' chapel on top of the Madonna del Ghisallo, and the monument to them on the terrace beside it.
+  { at: [45.924253, 9.267777], ang: 73, clear: 6, bare: 12, draw: 'ghisallo' },
+  { at: [45.924273, 9.268010], ang: 73, bare: 8, draw: 'cyclist' },
   // The winding towers of the mine of Arenberg.
   { at: [50.38511, 3.42670], ang: 33, clear: 9, draw: 'winding' },
   { at: [50.38462, 3.42606], ang: 33, clear: 9, draw: 'winding' },
@@ -527,6 +530,87 @@ export const DRAW = {
     open(-LONG, 0, 0.1, -Math.PI / 2, 1.5, 3, { what: 'boarded', leaf: hex('#4d3626') });
     for (let k = -2; k <= 2; k++) { const a = k * 0.72; open(R * Math.cos(a), R * Math.sin(a), 2.3, a + Math.PI / 2, 0.9, 2.3, { what: 'arch' }); }
     for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; open(4 * Math.cos(a), 4 * Math.sin(a), WALL + 1.95, a + Math.PI / 2, 1, 1, { what: 'leaded' }); }
+  },
+  // The chapel of the Madonna del Ghisallo: white, a porch of arches with three pictures over it under a wide roof, a bell tower of rubble
+  // at its side. Its front looks the way ang comes from.
+  ghisallo({ P, F }, l) {
+    const { x, y, ang } = l, at = place(l), white = hex('#ece9e1'), rubble = hex('#8b877e'), tiles = hex('#77604f'), beams = hex('#3a322b');
+    const z = l.rise(x, y), low = Math.min(z, l.rise(...at(-10, 0))) - 1.5, [B, E, H, IN] = [-9.5, 4.5, 4.15, -6.9], top = z + 6.1, sill = z + 0.35;
+    const box = (u, v, z0, a, b, h, c, of = 0, lid = c) => P.box(...at(u, v).slice(0, 2), z0, a, b, h, ang, c, lid, of);
+    // A wall from a to b ([u, v], outward to its right) on n round arches, from the floor to z1.
+    const arches = (a, b, n, z1) => {
+      const on = (m, up) => at(a[0] + (b[0] - a[0]) * m, a[1] + (b[1] - a[1]) * m, up);
+      const L = Math.hypot(b[0] - a[0], b[1] - a[1]), pier = 0.5 / L, bay = (1 - pier) / n, r = (bay - pier) / 2;
+      for (let k = 0; k <= n; k++) P.flat([on(k * bay, sill), on(k * bay + pier, sill), on(k * bay + pier, z1), on(k * bay, z1)], white, PLASTER);
+      for (let k = 0; k < n; k++) for (let i = 0; i < 8; i++) {
+        const mid = k * bay + pier + r, [p, q] = [i, i + 1].map(j => Math.PI - (j / 8) * Math.PI), arc = w => on(mid + Math.cos(w) * r, sill + 1.9 + Math.sin(w) * r * L);
+        P.flat([arc(p), arc(q), on(mid + Math.cos(q) * r, z1), on(mid + Math.cos(p) * r, z1)], white, PLASTER);
+      }
+    };
+    // A roof over u0 to u1, its eaves at `eaves`, seen from below too.
+    const roof = (u0, u1, half, eaves, ridge) => {
+      for (const v of [-1, 1]) {
+        const q = [at(u0, v * half, eaves), at(u1, v * half, eaves), at(u1, 0, ridge), at(u0, 0, ridge)], under = q.map(([a, b, c]) => [a, b, c - 0.18]);
+        P.flat(v < 0 ? q : [...q].reverse(), tiles, ROOF);
+        P.flat(v < 0 ? under.reverse() : under, beams);
+        P.beam(at(u0, v * half, eaves - 0.09), at(u0, 0, ridge - 0.09), 0.13, beams);
+      }
+    };
+    // A gable at u, to the front (way 1) or to the back (-1).
+    const gable = (u, way, half, z0, up) => P.flat([at(u, way * half, z0), at(u, -way * half, z0), at(u, 0, z0 + up)], white, PLASTER);
+    // The nave behind its porch, the lower choir, and the foot of stone under all of it.
+    box((IN + E) / 2, 0, low, E - IN, 2 * H, top - low, white, PLASTER);
+    box(7, 0, low, 5, 7, z + 4.4 - low, white, PLASTER);
+    box(0, 0, low, 19.2, 2 * H + 0.2, sill - low, rubble, STONE);
+    arches([B, H], [B, -H], 3, top);
+    arches([B, -H], [IN, -H], 1, top);
+    arches([IN, H], [B, H], 1, top);
+    gable(B, 1, H, top, 1.75);
+    gable(E, -1, H, top, 1.75);
+    gable(9.5, -1, 3.5, z + 4.4, 1.2);
+    roof(B - 1.3, E + 0.3, H + 1.1, top - 0.35, top + 2);
+    roof(E, 9.9, 4, z + 4.2, z + 5.8);
+    for (const v of [-2.6, 0, 2.6]) {
+      const pane = (h, z0, z1, out, c) => P.flat([at(B - out, v + h, z0), at(B - out, v - h, z0), at(B - out, v - h, z1), at(B - out, v + h, z1)], c);
+      pane(1.1, z + 3.95, z + 5.9, 0.03, hex('#6e5a49'));
+      pane(0.55, z + 4.15, z + 5.7, 0.05, hex('#c3ae8f'));
+    }
+    P.beam(at(B - 1, 0, top + 2), at(B - 1, 0, top + 3.1), 0.05, DARK);
+    P.beam(at(B - 1, -0.35, top + 2.75), at(B - 1, 0.35, top + 2.75), 0.05, DARK);
+    // The side chapel and the tower.
+    box(3.7, 6.3, low, 8, 4.3, z + 3.5 - low, rubble, STONE, tiles);
+    box(0.9, 5.7, low, 2.4, 2.4, z + 11 - low, rubble, STONE);
+    box(0.9, 5.7, z + 11, 2.9, 2.9, 0.2, beams);
+    const [tx, ty] = at(0.9, 5.7);
+    P.cone(tx, ty, z + 11.2, z + 12, 2, 4, tiles, ang + Math.PI / 4, ROOF);
+    if (!F) return;
+    const open = (u, v, up, a, w, h, o) => F.open(...at(u, v, z + up), [Math.cos(ang + a), Math.sin(ang + a)], w, h, { frame: beams, wall: white, deep: 0.2, ...o });
+    open(IN, 0, 0.35, -Math.PI / 2, 1.5, 2.5, { what: 'boarded', leaf: hex('#4d3626') });
+    for (const v of [-2.6, 2.6]) open(IN, v, 1.3, -Math.PI / 2, 0.8, 0.9, { what: 'bars' });
+    for (let k = 0; k < 4; k++) {
+      const a = (k * Math.PI) / 2, [c, d] = [Math.cos(a), Math.sin(a)];
+      open(0.9 + d * 1.2, 5.7 - c * 1.2, 8.6, a, 1, 1.7, { what: 'louvre', wall: rubble, deep: 0.4, round: 'sandstone', band: 0.15 });
+    }
+  },
+  // The monument to the cyclist, of bronze on a block of granite: one rider up with an arm in the air, one fallen behind.
+  cyclist({ P }, l) {
+    const { x, y, ang } = l, at = place(l), z = l.rise(x, y), stone = hex('#a5a49e'), bronze = hex('#4a4a44');
+    for (let k = 0; k < 3; k++) P.box(x, y, z - 1 + 0.18 * k, 6.2 - k, 6.2 - k, 1.18, ang, stone, stone, STONE);
+    P.box(x, y, z + 0.5, 1.5, 1.5, 0.6, ang, stone, stone, STONE);
+    P.box(x, y, z + 1, 2.3, 2.3, 2, ang, stone, stone, STONE);
+    const top = z + 3, line = (a, b, r) => P.beam(at(...a.slice(0, 2), top + a[2]), at(...b.slice(0, 2), top + b[2]), r, bronze);
+    const wheel = (v, up) => {
+      const on = k => [0, v + 0.34 * Math.cos((k / 5) * Math.PI), up + 0.34 * Math.sin((k / 5) * Math.PI)];
+      for (let k = 0; k < 10; k++) line(on(k), on(k + 1), 0.025);
+    };
+    wheel(0.8, 0.5); wheel(-0.2, 0.36);
+    // His bicycle, legs, back, head, one hand on the bars and the other up.
+    for (const [a, b, r] of [
+      [[0, 0.8, 0.5], [0, 0.6, 1.05], 0.03], [[0, 0.6, 1], [0, 0.1, 0.95], 0.03], [[0, 0.1, 0.95], [0, -0.2, 0.36], 0.03], [[0, 0.1, 0.95], [0, 0.25, 0.4], 0.03],
+      [[0.1, 0.25, 0.4], [0.1, 0.45, 0.85], 0.08], [[0.1, 0.45, 0.85], [0, 0.05, 1.15], 0.09], [[0, 0.05, 1.1], [0, 0.3, 1.75], 0.16], [[0, 0.33, 1.8], [0, 0.38, 2.05], 0.11],
+      [[0.15, 0.3, 1.65], [0.1, 0.65, 1.15], 0.05], [[-0.15, 0.3, 1.7], [-0.15, 0.4, 2.6], 0.05],
+      [[0, -0.45, 0.25], [0, -0.85, 0.6], 0.17], [[0, -0.85, 0.65], [0, -0.95, 0.85], 0.1], [[0.1, -0.45, 0.2], [0.35, -0.95, 0.1], 0.08],
+    ]) line(a, b, r);
   },
   // A cross of iron lattice, 31 m high.
   cross({ P }, l) {
