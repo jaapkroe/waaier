@@ -9,6 +9,7 @@
     "Plat entre les pitons karstiques et les rizières"
   ],
   "mood": ["warm"],
+  "sky": { "season": "autumn", "time": "morning", "weather": "clouds" },
   "view": { "at": 4395 },
   "note": "Guangxi: from the edge of Yangshuo by the Ten Mile Gallery to Gaotian and back up the valley of the Yulong River.",
   "src": "Overture Maps, © OpenStreetMap",

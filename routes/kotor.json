@@ -9,7 +9,8 @@
     "La vieille route autrichienne au-dessus de la baie"
   ],
   "mood": ["sea"],
-  "view": { "at": 6065, "time": "evening" },
+  "sky": { "season": "summer", "time": "evening", "weather": "clear" },
+  "view": { "at": 6065 },
   "note": "Montenegro: from Dobrota along the bay past the walls of Kotor, and up the hairpins of the old road to Cetinje, to the pass of Krstac.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

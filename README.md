@@ -30,8 +30,10 @@ with the houses, trees and mountains that stand there. Turn the globe to
 where you want to be, or go by the pictures and by what your legs want: how long it
 takes you, how hard it is, a climb, cobbles, gravel, a city or a short lap to race
 round. No idea? Say how much time you have tonight and get three to pick from. Keep
-the ones you like, or load a GPX or FIT file of your own. You pick the season,
-the hour and the weather, and yes, that includes a shower halfway up the Stelvio.
+the ones you like, or load a GPX or FIT file of your own. Each route
+comes in the season, the hour and the weather it is known for or looks best in: Flanders in
+spring, Paris in the evening. You may pick others, and yes, that includes a shower halfway
+up the Stelvio.
 See it in 3D, drawn flat in 2D for an older phone, or as street photos. A tap on
 the left of the picture zooms out to the whole group, one on the right zooms in, in 3D
 up to the road over your own handlebars; drag it to look around.

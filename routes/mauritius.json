@@ -9,6 +9,7 @@
     "Montée dans la jungle, retour le long du lagon"
   ],
   "mood": ["sea", "warm"],
+  "sky": { "season": "summer", "time": "day", "weather": "clear" },
   "view": { "at": 23486 },
   "note": "Mauritius: from Le Morne along the lagoon to Case Noyale, up to Chamarel, over the hills to Baie du Cap and by the Maconde rock back.",
   "src": "Overture Maps, © OpenStreetMap",

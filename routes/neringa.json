@@ -9,6 +9,7 @@
     "Sur l’isthme de Courlande : des dunes entre mer et lagune"
   ],
   "mood": ["sea"],
+  "sky": { "season": "summer", "time": "day", "weather": "clear" },
   "view": { "at": 858 },
   "note": "Lithuania: the cycle path of the Curonian Spit from Nida by Preila and Pervalka, below the dunes of Naglis, to Juodkrantė; part of EuroVelo 10.",
   "src": "Overture Maps, © OpenStreetMap",

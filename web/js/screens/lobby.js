@@ -14,7 +14,7 @@ import { WORKOUTS, length, load, remaining, watts } from '../engine/workout.js';
 import * as icu from '../intervals.js';
 import { leaveRoom, safety } from '../main.js';
 import { net } from '../net.js';
-import { FIRST, WENT, fetchRoad, nowOf, roadOf } from '../roads.js';
+import { FIRST, WENT, fetchRoad, nowOf, roadOf, skyWith } from '../roads.js';
 import { myFtp, profile } from '../session.js';
 import { me, store } from '../store.js';
 import { dial } from '../dial.js';
@@ -89,7 +89,7 @@ function planBoard(app, ctx) {
     roams && h('p', { class: 'hint', role: 'status' }, start?.landText(ctx.land)),
     !roams && plan.route === 'gpx' && road?.lat && app.config.worlds && ownWorld(road, can, ctx.redraw),
     // The season, the time of day, the weather and the wind of the ride, with it.
-    skyRow({ plan, lat: ctx.from?.lat ?? road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw }),
+    skyRow({ plan, own: skyWith(app.roads, roams ? ctx.from : plan.route), lat: ctx.from?.lat ?? road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw }),
     // A race: to a line, after laps or kilometres. It rides on real watts
     // and kilos, unless the FTP % level is chosen again.
     can && !train && !roams && h('div', { class: 'field' }, h('span', {}, h('b', {}, T('Finish', 'Finish', 'Ziel', 'Arrivée')),
@@ -355,7 +355,7 @@ export function soloSheet(app, workout) {
     };
     return [
       planBoard(app, { plan, road: route, wait: w.wait, from, land, can: true, solo: true, redraw: draw,
-        set: p => { plan = p; save(); }, setRoad: (id, r) => { plan = { ...plan, route: id }; road = id === 'gpx' ? r : null; save(); } }),
+        set: p => { plan = p; save(); }, setRoad: (id, r) => { plan = { ...plan, route: id, ...skyWith(app.roads, id) }; road = id === 'gpx' ? r : null; save(); } }),
       // In sight whatever there is to choose, as in a group's lobby.
       h('footer', { class: 'sheet-go' }, w.wait ? h('p', { class: 'wait' }, waitText(w.wait))
       : sensors.ready ? btn((roams && start?.goText(land)) || T('Start', 'Start', 'Start', 'Départ'), go,
@@ -579,7 +579,7 @@ export function lobby(app) {
     if (!road) { note(T('Deze route laadt nu niet. Probeer het zo nog eens.', 'This route does not load now. Try again in a moment.',
       'Diese Strecke lädt gerade nicht. Versuch es gleich noch einmal.',
       'Ce parcours ne se charge pas pour l’instant. Réessaie dans un moment.'), { kind: 'bad' }); return; }
-    set({ ...(net.room.plan.mode ? net.room.plan : kept()), route: id });
+    set({ ...(net.room.plan.mode ? net.room.plan : kept()), route: id, ...skyWith(app.roads, id) });
     net.give(road);
   });
   const set = p => { store.set('plan', { ...p, route: p.route === 'gpx' ? 'open' : p.route }); net.send({ t: 'plan', plan: p }); };

@@ -9,6 +9,7 @@
     "Le long de l’océan jusqu’aux palais"
   ],
   "mood": ["sea"],
+  "sky": { "season": "spring", "time": "morning", "weather": "clouds" },
   "view": { "at": 12895 },
   "note": "From Cascais along the ocean by Guincho, over the hills near Cabo da Roca and through the woods of Capuchos to the Pena palace and Sintra, and back inland.",
   "src": "Overture Maps, © OpenStreetMap",

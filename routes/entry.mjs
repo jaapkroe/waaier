@@ -6,7 +6,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { KINDS, MOODS } from '../web/js/engine/lands.js';
 import { LANDS, REGIONS } from '../web/js/engine/looks.js';
-import { valid as sky } from '../web/js/engine/sky.js';
+import { DEFAULTS, valid } from '../web/js/engine/sky.js';
 
 const HERE = new URL('.', import.meta.url);
 export const ids = readdirSync(HERE).filter(f => f.endsWith('.json')).map(f => f.slice(0, -5)).sort();
@@ -20,7 +20,8 @@ const ENTRY = {
   kind: [v => KINDS.includes(v), `one of ${KINDS.join(', ')}`],
   hint: [v => Array.isArray(v) && v.length === 4 && v.every(text), 'a text in Dutch, English, German and French'],
   'mood?': [v => Array.isArray(v) && v.length > 0 && v.every(x => MOODS.includes(x)), `some of ${MOODS.join(', ')}`],
-  view: [v => { const { at, ...of } = Object(v); return more(at) && sky(of); }, 'at: a number of m, with a season and a time of sky.js or without'],
+  sky: [v => valid(v) && Object.keys(DEFAULTS).every(k => Object.hasOwn(Object(v), k)), 'a season, a time and a weather of web/js/engine/sky.js'],
+  view: [v => { const { at, ...rest } = Object(v); return more(at) && !Object.keys(rest).length; }, 'at: a number of m'],
   'note?': [text, 'a text'],
   src: [text, 'a text'],
   licence: [text, 'a text'],

@@ -4,7 +4,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { entry, faults, ids } from '../routes/entry.mjs';
 import { landOf, partOf } from '../web/js/engine/lands.js';
 import { unpack } from '../web/js/engine/route.js';
-import { FIRST, WENT, nowOf } from '../web/js/roads.js';
+import { DEFAULTS, keep } from '../web/js/engine/sky.js';
+import { FIRST, WENT, nowOf, skyWith } from '../web/js/roads.js';
 
 test('the country of a route and the part of the world that is in; without a land the Netherlands', () => {
   assert.deepEqual([{ id: 'a' }, { land: 'FR' }, { land: 'nl' }].map(landOf), ['NL', 'FR', 'NL'], 'not a code: as if none');
@@ -18,10 +19,20 @@ test('each route has its entry in routes/, and routes.json says the same', () =>
   assert.deepEqual(light.map(p => p.id), ids, 'by id: node routes/routes.mjs');
   assert.deepEqual(files.filter(f => f.endsWith('.gpx') && !ids.includes(f.slice(0, -4))), [], 'no road without a route');
   for (const p of light) {
-    const { name, land, kind, mood, hint, src, world } = entry(p.id);
-    assert.deepEqual([p.name, p.land, p.kind, p.mood, p.hint, p.src, p.world], [name, land, kind, mood, hint, src, !!world], `${p.id}: node routes/routes.mjs ${p.id}`);
+    const { name, land, kind, mood, sky, hint, src, world } = entry(p.id);
+    assert.deepEqual([p.name, p.land, p.kind, p.mood, p.sky, p.hint, p.src, p.world], [name, land, kind, mood, keep(sky), hint, src, !!world], `${p.id}: node routes/routes.mjs ${p.id}`);
     assert.ok(files.includes(`${p.id}.gpx`), `${p.id}: no road`);
   }
+});
+
+// A route of ours chosen brings the sky it proposes; one of one's own, or a place on the map, leaves the plan's as it is.
+// The first route's is as at first, so that who never chose one rides in what it proposes too.
+test('a plan gets the sky its route proposes', () => {
+  const routes = [{ id: 'a', sky: { season: 'spring' } }, { id: 'b' }], plan = { route: 'b', sky: { weather: 'rain' }, changing: 7, wind: { bft: 5, from: 90 } };
+  assert.deepEqual({ ...plan, ...skyWith(routes, 'a') }, { ...plan, sky: { season: 'spring' }, changing: undefined }, 'the wind stays');
+  assert.deepEqual({ ...plan, ...skyWith(routes, 'b') }, { ...plan, sky: undefined, changing: undefined }, 'a clear summer’s day');
+  for (const id of ['gpx', 'open', { lat: 52, lon: 5 }, undefined]) assert.deepEqual(skyWith(routes, id), {});
+  assert.deepEqual(entry(FIRST).sky, DEFAULTS);
 });
 
 // Who takes a route out is told here what still names it: the plan of who never
@@ -43,14 +54,15 @@ test('an entry with a field missing, wrong or unknown is refused, and it says wh
   const { costs, ...way } = entry('prato').way, whole = { ...entry('prato'), way: { ...way, roads: 'pass' } };
   assert.ok(costs);
   const without = path => { const m = structuredClone(whole), keys = path.split('.'), last = keys.pop(); delete keys.reduce((o, k) => o[k], m)[last]; return faults(m); };
-  for (const path of ['name', 'land', 'kind', 'hint', 'src', 'licence', 'smooth', 'view', 'world', 'way.bbox', 'way.via', 'way.roads', 'world.margin', 'world.far', 'world.style', 'world.fog'])
+  for (const path of ['name', 'land', 'kind', 'hint', 'src', 'licence', 'smooth', 'sky', 'view', 'world', 'way.bbox', 'way.via', 'way.roads', 'world.margin', 'world.far', 'world.style', 'world.fog'])
     assert.match(without(path)[0] || '', new RegExp(`^${path} is missing: .`), path);
   for (const path of ['note', 'mood', 'way.top', 'world.signs', 'way']) assert.deepEqual(without(path), [], `${path} may be left out`);
   const wrong = more => faults({ ...whole, ...more }).join();
   assert.match(wrong({ land: 'fr' }), /^land is "fr": a country/);
   assert.match(wrong({ kind: 'mountain' }), /^kind is "mountain": one of climb, flat/);
   assert.match(wrong({ mood: ['steep'] }), /^mood is .*some of sea, high/);
-  assert.match(wrong({ view: { at: 500, time: 'night' } }), /^view is .*a number of m/);
+  assert.match(wrong({ view: { at: 500, time: 'evening' } }), /^view is .*a number of m/, 'its picture is in its own sky');
+  for (const sky of [{ ...whole.sky, time: 'night' }, { season: 'spring', time: 'day' }]) assert.match(wrong({ sky }), /^sky is .*a season, a time and a weather/);
   assert.match(wrong({ hint: ['Alleen Nederlands'] }), /^hint is .*Dutch, English, German and French$/);
   assert.match(wrong({ smoth: 120 }), /^smoth is nothing we know$/);
   assert.match(wrong({ world: { ...whole.world, style: 'vogezen' } }), /^world\.style is "vogezen": a region/);

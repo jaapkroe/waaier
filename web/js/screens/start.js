@@ -10,7 +10,7 @@ import { ZOOMS, centred, place, placeAt } from '../engine/tiles.js';
 import { MOST_LAT, Explorer, frameAt, startIn } from '../engine/explore.js';
 import { anew } from '../engine/sky.js';
 import { boxOf } from '../engine/world/squares.js';
-import { FIRST, nowOf } from '../roads.js';
+import { FIRST, nowOf, skyWith } from '../roads.js';
 import { square } from '../worlds.js';
 import { T, btn, fill, h, icon, landNames, note, sheet } from '../ui.js';
 import { explorerOf, roadsIn } from './explore.js';
@@ -81,7 +81,7 @@ export function beginOf(app, { from, route }) {
 }
 const spotText = () => T('Plek op de kaart', 'Place on the map', 'Ort auf der Karte', 'Lieu sur la carte');
 export function startPick(app, { plan, from, land, set }, pick) {
-  const r = app.roads.find(x => x.id === from), change = () => startSheet(app, x => set({ ...plan, from: x }), from);
+  const r = app.roads.find(x => x.id === from), change = () => startSheet(app, x => set({ ...plan, from: x, ...skyWith(app.roads, x) }), from);
   if (!r) return pick(land?.explorer?.route.name || spotText(), from.lat === undefined ? '' : whereText(from), null, change);
   const where = landNames()(landOf(r));
   return pick(r.name, T(`${where}, waar deze route begint`, `${where}, where this route starts`, `${where}, wo diese Strecke beginnt`,

@@ -8,7 +8,8 @@
     "Am See entlang nach Vevey, zurück durch die Weinberge",
     "Le long du lac jusqu’à Vevey, retour par les vignes"
   ],
-  "view": { "at": 21281, "season": "autumn" },
+  "sky": { "season": "autumn", "time": "evening", "weather": "clear" },
+  "view": { "at": 21281 },
   "note": "Lavaux: from Lutry along the lake by Cully and Saint-Saphorin to Vevey, up to Chardonne, and by Chexbres and the Corniche through the terraces of vines back to Lutry.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

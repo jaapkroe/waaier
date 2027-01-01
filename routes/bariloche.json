@@ -8,7 +8,8 @@
     "Rund um Llao Llao, zwischen den Seen Patagoniens",
     "Autour de Llao Llao, entre les lacs de Patagonie"
   ],
-  "view": { "at": 21505, "season": "autumn" },
+  "sky": { "season": "autumn", "time": "day", "weather": "clear" },
+  "view": { "at": 21505 },
   "note": "Patagonia: the Circuito Chico west of Bariloche: along Lake Nahuel Huapi to Llao Llao, past Bahía López and over the Punto Panorámico back.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

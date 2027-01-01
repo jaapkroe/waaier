@@ -9,7 +9,8 @@
     "Un critérium entre les banques de la City"
   ],
   "mood": ["race"],
-  "view": { "at": 33, "time": "evening" },
+  "sky": { "season": "summer", "time": "evening", "weather": "clear" },
+  "view": { "at": 33 },
   "note": "The criterium in the City of London: Queen Victoria Street to Bank, Cheapside, New Change by St Paul’s and Cannon Street. The street of the start and the length are the race’s, the corners as we read them.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

@@ -8,6 +8,7 @@
     "Els Àngels, der Anstieg der Profis",
     "Els Àngels, la montée des pros"
   ],
+  "sky": { "season": "spring", "time": "morning", "weather": "clear" },
   "view": { "at": 19887 },
   "note": "Round the hills of the Gavarres: from Girona over Els Àngels to Madremanya, by Sant Martí Vell and Celrà back along the Ter.",
   "src": "Overture Maps, © OpenStreetMap",

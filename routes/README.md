@@ -28,8 +28,9 @@ book and for whoever's plan names it: it stays while its road does.
   and French and `kind` (one of `KINDS` in `web/js/engine/lands.js`): what the route choice shows;
 - `mood`: what a ride on it is like, for its filter there: any of `MOODS` in
   `web/js/engine/lands.js`, or left out;
-- `view`: where its picture there is taken: `at`, m along the route, and a `season` or
-  `time` of day (`web/js/engine/sky.js`) when not a summer's day;
+- `sky`: the `season`, `time` of day and `weather` (`web/js/engine/sky.js`) it is best known
+  for, as of its race, or looks best in: a ride on it starts out with them;
+- `view`: where its picture there is taken, in that sky: `at`, m along the route;
 - `note`: which way it goes, for who reads the entry;
 - `src` and `licence`: the credit the app shows with it, and on what terms its road is ours to use;
 - `smooth`: over how many metres its heights are smoothed;
@@ -59,7 +60,7 @@ what its `roads/<id>.json` has of it; `make image` stops where a route has
 none, and names it.
 
 `web/routes.json` is light, what the route choice shows of each route: its
-name, hint, kind, mood, country, where it starts, whether it has a world, length, climbing,
+name, hint, kind, mood, sky, country, where it starts, whether it has a world, length, climbing,
 steepest 100 m, credit, its heights at 61 points for the small profile, its
 climbs, sprint and cobbles (`segs`: which, from and to in m) and its road from above as a small drawing (`sketch` in
 `web/js/engine/tiles.js`). It is made, a line for each route by id: where two

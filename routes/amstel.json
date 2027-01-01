@@ -9,6 +9,7 @@
     "Le dernier tour de l’Amstel Gold Race, trois montées"
   ],
   "mood": ["race"],
+  "sky": { "season": "spring", "time": "day", "weather": "clouds" },
   "view": { "at": 14606 },
   "note": "The final lap of the Amstel Gold Race, from the old finish on the hill: Geulhemmerberg, Bemelerberg, Cauberg.",
   "src": "Overture Maps, © OpenStreetMap",

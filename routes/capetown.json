@@ -9,6 +9,7 @@
     "Sur les falaises au-dessus de l’océan"
   ],
   "mood": ["sea", "warm"],
+  "sky": { "season": "autumn", "time": "evening", "weather": "clear" },
   "view": { "at": 25349 },
   "note": "The Cape Peninsula: from Constantia over Ou Kaapse Weg to Noordhoek, Chapman's Peak Drive to Hout Bay as in the Cape Town Cycle Tour, back over Constantia Nek.",
   "src": "Overture Maps, © OpenStreetMap",

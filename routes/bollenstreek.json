@@ -9,6 +9,7 @@
     "Du Keukenhof à Zandvoort à travers les dunes"
   ],
   "mood": ["sea"],
+  "sky": { "season": "spring", "time": "day", "weather": "clear" },
   "view": { "at": 32604 },
   "note": "From the Keukenhof between the bulb fields to the dunes, along the sea to Zandvoort, and back along the estates of the inner dunes.",
   "src": "Overture Maps, © OpenStreetMap",

@@ -8,6 +8,7 @@
     "Rund um Taiwans Bergsee",
     "Autour du lac de montagne de Taïwan"
   ],
+  "sky": { "season": "autumn", "time": "morning", "weather": "clear" },
   "view": { "at": 2987 },
   "note": "Nantou: round Sun Moon Lake, clockwise from Shuishe by the Wenwu Temple, Ita Thao and the Toushe basin.",
   "src": "Overture Maps, © OpenStreetMap",

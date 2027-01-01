@@ -9,6 +9,7 @@
     "La montée la plus raide de la Vuelta"
   ],
   "mood": ["race"],
+  "sky": { "season": "summer", "time": "day", "weather": "fog" },
   "view": { "at": 15259 },
   "note": "From La Foz up the valley of the Riosa to La Vega, then the whole of the Angliru by Viapará and the Cueña les Cabres, to the top.",
   "src": "Overture Maps, © OpenStreetMap",

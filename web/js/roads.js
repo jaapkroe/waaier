@@ -51,6 +51,13 @@ export const WENT = {
 // The id of the route to ride for one named before.
 export const nowOf = id => WENT[id]?.now || id;
 
+// What a plan gets with one of ours (routes: routes.json's): the sky it proposes, what it is best known for or looks best
+// in (its entry, routes/<id>.json), which no longer changes on the way. Nothing with another route: the sky stays.
+export function skyWith(routes, id) {
+  const r = routes.find(x => x.id === id);
+  return r ? { sky: r.sky, changing: undefined } : {};
+}
+
 const asked = new Map(); // id → the promise of its road, packed, or of null
 const got = new Map();
 
