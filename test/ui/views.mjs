@@ -121,7 +121,7 @@ async function draw({ id, spots, W, H, approved, wide, OFF }) {
   const png = canvas => canvas.convertToBlob({ type: 'image/png' }).then(b64);
   const shoot = (d, wider) => {
     w3.cam = null;
-    w3.went = 0;
+    w3.went = false;
     w3.drawn = '';
     w3.draw({ route, d, dt: 0, wider, riders: [{ id: 'me', d, me: true, color: '#1f6feb', cadence: 0 }] });
     const out = new OffscreenCanvas(W, H), g = out.getContext('2d');

@@ -14,7 +14,7 @@ export const FIRST = 'groesbeek';
 export const WENT = {
   alpe: { name: 'Alpe d’Huez', now: 'huez' },
   angliru: { name: 'Angliru', now: 'riosa' },
-  arenberg: { name: 'Trouée d’Arenberg', now: 'roubaix' },
+  arenberg: { name: 'Trouée d’Arenberg', now: 'velodrome' },
   azami: { name: 'Fuji Azami Line', now: 'fuji' },
   ballon: { name: 'Ballon d’Alsace', now: 'freiburg' },
   bled: { name: 'Bled', now: 'vevey' },
@@ -39,9 +39,11 @@ export const WENT = {
   nk2026: { name: 'NK 2026', now: 'groesbeek' },
   patios: { name: 'Alto de Patios', now: 'bogota' },
   posbank: { name: 'Posbank', now: 'veluwezoom' },
+  roubaix: { name: 'Paris–Roubaix', now: 'velodrome' },
   schauinsland: { name: 'Schauinsland', now: 'freiburg' },
   stelvio: { name: 'Passo dello Stelvio', now: 'prato' },
-  strade: { name: 'Monte Sante Marie', now: 'siena' },
+  siena: { name: 'Strade Bianche', now: 'campo' },
+  strade: { name: 'Monte Sante Marie', now: 'campo' },
   ventoux: { name: 'Mont Ventoux', now: 'bedoin' },
   vrsic: { name: 'Vršič', now: 'trollstigen' },
   willunga: { name: 'Willunga Hill', now: 'mclaren' },
@@ -50,6 +52,13 @@ export const WENT = {
 };
 // The id of the route to ride for one named before.
 export const nowOf = id => WENT[id]?.now || id;
+
+// What a plan gets with one of ours (routes: routes.json's): the sky it proposes, what it is best known for or looks best
+// in (its entry, routes/<id>.json), which no longer changes on the way. Nothing with another route: the sky stays.
+export function skyWith(routes, id) {
+  const r = routes.find(x => x.id === id);
+  return r ? { sky: r.sky, changing: undefined } : {};
+}
 
 const asked = new Map(); // id → the promise of its road, packed, or of null
 const got = new Map();

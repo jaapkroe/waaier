@@ -22,11 +22,11 @@ Build it on the machine itself:
 After an update with new routes `make image` stops and names the routes that
 have no world yet, with the command that makes only those.
 
-There is also an image for x86-64 on GitHub's registry, once a `v` tag has been
-pushed and the owner has made the package public. It comes without the 3D
-worlds, as they are not in git: riders see our routes as the drawn road.
+Or take the one GitHub builds, for x86-64 and Arm and with the worlds, once the
+owner has made the package public: `main` is what is on `main` here after its
+tests passed, `latest` the last `v` tag. A server can [follow it](#from-github).
 
-    podman pull ghcr.io/jaapkroe/waaier:latest
+    podman pull ghcr.io/jaapkroe/waaier:main
 
 Nicer skies, textures and plants, made with a model on a GPU, go into the image
 as well if you made them ([generate.md](generate.md)). Without them the app
@@ -41,12 +41,7 @@ paints its own.
 
 To update: `git pull && make deploy`. Both commands renew [the
 unit](../deploy/waaier.container), so put changes of your own in a drop-in
-beside it. To run the image from GitHub's registry, for instance:
-
-    mkdir -p ~/.config/containers/systemd/waaier.container.d
-    printf '[Container]\nImage=ghcr.io/jaapkroe/waaier:latest\nPull=newer\n' \
-      > ~/.config/containers/systemd/waaier.container.d/image.conf
-    systemctl --user daemon-reload && systemctl --user restart waaier
+beside it (podman 5 or newer; an older one does not read it).
 
 The unit turns on [the game log](server.md#game-log): who rode, when and how
 far, and [the reports](server.md#blocking-and-reporting) riders make of each
@@ -59,6 +54,27 @@ other. A drop-in with `Exec=-games ""` turns it off, and reporting with it.
 
 `GIT_SHA` has the app say which version runs.
 [The compose file](../deploy/compose.yaml) keeps no game log.
+
+## From GitHub
+
+With podman 5 or newer the machine can follow the image on GitHub's registry
+instead of building its own:
+
+    make follow
+
+From then on, a change merged into `main` reaches the riders by itself. GitHub
+runs the tests and builds the image with the worlds
+([image.yml](../.github/workflows/image.yml)). The machine looks every ten
+minutes for a newer one, fetches it and restarts Velovous; who rides goes on.
+GitHub needs no key to the machine. If the new one does not get to answer,
+podman goes back to the one before. Once a month GitHub builds the image again,
+with the newest map in its worlds.
+
+[The unit](../deploy/waaier.container) does not come along: when that changes,
+`git pull && make follow` again. To stay with one version, name its commit, the
+first seven digits: `make follow IMAGE=ghcr.io/jaapkroe/waaier:1a2b3c4`. That is
+also how to follow a copy of your own. `make deploy` goes back to building on
+the machine.
 
 ## The reverse proxy
 
@@ -108,6 +124,7 @@ says what each one does. The ones you are likely to want:
 | `CLUBS_FILE` | where the clubs made in the app are kept over a restart; the unit and the compose file set it already |
 | `ROOMS_FILE` | where the groups wait while the server restarts; the unit and the compose file set it already |
 | `IOS_APP_URL`, `ANDROID_APP_URL` | where your riders get the apps ([apps.md](apps.md)) |
+| `PRIVACY_URL`, `SUPPORT_URL` | your privacy statement and a page with how to reach you; the help links to them |
 | `BAKE=off` | no 3D worlds for riders' own routes, nor past the edge of ours for who explores, on a small machine: a bake takes up to 4 GB of memory |
 
 Strava, intervals.icu and Endurain need nothing here. Each rider links their own
@@ -117,4 +134,4 @@ account in the app.
 
 You run it, so the rides are your responsibility. [privacy.md](privacy.md) is an
 example statement in Dutch and English: fill in your name, leave out what your
-server does not do, and put it online.
+server does not do, put it online, and set its address as `PRIVACY_URL`.

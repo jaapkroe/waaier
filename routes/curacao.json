@@ -9,6 +9,7 @@
     "Autour de l’ouest de l’île, dans les alizés"
   ],
   "mood": ["sea", "warm"],
+  "sky": { "season": "summer", "time": "day", "weather": "clear" },
   "view": { "at": 21617 },
   "note": "Curaçao: the ring of main roads round Bandabou, the island's west: Barber, the Christoffelberg, Westpunt, the bays of Knip and Lagun, and Sint Willibrordus.",
   "src": "Overture Maps, © OpenStreetMap",

@@ -574,7 +574,8 @@ export function drawWays(W) {
     const v = pts.map((p, i) => {
       const [x, y] = p, z = (p[2] ??= zAt(x, y));
       grow(b, x, y, z);
-      if (!run) return m.v(x, y, z, (p[3] ??= upAt(x, y)), c, mat);
+      // Where roads meet it faces as the land does some way round: of its bumps of a few cm the light made waves.
+      if (!run) return m.v(x, y, z, (p[3] ??= upAt(x, y, 2.5 * near.cell)), c, mat);
       return m.v(x, y, z, run.up(x, y), c, mat, 1, 0.5 + ((x - run.x) * run.uy - (y - run.y) * run.ux) / 16, (s[i] - from) / ALONG, 4);
     });
     for (let k = 0; k < tris.length; k += 3) m.tri(v[tris[k]], v[tris[k + 2]], v[tris[k + 1]]);

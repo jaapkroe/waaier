@@ -168,8 +168,18 @@ metre along that street, so in the next window it is still there. A window that
 is not there in time makes the road end where the last one does, and you turn
 round.
 
-It is for riding alone, in 3D. A server that makes no worlds has only the starts
-of our routes.
+A server that makes no worlds has only the starts of our routes.
+
+Who rides a route explores too once past its finish, or past the end of a road
+that is no loop (`endOf` in `engine/race.js`). `onward` lays a route that begins
+with the road as it was ridden, so every metre stays where it is, and goes on
+over the roads of the same world, as high as the route ended. The app fetches
+those roads some km before the end (`roadsOn` in `screens/explore.js`), and the
+world of the route is the first window. Alone you get the buttons past the line.
+In a group all go straight on without them, so that everyone rides the same road
+on every phone; no land is fetched there, and the road turns round at the edge.
+Where no road of the map goes on from the end, as on the track of a velodrome,
+or the route has no world, you ride the road back.
 
 ## Region and country
 
@@ -259,6 +269,8 @@ water runs off, and tilts into a bend; what stands or rides on it follows that
 In the hills the road was cut into the slope. Where the land rises beside it a
 low face holds the foot of that slope: rock, a bank of earth or a wall of stone,
 as the region has them (`faces.js`), and high only where the land is a cliff.
+A bank is grown over as the land it is of, one in a wood with moss, as leaves
+slide off it.
 Where it drops there is one below you. A face comes up from nothing at its ends,
 and where two kinds meet the firmer runs on before the other. Along a lake or a
 river the side runs on down into the water. Inside a hairpin the land goes evenly
@@ -289,6 +301,19 @@ Rails do the same (`rails.js`). Where a railway crosses ours level there is a
 barrier on each side, but not for a tram. Where the land goes up as no railway
 can it is in a tunnel, with a mouth at each end. Of one lifted or closed only the
 bridges and the banks up to them stand.
+
+### The track of a velodrome
+
+Where `stretches.js` says that ours is a velodrome's track (`track`), as in the
+finale of Paris–Roubaix, it is a banked one of concrete (`track.js`): flat from
+edge to edge, steeper in its bends than along its straights, its inner edge as
+high as the land. It has its blue strip and its lines, a flat strip and a field of
+grass inside it, a wall round it and a bank of earth behind that in the bends. The
+road that comes onto it rises to its edge, and there the wall is open. A lap more
+runs over the same track.
+
+How high the bank lifts a rider is only how it is drawn (`lifts` in `pack.js`): the
+route's own heights, which the trainer feels, stay level.
 
 ### The ground
 
@@ -343,7 +368,9 @@ tall windows over shops. What is higher, or of glass, is an office. Elsewhere a
 large building is flats where people may live in it (`isRooms`).
 
 Near the road a house has everything: a thick roof, gutters, steps, a hedge or a
-wall round its garden with a path to the door. Further off it is walls and a
+wall round its garden with a path to the door. Where the region has them, courses
+of pale stone run through the brick and a moulding lies under the eaves
+(`dressed`). Further off it is walls and a
 roof, and a wall that nobody sees from the road is bare (`hidden` in
 `houses.js`). A house that the map puts in a road is moved to its edge, or left
 out; a path goes in at its wall. One in the water is a works, as at a lock.
@@ -367,7 +394,8 @@ it gets dark or it rains, some have the light on.
 
 The buildings by which you know a road, and which the map has only as an outline
 or not at all: the tower on the Ventoux, the church in the lake of Bled, the
-winding towers of Arenberg, the Eiffel Tower, the Colosseum, the piers in the
+winding towers of Arenberg, the stand by the track of Roubaix, the Eiffel Tower,
+the Colosseum, the Piazza del Campo with its tower, the piers in the
 Oosterschelde. Each is at its place on earth (`landmarks.js`), so a GPX of your
 own that passes there has them too.
 
@@ -418,21 +446,31 @@ A tree is a trunk that parts into roots at its foot, boughs that curve out of it
 and fork, and many cards in bunches, each light on top and darker below, each
 with a [picture](#pictures) of a spray of leaves (`trees3d.js`). On a tall
 tree's card that picture lies several times, so that a leaf is no larger than it
-is, and the card has a ragged edge and holes of its own (`spray` in
-`shaders/trees.js`). There is one model of each kind, and no two trees of it are
-alike: each bows its own way, is fuller here and thinner there (`grown`), and
-has sprays of its own greens; a fir or a cypress grows straight. The foot of a
-trunk has moss. `forest.js` draws a tree in three ways: all its leaves near by,
-fewer and larger ones further off, and then a flat picture of the tree, which
-the app takes itself from the near one. It changes over leaf by leaf, so nothing
-pops. In winter they are bare. Nothing hides you: what of a tree or a plant
-comes between the camera and you is left out, and what hangs within some 2.5 m
-of the lens (`shownAt` in `world/camera.js`). What you pass stays till it is out
-of the picture.
+is, and the card has a ragged edge of its own (`spray` in `shaders/trees.js`). A
+crown's cards stand to who looks, each turned its own way, so that none is seen
+from its side; a birch's and a willow's hang; a fir's stand along their bough
+and are thin from the side, dark at the trunk and light at the tip, so that its
+boughs lie in layers under a pointed top (`STANDS`, `tiers`). There is one model
+of each kind, and no two trees of it are alike: each bows its own way, is fuller
+here and thinner there (`grown`), and has sprays of its own greens; a fir or a
+cypress grows straight. The foot of a trunk has moss.
+
+A tree gains detail all the way as you ride up to it. Every card and bough has a
+rank: near by all are there, and the further off a tree is, the more of the last
+ones are left out and the larger the others are, so that the crown stays as full
+(`THINNED`). One that comes grows from nothing over many metres, so nothing
+pops. For the triangles that are not there `forest.js` has models of the first
+cards alone (`THIN` and `grades` in `world/drawn.js`). Furthest off a tree is a
+flat picture, which the app takes itself from as much of its model as shows
+there; that comes first, and then the cards before it shrink away. In winter
+they are bare. Nothing hides you: what of a tree or a plant comes between the
+camera and you is left out, and what hangs within some 2.5 m of the lens
+(`shownAt` in `world/camera.js`). What you pass stays till it is out of the
+picture.
 
 Along the road grow the plants of its land: grass, cow parsley in spring,
-poppies by the corn, daisies, thistles, nettles and dock, willowherb at a wood's
-edge, pale tussocks where it is high or dry, ferns, bilberry, heather, reeds.
+poppies by the corn, daisies, nettles and dock, where a year has seasons
+thistles and willowherb at a wood's edge, pale tussocks where it is high or dry, ferns, bilberry, heather, reeds.
 Each kind grows in drifts of its own with little between them (`DRIFT` in
 `trees.js`), and the long grass beside the road is high here, low there and worn
 away in places. Their cards lean out from the middle, and heather and bilberry
@@ -443,6 +481,25 @@ and flowers in the tubs along a town's street. Leaves and grass lean and sway
 the way the ride's [wind](physics.md#wind) blows, more the harder it does, or in
 a breeze without one (`blow` in `web/js/engine/sky.js`), unless you asked your
 device for less motion.
+
+A crown is lit as leaves are (`leaflit`): some of the sun goes from leaf to leaf
+into its shade, and looking towards the sun you see it through them.
+
+### The lawn
+
+Round the camera all ground that has grass has blades of it, some 9 to a tuft
+(`view/lawn.js`), at the normal and the high detail. They are not in the world
+that is built. The ground near by is drawn once from above, with the shader it
+has anyway, as a map of its colours, how high and how steep it lies and how high
+its grass stands: high on a meadow, low in a wood, none on a road, on water or
+in a crop. The blades' corners read that map (`shaders/lawn.js`), so they grow
+on whatever ground there is, in its colours. When the camera has gone some way
+the map is made again.
+
+The tufts stand on grids over the whole land, closer together and finer near by
+(`engine/world/lawn.js`), and one ring grows down as the next comes up, so
+nothing pops. They sway in the wind, take the sun's shadows and let its light
+through. While pictures come late there are none.
 
 ### Life along the road
 
@@ -461,11 +518,25 @@ they move aside, you make room, and if that fails the car is not there. They
 follow the ride's clock, so everyone meets the same one.
 
 `actors3d.js` draws them, each kind a small model at its real size
-(`models3d.js`), with joints: cows graze, people clap, and in the rain half of
-them have an umbrella. Men, women and children stand there (`buildOf`), each in
-clothes and hair of their own, and they turn their heads to who comes by. Some of
-who cheers has a flag, which streams with the ride's wind. What is near is also what
-you [hear](sound.md).
+(`models3d.js`), with joints: cows graze, a marmot high in
+the Alps sits up to look round. What is near is also what you [hear](sound.md).
+
+The people are made [beforehand](generate.md#the-crowd): a man, an older one, a
+woman and a child, in pieces of which each wears some (`folk.js`). By a seed, the
+season and the weather one gets a jacket, a hooded sweater or a shirt, jeans,
+shorts or a skirt, hair, a cap, a rucksack or glasses, and colours: most dark, as
+beside a real race. Their faces, zips, folds and prints are painted
+(`shaders/folk.js`). The same shader moves the arms: it is told where a wrist goes
+and finds the elbow. Most stand and wait, with their arms folded or their hands in
+their pockets, and clap, wave or cheer as you come near; some film you with their
+phone. They look at who comes by. In the rain half of them have an umbrella, and
+some have a flag, which streams with the ride's wind.
+
+A car's model has what shows against the sky and the road: its outline, wheel
+arches, pillars, mirrors. What lies flat on it (the gaps round its doors, lamps,
+grille, spokes, the seats behind the glass) costs no triangles: the shader draws
+it by where a pixel is on the car (`CAR` in `shaders/actors.js`), out of the
+measures in `CARS`.
 
 ### A corner
 
@@ -488,8 +559,9 @@ ready.
 
 ## The season, the light and the weather
 
-The host picks them with the route. The choices, and what each does, are in
-`web/js/engine/sky.js`.
+Each of our routes proposes the ones it is best known for or looks best in, in
+`sky` of its entry (`routes/<id>.json`); the host may pick others. The choices,
+and what each does, are in `web/js/engine/sky.js`.
 
 The season is in what is built: the colour of the fields and the leaves, bare
 trees, and snow above its line but never on the road. The time of day and the
@@ -514,19 +586,28 @@ to every shader once a picture.
 - **Haze** lies thick in the valley and thin up high, and turns blue what is far
   off.
 - **A grade**, as a photographer would do it, last ([generated
-  pictures](generate.md#the-grade)). It does little: the colours come from
-  photos of the places already.
+  pictures](generate.md#the-grade)). It keeps the greens as quiet as on street
+  photos of the same spots.
 
 ### The sky
 
 The app paints it: blue, deeper overhead, the sun, and clouds that drift with
-the wind: heaps on a flat foot, white on the side of the sun and grey in their
-own shade. The shader looks through them in a few steps (`painted` in
-`shaders/sky.js`). They go with the wind, as the rain falls aslant in it. How
-much of the sky they cover is one number, so it can change slowly. They throw
-their shadows over the land and over you. If the server has a photo of such a sky made by [a
-model](generate.md), it shows that, except with broken cloud, as a photo stands
-still.
+the wind: heaps on a flat foot, in ranks down to the horizon, white on the side
+of the sun, grey in their folds and shining at their edges before it, and high
+over them thin streaks of ice.
+
+To look through such clouds in steps, and from each step towards the sun, is far
+too much for every pixel of every picture. So a picture of the whole sky is
+painted ahead (`clouds.js`, `shaders/clouds.js`), a small part of it in each
+picture of the ride. What shows is the last one that is whole, moved on with the
+wind and with you, which then goes over into the new one; so a pixel of the sky
+costs a look or two. The water, the windows and a wet road mirror that same
+picture. How wide it is, `sky` in `LEVELS` says.
+
+They go with the wind, as the rain falls aslant in it. How much of the sky they
+cover is one number, so it can change slowly. They throw their shadows over the
+land and over you. Of fog and of rain the server may have a photo made by [a
+model](generate.md), and then that shows.
 
 ## Drawing it
 
@@ -536,13 +617,42 @@ page stays light (`choice3d.js`). The shaders are in `web/js/view/shaders/`.
 
 ### A picture, pass by pass
 
-`PASSES` in `web/js/view/passes.js` is the order: the sun's maps for the
-shadows and what the water mirrors, then the land, the roads and houses, their
-fittings, what lies flat on the road, the riders, who is along it, the sky, and
-last what you can see through, the leaves and the plants. What is solid goes
-first, so the GPU can skip what is hidden. What is in sight is decided in one
+`PASSES` in `web/js/view/passes.js` is the order: a part of the clouds, the sun's
+maps for the shadows, what the water mirrors and the map of the lawn, then the riders, who
+is along the road, the trees and plants near by, the land, the roads and houses,
+their fittings, what lies flat on the road, the lawn, the sky, the trees further off, what you can see through, and
+last all of it to the screen, by way of the camera's film. What hides most goes
+first, and what is near before what is far, so the GPU can skip what is hidden:
+working out the light of the ground is most of its work. What is in sight is decided in one
 place (`inSight` in `drawn.js`), for the page and for the test that counts
 triangles.
+
+### The camera's film
+
+At the normal and the high detail the picture is drawn on a film first
+(`view/film.js`), and what is done to all of it is done there
+(`shaders/film.js`). Light spills round the sun and what is as light as it, and
+shines past the trees that stand before it. What is dark for some way round is
+opened up, as the eye and a phone's camera do, so that under trees one sees more
+than black; at night it stays dark. At the high detail it is dimmer
+where things meet: under a hedge, at the foot of a wall, in a corner, by how much
+stands round each spot, but not while pictures come late.
+
+### Fewer pixels than the screen
+
+The screen of a phone, a tablet or a good laptop has more pixels than its GPU can draw at 30 pictures a
+second without getting hot. So the picture is drawn of fewer (`FINE` in `choice3d.js`), at the low detail of
+fewer still, and brought to those
+of the screen last (`view/upscale.js`). Stretching it would blur it. Instead each
+pixel of the screen looks at the twelve drawn ones round it for an edge, and
+takes them wide along it and narrow across, so that edges are smooth and sharp
+(`shaders/upscale.js`, after AMD's FSR 1). Where nothing changes it takes the four
+nearest. The pictures of the ground and the walls are read somewhat finer than
+the pixels drawn (`fine` in `passes.js`), or their grain would be gone.
+
+It works on one picture alone. Building up detail over several of them, as games
+do, smears the riders, who stay in place while the road runs under them. Where there
+is a film, that is of the fewer pixels too, and this comes after it.
 
 ### Pictures
 
@@ -555,8 +665,10 @@ it goes (`usesOf`), and `pictures.js` keeps in which layer each picture lies.
 The shaders look that up at the corners. When more comes than there was, as
 another piece of a route or another way brings it, they go into a longer array,
 the old layers painted over into it: copied, a phone's GPU read the first of
-them for all. If the server has a picture by a [model](generate.md), it takes
-that one's place. *Settings → View → Textures* turns them off.
+them for all. If the server has a photo of what a road, a wall or the ground is
+made of, with its real relief ([the scans](generate.md#the-scans)), or a picture
+by a [model](generate.md), it takes that one's place, in as many pixels.
+*Settings → View → Textures* turns them off.
 
 ### Materials
 
@@ -570,10 +682,13 @@ with wide patches of wear over it: cracks and repairs in the asphalt, lush and
 dry spots in the grass, some metres wide and some hundreds. Farmland lies in
 parcels with straight sides, each with its own crop, its rows along it, tracks
 of wheels and grass round it (`fieldAt` in `land.js`, `parcel` in the shader).
-Setts lie in rows across their road, and asphalt is worn where the wheels go.
+Too steep to till it is meadow (`TILLED` in `ground.js`).
+The gusts of the ride's wind run over the crops and the grass, light where they
+lay them over (`gusts`). Setts lie in rows across their road, and asphalt is worn where the wheels go.
 Where two meet, the grass stands over the gravel instead of fading into it. On a
-steep face the picture lies against it, so that it is not drawn out; rock has
-ledges there, cracks and streaks of water (`ledges` in the shader). Far off it
+slope the picture lies against it: from above, at 45° or from the side,
+whichever is nearest, so that it is not drawn out. Rock has ledges where it is
+steep, cracks and streaks of water (`ledges` in the shader). Far off it
 is only its mean colour. A wet road mirrors the sky, a little.
 
 Concrete and steel have no picture: the shader weathers them (`weathered`).
@@ -608,12 +723,12 @@ Water mirrors the land and the sky on its waves (`waves` in
 `shaders/ground.js`), the more the flatter one looks along it. For that the land,
 its houses and trees are drawn once more as they stand on their heads in it,
 smaller (`mirror.js`): only where water is in sight, at the height of the one
-you see most of, and not at the low detail or while frames are slow. Any other
+you see most of, not while a hill, a house or a wood hides all of it (`ask`), and not at the low detail or while frames are slow. Any other
 water mirrors the sky alone. From force 6 on (`galeOf` in `sky.js`) the sea runs before
 the wind in long waves with foam on their crests and in streaks between them, water
 inland half as much, and its spray blows over a road beside it (`spray` in
 `world.js`). The wind ruffles it in patches and leaves it still
-between them, and waves too small to see from afar smear what it mirrors up and
+between them, near by in ripples and far off in lanes, the sea breaks on its shore, and waves too small to see from afar smear what it mirrors up and
 down. At the shore you look through it at the wet bottom.
 
 ### Shadows
@@ -623,22 +738,31 @@ is in the shade (`shadows.js`). There are three such maps: the riders, new in
 every picture and as fine as who is there allows, so that the shadow of who rides
 alone has spokes; what is near; and all of it further off. Through the leaves the
 sun comes in flecks. The last two are
-only drawn again when the camera has come some way, a part each picture, so
-nothing hitches. No sun, no shadows, but there is always a dim patch under your
+only drawn again when the camera has come some way, over some pictures with as
+much in each, so nothing hitches. No sun, no shadows, but there is always a dim patch under your
 wheels.
 
 ### The riders
 
 A person on a racing bike, 1.7 m to the helmet, with bones, so the legs go
-round as fast as yours do (`rider3d.js`, their shape in `body3d.js`). They are
-as lean as who rides a lot, with the thighs and calves of it, and a face. The
-bike (`bike3d.js`) is an aero one, with deep rims, disc brakes, a chain over
-its cogs, bottles, and taped bars, which the hands hold with their fingers
-round them: they hang on bones of their own, which lie on the bars. The shader
-draws the rest as small as a pixel shows it (`DRESS`): the pockets, the zip and
-the folds of the jersey, the air holes of the helmet, the eyes, the turns of
-the tape, and the shade of a hem on the skin under it. What is painted, glass
-or steel shines (`GLOSS`). Far off a rider is a simpler model.
+round as fast as yours do (`rider3d.js`). The body is that of a man or a
+woman, one skin from the neck to the ankles, made beforehand from a model of
+real people ([generated pictures](generate.md#the-riders)) in
+`web/riders/body.bin`, which `human.js` reads. They are as lean as who rides a
+lot; who weighs more has more of a belly. Each corner of the skin follows up to
+four bones, so knees, hips and shoulders bend as one. `body3d.js` puts the
+head's hair, helmet and glasses on it, the shoes, and the bike (`bike3d.js`):
+an aero one, with deep rims, disc brakes, a chain over its cogs, bottles, and
+taped bars, which the hands hold with their fingers round them.
+
+The shader draws the rest as small as a pixel shows it (`DRESS`): the pockets
+and the zip of the jersey, the air holes of the helmet, the brows and the eyes,
+the turns of the tape. Cloth folds at the waist and from the arms, and the
+light falls on the folds as on any shape. Light goes a little way through skin,
+so it is redder where it turns from the sun. How much of the sky each spot of
+the body sees is worked out beforehand, so it is darker under the arms and
+between the legs. What is painted, glass or steel shines (`GLOSS`). Far off a
+rider is a simpler model.
 
 By how hard you ride you sit up, get down in
 the drops, or stand and sprint. You wear what you picked in the wardrobe
@@ -658,18 +782,29 @@ bird minds it.
 ### The camera
 
 It rides behind you, looks up with a climb and turns softly into a bend, no
-further than keeps you in sight. A tap on the picture takes it back over your
-group and who is chasing it. Heights are drawn a little steeper than they are,
+further than keeps you in sight. In the wide view it is back over your group and
+who is chasing it. Heights are drawn a little steeper than they are,
 because on a screen even the Alpe looks flat.
 
-A tap on the picture gives the wide view, the next one the view from your own
-bike (`onBike` in `world/camera.js`): over your hands and the bars, from about
-where your head is, leaning with the bike while the horizon stays level, and
-looking into a bend only a little. You and the road are seen through one lens,
-so the wheel stands on it. What you see of yourself is a finer model, without a
-head or a body, whose arms come from under the picture. Who is so near the
-camera that the lens would cut a hole in them is drawn last, through the same
-lens beginning nearer (`nearBy` in `passes.js`).
+Its three views are from your own bike, from behind you, and wide. A tap on the
+left half of the picture goes one further out, on the right half one nearer, and
+past the last they begin again. The camera glides from the one to the other
+(`between` in `world/camera.js`): onto your bike it comes up behind you, and your
+back fades just before it is where the camera goes.
+
+From your bike (`onBike`) you look over your hands and the bars, from the height
+of your chest: from your eyes only a very wide lens has both the bars and the
+road in it, and that draws out all that is aside and makes who rides ahead thin.
+The lens sees as far to its corners in every shape of picture. It looks along
+the road, which ends in the middle of the picture, with the bars at its foot; in
+a low picture it looks down a little, so that the bars stay in it. The camera
+goes aside with the leaning bike while the horizon stays level, and looks into a
+bend only a little. You and the road are seen through one lens, so the wheel
+stands on it. What you see of yourself is a finer model of your arms and the
+bike alone: no head, body or legs, also where you look down. The arms come from
+under the picture. Who is so near the camera that the lens would cut a hole in
+them is drawn last, through the same lens beginning nearer (`nearBy` in
+`passes.js`).
 
 A drag takes the camera round you, or from your bike turns your head
 (`dragged`, `turnedBy`); a tap sets it straight again. Beside you it comes
@@ -715,11 +850,16 @@ for cobbles.
 
 A device starts at the detail that suits it: low on an old phone, high with a
 graphics card of its own, else normal (`startLevel`). *Settings → View* has the
-detail and the sharpness, which is how many pixels it draws.
+detail and the sharpness, which is how many pixels it draws. Low draws fewer
+pixels, trees and houses and no shadows; high draws further and finer than normal, for some more work.
 
-The aim is an even 30 pictures a second (`Beat` and `Pace` in `engine/pace.js`).
-When that does not work out it draws less, a step at a time: fewer pixels, then
-no grass and fewer people, then no shadows and pictures. It takes them back when
+The aim is an even 30 pictures a second (`Beat` and `Pace` in `engine/pace.js`), and
+between two of them the page sleeps (`pictures`). The page draws one some ms sooner or later than
+its time, so where everyone is goes by that time and not by the clock (`since`), or the road
+would go on by jerks.
+When more than a few of them come late, for some seconds, it draws less, a step at a time: fewer pixels, then
+no grass, no shade where things meet and fewer people, then no shadows, then fewer pixels still. The pictures of the
+ground, the roads and the houses always stay. It takes the rest back when
 there is room, and it waits longer each time so that it does not go back and
 forth. In the apps a hot phone does the same.
 

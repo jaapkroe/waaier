@@ -8,7 +8,7 @@ import { COLOURS, hues, looksOf, outfit, seeded } from './engine/kit.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, crrOf, slopeOf } from './engine/physics.js';
 import { ghostOf } from './engine/ghost.js';
-import { Splits, Trail, field, finishLine, grid, raceLength, record, result, roadKey, rounds, segments } from './engine/race.js';
+import { Splits, Trail, endOf, field, finishLine, grid, raceLength, record, result, roadKey, rounds, segments, stretchKey } from './engine/race.js';
 import { Ride } from './engine/ride.js';
 import { heading, roomAt, spot, startOf, surfaceAt } from './engine/route.js';
 import { Lee, airAt, windOf } from './engine/wind.js';
@@ -29,6 +29,7 @@ const HELD = 90;
 // in a group as the server has it (room.go's countdown), alone; and how long
 // a ride alone waits for its picture at most, as the server waits (waitMost).
 const COUNT = 5, ALONE = 3, WAIT = 60;
+const LATE = 300; // m past the end of the route at most that the road beyond may still come (goOn)
 // Virtual gears for a trainer with one cog: the road's pull, 12% a gear.
 export const GEARS = 5; // either way of the road as it is
 export const gearOf = g => 1.12 ** g;
@@ -80,9 +81,10 @@ export function unbook(booked = {}, planned) {
 
 export class Session {
   // plan: {workout, route, even, together, bots}; route: unpacked, or null for the open road.
-  // explorer: of who explores alone (engine/explore.js): the route is its road, which grows as one rides it.
+  // explorer: of who explores (engine/explore.js): the route is its road, which grows as one rides it. Who rides a route gets
+  // one on the way, for past its end (goOn). home: the route as chosen; roams: whether one explores from the start.
   constructor({ solo, plan, route, explorer = null }) {
-    Object.assign(this, { solo, plan, route, explorer });
+    Object.assign(this, { solo, plan, route, explorer, home: route, roams: !!explorer });
     this.workout = W.valid(plan.workout) ? plan.workout : null;
     this.reps = this.workout ? W.intervals(this.workout) : [];
     this.rideNo = solo ? 0 : net.room.ride;
@@ -173,14 +175,14 @@ export class Session {
   }
 
   title() {
-    if (this.explorer) return T(`Op verkenning: ${this.route.name}`, `Exploring: ${this.route.name}`,
+    if (this.roams) return T(`Op verkenning: ${this.route.name}`, `Exploring: ${this.route.name}`,
       `Auf Erkundung: ${this.route.name}`, `Exploration : ${this.route.name}`);
     return this.workout ? this.workout.name : this.foreign ? T('Groepsrit', 'Group ride', 'Gruppenfahrt', 'Sortie de groupe')
       : this.route?.name || T('Vrije rit', 'Free ride', 'Freie Fahrt', 'Sortie libre');
   }
   get room() { return this.solo ? this.local : net.room; }
   // How long the race is, from the line to its finish; 0 without one.
-  get long() { return this.finish && raceLength(this.plan.finish, this.route); }
+  get long() { return this.finish && raceLength(this.plan.finish, this.home); }
   // Each rider's colour on the dots, the tiles and the lists, by their id.
   get hues() { return hues((this.room || this.seenRoom).riders); }
   get clock() { return (this.solo ? this.local : net.room).clock; }
@@ -346,7 +348,7 @@ export class Session {
   // The times over the road, mine and the company's, from where each is now;
   // to the finish only when none of the way there was jumped.
   #clocks() {
-    const timer = from => (this.workout || this.explorer ? null : new Splits(this.route, { finish: this.jumped ? 0 : this.finish, segs: this.segs, from }));
+    const timer = from => (this.workout || this.roams ? null : new Splits(this.home, { finish: this.jumped ? 0 : this.finish, segs: this.segs, from }));
     this.splits = timer(this.ride.d);
     this.botSplits = this.company?.bots.map(b => timer(b.ride.d));
   }
@@ -357,7 +359,7 @@ export class Session {
   // jumped, so none at the finish either: a race not yet ridden to its line is over.
   jump(d) {
     const r = this.ride;
-    if (!this.solo || this.explorer || r.d == null || !this.route?.total) return;
+    if (!this.solo || this.beyond() || r.d == null || !this.route?.total) return;
     const by = Math.max(0, d) - r.d;
     r.d += by;
     this.away += by;
@@ -366,13 +368,25 @@ export class Session {
     this.jumped = true;
     if (!this.times.fin) this.finish = 0;
     if (this.company) this.company.line = 0;
+    if (this.explorer?.since !== this.ends) Object.assign(this, { explorer: null, route: this.home }); // no finish any more: the ride leaves the route elsewhere
     this.#clocks();
+  }
+
+  // Where the ride leaves the route, m as ridden: Infinity where it goes on round.
+  get ends() { return this.roams ? 0 : endOf(this.finish, this.home); }
+  // Whether d m along, where I am, is past that: one explores there.
+  beyond(d = this.ride.d ?? 0) { return !!this.explorer && d >= this.explorer.since; }
+  // Past that the road goes on by explorer's (explore.js's onward), which begins with the route as ridden up to there. Alone not when I
+  // rode back meanwhile, as it came too late.
+  goOn(explorer) {
+    if (explorer.since !== this.ends || (this.solo && this.ride.d > explorer.since + LATE)) return;
+    Object.assign(this, { explorer, route: explorer.route });
   }
 
   // The ride my best time over this road is of: the last begun before that was set, where it is still kept.
   async #haunt() {
     const best = this.book[this.road], id = best && (await rides.ids()).filter(x => x <= best.at).at(-1), ride = id && await rides.get(id);
-    if (ride?.meta?.records?.some(r => r.id === 'lap' && r.secs === best.secs)) this.ghost = ghostOf(ride.samples, this.route, best.secs);
+    if (ride?.meta?.records?.some(r => r.id === 'lap' && r.secs === best.secs)) this.ghost = ghostOf(ride.samples, this.home, best.secs);
   }
 
   // My best ride of this road beside this one, `more` s from now, from the line on: where on the road it is, how fast it goes, and how many
@@ -397,14 +411,14 @@ export class Session {
       if (this.solo) this.local.riders[0].times = { ...this.times };
       else net.send({ t: 'time', id, x: secs });
     }
-    const end = id === 'lap' && !this.route.loop ? { end: true } : {};
+    const end = id === 'lap' && !this.home.loop ? { end: true } : {};
     if (this.rec.meta.demo || this.wind) {
       this.records.push({ id, secs, was: 0, pr: false, ...end });
       this.news.push({ id, secs, was: 0, pr: false });
       return;
     }
     const book = store.get('records') || {};
-    const key = id === 'lap' ? this.road : id === 'fin' ? `${this.road}:fin:${this.long}` : `${this.road}:${id}`;
+    const key = id === 'lap' ? this.road : id === 'fin' ? `${this.road}:fin:${this.long}` : stretchKey(this.road, this.segs.find(x => x.id === id));
     this.booked[key] ??= book[key] || 0;
     const was = record(book, key, secs);
     store.set('records', book);
@@ -482,6 +496,8 @@ export class Session {
       w && this.wait === 0 ? W.at(w, at).i : undefined, i => stepCue(w, i, this.reps));
     this.others = this.#seen(dt);
     if (this.wait > 0) { if (!this.watching) this.ride.d = this.#stand(); this.#beside(gone); return; }
+    // In a group the road is laid for who is furthest on, on every phone the same.
+    if (!this.solo) this.explorer?.go(Math.max(...this.others.map(o => o.d), this.ride.d ?? 0));
     if (this.watching) { this.#beside(gone); this.#trail(this.others); return; }
     if (!this.#place()) return;
     const s = sensors.now();
@@ -511,24 +527,31 @@ export class Session {
     const t0 = this.at ?? t1 - rode;
     this.at = t1;
     this.#trail([{ id: this.you, d: this.ride.d }, ...this.others]);
-    for (const e of this.splits?.step(d0, this.ride.d, t0, t1) || []) this.#timed(e);
-    for (const m of crossed(this.route, this.marks, d0, this.ride.d)) this.news.push({ id: m.id, mark: m });
-    const n = rounds(this.route, this.ride.d);
-    if (n > rounds(this.route, d0)) this.news.push({ id: 'round', n });
-    this.company?.bots.forEach((b, i) => { for (const e of this.botSplits[i]?.step(bots[i], b.ride.d, t0, t1) || []) this.#botTimed(b.id, e); });
+    // Over the route alone: past its end the same metres are another road.
+    const on = d => !this.beyond(d);
+    for (const e of (on(d0) && this.splits?.step(d0, this.ride.d, t0, t1)) || []) this.#timed(e);
+    if (on(d0)) {
+      for (const m of crossed(this.home, this.marks, d0, this.ride.d)) this.news.push({ id: m.id, mark: m });
+      const n = rounds(this.home, this.ride.d);
+      if (n > rounds(this.home, d0)) this.news.push({ id: 'round', n });
+    }
+    this.company?.bots.forEach((b, i) => { for (const e of (on(bots[i]) && this.botSplits[i]?.step(bots[i], b.ride.d, t0, t1)) || []) this.#botTimed(b.id, e); });
     // Where I am and what I do, my target too, for the coach; not who watches.
     if (!this.solo && t - (this.told || 0) > 240 && !this.room.riders.find(r => r.id === this.you)?.watch) {
       this.told = t;
       const r = this.ride;
       net.send({ t: 'pos', p: [round(r.d, 2), round(r.v, 2), round(r.speed, 2), Math.round(s.power || 0), Math.round(s.cadence || 0),
-        Math.round(s.hr || 0), (r.passing ? 2 : 0) + (this.held ? 4 : 0), this.aim || 0, ...(this.lee ? [round(this.lee.of(this.you).y, 2)] : [])], at: Math.round(net.now()) });
+        Math.round(s.hr || 0), (r.passing ? 2 : 0) + (this.held ? 4 : 0), this.aim || 0,
+        round(this.bunch.goes(this.you), 2), ...(this.lee ? [round(this.lee.of(this.you).y, 2)] : [])], at: Math.round(net.now()) });
     }
   }
 
   // Each of us across the road (engine/bunch.js), dt s on; after a tab was
   // hidden, a second or two brings everyone to their place.
   #beside(dt) {
-    const all = [...(this.watching ? [] : [{ id: this.you, d: this.ride.d, v: this.ride.v, me: true }]), ...this.others];
+    const on = [...(this.watching ? [] : [{ id: this.you, d: this.ride.d, v: this.ride.v, me: true }]), ...this.others];
+    // In a group by the room's order, so that every phone gives them the same lines.
+    const row = this.solo ? [] : this.#rows().map(o => o.id), all = this.solo ? on : on.map(o => ({ ...o, n: row.indexOf(o.id) })).sort((a, b) => a.n - b.n);
     for (let left = Math.min(2, dt); left > 1e-6; left -= 0.1) {
       if (this.watching || this.wait > 0) this.lee?.step(Math.min(0.1, left), all, d => this.roadAt(d));
       this.bunch.step(Math.min(0.1, left), all, this.across, this.lee);

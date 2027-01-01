@@ -90,8 +90,8 @@ try {
     console.log('ok  as pictures: the chosen one marked and in sight, all there is to know of it beside them; asked for by time, how hard, kind and mood, '
       + 'with how many there are; favourites; the order kept');
 
-    // The globe: the same routes in the list beside it. A part of the world by its button; a dot shows its route,
-    // some close together bring it closer, until one of them shows; and whatever it turns to, no route is hidden.
+    // The globe: the routes in sight on it are the list beside it. A part of the world by its button; a dot shows its route,
+    // some close together bring it closer, until one of them shows.
     await page.emulateMedia({ reducedMotion: 'reduce' }); // it turns at once
     await view('Wereld');
     const globe = routes.locator('.globe canvas'), box = await globe.boundingBox(), R = Math.min(box.width, box.height) * 0.46;
@@ -100,19 +100,24 @@ try {
       await page.mouse.click(box.x + box.width / 2 + x * R * zoom, box.y + box.height / 2 - y * R * zoom);
     };
     const of = part => list().filter(x => x.part === part).map(x => x.r.at);
-    assert.equal(await routes.locator('.route-line').count(), ROADS.length);
+    const lines = () => routes.locator('.route-line').count(), has = async (yes, no) => await card(yes).count() === 1 && await card(no).count() === 0;
+    await until('the chosen one in sight, the other side of the earth not', () => has('capetown', 'marin'));
     await routes.getByRole('button', { name: /^Afrika/ }).click();
+    await until('those in Africa', () => has('mauritius', 'trollstigen'));
     await tap(of('africa'), 'mauritius');
     await until('the route tapped', async () => /^\s*Chamarel/.test(await one.innerText()));
     await routes.getByRole('button', { name: /^Europa/ }).click();
-    const europe = await globe.evaluate(c => c.toDataURL());
+    await until('those in Europe', () => has('amstel', 'capetown'));
+    const europe = await lines();
     await tap(of('europe'), 'amstel'); // some close together lie where the first of them in the list does
-    await until('closer', async () => await globe.evaluate(c => c.toDataURL()) !== europe);
-    assert.equal(await routes.locator('.route-line').count(), ROADS.length, 'all routes still in the list');
+    await until('closer, with fewer in the list', async () => await lines() < europe && await has('amstel', 'trollstigen'));
     assert.match(await one.innerText(), /^\s*Chamarel/, 'and none of them chosen for me');
-    await routes.getByRole('button', { name: 'Verder weg' }).click();
+    await routes.getByRole('button', { name: /^Europa/ }).click();
+    await until('Europe again', async () => await lines() === europe);
     await card('trollstigen').click();
     assert.match(await one.innerText(), /^\s*Trollstigen/);
+    await sleep(400);
+    assert.equal(await lines(), europe, 'the list stays as it is under the finger');
     await one.getByRole('button', { name: 'Kies deze route' }).click();
     await routes.waitFor({ state: 'detached' });
     assert.equal(await chosen(), 'trollstigen');
@@ -155,7 +160,7 @@ try {
     await until('down again', async () => !(await one.isVisible()));
     assert.ok(await routes.isVisible());
     await menu(/^Soort/, /^Kasseien/);
-    await card('roubaix').locator('.scene-pic').click();
+    await card('velodrome').locator('.scene-pic').click();
     assert.match(await one.innerText(), /^\s*Paris–Roubaix/, 'its picture is a tap on it too');
 
     // Its road on the map as after a ride, zoomed the same way, its start and which way it goes. This server has no tiles: the road alone.
@@ -181,6 +186,33 @@ try {
     assert.match(await onto(), /^Alles/, 'on the first of the choices');
     await page.keyboard.press('Enter');
     assert.equal((await names()).length, ROADS.length);
+
+    // The globe with two fingers: closer to what is between them, until the two in London, the nearest of all, are each
+    // a dot of its own. Past all routes the list says so, and brings the whole earth back.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await view('Wereld');
+    await routes.getByRole('button', { name: /^Europa/ }).click();
+    await until('Europe', async () => await card('london').count() === 1 && await card('marin').count() === 0);
+    const globe = routes.locator('.globe canvas'), box = await globe.boundingBox(), R = Math.min(box.width, box.height) * 0.46;
+    let { at, zoom } = over(known(ROADS, ME).filter(x => x.part === 'europe').map(x => x.r.at));
+    const [ex, ey] = eye(at)(...ROADS.find(r => r.id === 'london').at), mid = [box.x + box.width / 2 + ex * R * zoom, box.y + box.height / 2 - ey * R * zoom];
+    const pinch = ([x, y], from, to) => globe.evaluate((c, o) => {
+      const say = (type, id, dx) => c.dispatchEvent(new PointerEvent(type, { pointerId: id, clientX: o.x + dx, clientY: o.y, bubbles: true }));
+      c.setPointerCapture = () => {};
+      say('pointerdown', 1, -o.from); say('pointerdown', 2, o.from);
+      for (let i = 1; i <= 20; i++) { const d = o.from + ((o.to - o.from) * i) / 20; say('pointermove', 1, -d); say('pointermove', 2, d); }
+      say('pointerup', 1, -o.to); say('pointerup', 2, o.to);
+    }, { x, y, from, to });
+    for (let i = 0; i < 6; i++) await pinch(mid, 20, 80);
+    await until('the two in London alone', async () => (await names()).sort().join() === ['london', 'nocturne'].map(nameOf).sort().join());
+    await page.mouse.move(box.x + box.width / 2, box.y + 60);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width / 2, box.y + 60 + box.height, { steps: 4 });
+    await page.mouse.up();
+    await routes.getByText('Geen route op dit stuk van de kaart.').waitFor();
+    await routes.getByRole('button', { name: 'Hele wereld' }).click();
+    await until('Europe and more', async () => (await names()).length > 40);
+    console.log('ok  on a phone the globe comes as close as each route alone, and the list has those in sight');
 
     // One's own: a GPX file, and the open road.
     await view('Eigen');

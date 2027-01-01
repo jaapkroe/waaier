@@ -5,10 +5,10 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { gunzipSync } from 'node:zlib';
-import { Explorer, MOST_LAT, frameAt, graphOf, startIn } from '../web/js/engine/explore.js';
-import { at, outlook, place, startOf, unpack } from '../web/js/engine/route.js';
+import { Explorer, MOST_LAT, frameAt, graphOf, onward, startIn } from '../web/js/engine/explore.js';
+import { at, build, outlook, place, startOf, surfaceAt, unpack } from '../web/js/engine/route.js';
 import { crop, decode, raise } from '../web/js/engine/scenery.js';
-import { BACK, LEVELS, PLANTS, camera, half, lens, look, pathAt, placer, room, trianglesOf } from '../web/js/engine/seen.js';
+import { BACK, LEVELS, PLANTS, THIN, camera, half, lens, look, pathAt, placer, room, trianglesOf } from '../web/js/engine/seen.js';
 import { Grid } from '../web/js/engine/world/grids.js';
 import { TREES } from '../web/js/engine/world/kinds.js';
 import { packWorld } from '../web/js/engine/world/pack.js';
@@ -73,6 +73,51 @@ test('one begins where the picked route does, with road behind, and it is straig
   assert.ok(Math.abs(xy(r, 2600)[1] - 2000) <= 3);
   assert.equal(place(r, 1e6).back, false);
   assert.equal(outlook(r, 2000).toGo, undefined);
+});
+
+// A route up the main road to y = 300, a metre beside the map's line and 7 m higher than that has it, its last 200 m of setts.
+const UP = high => ({ ...build('Op', Array.from({ length: 101 }, (_, i) => ({ lat: where(1, -700 + i * 10).lat, lon: where(1, 0).lon, ele: high(i) }))),
+  surface: [[800, 1000, 'paving_stones']] });
+test('past the end of a route the road goes on, every metre of the route where it was and without a step', () => {
+  const g = graphOf(worldOf(TOWN)), r = UP(i => 7 + i * 0.1), x = onward(g, r, r.total), q = x.route;
+  assert.equal(x.since, r.total);
+  for (let d = 0; d < r.total; d += 50) { near(xy(q, d), xy(r, d), 1.5); assert.ok(Math.abs(at(q, d).ele - at(r, d).ele) < 0.01, `as high at ${d} m`); }
+  assert.deepEqual([700, 900, 1100].map(d => surfaceAt(q, d)), ['', 'paving_stones', '']);
+  ride(x, 1600);
+  near(xy(q, 1500), [0, 800]);
+  for (let i = 1; i < 200; i++) assert.ok(Math.abs(q.ele[i] - q.ele[i - 1]) < 0.15, `a step of ${q.ele[i] - q.ele[i - 1]} m at ${i * 10} m`);
+  assert.ok(Math.abs(q.ele[150] - r.ele.at(-1)) < 0.05, 'on as high as the route ended');
+  // The next street is there to turn into, and the world is laid on its own height.
+  assert.ok(x.turn('right', 1600));
+  ride(x, 1900);
+  near(xy(q, 1800), [100, 1000]);
+  // Flat as chosen: flat up to the end, and then the land's own height.
+  const flat = onward(g, { ...r, flat: true }, r.total).route;
+  assert.ok(flat.ele.slice(0, 150).every(z => Math.abs(z - 10) < 0.01));
+});
+
+test('after laps of a loop, and there and back, as many metres as were ridden', () => {
+  const g = graphOf(worldOf(TOWN)), r = UP(() => 10), back = onward(g, r, 2 * r.total - 150);
+  near(xy(back.route, 1400), [0, -100]);
+  near(xy(back.route, 2 * r.total - 150 + 200), [0, -750], 3);
+  const round = [[0, 500], [0, 1000], [500, 1000], [500, 500]].flatMap(([a, b], i, all) => { const [c, d] = all[(i + 1) % 4]; return Array.from({ length: 50 }, (_, k) => [a + ((c - a) * k) / 50, b + ((d - b) * k) / 50]); });
+  const loop = build('Rond', [...round, round[0]].map(([a, b]) => ({ ...where(a, b), ele: 10 })), { loop: true }), x = onward(g, loop, 2 * loop.total);
+  assert.equal(loop.loop, true);
+  near(xy(x.route, loop.total + 250), [0, 750]);
+  assert.equal(x.route.loop, false);
+  assert.ok(x.route.total > 2 * loop.total + 1500);
+});
+
+test('no road goes on from a velodrome, and in a group all ride the same one, whatever is built', () => {
+  const g = graphOf(worldOf(TOWN)), r = UP(() => 10), off = { ...r, lon: r.lon.map(v => v + 60 / KX) };
+  assert.equal(onward(g, off, off.total), null);
+  const [a, b] = [onward(g, r, r.total, true), onward(g, r, r.total, true)];
+  a.built = 1200;
+  for (let d = 900; d < 2500; d += 7) a.go(d);
+  for (let d = 900; d < 2500; d += 130) b.go(d);
+  const n = Math.min(a.route.n, b.route.n);
+  assert.deepEqual(a.route.lat.slice(0, n), b.route.lat.slice(0, n));
+  assert.deepEqual(a.route.lon.slice(0, n), b.route.lon.slice(0, n));
 });
 
 // A place of one's own: the land the server makes has it near its middle, and one starts on the nearest road that leads somewhere.
@@ -398,7 +443,7 @@ test('left, straight on or right at a junction, the world round it is the same, 
   }
   assert.ok(off < 40, `${off} m beside a road`);
   // And no more in a picture than the detail may, as on a route (budget.test.mjs).
-  const p = packWorld(W), models = Object.fromEntries([...TREES, ...PLANTS].map(kind => [kind, [0, 1].map(level => model(kind, level, 1, p.uses.bare.includes(kind)).length / CORNER / 3)]));
+  const p = packWorld(W), models = Object.fromEntries([...TREES, ...PLANTS].map(kind => [kind, [...THIN.keys()].map(level => model(kind, level, 1, p.uses.bare.includes(kind)).length / CORNER / 3)]));
   for (let e = d - c.from; e < d - c.from + 400; e += 50) {
     const cam = camera(c.place, e, 0), view = lens(cam, 1280, 800);
     look(p, view, cam);

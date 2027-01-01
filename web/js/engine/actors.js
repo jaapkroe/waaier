@@ -84,9 +84,9 @@ const DRIVEN = Object.fromEntries(Object.entries(VEHICLES).map(([k, v]) => [k, v
 // How many come to watch on the climbs of our routes, 0..1: those everyone
 // knows are full near the top; any other route's have a few.
 export const FAME = {
-  huez: 1, bedoin: 0.9, ronde: 1, fleche: 1, roubaix: 0.9, liege: 0.7, paris: 0.7, nocturne: 0.5,
+  huez: 1, bedoin: 0.9, ronde: 1, fleche: 1, velodrome: 0.9, liege: 0.7, paris: 0.7, nocturne: 0.5,
   riosa: 0.95, amstel: 0.9, prato: 0.75, sanremo: 0.8, kigali2025: 0.9, edelweiss: 0.6, tatra: 0.7, farellones: 0.3,
-  groesbeek: 0.5, mclaren: 0.6, montreal: 0.45, siena: 0.6, freiburg: 0.4, reis: 0.3, bogota: 0.4, rio: 0.5,
+  groesbeek: 0.5, mclaren: 0.6, montreal: 0.45, campo: 0.6, freiburg: 0.4, reis: 0.3, bogota: 0.4, rio: 0.5,
   ghisallo: 0.6, sella: 0.5, madrid: 0.5, teide: 0.3, girona: 0.2,
   fuji: 0.6, hafeet: 0.6, singapore: 0.5, asmara: 0.5,
 };
@@ -98,7 +98,7 @@ const KNOWN = 0.5; // from this fame on people stand along its cobbles too
 const VERGE = 3;            // m at least from the road's edge to an animal
 const NEAR = 180;           // m from our road's middle: further off none is drawn
 const GENTLE = 0.3, STEEP = 0.5; // the steepest ground (m a m) the big ones stand on, and the others
-const MEADOW = new Set(['meadow', 'grass', 'wet']), SHY = new Set(['deer', 'kangaroo', 'zebra', 'stork', 'heron']);
+const MEADOW = new Set(['meadow', 'grass', 'wet']), SHY = new Set(['deer', 'marmot', 'kangaroo', 'zebra', 'stork', 'heron']);
 
 // What herds.js asks of the land, and its fields near our road, [[a, b]].
 // In a town, HOMES houses or more on a field and those round it, nothing
@@ -540,7 +540,7 @@ export function crowds(route, id, { lines = [], hairpins = [], views = [], race 
 
 // Who stands there: [{x, y, z, dir, size, seed, pose, d, side, rank}],
 // in up to three rows from 1 m off the road's edge, faces to the road and
-// to who comes. pose: cheer (both arms up), wave, clap or stand. FULL: the
+// to who comes. pose: cheer (arms up), wave, clap, film (with a phone) or stand. FULL: the
 // most to a m of road and side.
 const FULL = 1.5;
 const WALLED = [1.25, 2.5]; // m off the road where the wall or the rail beside a pavement or a verge stands, with room for who leans on it
@@ -572,7 +572,7 @@ export function people(land, crowd) {
         if (!o) continue;
         // Towards the road, and down it to who comes.
         const to = p.dir + Math.PI + side * (0.5 + 0.9 * look), lively = Math.min(1, 0.25 + k * 1.1);
-        const pose = u < 0.36 * lively ? 'cheer' : u < 0.6 * lively ? 'wave' : u < 0.88 * lively ? 'clap' : 'stand';
+        const pose = u < 0.16 * lively ? 'cheer' : u < 0.28 * lively ? 'wave' : u < 0.74 * lively ? 'clap' : u < 0.9 * lively ? 'film' : 'stand';
         out.push({ kind: 'person', x, y, z: z(x, y), dir: wrap(to), size: (child ? 0.66 : 0.94 + 0.13 * s), seed: s, pose, d: p.d, side: side * o, rank });
       }
     }

@@ -15,36 +15,44 @@
 import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at, place } from '../engine/route.js';
-import { BACK, EX, Grid, Ground, Held, KINDS, MATERIALS, NEAR, ONBIKE, PLANTS, ROAD_STEP, TREES, camera, eyesAt, half, hidden, lens, onBike, materialPicture,
-  acrossAt, LEVELS, liftOf, pathAt, riseAt, placer, room, lookOf, stretched, turnedBy } from '../engine/seen.js';
+import { BACK, EX, Grid, Ground, Held, KINDS, MATERIALS, NEAR, ONBIKE, PLANTS, ROAD_STEP, TREES, between, camera, eyesAt, half, hidden, lens, onBike, materialPicture,
+  acrossAt, LEVELS, liftOf, pathAt, riseAt, liftAt, placer, room, lookOf, stretched, turnedBy } from '../engine/seen.js';
+import { smooth } from '../engine/world/maths.js';
 import { FITS } from '../engine/fittings.js';
 import { FRONT_AT } from '../engine/things.js';
 import { wordsOf } from '../engine/looks.js';
 import { region } from '../engine/places.js';
 import { Pace, ladder } from '../engine/pace.js';
+import { me } from '../store.js';
 import { heat } from '../where.js';
 import { pieces } from '../worlds.js';
 import { Actors } from './actors3d.js';
 import { SCALES, detail3d, most3d, scale3d, screenScale, textures3d, worldUrl } from './choice3d.js';
 import { Fittings } from './fittings3d.js';
+import { Film } from './film.js';
 import { FOREST_UNITS, Forest } from './forest.js';
 import { Guide } from './guide3d.js';
+import { LAWN_UNITS, Lawn } from './lawn.js';
 import { Letters } from './letters3d.js';
 import { Light } from './light.js';
+import { CLOUD_UNITS, Clouds } from './clouds.js';
 import { indexed } from './indexed.js';
 import { Frame, PASSES } from './passes.js';
 import { MIRROR_UNIT, Mirror } from './mirror.js';
 import { Pictures, UNITS } from './pictures.js';
 import { linked, pause, program } from './programs.js';
 import { COVER_UNIT, RELIEF_UNIT, Relief } from './relief.js';
-import { RIDER_CORNER, riderModel } from './body3d.js';
-import { lookFor, lowOf, pose } from './rider3d.js';
+import { RIDER_CORNER, laidOut, packed, riderModel } from './body3d.js';
+import { ready as folk } from './folk.js';
+import { bound, ready as body } from './human.js';
+import { lookFor, lowOf, pose, swing } from './rider3d.js';
 import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
 import { CAST_VS, DEPTH_FS, FAR_FS, GROUND_FS, MESH_VS } from './shaders/ground.js';
 import { RIDER_FS, RIDER_VS } from './shaders/riders.js';
 import { SKY_FS, SKY_VS } from './shaders/sky.js';
 import { OPEN, SUNLIT, Shadows } from './shadows.js';
 import { PX, SURFACES, boardOf, surfaceOf, weathered } from './signs3d.js';
+import { Upscale } from './upscale.js';
 import { aslant, names, rain, spray } from './world.js';
 
 // The pieces of a world, [{from, to, url}], a long one of one file in
@@ -62,7 +70,7 @@ const NEED = 400; // m: the next window of who explores (engine/explore.js) is b
 const PAINT_WAIT = 3000;
 // The texture units of the shaders' samplers of pictures.js.
 const SAMPLERS = { uLeaves: UNITS.sheets, uMats: UNITS.ground, uMatSlopes: UNITS.groundSlopes, uKit: UNITS.kit, uFronts: UNITS.fronts,
-  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide, uMirror: MIRROR_UNIT, uRelief: RELIEF_UNIT, uLand: COVER_UNIT, ...FOREST_UNITS };
+  uFrontSlopes: UNITS.frontsSlopes, uWide: UNITS.wide, uMirror: MIRROR_UNIT, uRelief: RELIEF_UNIT, uLand: COVER_UNIT, ...CLOUD_UNITS, ...FOREST_UNITS, ...LAWN_UNITS };
 const ALIVE = 15; // pictures a second of who is along the road, while nothing else moves
 const SUMMER = { season: 'summer', time: 'day', weather: 'clear', lat: 52 };
 
@@ -70,11 +78,11 @@ export class World3D {
   // overlay: the drawn World, whose canvas the names go on. id: worldFor's.
   // sky: the season, time and weather (engine/sky.js's skyOf), and the ride's wind; none: a
   // summer's day. lines: those across the road (engine/lines.js). explorer: whose
-  // road grows as one rides it (engine/explore.js); else none. Nothing is
+  // road grows as one rides it (engine/explore.js); else none (goOn). Nothing is
   // built until go(d) says where the rider is.
   constructor(overlay, id, route, sky = null, lines = [], explorer = null) {
     this.ov = overlay;
-    this.route = route;
+    this.route = this.home = route; // as drawn now (#course); and as the world is built along it
     // Exploring, the world is built a window of the roads at a time (#wander): the one drawn, how many there were, and the way over it
     // (Explorer's course), and where that begins.
     this.explorer = explorer;
@@ -88,7 +96,7 @@ export class World3D {
     this.cam = null;
     this.pedal = new Map();
     this.drawn = '';
-    this.went = 0; // when the last picture was drawn, while it moves
+    this.went = false; // whether the picture before was drawn anew: while it moves
     this.pace = null;
     this.frame = { tris: 0, shade: 0, draws: 0, gpu: null, drew: false };
     this.built = null;
@@ -102,7 +110,7 @@ export class World3D {
     // they come as it bakes them; waiting: one under the rider is not baked
     // yet.
     this.id = id;
-    this.pieces = explorer ? [{ from: 0, to: Infinity, url: id }] : piecesOf(id, route);
+    this.pieces = explorer && !explorer.since ? [{ from: 0, to: Infinity, url: id }] : piecesOf(id, route);
     this.held = this.file = null;
     this.waiting = !this.pieces[0]?.url;
     this.since = 0; // when the first was built
@@ -120,7 +128,7 @@ export class World3D {
     this.c.setAttribute('aria-hidden', 'true');
     this.c.hidden = true;
     overlay.c.before(this.c);
-    const gl = (this.gl = this.c.getContext('webgl2', { antialias: true, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: false }));
+    const gl = (this.gl = this.c.getContext('webgl2', { antialias: false, alpha: false, powerPreference: 'low-power', preserveDrawingBuffer: false }));
     if (!gl) { this.failed = 'webgl2'; return; }
     this.most = most3d(gl);
     this.light = new Light(gl, this.sky, () => { this.drawn = null; });
@@ -128,8 +136,8 @@ export class World3D {
     this.c.addEventListener('webglcontextlost', () => { this.failed = 'lost'; this.ready = false; });
   }
 
-  // Whether its season is one for a coat.
-  get #cold() { return this.sky.season === 'winter' || this.sky.season === 'autumn'; }
+  // What its season asks one to wear (folk.js's wears).
+  get #warm() { return { summer: 2, spring: 1 }[this.sky.season] ?? 0; }
 
   // What makes a sound near the road, for the sound of the ride (engine/sounds.js's nearby).
   get near() {
@@ -156,10 +164,10 @@ export class World3D {
   // frame, built or not.
   go(d) {
     if (this.failed || !this.gl) return;
-    if (this.explorer) { this.#wander(d); return; }
-    const more = this.id.startsWith('gpx:') && piecesOf(this.id, this.route);
+    if ((this.win && !this.win.route) || d > this.explorer?.since) { this.#wander(d); return; }
+    const more = this.id.startsWith('gpx:') && piecesOf(this.id, this.home);
     if (more?.length) this.pieces = more;
-    const { at, own, want } = (this.held ||= new Held(this.pieces, this.route)).at(d);
+    const { at, own, want } = (this.held ||= new Held(this.pieces, this.home)).at(d);
     for (const k of [...this.parts.keys()]) if (!want.includes(k)) this.#drop(k);
     if (this.job && !want.includes(this.job.i)) { this.job.worker.terminate(); this.job = null; }
     const next = want.find(k => !this.parts.has(k) && this.pieces[k].url);
@@ -175,12 +183,33 @@ export class World3D {
     this.c.hidden = !this.ready;
   }
 
+  // The road beyond the route's end, as soon as it is known (explore.js's onward); or null, where the ride no longer ends there.
+  goOn(explorer) {
+    if (this.win && !this.win.route) return;
+    if (this.win) Object.assign(this, this.laid, { win: null, on: null, from: 0, nears: null });
+    this.explorer = explorer;
+    if (!explorer || !this.made || this.guide) return;
+    const all = [], guide = this.#guide((vs, fs) => { const q = program(this.gl, vs, fs); all.push(q); return q; });
+    this.linked.then(() => this.#link(all)).then(ok => { if (ok) this.guide = guide; }, () => {});
+  }
+
+  #guide(make) { return new Guide(this.gl, make, getComputedStyle(document.documentElement).getPropertyValue('--go').trim()); }
+
+  // Past the end of the route what is built along it is the first window: of its own road, with the other roads as they lie in its land.
+  #last() {
+    const { place, path: { leeway, falls, lane }, route } = this.laid, n = leeway.length, roads = new Float32Array(n * 4).fill(NaN);
+    for (let k = 0; k * ROAD_STEP < route.total; k++) { const { x, y, z, dir } = place(k * ROAD_STEP); roads.set([x, y, z, dir], k * 4); }
+    this.win = { ...this.origin, roads, leeway, falls, lane, route, has: new Set() };
+  }
+
   // Exploring: a window of the roads round the rider, built as a small world of its own. The next is built when the way ahead leaves what is
   // finished in this one, by a turn or by riding on; until it is there this one is drawn, and ridden as far as it is finished.
   #wander(d) {
+    if (this.job && !this.job.win) { this.job.worker.terminate(); this.job = null; }
+    if (!this.win && this.laid) this.#last();
     const { explorer, win, detail } = this, until = win ? explorer.until(win, d) : 0;
     if (!this.job && until < d + NEED) this.#build(0, explorer.window(d, LEVELS[detail].roam * 1000));
-    explorer.built = win && this.job ? until : Infinity;
+    explorer.built = win && !win.route && this.job ? until : Infinity;
     this.#show(!!win);
   }
 
@@ -203,7 +232,7 @@ export class World3D {
 
   // Whether the road from a to b, m as ridden, is there to ride on; what the server still bakes is not waited for.
   has(a, b) {
-    if (this.explorer) return this.ready && this.explorer.until(this.win, a) >= b;
+    if (this.win && !this.win.route) return this.ready && this.explorer.until(this.win, a) >= b;
     for (let d = a; this.ready && d <= b; d += 50) {
       const { at, own } = this.held.at(d);
       if ([at, own].some(k => !this.parts.has(k) && this.pieces[k].url)) return false;
@@ -216,7 +245,7 @@ export class World3D {
 
   // Builds piece k; or, exploring, a window of the roads (engine/explore.js's).
   #build(k, win = null) {
-    const p = this.pieces[k], worker = this.worker();
+    const p = win ? { url: this.explorer.graph.url } : this.pieces[k], worker = this.worker();
     const job = (this.job = { i: win ? ++this.windows : k, worker, win });
     this.progress = { stage: 'fetch', at: 0, to: 0.22, t: performance.now() };
     worker.onmessage = e => {
@@ -231,7 +260,7 @@ export class World3D {
         .finally(() => { if (this.job === job) this.job = null; });
     };
     worker.onerror = e => { if (this.job === job) this.failed = e.message || 'worker'; };
-    const { route, detail, sky, lines } = this;
+    const { home: route, detail, sky, lines } = this;
     const packed = this.file?.url === p.url ? this.file.packed : null;
     worker.postMessage(win ? { url: p.url, packed, rides: win.rides, land: win.land, box: win.box, detail, sky }
       : { url: p.url, packed, cut: p.cut, route, detail, sky, lines, ...this.held.share(k) });
@@ -239,7 +268,7 @@ export class World3D {
 
   // The sharpness chosen; and the one drawn, and what is left out (engine/pace.js's
   // ladder): less while frames are slow or the phone is hot.
-  get chosen() { return scale3d() || screenScale(); }
+  get chosen() { return scale3d() || screenScale(this.detail); }
 
   get step() {
     const { chosen } = this, hot = heat();
@@ -251,7 +280,7 @@ export class World3D {
 
   get coarser() { return this.scale < this.chosen || this.step[1] > 0; }
 
-  // Without the grass and some of the people; and without shadows, loose leaves and pictures too.
+  // Without the grass and some of the people; and without shadows, the leaves near by and the water's mirror too.
   get fewer() { return this.step[1] > 0; }
 
   get plain() { return this.step[1] > 1; }
@@ -267,10 +296,14 @@ export class World3D {
       this.actors?.close();
       this.fittings?.close();
       this.forest?.close();
+      this.lawn?.close();
       this.letters?.close();
       this.guide?.close();
       this.mirror?.close();
+      this.film?.close();
       this.relief?.close();
+      this.upscale?.close();
+      this.clouds?.close();
       this.light.close();
       this.made?.close();
       gl.getExtension('WEBGL_lose_context')?.loseContext();
@@ -305,11 +338,13 @@ export class World3D {
       const { lat0, lon0, style, roads, leeway, falls } = m;
       Object.assign(win, { lat0, lon0, style, roads, leeway, falls, lane: this.win?.lane ?? m.lane });
       Object.assign(this, { win, at: k, land: m.land, by: m.by });
-    } else if (!this.place) Object.assign(this, laid(this.route, m), { land: m.land, by: m.by });
-    else for (const of of ['leeway', 'falls']) {
+    } else if (!this.place) {
+      this.laid = laid(this.home, m);
+      Object.assign(this, this.laid, { origin: { lat0: m.lat0, lon0: m.lon0, style: m.style }, land: m.land, by: m.by });
+    } else for (const of of ['leeway', 'falls', 'lifts']) {
       // How the road lies in this piece, which the first knew only by its place.
-      const per = m[of].length / m.leeway.length, at = d => Math.ceil(d / ROAD_STEP) * per, { from, to } = this.pieces[k], { total } = this.route;
-      for (const [a, b] of from < 0 ? [[total + from, total], [0, to]] : [[from, Math.min(to, total)]]) this.path[of].set(m[of].subarray(at(a), at(b + ROAD_STEP)), at(a));
+      const per = m[of].length / m.leeway.length, at = d => Math.ceil(d / ROAD_STEP) * per, { from, to } = this.pieces[k], { total } = this.home, { path } = this.laid;
+      for (const [a, b] of from < 0 ? [[total + from, total], [0, to]] : [[from, Math.min(to, total)]]) path[of].set(m[of].subarray(at(a), at(b + ROAD_STEP)), at(a));
     }
     this.parts.set(k, part);
     this.forest.add(k, part);
@@ -359,6 +394,7 @@ export class World3D {
     if (this.textures) this.surfaces = weathered();
     this.made = new Pictures(gl, { textures: this.textures, most: this.detail ? 512 : 256, come: kind => {
       this.drawn = null;
+      if (kind === 'ground' || kind === 'wide') this.lawn?.come();
       if (kind !== 'sheets') return;
       this.forest.come();
       // The shadows of the crowns again, now with their leaves.
@@ -370,6 +406,7 @@ export class World3D {
     // Of what takes shadows two: in the open, and with them.
     const both = (vs, fs) => [make(vs, fs.replace(SUNLIT, OPEN)), ...(this.shadows ? [make(vs, fs)] : [])];
     if (LEVELS[this.detail].mirror) this.mirror = new Mirror(gl);
+    if (this.detail) this.film = new Film(gl, make, { shade: LEVELS[this.detail].shade });
     this.mesh = both(MESH_VS, GROUND_FS);
     this.far = make(MESH_VS, FAR_FS);
     if (LEVELS[this.detail].relief) this.relief = new Relief(gl, make, LEVELS[this.detail].relief);
@@ -378,15 +415,20 @@ export class World3D {
       const cast = vs => make(vs, DEPTH_FS);
       this.casts = { mesh: cast(CAST_VS), rider: cast(RIDER_VS) };
     }
+    this.upscale = new Upscale(gl, make);
     this.patch = make(BOARD_VS, PATCH_FS);
     this.sign = make(BOARD_VS, SIGN_FS);
-    this.skyP = make(SKY_VS, SKY_FS[this.detail]);
+    this.skyP = make(SKY_VS, SKY_FS);
+    this.clouds = new Clouds(gl, make, LEVELS[this.detail].sky);
     // Who is along the road, and the word over the finish.
-    this.actors = new Actors(gl, make, !!this.shadows, this.#cold);
+    this.actors = new Actors(gl, make, !!this.shadows, this.#warm);
     this.fittings = new Fittings(gl, make, !!this.shadows);
-    if (this.explorer) this.guide = new Guide(gl, make, getComputedStyle(document.documentElement).getPropertyValue('--go').trim());
+    if (this.explorer) this.guide = this.#guide(make);
     this.letters = new Letters(gl, make, !!this.shadows, target => this.#sharp(target));
-    this.forest = new Forest(gl, make, { detail: this.detail, shadows: !!this.shadows, still: matchMedia('(prefers-reduced-motion: reduce)').matches });
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.forest = new Forest(gl, make, { detail: this.detail, shadows: !!this.shadows, still });
+    if (LEVELS[this.detail].lawn) this.lawn = new Lawn(gl, make, { detail: this.detail, still, season: this.sky.season });
+    for (const come of [body, folk]) come().catch(() => {}); // the riders' own, and who stands along the road; #setup hears of it
     this.linked = this.#link(all);
     this.linked.catch(() => {}); // who waits for it hears of it
   }
@@ -406,6 +448,7 @@ export class World3D {
   // And their shapes: the riders, and the trees as the season has them.
   async #setup(m) {
     if (!(await this.linked)) return false;
+    await Promise.all([body(), folk()]);
     const gl = this.gl;
     this.actors.land = m.land;
     this.fittings.say(wordsOf(m.style, m.land), target => this.#sharp(target));
@@ -426,16 +469,19 @@ export class World3D {
       sizes.forEach((n, i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, all * 4, at * 4); at += n; });
       return Object.assign(v, { n: data.length / all });
     };
-    // A man's and a woman's model, each as fine as it is asked for (riderModel's level), made then: coarse, and but at the low detail fine,
-    // before the ride; my own as I see myself once I look from my bike.
+    // A man's and a woman's model, each as fine as it is asked for (riderModel's level): coarse, but at the low detail fine too, and my own as
+    // I see myself from my bike, all before the ride, as one made on the way holds it up; else once it is asked for.
     const bodies = [[], []];
     this.body = (woman, level) => (bodies[woman ? 1 : 0][level] ||= (() => {
-      const { data, idx } = indexed(riderModel(woman, level), RIDER_CORNER), v = vao(data, 3, 3, RIDER_CORNER - 6);
+      const { data, idx } = indexed(riderModel(woman, level), RIDER_CORNER), v = gl.createVertexArray();
+      gl.bindVertexArray(v);
+      buffer(packed(data));
+      laidOut(gl);
       numbers(idx);
       gl.bindVertexArray(null);
       return Object.assign(v, { n: idx.length, type: type(idx) });
     })());
-    for (const woman of [false, true]) for (const level of this.detail ? [0, 1] : [0]) { this.body(woman, level); await pause(); }
+    for (const woman of [false, true]) for (const level of [0, ...(this.detail ? [1] : []), ...(woman === !!me.woman ? [2] : [])]) { this.body(woman, level); await pause(); }
     this.boardVao = vao(new Float32Array([-0.5, 0, 0.5, 0, 0.5, 1, -0.5, 0, 0.5, 1, -0.5, 1]), 2);
     this.skyVao = vao(new Float32Array([-1, -1, 3, -1, -1, 3]), 2);
     // Those a model made, as they come (make views waits for them).
@@ -483,30 +529,35 @@ export class World3D {
   // The room across the road at d, for engine/bunch.js: less where a car comes.
   across(d) { d -= this.from; return makeWay(acrossAt(this.path, this.route, d), at(this.route, d).x, this.actors.coming); }
 
-  // s: as World's: {route, d, dt, eye, riders, wider}, bars (seen from my bike, over its bars), turned (engine/world/camera.js's dragged),
+  // s: as World's: {route, d, dt, past, eye, riders, wider}, bars (how far the camera is onto my bike, 0 behind me to 1 over its bars), turned (engine/world/camera.js's dragged),
   // clock: the ride's, s, the same for all in it (engine/actors.js's driving), and cam: the camera, where it does not go by the rider (stage.js).
   draw(s) {
     if (!this.ready) return;
     const t0 = performance.now();
     const w = this.c.clientWidth, h = this.c.clientHeight;
     if (!w || !h) return;
-    if (this.explorer) {
+    // Also before the end of the route, while another rides beyond it.
+    if (this.win || s.riders.some(r => r.d > this.explorer?.since)) {
+      if (!this.win) this.#last();
       this.#course(s.d, s.dt || 0.03);
-      if (this.guide.at(this.explorer, s.d, this.on)) this.drawn = null;
+      if (this.guide?.at(this.explorer, s.d, this.on)) this.drawn = null;
       s = { ...s, d: s.d - this.from, riders: s.riders.map(r => ({ ...r, d: r.d - this.from })) };
     }
     // The part of the screen the numbers leave free: the picture is made
     // for that, and goes on under them.
     const fr = s.frame && s.frame.w > 40 && s.frame.h > 40 ? s.frame : { x: 0, y: 0, w, h };
-    // From one view to the other at once. Which way it looks as the rider dragged it (turned) comes over that.
-    const me = s.bars && s.riders.find(r => r.me), dt = s.dt || 0.03, side = pathAt(this.path, this.route, s.d, s.eye || 0), was = !!me === !!this.bars ? this.aim : null;
-    this.bars = !!me;
-    this.aim = me ? onBike(this.place, s.d, side, this.#stance(me), lowOf(me), was, dt)
-      : camera(this.place, s.d, side, was, dt, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr));
+    // Behind me (aim), over my bars (eyes), or on its way between the two. Which way each looks as the rider dragged it (turned) comes over that.
+    const me = s.bars && s.riders.find(r => r.me), dt = s.dt || 0.03, side = pathAt(this.path, this.route, s.d, s.eye || 0);
+    const k = this.bars = me ? +s.bars : 0;
+    const mine = k > 0 && this.#stance(me);
+    if (mine) mine.roll += swing(this.pedal.get(me.id) || 0, me.sprinting) / 2; // I go half as far aside as the bike under me
+    this.eyes = mine ? onBike(this.place, s.d, side, mine, lowOf(me), this.eyes, dt, half(fr, h)) : null;
+    this.aim = k < 1 ? camera(this.place, s.d, side, this.aim, dt, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr)) : null;
     const across = acrossAt(this.path, this.route, s.d), free = 1.9, ground = this.parts.get(this.at).ground, i = this.place.ride(s.d, side);
-    this.cam = s.cam || turnedBy(this.aim, s.turned || STRAIGHT, me ? null : i, { left: (s.eye || 0) - across.lo + free, right: across.hi - (s.eye || 0) + free },
-      (x, y) => (ground.inside(x, y) ? ground.at(x, y) : -Infinity));
-    const view = lens(this.cam, w, h, fr, me ? ONBIKE.near : NEAR);
+    const turn = (cam, me) => cam && turnedBy(cam, s.turned || STRAIGHT, me, { left: (s.eye || 0) - across.lo + free, right: across.hi - (s.eye || 0) + free },
+      (x, y) => (ground.inside(x, y) ? ground.at(x, y) : -Infinity)), [behind, over] = [turn(this.aim, i), turn(this.eyes, null)];
+    this.cam = s.cam || (behind && over ? between(behind, over, k) : behind || over);
+    const view = lens(this.cam, w, h, fr, k ? ONBIKE.near : NEAR);
     this.nearView = lens(this.cam, w, h, fr, 0.08, 30);
     const cam = this.cam;
     const scale = this.scale;
@@ -519,9 +570,9 @@ export class World3D {
       this.at, ...this.parts.keys(), alive, ...riders.flatMap(r => [...r.at, r.turned].map(v => v.toFixed(2)))].join();
     this.frame.drew = key !== this.drawn;
     if (this.frame.drew) { this.drawn = key; this.#render(view, w, h, scale, riders); }
-    // The time from one picture to the next, while it moves, sets the pace.
-    if (this.frame.drew && this.went) this.pace.frame(t0 - this.went, t0);
-    this.went = this.frame.drew ? t0 : 0;
+    // The time from one picture to the next, while it moves, sets the pace: the screen's (past), as the page's own shakes with its work.
+    if (this.frame.drew && this.went) this.pace.frame((s.past ?? s.dt ?? 0) * 1000, t0);
+    this.went = this.frame.drew;
     this.#readTimer();
     this.#overlay(riders, w, h, s);
     this.frame.js = performance.now() - t0;
@@ -541,17 +592,18 @@ export class World3D {
     const { cam } = this, ground = this.parts.get(this.at).ground, out = [];
     for (const r of s.riders) {
       const { p, off, dir, up, roll } = this.#stance(r), { x, y } = p;
-      const mine = r.me && this.bars, q = mine ? [w / 2, 0, 1, 1e3] : view.project(x, y, p.z + 0.04) || (this.bars ? this.nearView.project(x, y, p.z + 1) : null);
+      const mine = r.me && this.bars > 0, q = mine ? [w / 2, 0, 1, 1e3] : view.project(x, y, p.z + 0.04) || (this.bars ? this.nearView.project(x, y, p.z + 1) : null);
       const turned = (this.pedal.get(r.id) || 0) + ((r.cadence || 0) / 60) * Math.PI * 2 * (s.dt || 0);
       this.pedal.set(r.id, turned);
       // Nor one the camera would ride through: the picture would be from inside it.
       const away = Math.hypot(x - cam.x, y - cam.y);
       if (!q || q[2] > 300 || (!r.me && (away < (this.bars ? 0.4 : 1.4) || hidden(ground, cam, x, y, p.z + 1)))) continue;
       // On the road as it is drawn (the mesh's uLift).
-      const at = [x, y, p.z * EX + 0.1 * liftOf(q[2])], look = lookFor(r), stand = eyes => standing(pose(turned, r.d, r, look, eyes), dir, up, roll);
+      const at = [x, y, p.z * EX + 0.1 * liftOf(q[2])], look = lookFor(r), stand = eyes => bound(standing(pose(turned, r.d, r, look, eyes), dir, up, roll), look.woman);
       const ahead = [Math.sin(dir) * Math.cos(up), Math.cos(dir) * Math.cos(up), Math.sin(up)];
       out.push({ r, q, at, off, turned, ahead, look, close: !r.ghost && (mine || q[2] < view.near + LONG), fine: this.detail > 0 && !this.plain && q[3] > FINE,
-        bones: stand(null), own: mine && stand(eyesAt(lowOf(r))) });
+        // As the camera comes onto my bike the rest of me fades (whole) right before it is where I am, and my arms go to where I see them from there.
+        bones: stand(null), own: mine && stand([...eyesAt(lowOf(r)), smooth(0.85, 1, this.bars)]), whole: mine ? 1 - smooth(0.8, 0.95, this.bars) : 0 });
     }
     return out;
   }
@@ -590,17 +642,21 @@ export class World3D {
   #render(view, w, h, scale, riders) {
     const { gl, cam } = this;
     const sharp = Math.min(scale, this.most / Math.max(w, h)), W = Math.round(w * sharp), H = Math.round(h * sharp);
-    if (this.c.width !== W) this.c.width = W;
-    if (this.c.height !== H) this.c.height = H;
+    // The canvas has the screen's pixels, or those drawn where they are more (upscale.js).
+    const full = Math.max(sharp, Math.min(devicePixelRatio || 1, this.most / Math.max(w, h))), over = [Math.round(w * full), Math.round(h * full)];
+    if (this.c.width !== over[0]) this.c.width = over[0];
+    if (this.c.height !== over[1]) this.c.height = over[1];
     const timing = this.timer && this.queries.length < 4 ? gl.createQuery() : null;
     if (timing) gl.beginQuery(this.timer.TIME_ELAPSED_EXT, timing);
     gl.enable(gl.DEPTH_TEST);
     gl.depthFunc(gl.LEQUAL);
     const { plain, light } = this;
     light.write(this.time, !!this.made.maps.wide);
-    for (const k of [...KINDS, 'deco', 'trees', ...TREES, ...PLANTS, 'riders', 'life', 'fittings']) this.frame[k] = 0;
+    for (const k of [...KINDS, 'deco', 'trees', ...TREES, ...PLANTS, 'lawn', 'riders', 'life', 'fittings']) this.frame[k] = 0;
     const f = new Frame(this, view, W, H, riders);
-    const rides = riders.filter(o => !o.r.ghost).map(({ at: [x, y], r, off, ahead }) => ({ x, y, ahead, d: place(this.route, r.d).x, off }));
+    // (d: along the road that is built, for the cars on it.)
+    const own = this.win?.route, rides = riders.filter(o => !o.r.ghost)
+      .map(({ at: [x, y], r, off, ahead }) => ({ x, y, ahead, d: own ? place(own, r.d + this.from).x : place(this.route, r.d).x, off }));
     this.actors.frame(cam, { clock: this.clock, time: this.time, riders: rides, detail: this.fewer ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,
       rains: light.L.rain > 0.3 });
     this.forest.frame(cam, Math.atan2(w, 2 * view.F), this.made.at.sheets);
@@ -639,8 +695,11 @@ export class World3D {
     const ratio = Math.min(2, devicePixelRatio || 1);
     if (c.width !== Math.round(w * ratio)) c.width = Math.round(w * ratio);
     if (c.height !== Math.round(h * ratio)) c.height = Math.round(h * ratio);
+    // Left alone while there is nothing on it: the page then has one layer less to put over the picture anew.
+    const some = !!this.L.rain || !!this.light.gale || riders.some(({ r }) => r.name);
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    ctx.clearRect(0, 0, w, h);
+    if (some || this.written) ctx.clearRect(0, 0, w, h);
+    this.written = some;
     c.riders = riders.map(({ r, q }) => ({ id: r.id, x: q[0], y: q[1], k: q[3] })); // who was drawn where, for the checks
     names(ctx, riders, w, (s.wider || 0) > 5);
     this.time += s.dt || 0;
@@ -670,9 +729,10 @@ function standing(bones, dir, up, roll = 0) {
 
 // The road of a world that is built, m along the route: where one is on it (there), and how far aside one may ride and how it falls to its
 // sides (m: the worker's).
-function laid(route, { lat0, lon0, lane, leeway, falls }, there = placer(route, lat0, lon0)) {
-  const path = { lane, leeway, falls };
+function laid(route, { lat0, lon0, lane, leeway, falls, lifts }, there = placer(route, lat0, lon0)) {
+  const path = { lane, leeway, falls, lifts };
   there.keep = lane < 0 ? -1 : 1;
   there.rise = (d, off) => riseAt(path, route, d, off);
+  there.lift = x => liftAt(path, x);
   return { route, path, place: there };
 }

@@ -2,36 +2,36 @@
 // the mouse turns it, two fingers or the wheel bring it closer. A dot for
 // each route, in the colour of how hard it is; those close together are one,
 // with how many and a ring of their colours. Whoever does not see it has the
-// list beside it, which says the same.
+// list beside it, which has the routes whose dots are in sight.
 import { HARD } from '../engine/choose.js';
-import { eye, groups, outlines, over } from '../engine/globe.js';
+import { CLOSEST, NEAR, eye, groups, outlines, over } from '../engine/globe.js';
 
-// NEAR: dots this close are one, FINGER: how far from a dot a tap may be, in
-// px; MOST: the closest; EUROPE: from where on its finer outlines are drawn,
-// NAMES: and the names of the dots; SIDE: the radius of the whole globe, of
-// the shorter side.
-const NEAR = 28, FINGER = 24, MOST = 60, EUROPE = 2.2, NAMES = 9, SIDE = 0.46, TURN_MS = 700;
+// FINGER: how far from a dot a tap may be, in px; EUROPE: from where on its
+// finer outlines are drawn, NAMES: and the names of the dots; SIDE: the radius
+// of the whole globe, of the shorter side; REST_MS: this long still, it rests.
+const FINGER = 24, EUROPE = 2.2, NAMES = 9, SIDE = 0.46, TURN_MS = 700, REST_MS = 150;
 const DEG = 180 / Math.PI, clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 let land = null; // countries.json as outlines, once fetched
 const fetchLand = () => land || fetch('countries.json').then(r => r.json()).then(o => (land = { all: outlines(o.all), europe: outlines(o.europe) })).catch(() => null);
 
 export class Globe {
-  // pick(ids): called with the routes of the dot tapped.
-  constructor(pick) {
+  // pick(ids): called with the routes of the dot tapped; rest(): once it rests
+  // after it was drawn anew. seen: the ids of the routes whose dots are in sight.
+  constructor(pick, rest) {
     this.c = document.createElement('canvas');
     this.c.setAttribute('aria-hidden', 'true');
-    Object.assign(this, { pick, at: [30, 14], zoom: 1, list: [], lit: null, on: '', rode: new Set(), hits: [], held: new Map() });
+    Object.assign(this, { pick, rest, seen: [], at: [30, 14], zoom: 1, list: [], lit: null, on: '', rode: new Set(), hits: [], held: new Map() });
     const on = (type, fn, o) => this.c.addEventListener(type, fn, o);
     on('pointerdown', e => this.down(e));
     on('pointermove', e => this.move(e));
     for (const t of ['pointerup', 'pointercancel']) on(t, e => this.up(e, t));
-    on('wheel', e => { e.preventDefault(); this.look(this.at, this.zoom * (e.deltaY > 0 ? 0.88 : 1.14)); }, { passive: false });
+    on('wheel', e => { e.preventDefault(); this.nearer(e.deltaY > 0 ? 0.88 : 1.14, e.clientX, e.clientY); }, { passive: false });
     this.size = new ResizeObserver(() => this.draw());
     this.size.observe(this.c);
     Promise.all([fetchLand(), document.fonts?.ready]).then(() => this.draw());
   }
 
-  close() { this.size.disconnect(); cancelAnimationFrame(this.frame); }
+  close() { this.size.disconnect(); cancelAnimationFrame(this.frame); clearTimeout(this.still); }
 
   // What it shows: list, the routes (choose.js's known); lit, the ids that
   // fit what is asked for; on, the chosen one's; rode, the countries ridden in.
@@ -40,8 +40,14 @@ export class Globe {
   look([lat, lon], zoom) {
     cancelAnimationFrame(this.frame);
     this.at = [clamp(lat, -80, 80), ((lon + 540) % 360) - 180];
-    this.zoom = clamp(zoom, 1, MOST);
+    this.zoom = clamp(zoom, 1, this.most());
     this.draw();
+  }
+
+  // k times as close, where the place under [x, y] of the window stays there.
+  nearer(k, x, y, [lat, lon] = this.at) {
+    const box = this.c.getBoundingClientRect(), r = this.radius(), zoom = clamp(this.zoom * k, 1, this.most()), by = (DEG / r) * (1 - this.zoom / zoom);
+    this.look([lat - (y - box.top - box.height / 2) * by, lon + ((x - box.left - box.width / 2) * by) / Math.max(0.3, Math.cos(lat / DEG))], zoom);
   }
 
   // Turned to a place, in TURN_MS; at once for who wants less motion.
@@ -56,7 +62,7 @@ export class Globe {
     this.frame = requestAnimationFrame(step);
   }
   // ... to where all of these are in sight, and no closer than `most`. Whether that is another view than this one.
-  turnTo(list, most = MOST) {
+  turnTo(list, most = this.most()) {
     if (!list.length) return false;
     const { at, zoom } = over(list.map(x => x.r.at), most), there = zoom < this.zoom * 1.05 && Math.hypot(at[0] - this.at[0], at[1] - this.at[1]) * zoom < 5;
     this.turn(at, zoom);
@@ -75,12 +81,13 @@ export class Globe {
   move(e) {
     const was = this.held.get(e.pointerId);
     if (!was) return;
-    const apart = () => { const [a, b] = [...this.held.values()]; return b ? Math.hypot(a[0] - b[0], a[1] - b[1]) : 0; }, wide = apart(), n = this.held.size;
+    const two = () => { const [a, b = a] = [...this.held.values()]; return { wide: Math.hypot(a[0] - b[0], a[1] - b[1]), x: (a[0] + b[0]) / 2, y: (a[1] + b[1]) / 2 }; };
+    const { wide } = two(), n = this.held.size;
     this.held.set(e.pointerId, [e.clientX, e.clientY]);
     if (Math.hypot(e.clientX - this.from.x, e.clientY - this.from.y) > 6) this.from.tap = false;
     if (this.from.tap) return;
-    const k = DEG / this.radius() / n, [lat, lon] = this.at;
-    this.look([lat + (e.clientY - was[1]) * k, lon - ((e.clientX - was[0]) * k) / Math.max(0.3, Math.cos(lat / DEG))], this.zoom * (wide ? apart() / wide : 1));
+    const k = DEG / this.radius() / n, [lat, lon] = this.at, now = two();
+    this.nearer(wide ? now.wide / wide : 1, now.x, now.y, [lat + (e.clientY - was[1]) * k, lon - ((e.clientX - was[0]) * k) / Math.max(0.3, Math.cos(lat / DEG))]);
   }
 
   up(e, type) {
@@ -92,6 +99,8 @@ export class Globe {
   }
 
   radius() { return Math.min(this.c.clientWidth, this.c.clientHeight) * SIDE * this.zoom; }
+  // The zoom where it is as close as it goes.
+  most() { return Math.max(1, (CLOSEST * this.zoom) / this.radius()); }
 
   // ---------- drawing ----------
 
@@ -161,6 +170,9 @@ export class Globe {
       g.fill();
     }
     this.hits = groups(dots, NEAR, mine).sort((a, b) => mine(a.all[0]) - mine(b.all[0]) || a.y - b.y);
+    this.seen = this.hits.filter(o => o.x >= 0 && o.x <= w && o.y >= 0 && o.y <= h).flatMap(o => o.all.map(d => d.id));
+    clearTimeout(this.still);
+    this.still = setTimeout(this.rest, REST_MS);
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     for (const { x, y, all } of this.hits) {

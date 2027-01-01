@@ -30,6 +30,7 @@ Go (the version in `go.mod` or newer) and Node 22 or newer.
     make skies    # a model's skies in place of the app's own, not in git: with a GPU, some 10 minutes (docs/generate.md)
     make textures # and its pictures of what the ground, roads, riders, signs and houses are of, the same way: some 7 minutes
     make plants   # and of the trees and plants: some 3 minutes
+    make photos   # photos of what roads, walls, roofs and ground are of, and most trees' leaves and bark, from free scans, not in git: without a GPU, some 2 minutes (docs/generate.md)
     make views    # those worlds at fixed spots of every route, against the pictures approved before
     make previews # the pictures of the route choice, one a route; needs the worlds: some 40 minutes
     make pictures # the README's pictures, made anew from the app as it is; needs the worlds
@@ -51,7 +52,7 @@ ride is on the drawn road, and a test that needs a world skips it and says so.
 | `server/` | the Go server: rooms, the relays to Strava, Endurain and intervals.icu, the map's tiles, the game log |
 | `web/` | the app, served as it is: `js/engine/` the numbers, `js/ble/` Bluetooth, `js/screens/` the screens, `js/view/` the picture of the road, `vendor/` the packages it uses (`make vendor`) |
 | `routes/` | the routes' sources, and the scripts that build `web/routes.json`, `web/roads/` and `web/worlds/` |
-| `generate/` | the scripts that make pictures for the 3D world beforehand with a model: its skies, its materials, and its trees' and plants' pictures; and the one that fits its colour grade on photos ([docs/generate.md](docs/generate.md)) |
+| `generate/` | the scripts that make pictures for the 3D world beforehand with a model: its skies, its materials, and its trees' and plants' pictures; the two that make its photos of free scans, of roads and walls and of trees; the two that make the riders' bodies and the people along the road; and the one that fits its colour grade on photos ([docs/generate.md](docs/generate.md)) |
 | `test/` | the unit tests (`node --test`); `test/ui/` the browser checks; `ten.mjs` rides ten riders over every route and counts what is odd; `odd.mjs` finds what cannot be in the 3D worlds |
 | `docs/` | how it works: [physics](docs/physics.md), [server](docs/server.md), [3D world](docs/world3d.md), [sound](docs/sound.md), [generated pictures](docs/generate.md), [apps](docs/apps.md), [privacy](docs/privacy.md) |
 | `deploy/` | what hosting it takes ([how](docs/hosting.md)) |
@@ -95,7 +96,7 @@ ride is on the drawn road, and a test that needs a world skips it and says so.
   the backup file, the game log's records, the id a ride has at Strava,
   Endurain and intervals.icu, the apps' ID `nl.yannie.waaier` and the address
   `waaier://app/`, under which an iPhone keeps the rides, and the names and
-  port in `deploy/`. Waaier is what the app was called before; elsewhere the
+  port in `deploy/`. Velovous is what the app was called before; elsewhere the
   word is the Dutch for an echelon.
 - **Only what is, in git.** No mockups, analyses, plans, notes or old
   screenshots: a doc says what the app does now, a screenshot shows it as it

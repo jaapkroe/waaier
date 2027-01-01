@@ -7,7 +7,7 @@ import { hexOf, looksOf } from '../engine/kit.js';
 import { keepsLeft } from '../engine/lands.js';
 import { lines } from '../engine/lines.js';
 import { nameAt, names } from '../engine/names.js';
-import { Beat } from '../engine/pace.js';
+import { pictures, since as sinceLast } from '../engine/pace.js';
 import { BIKE_LEN } from '../engine/physics.js';
 import { FELT, leads, wheels } from '../engine/race.js';
 import { stats } from '../engine/recorder.js';
@@ -39,7 +39,7 @@ import { mapillary, mayPhoto, picture, setPicture, source } from './picture.js';
 import { ask } from '../words.js';
 import { keyNow, stateNow } from '../worlds.js';
 import { lockToggle, seatActs, watchMe } from './lobby.js';
-import { Turns } from './explore.js';
+import { Turns, roadsOn } from './explore.js';
 import { ceiling, chatSheet, coachBoard, codesSheet, modeText, ownText, riderBits, toGo } from './coach.js';
 
 const HISTORY = 120; // s of power and heart rate behind their numbers
@@ -148,10 +148,12 @@ export function rideScreen(app) {
   // The box over the profile: the workout and the goals (the plan, below).
   const planEl = h('div', { class: 'plan' });
   const acts = h('div', { class: 'acts' });
-  const choose = s.explorer && new Turns(s, () => street?.setRoute(s.route)); // who explores: which way
+  // Who explores: which way; on a route once past its end (beyond), and not in a group, where all ride on the same road.
+  const turnsOf = () => new Turns(s, () => street?.setRoute(s.route));
+  let choose = s.roams ? turnsOf() : null;
   const callEl = h('div', { class: 'callbtns' });
   // In a group the road came from the room, without what stands round it for the drawn road: that is in its own file.
-  if (s.route?.lat && !s.route.around && app.roads.some(r => r.id === s.plan?.route)) fetchRoad(s.plan.route).then(p => { if (p?.around) s.route.around = p.around; });
+  if (s.home?.lat && !s.home.around && app.roads.some(r => r.id === s.plan?.route)) fetchRoad(s.plan.route).then(p => { if (p?.around) s.home.around = p.around; });
   // What the riders' tiles say, for all of them the next with a tap on my own.
   const turnStat = () => {
     const [, name, what] = nextStat(!!s.workout);
@@ -164,9 +166,9 @@ export function rideScreen(app) {
   const land = s.explorer?.graph.land || app.roads.find(r => r.id === s.plan?.route)?.land;
   s.bunch.keep = keepsLeft(land) ? -1 : 1; // the side of the road we keep to, as its country drives: 1 right, -1 left
   // The profile and the map in the corner show as much, the road around me
-  // or the whole route: a tap on either changes both. Kept on the device
-  // (an older app kept 'close' too: near).
-  let zoom = store.get('zoom') === 'all' ? 'all' : 'near';
+  // or the whole route: a tap on either changes both. A ride begins with the
+  // whole route; exploring there is none.
+  let zoom = s.roams ? 'near' : 'all';
   // Alone: my dot on the profile let go somewhere else (Session.jump).
   function put(d) {
     const was = s.finish > 0;
@@ -175,8 +177,13 @@ export function rideScreen(app) {
       'Du wurdest entlang der Straße versetzt: Diese Fahrt hat kein Ziel mehr.',
       'Tu as été déplacé le long de la route : cette sortie n’a plus d’arrivée.'));
   }
-  const flipZoom = () => { zoom = zoom === 'all' ? 'near' : 'all'; store.set('zoom', zoom); course?.show(zoom); corner?.show(zoom); };
-  const course = s.route && !s.route.flat ? new Course(s.route, { zoom, tap: flipZoom, finish: s.finish, land, wind: s.wind, put: s.solo && !s.explorer && put }) : null;
+  const flipZoom = () => { zoom = zoom === 'all' ? 'near' : 'all'; course?.show(zoom); corner?.show(zoom); };
+  // The road on the profile and the map: the route, and past its end that with the road beyond.
+  let gone = false;
+  const road = () => (gone ? s.route : s.home), onIt = d => (gone || s.roams || !s.explorer ? d : Math.min(d, s.explorer.since - 1));
+  const courseOf = () => (!road() || road().flat ? null
+    : new Course(road(), { zoom, tap: flipZoom, finish: s.finish, land, wind: s.wind, put: s.solo && !s.roams && !gone && put }));
+  let course = courseOf();
   // Zen, a rider sitting cross-legged: only the picture and the riders; all
   // else over it goes (css), and the ride goes on under it. A tap again, or
   // Escape, brings it back. Kept on the device.
@@ -190,16 +197,20 @@ export function rideScreen(app) {
   // Top right, beside the riders' tiles, two by two (refresh): always the settings, zen and stop.
   const stopBtn = () => btn('Stop', () => stop(), { ic: 'stop', bare: true, cls: 'stop-btn' });
   const tools = h('div', { class: 'tools' }, gear, zenBtn, stopBtn());
-  // The picture fills the screen; all else lies over it. A tap on it, and
-  // only on it, gives the wide view, the camera further back and higher,
-  // over who rides behind me; in the 3D world the next one the view from my
-  // bike, over its bars; and the next the usual one. Kept on the device.
+  // The picture fills the screen; all else lies over it. Its views, from
+  // near to far: in the 3D world from my bike, over its bars; the usual one;
+  // and the wide one, the camera further back and higher, over who rides
+  // behind me. A tap on its left half, and only on the picture, goes one
+  // further out, on its right half one nearer, and past the last begins
+  // again; a key goes out. Kept on the device.
   let wide = store.get('wide') === true, bars = !wide && store.get('bars') === true;
   const over = () => T('Wijd beeld, ook wie achter je rijdt', 'Wide view, also who rides behind you',
     'Weites Bild, auch wer hinter dir fährt', 'Vue large, avec ceux qui roulent derrière toi');
   let in3d = false; // the picture is the 3D world's, and I ride in it (loop)
-  const flipWide = () => {
-    [wide, bars] = wide ? [false, in3d] : [!(bars && in3d), false];
+  const nextView = out => {
+    const views = [...(in3d ? ['bars'] : []), 'usual', 'wide'], now = views.indexOf(wide ? 'wide' : bars && in3d ? 'bars' : 'usual');
+    const next = views.at((now + (out ? 1 : -1)) % views.length);
+    [wide, bars] = [next === 'wide', next === 'bars'];
     store.set('wide', wide);
     store.set('bars', bars);
     scene.setAttribute('aria-pressed', String(wide));
@@ -213,10 +224,10 @@ export function rideScreen(app) {
   const SLIP = 8, ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1] };
   let turned = { turn: 0, tilt: 0 }, straighten = false, drags = false, grip = null, pulled = false;
   const pull = (dx, dy) => { turned = dragged(turned, dx, dy, scene.clientWidth, bars && in3d); straighten = false; };
-  const tap = () => { if (turned.turn || turned.tilt) straighten = true; else flipWide(); };
+  const tap = out => { if (turned.turn || turned.tilt) straighten = true; else nextView(out); };
   const drop = () => { grip = null; setTimeout(() => { pulled = false; }); }; // after the click that ends a drag
   const scene = h('div', { class: 'scene', role: 'button', tabindex: '0', 'aria-pressed': String(wide),
-    'aria-label': over(), onclick: () => { if (!pulled) tap(); },
+    'aria-label': over(), onclick: e => { if (!pulled) tap(!e.detail || e.clientX < scene.getBoundingClientRect().left + scene.clientWidth / 2); },
     onpointerdown: e => {
       if (!drags || !e.isPrimary || e.button) return;
       grip = [e.clientX, e.clientY];
@@ -233,7 +244,7 @@ export function rideScreen(app) {
     onpointerup: drop, onpointercancel: drop,
     onkeydown: e => {
       const by = drags && !choose && ARROWS[e.key];
-      if (by) pull(...by.map(v => (v * scene.clientWidth) / 18)); else if (e.key === 'Enter' || e.key === ' ') tap(); else return;
+      if (by) pull(...by.map(v => (v * scene.clientWidth) / 18)); else if (e.key === 'Enter' || e.key === ' ') tap(true); else return;
       e.preventDefault();
     } }, streetEl, worldEl);
   // The demo trainer's legs: lighter or harder with a tap, by so many watts; how hard, the cycle computer says.
@@ -270,7 +281,7 @@ export function rideScreen(app) {
   const world = new World(worldEl);
   world.setSky(sky);
   // The start, the finish, the climbs, the sprint and the cobbles, as lines across the road.
-  const across = s.explorer ? [] : lines(s.route, s.finish, land);
+  let across = s.roams ? [] : lines(s.home, s.finish, land);
   // The flags at them and at a workout's steps, and the sounds of the ride.
   const mo = moments(s, { land, sky: () => sky, scene, aimOf: x => aimOf(x), watts: w => inUnit(w) + unit(), near: d => (world3d?.ready ? world3d.near : world.beside(d)) });
   el.append(mo.el);
@@ -312,7 +323,7 @@ export function rideScreen(app) {
           'Die 3D-Welt konnte nicht geladen werden; die gezeichnete Straße geht weiter.',
           'Le monde 3D n’a pas pu être chargé ; la route dessinée continue.'));
       });
-    } else if (id && !world3d) world3d = new World3D(world, id, s.route, sky, across, s.explorer);
+    } else if (id && !world3d) world3d = new World3D(world, id, s.home, sky, across, s.explorer);
     if (world3d?.failed) {
       note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',
         'This server has no 3D world of this route; the drawn road goes on.',
@@ -347,7 +358,7 @@ export function rideScreen(app) {
   // place: measure.
   let bake = null;
   function pickBake() {
-    const key = s.plan?.route === 'gpx' && app.config.worlds && s.route?.lat ? keyNow(s.route) : '';
+    const key = s.plan?.route === 'gpx' && app.config.worlds && s.home?.lat ? keyNow(s.home) : '';
     const st = key ? stateNow(key) : null, on = st?.state === 'queued' || st?.state === 'baking';
     if (on && !bake) view.append((bake = bakeBar('bake-bar')).el);
     if (!on && bake) { bake.el.remove(); bake = null; }
@@ -561,17 +572,42 @@ export function rideScreen(app) {
   const stairs = s.test && stairsOf(s.workout);
   const onStairs = () => !!stairs && s.elapsed >= startOf(s.workout, stairs.from) && s.elapsed < afterStairs(s.workout);
 
+  // The roads beyond the end of the route (explore.js's onward), fetched some way before it: ends, where that is, for which they were asked.
+  let asked = null;
+  const SOON = 5000, PASSED = 20; // m before the end; and past it, when its line is out of the picture
+  function beyond() {
+    const at = Math.max(s.watching ? look ?? 0 : s.ride.d ?? 0, ...s.others.map(o => o.d)), { ends } = s;
+    if (!s.roams && !s.explorer && asked !== ends && at > ends - SOON) {
+      asked = ends;
+      roadsOn(s, ends).then(x => { if (x && app.session === s) s.goOn(x); else if (x === undefined) asked = null; });
+    }
+    if (world3d && world3d.explorer !== s.explorer) world3d.goOn(s.explorer);
+    if (gone || s.roams || !s.beyond((s.watching ? look ?? 0 : s.ride.d ?? 0) - PASSED)) return;
+    gone = true;
+    [zoom, across] = ['near', []];
+    const was = course;
+    course = courseOf();
+    if (was && course) was.el.replaceWith(course.el); else if (course) planEl.after(course.el);
+    corner?.el.remove();
+    corner = null;
+    street?.setRoute(s.route);
+    if (!s.solo) return;
+    choose = turnsOf();
+    acts.before(choose.el);
+  }
+
   let drawn = '';
   // The map in the corner, where the route is on the map and it is chosen
   // (settings): made as it is turned on.
   let corner = null;
   const pickCorner = () => {
     const on = !!s.route?.lat && hud().map;
-    if (on && !corner) viewEl.append((corner = cornerMap(s.route, app.config.tiles, { zoom, tap: flipZoom })).el);
+    if (on && !corner) viewEl.append((corner = cornerMap(road(), app.config.tiles, { zoom, tap: flipZoom })).el);
     else if (!on && corner) { corner.el.remove(); corner = null; }
   };
   function refresh() {
     pickWorld();
+    beyond();
     pickCorner();
     const { riders } = dress();
     el.classList.toggle('aimed', !s.workout && s.goals.length > 0);
@@ -799,9 +835,9 @@ export function rideScreen(app) {
   // Where I am, as I pass it: a village, a numbered bend (names.js).
   let along = null, alongOf;
   const placeName = () => {
-    if (!s.route?.lat || s.explorer || s.watching || s.ride.d == null || el.classList.contains('no-places')) return '';
-    if (!along || alongOf !== s.route.around) [along, alongOf] = [names(s.route), s.route.around]; // what is round the road may come after it
-    const x = nameAt(along, s.route, s.ride.d);
+    if (!s.route?.lat || s.beyond() || s.watching || s.ride.d == null || el.classList.contains('no-places')) return '';
+    if (!along || alongOf !== s.home.around) [along, alongOf] = [names(s.home), s.home.around]; // what is round the road may come after it
+    const x = nameAt(along, s.home, s.ride.d);
     return !x ? '' : x.name || T(`Bocht ${x.bend}`, `Bend ${x.bend}`, `Kehre ${x.bend}`, `Virage ${x.bend}`);
   };
   let raceKey = '';
@@ -1010,7 +1046,7 @@ export function rideScreen(app) {
       }
     }
 
-    if (course) course.update({ d: s.watching ? look ?? 0 : r.d || 0 });
+    if (course) course.update({ d: onIt(s.watching ? look ?? 0 : r.d || 0) });
     if (wind) { wind.el.hidden = !!course?.seen; wind.at(heading(s.route, s.watching ? look ?? 0 : r.d || 0)); }
 
     // The one at the front, ringed yellow, as on the profile; who watches is not on the road.
@@ -1169,20 +1205,21 @@ export function rideScreen(app) {
               'Le home-trainer suit le parcours : tu sens la pente et tu tiens ta cible toi-même.'));
         // The time to beat, at the start: to this finish, or of a lap.
         const fin = s.finish && s.book[`${s.road}:fin:${s.long}`];
-        const lapRec = !s.workout && !s.explorer && s.route?.lat && s.book[s.road];
+        const lapRec = !s.workout && !s.roams && s.home?.lat && s.book[s.road];
         const best = fin ? T(`Jouw record tot deze finish: ${fmt.time(fin.secs)}. Succes!`, `Your record to this finish: ${fmt.time(fin.secs)}. Good luck!`,
           `Dein Rekord bis zu diesem Ziel: ${fmt.time(fin.secs)}. Viel Erfolg!`,
           `Ton record jusqu’à cette arrivée : ${fmt.time(fin.secs)}. Bonne chance !`)
-          : lapRec && T(`Jouw beste ${s.route.loop ? 'ronde' : 'tijd'} hier: ${fmt.time(lapRec.secs)}. Succes!`,
-            `Your best ${s.route.loop ? 'lap' : 'time'} here: ${fmt.time(lapRec.secs)}. Good luck!`,
-            `Deine beste ${s.route.loop ? 'Runde' : 'Zeit'} hier: ${fmt.time(lapRec.secs)}. Viel Erfolg!`,
-            `Ton meilleur ${s.route.loop ? 'tour' : 'temps'} ici : ${fmt.time(lapRec.secs)}. Bonne chance !`);
+          : lapRec && T(`Jouw beste ${s.home.loop ? 'ronde' : 'tijd'} hier: ${fmt.time(lapRec.secs)}. Succes!`,
+            `Your best ${s.home.loop ? 'lap' : 'time'} here: ${fmt.time(lapRec.secs)}. Good luck!`,
+            `Deine beste ${s.home.loop ? 'Runde' : 'Zeit'} hier: ${fmt.time(lapRec.secs)}. Viel Erfolg!`,
+            `Ton meilleur ${s.home.loop ? 'tour' : 'temps'} ici : ${fmt.time(lapRec.secs)}. Bonne chance !`);
         // The wide view, once: the first ride with others on the road.
         const wideTip = !store.get('wideSaid') && s.room.riders.length > 1 && store.set('wideSaid', true)
-          && T('Tik op het beeld voor een wijd beeld, ook van wie achter je rijdt. Nog eens tikken: vanaf je fiets, en dan terug. Sleep om rond te kijken.',
-            'Tap the picture for a wide view, also of who rides behind you. Tap again: from your bike, and then back. Drag to look around.',
-            'Tippe auf das Bild für ein weites Bild, auch von denen hinter dir. Noch einmal tippen: vom Rad aus, und dann zurück. Zieh, um dich umzusehen.',
-            'Touche l’image pour une vue large, avec ceux qui roulent derrière toi. Touche encore : depuis ton vélo, puis retour. Fais glisser pour regarder autour.');
+          && T('Tik links op het beeld voor een wijder beeld, ook van wie achter je rijdt. Tik rechts voor dichterbij, tot vanaf je fiets. Sleep om rond te kijken.',
+            'Tap the left of the picture for a wider view, also of who rides behind you. Tap the right to come nearer, up to on your bike. Drag to look around.',
+            'Tippe links auf das Bild für ein weiteres Bild, auch von denen hinter dir. Tippe rechts für näher heran, bis auf dein Rad. Zieh, um dich umzusehen.',
+            'Touche la gauche de l’image pour une vue plus large, avec ceux derrière toi. Touche la droite pour te rapprocher, jusque sur ton vélo. '
+              + 'Fais glisser pour regarder autour.');
         // Shifting on the screen, once, for a trainer that takes orders, as
         // long as nobody chose: it is off unless turned on (it was on).
         const gearsTip = sensors.controls && !s.erg && store.get('gears') == null && !store.get('gearsSaid') && store.set('gearsSaid', true)
@@ -1207,21 +1244,19 @@ export function rideScreen(app) {
 
   // ---------- every frame ----------
 
-  let raf = 0;
   let last = 0;
   let slow = 0;
-  const beat = new Beat();
   let wider = 0; // m further back than usual: the wide view
+  let seat = bars ? 1 : 0; // how far the camera is from behind me onto my bike, 0 to 1, in GLIDE s
+  const GLIDE = 1.1;
   const loop = t => {
-    raf = requestAnimationFrame(loop);
-    if (!beat.due(t)) return;
     const t0 = performance.now();
     const past = last ? (t - last) / 1000 : 0, dt = Math.min(0.2, past);
     last = t;
     if (mo.due() || t - slow > 250) { slow = t; refresh(); numbers(); }
     // Positions move on 20 times a second; drawn more often, each is carried
     // on at its speed for the time since, so nothing stutters.
-    const since = Math.max(0, Math.min(0.12, (performance.now() - s.last) / 1000));
+    const since = sinceLast(t, s.last);
     const d = s.watching ? follow(since, dt) : (s.ride.d ?? s.start) + (s.ride.d == null ? 0 : s.ride.speed * since);
     // Over a photo only the riders are drawn: the 3D world waits under it
     // (.photos hides it) for where there is none. A long route's is built a
@@ -1268,22 +1303,27 @@ export function rideScreen(app) {
       corner.update(!s.watching && { ...here, c: hue.get(s.you) }, here,
         moved.map(o => ({ ...spot(s.route, o.d), c: hue.get(o.id) || hexOf() })));
     }
-    const to = wide && !bare ? wideBack(d, moved.map(o => o.d)) - BACK : 0;
-    wider += (to - wider) * Math.min(1, dt * 1.5);
+    // From the wide view it comes behind me first, and then onto my bike; and so back.
+    const to = wide && !bare ? wideBack(d, moved.map(o => o.d)) - BACK : 0, onto = !in3d ? +bars : bars && wider < 8 ? 1 : 0;
+    seat += Math.max(-dt / GLIDE, Math.min(dt / GLIDE, onto - seat));
+    if (!in3d) seat = onto;
+    const glide = in3d ? seat * seat * (3 - 2 * seat) : 0;
+    wider += (to - wider) * Math.min(1, dt * (bars ? 2.5 : 1.5)) * (to > wider ? 1 - glide : 1);
     // Each on its own line across the road, round who is beside (engine/bunch.js).
     // Everyone in front of the camera, so one coming up or seen as the camera
     // goes back is drawn as soon as it is in the picture, not only once it is
     // beside me.
-    const line = moved.filter(o => o.d > d - BACK - wider - ALONG), ghost = !s.watching && s.haunted(since);
+    const line = moved.filter(o => o.d > d - BACK - wider - ALONG), ghost = !s.watching && s.haunted((t - performance.now()) / 1000);
     const front = s.bunch.order[0], mine = s.bunch.of(s.you, d, since);
     // The frame: between the tiles and the profile, as far as the camera has
     // gone back; from my bike all of it down to the profile, so that my hands are not under that. In zen nothing lies over the picture:
     // no frame, all of it.
-    const k = Math.min(1, wider / 10), part = (a, b) => Math.round(a + (b - a) * k);
-    const frame = zen ? null : !free || !between ? free : bars && in3d ? { ...free, h: between.y + between.h }
-      : { ...free, y: part(free.y, between.y), h: part(free.h, between.h) };
+    const k = Math.min(1, wider / 10), part = (a, b, c) => Math.round((a + (b - a) * k) * (1 - glide) + c * glide);
+    const frame = zen ? null : !free || !between ? free
+      : { ...free, y: part(free.y, between.y, free.y), h: part(free.h, between.h, between.y + between.h) };
     if (!dark || bare) view.draw({
-      route: s.route, lines: across, d, dt, clock: s.now() / 1000, bare, eye: mine.side, frame, wider, bars: bars && in3d, turned, riders: [
+      route: road()?.loop ? road() : s.route, lines: across,
+      d, dt, past, clock: (s.now() + t - performance.now()) / 1000, bare, eye: mine.side, frame, wider, bars: glide, turned, riders: [
         // In zen no names over us either: no text at all. My weight, which only my device knows, for my build.
         !s.watching && { id: s.you, who: myName(), ...looksOf(me), kg: me.kg, d, me: true, color: hexOf(me.color), cadence: cad,
           ...mode(s.you, s.ride.power, s.ride.ftp, cad, dt), v: s.ride.v, ...mine,
@@ -1302,9 +1342,9 @@ export function rideScreen(app) {
     });
     // On the profile: all of us, a dot each; who watches has none. With the
     // speeds and where each was when, for the gaps between the groups.
-    course?.draw(d, [!s.watching && { d, color: hue.get(s.you), name: me.name, me: true, speed: s.ride.speed, trail: s.trails.get(s.you) }, ...s.others.map(o => {
+    course?.draw(onIt(d), [!s.watching && { d: onIt(d), color: hue.get(s.you), name: me.name, me: true, speed: s.ride.speed, trail: s.trails.get(s.you) }, ...s.others.map(o => {
       const r = s.room?.riders.find(x => x.id === o.id);
-      return { d: o.d + (o.speed || 0) * since, color: hue.get(o.id), name: r?.name, speed: o.speed, trail: s.trails.get(o.id) };
+      return { d: onIt(o.d + (o.speed || 0) * since), color: hue.get(o.id), name: r?.name, speed: o.speed, trail: s.trails.get(o.id) };
     })].filter(Boolean), s.since, ghost ? ghost.d : null);
     meter?.add(performance.now() - t0, three && !bare ? shown : null);
   };
@@ -1325,7 +1365,7 @@ export function rideScreen(app) {
   };
   refresh();
   numbers();
-  raf = requestAnimationFrame(loop);
-  return { el, refresh, leave: stop, close: () => { cancelAnimationFrame(raf); mo.close(); document.querySelector('#note.passing')?.classList.remove('show');
+  const rest = pictures(loop);
+  return { el, refresh, leave: stop, close: () => { rest(); mo.close(); document.querySelector('#note.passing')?.classList.remove('show');
     street?.close(); world3d?.close(); was?.close(); choose?.close(); removeEventListener('keydown', calm); sensors.presses.delete(press); } };
 }

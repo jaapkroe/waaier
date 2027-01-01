@@ -6,6 +6,7 @@
 const WHITE = '#dcdcd4', WORN = '#bdbcb2', YELLOW = '#d2a13d';
 const STEEL = '#8f918c', LOGS = '#6b563f';
 const every = (on, all, more) => ({ dash: [on, all], ...more });
+const VELODROME = { track: -1, surface: '', kerb: false, rail: {}, open: 0 };
 const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null };
 
 // By area, each a list, the later over the earlier. Where:
@@ -23,12 +24,14 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //   kerb  false: no kerb and pavement, though houses stand there
 //   path  the asphalt of the path beside it, or of ours where we ride one, where its country has another
 //   surface what our road is of, where the map does not know it or is wrong: one of SURFACES (world/classes.js), or '': asphalt
+//   paving what its setts are instead: 'slabs', as wide as the street
 //   red   a red lane for cyclists down each side, a broken white line along it
 //   banks how high the land stands over a sunken road, left and right, m: earth, or what it was cut into (cut)
 //   dike  how high a dike along it stands over it, left and right, m: with a slope of grass on each side
 //   cut   of what the slopes it was cut into are, where its region (looks.js) has another
 //   rows  trees in a row on both sides, also in a town: [their kinds and shares, m apart]
 //   open  no trees beside it, though the map has a wood there: -1 left, 1 right, 0 on both sides
+//   track ours is the track of a velodrome: -1 where its middle lies left of it, 1 right (world/track.js)
 //   lamps whether there are lamps along it out of a town too
 //   bare  what the bare land round the route is of, where its region (looks.js) has another; of all the land of who rides there
 export const STRETCHES = {
@@ -65,9 +68,13 @@ export const STRETCHES = {
     { at: [43.237, -5.912], r: 2700, has: { edge: null, cut: { wall: 0.05, rock: 0.9 } } },
     { at: [43.2269, -5.9412], r: 408, has: { open: 0 } },
   ],
-  antigua: [{ at: [14.5565, -90.7325], r: 520, has: { surface: 'paving_stones' } }],
-  bariloche: [{ at: [-41.07, -71.525], r: 6000, has: { edge: null, kerb: false, rows: [{ pine: 0.5, spruce: 0.3, cypress: 0.2 }, 8] } }],
+  antigua: [
+    { at: [14.5565, -90.7325], r: 520, has: { surface: 'paving_stones' } },
+    { from: [14.54857, -90.73017], to: [14.55243, -90.73028], has: { surface: 'paving_stones' } },
+  ],
+  bariloche: [{ at: [-41.07, -71.525], r: 6000, has: { mid: every(4.5, 12, { c: YELLOW }), edge: null, kerb: false, rows: [{ pine: 0.5, spruce: 0.3, cypress: 0.2 }, 8] } }],
   bealach: [
+    { at: [57.4035, -5.603], r: 2000, has: NONE },
     { at: [57.425, -5.715], r: 6250, has: { ...NONE, rail: { of: 'beam', c: STEEL } } },
     { at: [57.4165, -5.7005], r: 1500, has: { edge: { c: WHITE } } },
   ],
@@ -170,6 +177,11 @@ export const STRETCHES = {
       [50.78265, 3.54405], [50.78272, 3.54474], [50.78211, 3.54801], [50.78207, 3.54899]] },
   ],
   maras: [{ at: [-13.333, -72.183], r: 2700, has: { surface: 'unpaved' } }],
+  // The planes of the Paseo del Prado and Recoletos.
+  madrid: [
+    { at: [40.4125, -3.6932], r: 700, has: { rows: [{ broad: 1 }, 9] } },
+    { at: [40.4235, -3.6915], r: 500, has: { rows: [{ broad: 1 }, 9] } },
+  ],
   marin: [
     // The Headlands' own roads have the lines of a larger one (marin #15474 #17854 #20235).
     { at: [37.83, -122.503], r: 2500, has: { mid: { double: true }, edge: {} } },
@@ -185,6 +197,8 @@ export const STRETCHES = {
       [-35.28855, 138.57587], [-35.28907, 138.57585], [-35.28966, 138.57612], [-35.28977, 138.57641], [-35.28963, 138.57704], [-35.28995, 138.57753],
       [-35.29, 138.57818], [-35.29121, 138.57911]] },
   ],
+  // The trees along the Reforma and the avenues north of it.
+  mexico: [{ at: [19.447, -99.155], r: 6000, has: { rows: [{ broad: 0.85, palm: 0.15 }, 10] } }],
   montreal: [{ from: [45.50992, -73.59198], to: [45.50945, -73.59122], has: { banks: [7, 7], cut: { wall: 0, rock: 1 } } }],
   neringa: [{ at: [55.42, 21.07], r: 12000, has: { mid: null, path: '#8f8d88' } }],
   // Its trails are cycle paths on the map, of earth, but for the road down and along the river.
@@ -214,6 +228,8 @@ export const STRETCHES = {
     { from: [51.69202, 3.78761], to: [51.67865, 3.7632], has: { open: 0 }, via: [
       [51.68914, 3.78596], [51.68782, 3.78554], [51.6871, 3.78471], [51.68476, 3.77851], [51.68059, 3.76925]] },
   ],
+  // The planes of the Boulevard Malesherbes.
+  paris: [{ at: [48.8725, 2.3215], r: 300, has: { rows: [{ broad: 1 }, 9] } }],
   prato: [
     { at: [46.541, 10.482], r: 2800, has: { mid: null, rail: { of: 'wall' }, cut: { wall: 0.85, rock: 0.1 } } },
   ],
@@ -223,7 +239,12 @@ export const STRETCHES = {
     { at: [43.8172, 7.8286], r: 250, has: { rows: [{ palm: 1 }, 7] } },
     { at: [43.8215, 7.7868], r: 900, has: { rows: [{ palm: 0.7, broad: 0.3 }, 11] } },
   ],
-  siena: [{ at: [43.275, 11.539], r: 4300, has: { bare: 'grass', cut: { wall: 0, rock: 0 }, rail: {}, kerb: false } }],
+  siena: [
+    { at: [43.275, 11.539], r: 4300, has: { bare: 'grass', cut: { wall: 0, rock: 0 }, rail: {}, kerb: false } },
+    { at: [43.3192, 11.3302], r: 290, has: { paving: 'slabs', kerb: false } },
+  ],
+  // Big trees close together along its avenues.
+  singapore: [{ at: [1.2905, 103.856], r: 1500, has: { rows: [{ broad: 1 }, 9] } }],
   sintra: [{ at: [38.71, -9.46], r: 3000, has: { path: '#8a5548' } }],
   teide: [
     { at: [28.2, -16.655], r: 4600, has: { rail: { of: 'logs', c: LOGS } } },
@@ -233,6 +254,11 @@ export const STRETCHES = {
     { at: [62.481, 7.675], r: 5000, has: { mid: null, edge: every(3, 9) } },
     { at: [62.4585, 7.6705], r: 480, has: { rail: { of: 'wall' } } },
     { at: [62.4605, 7.678], r: 230, has: { rail: { of: 'stones' } } },
+  ],
+  // The velodrome where Paris-Roubaix ends, half a lap each.
+  velodrome: [
+    { from: [50.678239, 3.204853], to: [50.67773, 3.2058], has: VELODROME, via: [[50.67781, 3.20423], [50.67732, 3.20443], [50.6773, 3.2051]] },
+    { from: [50.67773, 3.2058], to: [50.678239, 3.204853], has: VELODROME, via: [[50.67828, 3.20652], [50.67868, 3.20628], [50.67874, 3.20574]] },
   ],
   veluwe: [{ at: [52.185, 5.805], r: 6500, has: { path: '#9e9a97' } }],
   veluwezoom: [
@@ -279,7 +305,7 @@ const BACK = 40;  // m back along that line: the road has turned round on it
 function turned(what) {
   const out = { ...what }, flip = k => { if (what[k]?.side) out[k] = { ...what[k], side: -what[k].side }; };
   ['edge', 'rail', 'roof'].forEach(flip);
-  if (what.open) out.open = -what.open;
+  for (const k of ['open', 'track']) if (what[k]) out[k] = -what[k];
   for (const k of ['banks', 'dike']) if (what[k]) out[k] = [...what[k]].reverse();
   return out;
 }

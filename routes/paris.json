@@ -9,7 +9,8 @@
     "Champs-Élysées et Montmartre : la dernière étape du Tour"
   ],
   "mood": ["race"],
-  "view": { "at": 9805, "time": "evening" },
+  "sky": { "season": "summer", "time": "evening", "weather": "clear" },
+  "view": { "at": 9805 },
   "note": "The Tour’s last stage as a lap: from the foot of the Champs-Élysées by the Concorde and the quay to the Louvre, back along the Rue de Rivoli, up the avenue round the Arc de Triomphe, by the northern boulevards to the Rue Lepic, the Place du Tertre and the Sacré-Coeur, down the Rue Caulaincourt and by the Madeleine back. The way between the Place des Ternes and the Rue Lepic and back by the Boulevard Malesherbes is our own.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

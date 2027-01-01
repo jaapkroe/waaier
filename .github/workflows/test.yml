@@ -1,5 +1,12 @@
 name: test
-on: [push, pull_request, workflow_dispatch]
+# Once a month too, on main: image.yml then makes the server's image again, with worlds of the newest map (routes/bake.mjs)
+# and the fixes of what is in it. GitHub stops this when nothing changed here for 60 days, and says so by mail.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 3 5 * *'
 permissions:
   contents: read
 # One run of a branch at a time; of those that wait only the newest, which has the others' changes too.
@@ -19,8 +26,13 @@ jobs:
       - run: make lint
       - run: make test
   # The image as make deploy builds it (with the files the Containerfile copies alone), pushed nowhere; without worlds.
+  # For Arm too, as image.yml makes it.
   image:
-    runs-on: ubuntu-26.04
+    runs-on: ${{ matrix.on }}
+    strategy:
+      fail-fast: false
+      matrix:
+        on: [ubuntu-26.04, ubuntu-24.04-arm]
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
@@ -44,6 +56,9 @@ jobs:
       - name: Browser
         run: npm i --no-save playwright && npx playwright install --with-deps chromium
       - run: node test/ui/${{ matrix.check }}.mjs shots/${{ matrix.check }}
+      - name: The pictures in Firefox too, which loads and draws them in its own way
+        if: matrix.check == 'pictures'
+        run: npx playwright install --with-deps firefox && VELOVOUS_UI_BROWSER=firefox xvfb-run -a node test/ui/pictures.mjs
       - uses: actions/upload-artifact@v7
         if: always()
         with:

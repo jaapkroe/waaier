@@ -5,16 +5,20 @@
 // The piers of the Oosterschelde's barrier are found by how they stand
 // (piersOf). Drawn as house.js draws. No DOM. docs/world3d.md, "Landmarks".
 import { hash, hex, made } from './things.js';
-import { CONCRETE_MAT, STEEL_MAT } from './world/land.js';
+import { CONCRETE_MAT, MAT, STEEL_MAT } from './world/land.js';
 
 const WHITE = hex('#e6e4dc'), RUBBLE = hex('#a89d8a'), OCHRE = hex('#b08f62'), CONCRETE = hex('#a29a8a'), PALE = hex('#ccd3d7'), TUBE = hex('#eceeee'), DARK = hex('#3b3f44');
 const RED = hex('#b23a30'), IRON = hex('#4d4a46'), TILES = hex('#8f4a38'), GREEN = hex('#2f5a3e'), CREAM = hex('#e9e2cf'), FIRS = ['#33482a', '#3d5430', '#2c4027'].map(hex);
-const PUDDLED = hex('#7d6a52'), GRANITE = hex('#b08a74'), GOLD = hex('#d9b13c');
+const PUDDLED = hex('#7d6a52'), GRANITE = hex('#b08a74'), GOLD = hex('#d9b13c'), BENCH = hex('#8c6f52');
+
+// Siena's houses: brick, bare or under ochre render, high and close together.
+const SIENA = { walls: ['#bd8a66', '#c6966f', '#b07e5c', '#d3b180', '#b98662', '#9f8d76'], front: ['brick', 'brick', 'brick', 'plaster', 'brick', 'stone'], wall: '#b98662',
+  old: 45, floors: [4, 5, 4], garden: [null, null], shops: 0.35, shuts: 0.35, shutters: ['#6b5a45', '#5f6b55'], balconies: 0, band: 0.12, round: ['sandstone', 'plain'] };
 
 // at: [latitude, longitude] of its middle; ang: how far its length is turned, degrees anticlockwise from east;
 // clear: what the map itself has within so many m of it is left out; bare: no tree stands within so many m; draw: one of DRAW, below, in their place;
 // dress: how those within r m look, over what the map and their region say (look: of looks.js's REGIONS; solid: a monument, without windows;
-// the rest of house.js's h).
+// the rest of house.js's h; crown: of a building in parts, what those from so high up have).
 export const LANDMARKS = [
   // The tower on the Ventoux, and the weather station at its foot.
   { at: [44.173763, 5.277765], ang: 17, clear: 14, draw: 'mast',
@@ -33,6 +37,8 @@ export const LANDMARKS = [
   // The winding towers of the mine of Arenberg.
   { at: [50.38511, 3.42670], ang: 33, clear: 9, draw: 'winding' },
   { at: [50.38462, 3.42606], ang: 33, clear: 9, draw: 'winding' },
+  // The covered stand of concrete by the finish on the track of Roubaix.
+  { at: [50.677648, 3.205926], ang: 45, clear: 8, draw: 'stand' },
   // The inn below the Ballon d'Alsace: long, cream under dark slate.
   { at: [47.832772, 6.840592], dress: { r: 12, wid: 15, ht: 9.4, roof: 'hipped', more: { fc: '#e9e0cc', rc: '#5f5750' },
     look: { uppers: 1, upper: ['#565a5e'], balconies: 0, shuts: 0.3, row: null } } },
@@ -41,6 +47,18 @@ export const LANDMARKS = [
     look: { church: { wall: '#b1a793', of: 'stone', roof: '#5b5a57', roofOf: 'slate', spire: 1, copper: 0 } } } },
   // Monte Sante Marie, all of brick.
   { at: [43.28150, 11.54834], dress: { r: 260, look: { walls: ['#a5694c', '#9a6048', '#ad7354'], front: 'brick', wall: '#a5694c' } } },
+  // The Piazza del Campo: its shell of brick; the Torre del Mangia, of brick under a crown of travertine; the chapel of marble at its
+  // foot; and the Palazzo Pubblico.
+  { at: [43.3184, 11.3317], bare: 72, draw: 'shell' },
+  { at: [43.318289, 11.332198],
+    dress: { r: 5.8, solid: true, look: { ...SIENA, walls: ['#bd8460'], front: 'brick' }, crown: { from: 70, more: { fc: '#d6cebd', rc: '#b9b2a4' } } } },
+  { at: [43.318335, 11.332155], dress: { r: 7.5, look: { ...SIENA, walls: ['#e2dccd'], front: 'plaster' } } },
+  { at: [43.31800, 11.33205], dress: { r: 42, look: { ...SIENA, walls: ['#bf8a68'], front: 'brick', frame: '#d6cebd', round: ['sandstone'], band: 0.2 } } },
+  // A house on the square that the map has as a roof alone, and a palace it has as high as from the foot of the hill behind.
+  { at: [43.318947, 11.331156], dress: { r: 3, ht: 18, kind: 'apartments', look: SIENA } },
+  { at: [43.31867, 11.33085], dress: { r: 4, ht: 21, look: SIENA } },
+  // And the town round it.
+  { at: [43.3192, 11.3308], dress: { r: 620, look: SIENA } },
   // The name of the slope of the sundial, in white letters among the vines over the Moselle.
   { at: [49.947023, 7.040172], ang: -25, draw: 'letters', text: 'WEHLENER SONNENUHR' },
   // The Eiffel Tower; the Arc de Triomphe, the obelisk of the Concorde, and the Sacré-Coeur, white to the top of its domes.
@@ -183,6 +201,66 @@ const STROKES = { W: [[0, 1, 0.25, 0, 0.5, 0.7, 0.75, 0, 1, 1]], E: [[1, 0, 0, 0
   S: [[1, 0.85, 0.8, 1, 0.2, 1, 0, 0.85, 0, 0.62, 0.2, 0.5, 0.8, 0.5, 1, 0.38, 1, 0.15, 0.8, 0, 0.2, 0, 0, 0.15]], U: [[0, 1, 0, 0.2, 0.2, 0, 0.8, 0, 1, 0.2, 1, 1]] };
 
 export const DRAW = {
+  // A stand 91 m long and 12 deep, its rows up from its left side to a wall at its back, under a roof on pillars.
+  stand({ P, F }, l) {
+    const { z0, ang } = l, at = place(l), grey = CONCRETE.map(c => c * 1.12);
+    const L = 91, back = -6, ROWS = 9, deep = 0.95, up = 0.45, foot = 1.5, top = foot + ROWS * up, head = top + 3;
+    const row = (o, z, d, h, c) => { const [x, y] = at(0, o); P.box(x, y, z0 + z, L, d, h, ang, c, c.map(v => v * 1.08), CONCRETE_MAT); };
+    for (let k = 0; k < ROWS; k++) row(6 - deep * (k + 0.5), 0, deep, foot + k * up, grey);
+    row((6 - ROWS * deep + back) / 2, 0, 6 - ROWS * deep - back, top, grey);
+    row(back + 0.12, top, 0.24, head - top, CREAM);
+    // The roof, a little lower at its back, out over the first rows.
+    for (let k = 0; k < 7; k++) {
+      const u = (k - 3) * 15 - Math.sign(k - 3) * 0.3, [x, y] = at(u, 0.2);
+      P.box(x, y, z0 + foot, 0.4, 0.4, head + 0.45 - foot, ang, grey, null, CONCRETE_MAT);
+      P.beam(at(u, back, z0 + head - 0.1), at(u, 6, z0 + head + 0.75), 0.18, grey);
+    }
+    const [a, b] = [-L / 2 - 0.4, L / 2 + 0.4], [lo, hi] = [z0 + head, z0 + head + 0.9];
+    const rim = [[a, back - 0.4, lo], [b, back - 0.4, lo], [b, 6.6, hi], [a, 6.6, hi]].map(p => at(...p));
+    P.flat(rim.map(([x, y, z]) => [x, y, z + 0.28]), PALE);
+    P.flat([...rim].reverse(), CREAM);
+    rim.forEach((p, i) => { const q = rim[(i + 1) % 4]; P.flat([p, q, [q[0], q[1], q[2] + 0.28], [p[0], p[1], p[2] + 0.28]], WHITE); });
+    if (!F) return;
+    // A bench along each row, and the stairs between them.
+    for (let k = 1; k < ROWS; k++) { const [x, y] = at(0, 6 - deep * (k + 0.7)); F.box(x, y, z0 + foot + k * up, L, 0.3, 0.38, ang, BENCH, BENCH, { of: 'boards', small: false }); }
+    for (const u of [-30, -15, 0, 15, 30]) for (let k = 0; k < ROWS; k++) {
+      const [x, y] = at(u + 1, 6 - deep * (k + 0.5));
+      F.box(x, y, z0 + foot + k * up, 1.2, deep, 0.42, ang, PALE, PALE, { small: false });
+    }
+    const [x, y] = at(0, 6 - 0.06);
+    F.box(x, y, z0 + foot, L, 0.05, 1, ang, WHITE, WHITE, { of: 'rails', small: false });
+  },
+  // The square of Siena: a shell of brick, which falls to a drain before the palace, in nine fields between lines of travertine; and the basin of
+  // the Fonte Gaia at its top. RIM: its outline, m east and north of its middle.
+  shell({ P, F }, l) {
+    const RIM = [[52, 23], [33, 5], [13, -14], [-9, -30], [-28, -34], [-40, -16], [-51, 7], [-46, 20], [-36, 32], [-22, 43], [-6, 53], [10, 54], [24, 50], [40, 38]];
+    const HUB = [4, -14], UP = 0.1, STEP = 3.5, brick = hex('#c49a7c'), line = hex('#cfc8ba');
+    const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], far = p => Math.hypot(p[0] - HUB[0], p[1] - HUB[1]);
+    const lay = (pts, c, mat, up) => P.flat(pts.map(([x, y]) => [l.x + x, l.y + y, l.rise(l.x + x, l.y + y) + UP + up]), c, mat);
+    const rim = RIM.flatMap((a, i) => {
+      const b = RIM[(i + 1) % RIM.length], n = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / STEP);
+      return Array.from({ length: n }, (_, k) => mix(a, b, k / n));
+    });
+    rim.forEach((a, i) => {
+      const b = rim[(i + 1) % rim.length], n = Math.ceil(far(a) / STEP), [u, v] = [a, b].map(p => mix(p, HUB, -0.7 / far(p)));
+      for (let k = 0; k < n; k++) {
+        const [t, e] = [k / n, (k + 1) / n];
+        lay([mix(HUB, a, t), mix(HUB, a, e), mix(HUB, b, e), mix(HUB, b, t)].slice(k ? 0 : 1), brick, MAT.clinkers, 0);
+      }
+      lay([a, u, v, b], line, MAT.slabs, 0.02); // its edge, of stone
+    });
+    for (let k = 0; k < 8; k++) {
+      // From the one corner by the palace round to the other, each to the edge.
+      const a = Math.PI * (0.023 + k * 0.147), dx = Math.cos(a), dy = Math.sin(a), along = p => ((p[0] - HUB[0]) * dx + (p[1] - HUB[1]) * dy) / far(p);
+      const to = far(rim.reduce((m, p) => (along(p) > along(m) ? p : m))), at = (m, o) => [HUB[0] + dx * m - dy * o, HUB[1] + dy * m + dx * o];
+      for (let m = 2; m < to; m += STEP) { const e = Math.min(to, m + STEP); lay([at(m, -0.3), at(e, -0.3), at(e, 0.3), at(m, 0.3)], line, MAT.slabs, 0.03); }
+    }
+    if (!F) return;
+    const x = l.x - 13, y = l.y + 32, z = l.rise(x, y) - 1, turn = 0.35, c = Math.cos(turn), s = Math.sin(turn);
+    for (const [u, v, a, b, h] of [[0, 2.6, 10, 0.4, 2.5], [-4.8, 0, 0.4, 5.2, 2.5], [4.8, 0, 0.4, 5.2, 2.5], [0, -2.4, 10, 0.3, 1.6]]) {
+      P.box(x + u * c - v * s, y + u * s + v * c, z, a, b, h, turn, WHITE, WHITE, STONE);
+    }
+  },
   // The Ventoux's: square, on a flared foot, a wider head, and a mast in red and white.
   mast({ P, F }, l) {
     const { x, y, z0, ang } = l, at = place(l), q = ang + Math.PI / 4, r2 = Math.SQRT2 / 2;

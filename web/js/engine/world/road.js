@@ -11,6 +11,7 @@ import { cellKey, hex, wrap } from './maths.js';
 import { LEVEL } from './mesh.js';
 import { roadside } from './roadside.js';
 import { LAST, OUT } from './sides.js';
+import { BLUE, drawTrack, ontoTrack } from './track.js';
 
 const FAR_CUT = 40, FAR_STRAY = 0.4; // m: how long a piece of the road is far off, at most, and how far it may stray from its line
 const TIGHT = 1.2, ACROSS = 30; // rad that it turns within 15 m either way, to be a hairpin; m along it from a place to the one across, at most
@@ -71,7 +72,8 @@ export function sampleRoad(W) {
   for (const p of road) {
     let first = null;
     around(p.x, p.y, 2, o => {
-      if (o.d < p.d - 40 && Math.abs(o.z - p.z) < OVER_SELF && Math.abs(Math.cos(o.dir - p.dir)) > 0.97 && Math.hypot(o.x - p.x, o.y - p.y) < 2) first ||= o;
+      if (o.d >= p.d - 40 || o.has.track !== p.has.track) return;
+      if (Math.abs(o.z - p.z) < OVER_SELF && Math.abs(Math.cos(o.dir - p.dir)) > 0.97 && Math.hypot(o.x - p.x, o.y - p.y) < 2) first ||= o;
     });
     if (first) Object.assign(p, { k: first.k, q: first.q });
   }
@@ -100,14 +102,16 @@ export function sampleRoad(W) {
     a = last;
   }
   for (const p of road) Object.assign(p, { own: p.has, has: dress(p.k, p.q, p.has) });
-  // And by the line of any road, as who goes along it has them: [[from, to, what stretches.js says]] in m along it, all of it.
+  // And by the line of any road, as who goes along it has them: [[from, to, what stretches.js says]] in m along it, all of it;
+  // but what it says of a velodrome's track is of ours alone, not of the paths round that.
   const stretchesBy = stretchesFrom(world.lat0, world.lon0), NONE = {}, hintsAlong = pts => {
     // One side of an avenue all along, or most of it.
     const one = [0.2, 0.4, 0.6, 0.8].filter(t => {
       const i = Math.ceil(t * (pts.length - 1)), [[x, y], [u, v]] = [pts[i - 1], pts[i]];
       return oneSide((x + u) / 2, (y + v) / 2, Math.atan2(u - x, v - y));
     }).length > 2;
-    const on = stretchesBy(pts), hints = on.length ? hintsOf(on) : () => NONE, cuts = [...new Set([0, Infinity, ...on.flatMap(([a, b]) => [a, b])])].sort((a, b) => a - b);
+    const on = stretchesBy(pts).filter(([, , own]) => !own.track), hints = on.length ? hintsOf(on) : () => NONE;
+    const cuts = [...new Set([0, Infinity, ...on.flatMap(([a, b]) => [a, b])])].sort((a, b) => a - b);
     return cuts.slice(1).map((to, i) => [cuts[i], to, one ? oneOf(hints(cuts[i])) : hints(cuts[i])]);
   };
   // The way it faces there, up its slope as drawn (EX), and which way is right of it: (ca, -sa).
@@ -216,18 +220,22 @@ export function planMarks(W) {
     let hit = false;
     around(A.x, A.y, r, p => {
       const back = A.d - p.d, dx = A.x - p.x, dy = A.y - p.y;
-      hit ||= back > 40 && !(ring && route.total - back < 40) && Math.abs(p.z - A.z) < OVER_SELF
+      hit ||= back > 40 && p.has.track === A.has.track && !(ring && route.total - back < 40) && Math.abs(p.z - A.z) < OVER_SELF
         && Math.abs(dx * p.ca - dy * p.sa) < within(p) && Math.abs(dx * p.sa + dy * p.ca) < ROAD_STEP * 0.6;
     });
     return hit;
   };
   const twice = road.map((A, n) => !!between[n] || before(A, 2, p => Math.min(1, p.q.w / 4)));
+  for (const { n, off } of ontoTrack(W)) if (off < 0) twice[n] = true; // there the track has it
   // And where it lies on that road, off its middle (a lap that joins it, or
   // leaves it, at an angle): only its surface is drawn, a hand under that
   // road; the lines, the verges and what stands along it are that road's.
   // Else where laps part, the edge lines of both cross over each other.
-  const onRoad = road.map((A, n) => twice[n] || beyond(A) || before(A, 8, p => p.q.w / 2));
-  Object.assign(W, { verge, zebra, zebras, painted, twice, onRoad });
+  const closes = [], onRoad = road.map((A, n) => twice[n] || beyond(A) || before(A, 8, p => p.q.w / 2));
+  // A velodrome's track, which closes on itself, goes on over its own beginning by a sample, so that nothing is open between.
+  road.forEach((p, n) => { if (p.has.track && twice[n] && road[n - 1]?.has.track && !onRoad[n - 1]) closes.push(n); });
+  for (const n of closes) twice[n] = onRoad[n] = false;
+  Object.assign(W, { verge, zebra, zebras, painted, twice, onRoad, closes });
 }
 
 // Where on it a place `off` m right of its middle lies, inside a hairpin as far in as its surface goes there (sampleRoad's reach).
@@ -237,14 +245,15 @@ export const RED = '#93705f', LANE = { c: hex('#c8c8c0'), dash: [1, 3] }, laneOf
 // How the road's surface is drawn across: straight between these points, m right of its middle; the outer ones of a red lane.
 const crossOf = (p, detail) => {
   const w = p.q.w / 2;
+  if (p.has.track) return [-w, BLUE.w - w, 0, w - BLUE.w, w];
   const l = p.has.red ? w - laneOf(p.q) : detail && w > 1.2 ? w - 0.45 : 0;
   return (l ? [-w, -l, 0, l, w] : [-w, 0, w]).map(off => onIt(p, off));
 };
 const like = (p, q) => p.has === q.has && ['w', 'colour', 'mat', 'edge', 'mid'].every(k => p.q[k] === q.q[k]);
 
 // In how many pieces the road goes from one sample to another, by how much it turns there.
-const KINK = 0.11;
-export const bendsIn = (p, q, detail) => Math.min(detail ? 5 : 2, Math.ceil(Math.abs(wrap(q.dir - p.dir)) / KINK));
+const KINK = 0.11, FINE = 0.05; // of a velodrome's track, by its lines
+export const bendsIn = (p, q, detail) => Math.min(detail ? 5 : 2, Math.ceil(Math.abs(wrap(q.dir - p.dir)) / (p.has.track ? FINE : KINK)));
 
 // The stops along it at which its cross-section is drawn: every 2.5 m in a
 // bend, and more in a sharp one (KINK), further apart where it runs straight
@@ -354,19 +363,20 @@ export function drawRoad(W) {
     // The asphalt, round from side to side, a little under a road ridden
     // before that it lies on. Its corners know where they lie on it (Mesh.v's laid).
     const from = Math.floor(A.m / LAID + 1e-6) * LAID, tar = hex(B.q.colour), mat = MAT[B.q.mat];
-    const top = ({ i: k, p, o: sides }, red) => crossOf(p, detail).map((off, j, all) => {
+    const track = A.has.track === B.has.track && A.has.track, edge = track ? BLUE.c : lane, top = ({ i: k, p, o: sides }, red) => crossOf(p, detail).map((off, j, all) => {
       const o = (j === 0 || j === all.length - 1) && !under ? sides[off > 0 ? 1 : 0] : null, at = o ? off + o.s * o.out : off, slope = riseSlope(p, off);
       const key = k * 8192 + 512 + j * 16 + (p === B ? (p.m - from >= LAID - 1e-6 ? 1 : 0) : like(A, B) ? 0 : 2) + (red ? 4 : 0);
       if (!shared.has(key)) {
         const way = [p.up[0] + slope * p.ca, p.up[1] - slope * p.sa, 1], open = !o || o.deck || o.open ? 1 : 0.86;
-        shared.set(key, put(m, [...across(p, at), surface(p, off) - (under ? 0.05 : 0)], way, red ? lane : tar, mat, open, 0.5 + at / 16, (p.m - from) / ALONG, 4));
+        shared.set(key, put(m, [...across(p, at), surface(p, off) - (under ? 0.05 : 0)], way, red ? edge : tar, mat, open, 0.5 + at / 16, (p.m - from) / ALONG, 4));
       }
       return shared.get(key);
     });
     // Not where another road has the way: there ours is paved as the others are (ways.js).
-    const none = bare[a] || bare[c], [ta, tb] = none ? [[], []] : [top(P), top(Q)], lanes = !none && B.has.red && A.has.red && !under ? [top(P, true), top(Q, true)] : null;
+    const none = bare[a] || bare[c], [ta, tb] = none ? [[], []] : [top(P), top(Q)];
+    const lanes = !none && ((B.has.red && A.has.red && !under) || track) ? [top(P, true), top(Q, true)] : null;
     if (ta.length === tb.length) for (let j = 0; j + 1 < ta.length; j++) {
-      const [a2, b2] = lanes && (j === 0 || j + 2 === ta.length) ? lanes : [ta, tb];
+      const [a2, b2] = lanes && (track ? j === (track < 0 ? 0 : ta.length - 2) : j === 0 || j + 2 === ta.length) ? lanes : [ta, tb];
       m.quad(a2[j], a2[j + 1], b2[j + 1], b2[j]);
     }
     else m.quad(ta[0], ta.at(-1), tb.at(-1), tb[0]);
@@ -423,6 +433,8 @@ export function drawRoad(W) {
     if (la && !bare[a] && !bare[c]) for (const s of [-1, 1]) {
       flat(s > 0 ? wa - la : -wa, s > 0 ? wa : la - wa, s > 0 ? wb - la : -wb, s > 0 ? wb : la - wb, 0, 0, null, lane, MAT.asphalt);
     }
+    const track = A.has.track === B.has.track && !dz && A.has.track;
+    if (track) { const [i, o] = [track * wa, track * (wa - BLUE.w)].sort((u, v) => u - v); flat(i, o, i, o, 0.02, 0.02, null, BLUE.c, MAT.asphalt); }
     if (dz) continue;
     side.plain(a, c, b);
     for (const e of [0, 1]) {
@@ -490,6 +502,7 @@ export function drawLines(W) {
     });
     return top > -Infinity ? top : z;
   };
+  drawTrack(W);
   // The lines across it: each straight, square to the road where it lies, and over all of the road there, in pieces of half a metre at most.
   const cuts = (a, b, n = Math.ceil((b - a) / 0.5 - 1e-6)) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
   for (const l of painted) {

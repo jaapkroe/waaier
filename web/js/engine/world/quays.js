@@ -4,6 +4,7 @@
 import { FRONTS } from '../things.js';
 import { MAT, PAVED, SLABS, TOWN } from './land.js';
 import { hex } from './maths.js';
+import { TOP_LEANS } from './mesh.js';
 
 const FAR = 90;     // m from our road: further off a shore is as the land has it
 const LEAST = 15;   // m of shore along a town, or it has none
@@ -211,7 +212,7 @@ export function drawQuays(W) {
       const quad = (o0, z0, o1, z1, c, to, of, ao) => m.face([at(p, o0, z0(p)), at(q, o0, z0(q)), at(q, o1, z1(q)), at(p, o1, z1(p))], c, to, of, ao), top = up => v => v.top + up;
       quad(0, v => v.level - 1, 0, top(0), STONE, out, stone, [0.7, 0.7, 1, 1]);
       quad(-0.06, top(-0.12), -0.06, top(0.1), PALE, out, stone);
-      quad(-0.06, top(0.1), 0.45, top(0.1), PALE, [0, 0, 1], stone);
+      quad(-0.06, top(0.1), 0.45, top(0.1), PALE, [...out.slice(0, 2).map(v => v * TOP_LEANS), 1], stone);
       quad(0.45, top(0.1), 0.45, top(0.02), PALE, out.map(v => -v), stone);
       m.face([at(p, 0.45, p.top + 0.02), at(q, 0.45, q.top + 0.02), at(q, q.wide, q.top + 0.02), at(p, p.wide, p.top + 0.02)], SLAB, [0, 0, 1], MAT.slabs);
       // Its back, where what lies there is lower; and an end of it goes back into the land.

@@ -138,14 +138,15 @@ export class Fittings {
         // Of a window far off its face alone.
         for (const [lo, hi, n] of window && !sun ? [[0, near, m.n], [near, reach, FACE]] : [[0, sun ? Infinity : reach, m.n]]) {
           for (const [first, count] of hi > lo ? inSight(p, kind, lo, hi) : []) {
-            const o = first * FIT;
+            const [from, many] = f.share(count), o = (first + from) * FIT;
+            if (!many) continue;
             gl.vertexAttribPointer(3, 3, gl.FLOAT, false, FIT, o);
             gl.vertexAttribPointer(4, 4, gl.UNSIGNED_SHORT, false, FIT, o + 12);
             gl.vertexAttribPointer(5, 4, gl.UNSIGNED_BYTE, true, FIT, o + 20);
             gl.vertexAttribPointer(6, 4, gl.UNSIGNED_BYTE, true, FIT, o + 24);
             gl.vertexAttribIPointer(7, 2, gl.UNSIGNED_SHORT, FIT, o + 28);
-            gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0, count);
-            f.count([(count * n) / 3], 'fittings');
+            gl.drawElementsInstanced(gl.TRIANGLES, n, gl.UNSIGNED_SHORT, 0, many);
+            f.count([(many * n) / 3], 'fittings');
           }
         }
       }

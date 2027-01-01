@@ -355,9 +355,10 @@ export function ahead(r, d, { back = 0, len = 2000, step = 20 } = {}) {
   return out;
 }
 
-// The climbs in a run of heights: rises of `gain` m or more at `grade` or
-// more on average. A dip of less than `dip` m does not end a climb; `flat`
-// m without getting any higher does.
+// The climbs in a run of heights: rises of `gain` m or more, each from its
+// foot: from there it is at `grade` or more on average up to every point of
+// it, so the flat road before it is not of it. A dip of less than `dip` m does
+// not end a climb; `flat` m without getting any higher does.
 // [{from, to, gain, grade}], from and to as indexes.
 export function climbs(e, step, { dip = 5, gain = 10, grade = 0.02, flat = 300 } = {}) {
   const turns = [];
@@ -381,10 +382,9 @@ export function climbs(e, step, { dip = 5, gain = 10, grade = 0.02, flat = 300 }
   const out = [];
   for (let k = 0; k + 1 < turns.length; k++) {
     let [a, b] = [turns[k], turns[k + 1]];
-    // It starts where the road begins to rise, not somewhere on the flat before it.
-    while (a < b && e[a + 1] - e[a] < 0.01 * step) a++;
+    for (let i = a + 1; i <= b; i++) if (e[i] - e[a] < grade * (i - a) * step) a = i;
     const g = e[b] - e[a];
-    if (g >= gain && g / ((b - a) * step) >= grade) out.push({ from: a, to: b, gain: g, grade: g / ((b - a) * step) });
+    if (g >= gain) out.push({ from: a, to: b, gain: g, grade: g / ((b - a) * step) });
   }
   return out;
 }
@@ -393,9 +393,9 @@ export function climbs(e, step, { dip = 5, gain = 10, grade = 0.02, flat = 300 }
 // within `look` m, how far round this lap or to the end of the road (back
 // from it: to the line), and which lap. Everything in metres from here. A climb that still rises where
 // the look ends goes on: then it looks further, up to `most` m, so the top
-// of a long climb is its real one, not the end of the look.
-export function outlook(r, d, { look = 5000, step = 20, most = 40000 } = {}) {
-  const back = 300;
+// of a long climb is its real one, not the end of the look. It looks back
+// too, `back` m, for the foot of the climb one is on.
+export function outlook(r, d, { look = 5000, step = 20, most = 40000, back = 5000 } = {}) {
   const here = back / step;
   let e, on, next;
   for (let len = look; ; len *= 2) {

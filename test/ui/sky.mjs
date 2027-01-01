@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { lapsOf } from '../../web/js/engine/race.js';
 import { MATERIALS, SHEETS, materialPicture, sheetPicture } from '../../web/js/engine/scenery.js';
+import { picturesOf } from '../../web/js/view/pictures.js';
 import { skyPicture } from '../../web/js/engine/sky.js';
 import { KIT } from '../../web/js/view/body3d.js';
 import { SURFACES } from '../../web/js/view/signs3d.js';
@@ -92,6 +93,33 @@ try {
   assert.deepEqual(a.outside, []);
   console.log('ok  the season, the time of day and the weather chosen with the route, summer by day and clear at first and not kept; the ride in them');
 
+  // A route chosen brings the sky it proposes, and weather that changed on the way is gone; the wind stays. Another sky
+  // of one's own stays until the next route, and the proposal is one tap away.
+  const r = await rider(b, 'Route', { ftp: 250 }, { set: { view: '2d', solo: { plan: { mode: 'ride', route: 'groesbeek', even: false, bots: 0,
+    sky: { season: 'winter', weather: 'clouds' }, changing: 7, wind: { bft: 3, from: 90 } }, road: null, v: 2 } } });
+  all.push(r);
+  await r.page.waitForFunction(async () => (await import('/js/main.js')).app.roads.length > 0);
+  await r.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  const alone = r.page.getByRole('dialog', { name: 'Alleen rijden' }), planned = async () => { const { sky, changing, wind } = await r.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan); return [sky, changing, wind]; };
+  const to = ROADS.find(x => x.sky?.season && x.sky.season !== 'winter' && x.id !== 'groesbeek'), blows = { bft: 3, from: 90 };
+  await alone.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen.*km/ }).click();
+  const routes = r.page.getByRole('dialog', { name: 'Kies een route' });
+  await routes.getByRole('radio', { name: 'Foto’s', exact: true }).click();
+  await routes.locator(`.routes-list [data-id=${to.id}]`).locator('button.about').click();
+  await routes.getByRole('button', { name: /^Kies deze route/ }).click();
+  await routes.waitFor({ state: 'detached' });
+  assert.deepEqual(await planned(), [to.sky, undefined, blows], 'as the route proposes');
+  await alone.getByRole('button', { name: /Seizoen, tijd, weer en wind/ }).click();
+  const choices = r.page.getByRole('dialog', { name: 'Seizoen, tijd, weer en wind' }), proposal = choices.getByRole('button', { name: /Voorstel voor deze route/ });
+  await choices.getByText('Voorstel voor deze route').waitFor();
+  assert.equal(await proposal.count(), 0, 'it is the one chosen');
+  await choices.getByRole('radio', { name: 'Winter' }).click();
+  assert.deepEqual(await planned(), [{ ...to.sky, season: 'winter' }, undefined, blows]);
+  await proposal.click();
+  assert.deepEqual(await planned(), [to.sky, undefined, blows], 'the proposal again');
+  assert.equal(await proposal.count(), 0);
+  console.log('ok  a route chosen brings the season, the time of day and the weather it proposes; others may be chosen, and the proposal again');
+
   // Street view: the server has no Mapillary token, so the rider's own, with
   // the steps to get one. Photos where there are some, the 3D world beyond.
   // What the 3D world is built with is kept, for the lines across the road.
@@ -101,10 +129,10 @@ try {
       if (!e.data.progress) window.built++; }); }
     return post.call(this, m, ...more); }; };
   const c = await rider(b, 'Foto', { ftp: 250 }, { before: ctx => ctx.addInitScript(keep),
-    set: { view: 'street', detail3d: 0, scale3d: 0.25, solo: { plan: { mode: 'ride', route: 'boxmeer', even: false, bots: 0 }, road: null, v: 2 } } });
+    set: { view: 'street', detail3d: 0, scale3d: 0.25, solo: { plan: { mode: 'ride', route: 'boxmeer', even: false, bots: 0, sky: { weather: 'fog' } }, road: null, v: 2 } } });
   all.push(c);
   const pictures = [];
-  c.page.on('response', r => { const p = new URL(r.url()).pathname; if (/^\/(skies|textures|plants)\//.test(p)) pictures.push(`${p} ${r.status()}`); });
+  c.page.on('response', r => { const p = new URL(r.url()).pathname; if (/^\/(skies|textures|plants|photos)\//.test(p)) pictures.push(`${p} ${r.status()}`); });
   const asked = [];
   const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYPgPAAEDAQAIicLsAAAAAElFTkSuQmCC', 'base64');
   const points = await c.page.evaluate(async () => {
@@ -154,21 +182,23 @@ try {
     const sky = await c.page.evaluate(() => window.builds.at(-1).sky), there = existsSync(join('web', skyPicture(sky)));
     await until('the picture of its sky', async () => pictures.includes(`/${skyPicture(sky)} ${there ? 200 : 404}`));
     // And those of its materials, of all that this world has, once each stretch the ride holds is built: there where make
-    // textures made them. They are asked for once they are painted (pictures.js), which without a GPU takes a while (the
+    // photos or make textures made them. They are asked for once they are painted (pictures.js), which without a GPU takes a while (the
     // less at the low detail, in few pixels).
     let still = 0;
     await until('all its stretches', async () => (still = await c.page.evaluate(() => window.built === window.builds.length) ? still + 1 : 0) > 20, 300000);
-    const uses = await c.page.evaluate(() => window.uses), leaves = new Set(), ask = list => list.map(p => `/${p} ${existsSync(join('web', p)) ? 200 : 404}`);
+    const uses = await c.page.evaluate(() => window.uses), leaves = new Set(), is = p => existsSync(join('web', p)), ask = list => list.map(p => `/${p} ${is(p) ? 200 : 404}`);
+    // Of one that may have a photo or a model's: those asked for, up to the first there is.
+    const tried = (kind, m) => { const all = picturesOf(kind, m), n = all.findIndex(is); return n < 0 ? all : all.slice(0, n + 1); };
     const has = m => uses.mats.includes(m.at || MATERIALS.indexOf(m) + 1), all = [...MATERIALS, ...FRONTS];
     assert.ok(all.some(has) && !all.every(has), `some it has, some not: ${uses.mats}`);
-    await until('the pictures of its materials', async () => ask(MATERIALS.filter(has).map(materialPicture)).every(a => pictures.includes(a)), 120000);
+    await until('the pictures of its materials', async () => ask(MATERIALS.filter(has).flatMap(m => tried('ground', m))).every(a => pictures.includes(a)), 120000);
     // And those of its trees and plants: there where make plants made them.
     for (const kind of uses.trees) for (const level of [0, 1]) layersOf(model(kind, level, 0, uses.bare.includes(kind)), leaves);
     await until('the pictures of its trees and plants', async () => ask([...leaves].map(i => sheetPicture(SHEETS[i]))).every(a => pictures.includes(a)), 60000);
     // And of what its riders, signs and houses are made of: there where make textures made them.
-    await until('the pictures of its riders, signs and houses', async () => ask([...KIT, ...SURFACES, ...FRONTS.filter(has)].map(materialPicture)).every(a => pictures.includes(a)));
+    await until('the pictures of its riders, signs and houses', async () => ask([...[...KIT, ...SURFACES].map(materialPicture), ...FRONTS.filter(has).flatMap(m => tried('fronts', m))]).every(a => pictures.includes(a)));
     // None of what it has not (a sign's wood or iron may be a roof's too).
-    const others = [...all.filter(m => !has(m) && !SURFACES.some(s => s.name === m.name)).map(materialPicture), ...SHEETS.filter((_, i) => !leaves.has(i)).map(sheetPicture)];
+    const others = [...all.filter(m => !has(m) && !SURFACES.some(s => s.name === m.name)).flatMap(m => picturesOf(m.at ? 'fronts' : 'ground', m)), ...SHEETS.filter((_, i) => !leaves.has(i)).map(sheetPicture)];
     assert.deepEqual(others.filter(p => pictures.some(a => a.startsWith(`/${p} `))), [], 'nor any it has not');
     // Under another sky, the picture of that: the weather may change on the way.
     const next = { ...sky, time: 'evening', weather: 'rain' };

@@ -9,6 +9,7 @@
     "Le Géant de Provence, au départ de Bédoin"
   ],
   "mood": ["high", "race"],
+  "sky": { "season": "summer", "time": "day", "weather": "clear" },
   "view": { "at": 26309 },
   "note": "From Saint-Pierre-de-Vassols past Crillon-le-Brave to Bédoin, then the whole of Mont Ventoux by Saint-Estève and Chalet Reynard, to the top.",
   "src": "Overture Maps, © OpenStreetMap",

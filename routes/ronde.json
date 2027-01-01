@@ -9,6 +9,7 @@
     "Koppenberg, Vieux Quaremont et Paterberg"
   ],
   "mood": ["race"],
+  "sky": { "season": "spring", "time": "day", "weather": "clear" },
   "view": { "at": 4136 },
   "note": "From the Markt of Oudenaarde along the Schelde to the Koppenberg, by the Mariaborrestraat and Nukerke to the Oude Kwaremont and the Paterberg, and by Kerkhove and Petegem back, as the race’s run-in: a lap.",
   "src": "Overture Maps, © OpenStreetMap",

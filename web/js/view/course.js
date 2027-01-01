@@ -182,8 +182,8 @@ export class Course {
     this.wind?.at(heading(r, d));
     fill2(this.ele, icon('peak'), h('span', { class: 'sr' }, T(' hoogte ', ' height ', ' Höhe ', ' altitude ')), `${fmt.num(Math.round(here))} m`);
     let what;
-    if (this.zoom === 'all' && r.grows) what = T(`${fmt.km(d - startOf(r), 1)} km verkend`, `${fmt.km(d - startOf(r), 1)} km explored`,
-      `${fmt.km(d - startOf(r), 1)} km erkundet`, `${fmt.km(d - startOf(r), 1)} km explorés`);
+    if (this.zoom === 'all' && r.grows) what = T(`${fmt.km(d - r.begun, 1)} km verkend`, `${fmt.km(d - r.begun, 1)} km explored`,
+      `${fmt.km(d - r.begun, 1)} km erkundet`, `${fmt.km(d - r.begun, 1)} km explorés`);
     else if (this.zoom === 'all') {
       const long = r.loop ? r.total : r.total - startOf(r), done = Math.max(0, o.back ? r.total - o.x : long - o.toGo);
       what = (r.loop ? T(`ronde ${o.lap} · `, `lap ${o.lap} · `, `Runde ${o.lap} · `, `tour ${o.lap} · `)

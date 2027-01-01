@@ -70,10 +70,10 @@ export function swatch(sky, lat) {
 }
 
 // The row under the route: the sky, the group's. A tap opens skySheet, for
-// who chooses it. o: {plan, lat, can, solo, set(plan), redraw} as planBoard
-// has them. Each rider's own picture is in the settings.
-export function skyRow({ plan, lat, can, solo, set, redraw }) {
-  return h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? () => skySheet({ plan, lat, solo, set, redraw }) : null },
+// who chooses it. o: {plan, own, lat, can, solo, set(plan), redraw} as planBoard
+// has them; own: what the route proposes (skyWith in roads.js). Each rider's own picture is in the settings.
+export function skyRow({ plan, own, lat, can, solo, set, redraw }) {
+  return h(can ? 'button' : 'div', { type: can ? 'button' : null, class: 'pick', onclick: can ? () => skySheet({ plan, own, lat, solo, set, redraw }) : null },
     h('span', { class: 'grow' }, h('b', {}, skyText(plan, lat)),
       h('small', {}, can ? NAME() : NAME() + T(', van de host', ', the host’s', ', vom Host', ', choix de l’hôte'))),
     swatch(plan.sky, lat), can && h('em', {}, T('Wijzig', 'Change', 'Ändern', 'Modifier')));
@@ -81,21 +81,34 @@ export function skyRow({ plan, lat, can, solo, set, redraw }) {
 
 // The season, the time of day, the weather and the wind.
 const NAME = () => T('Seizoen, tijd, weer en wind', 'Season, time, weather and wind', 'Jahreszeit, Tageszeit, Wetter und Wind', 'Saison, heure, météo et vent');
-function skySheet({ plan, lat, solo, set, redraw }) {
+function skySheet({ plan, own, lat, solo, set, redraw }) {
   sheet(NAME(), draw => {
     const s = skyOf(plan.sky, lat);
-    const put = (sky, more) => { plan = { ...plan, sky: keep({ ...s, ...sky }), ...more }; set(plan); draw(); redraw?.(); };
+    const take = more => { plan = { ...plan, ...more }; set(plan); draw(); redraw?.(); };
+    const put = (sky, more) => take({ sky: keep({ ...s, ...sky }), ...more });
+    const best = 'sky' in own && skyText(own, lat), other = best !== skyText({ ...plan, wind: undefined }, lat);
     const row = (label, k, all, names) => h('div', { class: 'field tall' }, h('b', {}, label),
       choice(label, all.map(v => [v, names[v]]), s[k], v => put({ [k]: v })));
     return [
+      // What the route proposes: in its place also while it is the one chosen, so that nothing moves under a finger.
+      best && h(other ? 'button' : 'div', { type: other ? 'button' : null, class: 'pick', onclick: other ? () => take(own) : null },
+        h('span', { class: 'grow' }, h('b', {}, best), h('small', {}, T('Voorstel voor deze route', 'Proposed for this route', 'Vorschlag für diese Strecke',
+          'Proposé pour ce parcours'))), swatch(own.sky, lat), other && h('em', {}, T('Kies', 'Use', 'Nehmen', 'Choisir'))),
       row(T('Seizoen', 'Season', 'Jahreszeit', 'Saison'), 'season', SEASONS, SEASON()),
       row(T('Tijd van de dag', 'Time of day', 'Tageszeit', 'Heure du jour'), 'time', TIMES, TIME()),
       h('div', { class: 'field tall' }, named(T('Weer', 'Weather', 'Wetter', 'Météo'), info(T('Het weer van de rit', 'The weather of the ride',
         'Das Wetter der Fahrt', 'La météo de la sortie'),
-        T('Zomer, overdag, helder en geen wind, tot je iets anders kiest: dat blijft dan, rit na rit.',
-          'Summer, by day, clear and no wind, until you pick something else: that then stays, ride after ride.',
-          'Sommer, tagsüber, klar und kein Wind, bis du etwas anderes wählst: Das bleibt dann, Fahrt um Fahrt.',
-          'Été, en journée, ciel clair et sans vent, jusqu’à ce que tu choisisses autre chose : cela reste alors, sortie après sortie.'),
+        T('Elke route van ons komt met het seizoen, het uur en het weer waar hij om bekendstaat of waarin hij het mooist is. Wat je zelf kiest, blijft tot je '
+          + 'een andere route kiest.',
+          'Each of our routes comes with the season, the hour and the weather it is known for or looks best in. What you choose yourself stays until you choose '
+            + 'another route.',
+          'Jede unserer Strecken kommt mit der Jahreszeit, der Stunde und dem Wetter, für die sie bekannt ist oder in denen sie am schönsten aussieht. Was du '
+            + 'selbst wählst, bleibt, bis du eine andere Strecke wählst.',
+          'Chacun de nos parcours vient avec la saison, l’heure et la météo pour lesquelles il est connu ou qui le montrent le mieux. Ce que tu choisis '
+            + 'toi-même reste jusqu’à ce que tu choisisses un autre parcours.'),
+        T('Er is geen wind tot je hem kiest; die blijft dan, rit na rit.', 'There is no wind until you choose one; it then stays, ride after ride.',
+          'Es gibt keinen Wind, bis du einen wählst; der bleibt dann, Fahrt um Fahrt.', 'Il n’y a pas de vent jusqu’à ce que tu en choisisses un ; il reste alors, '
+            + 'sortie après sortie.'),
         T('Wisselend gaat van helder naar bewolkt, een bui en weer droog: elke rit anders.', 'Changing goes from clear to cloudy, a shower and dry again: different each ride.',
           'Wechselhaft geht von klar zu bewölkt, einem Schauer und wieder trocken: jede Fahrt anders.',
           'Variable passe du ciel clair aux nuages, une averse, puis de nouveau sec : différent à chaque sortie.'),
@@ -179,14 +192,15 @@ export function viewField(app, draw, { world = true, street = true } = {}) {
         [[0, T('Laag', 'Low', 'Niedrig', 'Bas')], [1, T('Normaal', 'Normal', 'Normal', 'Normal')], [2, T('Hoog', 'High', 'Hoch', 'Haut')]], detail3d(),
         x => { store.set('detail3d', x); draw(); app.refresh(); })),
     v !== '2d' && h('div', { class: 'field tall' }, named(T('Scherpte', 'Sharpness', 'Schärfe', 'Netteté'),
-      T(`Automatisch tekent zo fijn als je scherm, hier ${times(screenScale())}. Meer is fijner dan het scherm: gladdere randen, maar meer rekenwerk. `
-        + 'Is het te zwaar, dan tekent hij vanzelf grover.',
-      `Automatic draws as finely as your screen, here ${times(screenScale())}. More is finer than the screen: smoother edges, but more work. `
-        + 'When it is too heavy, it draws coarser by itself.',
-      `Automatisch zeichnet so fein wie dein Bildschirm, hier ${times(screenScale())}. Mehr ist feiner als der Bildschirm: glattere Kanten, aber mehr Rechenarbeit. `
-        + 'Ist es zu schwer, wird von selbst gröber gezeichnet.',
-      `Automatique dessine aussi finement que ton écran, ici ${times(screenScale())}. Au-delà, c’est plus fin que l’écran : des bords plus lisses, mais plus de `
-        + 'calcul. Si c’est trop lourd, le dessin devient plus grossier de lui-même.')),
+      T(`Hoeveel beeldpunten je toestel tekent. Automatisch kiest wat bij je scherm past, hier ${times(screenScale())}, en maakt het beeld zo scherp als je scherm. `
+        + 'Meer geeft meer detail en gladdere randen, maar ook meer rekenwerk. Is het te zwaar, dan tekent hij vanzelf grover.',
+      `How many pixels your device draws. Automatic picks what suits your screen, here ${times(screenScale())}, and makes the picture as sharp as your screen. `
+        + 'More gives more detail and smoother edges, but also more work. When it is too heavy, it draws coarser by itself.',
+      `Wie viele Bildpunkte dein Gerät zeichnet. Automatisch wählt, was zu deinem Bildschirm passt, hier ${times(screenScale())}, und macht das Bild so scharf wie `
+        + 'deinen Bildschirm. Mehr bringt mehr Details und glattere Kanten, aber auch mehr Rechenarbeit. Ist es zu schwer, wird von selbst gröber gezeichnet.',
+      `Le nombre de pixels que ton appareil dessine. Automatique choisit ce qui convient à ton écran, ici ${times(screenScale())}, et rend l’image aussi nette que `
+        + 'ton écran. Plus de pixels, c’est plus de détails et des bords plus lisses, mais aussi plus de calcul. Si c’est trop lourd, le dessin devient plus '
+        + 'grossier de lui-même.')),
       h('div', { class: 'thirds' }, choice(T('Scherpte', 'Sharpness', 'Schärfe', 'Netteté'),
         [[0, T('Automatisch', 'Automatic', 'Automatisch', 'Automatique')], ...SCALES.map(x => [x, times(x)])], scale3d(),
         x => { store.set('scale3d', x || undefined); draw(); app.refresh(); }))),

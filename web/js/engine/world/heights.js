@@ -7,6 +7,7 @@ import { FARM, FOREST, GRASS, PARK, PAVED, ROCK, SEA, TOWN, WATER } from './land
 import { EX, ROAD_STEP } from './levels.js';
 import { cellKey, smooth, spot, toLine } from './maths.js';
 import { crossingOf } from './over.js';
+import { BENDS, infield, moundAt, slopesOf } from './track.js';
 
 const POND = 300, FALLS = 0.01; // m; m a m: how steeply a water that is longer falls, where it falls at once
 const CITY = new Set([TOWN, PAVED, PARK]), LOW = 0.9; // m
@@ -414,10 +415,12 @@ const BRINK = 0.8, MOUND = 30, DIKE = { foot: 2.5, slope: 3, crest: 9 }; // m fr
 function planBanks(W) {
   const { world, road, near, cls, wet, nearRoad } = W, N = road.length, through = [];
   W.bankAt = null;
-  const its = p => p.has.dike || p.has.banks;
+  // Outside the bends of a velodrome's track one too, as high as that is banked.
+  const tracks = slopesOf(W).map((c, n) => c > BENDS && (road[n].has.track < 0 ? [0, c * road[n].q.w] : [c * road[n].q.w, 0]));
+  const its = (p, n) => tracks[n] || p.has.dike || p.has.banks;
   if (!road.some(its)) return;
   for (const [n, p] of road.entries()) {
-    p.bank = [0, 1].map(e => { let t = 0; for (let k = -8; k <= 8; k++) t += its(road[Math.min(N - 1, Math.max(0, n + k))])?.[e] || 0; return t / 17; });
+    p.bank = [0, 1].map(e => { let t = 0; for (let k = -8; k <= 8; k++) { const i = Math.min(N - 1, Math.max(0, n + k)); t += its(road[i], i)?.[e] || 0; } return t / 17; });
   }
   const high = (x, y) => { const p = road[nearRoad(x, y, 70).n]; return !!p && p.bank[0] + p.bank[1] > 0; };
   const meets = ([x, y]) => { const { n, d } = nearRoad(x, y, 10); return n >= 0 && d < road[n].q.w / 2 + 1; };
@@ -437,6 +440,8 @@ function planBanks(W) {
     const ours = hit.n >= 0 && hit.d < 4 && Math.abs(Math.cos(road[hit.n].dir - Math.atan2(b[0] - a[0], b[1] - a[1]))) > 0.85;
     if (!ours && (high(...a) || high(...b))) through.push([a, b]);
   }
+  // That of a track lies clear of the paths round it too.
+  const paths = tracks.some(Boolean) ? roads.filter(r => !from.has(r)).flatMap(([, , pts]) => pts.slice(1).map((b, i) => [pts[i], b])).filter(ab => ab.some(p => high(...p))) : [];
   // Where those come to ours, on each side; between two that do so close by there is none.
   const come = [[], []];
   for (const [a, b] of through) for (let t = 0, l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1; t <= l; t += 3) {
@@ -454,10 +459,10 @@ function planBanks(W) {
     const hit = nearRoad(x, y, 70), p = road[hit.n], h = p ? p.bank[(x - p.x) * p.ca - (y - p.y) * p.sa > 0 ? 1 : 0] : 0;
     if (!h || (p.has.dike && wet(cls.nearest(x, y)))) return 0;
     const off = hit.d - p.q.w / 2, over = 2 * h * DIKE.slope + DIKE.foot + DIKE.crest - off;
-    let up = p.has.dike ? Math.max(0, Math.min(h, (off - DIKE.foot) / DIKE.slope, over / DIKE.slope))
+    let up = p.has.track ? moundAt(h, off) : p.has.dike ? Math.max(0, Math.min(h, (off - DIKE.foot) / DIKE.slope, over / DIKE.slope))
       : Math.min(h, Math.max(0, off - BRINK) / 1.15) * smooth(70, 30, hit.d);
     // Wider further off, where the ground has only its large cells.
-    for (const [a, b] of through) up = Math.min(up, Math.max(0, toLine(x, y, a, b) - 3.5 - near.cell * smooth(12, 22, hit.d)) / 1.4);
+    for (const [a, b] of p.has.track ? [...through, ...paths] : through) up = Math.min(up, Math.max(0, toLine(x, y, a, b) - 3.5 - near.cell * smooth(12, 22, hit.d)) / 1.4);
     return up;
   };
 }
@@ -591,6 +596,7 @@ export function settleTowns(W) {
     data[k] = own;
   }
   narrow(W, data);
+  infield(W, data);
   const grid = new Grid(cls, data);
   const street = k => built(k) || (k === PARK && S.old > 0);
   const settled = (x, y) => [[0, 0], [15, 0], [-15, 0], [0, 15], [0, -15]].filter(([a, b]) => street(grid.nearest(x + a, y + b))).length >= 3;

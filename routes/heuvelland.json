@@ -9,6 +9,7 @@
     "Cinq côtes de l’Amstel Gold Race, le Keutenberg la plus raide"
   ],
   "mood": ["race"],
+  "sky": { "season": "spring", "time": "morning", "weather": "clear" },
   "view": { "at": 11720 },
   "note": "From Schin op Geul along the Geul to Gulpen, then the hills of the Amstel Gold Race before its last laps, in its order.",
   "src": "Overture Maps, © OpenStreetMap",

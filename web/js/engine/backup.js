@@ -21,7 +21,7 @@ import { LEVELS, valid } from './workout.js';
 // before view (false: 2D): a backup of then still brings it, and picture()
 // in screens/picture.js reads it where no view is chosen; sound likewise is
 // the beeps on or off, as sound.js still reads it.
-export const KEPT = ['me', 'lang', 'sound', 'big', 'view', 'world3d', 'detail3d', 'textures3d', 'resources', 'scale3d', 'watts', 'fields', 'zoom', 'call',
+export const KEPT = ['me', 'lang', 'sound', 'big', 'view', 'world3d', 'detail3d', 'textures3d', 'resources', 'scale3d', 'watts', 'fields', 'call',
   'solo', 'plan', 'schedule', 'workouts', 'routes', 'likes', 'records', 'clubs', 'gears', 'ghost', 'wide', 'bars', 'zen', 'corner', 'hud', 'volume', 'ambience', 'voice'];
 // Marks of where a ride went, so it does not go twice from another device.
 const SENT = ['strava', 'endurain', 'intervals'];
@@ -70,7 +70,7 @@ const SHAPES = {
   volume: is(x => within(x, 0, 100)), ambience: is(x => within(x, 0, 100)), voice: is(flag),
   lang: is(one('nl', 'en', 'de', 'fr')), sound: is(flag), big: is(flag), view: is(one('2d', '3d')), resources: is(flag), watts: is(flag), detail3d: is(one(0, 1, 2)),
   textures3d: is(flag), gears: is(flag), ghost: is(flag), wide: is(flag), bars: is(flag), zen: is(flag), corner: is(flag), world3d: is(flag),
-  scale3d: is(x => within(x, 0.25, 4)), zoom: is(one('close', 'near', 'all')), call: is(x => obj(x) && flag(x.mic) && flag(x.cam)), plan: is(plan),
+  scale3d: is(x => within(x, 0.25, 4)), call: is(x => obj(x) && flag(x.mic) && flag(x.cam)), plan: is(plan),
   fields: is(x => obj(x) && Object.keys(x).length <= 12 && Object.values(x).every(short)),
   // The parts on or off, the size and the look, the numbers: hud.js takes of these the ones it knows.
   hud: is(x => obj(x) && Object.keys(x).length <= 20 && Object.values(x).every(v => flag(v) || short(v) || list(v, 8, short))),

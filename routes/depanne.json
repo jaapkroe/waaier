@@ -9,6 +9,7 @@
     "Plat et ouvert : là où le vent forme des éventails"
   ],
   "mood": ["sea", "race"],
+  "sky": { "season": "spring", "time": "day", "weather": "clouds" },
   "view": { "at": 17809 },
   "note": "From the Zeelaan of De Panne by Veurne, Bulskamp, Beauvoorde and Houtem to De Moeren, land below the sea without shelter, and by Adinkerke back: a lap.",
   "src": "Overture Maps, © OpenStreetMap",

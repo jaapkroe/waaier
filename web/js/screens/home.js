@@ -9,7 +9,7 @@ import { World } from '../view/world.js';
 import { validClub } from '../engine/club.js';
 import { RIDERS } from '../engine/company.js';
 import { COLOURS, hexOf, looksOf, outfit, seeded } from '../engine/kit.js';
-import { Beat } from '../engine/pace.js';
+import { pictures } from '../engine/pace.js';
 import { helpSheet } from './help.js';
 import { linkAgain, linkSheet, linkedNames } from './links.js';
 import { clubs, nextText, soloSheet, workoutSheet } from './lobby.js';
@@ -140,11 +140,7 @@ export function home(app) {
   });
   let d = 240;
   let last = 0;
-  let raf = 0;
-  const beat = new Beat();
-  const frame = t => {
-    raf = requestAnimationFrame(frame);
-    if (!beat.due(t)) return;
+  const stop = pictures(t => {
     const dt = last ? Math.min(0.1, (t - last) / 1000) : 0;
     last = t;
     if (!still) d += dt * 6;
@@ -153,10 +149,9 @@ export function home(app) {
     world.draw({ route: null, d, dt: still ? 0 : dt, horizon: tall ? 0.3 : 0.36, center: tall ? 0.5 : 0.72,
       riders: [...friends, { ...looksOf(me), who: myName(), color: me.color }].map((r, i) => ({ ...r, id: i, d: d + 13 - i * 2.1, side: -0.85 + i * 0.62, color: hexOf(r.color),
         cadence: 84 + i })) });
-    if (still) cancelAnimationFrame(raf);
-  };
-  raf = requestAnimationFrame(frame);
-  return { el, refresh, close: () => { cancelAnimationFrame(raf); clearInterval(every); } };
+    if (still) stop();
+  });
+  return { el, refresh, close: () => { stop(); clearInterval(every); } };
 }
 
 // The app is older than this server works with (reach in main.js): where the new one is.

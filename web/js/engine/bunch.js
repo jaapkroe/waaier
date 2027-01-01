@@ -12,6 +12,10 @@
 // ahead a little further on: at most ALONG m from where the ride has them. I am
 // always drawn where I am.
 //
+// In a group each one's own phone picks where it goes across and tells the
+// others (goes, `across` in step), so that everyone sees us on the same side
+// of each other.
+//
 // In here a place across is m toward the verge that we keep to (+) from the
 // riders' path (scenery.js's lane), the same on the left as on the right.
 import { BIKE_LEN, G } from './physics.js';
@@ -25,6 +29,9 @@ export const MINE = 0.75; // m: my own line, out toward the verge
 export const SEP = 0.8;   // m between two beside each other, where there is room
 const BACK = 0.35;        // m/s: back to one's own line
 const LINES = [-0.95, 0.1]; // m: from where to where the others' own lines lie: beside mine, so nobody hides right in front of me, nor rides into the camera
+const SPREAD = 1.7;       // m: in a group our lines lie from MINE to this much further from the verge, ...
+const GOLDEN = 0.618;     // ... each this share of it on from the one before, round: any few of them lie apart
+const SAID = 0.3;         // m: as far as one moves aside while word of it is under way
 const DRIFT = 0.1;        // m: nobody rides dead straight: this far either way of it, over some 20 s
 const STEER = 0.25;       // of one's speed, at most, aside: a bike that stands does not slide
 const SOON = 2.5;         // s before the wheel ahead: time enough to move out for it
@@ -85,10 +92,13 @@ export class Bunch {
     this.order = [];      // the ids from the front to the back, without who is beside changing about
   }
 
-  // riders: [{id, d, v, me}], where each is now, dt s on. room(d): how far
-  // right (hi) and left (lo) of the riders' path one can ride there, and
-  // where the middle of the road is (mid). lee: who has what place in a wind
-  // (wind.js), stepped already: in a side wind each goes there.
+  // riders: [{id, d, v, me, n, across}], where each is now, dt s on. n: its
+  // number in a group, the same on every phone, which gives it its line; none
+  // in a ride alone, where the company's lie beside mine. across: where its own
+  // phone says it goes (goes). room(d): how far right (hi) and left (lo) of the
+  // riders' path one can ride there, and where the middle of the road is (mid).
+  // lee: who has what place in a wind (wind.js), stepped already: in a side
+  // wind each goes there.
   step(dt, riders, room = PATH, lee = null) {
     const { all } = this;
     this.t += dt;
@@ -100,10 +110,13 @@ export class Bunch {
         all.set(r.id, { y: null, vy: 0, ay: 0, a: 0, va: 0, to: null, line, phase: 6.283 * seeded(r.id + ' ') });
       }
       const s = all.get(r.id);
-      return Object.assign(s, { id: r.id, d: r.d, v: r.v, me: !!r.me });
+      const group = r.n >= 0;
+      if (group) s.line = MINE - SPREAD * ((r.n * GOLDEN) % 1);
+      return Object.assign(s, { id: r.id, d: r.d, v: r.v, me: !!r.me, group, across: r.across });
     });
     this.order = list.map(s => s.id);
     // The road each has, the least of the next few seconds: out of its way in time.
+    // wide: all of it, before who rides beside takes some.
     for (const s of list) {
       let lo = -Infinity, hi = Infinity, mid = 0;
       for (const k of NARROW) {
@@ -111,7 +124,7 @@ export class Bunch {
         lo = Math.max(lo, l); hi = Math.min(hi, h); mid = this.keep * (r.mid || 0);
       }
       if (lo > hi) lo = hi = (lo + hi) / 2;
-      Object.assign(s, { lo, hi, mid });
+      Object.assign(s, { lo, hi, mid, wide: [lo, hi] });
     }
     // Who rides beside one at the edge makes room for it as the road narrows, and the next for that one.
     const across = list.filter(s => s.y !== null).sort((a, b) => b.y - a.y), beside = (p, q) => Math.abs(p.d + p.a - q.d - q.a) < BIKE_LEN + 0.3;
@@ -119,9 +132,9 @@ export class Bunch {
     for (const [i, q] of across.reverse().entries()) for (const p of across.slice(i + 1)) if (beside(p, q)) p.lo = Math.min(p.hi, Math.max(p.lo, q.lo + MIN));
     // Each finds its place, those in front first: who is behind goes round.
     list.forEach((s, i) => {
-      const y = lee?.place(s.id) ?? null;
-      if (y === null) s.to = this.#pick(s, i, list);
-      else Object.assign(s, { to: clamp(s.mid + this.keep * y, s.lo, s.hi), busy: true, tight: false });
+      const y = s.across ?? lee?.place(s.id) ?? null, own = this.#pick(s, i, list);
+      s.to = y === null ? own : clamp(s.mid + this.keep * y, ...(s.across === undefined ? [s.lo, s.hi] : s.wide));
+      s.busy ||= y !== null;
       if (s.y === null) s.y = s.to;
     });
     this.#aside(dt, list);
@@ -135,6 +148,10 @@ export class Bunch {
     const s = this.all.get(id), { keep } = this;
     return s ? { side: keep * (s.y + s.vy * since), d: d + s.a + s.va * since, vy: keep * s.vy, ay: keep * s.ay } : { side: keep * MINE, d, vy: 0, ay: 0 };
   }
+
+  // Where a rider goes across, m right of the middle of the road: what my phone
+  // tells the others of me. No further on than SAID, as it may never get there.
+  goes(id) { const s = this.all.get(id); return s ? this.keep * (s.y + clamp(s.to - s.y, -SAID, SAID) - s.mid) : 0; }
 
   // Everyone from the front to the back. Who was in front stays so until
   // another leads by LEAD, and is clear of it, not still drawn behind its
@@ -153,7 +170,7 @@ export class Bunch {
   #pick(s, i, list) {
     // On a trail, where two just fit, all keep to the verge: who comes past has the other side.
     const trail = s.hi - s.lo < 2 * MIN, near = [], fresh = s.y === null;
-    const home = trail ? s.hi : clamp(s.line + (s.me ? 0 : DRIFT * Math.sin(this.t / 3.3 + s.phase)), s.lo, s.hi);
+    const home = trail ? s.hi : clamp(s.line + (s.me && !s.group ? 0 : DRIFT * Math.sin(this.t / 3.3 + s.phase)), s.lo, s.hi);
     let from = s.lo, till = s.hi;
     list.forEach((o, k) => {
       if (o === s || o.y === null) return;
@@ -173,7 +190,7 @@ export class Bunch {
     s.tight = from > till;
     if (!near.length) return home;
     if (s.tight) return clamp((from + till) / 2, s.lo, s.hi); // no room between two: in the middle, and they make some
-    const mine = list.find(o => o.me && o !== s && o.y !== null && Math.abs(o.d - s.d) < 10);
+    const mine = !s.group && list.find(o => o.me && o !== s && o.y !== null && Math.abs(o.d - s.d) < 10);
     const at = fresh ? home : s.y, last = fresh ? home : s.to;
     let best = clamp(at, from, till), least = Infinity;
     for (const y0 of [home, last, at, from, till, ...near.flatMap(n => [n.a - SEP, n.a - MIN - 0.05, n.b + SEP, n.b + MIN + 0.05])]) {
@@ -201,7 +218,8 @@ export class Bunch {
       let v = Math.sign(e) * Math.min(most, 0.85 * Math.sqrt(2 * AY * Math.abs(e)), Math.abs(e) / 0.5), hard = 1;
       for (const o of list) {
         const x = o.d + o.a - s.d - s.a;
-        if (o === s || Math.abs(x) > BIKE_LEN + 0.1) continue;
+        // Another's own phone looked out for who is beside: held up here it would stay on the wrong side.
+        if (o === s || s.across !== undefined || Math.abs(x) > BIKE_LEN + 0.1) continue;
         const dy = o.y - s.y, dir = Math.sign(dy) || 1, free = Math.abs(dy) - MIN;
         // Toward it no faster than it can still brake; nearer than MIN (a road that narrows), apart.
         if (Math.abs(dy) < MIN - 0.25) continue; // through it already: on

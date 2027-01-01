@@ -140,10 +140,11 @@ export class Land {
     const near = new Map();
     for (let n = 0; n + 1 < P.length; n++) {
       const a = P[n], b = P[n + 1], x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
-      // Ridden before, out and back or a lap's own stretch: it lies there already, from its one end to its other.
+      // Ridden before, out and back or a lap's own stretch: it lies there already, from its one end to its other,
+      // unless the road past the end of a route (explore.js's onward) is higher or lower there than the route has it.
       const k = (u, v) => key(Math.floor(u / 8), Math.floor(v / 8));
       if ([[a.x, a.y], [x, y], [b.x, b.y]].every(([u, v]) => [-1, 0, 1].some(q => [-1, 0, 1].some(r => (near.get(k(u, v) + q * 65536 + r) || [])
-        .some(([o, to]) => o.d < a.d - 40 && Math.abs(Math.cos(o.dir - a.dir)) > 0.98 && toLine(u, v, o, to).off < 0.6))))) continue;
+        .some(([o, to]) => o.d < a.d - 40 && Math.abs(o.z - a.z) < 2 && Math.abs(Math.cos(o.dir - a.dir)) > 0.98 && toLine(u, v, o, to).off < 0.6))))) continue;
       (near.get(k(x, y)) || near.set(k(x, y), []).get(k(x, y))).push([a, b]);
       const [i0, i1] = [Math.min(a.x, b.x), Math.max(a.x, b.x)].map(v => Math.floor(v / ROOM)), [j0, j1] = [Math.min(a.y, b.y), Math.max(a.y, b.y)].map(v => Math.floor(v / ROOM));
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const c = key(i, j); (this.byRoad.get(c) || this.byRoad.set(c, []).get(c)).push(n); }

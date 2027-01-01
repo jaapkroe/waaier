@@ -3,10 +3,10 @@
 // function of the Frame, which knows what is seen and from where, uses the
 // programs, and counts. docs/world3d.md, "A picture, pass by pass".
 import { EX, FAR_AT, KINDS, LEVELS, ORIGIN, inSight, look, rays, reachOf } from '../engine/seen.js';
-import { FRONTS, hex } from '../engine/things.js';
+import { hex } from '../engine/things.js';
 import { ROCK_AT } from './shaders/ground.js';
-
-const NONE = new Float32Array(FRONTS.length).fill(-1); // no picture of any of them
+import { NEARBY } from './film.js';
+import { LAYERS } from './shadows.js';
 
 export class Frame {
   // world: the World3D, ready; view: scenery.js's lens, from its cam, W by H pixels; riders: world3d.js's #riders.
@@ -20,7 +20,10 @@ export class Frame {
     // The camera as drawn: heights EX times as big, above the sea.
     this.eye = [cam.x, cam.y, cam.z - cam.ground * (1 - EX)];
     this.from = { view, cam }; // who looks: in the sun's maps the sun
+    // The pictures of the ground and the houses are read finer than the pixels drawn, as the screen's are finer: half way, as they would sparkle.
+    this.fine = Math.min(1, Math.sqrt(W / world.c.width));
     this.sun = false;
+    this.cut = null; // of what is drawn into the sun's maps only a part: [which, of how many, how many draws were cut so far]
     this.glass = null; // what the water mirrors, once it is drawn: uGlass (shaders/ground.js)
     // Triangles and draws: of the picture (tris), and into the sun's maps and the water's mirror (shade).
     this.tris = this.shade = this.draws = 0;
@@ -34,24 +37,33 @@ export class Frame {
     if (kind && !this.sun) this.world.frame[kind] = (this.world.frame[kind] || 0) + tris;
   }
 
+  // Of `n` things that are one draw those that go in this picture, [from, how many]: of all of them, but in the sun's maps the part of it
+  // (cut). What does not divide goes in another part for each draw, so that no part gets it all.
+  share(n) {
+    if (!this.cut) return [0, n];
+    const [i, of] = this.cut, k = this.cut[2]++ % of, from = Math.floor((n * i + k) / of);
+    return [from, Math.floor((n * (i + 1) + k) / of) - from];
+  }
+
   // A program ({p, u}: world3d.js's) for use, as who looks sees.
   use({ p, u }) {
-    const { gl, made, plain, world, from: { view, cam } } = this;
+    const { gl, made, world, from: { view, cam } } = this;
     gl.useProgram(p);
     gl.uniformMatrix4fv(u.uM, false, view.m);
     gl.uniform3f(u.uCam, cam.x, cam.y, cam.z);
     gl.uniform1f(u.uBase, cam.ground);
     if (u.uShade) world.shadows.tell(u);
     if (u.uMats) {
-      gl.uniform1f(u.uPhotos, made.maps.ground && !plain ? 1 : 0);
+      gl.uniform1f(u.uPhotos, made.maps.ground ? 1 : 0);
+      gl.uniform1f(u.uFine, this.fine);
       gl.uniform1fv(u['uMatAt[0]'], made.at.ground);
       gl.uniform1f(u.uRockAt, made.at.ground[ROCK_AT]);
-      gl.uniform1fv(u['uFrontAt[0]'], plain ? NONE : made.at.fronts);
+      gl.uniform1fv(u['uFrontAt[0]'], made.at.fronts);
       gl.uniform3fv(u['uFields[0]'], world.fields);
       gl.uniform2f(u.uOrigin, Math.floor(cam.x / ORIGIN) * ORIGIN, Math.floor(cam.y / ORIGIN) * ORIGIN);
     }
     if (u.uGlass) gl.uniform4f(u.uGlass, ...(this.glass || [0, 0, 0, 0]));
-    if (u.uKit) gl.uniform1f(u.uKits, made.maps.kit && !plain ? 1 : 0);
+    if (u.uKit) gl.uniform1f(u.uKits, made.maps.kit ? 1 : 0);
     if (u.uEye) gl.uniform2f(u.uEye, this.cam.x, this.cam.y);
     if (u.uLeaves) gl.uniform1fv(u['uSheetAt[0]'], made.at.sheets);
   }
@@ -78,8 +90,10 @@ export class Frame {
     for (const p of kind === 'far' ? [world.parts.get(world.at)] : this.parts) {
       gl.bindVertexArray(p.vao);
       for (const [first, count] of inSight(p, kind, lo, hi)) {
-        gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_INT, first * 4);
-        this.count([count / 3], kind);
+        const [from, n] = this.share(count / 3);
+        if (!n) continue;
+        gl.drawElements(gl.TRIANGLES, n * 3, gl.UNSIGNED_INT, (first + from * 3) * 4);
+        this.count([n], kind);
       }
     }
     if (relief) relief.tell(prog, null);
@@ -88,14 +102,15 @@ export class Frame {
   // The riders, from `eye`; coarse: as the sun sees them, whose map has no room for more.
   // ghost: my best ride (session.js's haunted), else all others.
   // close: those so near the camera that they have a lens of their own (nearBy), and I as I see myself from the bike; else all others.
-  cyclists({ u }, eye, coarse, ghost = false, close = false) {
+  // whole: of those only I as others see me, as far as I still show (world3d.js's #riders).
+  cyclists({ u }, eye, coarse, ghost = false, close = false, whole = false) {
     const { gl, world } = this;
-    for (const r of this.riders.filter(o => !!o.r.ghost === ghost && (coarse || o.close === close))) {
-      const own = r.own && !coarse, body = world.body(r.look.woman, own ? 2 : r.fine && !coarse ? 1 : 0);
+    for (const r of this.riders.filter(o => !!o.r.ghost === ghost && (coarse || o.close === close) && (!whole || o.whole > 0))) {
+      const own = r.own && !coarse, body = world.body(r.look.woman, own && !whole ? 2 : r.fine && !coarse ? 1 : 0);
       gl.bindVertexArray(body);
       gl.uniform3f(u.uAt, ...r.at.map((v, i) => v - eye[i]));
       gl.uniformMatrix4fv(u['uBone[0]'], false, own ? r.own : r.bones);
-      gl.uniform1f(u.uGirth, r.look.girth);
+      gl.uniform1f(u.uHeavy, r.look.heavy);
       gl.uniform1f(u.uGlasses, r.look.glasses ? 1 : 0);
       if (u['uPaint[0]']) {
         gl.uniform3fv(u['uPaint[0]'], r.look.paint);
@@ -134,9 +149,13 @@ export class Frame {
   }
 }
 
+// Some more of the next picture of the clouds, which the sky and all that mirrors it look up; where the server has a photo of this sky, none.
+function clouds({ world }) { if (world.made.maps.wide && !world.light.span) world.clouds.tick(world); }
+
 // What the sun sees, into its maps (shadows.js): the riders and who moves in
 // the first, what stands still in the others (bridges and walls too), its
-// trees near by in the nearer, in as many parts as LAYERS says.
+// trees near by in the nearer. That goes over as many pictures as LAYERS says,
+// a part of every draw in each (share), so that none has much more to do than the next.
 function sunMaps(f) {
   const { world } = f, { mesh, rider } = world.casts || {};
   if (!f.cast) return;
@@ -144,22 +163,20 @@ function sunMaps(f) {
   world.shadows.frame(f.cam, [...world.parts.keys()].join(), (k, v, c, part) => f.asSun(v, c, k > 0, () => {
     const actors = what => f.count(world.actors.draw(p => f.use(p), what));
     if (!k) { f.use(rider); f.cyclists(rider, [c.x, c.y, c.z], true); actors('moving'); return; }
-    if (part < 2) {
-      f.use(mesh);
-      for (const kind of part ? ['near', 'close'] : ['road', 'far', ...(k === 1 ? ['deco'] : [])]) f.meshes(kind);
-      if (part && k === 1) world.fittings.draw(f, 'sun');
-      return;
-    }
+    f.cut = [part, LAYERS[k].parts, 0];
+    f.use(mesh);
+    for (const kind of ['road', 'far', 'near', 'close', ...(k === 1 ? ['deco'] : [])]) f.meshes(kind);
+    if (k === 1) world.fittings.draw(f, 'sun');
     world.forest.cast(f, k, world.light.L.sun);
-    if (k > 1) return;
-    actors('near');
+    f.cut = null;
+    if (k === 1 && !part) actors('near');
   }), !f.shaded, [...f.riders.filter(r => !r.r.ghost).map(r => r.at), ...world.actors.movers]);
 }
 
 // What the water mirrors, where one sees some and there is time for it: the land without its pictures, the trees and the sky.
 function mirror(f) {
   const { gl, world, plain, level, view, cam, W, H } = f, { mirror: m, far } = world, z = m && !plain ? m.height(f.parts, view, cam) : null;
-  if (z === null) return;
+  if (z === null || !m.seen) return;
   const under = m.view(view, z);
   m.draw(Math.round(W * level.mirror), Math.round(H * level.mirror), () => f.asSun(under, cam, true, () => {
     f.use(far);
@@ -180,8 +197,16 @@ function relief({ world }) {
   if (of && world.relief) world.relief.paint(of, world.light.L.sun, world.skyVao);
 }
 
+// The map of the ground the lawn stands on; and the lawn.
+const grassy = ({ world, fewer }) => world.lawn && !fewer;
+function lawnMap(f) { if (grassy(f)) f.world.lawn.draw(f); }
+function lawn(f) { if (grassy(f)) f.world.lawn.grow(f); }
+
+// What is drawn from now on is the picture, on the camera's film where there is one; and it comes to the screen (screen). Before NEARBY of
+// its depth lies only what nearBy draws.
 function clear({ gl, W, H, world }) {
-  gl.viewport(0, 0, W, H);
+  (world.film || world.upscale).begin(W, H);
+  gl.depthRange(NEARBY, 1);
   gl.clearColor(...world.light.haze, 1);
   gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
 }
@@ -234,30 +259,41 @@ function riders(f) {
   f.cyclists(prog, f.eye);
 }
 
-// My best ride, which one sees the road through: first how near it is, so that only its outside shows, then its colours over what is there.
-function ghost(f) {
-  if (!f.riders.some(o => o.r.ghost)) return;
+// Riders one sees the road through, there for so much: first how near they are, so that only their outside shows, then their colours over what is there.
+function faint(f, there, ...which) {
   const { gl } = f, prog = f.world.rider[f.shaded];
   f.use(prog);
   gl.colorMask(false, false, false, false);
-  f.cyclists(prog, f.eye, false, true);
+  f.cyclists(prog, f.eye, false, ...which);
   gl.colorMask(true, true, true, true);
   f.over(true, false);
-  gl.blendColor(0, 0, 0, 0.42);
+  gl.blendColor(0, 0, 0, there);
   gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
-  f.cyclists(prog, f.eye, false, true);
+  f.cyclists(prog, f.eye, false, ...which);
   f.over(false);
 }
 
+// My best ride.
+function ghost(f) { if (f.riders.some(o => o.r.ghost)) faint(f, 0.42, true); }
+
 // Who is so near the camera that the usual lens would cut a hole in them: before all else, through the same lens beginning nearer.
-// Seen from my bike that is also I, with my arms and its bars.
+// Seen from my bike that is also I, with my arms and its bars, and the rest of me while the camera is on its way there.
 function nearBy(f) {
   const { gl, world } = f, prog = world.rider[f.shaded];
   if (!f.riders.some(o => o.close)) return;
-  gl.clear(gl.DEPTH_BUFFER_BIT);
+  gl.depthRange(0, NEARBY);
   f.from = { ...f.from, view: world.nearView };
   f.use(prog);
   f.cyclists(prog, f.eye, false, false, true);
+  const me = f.riders.find(o => o.whole > 0);
+  if (me) faint(f, me.whole, false, true, true);
+}
+
+// All of it to the screen: from the film, where there is one, and of more pixels where the screen has more (upscale.js).
+function screen({ gl, W, H, world, view, fewer }) {
+  gl.depthRange(0, 1);
+  world.film?.end(view, world.light.L.sun, world.light.L.shine, fewer, world.upscale.under(W, H));
+  world.upscale.end();
 }
 
 function life(f) { f.count(f.world.actors.draw(p => f.use(p), f.shaded), 'life'); }
@@ -271,19 +307,24 @@ function banners(f) {
 
 // Only where nothing is in front of it.
 function sky(f) {
-  const { gl, sun, world: { skyP: { p, u }, skyVao }, from: { view, cam } } = f;
+  const { gl, sun, world: { skyP: { p, u }, skyVao }, from: { view } } = f;
   gl.useProgram(p);
   gl.bindVertexArray(skyVao);
   // In the water there is nothing but sky where no land is.
   gl.uniform1f(u.uHorizon, sun ? -2 : 1 - (2 * view.horizon) / f.world.c.clientHeight);
   gl.uniformMatrix3fv(u.uRay, false, rays(view.m));
-  gl.uniform2f(u.uEye, cam.x, cam.y);
+  gl.uniform2f(u.uGone, ...(f.world.clouds.gone || [0, 0]));
   gl.drawArrays(gl.TRIANGLES, 0, 3);
   f.count([1]);
 }
 
-// The trees and the plants, after all that is whole: a pixel their leaves cover in part shows what is behind.
-function forest(f) { f.world.forest.draw(f); }
+// The trees near by and the plants: before the ground, which is then not worked out where they hide it. A pixel their leaves cover in part
+// is so in some of its samples, and what is behind comes in the others. Further off their pictures, after all that may hide them.
+function trees(f) { f.world.forest.draw(f); }
+function forest(f) { f.world.forest.pictures(f); }
+
+// Whether any of the water the mirror is of shows, for the next pictures (view/mirror.js).
+function water(f) { if (f.world.mirror && !f.plain) f.world.mirror.ask(f); }
 
 // The signs, each standing across the road towards the riders as they come, lit as it faces; their edges over what is behind.
 function signs(f) {
@@ -302,5 +343,9 @@ function signs(f) {
   f.over(false);
 }
 
-// In this order: what is whole from near to far, then the sky where nothing is, then what one sees through, and who is near by.
-export const PASSES = [sunMaps, relief, mirror, clear, land, fittings, onRoad, riders, life, banners, sky, forest, ghost, signs, nearBy];
+// In this order: what is whole and hides most first, so that nothing is drawn that it hides; then the sky where nothing is, what one
+// sees through or has soft edges (the forest's pictures), who is near by, and all of it to the screen.
+export const PASSES = [
+  clouds, sunMaps, relief, mirror, lawnMap, clear, riders, life, trees, land, fittings, onRoad, lawn, water, banners,
+  sky, forest, ghost, signs, nearBy, screen,
+];

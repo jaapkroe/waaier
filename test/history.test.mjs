@@ -198,12 +198,12 @@ test('the best powers over the rides, with the ride each was in', () => {
 
 test('the record book as a list by road: laps, climbs, the sprint and finishes', () => {
   const list = roadRecords({
-    alpe: { secs: 3500, at: 5 }, 'alpe:k2': { secs: 300, at: 5 }, 'alpe:k10': { secs: 90, at: 5 }, 'alpe:k1': { secs: 400, at: 5 },
+    alpe: { secs: 3500, at: 5 }, 'alpe:k2-900': { secs: 300, at: 5 }, 'alpe:k10-350': { secs: 90, at: 5 }, 'alpe:k1-1200': { secs: 400, at: 5 },
     'alpe:fin:13800': { secs: 3600, at: 6 }, 'gpx:Rondje: Ooij:12345': { secs: 900, at: 9 }, 'gpx:Rondje: Ooij:12345:s': { secs: 60, at: 9 },
-    'open:fin:10000': { secs: 1000, at: 1 },
+    'open:fin:10000': { secs: 1000, at: 1 }, 'alpe:k3': { secs: 200, at: 7 },
   });
   assert.deepEqual(list.map(r => [r.road, r.gpx]), [['gpx:Rondje: Ooij:12345', 'Rondje: Ooij'], ['alpe', null], ['open', null]], 'the newest first');
-  assert.deepEqual(list[1].times.map(x => [x.id, x.line, x.secs]), [['lap', 0, 3500], ['k1', 0, 400], ['k2', 0, 300], ['k10', 0, 90], ['fin', 13800, 3600]]);
+  assert.deepEqual(list[1].times.map(x => [x.id, x.line, x.secs]), [['lap', 0, 3500], ['k1', 0, 400], ['k2', 0, 300], ['k10', 0, 90], ['fin', 13800, 3600]], 'without the climb kept before its length was');
   assert.deepEqual(list[0].times.map(x => x.id), ['lap', 's'], 'a colon in the name of a GPX');
   assert.deepEqual(roadRecords(undefined), []);
   // Laps of a loop end at metres with a fraction: the finish of that road.

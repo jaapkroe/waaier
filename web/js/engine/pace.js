@@ -1,68 +1,85 @@
 // How often to draw, and how much, so that a phone keeps up for an hour and
 // stays cool: for the 3D world, the drawn road and the home page.
-export const FPS = 30;
-
-// Which refreshes of the screen to draw at: every second at 60 Hz and at 75,
-// every third at 90, every fourth at 120: near FPS pictures a second on any
-// screen, never under 28, and as long after each other.
-const LOOK = 21; // refreshes, of which the middle one is as long as they are: a browser's clock shakes a little
+//
+// Which refreshes of the screen to draw at: the first that comes this long (ms) after
+// the one drawn last. So every second at 60 Hz and at 75, every third at 90 and at 100,
+// every fourth at 120 and at 144: 30 pictures a second, or a few more, each as long
+// after the one before. It does not ask how often the screen refreshes: that changes
+// on a phone as it likes, and while a page is busy it does not hear of every refresh.
+const NEXT = 25.8; // between three refreshes at 120 Hz and two at 75, as a browser's clock shakes a little
 export class Beat {
-  constructor() {
-    this.one = 1000 / 60; // ms from one refresh to the next
-    this.gaps = [];
-    this.was = this.last = -Infinity; // the refresh before, and the one drawn last
-  }
+  constructor() { this.last = -Infinity; }
 
   // t: a refresh's time, ms (requestAnimationFrame's). Whether to draw at it.
   due(t) {
-    const gap = t - this.was;
-    this.was = t;
-    if (gap > 2 && gap < 100) this.gaps.push(gap);
-    if (this.gaps.length === LOOK) { this.one = this.gaps.sort((a, b) => a - b)[LOOK >> 1]; this.gaps = []; }
-    const each = Math.max(1, Math.floor(1000 / FPS / this.one + 0.3));
-    if (t - this.last < (each - 0.5) * this.one) return false;
+    if (t - this.last < NEXT) return false;
     this.last = t;
     return true;
   }
 }
 
+// Calls draw(t) at each of those refreshes, until the function it returns is called. ask, drop: the browser's requestAnimationFrame and
+// cancelAnimationFrame; now: its clock. Until REST ms after a picture's own time it sleeps before it asks for a refresh again: for each one asked for, the browser goes
+// through the whole page, drawn or not, which on a phone's screen of 120 Hz was three times for nothing. A browser that is asked between
+// two refreshes may answer at once with the time of the one before; so it is once for nothing now, at 60 Hz as well, as it was.
+export const REST = NEXT;
+export function pictures(draw, ask = requestAnimationFrame, drop = cancelAnimationFrame, now = () => performance.now()) {
+  const beat = new Beat(), next = () => { asked = ask(frame); };
+  let asked = 0, rest = 0;
+  const frame = t => {
+    if (!beat.due(t)) { next(); return; }
+    rest = setTimeout(next, t + REST - now());
+    draw(t);
+  };
+  next();
+  return () => { drop(asked); clearTimeout(rest); };
+}
+
+// How long after the ride was last worked out (`last`, by performance.now) a picture of t is, s: what moves is carried on, or back, that
+// long at its speed. By the picture's own time, not by the clock as it is drawn: the page comes to that some ms sooner or later
+// each time, and then the road goes on by jerks while the pictures come evenly.
+export const since = (t, last) => Math.max(-0.12, Math.min(0.12, (t - last) / 1000));
+
 // How much to draw: one of `steps`, from little to all that is chosen (the
-// last), so that a weak GPU keeps up. Over each two seconds of pictures, more
-// than SLOW ms from one to the next is a step less; less than FAST ms a step
-// more again, but not within `wait` of going down, which doubles each time
-// (to 2 minutes), so it does not swing to and fro.
-export const SLOW = 42, FAST = 37;
+// last), so that a weak GPU keeps up. A picture more than LATE ms after the one
+// before missed its refresh. It looks at the pictures of LOOK ms at a time. More than MANY of them
+// late, and of those before too, is a step less: one hitch, as something is built, takes a step at most.
+// None but one late is a step more again, but not within `wait` of going down, which
+// doubles each time (to 2 minutes), so it does not swing to and fro.
+export const LATE = 37, LOOK = 2000, MANY = 0.1;
 export class Pace {
   constructor(steps) {
     this.steps = steps;
     this.i = steps.length - 1;
-    this.ms = 0;
-    this.n = 0;
+    this.n = this.late = this.ms = 0;
+    this.slow = false; // whether it was in the look before
     this.wait = 20000;
     this.until = 0;
   }
 
   get step() { return this.steps[this.i]; }
 
-  // gap: ms since the picture drawn before this one; now: ms.
+  // gap: ms from the refresh of the picture before to this one's; now: ms.
   frame(gap, now) {
     if (!(gap > 0 && gap < 1000)) return; // a pause, a hidden page: not a frame's time
-    this.ms += gap;
     this.n++;
-    if (this.ms < 2000) return;
-    const per = this.ms / this.n;
-    this.ms = this.n = 0;
-    if (per > SLOW && this.i > 0) {
+    this.ms += gap;
+    if (gap > LATE) this.late++;
+    if (this.ms < LOOK) return;
+    const { late, slow: before } = this, slow = (this.slow = late > MANY * this.n);
+    this.n = this.late = this.ms = 0;
+    if (slow && before && this.i > 0) {
       this.i--;
       this.until = now + this.wait;
       this.wait = Math.min(120000, this.wait * 2);
-    } else if (per < FAST && this.i < this.steps.length - 1 && now >= this.until) this.i++;
+    } else if (late < 2 && this.i < this.steps.length - 1 && now >= this.until) this.i++;
   }
 }
 
 // What the 3D world leaves out step by step, as [pixels to a CSS pixel, less]:
-// less 0: nothing; 1: the grass, and some of the people and the animals; 2: the shadows, the
-// leaves near by, and the pictures of the ground and the houses too. First
+// less 0: nothing; 1: the grass, the shade where things meet, and some of the people and the animals; 2: the shadows, the
+// leaves near by and the water's mirror too. The pictures of the ground, the roads and the houses
+// always stay: without them it looks broken. First
 // fewer pixels, down to one, then those, and then fewer than one. scales:
 // the sharpnesses there are; chosen: the most; heat: how hot the phone is
 // (where.js): from 2 it is less 1 or more, and at 3 less 2.

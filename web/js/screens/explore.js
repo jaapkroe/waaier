@@ -1,12 +1,12 @@
 // Exploring on the screen (engine/explore.js): fetching the roads of the
 // land one starts in and, on the way, those of the land beside it, and the
 // three buttons, or keys, one chooses one's turns with.
-import { at, startOf } from '../engine/route.js';
+import { at, place, startOf } from '../engine/route.js';
 import { BEYOND, boxOf } from '../engine/world/squares.js';
 import { app } from '../main.js';
 import { T, btn, fmt, h, icon } from '../ui.js';
-import { worldUrl } from '../view/choice3d.js';
-import { square } from '../worlds.js';
+import { worldFor, worldUrl } from '../view/choice3d.js';
+import { pieces, square } from '../worlds.js';
 
 // The roads of the world in a file (url: that file); of a square of land beside it with land, box and roads (view/scenery-worker.js). Rejects
 // where a file does not come.
@@ -25,6 +25,18 @@ export const roadsIn = (url, of = { roads: {} }) => new Promise((done, fail) => 
 export async function explorerOf(id, route) {
   const graph = await roadsIn(worldUrl(id)), { Explorer } = await import('../engine/explore.js');
   return new Explorer(graph, { ...at(route, startOf(route)), name: route.name });
+}
+
+// The roads past the end of the route that s rides, for a ride that leaves it at `ends` m: an Explorer that begins with it; null where none goes
+// on there, or the route has no world, or it does not come; undefined where the server still bakes it.
+export async function roadsOn(s, ends) {
+  const id = worldFor(s), own = id?.startsWith('gpx:'), { x } = place(s.home, ends - 1);
+  const url = !id ? null : own ? pieces(id.slice(4), s.home).find(p => x < p.to)?.url : worldUrl(id);
+  if (!url) return own ? undefined : null;
+  try {
+    const graph = await roadsIn(url), { onward } = await import('../engine/explore.js');
+    return onward(graph, s.home, ends, !s.solo);
+  } catch { return null; }
 }
 
 // Fetches the land beside that world while one explores, the nearest first, a square at a time: the server makes it. So the road goes on;

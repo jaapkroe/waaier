@@ -249,8 +249,9 @@ export function layGround(W) {
       // Where it is not as the large cells have it, a road on it is cut at the small ones (ways.js).
       if (way[v] < VERGE && Math.abs(z - low.at(x, y)) > 0.02) for (const q of [0, -1, -w, -w - 1]) by[j * w + i + q] |= 4;
       own[v] = z;
-      // The water lies level up to under the side of ours.
-      drawn[v] = z === water ? Math.max(z - 0.04, Math.min(z, cap[v])) : Math.min(way[v] < 0.1 && d < 1e8 ? z - 0.2 : z, cap[v]);
+      // The water lies level up to under the side of ours. Under another road the land lies lower, near its edge only a little: from
+      // there it rises to the paving beside the road, which would hang.
+      drawn[v] = z === water ? Math.max(z - 0.04, Math.min(z, cap[v])) : Math.min(way[v] < 0.1 && d < 1e8 ? z - Math.min(0.2, 0.02 + 0.25 * Math.max(0, -way[v])) : z, cap[v]);
     }
   }
   Object.assign(small, { own, drawn, hid });

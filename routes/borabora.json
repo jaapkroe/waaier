@@ -9,6 +9,7 @@
     "La route qui longe le lagon, sous l’Otemanu"
   ],
   "mood": ["sea", "warm"],
+  "sky": { "season": "summer", "time": "day", "weather": "clear" },
   "view": { "at": 12751 },
   "note": "French Polynesia: the Route de Ceinture round Bora Bora, from Vaitape with the lagoon on the left hand.",
   "src": "Overture Maps, © OpenStreetMap",

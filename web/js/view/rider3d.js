@@ -5,36 +5,35 @@
 // y ahead, z up, from the road under the bike.
 import { COLOURS, DESIGNS, NAMED, kitOf, rgb, seeded, toward } from '../engine/kit.js';
 
-export const add = (a, b, t = 1) => a.map((v, i) => v + b[i] * t);
-export const sub = (a, b) => a.map((v, i) => v - b[i]);
+// Of three numbers each.
+export const add = (a, b, t = 1) => [a[0] + b[0] * t, a[1] + b[1] * t, a[2] + b[2] * t];
+export const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
 export const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const lerp = (a, b, t) => a + (b - a) * t;
-export const unit = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+export const unit = ([x, y, z]) => { const l = Math.hypot(x, y, z) || 1; return [x / l, y / l, z / l]; };
 
 // A rider's colours (lookOf), by name.
-export const LOOKS = ['frame', 'dark', 'steel', 'tyre', 'jersey', 'accent', 'shorts', 'skin', 'socks', 'shoes', 'helmet', 'gloves', 'hair', 'lens', 'wall'];
+export const LOOKS = ['frame', 'dark', 'steel', 'tyre', 'jersey', 'accent', 'shorts', 'skin', 'socks', 'shoes', 'helmet', 'gloves', 'hair', 'lens', 'wall', 'eye'];
 // The bones: the bike (which leans under a sprinting rider) and what turns in it, then the rider's.
 export const BONES = ['bike', 'front', 'rear', 'cranks', 'torso', 'head', 'thighL', 'thighR', 'shinL', 'shinR',
   'footL', 'footR', 'armL', 'armR', 'foreL', 'foreR', 'handL', 'handR'];
 export const BONE = Object.fromEntries(BONES.map((k, i) => [k, i]));
 export const BONES_N = BONES.length;
-// The bones whose flesh is thicker or thinner with the rider's build (lookOf's girth).
-export const BUILT = BONES.map(k => /^(torso|thigh|shin|arm|fore)/.test(k));
-
 export const WHEEL = 0.34, CRANK = 0.1725;
 export const REAR = [0, -0.41, WHEEL], FRONT = [0, 0.58, WHEEL], BOTTOM = [0, 0, 0.27]; // the hubs, and where the cranks turn
 export const SADDLE = [0, -0.235, 0.905]; // the top of the saddle, some 10 cm under the hips, where the rider sits on it
 // Where the hands hold the bars, the middle of the grip and how far up it points there, rad: on the hoods, and low in the drops;
-// from the one to the other along the front of the bend (ROUND, a curve's pull). WRIST: from there to the wrist, in the hand's own frame (bike3d.js).
+// from the one to the other along the front of the bend (ROUND, a curve's pull). WRIST: from there to the wrist, in the hand's own frame (generate/riders.py's FINGERS).
 export const HOODS = [0.202, 0.572, 0.92], DROPS = [0.21, 0.556, 0.787], ROUND = [0.215, 0.7, 0.85], POINTS = [0.2, 0.56], WRIST = [0.001, -0.068, 0.035];
 export const HIP = [-0.23, 1.01], THIGH = 0.43, SHIN = 0.425, UPPER = 0.315, FORE = 0.26; // the forearm to the wrist
-const SPINE = 0.555; // the back, from the hips to the head
+export const SPINE = 0.555; // the back, from the hips to the head
 // How far the back leans ahead, rad from upright: relaxed, with the hands
 // on the hoods; racing, low, in the drops, and sprinting as low, out of the saddle.
 const TIP = { relaxed: 0.82, racing: 1.12 };
-// How a man and a woman are built, for a weight (kg; lookOf's girth makes a heavier rider a little thicker): how far out the
+// How a man and a woman are built, for a weight (kg; lookOf's heavy): how far out the
 // hips and the shoulders are.
-const MAN = { kg: 75, hip: 0.085, shoulder: 0.16 }, WOMAN = { kg: 62, hip: 0.093, shoulder: 0.137 };
+export const BUILDS = { man: { kg: 75, hip: 0.085, shoulder: 0.16 }, woman: { kg: 62, hip: 0.093, shoulder: 0.137 } };
+const buildOf = woman => BUILDS[woman ? 'woman' : 'man'];
 // Black cloth and paint as dark as they are, with light enough on them to show their form.
 const [WHITE, BLACK, YELLOW, SKY, NAVY] = COLOURS.slice(8), GREY = '#c9ccd0';
 // Skins from light to dark, and hair, each named in screens/wardrobe.js. By a name, from DARK_SKIN on only the dark hair (the first two) or grey.
@@ -51,12 +50,12 @@ const LENSES = [BLACK, BLACK, '#26314f', '#4a2d5c', '#5e3a14', '#2a4a3a'];
 // the shader, 0..1; skin and hair, which of them), the jersey's design (of
 // DESIGNS), where the shorts, the socks, the sleeves and the gloves begin or
 // end (cut, of their bones), whether it wears glasses, how thick it is built
-// (girth: a little more as it is heavier), and how it rides: how its head
+// (heavy: 0 as it is, 1 a heavy one), and how it rides: how its head
 // looks up (nod), its elbows out and its back more or less bent (hunch).
 export function lookOf(who, color, { woman = false, kg = 0, skin = 0, hair = 0, kit } = {}) {
   const mine = kitOf(kit), r = seeded(`${mine.seed || who}`), pick = list => list[Math.floor(r() * list.length)], between = (a, b) => lerp(a, b, r());
   woman = !!woman;
-  const built = woman ? WOMAN : MAN, girth = kg ? Math.min(1.12, Math.max(0.9, (kg / built.kg) ** 0.3)) : 1;
+  const built = buildOf(woman), heavy = kg ? Math.min(1, Math.max(-0.8, ((kg / built.kg) ** 0.3 - 1) / 0.12)) : 0;
   const far = (c, from, d) => rgb(c).reduce((s, v, i) => s + Math.abs(v - rgb(from)[i]), 0) > d;
   // A second colour, not one to take for skin; drawn even where it chose its own, so the rest of its kit stays as its name has it.
   const given = pick([WHITE, WHITE, BLACK, NAVY, YELLOW, '#d23a32', SKY, toward(color, 0.55), toward(color, -0.55)]
@@ -67,7 +66,7 @@ export function lookOf(who, color, { woman = false, kg = 0, skin = 0, hair = 0, 
   // The skin and the hair as its name has them, likewise.
   const drawn = Math.floor(r() * SKINS.length), tone = skin >= 1 && skin <= SKINS.length ? skin - 1 : drawn;
   const by = {
-    frame: or('frame', [BLACK, WHITE, GREY, accent]), dark: '#20262b', steel: '#8d959b', tyre: '#1f262b', wall: '#a56a3a',
+    frame: or('frame', [BLACK, WHITE, GREY, accent]), dark: '#20262b', steel: '#8d959b', tyre: '#1f262b', wall: '#a56a3a', eye: '#d9d2c8',
     jersey: color, accent, shorts: pick([BLACK, BLACK, BLACK, NAVY, '#3a3f45']), skin: SKINS[tone],
     socks: or('socks', [WHITE, WHITE, BLACK, accent]), shoes: or('shoes', [WHITE, BLACK, BLACK, GREY]),
     helmet: or('helmet', [WHITE, WHITE, BLACK, accent, GREY]), gloves: gloves || BLACK,
@@ -77,7 +76,7 @@ export function lookOf(who, color, { woman = false, kg = 0, skin = 0, hair = 0, 
   const look = {
     woman, skin: tone + 1, hair: HAIRS.indexOf(by.hair) + 1, design, glasses: r() < 0.7, wear: by, paint: null,
     cut: [between(0.55, 0.75), between(0.55, 0.75), between(0.6, 0.85), gloves ? 0.95 : 2],
-    girth, nod: between(0.1, 0.26), elbows: between(0.25, 0.6), hunch: between(-0.04, 0.06),
+    heavy, nod: between(0.1, 0.26), elbows: between(0.25, 0.6), hunch: between(-0.04, 0.06),
   };
   // What it chose of its kit in place of what its name gives.
   for (const [k, part] of [['shorts', 'shorts'], ['helmet', 'helmet'], ['socks', 'socks'], ['bike', 'frame']]) if (mine[k]) by[part] = COLOURS[mine[k] - 1];
@@ -117,15 +116,20 @@ function bend(a, c, l0, l1, to) {
 }
 
 const PLAIN = lookOf('', '#888888');
+// Sprinting, the bike leans from side to side under the rider, about the road: rad.
+export const swing = (a, sprinting = 0) => Math.sin(a) * sprinting * 0.13;
 // The bones of a rider, 16 numbers each, column by column. a: the cranks' angle, 0 with the right foot
 // down; rolled: m the wheels have gone; how: its modes (riding()), each 0 to 1; look: lookOf's. eyes: of my own as I see myself
-// from there (engine/world/camera.js's eyesAt), my arms come from under them, into the foot of the picture.
+// from there (engine/world/camera.js's eyesAt), my arms come from under them, into the foot of the picture; a third number: how far they have, 0 to 1.
 export const lowOf = ({ racing = 0, sprinting = 0 }) => Math.max(racing, sprinting);
 export function pose(a, rolled = 0, { racing = 0, sprinting = 0 } = {}, look = PLAIN, eyes = null) {
-  const out = new Float32Array(16 * BONES_N), build = look.woman ? WOMAN : MAN, low = lowOf({ racing, sprinting });
-  const put = (k, x, y, z, at) => out.set([...x, 0, ...y, 0, ...z, 0, ...at, 1], BONE[k] * 16);
-  // Sprinting, the bike leans from side to side under the rider, about the road.
-  const tilt = Math.sin(a) * sprinting * 0.13, ct = Math.cos(tilt), st = Math.sin(tilt);
+  const out = new Float32Array(16 * BONES_N), build = buildOf(look.woman), low = lowOf({ racing, sprinting });
+  const put = (k, x, y, z, at) => {
+    const o = BONE[k] * 16;
+    for (let i = 0; i < 3; i++) { out[o + i] = x[i]; out[o + 4 + i] = y[i]; out[o + 8 + i] = z[i]; out[o + 12 + i] = at[i]; }
+    out[o + 15] = 1;
+  };
+  const tilt = swing(a, sprinting), ct = Math.cos(tilt), st = Math.sin(tilt);
   const lean = ([x, y, z]) => [x * ct + z * st, y, z * ct - x * st];
   const X = lean([1, 0, 0]), Z = lean([0, 0, 1]), Y = [0, 1, 0];
   const turned = w => [add(Y.map(v => v * Math.cos(w)), Z, -Math.sin(w)), add(Y.map(v => v * Math.sin(w)), Z, Math.cos(w))];
@@ -142,8 +146,12 @@ export function pose(a, rolled = 0, { racing = 0, sprinting = 0 } = {}, look = P
   // The head looks ahead, not down with the back.
   const neck = add(hips, spine, SPINE + 0.055), nod = look.nod;
   put('head', [1, 0, 0], [0, Math.cos(nod), -Math.sin(nod)], [0, Math.sin(nod), Math.cos(nod)], neck);
-  // A limb's bone: along it, its front towards `to`.
-  const along = (k, from, till, to) => { const z = unit(sub(till, from)), x = unit(cross(to, z)); put(k, x, cross(z, x), z, from); };
+  // The two bones of a limb, from a by b, its knee or elbow, to c: both turn about that joint's one hinge, x (side: which way that goes).
+  const limb = (k0, k1, a, b, c, side) => {
+    const z0 = unit(sub(b, a)), z1 = unit(sub(c, b)), x = unit(cross(z0, z1)).map(v => v * side);
+    put(k0, x, cross(z0, x), z0, a);
+    put(k1, x, cross(z1, x), z1, b);
+  };
   // The hands from the hoods round the front of the bend to the drops.
   const grip = HOODS.map((v, c) => (1 - low) ** 2 * v + 2 * low * (1 - low) * ROUND[c] + low ** 2 * DROPS[c]), point = lerp(...POINTS, low);
   const [Y2, Z2] = [lean([0, Math.cos(point), Math.sin(point)]), lean([0, -Math.sin(point), Math.cos(point)])];
@@ -154,14 +162,13 @@ export function pose(a, rolled = 0, { racing = 0, sprinting = 0 } = {}, look = P
     const heel = 0.22 + 0.16 * Math.sin(w) + 0.2 * sprinting, foot = [0, Math.cos(heel), -Math.sin(heel)], rise = [0, Math.sin(heel), Math.cos(heel)];
     const ankle = add(add(pedal, foot, -0.1), rise, 0.105), hip = add(hips, right, s * build.hip);
     const knee = bend(hip, ankle, THIGH, SHIN, [s * 0.12, 1, 0.3]);
-    along('thigh' + k, hip, knee, [0, 1, 0]);
-    along('shin' + k, knee, add(knee, unit(sub(ankle, knee)), SHIN), [0, 1, 0]);
+    limb('thigh' + k, 'shin' + k, hip, knee, ankle, 1);
     put('foot' + k, [1, 0, 0], foot, rise, ankle);
-    const shoulder = eyes ? [s * 0.17, eyes[0] - 0.02, eyes[1] - 0.42] : add(add(hips, spine, SPINE - 0.055), right, s * build.shoulder);
+    const own = add(add(hips, spine, SPINE - 0.055), right, s * build.shoulder);
+    const shoulder = eyes ? [s * 0.17, eyes[0] - 0.02, eyes[1] - 0.42].map((v, c) => lerp(own[c], v, eyes[2] ?? 1)) : own;
     const hand = lean([s * grip[0], grip[1], grip[2]]);
     const wrist = add(add(add(hand, X, s * WRIST[0]), Y2, WRIST[1]), Z2, WRIST[2]), elbow = bend(shoulder, wrist, UPPER, FORE, [s * look.elbows, -0.25, -0.6]);
-    along('arm' + k, shoulder, elbow, [0, 1, 0]);
-    along('fore' + k, elbow, wrist, [0, 0, 1]);
+    limb('arm' + k, 'fore' + k, shoulder, elbow, wrist, -1);
     put('hand' + k, X, Y2, Z2, hand);
   }
   return out;

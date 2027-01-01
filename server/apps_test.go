@@ -74,6 +74,25 @@ func TestTheAppsPagesMayAsk(t *testing.T) {
 	}
 }
 
+// GET /api/config says where this server's privacy statement and contact page
+// are; what is no web address is left out.
+func TestThePagesOfTheServer(t *testing.T) {
+	t.Setenv("PRIVACY_URL", " https://example.org/pages/privacy.html ")
+	t.Setenv("SUPPORT_URL", "javascript:alert(1)")
+	s := httptest.NewServer(routes(newHub(fromEnv()), fstest.MapFS{"index.html": {Data: []byte("the app")}}))
+	defer s.Close()
+	res, err := http.Get(s.URL + "/api/config")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	var c struct{ Privacy, Support string }
+	json.NewDecoder(res.Body).Decode(&c)
+	if c.Privacy != "https://example.org/pages/privacy.html" || c.Support != "" {
+		t.Errorf("%+v", c)
+	}
+}
+
 // GET /api/config says where the apps are and which is the oldest that
 // still works: the one built now is not older.
 func TestTheOldestApp(t *testing.T) {

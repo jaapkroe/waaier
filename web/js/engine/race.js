@@ -120,12 +120,15 @@ export function rounds(route, d) {
 }
 
 // The ends to choose from: none, laps of a loop, the end of a road (or there
-// and back, or kilometres before it), kilometres on the open road.
+// and back), kilometres on the open road.
 export function finishes(route) {
   if (!route?.lat) return [null, ...[5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100].map(km => ({ km }))];
-  const laps = lapsOn(route).map(n => ({ laps: n }));
-  return [null, ...(route.loop ? [] : [5, 10, 20, 40]).filter(km => km * 1000 < route.total - startOf(route) - 500).map(km => ({ km })), ...laps];
+  return [null, ...lapsOn(route).map(laps => ({ laps }))];
 }
+
+// Where a ride leaves the route, m as ridden, and goes on over the roads beyond (explore.js's onward): at its finish, or at the end of a
+// road that is no loop. Infinity: it goes round.
+export const endOf = (finish, route) => (!route?.lat ? Infinity : finish || (route.loop ? Infinity : route.total));
 
 // The stretches of a route that are timed, in metres along it as it is
 // ridden: each climb of 20 m or more (k1, k2, …; of more than CLIMBS the
@@ -238,6 +241,10 @@ export const ranking = (riders, id) => riders.filter(r => r.times?.[id] > 0).map
 // name and length (of a road that is no loop from the line on, as it is timed), or the open road.
 export const roadKey = (id, route) => (!route?.lat ? 'open' : id && id !== 'gpx' ? id : `gpx:${route.name}:${Math.round(raceLength({ laps: 1 }, route))}`);
 
+// Where in the record book the time over a stretch of that road is kept: a climb's with its length, so that a time over the climb as it
+// started or was numbered before is not held against it.
+export const stretchKey = (road, { id, kind, from, to }) => `${road}:${id}${kind === 'kom' ? '-' + Math.round(to - from) : ''}`;
+
 // A record book, {key: {secs, at}}: puts a time in it, when it is the best.
 // was: the best before it, 0 when there was none; pr: it beat that.
 export function record(book, key, secs, at = Date.now()) {
@@ -249,12 +256,14 @@ export function record(book, key, secs, at = Date.now()) {
 // The record book as a list, by road, the road of the newest record first:
 // [{road, gpx, times: [{id, line, secs, at}]}]. The keys are the road's (a
 // lap, or the whole of a road that is no loop: 'lap'), a stretch of it
-// ('road:k1', 'road:s') or a finish ('road:fin:metres'; laps of a road
+// ('road:k1-860', 'road:s': stretchKey) or a finish ('road:fin:metres'; laps of a road
 // are metres with a fraction); gpx: the name of one's own GPX, else null.
+// A climb's time without its length ('road:k1') is an old one: left out.
 export function roadRecords(book) {
   const roads = new Map();
   for (const [key, { secs, at }] of Object.entries(book || {})) {
-    const [, road, seg, line] = /^(.*?)(?::(k\d+|s)|:fin:(\d+(?:\.\d+)?))?$/.exec(key);
+    if (/:k\d+$/.test(key)) continue;
+    const [, road, seg, line] = /^(.*?)(?::(k\d+|s)(?:-\d+)?|:fin:(\d+(?:\.\d+)?))?$/.exec(key);
     if (!roads.has(road)) roads.set(road, []);
     roads.get(road).push({ id: seg || (line ? 'fin' : 'lap'), line: +line || 0, secs, at: at || 0 });
   }

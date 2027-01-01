@@ -4,7 +4,7 @@ import { ALONG, EX, MATERIALS, ORIGIN, PAINT_MAT, PARCEL, CONCRETE_MAT, RUN, STE
 import { FRONTS, FRONT_AT } from '../../engine/things.js';
 import { GROUNDS } from '../paintings.js';
 import { OPEN, SUNLIT } from '../shadows.js';
-import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, SKY_AT, TINT } from './scene.js';
+import { CLOUDS, CURVE, GRADED, GUSTS, HAZE, HAZED, LIGHT, SCENE, SKY_AT, TINT } from './scene.js';
 
 const f3 = v => v.toFixed(3), f6 = v => v.toFixed(6);
 const N = MATERIALS.length;
@@ -107,7 +107,12 @@ const PATCHY = { grass: 1, meadow: 1, forest: 0.8, heath: 0.7, soil: 0.5, marsh:
 // What is laid in rows across the road, a whole number of its pictures to LAID m.
 const ROWS = ['setts', 'clinkers', 'slabs'];
 const v4 = (...of) => `vec4(${of.join(', ')})`;
-const groundFs = far => `#version 300 es
+// How thick a lawn's blades stand on each (view/lawn.js); on a field only round its parcels.
+const LAWNS = { grass: 1, meadow: 1, marsh: 0.9, verge: 0.6, heath: 0.45, forest: 0.2, field: 0.8 };
+// far: what lies far off; map: from above, for the lawn: the ground's own colour, no gusts over it, and how high its grass stands, and in oWay
+// how high it lies (LAWN_DEEP) and which way it faces.
+export const LAWN_DEEP = 128; // m from the lowest ground on that map to the highest
+const groundFs = (far, map = false) => `#version 300 es
 precision mediump float;
 precision mediump int;
 ${SCENE}
@@ -122,21 +127,23 @@ in vec3 vPart;
 in highp mat3 vCols;
 in vec3 vWet;
 in highp vec2 vOwn;
-uniform highp float uBase;
+${map ? 'layout(location = 1) out highp vec4 oWay;\n' : ''}uniform highp float uBase;
 uniform mediump sampler2DArray uMats; // MATERIALS' pictures, in alpha how high they are, and their slopes
 uniform mediump sampler2DArray uMatSlopes;
 uniform float uPhotos; // 1 with them
+uniform highp float uFine; // how much finer they are read than the picture drawn has pixels (world3d.js's Frame): 1, or less for finer
 uniform float uRockAt; // the layer the rock has there, -1: none
 uniform mediump sampler2DArray uFronts; // and of FRONTS
 uniform mediump sampler2DArray uFrontSlopes;
 uniform highp vec2 uOrigin;
 ${HAZED}
-out vec4 o;
+layout(location = 0) out vec4 o;
 ${SUNLIT}
 ${LIGHT}
 ${GRADED}
 ${SKY_AT}
 ${CLOUDS}
+${GUSTS}
 ${TINT}
 // Of each material, in as few lists as can be: its plain colour; how large its picture
 // is, m, how much of PATCHY, whether it is land (1) or laid in ROWS (-1), and 0 where it lies under what stands over it (MATERIALS:
@@ -144,6 +151,7 @@ ${TINT}
 // its floor), else 1; and how its picture shifts, and WORN.
 ${list('vec3', 'PLAIN', MATERIALS.map(m => `vec3(${m.plain.map(v => f3(v / 255))})`))}
 ${list('highp vec4', 'MADE', MATERIALS.map(m => v4(f6(m.size), f3(PATCHY[m.name] || 0), ROWS.includes(m.name) ? '-1.0' : m.lands ? '1.0' : '0.0', m.under ? '0.0' : '1.0')))}
+${map ? list('float', 'LAWN', MATERIALS.map(m => f3(LAWNS[m.name] || 0))) : ''}
 ${list('vec4', 'LAID', MATERIALS.map(m => v4(...[...(GROUNDS[m.name]?.step || [512, 512]), ...(WORN[m.name] || [0, 1])].map(f3))))}
 highp float hash(highp vec2 c) {
   highp vec3 p = fract(vec3(mod(c, ${f3(ORIGIN / CELL)}).xyx) * 0.1031);
@@ -160,7 +168,7 @@ float noise(highp vec2 x) {
 // shows. k: the noise; dx, dy: how the place changes to the next pixel across and down.
 vec4 photo(int m, float z, highp vec2 at, float k, highp vec2 dx, highp vec2 dy, float fine, out vec2 steep) {
   highp float size = MADE[m].x;
-  highp vec2 uv = at / size, ga = dx / size, gb = dy / size, by = LAID[m].xy;
+  highp vec2 uv = at / size, ga = dx * uFine / size, gb = dy * uFine / size, by = LAID[m].xy;
   float l = k * 8.0, i = floor(l);
   highp vec3 p = vec3(uv + floor(sin(vec2(3.0, 7.0) * i) * by) / by, z), q = vec3(uv + floor(sin(vec2(3.0, 7.0) * (i + 1.0)) * by) / by, z);
   // Which of the two: over most of the ground one alone, which is all that is read there.
@@ -200,7 +208,7 @@ vec3 front(int k, float z, vec3 c, inout highp vec3 n, highp vec3 dx, highp vec3
   highp vec3 q = vec3(level ? vec2(-out2.y, out2.x) : along(out2, 32.0), 0.0), o = vec3(uOrigin, uBase * ${f3(EX)}), p = vec3(vW, vZ);
   highp vec3 down = level ? vec3(out2, 0.0) : vec3(0.0, 0.0, -1.0); // the top of a wall as a roof
   highp vec3 uv = vec3(vec2(dot(p, q) + mod(dot(o, q), s), dot(p, down) + mod(dot(o, down), s)) / s, z);
-  highp vec2 ga = vec2(dot(dx, q), dot(dx, down)) / s, gb = vec2(dot(dy, q), dot(dy, down)) / s;
+  highp vec2 ga = vec2(dot(dx, q), dot(dx, down)) * uFine / s, gb = vec2(dot(dy, q), dot(dy, down)) * uFine / s;
   vec4 w = textureGrad(uFronts, uv, ga, gb);
   if (fine > 0.0) {
     vec2 steep = fine * (textureGrad(uFrontSlopes, uv, ga, gb).rg * 2.0 - 1.0);
@@ -403,7 +411,7 @@ vec3 waves(vec3 c, vec3 l, float s, highp vec2 dx, highp vec2 dy) {
   float wind = mix(0.2, 1.2, smoothstep(0.4, 0.62, gust.g + 0.25 * (warp.r - 0.5))) * min(0.35 + 0.65 * length(uGale.xy), 1.5);
   for (int i = 0; i < ${WAVES.length}; i++) {
     highp vec4 w = WAVES[i];
-    float seen = 1.0 - smoothstep(0.15, 0.5, pixel * length(w.xy)), a = w.w * wind * own[i % 3] * (0.1 + 0.9 * open);
+    float seen = 1.0 - smoothstep(0.15, 0.5, max(abs(dot(dx, w.xy)), abs(dot(dy, w.xy))) / ${f3(ORIGIN)}), a = w.w * wind * own[i % 3] * (0.1 + 0.9 * open);
     slope += normalize(w.xy) * a * seen * cos(6.2831853 * fract(dot(t, w.xy) - uTime / 3600.0 * w.z + 3.0 * warp.g + (i < 2 ? 0.6 : 1.6) * fine.r));
     rough += 0.5 * a * a * (1.0 - seen * seen);
   }
@@ -428,8 +436,23 @@ vec3 waves(vec3 c, vec3 l, float s, highp vec2 dx, highp vec2 dy) {
     foam = sea * max(smoothstep(0.8, 1.0, 0.62 * crest.x + 0.3 * crest.y + 0.9 * (torn - 0.42)),
       0.6 * uGale.z * smoothstep(0.53, 0.66, along + 0.12 * crest.x));
   }
+  // Ripples on them, finer than those waves, near by: two nets of them that go through each other.
+  float small = 1.0 - smoothstep(0.12, 0.7, sqrt(length(dx) * length(dy)));
+  if (small > 0.0) {
+    highp vec2 at = t * 181.0, go = uGale.xy * uTime * 0.13;
+    vec2 a = textureGrad(uWide, vec3(at - go, 1.0), dx * ${f6(181 / ORIGIN)}, dy * ${f6(181 / ORIGIN)}).gb;
+    vec2 b = textureGrad(uWide, vec3(at.yx * 1.37 + go.yx * 0.8, 1.0), dx * ${f6(248 / ORIGIN)}, dy * ${f6(248 / ORIGIN)}).bg;
+    slope += (a + b - 1.08) * 0.4 * small * (0.35 + wind) * (0.2 + 0.8 * open);
+  }
+  // Where the sea or a lake runs up its shore the water breaks, white, now higher and now lower.
+  float edge = vWet.z + 0.07 * sin(uTime * 0.9 + 9.0 * warp.g + 5.0 * fine.g) + 0.16 * (fine.b - 0.5);
+  foam = max(foam, 0.75 * step(vWet.z, 0.999) * open * small * smoothstep(0.66, 0.56, edge) * smoothstep(0.35, 0.6, fine.r + 0.25 * warp.b));
   highp vec3 n = normalize(vec3(-slope, 1.0)), r = reflect(v, n), h = normalize(uToSun - v);
-  r = normalize(vec3(r.xy, abs(r.z) + 1.2 * rough / max(abs(v.z), 0.05)));
+  // Where the wind ruffles it far off it is darker and bluer, in lanes; where it lies still it is as pale as the sky it shows.
+  float lane = textureGrad(uWide, vec3(t.x, t.y * 3.0 - t.x, 1.0), dx * ${f6(3 / ORIGIN)}, dy * ${f6(3 / ORIGIN)}).a, lanes = smoothstep(0.35, 0.65, 0.55 * gust.g + 0.45 * lane);
+  rough *= mix(0.45, 1.5, lanes);
+  // What one sees of far waves is their near sides, which look up: so it is as blue as the sky higher up, not as pale as at the horizon.
+  r = normalize(vec3(r.xy, abs(r.z) + 3.2 * rough / max(abs(v.z), 0.05)));
   float f = 0.02 + 0.98 * pow(1.0 - max(-dot(v, n), 0.02), 5.0) * (1.0 - min(25.0 * rough, 0.35)) * (0.55 + 0.45 * open);
   // How much steeper a wave has to stand here to show the sun.
   highp vec2 tilt = h.xy / max(h.z, 0.05) + slope;
@@ -445,7 +468,7 @@ void main() {
   float fine = 1.0 - smoothstep(${f3(FINE_FAR / 2)}, ${f3(FINE_FAR)}, away);`}
   vec3 c = vCols[0] + vCols[1] + vCols[2];
   // How much of this pixel is water, and of what colour; how high its spot lies in the picture of what it is, and in the wear.
-  float water = vWet.z, shore = 1.0, high = 0.5, low = 0.0;
+  float water = vWet.z, shore = 1.0, high = 0.5, low = 0.0, lawn = 0.0;
   vec3 deep = c;
   if (uPhotos > 0.0 && (vOf.x < ${N} || max(vOf.y, vOf.z) >= 0) && vOf.w < 0) {
     // The same material twice is one, of the colour between its corners'. Another has its own right up to where they meet:
@@ -456,21 +479,23 @@ void main() {
     if (vOf.z == vOf.x) { w.x += w.z; w.z = 0.0; of3[0] += of3[2]; } else if (vOf.z == vOf.y) { w.y += w.z; w.z = 0.0; of3[1] += of3[2]; }
     for (int i = 0; i < 3; i++) of3[i] /= max(w[i], 1e-4);
     float k = near > 0.0 ? noise(vW / ${f3(CELL)}) : 0.0, all = 0.0;
-    // A steep face, by the way the triangle itself faces, has them against it, its rows level, not from above. What is
-    // laid in rows on a road lies as the road runs. (across, up2): the ways a picture lies along.
-    highp vec3 f = cross(ex, ey);
+    // A slope has them against it, its rows level, or they would be drawn out down it: from
+    // above, at 45° or from the side (lean: 0, 1, 2), which is nearest, a little more or less by turns. What is laid in rows on a
+    // road lies as the road runs. (across, up2): the ways a picture lies along.
     bool road = vOf.z == -2, rows = road && MADE[vOf.x].z < 0.0;
-    bool face = near > 0.0 && !road && abs(f.z) <= (0.58 + 0.16 * k) * length(f);
+    float lean = near > 0.0 && !road ? floor(acos(clamp(n.z, -1.0, 1.0)) * ${f6(4 / Math.PI)} + 0.35 + 0.3 * k) : 0.0;
+    bool face = lean > 0.0;
     highp vec2 on = vW, ax = dx, ay = dy;
     highp vec3 across = vec3(1.0, 0.0, 0.0), up2 = vec3(0.0, 1.0, 0.0);
     if (face) {
-      highp vec2 q = along(f.xy, 8.0);
-      on = vec2(dot(vW, q) + mod(dot(uOrigin, q), ${f3(ORIGIN)}), vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)}));
-      ax = vec2(dot(ex.xy, q), ex.z);
-      ay = vec2(dot(ey.xy, q), ey.z);
+      highp float a = lean * ${f6(Math.PI / 4)};
+      highp vec3 o = vec3(uOrigin, uBase * ${f3(EX)}), p = vec3(vW, vZ);
+      across = vec3(along(n.xy, 8.0), 0.0);
+      up2 = vec3(vec2(-across.y, across.x) * cos(a), sin(a));
+      on = vec2(dot(p, across) + mod(dot(o, across), ${f3(ORIGIN)}), dot(p, up2) + mod(dot(o, up2), ${f3(ORIGIN)}));
+      ax = vec2(dot(ex, across), dot(ex, up2));
+      ay = vec2(dot(ey, across), dot(ey, up2));
       k = noise(on / ${f3(CELL)});
-      across = vec3(q, 0.0);
-      up2 = vec3(0.0, 0.0, 1.0);
     } else if (rows) {
       on = vec2((vOwn.x - 0.5) * 16.0, vOwn.y * ${f3(ALONG)});
       ax = dFdx(on);
@@ -485,8 +510,8 @@ void main() {
     vec4 worn = ${far ? 'vec4(0.5)' : 'mix(texture(uWide, vec3(dot(t, vec2(39.0, 8.0)), dot(t, vec2(-8.0, 39.0)), 0.0)), vec4(0.5), gone)'};
     vec4 wide = mix(texture(uWide, vec3(dot(t, vec2(5.0, 3.0)), dot(t, vec2(-3.0, 5.0)), 0.0)), texture(uWide, vec3(t.x + t.y, t.y - t.x, 0.0)), 0.75 * gone);
     // On a slope from the side, or it would be drawn out down it.
-    float lean = road ? 0.0 : smoothstep(0.92, 0.78, n.z);
-    if (lean > 0.0) wide = mix(wide, over(vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), ex, ey, sides(n), ${f3(ORIGIN / 4)}), lean);
+    float side = road ? 0.0 : smoothstep(0.92, 0.78, n.z);
+    if (side > 0.0) wide = mix(wide, over(vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), ex, ey, sides(n), ${f3(ORIGIN / 4)}), side);
     // In patches of some metres the land is lusher and darker, or drier and thin.
     vec4 mid = near > 0.0 && !road ? texture(uWide, vec3(dot(t, vec2(17.0, 9.0)), dot(t, vec2(-9.0, 17.0)), 0.0)) : vec4(0.5);
     vec3 patchy = mix(vec3(1.0), mix(vec3(1.13, 1.04, 1.02), vec3(0.79, 0.87, 0.88), smoothstep(0.4, 0.62, 0.7 * mid.g + 0.3 * worn.b)), near);
@@ -514,6 +539,7 @@ void main() {
     }
     vec3 g = vec3(0.0);
     vec2 slope = vec2(0.0);
+    float blows = 0.0; // of what is here the wind goes over
     high = 0.0;
     low = 0.5 - 0.35 * worn.r - 0.65 * wide.g;
     for (int i = 0; i < 3; i++) if (w[i] > 0.0) {
@@ -538,18 +564,21 @@ void main() {
         p.rgb *= (1.0 + of.x * (0.95 * old * (2.0 * worn.r - 1.0) + 0.5 * (2.0 * wide.g - 1.0))) * (1.0 + of.y * (0.7 * (2.0 * worn.g - 1.0) + 1.1 * (2.0 * wide.g - 1.0)))
           * (1.0 + dry * vec3(0.22, 0.02, -0.3)) * mix(vec3(1.0), patchy, MADE[m].y) * shore;
       }
-      if (m == ${ROCK_AT} && face) p.rgb = ledges(p.rgb, vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), ex, ey, steep, near);
+      if (m == ${ROCK_AT} && face) p.rgb = ledges(p.rgb, vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), ex, ey, steep, near * smoothstep(0.8, 0.6, abs(n.z)));
       // Where two meet, the higher of them.
       float at = w[i] * exp2(6.0 * near * (p.a - 0.5));
       g += at * p.rgb;
+      // A crop, and what is green or heath, but not a wood's floor.
+      blows += at * (field ? 1.0 : step(0.55, MADE[m].y) * MADE[m].y * MADE[m].w);
       slope += at * steep;
       high += at * p.a;
-      all += at;
+${map ? '      lawn += at * LAWN[m] * (field ? edge : 1.0) * smoothstep(0.75, 0.55, dot(own, LUMA));\n' : ''}      all += at;
     }
     all = max(all, 1e-6);
     c = g / all;
-    high /= all;
-    slope /= all;
+    blows = blows / all * (1.0 - water) * (1.0 - smoothstep(600.0, 1500.0, away));
+${map ? '' : '    if (blows > 0.02 && !road) c *= gusty(vW, max(0.0, log2(max(length(dx), length(dy)) * 8.0)), blows);\n'}    high /= all;
+${map ? '    lawn *= (0.4 + 0.6 * smoothstep(0.35, 0.65, 0.5 * mid.g + 0.5 * worn.b)) / all;\n' : ''}    slope /= all;
     highp vec3 to = slope.x * across + slope.y * up2;
     lit = normalize(n - to + n * dot(to, n));
     // Where the wheels of the cars go the tar is worn paler, and darker between them, where they drip; loose stuff they
@@ -559,7 +588,11 @@ void main() {
       c *= vOf.x == ${MATERIALS.findIndex(m => m.name === 'asphalt')} ? 1.0 + (0.09 * on2 - 0.07 * exp(-mid * mid)) * (0.4 + 1.2 * wide.b) : 0.92 + 0.16 * on2;
     }
   }
-  if (vAt.w >= 0.0) c = front(vOf.w, vAt.w, c, lit, ex, ey, fine);
+${map ? `  highp float up = floor(clamp(vP.z / ${f3(LAWN_DEEP)} + 0.5, 0.0, 1.0) * 65535.0);
+  o = vec4(c, vOf.w < 0 ? lawn * (1.0 - water) * smoothstep(0.7, 0.88, n.z) : 0.0);
+  oWay = vec4(floor(up / 256.0) / 255.0, mod(up, 256.0) / 255.0, n.xy * 0.5 + 0.5);
+  return;
+` : ''}  if (vAt.w >= 0.0) c = front(vOf.w, vAt.w, c, lit, ex, ey, fine);
 ${far ? '' : `  bool concrete = vOf.x == ${CONCRETE_MAT - 1};
   if (uPhotos > 0.0 && near > 0.0 && (concrete || vOf.x == ${STEEL_MAT - 1})) c = mix(c, weathered(c, concrete, ex, ey, n), near);
 `}  float s = sunlit(n, 1.0) * shaded(vW + uOrigin);
@@ -581,6 +614,7 @@ ${far ? '' : `  bool concrete = vOf.x == ${CONCRETE_MAT - 1};
   }
   o = vec4(hazed(mix(c, wave, water), vFog, vP), vOf.x == ${PAINT_MAT - 1} ? paint(near) : 1.0);
 }`;
+export const LAWN_MAP_FS = groundFs(false, true).replace(SUNLIT, OPEN);
 export const GROUND_FS = groundFs(false), FAR_FS = groundFs(true).replace(SUNLIT, OPEN);
 
 // For the sun's maps (shadows.js), which keep only how far it sees: but its

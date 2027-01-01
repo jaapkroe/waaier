@@ -102,26 +102,36 @@ export function camera(place, d, eye = 0, was = null, dt = 0, room = 0.3, back =
   return { x: c.x, y: c.y, ground: c.z, z: c.z + high, yaw: wrap(yaw), pitch, zoom };
 }
 
-// The view from the bike: over my hands and the bars, from where my head is, a little back, so that they are at the foot of the
-// picture as one sees them in life: `at` m ahead of the middle of the bike and over the road under it, sitting up and (low) in the
-// drops. It leans with the bike, the horizon stays level. It looks the way the bike goes, only so far (turn, rad) towards the road
-// `look` m ahead in a bend, and so many rad down, through a lens so much of the usual one (zoom). near: m, nothing nearer is drawn.
+// The view from the bike: over my hands and the bars, from a camera at my chest. From my eyes the bars lie so far down that only a very
+// wide lens has them in it with the road, which draws out all that is aside; from here they are at the foot of a narrower one. `at`: m
+// ahead of the middle of the bike and over the road under it, sitting up and (low) in the drops. It goes aside with the leaning bike as
+// far as the bars, `bars` m high, which so stay in the middle; the horizon stays level. It looks the way the bike goes, only so far
+// (turn, rad) towards the road `look` m ahead in a bend, and so many rad (over) over the road, which so goes on to the middle of
+// the picture; but in a low one no further up than keeps the hoods in it (m ahead and up; foot: how far down from the middle of the
+// screen's free part, of all there is to its edge, they may be). corner: how far from its middle the lens sees, to the corners of
+// the picture whatever its shape (half: as camera's), as a tangent. near: m, nothing nearer is drawn.
 // on: how the bike stands (world3d.js's stance): its place p, dir, up its slope and roll how it leans, rad. It turns softly, as a
 // head does. was, dt: as camera's.
-export const ONBIKE = { at: [0.02, 1.56], low: [0.08, 1.45], look: 14, turn: 0.2, down: 0.27, zoom: 0.62, near: 0.5 };
+export const ONBIKE = { at: [0, 1.2], low: [0, 1.1], bars: 0.92, hoods: [0.63, 0.96], foot: 0.8, look: 14, turn: 0.2, over: 0.03, corner: 0.88, near: 0.5 };
 export const eyesAt = low => ONBIKE.at.map((v, i) => v + (ONBIKE.low[i] - v) * low);
-export function onBike(place, d, eye, { p, dir, up, roll }, low = 0, was = null, dt = 0) {
+export function onBike(place, d, eye, { p, dir, up, roll }, low = 0, was = null, dt = 0, half = null) {
   const [ahead, high] = eyesAt(low), t = place.ride(d + ONBIKE.look, eye), way = wrap(Math.atan2(t.x - p.x, t.y - p.y) - dir);
-  const near = (a, b, k) => (was ? a + wrap(b - a) * Math.min(1, dt * k) : b), lean = Math.sin(roll) * high, stands = Math.cos(roll) * high;
+  const near = (a, b, k) => (was ? a + wrap(b - a) * Math.min(1, dt * k) : b), lean = Math.sin(roll) * ONBIKE.bars, stands = Math.cos(roll) * high;
   const on = ahead * Math.cos(up) - stands * Math.sin(up), rise = Math.atan2((t.z - p.z) * EX, Math.hypot(t.x - p.x, t.y - p.y));
+  const zoom = half ? Math.hypot(half.w, half.h) / ONBIKE.corner : 1, hoods = Math.atan2(high - ONBIKE.hoods[1], ONBIKE.hoods[0] - ahead);
+  const most = half ? up - hoods + Math.atan((ONBIKE.foot * half.foot) / zoom) : Infinity;
   return { x: p.x + Math.sin(dir) * on + Math.cos(dir) * lean, y: p.y + Math.cos(dir) * on - Math.sin(dir) * lean, ground: p.z,
     z: p.z + ahead * Math.sin(up) + stands * Math.cos(up), yaw: wrap(near(was?.yaw, dir + ONBIKE.turn * Math.tanh(way / 2 / ONBIKE.turn), 8)),
-    pitch: near(was?.pitch, (up + rise) / 2 - ONBIKE.down, 4), zoom: ONBIKE.zoom };
+    pitch: near(was?.pitch, Math.min(most, (up + rise) / 2 + ONBIKE.over), 4), zoom };
 }
+
+// From behind me (a) onto my bike (b): the camera k of the way, 0 to 1, for the glide from the one view to the other.
+export const between = (a, b, k) => ({ ...Object.fromEntries(['x', 'y', 'ground', 'z', 'pitch', 'zoom'].map(v => [v, a[v] + (b[v] - a[v]) * k])),
+  yaw: wrap(a.yaw + wrap(b.yaw - a.yaw) * k) });
 
 // The camera as the rider dragged the picture: turned `turn` rad to the right, and `tilt` rad higher, looking down. dragged: what
 // that is after a pull of dx, dy px over a picture w px wide: the picture goes with the finger, half round from edge to edge.
-// From the bike (bars) as far as one looks over one's shoulder, and down to my knees.
+// From the bike (bars) as far as one looks over one's shoulder, and down to the front wheel.
 const TURNS = { turn: Math.PI, tilt: [-0.5, 1.1] }, HEAD = { turn: 1.9, tilt: [-0.7, 0.5] };
 export function dragged({ turn, tilt }, dx, dy, w, bars = false) {
   const k = Math.PI / w, to = turn - dx * k, { turn: most, tilt: [up, down] } = bars ? HEAD : TURNS;
@@ -144,8 +154,11 @@ export function turnedBy(cam, { turn, tilt }, me, { left, right }, ground) {
 const BESIDE = 4.5; // m: from there I am whole in the picture, seen from the side
 
 // How wide and high a picture made for fr is from its middle, at the usual
-// lens: the tangents of its half angles (lens), for camera.
-export const half = fr => { const F = Math.max(fr.h * 0.95, fr.w * 0.5); return { w: fr.w / 2 / F, h: fr.h / 2 / F }; };
+// lens: the tangents of its half angles (lens), for camera. foot: and how far down it goes on, under what lies over it, to `end` px.
+export const half = (fr, end = (fr.y || 0) + fr.h) => {
+  const F = Math.max(fr.h * 0.95, fr.w * 0.5);
+  return { w: fr.w / 2 / F, h: fr.h / 2 / F, foot: (end - (fr.y || 0) - fr.h / 2) / F };
+};
 
 // The wide view, on a tap: the camera back far enough to see the rest of my
 // group behind me (no gap over WIDE.group m) and the nearest group coming up
@@ -201,15 +214,21 @@ export function pathAt(path, route, d, side) {
   return Math.min(most, Math.max(-most, side + path.lane));
 }
 // How high the road's surface lies off m right of its middle, over its middle: fall, [left, right], m a m down from its crown,
-// which is round.
-export const riseOf = (fall, off) => -fall[off > 0 ? 1 : 0] * (Math.hypot(off, 0.3) - 0.3);
+// which is round; but flat from edge to edge where that is lifted (liftAt), as a velodrome's track is.
+export const riseOf = (fall, off, lift = 0) => -fall[off > 0 ? 1 : 0] * (lift ? Math.abs(off) : Math.hypot(off, 0.3) - 0.3);
 // And at d of the route (falls: the build's, two to a sample).
-export const riseAt = ({ falls }, route, d, off) => {
+export const riseAt = ({ falls, lifts }, route, d, off) => {
   const { x, back } = place(route, d);
   if (back) off = -off;
   const u = Math.min(falls.length / 2 - 1.001, x / ROAD_STEP), n = Math.floor(u), k = 2 * n + (off > 0 ? 1 : 0);
   const f = falls[k] + (falls[k + 2] - falls[k]) * (u - n);
-  return riseOf([f, f], off);
+  return riseOf([f, f], off, lifts?.[n]);
+};
+// How much higher the middle of the road lies x m along the route than the route has it (lifts: the build's).
+export const liftAt = ({ lifts }, x) => {
+  if (!lifts) return 0;
+  const u = Math.min(lifts.length - 1.001, x / ROAD_STEP), n = Math.floor(u);
+  return lifts[n] + (lifts[n + 1] - lifts[n]) * (u - n);
 };
 // The road and its lines are drawn a little higher over the ground far off,
 // where the depth buffer is coarser: how much of it at d m, a number or a
@@ -293,22 +312,24 @@ export function hidden(ground, cam, x, y, z) {
   return false;
 }
 
-// How far ahead a box (minx, miny, minz, maxx, maxy, maxz, at o) is at its
-// nearest corner; Infinity when it is out of sight: all its corners beyond
-// one edge of the screen, or behind the camera.
-export function sight(view, cam, box, o = 0) {
-  const { m, low, curve, near: least } = view; // no calls: some thousands of boxes a picture
-  let left = 0, right = 0, below = 0, above = 0, behind = 0, near = Infinity;
-  for (let c = 0; c < 8; c++) {
-    const dx = box[o + (c & 1 ? 3 : 0)] - cam.x, dy = box[o + (c & 2 ? 4 : 1)] - cam.y, dz = box[o + (c & 4 ? 5 : 2)] * EX + low - (dx * dx + dy * dy) * curve;
-    const X = m[0] * dx + m[4] * dy + m[8] * dz + m[12], Y = m[1] * dx + m[5] * dy + m[9] * dz + m[13];
-    const W = m[3] * dx + m[7] * dy + m[11] * dz + m[15];
-    if (X < -W) left++;
-    if (X > W) right++;
-    if (Y < -W) below++;
-    if (Y > W) above++;
-    if (W < least) behind++;
-    near = Math.min(near, W);
+// How far ahead each of `boxes` is at its nearest corner, into `out` (minx, miny, minz, maxx, maxy, maxz each, one after the other);
+// Infinity for one out of sight: all of it beyond one edge of the screen, or behind the camera. Some thousands a picture, so not
+// corner by corner: of all its corners the most a side of the picture has of it is what its middle has and what half its size adds
+// (Akenine-Möller and others, "Real-Time Rendering", "Plane/Box Intersection"). The earth's curve lowers its top by its nearest
+// corner and its foot by its furthest.
+export function sights({ m, low, curve, near: least }, cam, boxes, out) {
+  // How far within the left, the right, the lower and the upper edge a point is, and how far ahead.
+  const row = (r, k) => [0, 4, 8, 12].map(c => m[c + 3] + k * m[c + r]), sides = [row(0, 1), row(0, -1), row(1, 1), row(1, -1), row(0, 0)];
+  const [[la, lb, lc, ld], [ra, rb, rc, rd], [ba, bb, bc, bd], [ta, tb, tc, td], [wa, wb, wc, wd]] = sides;
+  const [[la1, lb1, lc1], [ra1, rb1, rc1], [ba1, bb1, bc1], [ta1, tb1, tc1], [wa1, wb1, wc1]] = sides.map(s => s.map(Math.abs));
+  for (let n = 0, o = 0; n < out.length; n++, o += 6) {
+    const x = (boxes[o] + boxes[o + 3]) / 2 - cam.x, y = (boxes[o + 1] + boxes[o + 4]) / 2 - cam.y, hx = (boxes[o + 3] - boxes[o]) / 2, hy = (boxes[o + 4] - boxes[o + 1]) / 2;
+    const ax = Math.abs(x), ay = Math.abs(y), nx = Math.max(0, ax - hx), ny = Math.max(0, ay - hy);
+    const top = boxes[o + 5] * EX + low - (nx * nx + ny * ny) * curve, foot = boxes[o + 2] * EX + low - ((ax + hx) * (ax + hx) + (ay + hy) * (ay + hy)) * curve;
+    const z = (top + foot) / 2, hz = (top - foot) / 2, w = wa * x + wb * y + wc * z + wd, hw = wa1 * hx + wb1 * hy + wc1 * hz;
+    out[n] = w + hw < least || la * x + lb * y + lc * z + ld + la1 * hx + lb1 * hy + lc1 * hz < 0 || ra * x + rb * y + rc * z + rd + ra1 * hx + rb1 * hy + rc1 * hz < 0
+      || ba * x + bb * y + bc * z + bd + ba1 * hx + bb1 * hy + bc1 * hz < 0 || ta * x + tb * y + tc * z + td + ta1 * hx + tb1 * hy + tc1 * hz < 0 ? Infinity : Math.max(0, w - hw);
   }
-  return left === 8 || right === 8 || below === 8 || above === 8 || behind === 8 ? Infinity : Math.max(0, near);
+  return out;
 }
+export const sight = (view, cam, box) => sights(view, cam, box, [0])[0];

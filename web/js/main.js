@@ -376,14 +376,21 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden && ap
 // neither in a ride nor in a room, when it comes back on the screen and every
 // ten minutes. Else a tab or a home-screen app left open keeps the old one.
 // Not in the apps, whose pages do not come from the server.
-async function newer() {
-  if (APP || document.hidden || app.session || net.room || !app.config.version) return;
+// mixed: the code that comes later (choice3d.js's) does not fit what is here, so this page is of before a deploy, whatever version it heard of.
+// Then also from a room without a call, where a reload keeps my place; once for each version, as another load may not help.
+const MIXED = 'waaier.mixed'; // in the tab: the version it was loaded again for
+async function newer(mixed = false) {
+  const busy = () => document.hidden || app.session || (mixed ? call.in : net.room);
+  if (APP || busy() || (!mixed && !app.config.version)) return;
   try {
-    const c = await (await fetch('/api/config', { cache: 'no-store' })).json();
-    if (c.version && c.version !== app.config.version && !app.session && !net.room) location.reload();
+    const { version } = await (await fetch('/api/config', { cache: 'no-store' })).json();
+    if (!version || busy() || version === (mixed ? sessionStorage.getItem(MIXED) : app.config.version)) return;
+    if (mixed) sessionStorage.setItem(MIXED, version);
+    location.reload();
   } catch { /* offline: the next time */ }
 }
-document.addEventListener('visibilitychange', newer);
+app.mixed = () => newer(true);
+document.addEventListener('visibilitychange', () => newer());
 setInterval(newer, 10 * 60e3);
 addEventListener('beforeunload', e => { if (app.session) e.preventDefault(); });
 

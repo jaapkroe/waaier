@@ -49,12 +49,21 @@ worlds: ## the 3D worlds of our routes in web/worlds/, not in git: some 15 minut
 
 # With a GPU and Python with diffusers (docs/generate.md): PYTHON=~/venv/bin/python for one of its own.
 PYTHON ?= python3
-skies: ## the 3D world's skies in web/skies/, not in git: with a GPU, some 10 minutes (ONLY=day-clear,evening-rain for some)
+skies: ## the 3D world's skies in web/skies/, not in git: with a GPU, some 10 minutes (ONLY=day-fog,evening-rain for some)
 	$(PYTHON) generate/skies.py $(if $(ONLY),--only $(ONLY))
 textures: ## the pictures of what the 3D world is made of in web/textures/, not in git: with a GPU, some 7 minutes (ONLY=grass,asphalt for some)
 	$(PYTHON) generate/textures.py $(if $(ONLY),--only $(ONLY))
+photos: ## photos of what roads, walls, roofs and ground are made of in web/photos/, and of most trees' leaves and bark in web/plants/ in place of a model's, not in git: of free scans it downloads, without a GPU, some 2 minutes (ONLY=brick,oak for some)
+	$(PYTHON) generate/scans.py $(if $(ONLY),--only $(ONLY))
+	$(PYTHON) generate/leaves.py $(if $(ONLY),--only $(ONLY))
 plants: ## the pictures of the 3D world's trees and plants in web/plants/, not in git: with a GPU, some 3 minutes (ONLY=broad,grass for some)
 	$(PYTHON) generate/plants.py $(if $(ONLY),--only $(ONLY))
+
+riders: ## the bodies of the riders, web/riders/body.bin, from MakeHuman's people in DATA (docs/generate.md): a minute, no GPU
+	$(PYTHON) generate/riders.py --data $(DATA)
+
+crowd: ## the people along the road, web/riders/crowd.bin, from the same (docs/generate.md): a minute, no GPU
+	$(PYTHON) generate/crowd.py --data $(DATA)
 
 previews: ## the picture of each route in the route choice, web/previews/, from its world: some 40 minutes (IDS="huez ronde" for some)
 	node routes/previews.mjs $(IDS)
@@ -114,4 +123,17 @@ install: image unit ## build, install the unit and start it
 deploy: image unit ## build, renew the unit and restart
 	systemctl --user restart waaier
 
-.PHONY: help dev test lint ui worlds skies textures plants previews countries pictures views vendor app ios apk image unit install deploy
+# The unit with the registry's image, and podman's own timer, which looks for a newer one, every ten minutes instead of
+# once a day. Notify=healthy: started is once the server answers; one that never does makes podman go back to the image before,
+# which with Pull=newer would fetch the bad one again.
+IMAGE ?= ghcr.io/jaapkroe/waaier:main
+follow: ## run the image GitHub builds of main, and each newer one by itself (docs/hosting.md, "From GitHub"); podman 5 or newer
+	podman pull $(IMAGE) # here, as the unit's start may not take that long
+	$(MAKE) unit
+	[ -f $(HOME)/.config/waaier.env ] || install -m 600 deploy/waaier.env.example $(HOME)/.config/waaier.env
+	sed -i 's|^Image=.*|Image=$(IMAGE)|; s|^Pull=.*|Pull=missing\nAutoUpdate=registry\nNotify=healthy|' $(UNITS)/waaier.container
+	mkdir -p $(HOME)/.config/systemd/user/podman-auto-update.timer.d
+	printf '[Timer]\nOnCalendar=\nOnCalendar=*:0/10\nRandomizedDelaySec=1m\n' >$(HOME)/.config/systemd/user/podman-auto-update.timer.d/often.conf
+	systemctl --user daemon-reload && systemctl --user restart waaier && systemctl --user enable --now podman-auto-update.timer
+
+.PHONY: help dev test lint ui worlds skies textures photos plants riders crowd previews countries pictures views vendor app ios apk image unit install deploy follow

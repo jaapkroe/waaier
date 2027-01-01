@@ -150,7 +150,7 @@ export function routeSheet(app, done, chosen) {
   function show(id) {
     Object.assign(s, { on: id, open: true, menu: '' });
     mark();
-    if (s.view === 'world') { globe.show({ on: id }); globe.turn(find(id).r.at, Math.max(globe.zoom, 1.6)); }
+    if (s.view === 'world') globe.show({ on: id });
   }
   const mark = () => {
     for (const e of main.querySelectorAll('[data-id]')) e.classList.toggle('on', e.dataset.id === s.on);
@@ -254,22 +254,37 @@ export function routeSheet(app, done, chosen) {
   function drawWorld() {
     const all = shown(), lit = asks() ? new Set(all.map(x => x.id)) : null, been = new Set(list.filter(x => !x.fresh).map(x => landOf(x.r)));
     // A dot of more than one brings the globe there; where it is as close as it goes for those, the next of them shows.
+    // It begins at the chosen route, and turns to a part of the world no closer than its countries still show round one.
+    const first = !globe;
     globe ||= new Globe(ids => {
       if (ids.length > 1 && globe.turnTo(ids.map(find))) return;
       show(ids[(ids.indexOf(s.on) + 1) % ids.length]);
-    });
+    }, () => { if (s.view === 'world' && inSight().map(x => x.id).join() !== lines) { drawLines(); mark(); scroll.scrollTop = 0; } });
+    if (first) globe.at = find(s.on).r.at;
     const zoom = (text, ic, k) => btn(text, () => globe.turn(globe.at, globe.zoom * k), { ic, bare: true }), part = p => all.filter(x => x.part === p);
-    fill(scroll, all.length ? all.map(line) : none(), credit(T('Routes: © OpenStreetMap. Landen: Natural Earth', 'Routes: © OpenStreetMap. Countries: Natural Earth',
-      'Strecken: © OpenStreetMap. Länder: Natural Earth', 'Parcours : © OpenStreetMap. Pays : Natural Earth')));
     fill(main, h('div', { class: 'globe' }, globe.c, been.size > 0 && h('p', { class: 'been' }, h('i'), T(`Al gereden in ${been.size} ${been.size === 1 ? 'land' : 'landen'}`,
       `Ridden in ${been.size} ${been.size === 1 ? 'country' : 'countries'}`,
       `Schon gefahren in ${been.size} ${been.size === 1 ? 'Land' : 'Ländern'}`, `Déjà roulé dans ${been.size} pays`)),
     h('div', { class: 'zoom' }, zoom(T('Dichterbij', 'Closer', 'Näher', 'Plus près'), 'plus', 1.8), zoom(T('Verder weg', 'Further away', 'Weiter weg', 'Plus loin'),
       'minus', 1 / 1.8)),
     h('div', { class: 'ask-row' }, PARTS.filter(p => part(p).length).map(p => h('button', { type: 'button', class: 'ask-for',
-      onclick: () => globe.turnTo(part(p)) }, names.part[p], h('small', {}, part(p).length))))),
+      onclick: () => globe.turnTo(part(p), 60) }, names.part[p], h('small', {}, part(p).length))))),
     h('div', { class: 'world-side' }, side, scroll));
     globe.show({ list, lit, on: s.on, rode: been });
+    drawLines();
+  }
+  // The list beside the globe: the routes in sight on it, new once the globe rests.
+  let lines = '';
+  const inSight = () => { const seen = new Set(globe.seen); return shown().filter(x => seen.has(x.id)); };
+  function drawLines() {
+    const all = inSight();
+    lines = all.map(x => x.id).join();
+    fill(scroll, all.length ? all.map(line) : !shown().length ? none() : h('div', { class: 'none' },
+      h('p', {}, h('b', {}, T('Geen route op dit stuk van de kaart.', 'No route on this part of the map.',
+        'Keine Strecke in diesem Teil der Karte.', 'Aucun parcours sur cette partie de la carte.'))),
+      btn(T('Hele wereld', 'Whole world', 'Ganze Welt', 'Monde entier'), () => globe.turn(globe.at, 1))),
+    credit(T('Routes: © OpenStreetMap. Landen: Natural Earth', 'Routes: © OpenStreetMap. Countries: Natural Earth',
+      'Strecken: © OpenStreetMap. Länder: Natural Earth', 'Parcours : © OpenStreetMap. Pays : Natural Earth')));
   }
 
   // One's own: a GPX or FIT file, those opened before, and the open road.

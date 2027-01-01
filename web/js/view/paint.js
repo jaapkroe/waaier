@@ -23,7 +23,8 @@ uvec3 pcg(uvec3 v) {
   v.x += v.y * v.z; v.y += v.z * v.x; v.z += v.x * v.y;
   return v;
 }
-ivec2 wrap(ivec2 c, ivec2 per) { return ((c % per) + per) % per; }
+// A cell that lies up to 8 paintings before the first, as one of the painting: what % gives below 0 is each GPU's own.
+ivec2 wrap(ivec2 c, ivec2 per) { return (c + 8 * per) % per; }
 // Three numbers, 0..1, of a cell.
 vec3 rnd(ivec2 c, ivec2 per, int s) { return vec3(pcg(uvec3(wrap(c, per), s)) >> 8u) / 16777215.0; }
 // Noise of all sizes, some -1..1, the largest of per cells (a whole number of times 4, 8, 16 or 32), read from
@@ -106,6 +107,17 @@ out vec4 o;
 ${GIVEN}
 ${glsl}
 void main() { o = max(paint(gl_FragCoord.xy / uN), 0.0); }`;
+// A photo (generate/scans.py) as a painting: its colours in its upper half, how high it is in its lower. worn: laid over a paint, as
+// paintings.js has it: how light it is, its mortar, up to joint high, and how much warmer than the rest of it.
+const PHOTO = (worn, joint = 0) => `
+uniform sampler2D uPhoto;
+vec4 paint(vec2 u) {
+  vec2 at = u * vec2(1.0, 0.5);
+  vec3 c = textureLod(uPhoto, at, 0.0).rgb;
+  float high = textureLod(uPhoto, at + vec2(0.0, 0.5), 0.0).g;
+  ${worn ? `float y = dot(c, vec3(${LUMA})), mortar = ${joint ? `smoothstep(${(joint + 0.1).toFixed(2)}, ${(joint - 0.1).toFixed(2)}, high)` : '0.0'};
+  return vec4(y, mortar, clamp(0.5 + 0.8 * (c.r - c.b) / max(y, 0.1), 0.0, 1.0), high);` : 'return vec4(c, high);'}
+}`;
 // What is strewn over it (paintings.js: strew), n of them, one over the
 // other: blades, leaves, twigs. lie: how long and how wide it is (m; 0: not
 // there), which way it lies and how far it bends, of where it lies (at),
@@ -194,8 +206,8 @@ layout(location = 1) out vec4 oSlope;
 const vec3 LUMA = vec3(${LUMA});
 vec4 at(vec2 p) { return textureLod(uFrom, p / uN, log2(float(textureSize(uFrom, 0).x) / uN)); }
 float high(vec2 p) { return uKind < 3 ? at(p).a : dot(textureLod(uFrom, p / uN, log2(float(textureSize(uFrom, 0).x) / uN) + 1.0).rgb, LUMA); }
-// How much of the goal the first try, uFirst, fell short (uGoal.a 1), as what is lightest is white already.
-vec3 lost() { return uGoal.rgb - textureLod(uFirst, vec2(0.5), 7.0).rgb; }
+// How much of the goal the first try, uFirst, fell short (uGoal.a 1), as what is lightest is white already; of one with holes, where it is there.
+vec3 lost() { vec4 f = textureLod(uFirst, vec2(0.5), 7.0); return uGoal.rgb - f.rgb / (uKind == 1 ? max(f.a, 0.001) : 1.0); }
 void main() {
   vec2 p = gl_FragCoord.xy;
   vec4 c = at(p), all = textureLod(uFrom, vec2(0.5), uLast);
@@ -212,6 +224,8 @@ void main() {
   if (uKind == 2) o = vec4(0.5 * c.r / max(all.r, 0.02), c.gba);
   else if (uKind == 4) o = vec4(0.5 * mix(1.0, y / mean, uShow), 0.0, 0.5, y);
   else o = vec4(mix(goal, c.rgb * goal / max(all.rgb, vec3(0.004)), uShow), uKind == 3 ? y : c.a);
+  o = clamp(o, 0.0, 1.0); // as a layer holds it, so that the first try shows what is lost
+  if (uKind == 1 && uGoal.a < 0.5) o.rgb *= o.a;
   vec2 g = vec2(high(p + vec2(1, 0)) - high(p - vec2(1, 0)), high(p + vec2(0, 1)) - high(p - vec2(0, 1))) * 0.5 * uSteep;
   oSlope = vec4(g / max(1.0, max(abs(g.x), abs(g.y))) * 0.5 + 0.5, 0.0, 1.0);
 }`;
@@ -263,19 +277,19 @@ export class Painter {
 
   // An array of n × n pixels for `layers` pictures: map, and slopes with it
   // (its light: which way and how steep it slopes, per m, ±1 over 0..1). Its
-  // colours are sharp also where they are seen at a slant. null: no room.
-  array(n, layers, sloping) {
-    const { gl } = this, make = (format, slant) => {
+  // colours are sharp also where they are seen at a slant, in up to so many looks (slant). null: no room.
+  array(n, layers, sloping, slant = 4) {
+    const { gl } = this, make = (format, looks) => {
       const map = gl.createTexture(), an = gl.getExtension('EXT_texture_filter_anisotropic');
       gl.activeTexture(gl.TEXTURE0 + FROM);
       gl.bindTexture(gl.TEXTURE_2D_ARRAY, map);
       gl.texStorage3D(gl.TEXTURE_2D_ARRAY, Math.log2(n) + 1, format, n, n, layers);
       gl.texParameteri(gl.TEXTURE_2D_ARRAY, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-      if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(slant, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      if (an) gl.texParameterf(gl.TEXTURE_2D_ARRAY, an.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(looks, gl.getParameter(an.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
       return map;
     };
     while (gl.getError() !== gl.NO_ERROR && !gl.isContextLost());
-    const out = { n, layers, map: make(gl.RGBA8, 4), slopes: sloping ? make(gl.RG8, 1) : null };
+    const out = { n, layers, map: make(gl.RGBA8, slant), slopes: sloping ? make(gl.RG8, 1) : null };
     if (gl.getError() === gl.NO_ERROR) return out;
     this.drop(out);
     return null;
@@ -300,15 +314,15 @@ export class Painter {
 
   drop(a) { for (const t of [a?.map, a?.slopes]) if (t) this.gl.deleteTexture(t); }
 
-  // A sheet of n × n, painted on or a picture put on it, with its mipmaps.
-  #sheet(n, source, format) {
+  // A sheet of n × n, painted on or a picture put on it, with its mipmaps. times: its colours times its alpha.
+  #sheet(n, source, times = true) {
     const { gl } = this, map = gl.createTexture(), last = Math.floor(Math.log2(n));
     gl.activeTexture(gl.TEXTURE0 + FROM);
     gl.bindTexture(gl.TEXTURE_2D, map);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    if (!source) gl.texStorage2D(gl.TEXTURE_2D, last + 1, format || (this.fine ? gl.RGBA16F : gl.RGBA8), n, n);
+    if (!source) gl.texStorage2D(gl.TEXTURE_2D, last + 1, this.fine ? gl.RGBA16F : gl.RGBA8, n, n);
     else {
-      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, times);
       gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
       gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
       gl.generateMipmap(gl.TEXTURE_2D);
@@ -353,7 +367,7 @@ export class Painter {
     // First small, to see what is lost of its lightest: that is added.
     let first = null;
     if (goal) {
-      first = this.#sheet(FIRST, null, gl.RGBA8);
+      first = this.#sheet(FIRST);
       gl.activeTexture(gl.TEXTURE0 + FROM + 1);
       gl.bindTexture(gl.TEXTURE_2D, null);
       lay(FIRST, [...goal, 0], [[first.map]]);
@@ -422,19 +436,36 @@ export class Painter {
     gl.activeTexture(gl.TEXTURE0);
   }
 
+  // The photo (an ImageBitmap) of what a painting is of (paintings.js's photo), as layer i of a: finish() when all are there. False when the GPU is gone.
+  async photo(a, i, img, { painting: { worn, relief, own, photo }, plain, size }) {
+    const { gl } = this, it = { relief, own, ...photo }, q = program(gl, VS, ground(PHOTO(worn, it.joint)));
+    if (!(await linked(gl, q))) return false;
+    const from = this.#sheet(img.width, img), sheet = this.#sheet(a.n);
+    gl.useProgram(q.p);
+    gl.activeTexture(gl.TEXTURE0 + FROM + 1);
+    gl.bindTexture(gl.TEXTURE_2D, from.map);
+    gl.uniform1i(q.u.uPhoto, FROM + 1);
+    gl.uniform1f(q.u.uN, a.n);
+    this.#draw(a.n, [[sheet.map]]);
+    gl.deleteProgram(q.p);
+    gl.deleteTexture(from.map);
+    gl.activeTexture(gl.TEXTURE0 + FROM);
+    gl.bindTexture(gl.TEXTURE_2D, sheet.map);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    this.#put(a, i, sheet, { kind: worn ? WORN : 0, goal: worn ? undefined : wholeOf(it, plain).map(v => v / 255), show: it.show, steep: (it.relief * a.n) / size });
+    gl.activeTexture(gl.TEXTURE0);
+    await this.#keepUp();
+    return !gl.isContextLost();
+  }
+
   // A model's picture (an ImageBitmap) as layer i of a, its colours its own: finish() when all are there.
   // show: how much of its light and dark it shows; relief: how high its lightest is, m; size: m to a side.
   picture(a, i, img, { worn, show, relief, size }) {
     this.#put(a, i, this.#sheet(img.width, img), { kind: worn ? 4 : 3, show, steep: (relief * a.n) / size });
   }
 
-  // One cut out (its alpha its own), as large as the layers are.
-  cut(a, i, img) {
-    const { gl } = this;
-    gl.activeTexture(gl.TEXTURE0 + FROM);
-    gl.bindTexture(gl.TEXTURE_2D_ARRAY, a.map);
-    gl.texSubImage3D(gl.TEXTURE_2D_ARRAY, 0, 0, 0, i, a.n, a.n, 1, gl.RGBA, gl.UNSIGNED_BYTE, img);
-  }
+  // One cut out (an ImageBitmap) as layer i of a, its colours and its alpha its own, its colours also where it is not there.
+  cut(a, i, img) { this.#put(a, i, this.#sheet(img.width, img, false), { kind: 0 }); }
 
   close() {
     this.gl.deleteFramebuffer(this.frame);

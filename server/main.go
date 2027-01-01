@@ -126,6 +126,7 @@ type config struct {
 	Origins             []string       // ORIGINS: other sites whose pages may ask, comma-separated (apps.go)
 	IOSApp              string         // IOS_APP_URL: where the iPhone app is offered, a TestFlight link
 	AndroidApp          string         // ANDROID_APP_URL: where the Android app is offered, its apk or a page about it
+	Privacy, Support    string         // PRIVACY_URL, SUPPORT_URL: this server's own pages on them, which the help links to
 	Riders              int            // MAX_RIDERS: riders to a room, see riders
 	Clubs               []clubConf     // CLUBS: club rooms there from the start, see clubs
 	ClubsFile           string         // CLUBS_FILE: where the clubs made in the app are kept (clubs.go), "" for nowhere
@@ -154,6 +155,7 @@ func fromEnv() config {
 		Mapillary: os.Getenv("MAPILLARY_TOKEN"), Google: os.Getenv("GOOGLE_MAPS_KEY"),
 		TurnURL: os.Getenv("TURN_URL"), TurnSecret: os.Getenv("TURN_SECRET"),
 		IOSApp: address(os.Getenv("IOS_APP_URL")), AndroidApp: address(os.Getenv("ANDROID_APP_URL")),
+		Privacy: address(os.Getenv("PRIVACY_URL")), Support: address(os.Getenv("SUPPORT_URL")),
 		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")), ClubsFile: strings.TrimSpace(os.Getenv("CLUBS_FILE")), RoomsFile: strings.TrimSpace(os.Getenv("ROOMS_FILE")),
 		NoOpen:  off(os.Getenv("OPEN_RIDES")),
 		TileURL: tileSource(os.Getenv("TILES"), os.Getenv("TILE_URL")), TileCredit: strings.TrimSpace(os.Getenv("TILE_CREDIT")), TileDir: tileDir(os.Getenv("TILE_DIR")), TileMB: tileSize(os.Getenv("TILE_CACHE_MB")),
@@ -317,7 +319,7 @@ func routes(h *hub, web fs.FS) http.Handler {
 			mapillary = h.cfg.Mapillary
 		}
 		writeJSON(w, map[string]any{"photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
-			"stun": h.cfg.Stun, "ios": h.cfg.IOSApp, "android": h.cfg.AndroidApp, "app": oldestApp, "version": version,
+			"stun": h.cfg.Stun, "ios": h.cfg.IOSApp, "android": h.cfg.AndroidApp, "privacy": h.cfg.Privacy, "support": h.cfg.Support, "app": oldestApp, "version": version,
 			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen, "games": h.games != nil, "clubs": h.kept != nil, "rooms": h.cfg.RoomsFile != "",
 			"tiles": tl.about(), "worlds": ws != nil})
 	})

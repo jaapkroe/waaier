@@ -15,14 +15,12 @@ export function hairpins(route) {
   }
   return out.filter(b => b.d < route.total - 200);
 }
-// The climb of a route, [foot, top] m along it: the one that goes up most, from where the road begins to climb in earnest (FOOT over a
-// km). Its boards and posts stand along that, not along the run-in or the way down again. A dip of up to DIP m does not end it.
-const DIP = 30, FOOT = 0.03;
+// The climb of a route, [foot, top] m along it: the one that goes up most. Its boards and posts stand along that, not along the
+// run-in or the way down again. A dip of up to DIP m does not end it.
+const DIP = 30;
 export function climbOf({ ele, step }) {
-  const all = climbs(ele, step, { dip: DIP }), c = all.reduce((a, b) => (b.gain > a.gain ? b : a), { from: 0, to: 0, gain: 0 }), km = Math.round(1000 / step);
-  let foot = c.from;
-  while (foot + km < c.to && ele[foot + km] - ele[foot] < FOOT * 1000) foot++;
-  return [foot * step, c.to * step];
+  const all = climbs(ele, step, { dip: DIP }), c = all.reduce((a, b) => (b.gain > a.gain ? b : a), { from: 0, to: 0, gain: 0 });
+  return [c.from * step, c.to * step];
 }
 // The hairpins of that climb with the number (n) on their boards: up from the foot, else down to the top.
 export function numbered(route, up) {
@@ -236,8 +234,9 @@ export function placer(route, lat0, lon0, high = route) {
     const v = s / h, j = Math.min(N - 2, Math.floor(v)), t = v - j;
     const dir = D[j] + wrap(D[j + 1] - D[j]) * t + (back ? Math.PI : 0);
     const [ax, ay, az] = fn.slip, w = x / high.step, k = Math.min(high.ele.length - 2, Math.floor(w));
-    return { x: X[j] + (X[j + 1] - X[j]) * t + ax, y: Y[j] + (Y[j + 1] - Y[j]) * t + ay, z: high.ele[k] + (high.ele[k + 1] - high.ele[k]) * (w - k) + az, dir };
+    return { x: X[j] + (X[j + 1] - X[j]) * t + ax, y: Y[j] + (Y[j + 1] - Y[j]) * t + ay, z: high.ele[k] + (high.ele[k + 1] - high.ele[k]) * (w - k) + az + fn.lift(x), dir };
   };
+  fn.lift = () => 0; // m that the middle of the road is higher x m along the route than the route has it (pack.js's lifts), once its world is built
   fn.slip = [0, 0, 0]; // m that all of it lies aside and higher, while one road gives way to another (view/world3d.js's #course)
   fn.loop = route.loop;
   fn.total = route.total;

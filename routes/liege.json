@@ -9,6 +9,7 @@
     "Le final : La Redoute et la Roche-aux-Faucons"
   ],
   "mood": ["race"],
+  "sky": { "season": "spring", "time": "day", "weather": "rain" },
   "view": { "at": 10839 },
   "note": "The finale of Liège–Bastogne–Liège: from Aywaille along the Amblève to La Redoute, over the Côte des Forges and the Roche-aux-Faucons, and down the Route du Condroz to the Quai des Ardennes in Liège.",
   "src": "Overture Maps, © OpenStreetMap",

@@ -1,6 +1,7 @@
-// The sky over a ride: the season, the time of day and the weather. The
-// host chooses them with the route (the plan's `sky`), or they are as at
-// first: summer, by day, and clear. The weather may also change on the way
+// The sky over a ride: the season, the time of day and the weather. Each of
+// our routes proposes them (skyWith in roads.js) and the host may choose
+// others (the plan's `sky`); what it leaves out is as at first: summer, by
+// day, and clear. The weather may also change on the way
 // (the plan's `changing`; skyNow), and a wind may blow (its `wind`; below).
 // From them the light: the sky's colours,
 // where the sun stands, how far one sees; the
@@ -169,7 +170,7 @@ const TOP = 49;
 // Cloudy is broken cloud: blue between, the sun out most of the time, and the clouds' shadows over the land.
 // Overcast, all of it grey, is no choice of its own: it is on the way to rain. In fog no cloud is seen, but its own light.
 const WEATHER = {
-  clear: { grey: 0, cover: 0.34, n: 8, sky: null, far: Infinity, sun: 1, open: 0, sat: 1, dim: 1 },
+  clear: { grey: 0, cover: 0.31, n: 8, sky: null, far: Infinity, sun: 1, open: 0, sat: 1, dim: 1 },
   clouds: { grey: 0.2, cover: 0.45, n: 22, sky: ['#9fb4c6', '#d4dbe0', '#d2d9dd'], far: 30000, sun: 0.95, open: 0.38, sat: 0.98, dim: 0.99 },
   overcast: { grey: 0.8, cover: 0.74, n: 24, sky: ['#a9b7c3', '#d4dbe0', '#d2d9dd'], far: 9000, sun: 0.06, open: 0.36, sat: 0.9, dim: 0.93 },
   fog: { grey: 0.92, cover: 0, n: 4, sky: ['#cfd6da', '#e4e8ea', '#e1e5e7'], far: 240, sun: 0, open: 0.42, sat: 0.78, dim: 0.97 },
@@ -188,7 +189,7 @@ const skyName = sky => `${TIMES.includes(sky.time) ? sky.time : 'day'}-${WEATHER
 // The picture of the sky all the way round of a time of day and weather, as
 // generate/skies.py makes it (docs/world3d.md, "The sky"); '' where the clouds
 // go by, or the weather changes: only the painted sky's do.
-export const PICTURED = ['clear', 'fog', 'rain'];
+export const PICTURED = ['fog', 'rain'];
 export const skyPicture = sky => (sky.to || !PICTURED.includes(sky.weather ?? 'clear') ? '' : `skies/${skyName(sky)}.webp`);
 
 // The colour grade, as a camera has (generate/grade.mjs; docs/generate.md,
@@ -199,25 +200,26 @@ export const skyPicture = sky => (sky.to || !PICTURED.includes(sky.weather ?? 'c
 // The sky is a picture made like a photo, and the haze meets it at the
 // horizon: both only lighter, like the photos' sky, by h in log-odds, as
 // fitted on photos (0 where the sky has no picture). The contrast is the camera's; of each time of day and
-// weather [b, s, h]. The colours are photos' own (scenery.js, looks.js), so
-// CONTRAST, b and s do little: flat ground in the sun by day keeps its own.
+// weather [b, s, h]. The colours are photos' own (scenery.js, looks.js), and CONTRAST
+// makes them more so: s is what brings the greens back to how colourful they are on
+// street photos of the same spots of our routes.
 export const CONTRAST = 1.14;
 export const GRADE = {
-  'day-clear': [0.02, 1.12, 0.159],
-  'day-clouds': [0.02, 1.08, 0],
-  'day-overcast': [-0.02, 0.95, 0],
-  'day-fog': [0.02, 0.86, 0.457],
-  'day-rain': [-0.08, 0.9, 1.248],
-  'evening-clear': [0.02, 1.1, 0.268],
-  'evening-clouds': [0.02, 1.08, 0],
-  'evening-overcast': [-0.02, 0.98, 0],
-  'evening-fog': [0.02, 0.88, 0.444],
-  'evening-rain': [-0.08, 0.92, 1.543],
-  'morning-clear': [0.02, 1.08, 0.248],
-  'morning-clouds': [0.02, 1.05, 0],
-  'morning-overcast': [-0.02, 0.95, 0],
-  'morning-fog': [0.02, 0.86, 0.269],
-  'morning-rain': [-0.08, 0.9, 0.851],
+  'day-clear': [-0.08, 0.90, 0],
+  'day-clouds': [-0.08, 0.86, 0],
+  'day-overcast': [-0.02, 0.84, 0],
+  'day-fog': [0.02, 0.76, 0.457],
+  'day-rain': [-0.08, 0.79, 1.248],
+  'evening-clear': [-0.08, 0.88, 0],
+  'evening-clouds': [-0.08, 0.86, 0],
+  'evening-overcast': [-0.02, 0.86, 0],
+  'evening-fog': [0.02, 0.77, 0.444],
+  'evening-rain': [-0.08, 0.81, 1.543],
+  'morning-clear': [-0.08, 0.86, 0],
+  'morning-clouds': [-0.08, 0.84, 0],
+  'morning-overcast': [-0.02, 0.84, 0],
+  'morning-fog': [0.02, 0.76, 0.269],
+  'morning-rain': [-0.08, 0.79, 0.851],
 };
 // How much each of red, green and blue makes a colour light.
 export const LUMA = [0.3, 0.59, 0.11];

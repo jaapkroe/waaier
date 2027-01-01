@@ -1,42 +1,95 @@
-# The server's image (Containerfile) on ghcr.io/<owner>/waaier: for a tag
-# v1.2.0 as 1.2.0 and latest, and by hand as the branch it runs on. Never on
-# an ordinary push. The run's own token may write the package, nothing else.
-# Without the 3D worlds of our routes, which are not in git (make worlds).
+# The server's image (Containerfile) on ghcr.io/<owner>/waaier, for x86-64 and
+# Arm, with the 3D worlds of our routes (worlds.yml): of main as main, each
+# time the test workflow passed there, so that a server that follows that tag
+# runs what was tested (docs/hosting.md, "From GitHub"); for a tag v1.2.0 as
+# 1.2.0 and latest; and by hand as the branch it runs on. Each also as its
+# commit, to go back to. The run's own token may write the package, nothing else.
 name: image
 on:
+  workflow_run:
+    workflows: [test]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
   push:
     tags: ['v*']
 permissions:
   contents: read
   packages: write
+# One after the other, so that the newest is the last to take the tag.
+concurrency: image-${{ github.ref }}
+env:
+  COMMIT: ${{ github.event.workflow_run.head_sha || github.sha }}
 jobs:
-  image:
-    runs-on: ubuntu-26.04
+  # Not after the tests of a pull request: one from a fork whose branch is called main counts as main above.
+  worlds:
+    if: github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request')
+    uses: ./.github/workflows/worlds.yml
+    with:
+      ref: ${{ github.event.workflow_run.head_sha || github.sha }}
+  build:
+    needs: worlds
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, on: ubuntu-26.04 }
+          - { arch: arm64, on: ubuntu-24.04-arm }
+    runs-on: ${{ matrix.on }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ env.COMMIT }}
+      - uses: actions/cache/restore@v6
+        with:
+          path: web/worlds
+          key: ${{ needs.worlds.outputs.key }}
+          fail-on-cache-miss: true
+      - name: The pictures made with a model, where the owner put them (docs/generate.md)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -o pipefail
+          releases=$(gh release list --limit 100 --json tagName --jq '.[].tagName')
+          if grep -qx pictures <<<"$releases"; then
+            gh release download pictures --pattern pictures.tar --output - | tar -x
+          else
+            echo "::notice::no release named pictures: the app paints its skies, textures and plants itself"
+          fi
       - name: Build and push
         env:
-          TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TOKEN: ${{ github.token }}
         run: |
           # The registry wants the name in lower case.
-          image=ghcr.io/$(printf %s "$GITHUB_REPOSITORY_OWNER" | tr '[:upper:]' '[:lower:]')/waaier
-          sha=$(git rev-parse --short HEAD)
+          image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/waaier
+          # The tests run in the build, as with make image. The source label
+          # ties the package to this repository.
+          docker build --pull -f Containerfile --build-arg GIT_SHA="${COMMIT::7}" \
+            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.revision="$COMMIT" \
+            -t "$image:${COMMIT::7}-${{ matrix.arch }}" .
+          # One that does not start is not for a server to fetch.
+          docker run -d --name waaier "$image:${COMMIT::7}-${{ matrix.arch }}"
+          for _ in $(seq 30); do ! docker exec waaier /waaier -healthcheck -addr 0.0.0.0:8111 || break; sleep 1; done
+          docker exec waaier /waaier -healthcheck -addr 0.0.0.0:8111 || { docker logs waaier; exit 1; }
+          printf %s "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$image:${COMMIT::7}-${{ matrix.arch }}"
+  # One name for both, once both are there: a server takes the one it runs on.
+  image:
+    needs: build
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          TOKEN: ${{ github.token }}
+        run: |
+          image=ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/waaier
           case "$GITHUB_REF" in
             refs/tags/v*) tags="${GITHUB_REF_NAME#v} latest" ;;
             *) tags=$(printf %s "$GITHUB_REF_NAME" | tr -c 'A-Za-z0-9_.-' '-') ;;
           esac
-          # The tests run in the build, as with make image. The source label
-          # ties the package to this repository.
-          docker build --pull -f Containerfile --build-arg GIT_SHA="$sha" \
-            --label org.opencontainers.image.source="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
-            --label org.opencontainers.image.revision="$GITHUB_SHA" \
-            -t "$image:$sha" .
           printf %s "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$image:$sha"
-          for t in $tags; do
-            docker tag "$image:$sha" "$image:$t"
-            docker push "$image:$t"
+          for t in "${COMMIT::7}" $tags; do
+            docker buildx imagetools create -t "$image:$t" "$image:${COMMIT::7}-amd64" "$image:${COMMIT::7}-arm64"
           done
-          echo "::notice::$image: $sha $tags"
+          echo "::notice::$image: ${COMMIT::7} $tags"

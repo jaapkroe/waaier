@@ -4,7 +4,8 @@
 // world built anew along it, in which the rider does not jump, and it is kept
 // as any other; where the next world does not come in time one turns round.
 // First past the edge of the world, on land the server makes; and over streets
-// made here, without a world: one turn takes the place of the other. Four
+// made here, without a world: one turn takes the place of the other. And past
+// the finish of a route, which one rides on from in the same way. Five
 // minutes: node test/ui/explore.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -42,6 +43,53 @@ async function streets({ page }) {
     await peek(page, 'app => app.finish({ drop: true })');
   }
   console.log('ok  right and then left goes left, left and then right goes right, by key and by button, whichever comes first');
+}
+
+// Past the finish of a route the road goes on, over streets made here: till there the profile has the whole route, as at the start, and no
+// turns to choose; from there on the road round me, and the three buttons. Nobody rides back, and the ride keeps its time.
+async function onwards({ page }) {
+  await peek(page, `async app => { const [{ graphOf, onward }, { build }] = await Promise.all([import('/js/engine/explore.js'), import('/js/engine/route.js')]);
+    const near = { x0: -4000, y1: 4000, w: 800, h: 800, cell: 10, at: () => 10 }, roads = [['tertiary', 'paved', [[0, -3900], [0, 500], [0, 3900]]], ['residential', 'paved', [[0, 500], [3900, 500]]]];
+    const route = build('Heuvel', Array.from({ length: 101 }, (_, i) => ({ lat: 52 + (i * 10 - 1000) / 111195.08, lon: 6, ele: 10 })));
+    app.start(true, { mode: 'ride', route: 'heuvel', finish: { laps: 1 }, even: false }, route);
+    window.on = onward(graphOf({ lat0: 52, lon0: 6, near, roads }), route, app.session.ends); }`);
+  const now = () => peek(page, `app => { const s = app.session, r = s.route, i = Math.floor(s.ride.d / 10); return { d: s.ride.d, y: (r.lat[i] - 52) * 111195, ends: s.ends, fin: s.times.fin, turns: document.querySelectorAll('.turns .btn').length,
+    zoom: document.querySelector('.course').dataset.zoom, says: document.querySelector('.course').innerText, flag: document.querySelector('.moment')?.innerText || '' }; }`);
+  await until('riding', () => peek(page, 'app => app.session.rec.samples.length > 1'));
+  const start = await now();
+  assert.deepEqual([start.zoom, start.turns, Math.round(start.ends)], ['all', 0, 1000]);
+  await peek(page, 'app => { const s = app.session; s.goOn(window.on); s.ride.d = s.ends - 40; }');
+  assert.equal((await now()).turns, 0, 'not before the line');
+  let flag = '';
+  await until('the buttons', async () => { const x = await now(); flag ||= /^Finish!/.test(x.flag) ? x.flag : ''; return x.turns === 3; });
+  assert.match(flag, /De weg gaat door: kies zelf waarheen/);
+  const past = await now();
+  assert.equal(past.zoom, 'near');
+  assert.ok(past.fin > 0 && past.d > past.ends, JSON.stringify(past));
+  await shot('past-the-finish');
+  await until('on', async () => (await now()).d > past.ends + 120);
+  const far = await now();
+  assert.ok(far.y > 100, `on past the line, not back: ${far.y} m`);
+  await page.keyboard.press(KEYS.right);
+  assert.equal(await peek(page, 'app => app.session.explorer.turns(app.session.ride.d).chosen'), 'right');
+  await page.locator('.course').click();
+  await until('how far it is explored', async () => /km verkend/.test((await now()).says));
+  await peek(page, 'app => app.finish({ drop: true })');
+  console.log('ok  past the finish of a route the road goes on, with the three buttons; until there the whole route on the profile');
+}
+
+// The same on a real route in 3D: its roads come some way before the end, and its world is drawn on past it.
+async function finish({ page }) {
+  await peek(page, `async app => { const { unpack } = await import('/js/engine/route.js');
+    app.start(true, { mode: 'ride', route: '${ROUTE}', finish: { laps: 1 }, even: false, sky: {} }, unpack(await (await fetch('/roads/${ROUTE}.json')).json())); }`);
+  await until('its world', () => peek(page, "app => app.session.rec.samples.length > 1 && !document.querySelector('.world3d')?.hidden"), 90000);
+  await peek(page, 'app => { const s = app.session; s.ride.d = s.ends - 90; }');
+  await until('the roads past the end', () => peek(page, 'app => app.session.explorer'), 90000);
+  await until('the buttons', () => peek(page, "app => app.session.ride.d > app.session.ends && document.querySelectorAll('.turns .btn').length === 3"));
+  await until('a world built round me, and on in it', () => peek(page, `app => { const { ride: { d }, ends } = app.session; return d > ends + 120 && !document.querySelector('.world3d').hidden; }`), 90000);
+  await shot('finish');
+  await peek(page, 'app => app.finish({ drop: true })');
+  console.log('ok  past the finish of a real route, in its world');
 }
 
 // Past the edge of the world: the server (one that is played) is asked for the land beside it, the nearest square first and one at a time, and
@@ -187,7 +235,8 @@ try {
   a = await rider(b, 'Jaap', { ftp: 260, color: 0, kg: 75 }, { set });
   await demo(a.page);
   await streets(a);
-  if (world(ROUTE)) await tour(a); else skip(ROUTE, 'exploring its world');
+  await onwards(a);
+  if (world(ROUTE)) { await finish(a); await tour(a); } else skip(ROUTE, 'exploring its world');
   assert.deepEqual(a.errors, []);
 } catch (e) {
   await shot('failed').catch(() => {});

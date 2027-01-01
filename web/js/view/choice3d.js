@@ -7,28 +7,33 @@ import { served } from '../worlds.js';
 
 // World3D, null until its code is here: load3d fetches it, as a ride in 3D is
 // planned or begins. False where it did not come (no network): the next one
-// asks again.
+// asks again. Or where it does not fit the page, one from before a deploy,
+// which stays so until the app is loaded again (main.js's newer).
 export let World3D = null;
 let coming = null;
-export const load3d = () => (coming ||= import('./world3d.js').then(m => { World3D = m.World3D; return true; }, err => { console.warn('3D:', err); coming = null; return false; }));
+export const load3d = () => (coming ||= import('./world3d.js').then(m => { World3D = m.World3D; return true; },
+  err => { console.warn('3D:', err); coming = null; app.mixed(); return false; }));
 
 // The world of a route: its id for one of ours that has one (`world` in
 // routes.json; web/worlds/<id>.bin); for one of one's own that the server
 // baked, once it is there (worlds.js), 'gpx:' and its key.
 export const worldOf = (id, route) => (id === 'gpx' ? served(route) : app.roads.find(r => r.id === id)?.world ? id : null);
 
-// ... and that of a ride (session.js): of who explores the file of the land they began in.
-export const worldFor = s => (s.explorer ? s.explorer.graph.url : worldOf(s.plan?.route, s.route));
+// ... and that of a ride (session.js): of who explores from the start the file of the land they began in.
+export const worldFor = s => (s.roams ? s.explorer.graph.url : worldOf(s.plan?.route, s.home));
 
 // Where the world of one of ours is.
 export const worldUrl = id => new URL(`../../worlds/${id}.bin`, import.meta.url).href;
 
-// How sharp: pixels to a CSS pixel. Unless chosen the screen's own, 1 to 2; a
-// choice goes above the screen's too, and is then drawn finer than it shows
-// (smoother edges). Below 1 for a weak GPU; while frames are slow it goes
-// coarser by itself (engine/pace.js).
+// How many pixels are drawn to a CSS pixel; upscale.js brings them to those of
+// the screen. Unless chosen the screen's own, but FINE on a finer one, a phone's,
+// a tablet's or a laptop's: brought to that it shows edges as sharp as 2 that is only
+// stretched, for some half the work; at the low detail fewer still, as the pixels are most of the work. A choice goes above the screen's too, and
+// is then drawn finer than it shows (smoother edges). Below 1 for a weak GPU;
+// while frames are slow it goes coarser by itself (engine/pace.js).
 export const SCALES = [0.5, 0.75, 1, 1.5, 2];
-export const screenScale = () => Math.min(SCALES.at(-1), Math.max(1, devicePixelRatio || 1));
+const FINE = [1, 1.5, 1.5]; // at each detail
+export const screenScale = (detail = detail3d()) => Math.min(FINE[detail], Math.max(1, devicePixelRatio || 1));
 // The one chosen (the nearest of SCALES, as an older app kept others too), or 0: by the screen.
 export function scale3d() {
   const v = store.get('scale3d');

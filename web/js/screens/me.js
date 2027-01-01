@@ -260,7 +260,7 @@ async function copyLog() {
 // Why there is no Bluetooth here, and where there is. Every browser on an
 // iPhone is Safari inside; the app (docs/apps.md) brings Bluetooth, and its
 // user agent ends in Velovous/<version>, on Android too; that of an app until 1.1,
-// which shows the site, in Waaier/<version>. A web app on the home screen has the
+// which shows the site, in Velovous/<version>. A web app on the home screen has the
 // same icon as the app, and no Bluetooth either. Elsewhere: Firefox has none;
 // Chrome on Linux has it behind a switch; a laptop may have no Bluetooth LE,
 // or the browser may not use it. why: sensors.none, or 'api' when the
@@ -287,7 +287,7 @@ function noBluetooth(app, why) {
       'Dieses Gerät hat kein Bluetooth LE, also keinen Trainer.', 'Cet appareil n’a pas de Bluetooth LE, donc pas de home-trainer.') + rest,
       h('p', {}, dongle));
   }
-  if (/ (Velovous|Waaier)\//.test(ua)) {
+  if (/ (Velovous|Velovous)\//.test(ua)) {
     // Its Bluetooth is there, so the phone holds it back.
     if (why !== 'api') {
       return box((/Android/.test(ua) ? T('Velovous mag Bluetooth niet gebruiken. Open de instellingen van de app, kies Machtigingen en sta Apparaten in de buurt toe.',

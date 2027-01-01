@@ -10,7 +10,7 @@ with them, each seed of each into DIR, to choose from.
 
 A picture is a photo of its material straight from above, or of a wall or roof straight on, in its own colours, its
 edges meeting the other side's. Its patches of light, dark or colour, of a quarter of its width and more, are evened
-out, so that laid side by side it shows no pattern.
+out, so that laid side by side it shows no pattern. What has a photo in web/photos/ (scans.py) is shown by that instead.
 """
 import argparse, json, os, subprocess, sys
 
@@ -18,7 +18,6 @@ import numpy as np
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(__file__))
-from model import Model
 
 # How big each picture is made (px); and of each list, where it is and how big its pictures are kept (px), smaller for
 # the riders and signs, which are seen small.
@@ -135,6 +134,7 @@ def main():
         raise SystemExit(f"no words for {', '.join(sorted(missing))}")
     if args.only:
         names = [n for n in names if n in args.only.split(",")]
+    from model import Model  # here, for leaves.py uses the rest without a GPU
     m = Model([LOOK.format(what=WORDS[n][0]) for n in names])
     os.makedirs(args.out, exist_ok=True)
     for name in names:

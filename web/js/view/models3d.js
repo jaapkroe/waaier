@@ -5,7 +5,8 @@
 //
 // A corner has its place, the way it faces, what paint it has (PAINTS: the
 // first four are the one's own colours) and how it moves (JOINTS), about
-// which point. shaders/actors.js reads both lists.
+// which point. shaders/actors.js reads both lists. People are folk.js's.
+import { FOLK, someone } from './folk.js';
 
 export const LEVELS = 3; // 0 near by, 1 further on, 2 far off
 export const CORNER = 10; // numbers to a corner: place, normal, paint + 32 × joint, the joint's point
@@ -17,18 +18,17 @@ const FIXED = {
   hoof: ['#4a423c', 0], beak: ['#d9912f', 0], bill: ['#b4452f', 0], pale: ['#ece8dd', 0], pink: ['#cf9d92', 0], steel: ['#b4b9bb', 0.4],
   wood: ['#a58c68', 0], eye: ['#1d1a18', 0.3], orange: ['#d9812a', 0.3], horn: ['#cdbfa0', 0.1], black: ['#26282a', 0.1], red: ['#b03a30', 0], lip: ['#b0665a', 0],
 };
-export const PAINTS = ['a', 'b', 'c', 'd', ...Object.keys(FIXED), 'shin', 'sleeve'];
+export const PAINTS = ['a', 'b', 'c', 'd', ...Object.keys(FIXED)];
 export const FIXED_AT = 4;
 export const fixed = Object.values(FIXED).map(([c, shine]) => [...[1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), shine]);
 const PAINT = Object.fromEntries(PAINTS.map((k, i) => [k, i]));
 
 // How a corner moves: head: an animal's, down to the grass and up again;
-// tail; legA, legB: a leg, and one that goes the other way; wheel; arm,
-// fore: a person's upper arm and forearm; wing, tip: a bird's, near the body
-// and further out; span: to its side by half the width it
-// is told. hat, long, horns: there or not, by the one's options, of value 1, 2 and 4. cloth: a flag's, how far from its stick (0..1), how
+// tail; legA, legB: a leg, and one that goes the other way; wheel; wing,
+// tip: a bird's, near the body and further out; span: to its side by half the
+// width it is told. horns: there or not. cloth: a flag's, how far from its stick (0..1), how
 // long it is and how high the middle of its hem hangs on the stick: the wind lifts it.
-export const JOINTS = ['none', 'head', 'tail', 'legA', 'legB', 'wheel', 'arm', 'fore', 'wing', 'tip', 'span', 'hat', 'long', 'horns', 'cloth'];
+export const JOINTS = ['none', 'head', 'tail', 'legA', 'legB', 'wheel', 'wing', 'tip', 'span', 'horns', 'cloth'];
 const JOINT = Object.fromEntries(JOINTS.map((k, i) => [k, i]));
 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -280,6 +280,26 @@ function monkey(level) {
   return { shape: S, head: [0.06, 0.46, 0.5, 0], walks: 0 };
 }
 
+// A marmot: sitting up to look round, and down on its four feet to graze. So all
+// of it but its rump, hind feet and tail moves with its head, about its hips.
+function marmot(level) {
+  const S = new Shape(), n = [10, 7, 5][level], few = [6, 5, 3][level], J = ['head', 0, -0.08, 0.1];
+  S.egg([0, -0.1, 0.105], [0.1, 0.125, 0.1], n, [6, 4, 3][level], 'a');
+  S.tube([[0, -0.09, 0.08, 0.085, 0.09], [0, -0.07, 0.18, 0.095, 0.095], [0, -0.03, 0.29, 0.078, 0.075], [0, 0, 0.37, 0.055, 0.055], [0, 0.015, 0.42, 0.045, 0.045]], n, 'a', J);
+  S.egg([0, 0.035, 0.45], [0.046, 0.062, 0.046], few + 2, [5, 4, 3][level], 'b', J);
+  if (level < 2) S.egg([0, 0.085, 0.437], [0.029, 0.03, 0.027], 6, 4, 'c', J);
+  S.tube([[0, -0.19, 0.06, 0.03], [0, -0.28, 0.045, 0.036], [0, -0.37, 0.04, 0.026], [0, -0.41, 0.045, 0.006]], few, i => (i ? 'b' : 'a'), ['tail', 0, -0.19, 0.06]);
+  for (const e of SIDES) {
+    S.tube([[e * 0.05, -0.13, 0.14, 0.02, 0.03], [e * 0.078, -0.07, 0.1, 0.036, 0.055], [e * 0.09, 0, 0.04, 0.03, 0.03], [e * 0.085, 0.05, 0.015, 0.02, 0.013]], few, 'a');
+    if (level < 2) {
+      S.tube([[e * 0.03, -0.03, 0.345, 0.02], [e * 0.058, 0.01, 0.318, 0.03], [e * 0.06, 0.055, 0.298, 0.021], [e * 0.045, 0.1, 0.295, 0.014]], 5, i => (i > 1 ? 'b' : 'a'), J);
+      S.egg([e * 0.04, 0.01, 0.482], [0.012, 0.009, 0.015], 5, 3, 'a', J);
+    }
+    if (!level) S.egg([e * 0.038, 0.066, 0.462], [0.007, 0.008, 0.008], 5, 3, 'eye', J);
+  }
+  return { shape: S, head: [-0.08, 0.1, 1.2, 0], walks: 0 };
+}
+
 // Birds on their feet or on the water. body: [half long, half wide, half
 // high], at `up` m; neck: rows [y, z, r]; head: its half length; bill: [long, thick, paint];
 // legs: their paint, or none on the water; rump: how far the tail goes, and up.
@@ -360,126 +380,7 @@ function flying(name, level) {
   return { shape: S, head: [0, 0, 0, 0], walks: 0 };
 }
 
-// ---------- people ----------
-
-// Of each build, m: how high it is to the crotch (legs) and the shoulders (back), half as wide at those, the waist and the hips; how
-// thick its limbs are and how large its head is over a man's; bust. A man is 1.77 m, a woman 1.67, a child 1.2, with its large head.
-const BUILDS = {
-  person: { legs: 0.83, back: 1.44, wide: 0.188, waist: 0.15, hips: 0.166, limbs: 1, head: 1, beard: true },
-  woman: { legs: 0.79, back: 1.35, wide: 0.163, waist: 0.124, hips: 0.17, limbs: 0.88, head: 0.96, bust: 0.016 },
-  skirt: { legs: 0.79, back: 1.35, wide: 0.163, waist: 0.124, hips: 0.17, limbs: 0.88, head: 0.96, bust: 0.016, skirt: true },
-  child: { legs: 0.52, back: 0.93, wide: 0.13, waist: 0.112, hips: 0.12, limbs: 0.72, head: 0.88 },
-};
-export const FOLK = Object.keys(BUILDS);
-// A head, m over its chin: [up, half as wide, how far it comes forward and back], and the hair over it, whose front lies in the
-// face where that has none.
-const SKULL = [[0, 0.026, 0.074, 0.01], [0.022, 0.05, 0.087, -0.035], [0.05, 0.062, 0.091, -0.062], [0.078, 0.069, 0.09, -0.076], [0.104, 0.074, 0.088, -0.086],
-  [0.13, 0.075, 0.08, -0.092], [0.154, 0.076, 0.092, -0.094], [0.182, 0.072, 0.086, -0.09], [0.212, 0.052, 0.058, -0.066], [0.232, 0.016, 0.02, -0.024]];
-const HAIR = [[0.062, 0.045, -0.03, -0.088], [0.1, 0.08, -0.02, -0.1], [0.135, 0.084, 0.0, -0.105], [0.165, 0.085, 0.045, -0.106], [0.182, 0.082, 0.094, -0.102],
-  [0.215, 0.064, 0.074, -0.082], [0.244, 0.02, 0.024, -0.03]];
-const LONG = [[0.19, 0.084, 0.03, -0.1], [0.11, 0.094, 0.01, -0.112], [0.02, 0.1, -0.005, -0.112], [-0.07, 0.096, -0.02, -0.112], [-0.13, 0.05, -0.05, -0.1]];
-const BEARD = [[-0.008, 0.03, 0.08, 0.0], [0.012, 0.052, 0.095, -0.02], [0.044, 0.066, 0.097, -0.01], [0.072, 0.0705, 0.074, 0.0]];
-const CAP = [[0.168, 0.085, 0.1, -0.106], [0.2, 0.083, 0.098, -0.1], [0.234, 0.064, 0.07, -0.078], [0.252, 0.016, 0.02, -0.02]];
-const BRIM = [[0.176, 0.18, 0.19, -0.185], [0.184, 0.09, 0.104, -0.108], [0.232, 0.08, 0.09, -0.094], [0.246, 0.03, 0.03, -0.034]];
-
-// Someone: a top (a), trousers or a skirt (b), skin (c) and hair (d); bare shins and forearms, a cap, long hair, and a beard or a tail
-// of hair (horns) as its options have it. The arms hang; the shader raises them and turns the head (JOINTS), about the points `head` has.
-const person = build => level => {
-  const S = new Shape(), B = BUILDS[build], far = level > 1, n = [12, 8, 4][level], limb = [8, 5, 3][level], k = B.limbs, open = { ends: [false, false] };
-  const up = v => B.legs + (B.back - B.legs) * v, few = (rows, keep) => (level ? rows.filter((_, i) => keep.includes(i)) : rows);
-  const w = B.wide, bust = B.bust || 0, chin = B.back + 0.1 * B.head, neck = ['head', 0, 0, chin + 0.02];
-  // The top, with its hem over the hips; far off with the hips in one.
-  const top = [[0, 0, up(0.08), B.hips * 1.06, B.hips * 0.75], [0, 0, up(0.22), B.hips * 1.03, B.hips * 0.72], [0, 0.004, up(0.45), B.waist * 1.03, B.waist * 0.74],
-    [0, 0.01, up(0.62), (B.waist + w) / 2, w * 0.58], [0, 0.012 + bust, up(0.77), w * 0.93, w * 0.63 + bust], [0, 0.002, up(0.92), w * 0.97, w * 0.56],
-      [0, -0.008, up(1), w * 0.84, w * 0.43],
-    [0, -0.01, up(1.055), w * 0.5, w * 0.34], [0, -0.006, up(1.09), 0.066 * B.head, 0.062 * B.head]];
-  if (far) S.tube([[0, 0, up(-0.02), B.hips, B.hips * 0.7], top[2], top[4], top[7]], n, i => (i < 1 && !B.skirt ? 'b' : 'a'),
-    undefined, { pow: 2.3, ends: [false, false] });
-  else {
-    S.tube(few(top, [0, 2, 4, 6, 8]), n, 'a', undefined, { pow: 2.35, ends: [false, false] });
-    // Its hem from below, the collar, and the neck.
-    if (!level) S.tube([[0, 0, up(0.1), B.hips * 0.88, B.hips * 0.6], [0, 0, up(0.08), B.hips * 1.06, B.hips * 0.75]], n, 'a', undefined, { pow: 2.35, ...open });
-    if (!level) S.tube([[0, -0.006, up(1.075), 0.076 * B.head, 0.07 * B.head], [0, -0.004, up(1.075) + 0.018, 0.069 * B.head, 0.066 * B.head],
-      [0, -0.004, up(1.075) + 0.01, 0.05 * B.head, 0.05 * B.head]], n, 'a', undefined, open);
-    S.tube([[0, -0.008, up(1.04), 0.054 * B.head, 0.054 * B.head], [0, 0.004, chin + 0.035, 0.05 * B.head, 0.052 * B.head]], limb, 'c', undefined, open);
-  }
-  if (B.skirt) S.tube(few([[0, 0, B.legs * 0.6, 0.235, 0.205], [0, 0, B.legs * 0.8, 0.205, 0.17], [0, 0, B.legs, 0.18, 0.138], [0, 0, up(0.3),
-    B.waist * 1.1, B.waist * 0.8]], [0, 2, 3]), n, 'b', undefined, open);
-  else if (!far) S.tube(few([[0, 0, B.legs - 0.03, 0.02, 0.05], [0, 0, B.legs - 0.01, B.hips * 0.8, B.hips * 0.6], [0, -0.004, B.legs + 0.05, B.hips, B.hips * 0.71],
-    [0, 0, up(0.18), B.hips * 0.95, B.hips * 0.67]], [0, 2, 3]), n, 'b', undefined, { pow: 2.2, ends: [true, false] });
-
-  // The head: rings of its outline, [up, half as wide, forward, back].
-  const round = (rows, m, paint, joint, ends) => S.skin(rows.map(([z, x, f, b]) => Array.from({ length: m }, (_, i) => {
-    const a = ((i + 0.5) / m) * 2 * Math.PI, y = Math.sin(a), mid = Math.min(0, (f + b) / 2);
-    return [Math.cos(a) * x * B.head, (y > 0 ? mid + (f - mid) * y : mid + (mid - b) * y) * B.head, chin + z * B.head];
-  })), paint, joint, ends);
-  const at = (x, y, z) => [x * B.head, y * B.head, chin + z * B.head], egg = (p, r, m, q, paint) => S.egg(at(...p), r.map(v => v * B.head), m, q, paint, neck);
-  const on = name => [name, ...neck.slice(1)], m = [12, 8, 5][level];
-  if (far) round([0, 4, 7, 9].map(i => SKULL[i]), m, (i, q) => (i > 1 || (i && q > 2) ? 'd' : 'c'), neck);
-  else {
-    round(few(SKULL, [0, 2, 5, 7, 9]), m, 'c', neck);
-    round(few(HAIR, [1, 3, 4, 5, 6]), m, 'd', neck, [false, true]);
-    round(few(LONG, [0, 1, 3, 4]).reverse(), level ? 6 : 10, 'd', on('long'), [true, false]);
-    if (B.beard) round(few(BEARD, [0, 1, 3]), m, 'd', on('horns'), [true, false]);
-    else S.tube(few([[0, -0.085, 0.19, 0.024], [0, -0.135, 0.18, 0.03], [0, -0.158, 0.1, 0.028], [0, -0.14, 0.0, 0.022], [0, -0.13, -0.06, 0.006]],
-      [0, 1, 3, 4]).map(([x, y, z, r]) => [...at(x, y, z), r * B.head]),
-      level ? 4 : 6, 'd', on('horns'));
-    if (B.beard || build === 'child') {
-      round(few(CAP, [0, 1, 3]), m, 'a', on('hat'), [false, true]);
-      S.tube([[...at(0, 0.075, 0.178), 0.078 * B.head, 0.01], [...at(0, 0.185, 0.163), 0.052 * B.head, 0.005]], level ? 4 : 6, 'a', on('hat'), { ends: [false, true] });
-    } else round(BRIM, m, 'pale', on('hat'));
-  }
-  if (!level) {
-    S.tube([[0, 0.084, 0.142, 0.009, 0.01], [0, 0.1, 0.112, 0.0115, 0.012], [0, 0.108, 0.088, 0.0165, 0.013],
-      [0, 0.092, 0.078, 0.012, 0.008]].map(([x, y, z, a, b]) => [...at(x, y, z), a * B.head, b * B.head]), 6, 'c', neck);
-    egg([0, 0.0885, 0.05], [0.025, 0.008, 0.0075], 6, 4, 'lip');
-    for (const e of SIDES) {
-      egg([e * 0.031, 0.0795, 0.127], [0.0125, 0.0075, 0.0055], 6, 3, 'pale');
-      egg([e * 0.0305, 0.0855, 0.1275], [0.0062, 0.0035, 0.0056], 5, 2, 'eye');
-      egg([e * 0.033, 0.0885, 0.149], [0.0175, 0.0055, 0.0038], 5, 2, 'd');
-      egg([e * 0.077, -0.006, 0.112], [0.008, 0.017, 0.029], 5, 4, 'c');
-    }
-  }
-
-  const joint = [w + 0.002, up(0.955)], elbow = [w + 0.03, joint[1] - 0.27 * (B.back - B.legs) / 0.61], L = (B.back - B.legs) / 0.61;
-  for (const e of SIDES) {
-    // A leg, to the knee in what one wears, below it as its options have it; and its shoe, on a sole.
-    const x = e * B.hips * 0.52, knee = B.legs * 0.585, foot = 0.045 * k ** 0.5 + 0.03, bare = B.skirt ? 'c' : 'shin';
-    const thigh = [[x, 0, B.legs + 0.03, 0.086 * k, 0.094 * k], [x * 1.03, 0.004, B.legs * 0.87, 0.081 * k, 0.086 * k],
-      [x * 1.08, 0.012, knee + 0.03, 0.067 * k, 0.07 * k]];
-    const shin = [[x * 1.08, 0.012, knee + 0.035, 0.055 * k, 0.058 * k], [x * 1.1, 0.016, knee - 0.03, 0.051 * k, 0.056 * k],
-      [x * 1.12, -0.004, B.legs * 0.43, 0.0545 * k, 0.061 * k],
-      [x * 1.15, -0.012, B.legs * 0.25, 0.043 * k, 0.047 * k], [x * 1.17, -0.012, foot, 0.036 * k, 0.041 * k]];
-    if (far) S.tube([thigh[0], shin[1], [x * 1.17, 0, 0, 0.045 * k, 0.07 * k]], limb, i => (i ? bare : 'b'), undefined, open);
-    else {
-      if (!B.skirt) S.tube(few(thigh, [0, 2]), limb, 'b', undefined, open);
-      S.tube(few(shin, [0, 2, 4]), limb, bare, undefined, open);
-      const shoe = [[x * 1.18, -0.085, 0.045, 0.024, 0.03], [x * 1.18, -0.07, 0.048, 0.035, 0.046], [x * 1.2, 0.0, 0.052, 0.041, 0.05],
-        [x * 1.26, 0.085, 0.036, 0.045, 0.034], [x * 1.3, 0.155, 0.027, 0.037, 0.025],
-        [x * 1.3, 0.185, 0.022, 0.014, 0.014]].map(([a, b, z, u, v]) => [a, b * k ** 0.6, z, u * k ** 0.5, v]);
-      S.tube(few(shoe, [0, 2, 3, 5]), limb, (_, q) => (q < limb / 2 ? 'trim' : 'pale'), undefined, { pow: 2.6 });
-    }
-    // An arm: a round shoulder, a sleeve that ends over the elbow, a forearm, and a hand with its thumb.
-    const [sx, sz] = joint, [ex, ez] = elbow, J = ['arm', e * sx, 0, sz], K = ['fore', e * ex, -0.01, ez];
-    const upper = (z, r, out) => [e * (sx + out), -0.002, sz + z * L, r * k], lower = (z, y, r, r2 = r, out = 0) => [e * (ex + out),
-      -0.01 + y, ez + z * L, r * k, r2 * k];
-    S.tube(far ? [upper(0.03, 0.05, -0.02), [e * ex, -0.01, ez, 0.042 * k]] : few([upper(0.042, 0.02, -0.055), upper(0.034, 0.045, -0.03),
-      upper(-0.005, 0.0525, -0.002), upper(-0.07, 0.0515, 0.012),
-      upper(-0.16, 0.0505, 0.023)], [0, 2, 4]), limb, 'a', J, open);
-    if (!far) S.tube([upper(-0.145, 0.045, 0.022), [e * ex, -0.01, ez, 0.0395 * k], ...(level ? [] : [[e * ex, -0.008, ez - 0.012, 0.03 * k]])],
-      limb, 'sleeve', J, open);
-    S.tube(far ? [lower(0.02, 0, 0.04), lower(-0.39, 0.03, 0.02)] : few([lower(0.02, 0, 0.036), lower(-0.03, 0.003, 0.041), lower(-0.09, 0.008, 0.0405),
-      lower(-0.17, 0.016, 0.032), lower(-0.245, 0.024, 0.0245, 0.028)], [0, 2, 4]),
-      limb, 'sleeve', K, open);
-    if (far) continue;
-    S.tube(few([lower(-0.235, 0.023, 0.02, 0.026), lower(-0.27, 0.027, 0.0185, 0.037), lower(-0.32, 0.032, 0.0165, 0.042, -0.003),
-      lower(-0.365, 0.034, 0.014, 0.038, -0.008), lower(-0.415, 0.03, 0.009, 0.022, -0.014)],
-      [0, 2, 4]), limb, 'c', K, { ends: [false, true] });
-    if (!level) S.tube([lower(-0.262, 0.045, 0.011, 0.012, -0.004), lower(-0.3, 0.071, 0.0115, 0.0115, -0.012), lower(-0.34, 0.078, 0.007, 0.007, -0.018)],
-      5, 'c', K, { ends: [false, true] });
-  }
-  return { shape: S, head: [...joint, ...elbow], walks: 0 };
-};
+// ---------- what people hold up ----------
 
 // An umbrella, on its stick, held up beside who stands under it.
 function umbrella(level) {
@@ -512,84 +413,112 @@ function flag(level) {
 // From the front to the back, m. low: rows of the body [y, top, half wide,
 // bottom]; cabin: rows [y, roof, half wide at the glass's top], the first
 // and the last on the body (where the windscreen and the rear window meet
-// it), belt: where the glass begins; pillars: rows of the cabin beside which
-// the side is painted; panel: no glass behind row `panel`. axles, wheel: its radius.
-const CARS = {
-  hatch: { low: [[2.02, 0.56, 0.6, 0.3], [1.97, 0.68, 0.74, 0.22], [1.78, 0.79, 0.84, 0.19], [1.25, 0.9, 0.87, 0.18], [0.82, 0.965, 0.88, 0.18], [0, 0.95, 0.88, 0.18],
-    [-0.9, 0.97, 0.88, 0.18], [-1.55, 0.99, 0.87, 0.2], [-1.88, 0.98, 0.81, 0.26], [-2.0, 0.84, 0.76, 0.3], [-2.02, 0.6, 0.72, 0.32]],
-    cabin: [[0.98, 0.95, 0.73], [0.16, 1.4, 0.6], [-0.35, 1.475, 0.6], [-1.2, 1.455, 0.58], [-1.62, 1.4, 0.55], [-1.93, 0.98, 0.66]], belt: 0.95, pillars: [2, 4],
-      axles: [1.27, -1.26], wheel: 0.315 },
-  estate: { low: [[2.32, 0.55, 0.62, 0.3], [2.26, 0.68, 0.77, 0.21], [2.05, 0.77, 0.87, 0.18], [1.45, 0.88, 0.9, 0.17], [0.98, 0.945, 0.91, 0.17],
-    [0, 0.93, 0.91, 0.17], [-1.1, 0.95, 0.91, 0.17], [-1.85, 0.97, 0.9, 0.19], [-2.17, 0.97, 0.83, 0.26], [-2.3, 0.83, 0.78, 0.3], [-2.32, 0.58, 0.74, 0.32]],
-    cabin: [[1.14, 0.93, 0.76], [0.26, 1.38, 0.62], [-0.3, 1.465, 0.62], [-1.2, 1.455, 0.61], [-1.92, 1.4, 0.57], [-2.24, 0.96, 0.68]], belt: 0.935, pillars: [2, 3],
-      axles: [1.42, -1.38], wheel: 0.33 },
-  suv: { low: [[2.22, 0.62, 0.66, 0.36], [2.17, 0.8, 0.79, 0.28], [1.96, 0.95, 0.89, 0.25], [1.4, 1.04, 0.92, 0.25], [0.98, 1.09, 0.93, 0.25], [0, 1.07, 0.93, 0.25],
-    [-1.1, 1.09, 0.93, 0.25], [-1.8, 1.1, 0.92, 0.27], [-2.08, 1.09, 0.85, 0.32], [-2.2, 0.92, 0.8, 0.36], [-2.22, 0.66, 0.76, 0.38]],
-    cabin: [[1.12, 1.08, 0.77], [0.36, 1.56, 0.64], [-0.2, 1.655, 0.65], [-1.2, 1.64, 0.63], [-1.78, 1.57, 0.6], [-2.12, 1.09, 0.7]], belt: 1.075, pillars: [2, 4],
-      axles: [1.36, -1.32], wheel: 0.37, sill: true },
-  van: { low: [[2.64, 0.6, 0.72, 0.32], [2.58, 0.84, 0.86, 0.26], [2.36, 1.04, 0.96, 0.24], [1.95, 1.16, 0.99, 0.24], [1.6, 1.2, 1, 0.24], [0.6, 1.2, 1, 0.24],
+// it), belt: where the glass begins; glass: from this row on its side is
+// painted, and the rear window too where it is a panel van's (panel). axles, wheel: its
+// radius. What lies on it without a shape of its own is drawn for each pixel
+// (CAR in shaders/actors.js), out of `on`: the front, the middle and the back edge
+// of its doors, y; its head lamps and its tail lamps [x, z, half wide, half high] and its grille [half wide, z, half high].
+export const CARS = {
+  hatch: { low: [[2.03, 0.64, 0.56, 0.26], [2.0, 0.75, 0.7, 0.2], [1.9, 0.82, 0.8, 0.18], [1.62, 0.885, 0.86, 0.17], [1.2, 0.935, 0.88, 0.17], [0.85, 0.965, 0.88, 0.17],
+    [0, 0.955, 0.88, 0.17], [-0.95, 0.975, 0.88, 0.17], [-1.55, 0.995, 0.865, 0.19], [-1.88, 0.985, 0.8, 0.25], [-2.0, 0.86, 0.75, 0.28], [-2.03, 0.64, 0.7, 0.3]],
+    cabin: [[1.02, 0.945, 0.74], [0.2, 1.4, 0.605], [-0.3, 1.475, 0.605], [-1.2, 1.455, 0.585], [-1.66, 1.4, 0.555], [-1.93, 0.99, 0.67]], belt: 0.95, glass: 3,
+    axles: [1.27, -1.26], wheel: 0.315, on: { doors: [0.78, -0.22, -1.02], head: [0.6, 0.715, 0.17, 0.062], tail: [0.63, 0.84, 0.14, 0.085], grille: [0.36, 0.665, 0.035] } },
+  estate: { low: [[2.33, 0.64, 0.58, 0.26], [2.3, 0.74, 0.73, 0.2], [2.18, 0.81, 0.83, 0.17], [1.82, 0.87, 0.89, 0.16], [1.4, 0.91, 0.91, 0.16], [1, 0.945, 0.91, 0.16],
+    [0, 0.935, 0.91, 0.16], [-1.1, 0.955, 0.91, 0.16], [-1.85, 0.975, 0.895, 0.18], [-2.17, 0.97, 0.83, 0.25], [-2.3, 0.85, 0.78, 0.28], [-2.33, 0.62, 0.73, 0.3]],
+    cabin: [[1.18, 0.93, 0.77], [0.3, 1.38, 0.625], [-0.28, 1.465, 0.625], [-1.78, 1.42, 0.595], [-1.98, 1.39, 0.58], [-2.24, 0.965, 0.69]], belt: 0.935,
+    glass: 3, axles: [1.42, -1.38], wheel: 0.33, rails: true,
+    on: { doors: [0.92, -0.14, -1.06], head: [0.62, 0.705, 0.18, 0.055], tail: [0.62, 0.83, 0.18, 0.065], grille: [0.38, 0.645, 0.06] } },
+  suv: { low: [[2.23, 0.72, 0.6, 0.34], [2.2, 0.88, 0.75, 0.27], [2.08, 0.97, 0.86, 0.25], [1.75, 1.025, 0.915, 0.24], [1.35, 1.06, 0.93, 0.24], [0.98, 1.09, 0.93, 0.24],
+    [0, 1.075, 0.93, 0.24], [-1.1, 1.095, 0.93, 0.24], [-1.8, 1.11, 0.915, 0.26], [-2.08, 1.1, 0.85, 0.32], [-2.2, 0.95, 0.8, 0.35], [-2.23, 0.72, 0.75, 0.37]],
+    cabin: [[1.14, 1.075, 0.78], [0.38, 1.56, 0.645], [-0.18, 1.655, 0.65], [-1.2, 1.64, 0.635], [-1.82, 1.57, 0.605], [-2.12, 1.1, 0.71]], belt: 1.075, glass: 3,
+    axles: [1.36, -1.32], wheel: 0.37, sill: true, rails: true,
+    on: { doors: [0.86, -0.18, -1.02], head: [0.63, 0.85, 0.17, 0.052], tail: [0.66, 0.96, 0.13, 0.1], grille: [0.4, 0.76, 0.085] } },
+  van: { low: [[2.65, 0.76, 0.7, 0.3], [2.62, 0.96, 0.85, 0.26], [2.45, 1.09, 0.95, 0.24], [2.05, 1.17, 0.99, 0.24], [1.6, 1.2, 1, 0.24], [0.6, 1.2, 1, 0.24],
     [-1.2, 1.2, 1, 0.24], [-2.4, 1.2, 1, 0.26], [-2.62, 1.2, 0.97, 0.32], [-2.65, 0.6, 0.94, 0.36]],
-    cabin: [[2.02, 1.17, 0.88], [1.2, 2.12, 0.8], [0.85, 2.31, 0.83], [0.4, 2.35, 0.85], [-2.35, 2.33, 0.85], [-2.612, 1.2, 0.93]], belt: 1.19, pillars: [2], panel: 2,
-      axles: [1.68, -1.62], wheel: 0.35 },
+    cabin: [[2.02, 1.18, 0.88], [1.2, 2.12, 0.8], [0.95, 2.29, 0.83], [0.4, 2.35, 0.85], [-2.35, 2.33, 0.85], [-2.612, 1.2, 0.93]], belt: 1.19, glass: 2, panel: true,
+    axles: [1.68, -1.62], wheel: 0.35, on: { doors: [1.62, 0.52, -0.72], head: [0.74, 0.9, 0.14, 0.09], tail: [0.93, 1.12, 0.06, 0.22], grille: [0.46, 0.83, 0.07] } },
 };
+// What the shader is told of a car to draw that (uCar), six times four numbers.
+export function drawnOn(kind) {
+  const f = CARS[kind];
+  if (!f) return null;
+  const { doors, head, tail, grille } = f.on, first = f.low[0], last = f.low.at(-1), roof = Math.max(...f.cabin.map(r => r[1]));
+  return [...doors, f.belt, f.cabin[0][0], first[0], last[0], f.panel ? 1 : 0, ...head, ...tail, ...grille, f.low[5][2], f.wheel, ...f.axles, roof];
+}
+// The row of `rows` at y, between those round it.
+function rowAt(rows, y) {
+  const i = Math.min(rows.length - 2, Math.max(0, rows.findIndex(r => r[0] < y) - 1)), [a, b] = [rows[i], rows[i + 1]], t = Math.max(0, Math.min(1, (a[0] - y) / (a[0] - b[0])));
+  return a.map((v, k) => (k ? v + (b[k] - v) * t : y));
+}
 function car(name, level) {
-  const f = CARS[name], S = new Shape(), near = !level, far = level > 1;
-  // A ring round the body at row [y, top, w, bottom]: its left half, from below to the middle of the top, mirrored.
-  const body = ([y, top, w, z0]) => whole(far ? [[0, y, z0], [-w, y, z0 + 0.06], [-w * 0.93, y, top], [0, y, top + 0.02]]
-    : [[0, y, z0], [-w * 0.86, y, z0], [-w * 0.975, y, z0 + 0.09], [-w, y, z0 + (top - z0) * 0.55], [-w * 0.985, y, top - (top - z0) * 0.16], [-w * 0.9, y, top],
-      [0, y, top + 0.025]]);
-  const low = far ? [f.low[0], f.low[2], f.low[4], f.low.at(-3), f.low.at(-1)] : level ? f.low.filter((_, i) => i !== 1 && i !== 5) : f.low;
-  const N = body(low[0]).length;
-  S.skin(low.map(body), (i, k) => (!far && (k === 0 || k === N - 1 || k === 1 || k === N - 2) ? 'trim' : 'a'));
-  const cab = ([y, z, w], i, all) => {
-    const end = !i || i === all.length - 1, b = Math.min(f.belt, z), h = z - b, W = (f.low[4][2] || 0.9) * (end ? 0.9 : 0.93);
-    return whole(far ? [[0, y, b - 0.05], [-W, y, b], [-w, y, z - h * 0.05], [0, y, z]] : [[0, y, b - 0.05], [-W, y, b - 0.005],
-      [-(w + (W - w) * 0.1), y, z - h * 0.13], [-w * 0.9, y, z - h * 0.02], [0, y, z + (end ? 0 : 0.015)]]);
+  const f = CARS[name], S = new Shape(), near = !level, far = level > 1, r = f.wheel, W = f.low[5][2], ARCH = r + 0.045;
+  // The rows of the body, and round each wheel some more, by which its side goes up over it: how high it is open there (from), or 0.
+  const arch = f.axles.flatMap(ya => (far ? [] : near ? [0, 28, 58, 90, 122, 152, 180] : [0, 55, 125, 180]).map(deg => {
+    const a = (deg * Math.PI) / 180;
+    return [ya + Math.cos(a) * ARCH, r + Math.sin(a) * ARCH];
+  }));
+  const beside = near ? f.axles.flatMap(ya => [[ya + ARCH + 0.004, 0], [ya - ARCH - 0.004, 0]]) : [];
+  const kept = f.low.filter(([y], i) => (far ? [0, 2, 5, f.low.length - 3, f.low.length - 1].includes(i) : (near || (i !== 1 && i !== 6)))
+    && (far || !f.axles.some(ya => Math.abs(y - ya) < ARCH + 0.03)));
+  const at = [...kept.map(([y]) => [y, 0]), ...arch, ...beside].sort((a, b) => b[0] - a[0]);
+  // Round it: its left half, from below to the middle of the top, mirrored.
+  const body = ([y, open]) => {
+    const [, top, w, z0] = rowAt(f.low, y), high = top - z0;
+    if (far) return whole([[0, y, z0], [-w, y, z0 + 0.06], [-w * 0.95, y, top], [0, y, top + 0.02]]);
+    const lip = open ? 0.012 : 0, up = z => Math.max(z, open);
+    const side = [[0.975, z0 + 0.02], [1, z0 + 0.16], [1.006, z0 + high * 0.55], [0.985, top - high * 0.17], [0.93, top - 0.012]];
+    return whole([[0, y, z0], [-w * (open ? 0.72 : 0.9), y, open || z0], ...(near ? side : side.slice(1)).map(([k, z]) => [-w * k - (z < open ? lip : 0), y, up(z)]),
+      ...(near ? [[-w * 0.62, y, top + 0.018]] : []), [0, y, top + 0.03]]);
   };
-  // With pillars: beside those rows once more, a hand further on.
-  const rows = f.cabin.flatMap((r, i) => (!far && f.pillars.includes(i) ? [[r[0] + 0.045, r[1], r[2], 1], [r[0] - 0.045, r[1], r[2]]] : [r])),
-    C = cab(rows[0], 0, rows).length, back = rows.length - 2;
-  const first = f.cabin[f.panel || 0][0];
+  const rings = at.map(body), N = rings[0].length, dark = near ? 2 : 1;
+  S.skin(rings, (i, k) => (far ? 'a' : Math.min(k, N - 1 - k) < dark ? 'black' : near && f.sill && Math.min(k, N - 1 - k) === dark ? 'trim' : 'a'), undefined, ['a', 'a']);
+  // The cabin: the glass at its side, the pillar or the edge of the roof over that, the roof (in front and behind
+  // the glass of the windows there), bent forward and back in the middle.
+  const cab = ([y, z, w], i, all) => {
+    const end = !i || i === all.length - 1, b = Math.min(f.belt, z), h = z - b;
+    const out = end ? Math.min(W * 0.92, rowAt(f.low, y)[2] * 0.96) : W * 0.945, bow = i < 2 ? 0.1 : i > all.length - 3 ? -0.06 : 0;
+    const half = far ? [[0, b - 0.05], [out, b], [w, z - 0.03], [0, z + 0.01]] : [[0, b - 0.06], [out, b - 0.012],
+      [end ? out * 0.985 : w + (out - w) * (0.075 / h), end ? z + 0.004 : z - 0.075],
+      [end ? out * 0.9 : w * 0.93, end ? z + 0.012 : z - 0.012], ...(near ? [[(end ? out : w) * 0.6, z + (end ? 0.016 : 0.012)]] : []), [0, z + 0.022]];
+    return whole(half.map(([x, zz]) => [-x, y + bow * (1 - (x / out) ** 2), zz]));
+  };
+  const rows = f.cabin, C = far ? 6 : near ? 10 : 8, back = rows.length - 2;
   S.skin(rows.map(cab), (i, k) => {
-    if (k === 0 || k === C - 1) return far ? 'trim' : 'trim'; // under it
-    const side = k === 1 || k === C - 2, roof = far ? !side : k === (C >> 1) - 1 || k === C >> 1, mid = rows[i][0] + rows[i + 1][0];
-    if (f.panel && mid / 2 < first - 0.02 && i !== back) return 'a';
-    if (f.panel && i === back) return 'a';
-    if (side) return rows[i][3] ? 'a' : 'glass';
-    return roof && (i === 0 || i === back) ? 'glass' : 'a';
-  });
+    const from = Math.min(k, C - 1 - k); // 0 under it, 1 its side, 2 the pillar, or far off the roof
+    if (!from) return null;
+    if (from === 1) return i < f.glass ? 'glass' : 'a';
+    if (from === 2 && !far) return 'a';
+    return i === 0 || (i === back && !f.panel) ? 'glass' : 'a';
+  }, undefined, [false, false]);
   if (far) {
-    for (const y of f.axles) for (const e of SIDES) { const x = e * (f.low[4][2] + 0.01), r = f.wheel; const a = [x, y - r * 0.85, 0], b = [x, y + r * 0.85, 0],
+    for (const y of f.axles) for (const e of SIDES) { const x = e * (W + 0.01), a = [x, y - r * 0.85, 0], b = [x, y + r * 0.85, 0],
       c = [x, y + r, r], d = [x, y + r * 0.6, 2 * r], g = [x, y - r * 0.6, 2 * r], h = [x, y - r, r];
     for (const t of [[a, b, c], [a, c, d], [a, d, g], [a, g, h]]) S.tri(...(e > 0 ? t : [t[0], t[2], t[1]]), 'tyre'); }
-    const [y1, t1, w1] = f.low[2], [y2, t2, w2] = f.low.at(-2);
-    for (const e of SIDES) { S.box([e * w1 * 0.7 - 0.12, y1, t1 - 0.17], [e * w1 * 0.7 + 0.12, y1 + 0.16, t1 - 0.05], 'lamp');
-      S.box([e * w2 * 0.82 - 0.09, y2 - 0.03, t2 - 0.12], [e * w2 * 0.82 + 0.09, y2 + 0.1, t2 + 0.06], 'tail'); }
-    return { shape: S, head: [0, 0, 0, 0], walks: 0 };
+  } else {
+    const n = near ? 14 : 9;
+    for (const y of f.axles) for (const e of SIDES) {
+      // Its tyre, and its rim sunk in that; the spokes are CAR's.
+      const x = e * (W - 0.012), turn = i => (i / n) * 2 * Math.PI * -e;
+      const ring = (dx, k) => Array.from({ length: n }, (_, i) => [x - e * dx, y + Math.cos(turn(i)) * r * k, r + Math.sin(turn(i)) * r * k]);
+      S.skin([ring(0.2, 1), ring(0.02, 1), ...(near ? [ring(0, 0.93), ring(0.004, 0.68), ring(0.035, 0.62)] : [])], 'tyre', ['wheel', x, y, r], [false, true]);
+    }
+    for (const e of SIDES) {
+      // The mirrors, on a foot.
+      const [my, mz] = [f.on.doors[0] - 0.13, f.belt + 0.09], tall = name === 'van' ? 0.13 : 0.068, mx = W * 0.95 + 0.1;
+      S.tube([[e * mx, my + 0.07, mz, 0.06, tall * 0.6], [e * mx, my + 0.035, mz, 0.1, tall], [e * mx, my - 0.05, mz, 0.105, tall]],
+        near ? 8 : 5, near ? 'a' : 'trim', undefined, { pow: 3, ends: [true, 'glass'] });
+      if (near) S.box([e * (W * 0.92 + 0.02) - 0.05, my - 0.02, f.belt - 0.005], [e * (W * 0.92 + 0.02) + 0.05, my + 0.03, f.belt + 0.05], 'black');
+      if (near && f.rails) S.tube([[-0.05, 0], [-0.15, 0.045], [-1.35, 0.045], [-1.45, 0]].map(([y, up]) => {
+        const [, z, w] = rowAt(f.cabin, y);
+        return [e * w * 0.9, y, z + up, 0.014];
+      }), 4, 'trim');
+    }
   }
-  // The wheels in their arches.
-  const wx = f.low[4][2], r = f.wheel, sides = near ? 14 : 8;
-  for (const y of f.axles) for (const e of SIDES) {
-    S.wheel(e * (wx - 0.075), y, r, 0.2, sides);
-    S.mouth(e * (wx + 0.004), y, r, near ? 10 : 6);
-  }
-  const [y1, t1, w1] = f.low[1], [y2, t2, w2] = f.low.at(-2), h1 = t1 * 0.94;
-  for (const e of SIDES) {
-    // The lamps, half sunk in its corners.
-    S.egg([e * w1 * 0.8, y1 - 0.05, h1], [0.15, 0.12, 0.07], near ? 8 : 5, near ? 5 : 3, 'lamp');
-    if (name === 'van') S.box([e * 0.9 - 0.05, -2.67, 0.95], [e * 0.9 + 0.05, -2.5, 1.35], 'tail');
-    else S.box([e * w2 * 0.81 - w2 * 0.17, y2 - 0.036, t2 - 0.19], [e * w2 * 0.81 + w2 * 0.17, y2 + 0.1, t2 - 0.01], 'tail');
-    const [my, mz] = [f.cabin[0][0] - 0.28, f.belt + 0.1];
-    S.egg([e * (wx * 0.95 + 0.06), my, mz], [0.12, 0.05, name === 'van' ? 0.14 : 0.065], near ? 8 : 5, near ? 5 : 3, near ? 'a' : 'trim');
-    if (near && f.sill) S.box([e * (wx + 0.012) - 0.012, f.axles[1] + 0.42, 0.27], [e * (wx + 0.012) + 0.012, f.axles[0] - 0.42, 0.42], 'trim');
-  }
-  const [y0] = f.low[0], [yb] = f.low.at(-1);
-  S.box([-0.42, y0 - 0.08, 0.36], [0.42, y0 + 0.012, 0.5], 'black');
   // Its number plates, each of its country's colour (looks.js).
-  S.box([-0.26, y0 - 0.02, 0.4], [0.26, y0 + 0.024, 0.49], 'b');
-  S.box([-0.26, yb - 0.018, 0.5], [0.26, yb + 0.05, 0.61], 'c');
-  if (name === 'van' && near) { S.box([-0.008, -2.655, 0.5], [0.008, -2.6, 2.2], 'trim'); for (const e of SIDES) S.box([e * 1.004 - 0.004, 0.3, 0.45],
-    [e * 1.004 + 0.004, 0.32, 1.95], 'trim'); }
+  const [y0] = f.low[0], [yb] = f.low.at(-1);
+  S.box([-0.26, y0 - 0.03, 0.42], [0.26, y0 + 0.012, 0.53], 'b');
+  const zb = f.panel ? 0.62 : f.on.tail[1] - 0.19;
+  S.box([-0.26, yb - 0.012, zb], [0.26, yb + 0.05, zb + 0.11], 'c');
   return { shape: S, head: [0, 0, 0, 0], walks: 0 };
 }
 
@@ -745,18 +674,20 @@ function arch(level) {
 // ---------- all of them ----------
 
 const KINDS = {
-  ...Object.fromEntries(Object.keys(FOUR).map(k => [k, l => four(k, l)])), brown: l => four('cow', l), kangaroo, monkey,
+  ...Object.fromEntries(Object.keys(FOUR).map(k => [k, l => four(k, l)])), brown: l => four('cow', l), kangaroo, monkey, marmot,
   ...Object.fromEntries(Object.keys(FOWL).map(k => [k, l => fowl(k, l)])), ...Object.fromEntries(Object.keys(FLYING).map(k => [`fly ${k}`, l => flying(k, l)])),
-  ...Object.fromEntries(FOLK.map(k => [k, person(k)])), umbrella, flag, ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper,
+  umbrella, flag, ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper,
     tractor, moto, barrier, arch,
 };
-export const SHAPES = Object.keys(KINDS);
+export const SHAPES = [...Object.keys(KINDS), ...FOLK];
 
 // The model of a kind at a level: {data: CORNER numbers a corner, three to a
 // triangle; tris; head: [y, z of the point its head turns about, rad down
-// to the grass, how much longer the neck then is], of someone [x, z of the shoulder, x, z of the elbow]; walks: m it goes at a
+// to the grass, how much longer the neck then is]; walks: m it goes at a
 // time; belly: how high that is, m; tall, long, wide: m, the last two half of it}.
+// Someone is folk.js's: {data, tris, tall, long, wide, of}.
 export function modelOf(kind, level) {
+  if (FOLK.includes(kind)) { const one = someone(kind, level); return { ...one, tris: one.data.length / CORNER / 3, head: [0, 0, 0, 0], walks: 0, belly: 0 }; }
   const { shape, head, walks, belly = 0 } = KINDS[kind](level), data = shape.done();
   let [tall, long, wide] = [0, 0, 0];
   for (let i = 0; i < data.length; i += CORNER) { wide = Math.max(wide, Math.abs(data[i])); long = Math.max(long, Math.abs(data[i + 1])); tall = Math.max(tall,

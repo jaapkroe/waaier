@@ -4,7 +4,8 @@
 # velovous-test.apk, has no server's address in it and rides alone: anyone on
 # GitHub can download it. A run by hand with "release", or a tag android-v*,
 # also makes the apk for riders, with the address (the secret
-# APP_SERVER_WAAIER) and the owner's key, and publishes it as a release.
+# APP_SERVER_WAAIER) and the owner's key, and publishes it as a release. By
+# hand with "play" it makes the bundle Google Play takes, signed with that key.
 # Errors become annotations of the run. One run of a branch at a time; the
 # newest waits for it, so that with many changes one after the other some come
 # to their end.
@@ -14,6 +15,10 @@ on:
     inputs:
       release:
         description: Publish the apk for riders, with the server's address in it, which anyone can then read
+        type: boolean
+        default: false
+      play:
+        description: Make the bundle for Google Play, with the server's address in it; for a day who is signed in to GitHub can download it
         type: boolean
         default: false
   push:
@@ -68,7 +73,7 @@ jobs:
         run: |
           set -o pipefail
           gradle --version | grep Gradle
-          build() { gradle -p android --no-daemon test lintRelease assembleRelease 2>&1 | tee build.log | tail -60; }
+          build() { gradle -p android --no-daemon test lintRelease assembleRelease bundleRelease 2>&1 | tee build.log | tail -60; }
           build || { grep -q 'Could not resolve' build.log && sleep 60 && build; } || { # a library that did not come: once more
             grep -E '^e: |error:|FAILED|What went wrong' -A3 build.log | head -30 | sed 's/^/::error::/'; exit 1; }
           cp android/app/build/outputs/apk/release/app-release.apk velovous-test.apk
@@ -77,6 +82,11 @@ jobs:
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$tools/apksigner" verify --print-certs velovous-test.apk | head -3
           "$tools/aapt2" dump badging velovous-test.apk | head -3
+          # The bundle too, so that it is known to work when Google Play needs one.
+          bundle=android/app/build/outputs/bundle/release/app-release.aab
+          ls -l $bundle
+          jarsigner -verify $bundle | grep 'jar verified'
+          unzip -p $bundle BundleConfig.pb | strings | grep -F '**' # what stays as it is packed: noCompress in build.gradle.kts
       - uses: actions/upload-artifact@v7
         with:
           name: velovous-test
@@ -140,7 +150,7 @@ jobs:
           retention-days: 7
 
   release:
-    if: inputs.release || startsWith(github.ref, 'refs/tags/android-v')
+    if: inputs.release || inputs.play || startsWith(github.ref, 'refs/tags/android-v')
     needs: [worlds, probe]
     runs-on: ubuntu-26.04
     timeout-minutes: 30
@@ -177,11 +187,20 @@ jobs:
           printf %s "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/waaier.keystore"
           node app/bundle.mjs --worlds --follow build/android
           set -o pipefail
-          ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/waaier.keystore" gradle -p android --no-daemon assembleRelease 2>&1 | tee build.log | tail -20 || {
+          ANDROID_KEYSTORE_FILE="$RUNNER_TEMP/waaier.keystore" gradle -p android --no-daemon assembleRelease bundleRelease 2>&1 | tee build.log | tail -20 || {
             grep -E '^e: |error:|FAILED|What went wrong' -A3 build.log | head -30 | sed 's/^/::error::/'; exit 1; }
           cp android/app/build/outputs/apk/release/app-release.apk "velovous-$version.apk"
           sha256sum "velovous-$version.apk" | tee "velovous-$version.apk.sha256"
+          cp android/app/build/outputs/bundle/release/app-release.aab "velovous-$version-$APP_BUILD.aab"
+      # To upload by hand in the Play Console. Gone after a day, as the server's address is in it.
+      - uses: actions/upload-artifact@v7
+        if: inputs.play
+        with:
+          name: velovous-play
+          path: velovous-*.aab
+          retention-days: 1
       - name: Publish
+        if: inputs.release || startsWith(github.ref, 'refs/tags/android-v')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

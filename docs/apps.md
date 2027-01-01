@@ -125,7 +125,8 @@ say what is new.
   each other; *Health or Wellness Topics*, the workouts; *Contests*, the races.
   No open web browsing (other addresses open in Safari) and no social media.
 - [ ] **App Privacy**: a privacy policy URL is required, and a link to it in the
-  app: fill in [privacy.md](privacy.md) and put it on the site. The app itself
+  app: fill in [privacy.md](privacy.md), put it on the site and set `PRIVACY_URL` on
+  the server, for the link in the help. The app itself
   collects nothing (`PrivacyInfo.xcprivacy`); what your server keeps (`-games`,
   the reverse proxy) and what you switch on there is yours to weigh against
   Apple's definitions.
@@ -168,7 +169,8 @@ computer: `http://localhost:8111`, and `adb reverse tcp:8111 tcp:8111`.
 **On GitHub** the `android` workflow runs on every change of the app or of
 `web/`, and by hand. It makes the apk and rides in it on an emulator without a
 network (`android/probe.mjs`). `velovous-test.apk` is among the run's artifacts;
-it has no server.
+it has no server. It also makes the bundle Google Play takes, to know that it
+can.
 
 ### The apk for riders, once
 
@@ -196,3 +198,20 @@ it has no server.
    `velovous-<version>.apk` among the repository's releases. That apk is public,
    and **who unpacks it reads the server's address in it**. Set
    `ANDROID_APP_URL` on the server to the release, and the help links to it.
+
+### Google Play
+
+Play takes a bundle (`.aab`), not an apk, and makes the apks for riders of it.
+It needs the key and the secrets above. Let Google make the key riders' apps are
+signed with, the default there: yours then only says that an upload is yours,
+and Google can replace it when it is lost. An apk from the releases and the app
+from Play then do not go over each other, so offer one of the two.
+
+*Actions*, *android*, *Run workflow* with *play* ticked makes
+`velovous-<version>-<build>.aab`, with the server's address, as the run's artifact
+`velovous-play`. Upload it in the
+[Play Console](https://play.google.com/console), first under *Internal testing*.
+Each upload needs a higher build number, which each run has. **For a day, whoever
+is signed in to GitHub can download it** and read the address in it; delete the
+artifact once it is uploaded. Afterwards set `ANDROID_APP_URL` to the app's page
+on Play.

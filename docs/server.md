@@ -37,7 +37,7 @@ is. The code of a message is in `room.go` and `hub.go`, on the app's side in
 | `say {k, n, text, to}` | the coach's word, large, to all or to one. `k` is a phrase each app says in its own language, or `count` for a countdown of `n` seconds; else `text` |
 | `chat {k, text}`, `cheer {id}` | anyone's small word to the room, or a thumbs-up |
 | `block {id, ok}`, `report {id, reason, text}` | [block](#blocking-and-reporting) a rider, or no longer; report one, also who just left. `reason` is `grof`, `seksueel`, `bedreigend` or `anders` |
-| `pos {p, at}` | four times a second: metres, speed (twice), watts, rpm, bpm, flags (2: passing, 4: a ceiling of the heart rate holds my target back), that target in watts and, in a wind, where I ride across the road (m right of its middle); `at` is when, by the server's clock |
+| `pos {p, at}` | four times a second: metres, speed (twice), watts, rpm, bpm, flags (2: passing, 4: a ceiling of the heart rate holds my target back), that target in watts, where I ride across the road (m right of its middle) and, in a wind, where I do for the lee (the same); `at` is when, by the server's clock |
 | `time {id, x}` | a time I rode: `fin` at the finish, `k1`, `k2`, … a climb, `s` the sprint |
 | `sum {s}` | my ride in a few numbers, for the overview after it |
 | `call`, `rtc` | who is in the call, and WebRTC's descriptions |
@@ -152,7 +152,7 @@ The host's choice of route, workout, the way to ride together (`even`,
 on and reads little of it.
 
 **The sky** is part of it: `{season, time, weather}`, each left out when it is
-summer, day or clear. When the weather changes on the way, `changing` is a
+summer, day or clear. A route of ours chosen brings the one it proposes. When the weather changes on the way, `changing` is a
 number from which every phone works out the same showers (`skyNow` in
 `web/js/engine/sky.js`).
 
@@ -364,7 +364,8 @@ The phone apps have the web app in them, so their pages have an address of their
 own. `apps.go` lets those in, and the sites of `ORIGINS`, and no others.
 `oldestApp` is the oldest app this server still works with: an older one says
 so, and rides alone. `IOS_APP_URL` and `ANDROID_APP_URL` tell riders where to
-get them.
+get them, `PRIVACY_URL` and `SUPPORT_URL` where this server's own privacy
+statement and contact page are; without one, the help has no link to it.
 
 ## Addresses and flags
 
@@ -372,7 +373,7 @@ get them.
 |---|---|
 | `/`, `/<CODE>`, `/c/<name>` | the app; a room; a club |
 | `/ws` | the websocket |
-| `GET /api/config` | what this server offers: photos, map, STUN, apps, limits, version |
+| `GET /api/config` | what this server offers: photos, map, STUN, apps, the privacy and support pages, limits, version |
 | `GET /api/health` | `ok`, for the health check (`waaier -healthcheck`) |
 | `GET /api/open` | the open rides |
 | `POST /api/solo` | a ride alone, for the game log |

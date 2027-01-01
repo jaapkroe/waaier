@@ -30,11 +30,13 @@ with the houses, trees and mountains that stand there. Turn the globe to
 where you want to be, or go by the pictures and by what your legs want: how long it
 takes you, how hard it is, a climb, cobbles, gravel, a city or a short lap to race
 round. No idea? Say how much time you have tonight and get three to pick from. Keep
-the ones you like, or load a GPX or FIT file of your own. You pick the season,
-the hour and the weather, and yes, that includes a shower halfway up the Stelvio.
-See it in 3D, drawn flat in 2D for an older phone, or as street photos. In 3D a tap on
-the picture shows the whole group, and another one the road over your own handlebars;
-drag it to look around.
+the ones you like, or load a GPX or FIT file of your own. Each route
+comes in the season, the hour and the weather it is known for or looks best in: Flanders in
+spring, Paris in the evening. You may pick others, and yes, that includes a shower halfway
+up the Stelvio.
+See it in 3D, drawn flat in 2D for an older phone, or as street photos. A tap on
+the left of the picture zooms out to the whole group, one on the right zooms in, in 3D
+up to the road over your own handlebars; drag it to look around.
 
 <img src="docs/screenshots/routes.webp" width="840" alt="Choosing a route on the globe, with the Alpe d’Huez beside it: its picture, its profile and how long it takes you">
 
@@ -49,7 +51,8 @@ drag it to look around.
 place on the map, and choose your own turns, left, right or straight on, for as
 long as you like: the server makes the land ahead of you as you ride. At a
 junction the way you take lies on the road in colour, with a white arrow for each
-other one, and where a road ends you turn round.
+other one, and where a road ends you turn round. Past the finish of a route you
+ride on the same way, to roll out and enjoy the view.
 
 <img src="docs/screenshots/explore.webp" width="840" alt="Before a junction in Amsterdam, with the way to the left on the road in colour and a white arrow for each other one">
 

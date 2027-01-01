@@ -9,6 +9,7 @@
     "Le barrage anti-tempête et le pont de Zélande, toujours du vent"
   ],
   "mood": ["sea"],
+  "sky": { "season": "autumn", "time": "day", "weather": "clouds" },
   "view": { "at": 5442 },
   "note": "From Burghsluis over the storm surge barrier, along Noord-Beveland, over the Zeelandbrug to Zierikzee and back behind the dike.",
   "src": "Overture Maps, © OpenStreetMap",

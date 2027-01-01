@@ -102,8 +102,9 @@ every phone. (In a wind they ride closer, as many side by side as fit.)
 **Across the road** each rider has a line of its own, and leaves it only to go
 round someone (`bunch.js`). They move out in time, make room for each other and
 for a car, and come back once past. On a trail all keep to the verge, and who
-comes past has the other side. This is only how it looks: it changes no
-speed and no gap.
+comes past has the other side. In a group your own phone picks your place and
+tells the others, so that everyone sees the same rider on the left and on the
+right. This is only how it looks: it changes no speed and no gap.
 
 **Sources.** Olds (1998), Eur J Appl Physiol 77:492-497, on Kyle (1979),
 Ergonomics 22:387-397. Barry et al. (2015), Sports Engineering 18:93-103.
@@ -285,15 +286,19 @@ In `web/js/engine/race.js`.
   stopped before the line counts at the place where they stopped.
 - **Leading**: someone is in your wheel, and you are in nobody's. In a wheel
   means more than 10% less wind.
-- **The finish** lies a number of laps or kilometres from the start line: of a
-  loop as many laps as come to 100 km at most, up to 30 of a short one. A race
+- **The finish** lies a number of laps from the start line: of a loop as many as
+  come to 100 km at most, up to 30 of a short one, of any other road one or there
+  and back. On the open road it is a number of kilometres. Past it, as past the
+  end of a road, you [ride on](world3d.md#exploring) over the roads there. A race
   rides on real watts and kilos, unless the host picks the FTP % level again.
   The result then says so, and whose FTP is a guess.
 - **Times** are kept of each lap, each climb of 20 m or more, the sprint (the
   last 500 m, unless it is uphill) and the finish. A stretch counts when you
   rode it whole, forward, in one lap.
-- **Records** stay on your device. What the demo trainer pedalled, or what you
-  jumped over, sets none, nor does a ride with a [wind](#wind).
+- **Records** stay on your device, a climb's with its length: when a climb
+  starts elsewhere, its times start afresh (`stretchKey`). What the demo trainer
+  pedalled, or what you jumped over, sets none, nor does a ride with a
+  [wind](#wind).
 - **Badges** and the **streak** come from the rides on the device: firsts, a
   win, a record, 100 and 1000 km, weeks in a row.
 
@@ -335,7 +340,9 @@ comes once you rode 80% of the last.
 
 ## The road ahead
 
-A climb is a rise of 10 m or more at 2% or more on average. A dip of less than 5
+A climb is a rise of 10 m or more. It starts at its foot, where the road gets
+steep: from there it is at 2% or more on average up to every point of it, so the
+flat road before it is not of it (`climbs` in `route.js`). A dip of less than 5
 m does not end it; 300 m without getting higher does. The profile looks 5 km
 ahead, names the next climb from 3 km out, and follows a long one to its real
 top. VAM is the height gained over the last minute, per hour.

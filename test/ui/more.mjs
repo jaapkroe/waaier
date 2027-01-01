@@ -37,6 +37,25 @@ try {
   await a.page.unroute('**/api/config');
   await a.page.reload();
   console.log('ok  a new version is loaded by itself, and the home screen says which');
+  // A page from before a deploy that hears only of the new version: the code of the 3D world, which comes as a ride is planned, does not
+  // fit it (here a file without what that asks of it). The app loads itself again, once, and then has it.
+  let old = true, loads = 0;
+  await a.page.route('**/engine/world/camera.js', async r => (old ? r.fulfill({ contentType: 'text/javascript', body: (await (await r.fetch()).text()).replace('export function sights', 'function sights') }) : r.continue()));
+  const plan = () => a.page.evaluate(async () => (await import('/js/view/choice3d.js')).load3d()).catch(() => null); // null: the page went
+  await a.page.reload();
+  a.page.on('load', () => loads++);
+  await plan();
+  await until('loaded again for the 3D world', async () => loads === 1);
+  await a.page.waitForLoadState();
+  assert.equal(await plan(), false, 'still the old file');
+  await sleep(1000);
+  assert.equal(loads, 1, 'not again and again');
+  old = false;
+  await a.page.evaluate(() => sessionStorage.clear());
+  await a.page.reload();
+  assert.equal(await plan(), true);
+  await a.page.unroute('**/engine/world/camera.js');
+  console.log('ok  a page from before a deploy loads itself again when the 3D world does not fit it, once');
   // A middle dot takes its room, so that the space after it shows: Overpass has it as an accent, of no width.
   assert.ok(await a.page.evaluate(async () => { await document.fonts.load('17px Overpass'); const g = document.createElement('canvas').getContext('2d'); g.font = '17px Overpass';
     return g.measureText('·').width; }) > 2);
@@ -456,11 +475,10 @@ try {
   assert.deepEqual((await hudKept()).fields, ['wkg', 'rpm', 'hr', 'vam', 'togo']);
   assert.match(await s.page.locator('.dash .goal').innerText(), /W\/kg/, 'the target in W/kg too');
   await until('a number without an aim says its unit', async () => /^\d+\nrpm$/.test(await tile('.m-rpm').innerText()));
-  // The profile: the 1.5 km around me, or the whole route; it stays so.
-  const zooms = [];
-  for (let i = 0; i < 2; i++) { await s.page.locator('.course').click(); zooms.push(await s.page.locator('.course').getAttribute('data-zoom')); }
-  assert.deepEqual(zooms, ['all', 'near']);
-  assert.equal(await s.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.zoom'))), 'near');
+  // The profile: a ride begins with the whole route; a tap, and it is the 1.5 km around me.
+  const zooms = [await s.page.locator('.course').getAttribute('data-zoom')];
+  for (let i = 0; i < 3; i++) { await s.page.locator('.course').click(); zooms.push(await s.page.locator('.course').getAttribute('data-zoom')); }
+  assert.deepEqual(zooms, ['all', 'near', 'all', 'near']);
   assert.equal(await s.page.locator('.pack').count(), 0, 'no strip under it');
   // Over it, beside the slope, the height where I ride, in whole metres; a
   // screen reader hears that it is the height. The VAM is a tile's alone.
@@ -541,11 +559,11 @@ try {
   assert.equal(await s.page.locator('.corner .credit').count(), 0, 'nor their credit');
   // A tap on the map or on the profile: both show the whole route, the map
   // with a tenth of it free on each side; a tap on the other, both near me.
-  const near = () => Promise.all([s.page.locator('.course').getAttribute('data-zoom'), s.page.evaluate(() => localStorage.getItem('waaier.zoom')), corner.getAttribute('aria-label')]);
+  const near = () => Promise.all([s.page.locator('.course').getAttribute('data-zoom'), corner.getAttribute('aria-label')]);
   for (const [one, other] of [['.map.corner', '.course'], ['.course', '.map.corner']]) {
     await s.page.locator(one).click();
-    const [course, kept, said] = await near();
-    assert.ok(course === 'all' && kept === '"all"' && /^Kaart van de hele route/.test(said), `after a tap on ${one}: ${course}, ${kept}, ${said}`);
+    const [course, said] = await near();
+    assert.ok(course === 'all' && /^Kaart van de hele route/.test(said), `after a tap on ${one}: ${course}, ${said}`);
     await until('the whole route on the map', async () => {
       const r = await s.page.locator('.corner polyline').last().boundingBox(), free = [r.x - sq.x, r.y - sq.y, sq.x + sq.width - r.x - r.width, sq.y + sq.height - r.y - r.height].map(v => v / sq.width);
       return free.every(v => v > 0.08) && Math.min(...free) < 0.11;
@@ -912,7 +930,8 @@ try {
     const { app } = await import('/js/main.js');
     const s = app.session;
     while (s.rec.samples.length < 2000) s.rec.samples.push([...s.rec.samples.at(-1)]);
-    const was = { [`${s.road}:k1`]: { secs: 500, at: 1 } };
+    s.segs = [{ id: 'k1', kind: 'kom', from: 100, to: 960 }, { id: 's', kind: 'sprint', from: 1000, to: 1500 }];
+    const was = { [`${s.road}:k1-860`]: { secs: 500, at: 1 } };
     localStorage.setItem('waaier.records', JSON.stringify(was));
     const times = [{ id: 'k1', secs: 400 }, { id: 's', secs: 30 }];
     s.splits = { step: () => times.splice(0), now: () => [] };
@@ -1169,6 +1188,7 @@ try {
     }
     assert.equal(await q.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.hud')).stat), 'secs');
   }
+  await q.page.locator('.course').click(); // the road around me: on the whole route it is less than a finger's width
   await drag(q.page, 580);
   await q.page.getByText('Je bent langs de weg verzet: deze rit heeft geen finish meer.').waitFor();
   await peek(q.page, `(app) => { const { samples } = app.session.rec; while (samples.length < 40) samples.push([...samples.at(-1)]); }`);

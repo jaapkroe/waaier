@@ -19,12 +19,19 @@ https://ecoregions.appspot.com , https://creativecommons.org/licenses/by/4.0/
 The countries on the globe of the route choice (countries.json): Natural Earth, in the public domain.
 The map after a ride and in the corner: OpenStreetMap's own (https://www.openstreetmap.org), © OpenStreetMap contributors.
 
+THE RIDERS
+The bodies of the riders (riders/body.bin): made from the people of MakeHuman (http://www.makehumancommunity.org),
+whose data is in the public domain, CC0 1.0: https://creativecommons.org/publicdomain/zero/1.0/
+
 THE LETTERS
 Overpass, SIL Open Font License 1.1: fonts/OFL.txt
 
 THE ROADS AS ONE SURFACE
 Clipper2 (vendor/clipper2.js), Boost Software License 1.0; earcut (vendor/earcut.js), ISC License.
 Their licences are at the top of those files.
+
+THE 3D WORLD ON A SCREEN OF MORE PIXELS
+After AMD's FidelityFX Super Resolution 1 (js/view/shaders/upscale.js), MIT License, which is in that file.
 
 THE ANDROID APP
 AndroidX and Kotlin, Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0

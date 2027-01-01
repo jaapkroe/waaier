@@ -2,7 +2,7 @@
 // of its blocks and groves, as its level of detail has it (LEVELS). The page
 // draws just this (view/passes.js), and test/budget.test.mjs counts it.
 import { FACE_TRIS, FITS, SMALL, TRIS } from '../fittings.js';
-import { sight } from './camera.js';
+import { sights } from './camera.js';
 import { TREES } from './kinds.js';
 import { PLANTS } from './land.js';
 import { KINDS, LEVELS } from './levels.js';
@@ -13,7 +13,7 @@ import { KINDS, LEVELS } from './levels.js';
 // 'eye', or 'sun' for its maps: what the eye saw stays (p.seen.eye).
 export function look(p, view, cam, who = 'eye') {
   p.far = (p.seen ||= {})[who] ||= Object.fromEntries(['boxes', 'groves', 'decos'].map(k => [k, new Float32Array(p[k].length / 6)]));
-  for (const k in p.far) { const far = p.far[k], b = p[k]; for (let n = 0; n < far.length; n++) far[n] = sight(view, cam, b, n * 6); }
+  for (const k in p.far) sights(view, cam, p[k], p.far[k]);
 }
 
 // All its trees in one: grove by grove, and in each kind by kind, so that
@@ -42,19 +42,18 @@ export function woodsOf(p) {
 
 // Its runs of a kind in sight from lo to hi m ahead (scenery.js's KINDS or
 // 'deco': [first, count] of its indices; 'trees': of woodsOf's), as few
-// as there can be: what lies next to each other is one.
-export function* inSight(p, kind, lo = 0, hi = Infinity) {
-  const runs = p.runs[kind], far = p.far[kind === 'deco' || FITS.includes(kind) ? 'decos' : KINDS.includes(kind) ? 'boxes' : 'groves'];
-  let first = -1, count = 0;
+// as there can be: what lies next to each other is one. Those within CLOSE m first, so
+// that the GPU need not work out what they hide.
+const CLOSE = 120;
+export function inSight(p, kind, lo = 0, hi = Infinity) {
+  const runs = p.runs[kind], far = p.far[kind === 'deco' || FITS.includes(kind) ? 'decos' : KINDS.includes(kind) ? 'boxes' : 'groves'], close = [], further = [];
   for (let i = 0; i < runs.length; i += 3) {
     const at = far[runs[i]];
     if (at >= hi || at < lo || at === Infinity) continue;
-    if (first >= 0 && runs[i + 1] === first + count) { count += runs[i + 2]; continue; }
-    if (first >= 0) yield [first, count];
-    first = runs[i + 1];
-    count = runs[i + 2];
+    const to = at < CLOSE ? close : further, last = to.at(-1);
+    if (last && runs[i + 1] === last[0] + last[1]) last[1] += runs[i + 2]; else to.push([runs[i + 1], runs[i + 2]]);
   }
-  if (first >= 0) yield [first, count];
+  return [...close, ...further];
 }
 
 // From how far off to how far a kind of mesh is drawn, m.
@@ -64,11 +63,11 @@ export const reachOf = (kind, detail) => {
   return { deco: [0, deco], mark: [0, marks], close: [0, plain], plain: [plain, Infinity] }[kind] || [0, Infinity];
 };
 
-// The trees of a kind of a piece within r m of cam, or its plants: their
+// The trees of a kind of a piece within r m of cam, and no nearer than `from`, or its plants: their
 // numbers, eight each, put into `out` ({a, n}: room for numbers, which grows, and how many there are). Those the
 // camera may see before it goes STEP m or turns by TURN: half, half as wide as it sees, rad; without it all round.
 export const STEP = 8, TURN = 0.2, BY = 14; // BY: m, so near it takes all
-export function within(p, kind, cam, r, out, half = Math.PI) {
+export function within(p, kind, cam, r, out, half = Math.PI, from = 0) {
   const runs = p.runs[kind], g = p.groves, a = p.trees[kind], most = half + TURN + 0.12, least = most < Math.PI ? Math.cos(most) : -2;
   const sy = Math.sin(cam.yaw), cy = Math.cos(cam.yaw);
   for (let i = 0; i < runs.length; i += 3) {
@@ -78,7 +77,7 @@ export function within(p, kind, cam, r, out, half = Math.PI) {
     if (out.n + n * 8 > out.a.length) { const more = new Float32Array(2 * (out.n + n * 8)); more.set(out.a); out.a = more; }
     for (let o = first * 8; o < (first + n) * 8; o += 8) {
       const dx = a[o] - cam.x, dy = a[o + 1] - cam.y, d = Math.sqrt(dx * dx + dy * dy);
-      if (d < r && (d < BY || dx * sy + dy * cy > least * d)) for (let k = 0; k < 8; k++) out.a[out.n++] = a[o + k];
+      if (d < r && d >= from && (d < BY || dx * sy + dy * cy > least * d)) for (let k = 0; k < 8; k++) out.a[out.n++] = a[o + k];
     }
   }
   return out;
@@ -91,13 +90,23 @@ export function nearestFirst(out, from, cam) {
   Uint32Array.from(far.keys()).sort((i, j) => far[i] - far[j]).forEach((i, k) => out.a.set(a.subarray(i * 8, i * 8 + 8), from + k * 8));
 }
 
-// How far off a tree goes over from one level to the next: from OVER of where
-// that is, each a little sooner or later than the others (view/shaders/trees.js).
-export const OVER = 0.82;
+// How far off a tree goes over into its picture: from OVER of where that is
+// on, each a little sooner or later than the others (view/shaders/trees.js).
+export const OVER = 0.65;
+
+// How much of a tree shows, of its leaves and its boughs: at a part FULL of
+// LEVELS' near all, from there on the less the further off, the last of THIN at
+// least. It is drawn with a model that has as much as shows there at most, one
+// of each of THIN: grades has from where to where, m, of LEVELS' near and mid.
+export const FULL = 0.4, THIN = [1, 0.56, 0.35, 0.2];
+export function grades({ near, mid }) {
+  const to = [...THIN.slice(1).map(much => Math.min(mid, (FULL * near) / much)), mid];
+  return to.map((r, i) => [i ? to[i - 1] : 0, r]);
+}
 
 // How many triangles of a piece are in a picture, but for riders and who is
 // along the road; look() before. models: of each kind of tree its triangles
-// near and in the middle, [near, mid], further off two, and of each kind of plant
+// of each of THIN's models, further off two, and of each kind of plant
 // ([n]; view/trees3d.js's). half: within's. whole: also its far ground, as of the piece under the rider.
 export function trianglesOf(p, detail, cam, models, half, whole = true) {
   const L = LEVELS[detail], of = { trees: 0, fittings: 0 };
@@ -109,8 +118,8 @@ export function trianglesOf(p, detail, cam, models, half, whole = true) {
   }
   if (!p.runs.trees) woodsOf(p);
   for (const [, n] of inSight(p, 'trees', 0, L.trees)) of.trees += 2 * n;
-  for (const kind of [...TREES, ...PLANTS]) for (const [i, r] of (PLANTS.includes(kind) ? [L.plants] : [L.near, L.mid]).entries()) {
-    if (r) of[kind] = (of[kind] || 0) + (within(p, kind, cam, r + STEP, { a: new Float32Array(0), n: 0 }, half).n / 8) * models[kind][i];
+  for (const kind of [...TREES, ...PLANTS]) for (const [i, [from, r]] of (PLANTS.includes(kind) ? [[0, L.plants]] : grades(L)).entries()) {
+    if (r > from) of[kind] = (of[kind] || 0) + (within(p, kind, cam, r + STEP, { a: new Float32Array(0), n: 0 }, half, from - STEP).n / 8) * models[kind][i];
   }
   return of;
 }
