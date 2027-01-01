@@ -5,7 +5,8 @@
 //
 // A corner has its place, the way it faces, what paint it has (PAINTS: the
 // first four are the one's own colours) and how it moves (JOINTS), about
-// which point. shaders/actors.js reads both lists.
+// which point. shaders/actors.js reads both lists. People are folk.js's.
+import { FOLK, someone } from './folk.js';
 
 export const LEVELS = 3; // 0 near by, 1 further on, 2 far off
 export const CORNER = 10; // numbers to a corner: place, normal, paint + 32 × joint, the joint's point
@@ -17,18 +18,17 @@ const FIXED = {
   hoof: ['#4a423c', 0], beak: ['#d9912f', 0], bill: ['#b4452f', 0], pale: ['#ece8dd', 0], pink: ['#cf9d92', 0], steel: ['#b4b9bb', 0.4],
   wood: ['#a58c68', 0], eye: ['#1d1a18', 0.3], orange: ['#d9812a', 0.3], horn: ['#cdbfa0', 0.1], black: ['#26282a', 0.1], red: ['#b03a30', 0], lip: ['#b0665a', 0],
 };
-export const PAINTS = ['a', 'b', 'c', 'd', ...Object.keys(FIXED), 'shin', 'sleeve'];
+export const PAINTS = ['a', 'b', 'c', 'd', ...Object.keys(FIXED)];
 export const FIXED_AT = 4;
 export const fixed = Object.values(FIXED).map(([c, shine]) => [...[1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16) / 255), shine]);
 const PAINT = Object.fromEntries(PAINTS.map((k, i) => [k, i]));
 
 // How a corner moves: head: an animal's, down to the grass and up again;
-// tail; legA, legB: a leg, and one that goes the other way; wheel; arm,
-// fore: a person's upper arm and forearm; wing, tip: a bird's, near the body
-// and further out; span: to its side by half the width it
-// is told. hat, long, horns: there or not, by the one's options, of value 1, 2 and 4. cloth: a flag's, how far from its stick (0..1), how
+// tail; legA, legB: a leg, and one that goes the other way; wheel; wing,
+// tip: a bird's, near the body and further out; span: to its side by half the
+// width it is told. horns: there or not. cloth: a flag's, how far from its stick (0..1), how
 // long it is and how high the middle of its hem hangs on the stick: the wind lifts it.
-export const JOINTS = ['none', 'head', 'tail', 'legA', 'legB', 'wheel', 'arm', 'fore', 'wing', 'tip', 'span', 'hat', 'long', 'horns', 'cloth'];
+export const JOINTS = ['none', 'head', 'tail', 'legA', 'legB', 'wheel', 'wing', 'tip', 'span', 'horns', 'cloth'];
 const JOINT = Object.fromEntries(JOINTS.map((k, i) => [k, i]));
 
 const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
@@ -380,126 +380,7 @@ function flying(name, level) {
   return { shape: S, head: [0, 0, 0, 0], walks: 0 };
 }
 
-// ---------- people ----------
-
-// Of each build, m: how high it is to the crotch (legs) and the shoulders (back), half as wide at those, the waist and the hips; how
-// thick its limbs are and how large its head is over a man's; bust. A man is 1.77 m, a woman 1.67, a child 1.2, with its large head.
-const BUILDS = {
-  person: { legs: 0.83, back: 1.44, wide: 0.188, waist: 0.15, hips: 0.166, limbs: 1, head: 1, beard: true },
-  woman: { legs: 0.79, back: 1.35, wide: 0.163, waist: 0.124, hips: 0.17, limbs: 0.88, head: 0.96, bust: 0.016 },
-  skirt: { legs: 0.79, back: 1.35, wide: 0.163, waist: 0.124, hips: 0.17, limbs: 0.88, head: 0.96, bust: 0.016, skirt: true },
-  child: { legs: 0.52, back: 0.93, wide: 0.13, waist: 0.112, hips: 0.12, limbs: 0.72, head: 0.88 },
-};
-export const FOLK = Object.keys(BUILDS);
-// A head, m over its chin: [up, half as wide, how far it comes forward and back], and the hair over it, whose front lies in the
-// face where that has none.
-const SKULL = [[0, 0.026, 0.074, 0.01], [0.022, 0.05, 0.087, -0.035], [0.05, 0.062, 0.091, -0.062], [0.078, 0.069, 0.09, -0.076], [0.104, 0.074, 0.088, -0.086],
-  [0.13, 0.075, 0.08, -0.092], [0.154, 0.076, 0.092, -0.094], [0.182, 0.072, 0.086, -0.09], [0.212, 0.052, 0.058, -0.066], [0.232, 0.016, 0.02, -0.024]];
-const HAIR = [[0.062, 0.045, -0.03, -0.088], [0.1, 0.08, -0.02, -0.1], [0.135, 0.084, 0.0, -0.105], [0.165, 0.085, 0.045, -0.106], [0.182, 0.082, 0.094, -0.102],
-  [0.215, 0.064, 0.074, -0.082], [0.244, 0.02, 0.024, -0.03]];
-const LONG = [[0.19, 0.084, 0.03, -0.1], [0.11, 0.094, 0.01, -0.112], [0.02, 0.1, -0.005, -0.112], [-0.07, 0.096, -0.02, -0.112], [-0.13, 0.05, -0.05, -0.1]];
-const BEARD = [[-0.008, 0.03, 0.08, 0.0], [0.012, 0.052, 0.095, -0.02], [0.044, 0.066, 0.097, -0.01], [0.072, 0.0705, 0.074, 0.0]];
-const CAP = [[0.168, 0.085, 0.1, -0.106], [0.2, 0.083, 0.098, -0.1], [0.234, 0.064, 0.07, -0.078], [0.252, 0.016, 0.02, -0.02]];
-const BRIM = [[0.176, 0.18, 0.19, -0.185], [0.184, 0.09, 0.104, -0.108], [0.232, 0.08, 0.09, -0.094], [0.246, 0.03, 0.03, -0.034]];
-
-// Someone: a top (a), trousers or a skirt (b), skin (c) and hair (d); bare shins and forearms, a cap, long hair, and a beard or a tail
-// of hair (horns) as its options have it. The arms hang; the shader raises them and turns the head (JOINTS), about the points `head` has.
-const person = build => level => {
-  const S = new Shape(), B = BUILDS[build], far = level > 1, n = [12, 8, 4][level], limb = [8, 5, 3][level], k = B.limbs, open = { ends: [false, false] };
-  const up = v => B.legs + (B.back - B.legs) * v, few = (rows, keep) => (level ? rows.filter((_, i) => keep.includes(i)) : rows);
-  const w = B.wide, bust = B.bust || 0, chin = B.back + 0.1 * B.head, neck = ['head', 0, 0, chin + 0.02];
-  // The top, with its hem over the hips; far off with the hips in one.
-  const top = [[0, 0, up(0.08), B.hips * 1.06, B.hips * 0.75], [0, 0, up(0.22), B.hips * 1.03, B.hips * 0.72], [0, 0.004, up(0.45), B.waist * 1.03, B.waist * 0.74],
-    [0, 0.01, up(0.62), (B.waist + w) / 2, w * 0.58], [0, 0.012 + bust, up(0.77), w * 0.93, w * 0.63 + bust], [0, 0.002, up(0.92), w * 0.97, w * 0.56],
-      [0, -0.008, up(1), w * 0.84, w * 0.43],
-    [0, -0.01, up(1.055), w * 0.5, w * 0.34], [0, -0.006, up(1.09), 0.066 * B.head, 0.062 * B.head]];
-  if (far) S.tube([[0, 0, up(-0.02), B.hips, B.hips * 0.7], top[2], top[4], top[7]], n, i => (i < 1 && !B.skirt ? 'b' : 'a'),
-    undefined, { pow: 2.3, ends: [false, false] });
-  else {
-    S.tube(few(top, [0, 2, 4, 6, 8]), n, 'a', undefined, { pow: 2.35, ends: [false, false] });
-    // Its hem from below, the collar, and the neck.
-    if (!level) S.tube([[0, 0, up(0.1), B.hips * 0.88, B.hips * 0.6], [0, 0, up(0.08), B.hips * 1.06, B.hips * 0.75]], n, 'a', undefined, { pow: 2.35, ...open });
-    if (!level) S.tube([[0, -0.006, up(1.075), 0.076 * B.head, 0.07 * B.head], [0, -0.004, up(1.075) + 0.018, 0.069 * B.head, 0.066 * B.head],
-      [0, -0.004, up(1.075) + 0.01, 0.05 * B.head, 0.05 * B.head]], n, 'a', undefined, open);
-    S.tube([[0, -0.008, up(1.04), 0.054 * B.head, 0.054 * B.head], [0, 0.004, chin + 0.035, 0.05 * B.head, 0.052 * B.head]], limb, 'c', undefined, open);
-  }
-  if (B.skirt) S.tube(few([[0, 0, B.legs * 0.6, 0.235, 0.205], [0, 0, B.legs * 0.8, 0.205, 0.17], [0, 0, B.legs, 0.18, 0.138], [0, 0, up(0.3),
-    B.waist * 1.1, B.waist * 0.8]], [0, 2, 3]), n, 'b', undefined, open);
-  else if (!far) S.tube(few([[0, 0, B.legs - 0.03, 0.02, 0.05], [0, 0, B.legs - 0.01, B.hips * 0.8, B.hips * 0.6], [0, -0.004, B.legs + 0.05, B.hips, B.hips * 0.71],
-    [0, 0, up(0.18), B.hips * 0.95, B.hips * 0.67]], [0, 2, 3]), n, 'b', undefined, { pow: 2.2, ends: [true, false] });
-
-  // The head: rings of its outline, [up, half as wide, forward, back].
-  const round = (rows, m, paint, joint, ends) => S.skin(rows.map(([z, x, f, b]) => Array.from({ length: m }, (_, i) => {
-    const a = ((i + 0.5) / m) * 2 * Math.PI, y = Math.sin(a), mid = Math.min(0, (f + b) / 2);
-    return [Math.cos(a) * x * B.head, (y > 0 ? mid + (f - mid) * y : mid + (mid - b) * y) * B.head, chin + z * B.head];
-  })), paint, joint, ends);
-  const at = (x, y, z) => [x * B.head, y * B.head, chin + z * B.head], egg = (p, r, m, q, paint) => S.egg(at(...p), r.map(v => v * B.head), m, q, paint, neck);
-  const on = name => [name, ...neck.slice(1)], m = [12, 8, 5][level];
-  if (far) round([0, 4, 7, 9].map(i => SKULL[i]), m, (i, q) => (i > 1 || (i && q > 2) ? 'd' : 'c'), neck);
-  else {
-    round(few(SKULL, [0, 2, 5, 7, 9]), m, 'c', neck);
-    round(few(HAIR, [1, 3, 4, 5, 6]), m, 'd', neck, [false, true]);
-    round(few(LONG, [0, 1, 3, 4]).reverse(), level ? 6 : 10, 'd', on('long'), [true, false]);
-    if (B.beard) round(few(BEARD, [0, 1, 3]), m, 'd', on('horns'), [true, false]);
-    else S.tube(few([[0, -0.085, 0.19, 0.024], [0, -0.135, 0.18, 0.03], [0, -0.158, 0.1, 0.028], [0, -0.14, 0.0, 0.022], [0, -0.13, -0.06, 0.006]],
-      [0, 1, 3, 4]).map(([x, y, z, r]) => [...at(x, y, z), r * B.head]),
-      level ? 4 : 6, 'd', on('horns'));
-    if (B.beard || build === 'child') {
-      round(few(CAP, [0, 1, 3]), m, 'a', on('hat'), [false, true]);
-      S.tube([[...at(0, 0.075, 0.178), 0.078 * B.head, 0.01], [...at(0, 0.185, 0.163), 0.052 * B.head, 0.005]], level ? 4 : 6, 'a', on('hat'), { ends: [false, true] });
-    } else round(BRIM, m, 'pale', on('hat'));
-  }
-  if (!level) {
-    S.tube([[0, 0.084, 0.142, 0.009, 0.01], [0, 0.1, 0.112, 0.0115, 0.012], [0, 0.108, 0.088, 0.0165, 0.013],
-      [0, 0.092, 0.078, 0.012, 0.008]].map(([x, y, z, a, b]) => [...at(x, y, z), a * B.head, b * B.head]), 6, 'c', neck);
-    egg([0, 0.0885, 0.05], [0.025, 0.008, 0.0075], 6, 4, 'lip');
-    for (const e of SIDES) {
-      egg([e * 0.031, 0.0795, 0.127], [0.0125, 0.0075, 0.0055], 6, 3, 'pale');
-      egg([e * 0.0305, 0.0855, 0.1275], [0.0062, 0.0035, 0.0056], 5, 2, 'eye');
-      egg([e * 0.033, 0.0885, 0.149], [0.0175, 0.0055, 0.0038], 5, 2, 'd');
-      egg([e * 0.077, -0.006, 0.112], [0.008, 0.017, 0.029], 5, 4, 'c');
-    }
-  }
-
-  const joint = [w + 0.002, up(0.955)], elbow = [w + 0.03, joint[1] - 0.27 * (B.back - B.legs) / 0.61], L = (B.back - B.legs) / 0.61;
-  for (const e of SIDES) {
-    // A leg, to the knee in what one wears, below it as its options have it; and its shoe, on a sole.
-    const x = e * B.hips * 0.52, knee = B.legs * 0.585, foot = 0.045 * k ** 0.5 + 0.03, bare = B.skirt ? 'c' : 'shin';
-    const thigh = [[x, 0, B.legs + 0.03, 0.086 * k, 0.094 * k], [x * 1.03, 0.004, B.legs * 0.87, 0.081 * k, 0.086 * k],
-      [x * 1.08, 0.012, knee + 0.03, 0.067 * k, 0.07 * k]];
-    const shin = [[x * 1.08, 0.012, knee + 0.035, 0.055 * k, 0.058 * k], [x * 1.1, 0.016, knee - 0.03, 0.051 * k, 0.056 * k],
-      [x * 1.12, -0.004, B.legs * 0.43, 0.0545 * k, 0.061 * k],
-      [x * 1.15, -0.012, B.legs * 0.25, 0.043 * k, 0.047 * k], [x * 1.17, -0.012, foot, 0.036 * k, 0.041 * k]];
-    if (far) S.tube([thigh[0], shin[1], [x * 1.17, 0, 0, 0.045 * k, 0.07 * k]], limb, i => (i ? bare : 'b'), undefined, open);
-    else {
-      if (!B.skirt) S.tube(few(thigh, [0, 2]), limb, 'b', undefined, open);
-      S.tube(few(shin, [0, 2, 4]), limb, bare, undefined, open);
-      const shoe = [[x * 1.18, -0.085, 0.045, 0.024, 0.03], [x * 1.18, -0.07, 0.048, 0.035, 0.046], [x * 1.2, 0.0, 0.052, 0.041, 0.05],
-        [x * 1.26, 0.085, 0.036, 0.045, 0.034], [x * 1.3, 0.155, 0.027, 0.037, 0.025],
-        [x * 1.3, 0.185, 0.022, 0.014, 0.014]].map(([a, b, z, u, v]) => [a, b * k ** 0.6, z, u * k ** 0.5, v]);
-      S.tube(few(shoe, [0, 2, 3, 5]), limb, (_, q) => (q < limb / 2 ? 'trim' : 'pale'), undefined, { pow: 2.6 });
-    }
-    // An arm: a round shoulder, a sleeve that ends over the elbow, a forearm, and a hand with its thumb.
-    const [sx, sz] = joint, [ex, ez] = elbow, J = ['arm', e * sx, 0, sz], K = ['fore', e * ex, -0.01, ez];
-    const upper = (z, r, out) => [e * (sx + out), -0.002, sz + z * L, r * k], lower = (z, y, r, r2 = r, out = 0) => [e * (ex + out),
-      -0.01 + y, ez + z * L, r * k, r2 * k];
-    S.tube(far ? [upper(0.03, 0.05, -0.02), [e * ex, -0.01, ez, 0.042 * k]] : few([upper(0.042, 0.02, -0.055), upper(0.034, 0.045, -0.03),
-      upper(-0.005, 0.0525, -0.002), upper(-0.07, 0.0515, 0.012),
-      upper(-0.16, 0.0505, 0.023)], [0, 2, 4]), limb, 'a', J, open);
-    if (!far) S.tube([upper(-0.145, 0.045, 0.022), [e * ex, -0.01, ez, 0.0395 * k], ...(level ? [] : [[e * ex, -0.008, ez - 0.012, 0.03 * k]])],
-      limb, 'sleeve', J, open);
-    S.tube(far ? [lower(0.02, 0, 0.04), lower(-0.39, 0.03, 0.02)] : few([lower(0.02, 0, 0.036), lower(-0.03, 0.003, 0.041), lower(-0.09, 0.008, 0.0405),
-      lower(-0.17, 0.016, 0.032), lower(-0.245, 0.024, 0.0245, 0.028)], [0, 2, 4]),
-      limb, 'sleeve', K, open);
-    if (far) continue;
-    S.tube(few([lower(-0.235, 0.023, 0.02, 0.026), lower(-0.27, 0.027, 0.0185, 0.037), lower(-0.32, 0.032, 0.0165, 0.042, -0.003),
-      lower(-0.365, 0.034, 0.014, 0.038, -0.008), lower(-0.415, 0.03, 0.009, 0.022, -0.014)],
-      [0, 2, 4]), limb, 'c', K, { ends: [false, true] });
-    if (!level) S.tube([lower(-0.262, 0.045, 0.011, 0.012, -0.004), lower(-0.3, 0.071, 0.0115, 0.0115, -0.012), lower(-0.34, 0.078, 0.007, 0.007, -0.018)],
-      5, 'c', K, { ends: [false, true] });
-  }
-  return { shape: S, head: [...joint, ...elbow], walks: 0 };
-};
+// ---------- what people hold up ----------
 
 // An umbrella, on its stick, held up beside who stands under it.
 function umbrella(level) {
@@ -795,16 +676,18 @@ function arch(level) {
 const KINDS = {
   ...Object.fromEntries(Object.keys(FOUR).map(k => [k, l => four(k, l)])), brown: l => four('cow', l), kangaroo, monkey, marmot,
   ...Object.fromEntries(Object.keys(FOWL).map(k => [k, l => fowl(k, l)])), ...Object.fromEntries(Object.keys(FLYING).map(k => [`fly ${k}`, l => flying(k, l)])),
-  ...Object.fromEntries(FOLK.map(k => [k, person(k)])), umbrella, flag, ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper,
+  umbrella, flag, ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper,
     tractor, moto, barrier, arch,
 };
-export const SHAPES = Object.keys(KINDS);
+export const SHAPES = [...Object.keys(KINDS), ...FOLK];
 
 // The model of a kind at a level: {data: CORNER numbers a corner, three to a
 // triangle; tris; head: [y, z of the point its head turns about, rad down
-// to the grass, how much longer the neck then is], of someone [x, z of the shoulder, x, z of the elbow]; walks: m it goes at a
+// to the grass, how much longer the neck then is]; walks: m it goes at a
 // time; belly: how high that is, m; tall, long, wide: m, the last two half of it}.
+// Someone is folk.js's: {data, tris, tall, long, wide, of}.
 export function modelOf(kind, level) {
+  if (FOLK.includes(kind)) { const one = someone(kind, level); return { ...one, tris: one.data.length / CORNER / 3, head: [0, 0, 0, 0], walks: 0, belly: 0 }; }
   const { shape, head, walks, belly = 0 } = KINDS[kind](level), data = shape.done();
   let [tall, long, wide] = [0, 0, 0];
   for (let i = 0; i < data.length; i += CORNER) { wide = Math.max(wide, Math.abs(data[i])); long = Math.max(long, Math.abs(data[i + 1])); tall = Math.max(tall,

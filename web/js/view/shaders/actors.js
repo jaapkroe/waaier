@@ -7,23 +7,21 @@ import { SUNLIT } from '../shadows.js';
 import { CLOUDS, CURVE, GRADED, HAZE, HAZED, LIGHT, SCENE, SKY_AT } from './scene.js';
 
 const f3 = v => v.toFixed(3), J = Object.fromEntries(JOINTS.map((k, i) => [k, i]));
-// What one has besides its model, as bits of aHow.z: a cap, long hair, horns (of someone a beard, or a tail of hair); lying down; bare shins and bare forearms.
-export const HAS = { hat: 1, long: 2, horns: 4, lies: 8, shins: 16, sleeves: 32 };
-// How someone stands (aHow.w).
-export const POSES = ['stand', 'wave', 'clap', 'cheer', 'hold'];
+// What one has besides its model, as bits of aHow.z: horns; lying down.
+export const HAS = { horns: 4, lies: 8 };
 
 // What each of them has, 12 numbers and four colours (actors3d.js's ROW).
-const EACH = `
+export const EACH = `
 layout(location = 3) in vec4 aAt;   // where it stands, and how big it is
-layout(location = 4) in vec4 aHow;  // the way it looks (rad from the north), its seed, what it has (HAS); of a car how far it has driven, m,
-                                    // of a bird its wings, -1..1, of someone the pose, of the arch half its width
+layout(location = 4) in vec4 aHow;  // the way it looks (rad from the north), its seed, what it has (HAS, or folk.js's); of a car how far it has driven, m,
+                                    // of a bird its wings, -1..1, of someone the pose (folk.js's POSES), of the arch half its width
 layout(location = 5) in vec4 aLean; // how the ground rises, m a m to the east and the north; how far it is there, 0..1; 1: on a road, which lies higher
 `;
 // From where it stands, seen from the eye; and where an animal is on its way
 // (goes): now and then it walks `walks` m on and turns round, and later goes
 // back; one that swims drifts about. along: m from its place, round: how far
 // it has turned; gives how much it walks just now, 0..1.
-const STAND = `
+export const STAND = `
 const float EX = ${f3(EX)};
 float part(float a, float b, float x) { return clamp((x - a) / (b - a), 0.0, 1.0); }
 float goes(vec4 how, float walks, bool swims, out vec2 along, out float round) {
@@ -45,6 +43,15 @@ vec3 stand(vec4 at, vec2 along, vec4 lean) {
   vec3 b = vec3(at.xy + along - uCam.xy, uBase + (at.z - uBase) * EX - uCam.z + dot(lean.xy, along));
   b.z += lean.w * 0.1 * ${liftOf('length(b)')};
   return b;
+}`;
+
+export const NOISE = `
+highp float hash(highp vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float noise(highp vec3 p) {
+  highp vec3 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
+    mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }`;
 
 export const ACTOR_VS = `#version 300 es
@@ -75,7 +82,7 @@ out float vSunny;     // how much of the sun the clouds let through
 out float vFog;
 flat out float vThere; // how far it is there, 0..1
 flat out float vSeed;
-flat out float vOwn;  // 1: the paint is its coat; 2: what someone wears below it
+flat out float vOwn;  // 1: the paint is its coat
 flat out vec3 vPatch; // its second colour
 flat out float vLit;  // 1: one that drives, with its lamps on
 out highp vec3 vOnN;  // the way it faces on it, not turned, and the way one looks at it there
@@ -116,25 +123,6 @@ void main() {
     if (lies && joint != ${J.legA} && joint != ${J.legB}) p.z -= uWays.w * 1.03;
     if (uWays.z > 0.5) up = 0.012 * sin(t * 1.7 + seed * 30.0);
   }
-  if (joint == ${J.arm} || joint == ${J.fore}) {
-    int pose = int(aHow.w + 0.5);
-    float beat = t * (6.0 + 2.5 * own) + seed * 40.0, a = 0.06 + 0.05 * sin(t * 0.7 + seed * 20.0), b = 0.07, bend = 0.2, in_ = 0.0, sway = 0.0;
-    bool one = pose == 1 && e > 0.0;
-    if (pose == 0 && own > 0.45) { a = 0.32; bend = 1.75; in_ = 0.95; } // arms crossed
-    else if (one) { a = 0.25; b = 2.35; sway = 0.55 * sin(beat); bend = 0.1; }
-    else if (pose == 2) { a = 0.55; bend = 1.45; in_ = 0.42 + 0.24 * sin(beat * 1.5); }
-    else if (pose == 3) { a = 2.65 + 0.28 * sin(beat); b = -0.34 - 0.1 * own; bend = 0.3 + 0.25 * sin(beat + 1.0); }
-    else if (pose == 4) { a = 0.75; bend = 0.95; in_ = e > 0.0 ? 0.0 : 1.0; }
-    if (joint == ${J.fore}) {
-      vec3 q = vec3(e * uHead.z, -0.01, uHead.w);
-      nod(p, n, q, bend);
-      yaw(p, n, q, e * in_);
-      roll(p, n, q, sway);
-    }
-    vec3 s = vec3(e * uHead.x, 0.0, uHead.y);
-    nod(p, n, s, a);
-    roll(p, n, s, e * b);
-  }
   if (joint == ${J.wheel}) nod(p, n, at, -aHow.w / at.z);
   if (joint == ${J.cloth}) {
     // It streams the way the wind goes, the flatter the harder that blows, and beats with it; without much it hangs by its stick.
@@ -155,18 +143,8 @@ void main() {
     roll(p, n, vec3(0.0), e * (0.14 + aHow.w * 0.7));
   }
   if (joint == ${J.span}) p.x += at.x * aHow.w;
-  bool gone = (joint == ${J.hat} && (has & ${HAS.hat}) == 0) || (joint == ${J.long} && (has & ${HAS.long}) == 0) || (joint == ${J.horns} && (has & ${HAS.horns}) == 0);
-  if (uWays.y < 0.0) { // people: some jump, all shift their weight, and look at who comes by
-    turned += 0.18 * sin(t * 0.5 + seed * 20.0);
-    if (joint == ${J.head} || joint == ${J.hat} || joint == ${J.long} || joint == ${J.horns}) {
-      vec2 to = uCam.xy - aAt.xy;
-      float w = mod(atan(to.x, to.y) - turned + 3.14159, 6.28318) - 3.14159;
-      yaw(p, n, at, -clamp(w, -1.15, 1.15) * smoothstep(3.1, 2.3, abs(w)) * smoothstep(70.0, 30.0, length(to)) - 0.12 * sin(t * 0.9 + seed * 50.0));
-      nod(p, n, at, 0.05 * sin(t * 0.6 + own * 30.0));
-    }
-    if (aHow.w > 2.5 && aHow.w < 3.5) up = 0.11 * own * max(0.0, sin(t * (6.0 + 2.5 * own) + seed * 40.0));
-  }
-  vOn = uWays.y < 0.0 ? aPos * (1.77 / uTall) : aPos;
+  bool gone = joint == ${J.horns} && (has & ${HAS.horns}) == 0;
+  vOn = aPos;
   float c = cos(turned), s = sin(turned);
   p.xy = vec2(c * p.x + s * p.y, c * p.y - s * p.x);
   n.xy = vec2(c * n.x + s * n.y, c * n.y - s * n.x);
@@ -180,10 +158,8 @@ void main() {
   vN = normalize(n - vec3(aLean.xy * n.z, 0.0));
   if (joint == ${J.cloth} && dot(vN, b) > 0.0) vN = -vN; // both its sides lie in one: that is lit which one sees
   vAo = mix(0.55, 1.0, smoothstep(0.0, 0.45 * uTall, aPos.z));
-  if (paint == ${PAINTS.indexOf('shin')}) paint = (has & ${HAS.shins}) != 0 ? 2 : 1;
-  if (paint == ${PAINTS.indexOf('sleeve')}) paint = (has & ${HAS.sleeves}) != 0 ? 2 : 0;
   vCol = paint == 0 ? vec4(aA.rgb, 0.0) : paint == 1 ? vec4(aB.rgb, 0.0) : paint == 2 ? vec4(aC.rgb, 0.0) : paint == 3 ? vec4(aD.rgb, 0.0) : FIXED[paint - ${FIXED_AT}];
-  vOwn = paint == 0 ? 1.0 : paint == 1 && uWays.y < 0.0 ? 2.0 : 0.0;
+  vOwn = paint == 0 ? 1.0 : 0.0;
   vSeed = seed;
   vSunny = shaded(aAt.xy);
   vPatch = aB.rgb;
@@ -315,7 +291,7 @@ void car(inout vec3 c, inout float shines, inout float glow, inout float tilt, f
 }`;
 
 // Lit for each pixel. A coat (uCoat, actors3d.js's COATS): 1 patches of its
-// second colour (aB), 2 wool, 3 long hair, 4 pale below, 5 striped in it, 6 clothes: some striped, checked or printed, all in folds. What shines shows
+// second colour (aB), 2 wool, 3 long hair, 4 pale below, 5 striped in it. What shines shows
 // the sky, more the flatter one looks along it, and the sun.
 export const ACTOR_FS = `#version 300 es
 precision mediump float;
@@ -341,13 +317,7 @@ ${GRADED}
 ${HAZED}
 ${SKY_AT}
 ${CAR}
-highp float hash(highp vec3 p) { p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
-float noise(highp vec3 p) {
-  highp vec3 i = floor(p), f = fract(p);
-  f = f * f * (3.0 - 2.0 * f);
-  return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-    mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y), f.z);
-}
+${NOISE}
 void main() {
   highp vec3 n = normalize(vN);
   vec3 c = vCol.rgb;
@@ -364,24 +334,6 @@ void main() {
       // Across its body and neck, and round its legs; of too far off to tell apart, the grey of both.
       highp float s = mix(vOn.z * 1.3, vOn.y + 0.25 * abs(vOn.x), smoothstep(0.62, 0.8, vOn.z)) + 0.035 * noise(at * 6.0);
       c = mix(c, vPatch, mix(0.42, smoothstep(-0.25, 0.45, sin(s * 68.0)), fine));
-    } else if (uCoat == 6) {
-      float of = fract(vSeed * 57.31), z = vOn.z, print = 0.0;
-      if (vOwn < 1.5) {
-        if (of < 0.16) print = mix(0.5, smoothstep(-0.2, 0.2, sin(z * 105.0)), fine);
-        else if (of < 0.26) print = mix(0.4, 0.5 * step(0.5, fract(z * 13.0)) + 0.5 * step(0.5, fract((vOn.x + vOn.y) * 13.0)), fine);
-        else if (of < 0.36) print = step(abs(z - 1.27), 0.055);
-        else if (of < 0.52 && vOn.y > 0.03) { // a few words
-          highp vec2 q = (vOn.xz - vec2(0.0, 1.27)) / vec2(0.085, 0.045);
-          float row = floor(q.y * 1.5 + 1.5);
-          if (row >= 0.0 && row < 3.0) print = step(abs(q.x), 0.55 + 0.45 * fract(vSeed * 13.7 + row * 0.37)) * step(0.3, fract(q.y * 1.5 + 1.5))
-            * mix(0.7, step(0.25, fract(q.x * 3.7 + row * 0.4)), fine);
-        }
-        c = mix(c, dot(c, vec3(0.3, 0.6, 0.1)) > 0.45 ? vec3(0.16, 0.2, 0.3) : vec3(0.88, 0.86, 0.8), 0.9 * print);
-      }
-      highp vec3 q = at * vec3(17.0, 17.0, 10.0);
-      float fold = noise(q) - 0.5;
-      c *= 1.0 + 0.12 * fold * fine;
-      n = normalize(n + 0.3 * fine * vec3(noise(q + 5.0) - 0.5, noise(q + 9.0) - 0.5, fold));
     } else c = mix(c, vec3(0.86, 0.8, 0.7), (1.0 - smoothstep(-0.8, -0.35, vN.z)) * 0.8);
   }
   float glow = vLit;

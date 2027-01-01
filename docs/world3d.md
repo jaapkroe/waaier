@@ -507,11 +507,19 @@ they move aside, you make room, and if that fails the car is not there. They
 follow the ride's clock, so everyone meets the same one.
 
 `actors3d.js` draws them, each kind a small model at its real size
-(`models3d.js`), with joints: cows graze, a marmot high in the Alps
-sits up to look round, people clap, and in the rain half of them have an umbrella. Men, women and children stand there (`buildOf`), each in
-clothes and hair of their own, and they turn their heads to who comes by. Some of
-who cheers has a flag, which streams with the ride's wind. What is near is also what
-you [hear](sound.md).
+(`models3d.js`), with joints: cows graze, a marmot high in
+the Alps sits up to look round. What is near is also what you [hear](sound.md).
+
+The people are made [beforehand](generate.md#the-crowd): a man, an older one, a
+woman and a child, in pieces of which each wears some (`folk.js`). By a seed, the
+season and the weather one gets a jacket, a hooded sweater or a shirt, jeans,
+shorts or a skirt, hair, a cap, a rucksack or glasses, and colours: most dark, as
+beside a real race. Their faces, zips, folds and prints are painted
+(`shaders/folk.js`). The same shader moves the arms: it is told where a wrist goes
+and finds the elbow. Most stand and wait, with their arms folded or their hands in
+their pockets, and clap, wave or cheer as you come near; some film you with their
+phone. They look at who comes by. In the rain half of them have an umbrella, and
+some have a flag, which streams with the ride's wind.
 
 A car's model has what shows against the sky and the road: its outline, wheel
 arches, pillars, mirrors. What lies flat on it (the gaps round its doors, lamps,

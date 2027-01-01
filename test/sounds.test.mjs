@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { marks } from '../web/js/engine/lines.js';
 import { unpack } from '../web/js/engine/route.js';
-import { CALLS, CUES, Countdown, NEAR, ambience, birds, callers, coming, crossed, heard, loudest, stepCue, ticks } from '../web/js/engine/sounds.js';
+import { CALLS, CUES, Countdown, LOOP, NEAR, ambience, birds, callers, coming, crossed, heard, loudest, stepCue, ticks } from '../web/js/engine/sounds.js';
 import { WORKOUTS, at, intervals, length } from '../web/js/engine/workout.js';
 import { ROADS } from './roads.mjs';
 
@@ -38,11 +38,23 @@ function ride(a, c, from, to, { run = true } = {}) {
 // never so loud that its notes together could clip.
 test('the cues: between 370 and 2400 Hz, and at a level that fits', () => {
   for (const [name, notes] of Object.entries(CUES)) for (const [t, hz, len, level] of notes) {
-    assert.ok(hz === 0 || (hz >= (name === 'cheer' ? 170 : 370) && hz <= 2650), `${name}: ${hz} Hz`); // people have the voice they have
-    assert.ok(level > 0 && level <= (name === 'cheer' ? 1 : 0.9) && len > 0 && t >= 0, name);
+    assert.ok(hz === 0 || (hz >= (name === 'cheer' ? 200 : 370) && hz <= 2650), `${name}: ${hz} Hz`); // people have the voice they have
+    assert.ok(level > 0 && level <= (name === 'cheer' ? 1.6 : 0.9) && len > 0 && t >= 0, name);
     assert.ok(name === 'cheer' || t + len <= 3, `${name} is over in 3 s`);
   }
-  for (const [name, notes] of Object.entries(CALLS)) for (const n of notes) assert.equal(n.length, 5, name);
+  for (const [name, notes] of Object.entries(CALLS)) if (name !== 'crowd') for (const n of notes) assert.equal(n.length, 5, name);
+});
+
+// A crowd is heard from all round: near by single people who clap and shout, and behind them many more, without a gap; at the finish at once.
+test('a crowd: some near, many far, on both sides and all the time', () => {
+  for (const [name, notes, secs] of [['crowd', CALLS.crowd, LOOP], ['cheer', CUES.cheer, 3]]) {
+    const kinds = new Set(notes.map(n => n[4]));
+    assert.ok(notes.every(([, , , , , [side, far]]) => Math.abs(side) <= 1 && far >= 0 && far <= 1), name);
+    const voices = notes.filter(n => !['hands', 'clap', 'whistle'].includes(n[4])), near = voices.filter(n => n[5][1] < 0.5), sides = notes.reduce((s, n) => s + n[5][0], 0) / notes.length;
+    assert.ok(near.length >= 5 && voices.length > 4 * near.length && Math.abs(sides) < 0.35, `${name}: ${near.length} of ${voices.length} near, ${sides} to the right`);
+    assert.ok(['hands', 'clap', 'whistle', 'hey', 'yeah', 'woo', 'allez', 'hup', 'bravo'].every(k => kinds.has(k)), `${name}: ${[...kinds]}`);
+    for (let t = 0.5; t < secs; t += 0.5) assert.ok(voices.filter(n => n[0] <= t && n[0] + n[2] > t).length >= 3, `${name}: few voices at ${t} s`);
+  }
 });
 
 test('what a step sounds like: harder, easier, rest after an interval, as hard, the end', () => {

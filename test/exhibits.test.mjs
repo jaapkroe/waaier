@@ -4,11 +4,14 @@
 // drawn only with something else.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { LANDMARKS } from '../web/js/engine/landmarks.js';
 import { LOW, TREES } from '../web/js/engine/world/kinds.js';
 import { PLANTS } from '../web/js/engine/world/land.js';
 import { GROUPS, exhibits, show } from '../web/js/view/exhibits.js';
+import { ready } from '../web/js/view/folk.js';
 
+await ready(async () => readFileSync(new URL('../web/riders/crowd.bin', import.meta.url)));
 const PLACE = { style: 'nl', land: 'NL' };
 const ALONE = new Set(['street/power_tower']); // drawn with its line
 
