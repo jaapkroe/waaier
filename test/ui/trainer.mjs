@@ -187,6 +187,7 @@ try {
   await n.page.locator('.c-surface', { hasText: 'klinkers' }).waitFor({ timeout: 3000 });
   // No bar under a ride without a workout; the street with the profile, for who hears it too where there is no room for it.
   assert.equal(await n.page.locator('.plan').isVisible(), false);
+  await n.page.locator('.course').click(); // from the whole route to the road around me
   assert.match(await n.page.locator('.course').getAttribute('aria-label'), /^(Voerweg|Ubbergseweg): /);
   // In a browser whose own rule puts what is in a button at its left (Chrome 113) that line still fills the profile's width, so what does not fit is seen.
   assert.ok(await n.page.evaluate(() => {
