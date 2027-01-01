@@ -44,6 +44,17 @@ test('each region has its own animals, all of a kind that is known; goats and sh
   assert.ok(kinds(plain('alps', 800)).has('brown') && !kinds(plain('alps', 800)).has('cow') && kinds(plain('alps', 2000)).has('goat'));
 });
 
+// Above the tree line of the Alps, where the map has open land: a few among hundreds of sheep and goats.
+test('marmots live high in the Alps, out of the woods, and are rare', () => {
+  const on = (style, ele, of = 'meadow') => H.herds({ ...plain(style, ele), kind: x => (Math.abs(x) > 1000 ? '' : of) }), count = l => l.filter(a => a.kind === 'marmot').length;
+  for (const style of ['alps', 'tyrol']) {
+    const all = on(style, 2000);
+    assert.ok(count(all) > 0 && count(all) < 0.05 * all.length, `${style}: ${count(all)} of ${all.length}`);
+    assert.equal(count(on(style, 1200)) + count(on(style, 2000, 'forest')), 0, style);
+  }
+  assert.equal(count(on('nl', 2000)), 0);
+});
+
 test('birds sit by the road and fly up as one comes: up and away, and gone', () => {
   const land = plain(), all = H.flocks(land, place, 20000);
   assert.ok(all.length > 40 && all.length < 100, `${all.length} flocks in 20 km`);

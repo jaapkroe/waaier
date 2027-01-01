@@ -280,6 +280,26 @@ function monkey(level) {
   return { shape: S, head: [0.06, 0.46, 0.5, 0], walks: 0 };
 }
 
+// A marmot: sitting up to look round, and down on its four feet to graze. So all
+// of it but its rump, hind feet and tail moves with its head, about its hips.
+function marmot(level) {
+  const S = new Shape(), n = [10, 7, 5][level], few = [6, 5, 3][level], J = ['head', 0, -0.08, 0.1];
+  S.egg([0, -0.1, 0.105], [0.1, 0.125, 0.1], n, [6, 4, 3][level], 'a');
+  S.tube([[0, -0.09, 0.08, 0.085, 0.09], [0, -0.07, 0.18, 0.095, 0.095], [0, -0.03, 0.29, 0.078, 0.075], [0, 0, 0.37, 0.055, 0.055], [0, 0.015, 0.42, 0.045, 0.045]], n, 'a', J);
+  S.egg([0, 0.035, 0.45], [0.046, 0.062, 0.046], few + 2, [5, 4, 3][level], 'b', J);
+  if (level < 2) S.egg([0, 0.085, 0.437], [0.029, 0.03, 0.027], 6, 4, 'c', J);
+  S.tube([[0, -0.19, 0.06, 0.03], [0, -0.28, 0.045, 0.036], [0, -0.37, 0.04, 0.026], [0, -0.41, 0.045, 0.006]], few, i => (i ? 'b' : 'a'), ['tail', 0, -0.19, 0.06]);
+  for (const e of SIDES) {
+    S.tube([[e * 0.05, -0.13, 0.14, 0.02, 0.03], [e * 0.078, -0.07, 0.1, 0.036, 0.055], [e * 0.09, 0, 0.04, 0.03, 0.03], [e * 0.085, 0.05, 0.015, 0.02, 0.013]], few, 'a');
+    if (level < 2) {
+      S.tube([[e * 0.03, -0.03, 0.345, 0.02], [e * 0.058, 0.01, 0.318, 0.03], [e * 0.06, 0.055, 0.298, 0.021], [e * 0.045, 0.1, 0.295, 0.014]], 5, i => (i > 1 ? 'b' : 'a'), J);
+      S.egg([e * 0.04, 0.01, 0.482], [0.012, 0.009, 0.015], 5, 3, 'a', J);
+    }
+    if (!level) S.egg([e * 0.038, 0.066, 0.462], [0.007, 0.008, 0.008], 5, 3, 'eye', J);
+  }
+  return { shape: S, head: [-0.08, 0.1, 1.2, 0], walks: 0 };
+}
+
 // Birds on their feet or on the water. body: [half long, half wide, half
 // high], at `up` m; neck: rows [y, z, r]; head: its half length; bill: [long, thick, paint];
 // legs: their paint, or none on the water; rump: how far the tail goes, and up.
@@ -773,7 +793,7 @@ function arch(level) {
 // ---------- all of them ----------
 
 const KINDS = {
-  ...Object.fromEntries(Object.keys(FOUR).map(k => [k, l => four(k, l)])), brown: l => four('cow', l), kangaroo, monkey,
+  ...Object.fromEntries(Object.keys(FOUR).map(k => [k, l => four(k, l)])), brown: l => four('cow', l), kangaroo, monkey, marmot,
   ...Object.fromEntries(Object.keys(FOWL).map(k => [k, l => fowl(k, l)])), ...Object.fromEntries(Object.keys(FLYING).map(k => [`fly ${k}`, l => flying(k, l)])),
   ...Object.fromEntries(FOLK.map(k => [k, person(k)])), umbrella, flag, ...Object.fromEntries(Object.keys(CARS).map(k => [k, l => car(k, l)])), bus, camper,
     tractor, moto, barrier, arch,

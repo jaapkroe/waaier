@@ -21,7 +21,7 @@ export function chance(a, b, k = 0) {
 }
 
 // Each kind: how long and how high at the back (m), and how many stand
-// together. swims: it lives on the water; flat: it needs gentle land.
+// together. swims: it lives on the water; open: it keeps out of the woods.
 export const KINDS = {
   cow: { l: 2.2, h: 1.45, herd: [3, 7] }, brown: { l: 2.1, h: 1.4, herd: [3, 7] }, highland: { l: 2.1, h: 1.35, herd: [2, 5] },
   longhorn: { l: 2.2, h: 1.45, herd: [2, 6] }, sheep: { l: 1.2, h: 0.85, herd: [4, 9] }, goat: { l: 1.1, h: 0.85, herd: [3, 6] },
@@ -29,6 +29,7 @@ export const KINDS = {
   zebra: { l: 2, h: 1.35, herd: [3, 7] },
   deer: { l: 1.5, h: 1.05, herd: [2, 4] }, kangaroo: { l: 0.9, h: 1.3, herd: [2, 5] }, monkey: { l: 0.8, h: 0.6, herd: [2, 5] },
   duck: { l: 0.45, h: 0.25, herd: [3, 7], swims: true }, swan: { l: 1, h: 0.45, herd: [1, 3], swims: true }, gull: { l: 0.45, h: 0.3, herd: [3, 7] },
+  marmot: { l: 0.5, h: 0.25, herd: [1, 3], open: true },
 };
 
 export const FIELD = 80; // m: a field's side; a herd to a field at most
@@ -56,12 +57,12 @@ export function herd(land, a, b) {
   let r = chance(a, b, 22) / (at.off < 45 ? 1.7 : 1), kind = null;
   for (const [k, share] of Object.entries(at.of)) { if (r < share) { kind = k; break; } r -= share; }
   if (!kind) return [];
-  const { l, herd: [least, most], swims } = KINDS[kind], n = least + Math.floor(chance(a, b, 23) * (most - least + 1)), out = [];
+  const { l, herd: [least, most], swims, open } = KINDS[kind], n = least + Math.floor(chance(a, b, 23) * (most - least + 1)), out = [];
   for (let q = 0; q < n * 3 && out.length < n; q++) {
     // Scattered over the field, wider the more of them.
     const turn = 2 * Math.PI * chance(a, b, 30 + q), far = (2 + 4 * l + n) * Math.sqrt(chance(a, b, 60 + q));
     const x = at.x + Math.cos(turn) * far, y = at.y + Math.sin(turn) * far, k = land.kind(x, y), wet = k === 'water' || k === 'sea';
-    if (!k || (swims ? !wet : wet) || !(swims || table(herds, k, land.ele(x, y))?.[kind])) continue;
+    if (!k || (swims ? !wet : wet) || (open && k === 'forest') || !(swims || table(herds, k, land.ele(x, y))?.[kind])) continue;
     if (land.off(x, y) < VERGE || !land.clear(x, y, l / 2 + 0.8) || out.some(o => Math.hypot(o.x - x, o.y - y) < l * 1.3)) continue;
     out.push({ kind, x, y, dir: 2 * Math.PI * chance(a, b, 90 + q), seed: chance(a, b, 120 + q) });
   }

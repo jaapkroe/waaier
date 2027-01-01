@@ -59,6 +59,7 @@ export const CALLS = {
   tit: [0, 0.24, 0.48].flatMap(t => [[t, 4100, 0.09, 0.2, 'bird'], [t + 0.11, 3200, 0.1, 0.18, 'bird']]),
   finch: [...Array.from({ length: 8 }, (_, i) => [i * 0.085, 4300 - i * 190, 0.07, 0.1 + i * 0.012, 'bird']), [0.7, 2700, 0.2, 0.2, 'bird']],
   sparrow: [[0, 3100, 0.09, 0.2, 'bird'], [0.13, 3500, 0.07, 0.2, 'bird'], [0.24, 2900, 0.12, 0.2, 'bird']],
+  marmot: [0, 0.38, 0.74, 1.12].map((t, i) => [t, 2350, 0.17, 0.8 - i * 0.1, 'bird']),
   cuckoo: [[0, 660, 0.2, 0.25, 'flute'], [0.36, 540, 0.34, 0.22, 'flute']],
   crowd: cheering(LOOP, 12), // round and round while people stand there
 };
@@ -188,7 +189,7 @@ export function birds(sky, ele = 0) {
 // nothing where it sounds on and on (sound.js). Up on a mountain's meadows
 // cows wear bells. Of all the animals together one calls about every CALL s,
 // the first that is near enough then (callers): now and then in a ride, and most herds pass in silence.
-export const NEAR = { cow: ['moo'], belled: ['bells', 'bells', 'moo'], sheep: ['sheep'], gull: ['gull'], duck: ['duck'], crowd: [], stream: [] };
+export const NEAR = { cow: ['moo'], belled: ['bells', 'bells', 'moo'], sheep: ['sheep'], gull: ['gull'], duck: ['duck'], marmot: ['marmot'], crowd: [], stream: [] };
 export const CALL = 240;
 const CLEAR = 0.3; // of heard's gain, some 35 m off: who calls from further is not heard over the wind
 const BELLS = 600; // m: from this height on

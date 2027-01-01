@@ -88,7 +88,7 @@ test('their faces look outward, and every corner has a paint, a joint and a norm
 });
 
 test('a head let down has its nose at the grass, not under it', () => {
-  for (const k of ['cow', 'sheep', 'goat', 'horse', 'deer', 'pig', 'goose']) {
+  for (const k of ['cow', 'sheep', 'goat', 'horse', 'deer', 'pig', 'goose', 'marmot']) {
     const { data, head: [y, z, down, longer] } = models[k][0], joint = JOINTS.indexOf('head');
     let low = Infinity;
     for (let i = 0; i < data.length; i += CORNER) if (data[i + 6] >> 5 === joint) {

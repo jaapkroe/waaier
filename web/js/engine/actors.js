@@ -98,7 +98,7 @@ const KNOWN = 0.5; // from this fame on people stand along its cobbles too
 const VERGE = 3;            // m at least from the road's edge to an animal
 const NEAR = 180;           // m from our road's middle: further off none is drawn
 const GENTLE = 0.3, STEEP = 0.5; // the steepest ground (m a m) the big ones stand on, and the others
-const MEADOW = new Set(['meadow', 'grass', 'wet']), SHY = new Set(['deer', 'kangaroo', 'zebra', 'stork', 'heron']);
+const MEADOW = new Set(['meadow', 'grass', 'wet']), SHY = new Set(['deer', 'marmot', 'kangaroo', 'zebra', 'stork', 'heron']);
 
 // What herds.js asks of the land, and its fields near our road, [[a, b]].
 // In a town, HOMES houses or more on a field and those round it, nothing
