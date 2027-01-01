@@ -168,8 +168,18 @@ metre along that street, so in the next window it is still there. A window that
 is not there in time makes the road end where the last one does, and you turn
 round.
 
-It is for riding alone, in 3D. A server that makes no worlds has only the starts
-of our routes.
+A server that makes no worlds has only the starts of our routes.
+
+Who rides a route explores too once past its finish, or past the end of a road
+that is no loop (`endOf` in `engine/race.js`). `onward` lays a route that begins
+with the road as it was ridden, so every metre stays where it is, and goes on
+over the roads of the same world, as high as the route ended. The app fetches
+those roads some km before the end (`roadsOn` in `screens/explore.js`), and the
+world of the route is the first window. Alone you get the buttons past the line.
+In a group all go straight on without them, so that everyone rides the same road
+on every phone; no land is fetched there, and the road turns round at the edge.
+Where no road of the map goes on from the end, as on the track of a velodrome,
+or the route has no world, you ride the road back.
 
 ## Region and country
 

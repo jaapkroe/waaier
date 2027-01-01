@@ -286,8 +286,10 @@ In `web/js/engine/race.js`.
   stopped before the line counts at the place where they stopped.
 - **Leading**: someone is in your wheel, and you are in nobody's. In a wheel
   means more than 10% less wind.
-- **The finish** lies a number of laps or kilometres from the start line: of a
-  loop as many laps as come to 100 km at most, up to 30 of a short one. A race
+- **The finish** lies a number of laps from the start line: of a loop as many as
+  come to 100 km at most, up to 30 of a short one, of any other road one or there
+  and back. On the open road it is a number of kilometres. Past it, as past the
+  end of a road, you [ride on](world3d.md#exploring) over the roads there. A race
   rides on real watts and kilos, unless the host picks the FTP % level again.
   The result then says so, and whose FTP is a guess.
 - **Times** are kept of each lap, each climb of 20 m or more, the sprint (the

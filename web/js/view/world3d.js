@@ -78,11 +78,11 @@ export class World3D {
   // overlay: the drawn World, whose canvas the names go on. id: worldFor's.
   // sky: the season, time and weather (engine/sky.js's skyOf), and the ride's wind; none: a
   // summer's day. lines: those across the road (engine/lines.js). explorer: whose
-  // road grows as one rides it (engine/explore.js); else none. Nothing is
+  // road grows as one rides it (engine/explore.js); else none (goOn). Nothing is
   // built until go(d) says where the rider is.
   constructor(overlay, id, route, sky = null, lines = [], explorer = null) {
     this.ov = overlay;
-    this.route = route;
+    this.route = this.home = route; // as drawn now (#course); and as the world is built along it
     // Exploring, the world is built a window of the roads at a time (#wander): the one drawn, how many there were, and the way over it
     // (Explorer's course), and where that begins.
     this.explorer = explorer;
@@ -110,7 +110,7 @@ export class World3D {
     // they come as it bakes them; waiting: one under the rider is not baked
     // yet.
     this.id = id;
-    this.pieces = explorer ? [{ from: 0, to: Infinity, url: id }] : piecesOf(id, route);
+    this.pieces = explorer && !explorer.since ? [{ from: 0, to: Infinity, url: id }] : piecesOf(id, route);
     this.held = this.file = null;
     this.waiting = !this.pieces[0]?.url;
     this.since = 0; // when the first was built
@@ -164,10 +164,10 @@ export class World3D {
   // frame, built or not.
   go(d) {
     if (this.failed || !this.gl) return;
-    if (this.explorer) { this.#wander(d); return; }
-    const more = this.id.startsWith('gpx:') && piecesOf(this.id, this.route);
+    if ((this.win && !this.win.route) || d > this.explorer?.since) { this.#wander(d); return; }
+    const more = this.id.startsWith('gpx:') && piecesOf(this.id, this.home);
     if (more?.length) this.pieces = more;
-    const { at, own, want } = (this.held ||= new Held(this.pieces, this.route)).at(d);
+    const { at, own, want } = (this.held ||= new Held(this.pieces, this.home)).at(d);
     for (const k of [...this.parts.keys()]) if (!want.includes(k)) this.#drop(k);
     if (this.job && !want.includes(this.job.i)) { this.job.worker.terminate(); this.job = null; }
     const next = want.find(k => !this.parts.has(k) && this.pieces[k].url);
@@ -183,12 +183,33 @@ export class World3D {
     this.c.hidden = !this.ready;
   }
 
+  // The road beyond the route's end, as soon as it is known (explore.js's onward); or null, where the ride no longer ends there.
+  goOn(explorer) {
+    if (this.win && !this.win.route) return;
+    if (this.win) Object.assign(this, this.laid, { win: null, on: null, from: 0, nears: null });
+    this.explorer = explorer;
+    if (!explorer || !this.made || this.guide) return;
+    const all = [], guide = this.#guide((vs, fs) => { const q = program(this.gl, vs, fs); all.push(q); return q; });
+    this.linked.then(() => this.#link(all)).then(ok => { if (ok) this.guide = guide; }, () => {});
+  }
+
+  #guide(make) { return new Guide(this.gl, make, getComputedStyle(document.documentElement).getPropertyValue('--go').trim()); }
+
+  // Past the end of the route what is built along it is the first window: of its own road, with the other roads as they lie in its land.
+  #last() {
+    const { place, path: { leeway, falls, lane }, route } = this.laid, n = leeway.length, roads = new Float32Array(n * 4).fill(NaN);
+    for (let k = 0; k * ROAD_STEP < route.total; k++) { const { x, y, z, dir } = place(k * ROAD_STEP); roads.set([x, y, z, dir], k * 4); }
+    this.win = { ...this.origin, roads, leeway, falls, lane, route, has: new Set() };
+  }
+
   // Exploring: a window of the roads round the rider, built as a small world of its own. The next is built when the way ahead leaves what is
   // finished in this one, by a turn or by riding on; until it is there this one is drawn, and ridden as far as it is finished.
   #wander(d) {
+    if (this.job && !this.job.win) { this.job.worker.terminate(); this.job = null; }
+    if (!this.win && this.laid) this.#last();
     const { explorer, win, detail } = this, until = win ? explorer.until(win, d) : 0;
     if (!this.job && until < d + NEED) this.#build(0, explorer.window(d, LEVELS[detail].roam * 1000));
-    explorer.built = win && this.job ? until : Infinity;
+    explorer.built = win && !win.route && this.job ? until : Infinity;
     this.#show(!!win);
   }
 
@@ -211,7 +232,7 @@ export class World3D {
 
   // Whether the road from a to b, m as ridden, is there to ride on; what the server still bakes is not waited for.
   has(a, b) {
-    if (this.explorer) return this.ready && this.explorer.until(this.win, a) >= b;
+    if (this.win && !this.win.route) return this.ready && this.explorer.until(this.win, a) >= b;
     for (let d = a; this.ready && d <= b; d += 50) {
       const { at, own } = this.held.at(d);
       if ([at, own].some(k => !this.parts.has(k) && this.pieces[k].url)) return false;
@@ -224,7 +245,7 @@ export class World3D {
 
   // Builds piece k; or, exploring, a window of the roads (engine/explore.js's).
   #build(k, win = null) {
-    const p = this.pieces[k], worker = this.worker();
+    const p = win ? { url: this.explorer.graph.url } : this.pieces[k], worker = this.worker();
     const job = (this.job = { i: win ? ++this.windows : k, worker, win });
     this.progress = { stage: 'fetch', at: 0, to: 0.22, t: performance.now() };
     worker.onmessage = e => {
@@ -239,7 +260,7 @@ export class World3D {
         .finally(() => { if (this.job === job) this.job = null; });
     };
     worker.onerror = e => { if (this.job === job) this.failed = e.message || 'worker'; };
-    const { route, detail, sky, lines } = this;
+    const { home: route, detail, sky, lines } = this;
     const packed = this.file?.url === p.url ? this.file.packed : null;
     worker.postMessage(win ? { url: p.url, packed, rides: win.rides, land: win.land, box: win.box, detail, sky }
       : { url: p.url, packed, cut: p.cut, route, detail, sky, lines, ...this.held.share(k) });
@@ -317,11 +338,13 @@ export class World3D {
       const { lat0, lon0, style, roads, leeway, falls } = m;
       Object.assign(win, { lat0, lon0, style, roads, leeway, falls, lane: this.win?.lane ?? m.lane });
       Object.assign(this, { win, at: k, land: m.land, by: m.by });
-    } else if (!this.place) Object.assign(this, laid(this.route, m), { land: m.land, by: m.by });
-    else for (const of of ['leeway', 'falls', 'lifts']) {
+    } else if (!this.place) {
+      this.laid = laid(this.home, m);
+      Object.assign(this, this.laid, { origin: { lat0: m.lat0, lon0: m.lon0, style: m.style }, land: m.land, by: m.by });
+    } else for (const of of ['leeway', 'falls', 'lifts']) {
       // How the road lies in this piece, which the first knew only by its place.
-      const per = m[of].length / m.leeway.length, at = d => Math.ceil(d / ROAD_STEP) * per, { from, to } = this.pieces[k], { total } = this.route;
-      for (const [a, b] of from < 0 ? [[total + from, total], [0, to]] : [[from, Math.min(to, total)]]) this.path[of].set(m[of].subarray(at(a), at(b + ROAD_STEP)), at(a));
+      const per = m[of].length / m.leeway.length, at = d => Math.ceil(d / ROAD_STEP) * per, { from, to } = this.pieces[k], { total } = this.home, { path } = this.laid;
+      for (const [a, b] of from < 0 ? [[total + from, total], [0, to]] : [[from, Math.min(to, total)]]) path[of].set(m[of].subarray(at(a), at(b + ROAD_STEP)), at(a));
     }
     this.parts.set(k, part);
     this.forest.add(k, part);
@@ -400,7 +423,7 @@ export class World3D {
     // Who is along the road, and the word over the finish.
     this.actors = new Actors(gl, make, !!this.shadows, this.#warm);
     this.fittings = new Fittings(gl, make, !!this.shadows);
-    if (this.explorer) this.guide = new Guide(gl, make, getComputedStyle(document.documentElement).getPropertyValue('--go').trim());
+    if (this.explorer) this.guide = this.#guide(make);
     this.letters = new Letters(gl, make, !!this.shadows, target => this.#sharp(target));
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.forest = new Forest(gl, make, { detail: this.detail, shadows: !!this.shadows, still });
@@ -513,9 +536,11 @@ export class World3D {
     const t0 = performance.now();
     const w = this.c.clientWidth, h = this.c.clientHeight;
     if (!w || !h) return;
-    if (this.explorer) {
+    // Also before the end of the route, while another rides beyond it.
+    if (this.win || s.riders.some(r => r.d > this.explorer?.since)) {
+      if (!this.win) this.#last();
       this.#course(s.d, s.dt || 0.03);
-      if (this.guide.at(this.explorer, s.d, this.on)) this.drawn = null;
+      if (this.guide?.at(this.explorer, s.d, this.on)) this.drawn = null;
       s = { ...s, d: s.d - this.from, riders: s.riders.map(r => ({ ...r, d: r.d - this.from })) };
     }
     // The part of the screen the numbers leave free: the picture is made
@@ -629,7 +654,9 @@ export class World3D {
     light.write(this.time, !!this.made.maps.wide);
     for (const k of [...KINDS, 'deco', 'trees', ...TREES, ...PLANTS, 'lawn', 'riders', 'life', 'fittings']) this.frame[k] = 0;
     const f = new Frame(this, view, W, H, riders);
-    const rides = riders.filter(o => !o.r.ghost).map(({ at: [x, y], r, off, ahead }) => ({ x, y, ahead, d: place(this.route, r.d).x, off }));
+    // (d: along the road that is built, for the cars on it.)
+    const own = this.win?.route, rides = riders.filter(o => !o.r.ghost)
+      .map(({ at: [x, y], r, off, ahead }) => ({ x, y, ahead, d: own ? place(own, r.d + this.from).x : place(this.route, r.d).x, off }));
     this.actors.frame(cam, { clock: this.clock, time: this.time, riders: rides, detail: this.fewer ? 0 : this.detail, half: Math.atan2(w, 2 * view.F), shaded: f.cast,
       rains: light.L.rain > 0.3 });
     this.forest.frame(cam, Math.atan2(w, 2 * view.F), this.made.at.sheets);

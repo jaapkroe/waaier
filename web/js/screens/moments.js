@@ -83,7 +83,7 @@ function sign() {
 // as the screen writes them; near(d): what stands by the road (heard).
 export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) {
   const flag = sign();
-  s.marks = s.explorer ? [] : marks(s.route, land);
+  s.marks = s.roams ? [] : marks(s.home, land);
   ride(true);
   const book = m => s.book[stretchKey(s.road, m)]?.secs;
 
@@ -106,7 +106,10 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
   const theirs = n => { const x = ranking(s.racers.filter(o => !o.me), n.id)[0]; return x && than(n.secs, x.secs, x.name); };
 
   // What each line gives: a flag (sign.show), its cue, what the voice says,
-  // and `line`, it in short, for under a weightier one of the same moment.
+  // `line`, it in short, for under a weightier one of the same moment, and `then`, for under all those where there is room.
+  const goes = () => s.beyond() && (s.solo ? T('De weg gaat door: kies zelf waarheen', 'The road goes on: choose your own way',
+    'Die Straße geht weiter: Wähle selbst, wohin', 'La route continue : choisis où aller')
+    : T('De weg gaat door', 'The road goes on', 'Die Straße geht weiter', 'La route continue'));
   const there = () => T('Finish!', 'Finish!', 'Im Ziel!', 'Arrivée !');
   function finish(n) {
     const all = s.racers, order = standings(all), i = order.findIndex(o => o.me), first = order[0], time = fmt.time(n.secs);
@@ -115,13 +118,13 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
     return { ic: 'flag', end: true, colour: COLOUR.line, w: WEIGHT.end, ms: 9000, cue: 'fin', party: true,
       title: all.length > 1 ? T(`Finish! ${nth(i + 1)} van ${all.length}`, `Finish! ${nth(i + 1)} of ${all.length}`,
         `Im Ziel! ${nth(i + 1)} von ${all.length}`, `Arrivée ! ${nth(i + 1)} sur ${all.length}`) : `${there()} ${time}`,
-      more: [[all.length > 1 && time, behind].filter(Boolean).join(' · '), mine(n)],
+      more: [[all.length > 1 && time, behind].filter(Boolean).join(' · '), mine(n)], then: goes(),
       say: `${there()} ${spoken(n.secs)}.${n.pr ? T(' Een record!', ' A record!', ' Ein Rekord!', ' Un record !') : ''}` };
   }
   // The line of the start again. n: the lap's time, where it was timed; round:
-  // how many are ridden. A road that is no loop is ridden back from its end.
+  // how many are ridden. A road that is no loop is ridden back from its end, where it does not go on.
   function lap(n, round) {
-    const { loop, total } = s.route, left = round && s.finish > s.ride.d ? Math.ceil((s.finish - s.ride.d) / total - 0.001) : 0;
+    const { loop, total } = s.home, left = round && s.finish > s.ride.d ? Math.ceil((s.finish - s.ride.d) / total - 0.001) : 0;
     const back = !!round && !loop && round.n % 2 === 1, last = loop && left === 1;
     const name = !loop ? T('De hele route', 'The whole route', 'Die ganze Strecke', 'Tout le parcours') : T('Ronde', 'Lap', 'Runde', 'Tour')
       + (round ? ` ${round.n}` : '');
@@ -129,13 +132,13 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
     const before = s.records.filter(r => r.id === 'lap').slice(0, -1);
     const versus = !n ? '' : n.pr || !loop || !before.length ? mine(n) : than(n.secs, before.at(-1).secs,
       T(`ronde ${before.length}`, `lap ${before.length}`, `Runde ${before.length}`, `tour ${before.length}`));
-    const on = back ? (left ? T('Nu terug naar de finish', 'Now back to the finish', 'Jetzt zurück ins Ziel', 'Maintenant, retour vers l’arrivée')
+    const on = goes() || (back ? (left ? T('Nu terug naar de finish', 'Now back to the finish', 'Jetzt zurück ins Ziel', 'Maintenant, retour vers l’arrivée')
       : T('Je rijdt hem nu terug, tot je stopt', 'You now ride it back, until you stop',
         'Du fährst sie jetzt zurück, bis du aufhörst', 'Tu le refais maintenant dans l’autre sens, jusqu’à ce que tu t’arrêtes'))
       : left > 1 ? T(`Nog ${left} te gaan`, `${left} to go`, `Noch ${left}`, `Encore ${left}`) : !round || s.finish ? ''
         : !loop ? T('Je rijdt hem weer heen', 'You ride it out again', 'Du fährst sie wieder hin', 'Tu repars dans le premier sens')
         : round.n === 1 ? T('De route gaat rond tot je stopt', 'The route goes round until you stop',
-          'Die Strecke geht im Kreis, bis du aufhörst', 'Le parcours tourne en boucle jusqu’à ce que tu t’arrêtes') : '';
+          'Die Strecke geht im Kreis, bis du aufhörst', 'Le parcours tourne en boucle jusqu’à ce que tu t’arrêtes') : '');
     const title = last ? T('Laatste ronde!', 'Last lap!', 'Letzte Runde!', 'Dernier tour !')
       : back ? T('Eind van de route', 'End of the route', 'Ende der Strecke', 'Fin du parcours') : round && !loop ? T('Terug bij de start', 'Back at the start',
         'Zurück am Start', 'De retour au départ') : '';
@@ -178,7 +181,7 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
     const all = [...before.news, ...news], list = news.length ? told(all) : [];
     if (!list.length) return;
     const [top, ...rest] = list, cues = loudest(list.map(x => x.cue));
-    if (!flag.show({ ...top, more: [...top.more.filter(Boolean), ...rest.map(x => x.line)] })) return;
+    if (!flag.show({ ...top, more: [...top.more.filter(Boolean), ...rest.map(x => x.line), top.then] })) return;
     just = { at: now, news: all, cue: cues[0] };
     if (cues[0] === before.cue) return; // it sounded just now
     cues.forEach(c => cue(c));

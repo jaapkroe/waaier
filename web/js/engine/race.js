@@ -120,12 +120,15 @@ export function rounds(route, d) {
 }
 
 // The ends to choose from: none, laps of a loop, the end of a road (or there
-// and back, or kilometres before it), kilometres on the open road.
+// and back), kilometres on the open road.
 export function finishes(route) {
   if (!route?.lat) return [null, ...[5, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100].map(km => ({ km }))];
-  const laps = lapsOn(route).map(n => ({ laps: n }));
-  return [null, ...(route.loop ? [] : [5, 10, 20, 40]).filter(km => km * 1000 < route.total - startOf(route) - 500).map(km => ({ km })), ...laps];
+  return [null, ...lapsOn(route).map(laps => ({ laps }))];
 }
+
+// Where a ride leaves the route, m as ridden, and goes on over the roads beyond (explore.js's onward): at its finish, or at the end of a
+// road that is no loop. Infinity: it goes round.
+export const endOf = (finish, route) => (!route?.lat ? Infinity : finish || (route.loop ? Infinity : route.total));
 
 // The stretches of a route that are timed, in metres along it as it is
 // ridden: each climb of 20 m or more (k1, k2, …; of more than CLIMBS the

@@ -103,8 +103,15 @@ test('a finish after laps or kilometres', () => {
   // The laps of a short one, on a longer route chosen after it.
   assert.deepEqual([lap(1200), lap(40000), lap(40000, false), road, null].map(r => X.lapsOf({ laps: 30 }, r)), [30, 2, 2, 2, 0]);
   assert.equal(X.finishLine({ laps: 30 }, loop), 5 * loop.total);
-  assert.deepEqual(X.finishes(road), [null, { km: 5 }, { km: 10 }, { laps: 1 }, { laps: 2 }]);
+  assert.deepEqual(X.finishes(road), [null, { laps: 1 }, { laps: 2 }]);
   assert.deepEqual(X.finishes(null)[1], { km: 5 });
+});
+
+// Where one leaves the route for the roads beyond: at the finish, or at the end of a road; a loop without a finish goes round.
+test('where a ride goes on past the route', () => {
+  const [loop, road] = [roads.amstel, roads.alpe];
+  assert.deepEqual([[0, road], [X.finishLine({ laps: 1 }, road), road], [0, loop], [2 * loop.total, loop], [5000, null]].map(([f, r]) => X.endOf(f, r)),
+    [road.total, road.total, Infinity, 2 * loop.total, Infinity]);
 });
 
 // A round is ridden as the line is passed again; of a road at its end, and back at the line.
