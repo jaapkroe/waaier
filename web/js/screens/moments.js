@@ -106,7 +106,7 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
   const theirs = n => { const x = ranking(s.racers.filter(o => !o.me), n.id)[0]; return x && than(n.secs, x.secs, x.name); };
 
   // What each line gives: a flag (sign.show), its cue, what the voice says,
-  // and `line`, it in short, for under a weightier one of the same moment.
+  // `line`, it in short, for under a weightier one of the same moment, and `then`, for under all those where there is room.
   const goes = () => s.beyond() && (s.solo ? T('De weg gaat door: kies zelf waarheen', 'The road goes on: choose your own way',
     'Die Straße geht weiter: Wähle selbst, wohin', 'La route continue : choisis où aller')
     : T('De weg gaat door', 'The road goes on', 'Die Straße geht weiter', 'La route continue'));
@@ -118,7 +118,7 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
     return { ic: 'flag', end: true, colour: COLOUR.line, w: WEIGHT.end, ms: 9000, cue: 'fin', party: true,
       title: all.length > 1 ? T(`Finish! ${nth(i + 1)} van ${all.length}`, `Finish! ${nth(i + 1)} of ${all.length}`,
         `Im Ziel! ${nth(i + 1)} von ${all.length}`, `Arrivée ! ${nth(i + 1)} sur ${all.length}`) : `${there()} ${time}`,
-      more: [[all.length > 1 && time, behind].filter(Boolean).join(' · '), mine(n), goes()],
+      more: [[all.length > 1 && time, behind].filter(Boolean).join(' · '), mine(n)], then: goes(),
       say: `${there()} ${spoken(n.secs)}.${n.pr ? T(' Een record!', ' A record!', ' Ein Rekord!', ' Un record !') : ''}` };
   }
   // The line of the start again. n: the lap's time, where it was timed; round:
@@ -181,7 +181,7 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
     const all = [...before.news, ...news], list = news.length ? told(all) : [];
     if (!list.length) return;
     const [top, ...rest] = list, cues = loudest(list.map(x => x.cue));
-    if (!flag.show({ ...top, more: [...top.more.filter(Boolean), ...rest.map(x => x.line)] })) return;
+    if (!flag.show({ ...top, more: [...top.more.filter(Boolean), ...rest.map(x => x.line), top.then] })) return;
     just = { at: now, news: all, cue: cues[0] };
     if (cues[0] === before.cue) return; // it sounded just now
     cues.forEach(c => cue(c));
