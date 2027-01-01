@@ -21,6 +21,7 @@ import { boardsOf, climbOf, numbered } from '../web/js/engine/world/line.js';
 import { leewayAt, liftAt } from '../web/js/engine/world/camera.js';
 import { packWorld } from '../web/js/engine/world/pack.js';
 import { FRONTS, FRONT_AT } from '../web/js/engine/things.js';
+import { LANDMARKS } from '../web/js/engine/landmarks.js';
 
 const near = (a, b, by, what) => assert.ok(Math.abs(a - b) <= by, `${what || ''} ${a} is not within ${by} of ${b}`);
 const M = 111195.08;
@@ -327,7 +328,7 @@ function cutTo(s, { world, route }, id, off = 3) {
 // nothing within `by` m of its middle stands higher than the road (nor over a
 // narrower one, but for the corner of an eave at its edge), but a
 // beam 4 m or more over a bridge's deck (the Golden Gate's between the legs
-// of a tower). Few are left out: one in 40 (in the City of London, of large blocks with streets through them), or one where there are few (the
+// of a tower), or over the passage through a building (the Rijksmuseum's). Few are left out: one in 40 (in the City of London, of large blocks with streets through them), or one where there are few (the
 // Hotel Belvédère on the Furka, with the road round it in a hairpin).
 function noHouseOn(s, w, id, by = 3.5) {
   const { route } = w, place = S.placer(route, s.lat0, s.lon0), bridge = bridged(w);
@@ -335,6 +336,8 @@ function noHouseOn(s, w, id, by = 3.5) {
   for (let d = 0; d < route.total; d += 2) { const p = { ...place(d), d }, k = `${Math.floor(p.x / 10)},${Math.floor(p.y / 10)}`; (cells.get(k) || cells.set(k, []).get(k)).push(p); }
   // Nor over a road where ours passes over itself (Sa Calobra).
   const above = p => [-1, 0, 1].some(a => [-1, 0, 1].some(b => cells.get(`${Math.floor(p.x / 10) + a},${Math.floor(p.y / 10) + b}`)?.some(q => q.z > p.z + 4)));
+  const passages = LANDMARKS.filter(l => l.dress?.through).map(({ at: [lat, lon], dress }) => [(lon - s.lon0) * M * Math.cos((s.lat0 * Math.PI) / 180), (lat - s.lat0) * M, dress.r]);
+  const passage = p => passages.some(([x, y, r]) => Math.hypot(p.x - x, p.y - y) < r);
   const seen = new Set();
   for (const [, n] of triangles(s, 'near')) for (let k = 0; k < 3; k++) {
     const v = s.idx[n + k];
@@ -343,7 +346,7 @@ function noHouseOn(s, w, id, by = 3.5) {
     const x = s.pos[v * 3], y = s.pos[v * 3 + 1], z = s.pos[v * 3 + 2], gx = Math.floor(x / 10), gy = Math.floor(y / 10);
     for (let a = gx - 1; a <= gx + 1; a++) for (let b = gy - 1; b <= gy + 1; b++) for (const p of cells.get(`${a},${b}`) || []) {
       const off = Math.hypot(p.x - x, p.y - y);
-      assert.ok(off >= by || z <= p.z + 0.5 || off >= narrow(route, p.d) / 2 - 0.2 || (z >= p.z + 4 && (bridge(p.d) || above(p))), `${id}: something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
+      assert.ok(off >= by || z <= p.z + 0.5 || off >= narrow(route, p.d) / 2 - 0.2 || (z >= p.z + 4 && (bridge(p.d) || above(p) || passage(p))), `${id}: something ${(z - p.z).toFixed(1)} m high on the road at ${Math.round(p.x)}, ${Math.round(p.y)}`);
     }
   }
   assert.ok(s.stats.houses.left <= Math.max(1, s.stats.houses.kept / 40), `${id}: ${JSON.stringify(s.stats.houses)}`);
