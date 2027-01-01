@@ -8,7 +8,8 @@
     "Der Anstieg des Schauinslandkönigs, von Freiburg aus",
     "La montée du Schauinslandkönig, au départ de Fribourg"
   ],
-  "view": { "at": 20006, "season": "autumn" },
+  "sky": { "season": "autumn", "time": "day", "weather": "clear" },
+  "view": { "at": 20006 },
   "note": "From Freiburg through Günterstal to the Bohrer, up the old hillclimb course of the Schauinsland, down by Hofsgrund to Oberried, and by Kirchzarten through the valley of the Dreisam back.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

@@ -9,6 +9,7 @@
     "Par le Carrefour de l’Arbre jusqu’au vélodrome de Roubaix"
   ],
   "mood": ["race"],
+  "sky": { "season": "spring", "time": "day", "weather": "clouds" },
   "view": { "at": 946 },
   "note": "The finale of Paris–Roubaix: from Templeuve by the last eight stretches of cobbles, the Moulin de Vertain, Cysoing, Bourghelles, Camphin-en-Pévèle, the Carrefour de l’Arbre, Gruson and Willems, to Roubaix, and one and a half laps of the track of its velodrome.",
   "src": "Overture Maps, © OpenStreetMap",

@@ -8,6 +8,7 @@
     "Über Lavafelder, halb um den Vulkan",
     "Par les champs de lave, à moitié autour du volcan"
   ],
+  "sky": { "season": "spring", "time": "day", "weather": "clear" },
   "view": { "at": 32274 },
   "note": "The Pista Altomontana: from the Rifugio Sapienza round the west and north of the Etna, over old lava and through pine and beech, to the Rifugio Ragabo.",
   "src": "Overture Maps, © OpenStreetMap",

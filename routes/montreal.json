@@ -9,7 +9,8 @@
     "Le circuit du GP de Montréal, trois montées"
   ],
   "mood": ["race"],
-  "view": { "at": 11275, "season": "autumn" },
+  "sky": { "season": "autumn", "time": "day", "weather": "clear" },
+  "view": { "at": 11275 },
   "note": "Montreal: the lap of its Grand Prix: from the Avenue du Parc up the Camillien-Houde, down Remembrance, up the Polytechnique through the university, down Vincent-d'Indy, up Pagnuelo and back to the Avenue du Parc.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

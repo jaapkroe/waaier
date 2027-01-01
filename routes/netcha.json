@@ -9,7 +9,8 @@
     "Pistes rouges entre les lacs de Nouvelle-Calédonie"
   ],
   "mood": ["warm"],
-  "view": { "at": 10625, "season": "autumn" },
+  "sky": { "season": "autumn", "time": "day", "weather": "clear" },
+  "view": { "at": 10625 },
   "note": "New Caledonia: over the marked mountain bike trails of Netcha in the Grand Sud, over the red plain and past its lakes and the Rivière des Lacs.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

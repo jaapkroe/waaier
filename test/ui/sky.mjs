@@ -93,6 +93,33 @@ try {
   assert.deepEqual(a.outside, []);
   console.log('ok  the season, the time of day and the weather chosen with the route, summer by day and clear at first and not kept; the ride in them');
 
+  // A route chosen brings the sky it proposes, and weather that changed on the way is gone; the wind stays. Another sky
+  // of one's own stays until the next route, and the proposal is one tap away.
+  const r = await rider(b, 'Route', { ftp: 250 }, { set: { view: '2d', solo: { plan: { mode: 'ride', route: 'groesbeek', even: false, bots: 0,
+    sky: { season: 'winter', weather: 'clouds' }, changing: 7, wind: { bft: 3, from: 90 } }, road: null, v: 2 } } });
+  all.push(r);
+  await r.page.waitForFunction(async () => (await import('/js/main.js')).app.roads.length > 0);
+  await r.page.getByRole('button', { name: /Alleen rijden/ }).click();
+  const alone = r.page.getByRole('dialog', { name: 'Alleen rijden' }), planned = async () => { const { sky, changing, wind } = await r.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.solo')).plan); return [sky, changing, wind]; };
+  const to = ROADS.find(x => x.sky?.season && x.sky.season !== 'winter' && x.id !== 'groesbeek'), blows = { bft: 3, from: 90 };
+  await alone.getByRole('button', { name: /^Nijmegen en de Zevenheuvelen.*km/ }).click();
+  const routes = r.page.getByRole('dialog', { name: 'Kies een route' });
+  await routes.getByRole('radio', { name: 'Foto’s', exact: true }).click();
+  await routes.locator(`.routes-list [data-id=${to.id}]`).locator('button.about').click();
+  await routes.getByRole('button', { name: /^Kies deze route/ }).click();
+  await routes.waitFor({ state: 'detached' });
+  assert.deepEqual(await planned(), [to.sky, undefined, blows], 'as the route proposes');
+  await alone.getByRole('button', { name: /Seizoen, tijd, weer en wind/ }).click();
+  const choices = r.page.getByRole('dialog', { name: 'Seizoen, tijd, weer en wind' }), proposal = choices.getByRole('button', { name: /Voorstel voor deze route/ });
+  await choices.getByText('Voorstel voor deze route').waitFor();
+  assert.equal(await proposal.count(), 0, 'it is the one chosen');
+  await choices.getByRole('radio', { name: 'Winter' }).click();
+  assert.deepEqual(await planned(), [{ ...to.sky, season: 'winter' }, undefined, blows]);
+  await proposal.click();
+  assert.deepEqual(await planned(), [to.sky, undefined, blows], 'the proposal again');
+  assert.equal(await proposal.count(), 0);
+  console.log('ok  a route chosen brings the season, the time of day and the weather it proposes; others may be chosen, and the proposal again');
+
   // Street view: the server has no Mapillary token, so the rider's own, with
   // the steps to get one. Photos where there are some, the 3D world beyond.
   // What the 3D world is built with is kept, for the lines across the road.

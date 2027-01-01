@@ -9,6 +9,7 @@
     "Le long des falaises blanches du nord de Saipan"
   ],
   "mood": ["sea", "warm"],
+  "sky": { "season": "summer", "time": "morning", "weather": "clear" },
   "view": { "at": 27575 },
   "note": "Saipan: the north of the Hell of the Marianas as a loop from Garapan: along the lagoon to As Matuis, over the hills to Kalabera and Bird Island, past Banzai Cliff and back.",
   "src": "Overture Maps, © OpenStreetMap",

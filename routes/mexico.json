@@ -8,6 +8,7 @@
     "Die Sonntagsrunde: der Ángel, der Zócalo und die Basilika",
     "La sortie du dimanche : l’Ángel, le Zócalo et la Basilique"
   ],
+  "sky": { "season": "spring", "time": "morning", "weather": "clear" },
   "view": { "at": 2790 },
   "note": "Mexico City: the north of the ring that closes for cyclists on Sundays: Reforma from Chapultepec past the Ángel, Bellas Artes and the Zócalo, the Calzada de Guadalupe to the Basilica, and back.",
   "src": "Overture Maps, © OpenStreetMap",

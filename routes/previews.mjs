@@ -1,6 +1,6 @@
 // The picture of each route in the route choice → web/previews/<id>.webp
 // (make previews): its own 3D world at the spot its entry names (view:
-// {at: metres, and a season or time of day}), as the camera sees the road
+// {at: metres}), under the sky it proposes (sky), as the camera sees the road
 // there, without riders. Needs the worlds (make worlds) and a browser
 // (npm i --no-save playwright).
 //   node routes/previews.mjs [--out DIR] [id ...]    those alone, or all
@@ -16,7 +16,7 @@ mkdirSync(out, { recursive: true });
 // BACK: how many m the camera is further back than behind a rider.
 const VIEW = { W: 640, H: 376, TALL: 540, TOP: 44, BACK: 5, QUALITY: 0.72 };
 
-async function draw({ id, view: { at: d, ...sky }, W, H, TALL, TOP, BACK, QUALITY }) {
+async function draw({ id, view: { at: d }, sky, W, H, TALL, TOP, BACK, QUALITY }) {
   const [{ World }, { World3D }, { unpack }, { skyOf }] = await Promise.all(['view/world.js', 'view/world3d.js', 'engine/route.js', 'engine/sky.js'].map(f => import('/js/' + f)));
   const route = unpack(await (await fetch(`/roads/${id}.json`)).json());
   if (d > route.total) return { why: `view.at is beyond its end, ${Math.round(route.total)} m` };
@@ -42,7 +42,7 @@ try {
   for (const id of args.length ? args : all) {
     if (!world(id)) { skip(id, `the picture of ${id}`); continue; }
     await page.goto(HOME);
-    const { bytes, why } = await page.evaluate(draw, { id, view: entry(id).view, ...VIEW });
+    const { view, sky } = entry(id), { bytes, why } = await page.evaluate(draw, { id, view, sky, ...VIEW });
     if (why) { console.error(`${id}: ${why}`); process.exitCode = 1; continue; }
     const file = Buffer.from(bytes, 'base64');
     writeFileSync(join(out, `${id}.webp`), file);

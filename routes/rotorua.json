@@ -8,6 +8,7 @@
     "Schmaler Waldpfad an Redwoods und Kraterseen entlang",
     "Sentier étroit entre les séquoias et les lacs de cratère"
   ],
+  "sky": { "season": "autumn", "time": "morning", "weather": "clear" },
   "view": { "at": 14279 },
   "note": "New Zealand: the Whakarewarewa Forest Loop, a Great Ride: a narrow trail round the forest of Rotorua, past the Blue and the Green Lake.",
   "src": "Overture Maps, © OpenStreetMap",

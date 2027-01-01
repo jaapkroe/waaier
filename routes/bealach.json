@@ -9,6 +9,7 @@
     "Écosse : de la mer à Applecross par le col"
   ],
   "mood": ["sea"],
+  "sky": { "season": "autumn", "time": "day", "weather": "clouds" },
   "view": { "at": 21160 },
   "note": "From Achintraid along Loch Kishorn to Tornapress, over the Bealach na Bà and down to Applecross on the Inner Sound.",
   "src": "Overture Maps, © OpenStreetMap",

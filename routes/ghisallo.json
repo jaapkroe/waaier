@@ -9,6 +9,7 @@
     "La chapelle des cyclistes, au-dessus du lac de Côme"
   ],
   "mood": ["race"],
+  "sky": { "season": "autumn", "time": "day", "weather": "clear" },
   "view": { "at": 4127 },
   "note": "Lake Como: from Limonta along the lake to Bellagio, up the Ghisallo of the Tour of Lombardy to the chapel, down to Asso, and by Valbrona and Onno back along the lake.",
   "src": "Overture Maps, © OpenStreetMap",

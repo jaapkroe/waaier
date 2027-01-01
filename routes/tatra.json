@@ -9,6 +9,7 @@
     "Le mur de Gliczarów du Tour de Pologne"
   ],
   "mood": ["high", "race"],
+  "sky": { "season": "summer", "time": "day", "weather": "clouds" },
   "view": { "at": 11389 },
   "note": "Below the Tatras: from Bukowina Tatrzańska down the valley of the Białka, over the hills to Szaflary and Biały Dunajec, up the wall of Gliczarów, and along the ridge back.",
   "src": "Overture Maps, © OpenStreetMap",

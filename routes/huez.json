@@ -9,6 +9,7 @@
     "Les 21 virages, retour par Villard-Reculas"
   ],
   "mood": ["high", "race"],
+  "sky": { "season": "summer", "time": "day", "weather": "clear" },
   "view": { "at": 25443 },
   "note": "From Les Sables down the valley of the Romanche to Le Bourg-d’Oisans, up the 21 hairpins of the Tour to the resort, down to Huez, by the balcony road to Villard-Reculas, down the D44 to the lake of Le Verney and by Allemond back: a lap.",
   "src": "Overture Maps, © OpenStreetMap",

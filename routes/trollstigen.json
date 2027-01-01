@@ -9,6 +9,7 @@
     "Onze lacets sous le mur des Trolls"
   ],
   "mood": ["high"],
+  "sky": { "season": "summer", "time": "day", "weather": "clouds" },
   "view": { "at": 16740 },
   "note": "Norway: from Åndalsnes on the fjord along the Rauma and through the Isterdal, up the eleven hairpins of Trollstigen past the Stigfossen, to the top of the pass at Stigrøra.",
   "src": "Overture Maps, © OpenStreetMap",
