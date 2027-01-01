@@ -187,9 +187,10 @@ export function birds(sky, ele = 0) {
 // What of all that stands beside the road is heard: an animal's CALLS, or
 // nothing where it sounds on and on (sound.js). Up on a mountain's meadows
 // cows wear bells. Of all the animals together one calls about every CALL s,
-// the first that is near then: a few in a ride, and most herds pass in silence.
+// the first that is near enough then (callers): now and then in a ride, and most herds pass in silence.
 export const NEAR = { cow: ['moo'], belled: ['bells', 'bells', 'moo'], sheep: ['sheep'], gull: ['gull'], duck: ['duck'], crowd: [], stream: [] };
-export const CALL = 480;
+export const CALL = 240;
+const CLEAR = 0.3; // of heard's gain, some 35 m off: who calls from further is not heard over the wind
 const BELLS = 600; // m: from this height on
 const REACH = 80;  // m: as far as something beside the road is heard
 const MOST = 6;    // at once
@@ -216,6 +217,9 @@ export function heard(near, route, d, finish = 0) {
   if (finish > 0 && line < REACH && !out.some(o => o.kind === 'crowd')) out.push({ kind: 'crowd', n: FANS, m: line, pan: 0 });
   return out.sort((a, b) => a.m - b.m).slice(0, MOST).map(({ m, ...o }) => ({ ...o, gain: (1 - m / REACH) ** 2 }));
 }
+
+// Of heard's list the animals that may call now.
+export const callers = near => near.filter(o => NEAR[o.kind].length && o.gain > CLEAR);
 
 // What makes a sound near the road, in the drawn world and the 3D one, for the sound of the ride:
 // [{d, side, kind, n}], d in m along the route and side in m to the right of

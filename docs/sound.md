@@ -61,7 +61,8 @@ the rain (`birds`).
 What stands beside the road is heard from its own side, louder as you come near
 (`heard`): cows, with bells in the mountains, sheep, gulls, a stream, people
 who clap and shout.
-Animals call a few times in a ride (`CALL`); you pass most of them in silence.
+Now and then an animal calls (`CALL`), the first you come near enough to hear over
+the wind (`callers`); you pass most of them in silence.
 Both the 3D world and the drawn road give a list of what they show there
 (`nearby`).
 

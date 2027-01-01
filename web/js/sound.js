@@ -1,7 +1,7 @@
 // The sounds: cues (sounds.js, CUES), the surroundings of the road and, for
 // who wants it, a voice. All made here in the browser (Web Audio); nothing is
 // fetched, and nothing goes anywhere. docs/sound.md.
-import { CALL, CALLS, CUES, LOOP, NEAR } from './engine/sounds.js';
+import { CALL, CALLS, CUES, LOOP, NEAR, callers } from './engine/sounds.js';
 import { store } from './store.js';
 import { lang } from './ui.js';
 
@@ -210,7 +210,7 @@ class Scene {
       if (one) ramp(x.pan.pan, one.pan);
     }
     this.#now('bird', birds?.rate ? 60 / birds.rate : 0, () => [birds.calls[Math.floor(between(0, birds.calls.length))], between(0.15, 0.6), between(-0.9, 0.9)]);
-    const some = near.filter(o => NEAR[o.kind].length);
+    const some = callers(near);
     if (some.length) this.#now('animal', CALL, () => {
       const o = some[Math.floor(between(0, some.length))], calls = NEAR[o.kind];
       return [calls[Math.floor(between(0, calls.length))], o.gain, o.pan];
