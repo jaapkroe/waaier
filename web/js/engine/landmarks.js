@@ -34,6 +34,8 @@ export const LANDMARKS = [
   { at: [46.36240, 14.09012], ang: 13, clear: 95, draw: 'isle' },
   { at: [46.36985, 14.10060], ang: -36, bare: 74, draw: 'keep', dress: { r: 75, roof: 'hipped', more: { fc: '#ddd2bd', rc: '#8a4a3a', rm: 'roof_tiles' },
     look: { uppers: 0, balconies: 0, porch: 0, shuts: 0, flowers: 0, pitch: 44, window: [0.8, 1.2], eaves: 0.4 } } },
+  // The chapel on top of the Muur of Geraardsbergen.
+  { at: [50.772386, 3.890254], ang: 54, clear: 8, bare: 14, draw: 'chapel' },
   // The winding towers of the mine of Arenberg.
   { at: [50.38511, 3.42670], ang: 33, clear: 9, draw: 'winding' },
   { at: [50.38462, 3.42606], ang: 33, clear: 9, draw: 'winding' },
@@ -191,7 +193,7 @@ export function pier({ P, F }, { x, y, l, w, ang, z0, zr, side, next }) {
 
 // Each: D: {P, F (null far from the route)}, l: {x, y, ang (rad), z0 (the lowest ground round it), rise(x, y): the ground's height there}.
 const place = ({ x, y, ang }) => { const ca = Math.cos(ang), sa = Math.sin(ang); return (u, v, z = 0) => [x + u * ca - v * sa, y + u * sa + v * ca, z]; };
-const PLASTER = made('plaster'), STONE = made('stone'), ROOF = made('roof_tiles');
+const PLASTER = made('plaster'), STONE = made('stone'), ROOF = made('roof_tiles'), BRICK = made('brick'), SLATES = made('slate');
 
 // Letters of straight strokes: each line x, y, x, y ..., 0..1.
 const STROKES = { W: [[0, 1, 0.25, 0, 0.5, 0.7, 0.75, 0, 1, 1]], E: [[1, 0, 0, 0, 0, 1, 1, 1], [0, 0.5, 0.8, 0.5]], H: [[0, 0, 0, 1], [1, 0, 1, 1], [0, 0.5, 1, 0.5]],
@@ -199,6 +201,14 @@ const STROKES = { W: [[0, 1, 0.25, 0, 0.5, 0.7, 0.75, 0, 1, 1]], E: [[1, 0, 0, 0
   N: [[0, 0, 0, 1, 1, 0, 1, 1]], R: [[0, 0, 0, 1, 0.8, 1, 1, 0.85, 1, 0.62, 0.8, 0.48, 0, 0.48], [0.45, 0.48, 1, 0]],
     O: [[0.2, 0, 0, 0.2, 0, 0.8, 0.2, 1, 0.8, 1, 1, 0.8, 1, 0.2, 0.8, 0, 0.2, 0]],
   S: [[1, 0.85, 0.8, 1, 0.2, 1, 0, 0.85, 0, 0.62, 0.2, 0.5, 0.8, 0.5, 1, 0.38, 1, 0.15, 0.8, 0, 0.2, 0, 0, 0.15]], U: [[0, 1, 0, 0.2, 0.2, 0, 0.8, 0, 1, 0.2, 1, 1]] };
+
+// A round dome h high on a drum, r wide at its foot.
+const cupola = (P, x, y, foot, r, h, n, c) => {
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * 1.42, b = ((k + 1) / 6) * 1.42;
+    P.cyl(x, y, foot + h * Math.sin(a), foot + h * Math.sin(b), r * Math.cos(a), r * Math.cos(b), n, c, null);
+  }
+};
 
 export const DRAW = {
   // A stand 91 m long and 12 deep, its rows up from its left side to a wall at its back, under a roof on pillars.
@@ -475,14 +485,48 @@ export const DRAW = {
     const round = (u, v, r, foot, drum) => {
       const [x, y] = at(u, v), n = r > 12 ? 24 : 12, h = r * 1.35;
       P.cyl(x, y, l.z0, foot + drum, r * 1.06, r * 1.06, n, stone, stone);
-      for (let k = 0; k < 6; k++) { const a = (k / 6) * 1.42, b = ((k + 1) / 6) * 1.42;
-        P.cyl(x, y, foot + drum + h * Math.sin(a), foot + drum + h * Math.sin(b), r * Math.cos(a), r * Math.cos(b), n, lead, null); }
+      cupola(P, x, y, foot + drum, r, h, n, lead);
       const top = foot + drum + h * 0.98;
       P.cyl(x, y, top, top + r * 0.5, r * 0.18, r * 0.16, 8, stone, stone);
       P.cone(x, y, top + r * 0.5, top + r * 0.95, r * 0.16, 8, lead);
     };
     round(0, 0, 21, z, 26);
     for (const v of [-34, 34]) round(34, v, 8, z, 7);
+  },
+  // The chapel on the Muur: a nave of brick and white stone, and behind it a round choir under a dome of slate. At the middle of that.
+  chapel({ P, F }, l) {
+    const { x, y, ang } = l, at = place(l), brick = hex('#a8644c'), stone = hex('#cbc1aa'), slate = hex('#59626c'), R = 6.7, HALF = 3.1, LONG = 13.8, WALL = 6.2;
+    const z = l.rise(x, y), low = Math.min(z, l.rise(...at(-LONG, 0))) - 1.5, top = z + WALL;
+    // A round wall between two heights; with a foot and a ledge of stone.
+    const round = (r, z0, z1, c, of = 0, r1 = r) => P.cone(x, y, z0, z1, r, 20, c, 0, of, r1);
+    const [nx, ny] = at(-LONG / 2, 0);
+    P.box(nx, ny, low, LONG, 2 * HALF, top - low, ang, brick, null, BRICK);
+    P.box(nx, ny, low, LONG + 0.25, 2 * HALF + 0.25, z + 1.1 - low, ang, stone, stone, STONE);
+    P.box(nx, ny, top - 0.1, LONG + 0.5, 2 * HALF + 0.5, 0.4, ang, stone, stone, STONE);
+    for (const v of [-1, 1]) for (const u of [0.3, 4.4, 8.4]) { const [a, b] = at(u - LONG, v * HALF); P.box(a, b, low, 0.7, 0.3, top - low, ang, stone, stone, STONE); }
+    // Its roof, and the gable of stone over its door.
+    const ridge = z + 9, ends = [-LONG - 0.2, -2], eave = v => ends.map(u => at(u, v * (HALF + 0.3), top + 0.25)), [r0, r1] = ends.map(u => at(u, 0, ridge));
+    for (const v of [-1, 1]) { const [a, b] = eave(v); P.flat(v < 0 ? [a, b, r1, r0] : [b, a, r0, r1], slate, SLATES); }
+    P.flat([at(-LONG - 0.22, HALF + 0.3, top + 0.2), at(-LONG - 0.22, -HALF - 0.3, top + 0.2), at(-LONG - 0.22, 0, ridge + 0.4)], stone, STONE);
+    // The choir, a low roof round its drum, the dome, and the lantern with its cross.
+    round(R, low, top, brick, BRICK);
+    round(R + 0.13, low, z + 1.1, stone, STONE);
+    round(R + 0.3, top - 0.1, top + 0.3, stone, STONE);
+    round(R + 0.3, top + 0.3, top + 1.6, slate, SLATES, 4);
+    round(4, top + 0.8, top + 4.1, brick, BRICK);
+    round(4.25, top + 4, top + 4.35, stone, STONE);
+    cupola(P, x, y, top + 4.35, 4.25, 3.6, 20, slate);
+    P.cyl(x, y, top + 7.7, top + 9.4, 0.75, 0.75, 8, stone, stone);
+    P.cone(x, y, top + 9.4, top + 10.7, 0.95, 8, slate);
+    P.beam([x, y, top + 10.5], [x, y, top + 12.1], 0.06, GOLD);
+    P.beam(at(0, -0.4, top + 11.6), at(0, 0.4, top + 11.6), 0.06, GOLD);
+    if (!F) return;
+    const open = (u, v, up, a, w, h, o) => F.open(...at(u, v, z + up), [Math.cos(ang + a), Math.sin(ang + a)], w, h,
+      { frame: stone, wall: brick, deep: 0.25, round: 'sandstone', band: 0.25, ...o });
+    for (const u of [2.4, 6.4]) { open(u - LONG, -HALF, 2.3, 0, 0.9, 2.3, { what: 'arch' }); open(u - LONG, HALF, 2.3, Math.PI, 0.9, 2.3, { what: 'arch' }); }
+    open(-LONG, 0, 0.1, -Math.PI / 2, 1.5, 3, { what: 'boarded', leaf: hex('#4d3626') });
+    for (let k = -2; k <= 2; k++) { const a = k * 0.72; open(R * Math.cos(a), R * Math.sin(a), 2.3, a + Math.PI / 2, 0.9, 2.3, { what: 'arch' }); }
+    for (let k = 0; k < 8; k++) { const a = (k * Math.PI) / 4; open(4 * Math.cos(a), 4 * Math.sin(a), WALL + 1.95, a + Math.PI / 2, 1, 1, { what: 'leaded' }); }
   },
   // A cross of iron lattice, 31 m high.
   cross({ P }, l) {
