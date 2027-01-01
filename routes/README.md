@@ -131,6 +131,9 @@ places (`[700, place, place]`). Where the map has a bridge only in part,
 not the slight rise of the others; there and back, where a route rides it
 twice. So too for a street between towers, which the
 heights have on top: straight, with a rise of 0, as all of the lap in Singapore.
+`track` ends the route on the track of a velodrome, which is no road of the map's:
+so many `laps` of two straights and a half circle of `round` m about each of its
+two `ends`, to the left, from where the last of `via` comes to it.
 
 `bake.js` keeps all that the world's box holds: the route and its margin
 round it. Away from the route it keeps only the heights the app draws

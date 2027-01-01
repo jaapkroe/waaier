@@ -160,7 +160,7 @@ try {
     await until('down again', async () => !(await one.isVisible()));
     assert.ok(await routes.isVisible());
     await menu(/^Soort/, /^Kasseien/);
-    await card('roubaix').locator('.scene-pic').click();
+    await card('velodrome').locator('.scene-pic').click();
     assert.match(await one.innerText(), /^\s*Paris–Roubaix/, 'its picture is a tap on it too');
 
     // Its road on the map as after a ride, zoomed the same way, its start and which way it goes. This server has no tiles: the road alone.

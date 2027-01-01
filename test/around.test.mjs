@@ -353,7 +353,7 @@ test('cobbles are rows of setts, and gravel has tracks', () => {
     const land = open(unpack(ROADS.find(p => p.id === id))), d = metreAt(land.route, spot), { x, y } = land.place(d);
     return { half: land.own(d).half, flats: land.square(Math.floor(x / CELL), Math.floor(y / CELL)).flats };
   };
-  const { half, flats } = on('roubaix', [50.59479, 3.23415]), joints = flats.filter(([what]) => what === 'joint');
+  const { half, flats } = on('velodrome', [50.59479, 3.23415]), joints = flats.filter(([what]) => what === 'joint');
   assert.ok(joints.length > 25, `${joints.length} joints in 20 m`);
   const wide = ([, p]) => Math.max(...p.filter((_, q) => q % 3 === 0).map((x, n) => Math.hypot(x - p[0], p[n * 3 + 1] - p[1])));
   assert.ok(joints.filter(j => wide(j) > half * 2 - 0.3).length > joints.length / 2);

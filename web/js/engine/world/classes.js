@@ -2,6 +2,7 @@
 import { hintsOf, stretchesOn } from '../stretches.js';
 import { SEA, SLABS, WATER } from './land.js';
 import { placer } from './line.js';
+import { TRACK } from './track.js';
 
 // What the map calls paving stones, in a colour of the region S.
 export const paved = (S, colour) => ({ colour, mat: S.paving });
@@ -24,6 +25,7 @@ export const isTrail = k => k === 'path' || k === 'bridleway';
 // but in a hill land, is of small red pavers, however large the setts of the
 // roads there are. Without lines, as gravel and earth are.
 export function lookOf([k, surf], S, has = {}) {
+  if (has.track) return TRACK;
   const { hill } = S, on = has.surface ?? surf, cycles = k === 'cycleway', path = isTrail(k) || k === 'footway', lined = LINED.test(k);
   const known = on === '' || on === 'paved' ? 'asphalt' : on === 'paving_stones' ? (PAVEMENTS.test(k) ? 'slabs' : 'setts') : on === 'gravel' ? on
     : /dirt|unpaved|compacted|ground|grass|sand/.test(on) ? 'dirt' : null;
@@ -185,7 +187,8 @@ export function looksOf(world, route, S, on) {
     const i = Math.min(kinds.length - 1, Math.round(d / route.step)), [k, src] = kinds[i] || ['', i], has = hints(d), at = d + (src - i) * route.step;
     const kind = surface.find(([a, b]) => at >= a && at < b)?.[2] ?? has.surface;
     const surf = world.own?.[src]?.[1];
-    return { k, surf, has, q: lookOf([k, surf], S, { ...has, surface: kind }) };
+    // Who rides a track meets no cars, as on a cycle path.
+    return { k: has.track ? 'cycleway' : k, surf, has, q: lookOf([k, surf], S, { ...has, surface: kind }) };
   };
 }
 

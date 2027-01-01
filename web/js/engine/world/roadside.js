@@ -7,6 +7,7 @@ import { CONCRETE_MAT, GROUND, MAT, PAVED, ROCK, SLABS, SNOWY, WATER, WATER_MAT,
 import { EX, ROAD_STEP } from './levels.js';
 import { blend, hex } from './maths.js';
 import { EDGE, FOOT, LAST, LIP, SHOULDER, TOP } from './sides.js';
+import { trackOf } from './track.js';
 
 // The points that are drawn, all of them, and at the low detail these (kerbed: those of a side with a kerb).
 const ALL = [...Array(LAST + 1).keys()], FEW = [EDGE, SHOULDER, FOOT, TOP, LAST - 1, LAST], FEW_KERBED = [EDGE, SHOULDER, TOP, TOP + 1, TOP + 2, LAST - 1, LAST];
@@ -54,7 +55,8 @@ export function roadside(W) {
   // What point j is of, as a corner of what lies inside it (from point j - 1)
   // or outside it: its colour, its material and how open it lies.
   const look = (o, p, j, inside, town) => {
-    const x = o.X[j], y = o.Y[j], z = o.Z[j];
+    const x = o.X[j], y = o.Y[j], z = o.Z[j], built = p.has.track && trackOf(o.s === p.has.track, j);
+    if (built) return [...built, 1];
     if (j === EDGE) return town && !inside ? [kerbOf(p), CONCRETE_MAT, 0.62] : [hex(p.q.colour), MAT[p.q.mat], o.open ? 1 : 0.86];
     if (town && j <= TOP) return (inside && j <= FOOT) || (detail && j < FOOT) ? [snowed(kerbOf(p), z), CONCRETE_MAT, 1] : [snowed(SLAB, z), MAT.slabs, 1];
     // A path through a town's paving has no verge.
@@ -68,7 +70,7 @@ export function roadside(W) {
   };
   // Corner i of a stop's side e, of the strip from point j to the next; town: with its kerb, whose edges are sharp, so each strip has its own.
   const corner = (m, b, shared, stop, e, i, j, town) => {
-    const sharp = town && j < TOP, twin = i === j && (i === EDGE || (town && i <= TOP));
+    const sharp = (town || stop.p.has.track) && j < TOP, twin = i === j && (i === EDGE || (town && i <= TOP));
     const key = stop.i * 8192 + (town ? 4096 : 0) + e * 2048 + i * 16 + (sharp ? 1 + j : 0) + (twin ? 8 : 0);
     let v = shared.get(key);
     if (v !== undefined) return v;

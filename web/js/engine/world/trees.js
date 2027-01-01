@@ -343,7 +343,7 @@ export function growPlants(W) {
     const low = now.season === 'winter' ? 0.6 : now.season === 'spring' ? 0.8 : 1;
     for (let n = 0; n + 1 < road.length; n++) {
       const p = road[n];
-      if (!ours(p.d) || twice[n] || deck[n] || onRoad[n]) continue;
+      if (!ours(p.d) || twice[n] || deck[n] || onRoad[n] || p.has.track) continue;
       const ax = Math.sin(p.dir), ay = Math.cos(p.dir), rx = Math.cos(p.dir), ry = -Math.sin(p.dir), way = Math.PI / 2 - p.dir;
       for (const e of [-1, 1]) {
         if (mouth[e > 0 ? 1 : 0][n]) continue;

@@ -292,6 +292,19 @@ barrier on each side, but not for a tram. Where the land goes up as no railway
 can it is in a tunnel, with a mouth at each end. Of one lifted or closed only the
 bridges and the banks up to them stand.
 
+### The track of a velodrome
+
+Where `stretches.js` says that ours is a velodrome's track (`track`), as in the
+finale of Paris–Roubaix, it is a banked one of concrete (`track.js`): flat from
+edge to edge, steeper in its bends than along its straights, its inner edge as
+high as the land. It has its blue strip and its lines, a flat strip and a field of
+grass inside it, a wall round it and a bank of earth behind that in the bends. The
+road that comes onto it rises to its edge, and there the wall is open. A lap more
+runs over the same track.
+
+How high the bank lifts a rider is only how it is drawn (`lifts` in `pack.js`): the
+route's own heights, which the trainer feels, stay level.
+
 ### The ground
 
 The height map and the route's own heights never quite agree. So the land is
@@ -371,8 +384,8 @@ it gets dark or it rains, some have the light on.
 
 The buildings by which you know a road, and which the map has only as an outline
 or not at all: the tower on the Ventoux, the church in the lake of Bled, the
-winding towers of Arenberg, the Eiffel Tower, the Colosseum, the piers in the
-Oosterschelde. Each is at its place on earth (`landmarks.js`), so a GPX of your
+winding towers of Arenberg, the stand by the track of Roubaix, the Eiffel Tower,
+the Colosseum, the piers in the Oosterschelde. Each is at its place on earth (`landmarks.js`), so a GPX of your
 own that passes there has them too.
 
 ### Signs

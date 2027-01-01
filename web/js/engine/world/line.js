@@ -234,8 +234,9 @@ export function placer(route, lat0, lon0, high = route) {
     const v = s / h, j = Math.min(N - 2, Math.floor(v)), t = v - j;
     const dir = D[j] + wrap(D[j + 1] - D[j]) * t + (back ? Math.PI : 0);
     const [ax, ay, az] = fn.slip, w = x / high.step, k = Math.min(high.ele.length - 2, Math.floor(w));
-    return { x: X[j] + (X[j + 1] - X[j]) * t + ax, y: Y[j] + (Y[j + 1] - Y[j]) * t + ay, z: high.ele[k] + (high.ele[k + 1] - high.ele[k]) * (w - k) + az, dir };
+    return { x: X[j] + (X[j + 1] - X[j]) * t + ax, y: Y[j] + (Y[j + 1] - Y[j]) * t + ay, z: high.ele[k] + (high.ele[k + 1] - high.ele[k]) * (w - k) + az + fn.lift(x), dir };
   };
+  fn.lift = () => 0; // m that the middle of the road is higher x m along the route than the route has it (pack.js's lifts), once its world is built
   fn.slip = [0, 0, 0]; // m that all of it lies aside and higher, while one road gives way to another (view/world3d.js's #course)
   fn.loop = route.loop;
   fn.total = route.total;

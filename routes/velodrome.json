@@ -3,15 +3,15 @@
   "land": "FR",
   "kind": "cobbles",
   "hint": [
-    "De finale, met de Carrefour de l’Arbre",
-    "The finale, with the Carrefour de l’Arbre",
-    "Das Finale, mit dem Carrefour de l’Arbre",
-    "Le final, avec le Carrefour de l’Arbre"
+    "Via de Carrefour de l’Arbre tot in de wielerbaan van Roubaix",
+    "By the Carrefour de l’Arbre into the Roubaix velodrome",
+    "Über den Carrefour de l’Arbre bis auf die Bahn von Roubaix",
+    "Par le Carrefour de l’Arbre jusqu’au vélodrome de Roubaix"
   ],
   "mood": ["race"],
   "sky": { "season": "spring", "time": "day", "weather": "clouds" },
   "view": { "at": 946 },
-  "note": "The finale of Paris–Roubaix: from Templeuve by the last eight stretches of cobbles, the Moulin de Vertain, Cysoing, Bourghelles, Camphin-en-Pévèle, the Carrefour de l’Arbre, Gruson and Willems, to Roubaix and the velodrome.",
+  "note": "The finale of Paris–Roubaix: from Templeuve by the last eight stretches of cobbles, the Moulin de Vertain, Cysoing, Bourghelles, Camphin-en-Pévèle, the Carrefour de l’Arbre, Gruson and Willems, to Roubaix, and one and a half laps of the track of its velodrome.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",
   "smooth": 200,
@@ -23,8 +23,9 @@
       [50.5723, 3.24173], [50.57108, 3.25147], [50.57486, 3.2696], [50.57722, 3.27082], [50.58592, 3.27204], [50.58345, 3.25801],
       [50.59298, 3.23242], [50.58989, 3.22988], [50.60226, 3.2123], [50.61123, 3.2012], [50.63075, 3.23716], [50.63682, 3.20576],
       [50.64364, 3.19472], [50.65716, 3.18264], [50.66977, 3.18702], [50.67325, 3.19247], [50.67642, 3.19755], [50.67765, 3.19931],
-      [50.67829, 3.20031], [50.67872, 3.20099], [50.67897, 3.20139], [50.6782, 3.2038]
-    ]
+      [50.67829, 3.20031], [50.67872, 3.20099], [50.67897, 3.20139], [50.6782, 3.2038], [50.67831, 3.20485]
+    ],
+    "track": { "ends": [[50.677642, 3.204799], [50.678363, 3.205912]], "round": 43.85, "laps": 1.5 }
   },
   "world": { "margin": 900, "far": false, "style": "flemish", "fog": 3500 }
 }
