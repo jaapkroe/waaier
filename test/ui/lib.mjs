@@ -169,7 +169,7 @@ export async function settings(page, tab) {
 // Alone: my dot on the profile dragged to `to` m along the route, as a finger does it.
 export async function drag(page, to) {
   const box = await page.locator('.course canvas').boundingBox();
-  const [from, wide, d] = await peek(page, `(app) => { const { route: r, ride: { d } } = app.session; return document.querySelector('.course').dataset.zoom === 'all'
+  const [from, wide, d] = await peek(page, `(app) => { const { home: r, ride: { d } } = app.session; return document.querySelector('.course').dataset.zoom === 'all'
     ? [0, r.total, d] : [r.loop ? d - 500 : Math.max(0, d - 500), 1500, d]; }`);
   const at = m => [box.x + ((m - from) / wide) * box.width, box.y + box.height / 2];
   await page.mouse.move(...at(d));
