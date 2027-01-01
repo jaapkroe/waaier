@@ -16,7 +16,7 @@ import { makeWay } from '../engine/actors.js';
 import { bending, leaning } from '../engine/bunch.js';
 import { at, place } from '../engine/route.js';
 import { BACK, EX, Grid, Ground, Held, KINDS, MATERIALS, NEAR, ONBIKE, PLANTS, ROAD_STEP, TREES, between, camera, eyesAt, half, hidden, lens, onBike, materialPicture,
-  acrossAt, LEVELS, liftOf, pathAt, riseAt, placer, room, lookOf, stretched, turnedBy } from '../engine/seen.js';
+  acrossAt, LEVELS, liftOf, pathAt, riseAt, liftAt, placer, room, lookOf, stretched, turnedBy } from '../engine/seen.js';
 import { smooth } from '../engine/world/maths.js';
 import { FITS } from '../engine/fittings.js';
 import { FRONT_AT } from '../engine/things.js';
@@ -317,7 +317,7 @@ export class World3D {
       Object.assign(win, { lat0, lon0, style, roads, leeway, falls, lane: this.win?.lane ?? m.lane });
       Object.assign(this, { win, at: k, land: m.land, by: m.by });
     } else if (!this.place) Object.assign(this, laid(this.route, m), { land: m.land, by: m.by });
-    else for (const of of ['leeway', 'falls']) {
+    else for (const of of ['leeway', 'falls', 'lifts']) {
       // How the road lies in this piece, which the first knew only by its place.
       const per = m[of].length / m.leeway.length, at = d => Math.ceil(d / ROAD_STEP) * per, { from, to } = this.pieces[k], { total } = this.route;
       for (const [a, b] of from < 0 ? [[total + from, total], [0, to]] : [[from, Math.min(to, total)]]) this.path[of].set(m[of].subarray(at(a), at(b + ROAD_STEP)), at(a));
@@ -701,9 +701,10 @@ function standing(bones, dir, up, roll = 0) {
 
 // The road of a world that is built, m along the route: where one is on it (there), and how far aside one may ride and how it falls to its
 // sides (m: the worker's).
-function laid(route, { lat0, lon0, lane, leeway, falls }, there = placer(route, lat0, lon0)) {
-  const path = { lane, leeway, falls };
+function laid(route, { lat0, lon0, lane, leeway, falls, lifts }, there = placer(route, lat0, lon0)) {
+  const path = { lane, leeway, falls, lifts };
   there.keep = lane < 0 ? -1 : 1;
   there.rise = (d, off) => riseAt(path, route, d, off);
+  there.lift = x => liftAt(path, x);
   return { route, path, place: there };
 }

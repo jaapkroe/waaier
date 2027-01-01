@@ -109,6 +109,7 @@ const FILES = [
   '/js/engine/world/squares.js',
   '/js/engine/world/streams.js',
   '/js/engine/world/things.js',
+  '/js/engine/world/track.js',
   '/js/engine/world/trees.js',
   '/js/engine/world/ways.js',
   '/js/engine/xml.js',

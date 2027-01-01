@@ -214,15 +214,21 @@ export function pathAt(path, route, d, side) {
   return Math.min(most, Math.max(-most, side + path.lane));
 }
 // How high the road's surface lies off m right of its middle, over its middle: fall, [left, right], m a m down from its crown,
-// which is round.
-export const riseOf = (fall, off) => -fall[off > 0 ? 1 : 0] * (Math.hypot(off, 0.3) - 0.3);
+// which is round; but flat from edge to edge where that is lifted (liftAt), as a velodrome's track is.
+export const riseOf = (fall, off, lift = 0) => -fall[off > 0 ? 1 : 0] * (lift ? Math.abs(off) : Math.hypot(off, 0.3) - 0.3);
 // And at d of the route (falls: the build's, two to a sample).
-export const riseAt = ({ falls }, route, d, off) => {
+export const riseAt = ({ falls, lifts }, route, d, off) => {
   const { x, back } = place(route, d);
   if (back) off = -off;
   const u = Math.min(falls.length / 2 - 1.001, x / ROAD_STEP), n = Math.floor(u), k = 2 * n + (off > 0 ? 1 : 0);
   const f = falls[k] + (falls[k + 2] - falls[k]) * (u - n);
-  return riseOf([f, f], off);
+  return riseOf([f, f], off, lifts?.[n]);
+};
+// How much higher the middle of the road lies x m along the route than the route has it (lifts: the build's).
+export const liftAt = ({ lifts }, x) => {
+  if (!lifts) return 0;
+  const u = Math.min(lifts.length - 1.001, x / ROAD_STEP), n = Math.floor(u);
+  return lifts[n] + (lifts[n + 1] - lifts[n]) * (u - n);
 };
 // The road and its lines are drawn a little higher over the ground far off,
 // where the depth buffer is coarser: how much of it at d m, a number or a

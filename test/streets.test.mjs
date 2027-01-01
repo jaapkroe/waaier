@@ -77,7 +77,7 @@ test('at places one knows, the street is the one that lies there', () => {
 });
 
 test('the climb, the sprint or the cobbles under way: on the way there, and of a loop past its line; none for who explores', () => {
-  const r = unpack(ROADS.find(o => o.id === 'roubaix')), list = marks(r, 'FR'), cobbles = list.find(m => m.kind === 'cobbles');
+  const r = unpack(ROADS.find(o => o.id === 'velodrome')), list = marks(r, 'FR'), cobbles = list.find(m => m.kind === 'cobbles');
   assert.equal(markAt(list, r, cobbles.from + 5), cobbles);
   assert.notEqual(markAt(list, r, cobbles.to + 5), cobbles);
   const up = unpack(ROADS.find(o => o.id === 'bedoin')), hills = marks(up, 'FR'), kom = hills.find(m => m.kind === 'kom');

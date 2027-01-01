@@ -155,6 +155,8 @@ export function packWorld(W) {
     lane: riding * Math.max(0, mid(road.filter(p => p.k)) / 2 - 1.9), leeway: leewayOf(W.place, road.map(p => p.q.w / 2)),
     // How the road falls to its sides at each sample, left and right (riseAt).
     falls: Float32Array.from(road.flatMap(p => p.fall)),
+    // How much higher its middle is there than the route has it: that of a velodrome's track, which is banked (sides.js).
+    lifts: Float32Array.from(road, p => p.lift || 0),
     // And of the roads of who explores where each sample is, for the way one rides over them (explore.js's course): x, y, z, dir.
     roads: route.n ? null : Float32Array.from(road.flatMap((p, n) => (between[n] ? [NaN, NaN, NaN, NaN] : [p.x, p.y, p.z, p.dir]))),
     stats: {

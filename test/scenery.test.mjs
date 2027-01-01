@@ -18,7 +18,7 @@ import { SURFACES } from '../web/js/view/signs3d.js';
 import { layersOf, model } from '../web/js/view/trees3d.js';
 import { FIT, STUFF } from '../web/js/engine/fittings.js';
 import { boardsOf, climbOf, numbered } from '../web/js/engine/world/line.js';
-import { leewayAt } from '../web/js/engine/world/camera.js';
+import { leewayAt, liftAt } from '../web/js/engine/world/camera.js';
 import { packWorld } from '../web/js/engine/world/pack.js';
 import { FRONTS, FRONT_AT } from '../web/js/engine/things.js';
 
@@ -364,6 +364,7 @@ function heightIn(s, n, x, y) {
 const LAND = new Set(['grass', 'meadow', 'field', 'forest', 'heath', 'sand', 'rock', 'snow', 'marsh', 'soil', 'verge'].map(name => S.MATERIALS.findIndex(m => m.name === name) + 1));
 function noHoles(s, { route }, id) {
   const Q = 0.5, OUT = 14, BY = 32, place = S.placer(route, s.lat0, s.lon0), key = (i, j) => i * 4194304 + j, close = new Set(), bare = new Map(), lane = new Map(), tall = new Map();
+  place.lift = d => liftAt(s, d);
   for (let d = 2; d < route.total - 2; d += Q) {
     const p = place(d), ca = Math.cos(p.dir), sa = Math.sin(p.dir), half = Math.min(1, leewayAt(s, route, d));
     for (let o = -OUT; o <= OUT; o += Q) {
@@ -426,7 +427,7 @@ const MOST = {
   rome: 7.3, ghisallo: 8.7, girona: 2.8, prato: 21.3, reis: 31, madrid: 0.5, siena: 7.1, sintra: 2.7, sella: 3.8, teide: 3, riosa: 1.9, sunmoon: 17.1,
   hafeet: 7.3, kigali2025: 2, asmara: 4.5, capetown: 2.1, singapore: 6.4, rio: 38.7, borabora: 0.6, bogota: 7.8, mexico: 2.1, marin: 10.7,
   antigua: 0.5, rotorua: 1.5, mclaren: 4.6, saipan: 0.9, farellones: 2.7, bariloche: 1.3, maras: 1.9, montreal: 0.8, netcha: 1.4, ronde: 0.6,
-  veluwe: 2.7, veluwezoom: 1.2,
+  veluwe: 2.7, veluwezoom: 1.2, velodrome: 1.1,
 };
 function noMoreOdd(W, id) {
   const found = odd(W, undefined, NEAR), much = heavy(found), most = MOST[id] || 0;

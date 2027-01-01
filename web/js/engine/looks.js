@@ -220,7 +220,7 @@ export const REGIONS = {
     front: ['brick', 'brick', 'brick', 'stone', 'brick', 'plaster', 'brick', 'brick'],
     church: { wall: '#e3d3a0', roof: '#4f5560', spire: 0.65, copper: 0.3 }, trees: { ...LOW, open: { fruit: 0.3, broad: 0.4, oak: 0.3 } }, rows: LANES, pollards: true },
   // Flanders and the north of France: dark red brick, red pantiles and grey
-  // slate, setts of grey stone (roubaix #16102 #27812, ronde #21573); rows of poplars, limes and willows along near half of its roads
+  // slate, setts of grey stone (velodrome #16102 #27812, ronde #21573); rows of poplars, limes and willows along near half of its roads
   // (depanne #11812 #19687 #22312 #24937, ronde #18254 #31530).
   flemish: { ditches: 0.3, inner: OLD_STREETS,
     row: [5.5, 7.5], trim: ['#d8d2c4', '#5b5f62', '#4a4038'], plinth: ['#5f5b58', '#4e4a48'], foot: 0.5, window: [1.0, 1.55], wide: 1.9, panes: ['pane', 'cross', 'pair'],

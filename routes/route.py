@@ -68,6 +68,30 @@ def segments(bbox):
     return d.to_table(columns=['id', 'class', 'names', 'connectors', 'road_flags', 'access_restrictions', 'geometry'], filter=f).to_pylist()
 
 
+# The laps of a velodrome's track from where its road comes to it, at `came`, as [(x, y)] every 2 m: straight onto
+# it, and round to the left, as all tracks are ridden. Its line is two straights and a half circle of
+# `round` m about each of its `ends`.
+def lap(track, came, xy):
+    (ax, ay), (bx, by) = (xy(lon, lat) for lat, lon in track['ends'])
+    r, s = track['round'], math.dist((ax, ay), (bx, by))
+    ux, uy = (bx - ax) / s, (by - ay) / s
+    half = math.pi * r
+    whole = 2 * (s + half)
+
+    def at(m):
+        m %= whole
+        # Along to the right of both ends, round the second, back to the left of them, round the first.
+        x0, y0, u, v, m = (ax, ay, ux, uy, m) if m < s + half else (bx, by, -ux, -uy, m - s - half)
+        if m < s:
+            return x0 + u * m + v * r, y0 + v * m - u * r
+        t = (m - s) / r
+        return x0 + u * s + (v * math.cos(t) + u * math.sin(t)) * r, y0 + v * s + (v * math.sin(t) - u * math.cos(t)) * r
+    near = min((k * whole / 2000 for k in range(2000)), key=lambda m: math.dist(at(m), came))
+    m = track['laps'] * whole
+    n = round(m / 2)
+    return [at(near + m * k / n) for k in range(n + 1)]
+
+
 def main(rid):
     route = entry(rid)
     if 'way' not in route:
@@ -170,6 +194,11 @@ def main(rid):
             for x, y, bridge in edges[u][v][1] if not line else edges[u][v][1][1:]:
                 line.append((x, y))
                 bridges.append(bridge)
+    if cfg.get('track'):
+        on = lap(cfg['track'], line[-1], xy)
+        line += on
+        bridges += [None] * len(on)
+        names.append(['the track', sum(math.dist(a, b) for a, b in zip(line[-len(on) - 1:], on))])
     # Every 5 m at most, then the heights.
     pts, br = [line[0]], [bridges[0]]
     for q, b in zip(line[1:], bridges[1:]):

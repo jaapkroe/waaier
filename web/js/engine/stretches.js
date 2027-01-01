@@ -6,6 +6,7 @@
 const WHITE = '#dcdcd4', WORN = '#bdbcb2', YELLOW = '#d2a13d';
 const STEEL = '#8f918c', LOGS = '#6b563f';
 const every = (on, all, more) => ({ dash: [on, all], ...more });
+const VELODROME = { track: -1, surface: '', kerb: false, rail: {}, open: 0 };
 const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null };
 
 // By area, each a list, the later over the earlier. Where:
@@ -29,6 +30,7 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //   cut   of what the slopes it was cut into are, where its region (looks.js) has another
 //   rows  trees in a row on both sides, also in a town: [their kinds and shares, m apart]
 //   open  no trees beside it, though the map has a wood there: -1 left, 1 right, 0 on both sides
+//   track ours is the track of a velodrome: -1 where its middle lies left of it, 1 right (world/track.js)
 //   lamps whether there are lamps along it out of a town too
 //   bare  what the bare land round the route is of, where its region (looks.js) has another; of all the land of who rides there
 export const STRETCHES = {
@@ -249,6 +251,11 @@ export const STRETCHES = {
     { at: [62.4585, 7.6705], r: 480, has: { rail: { of: 'wall' } } },
     { at: [62.4605, 7.678], r: 230, has: { rail: { of: 'stones' } } },
   ],
+  // The velodrome where Paris-Roubaix ends, half a lap each.
+  velodrome: [
+    { from: [50.678239, 3.204853], to: [50.67773, 3.2058], has: VELODROME, via: [[50.67781, 3.20423], [50.67732, 3.20443], [50.6773, 3.2051]] },
+    { from: [50.67773, 3.2058], to: [50.678239, 3.204853], has: VELODROME, via: [[50.67828, 3.20652], [50.67868, 3.20628], [50.67874, 3.20574]] },
+  ],
   veluwe: [{ at: [52.185, 5.805], r: 6500, has: { path: '#9e9a97' } }],
   veluwezoom: [
     { at: [52.0395, 6.0145], r: 3300, has: { path: '#a29b90' } },
@@ -294,7 +301,7 @@ const BACK = 40;  // m back along that line: the road has turned round on it
 function turned(what) {
   const out = { ...what }, flip = k => { if (what[k]?.side) out[k] = { ...what[k], side: -what[k].side }; };
   ['edge', 'rail', 'roof'].forEach(flip);
-  if (what.open) out.open = -what.open;
+  for (const k of ['open', 'track']) if (what[k]) out[k] = -what[k];
   for (const k of ['banks', 'dike']) if (what[k]) out[k] = [...what[k]].reverse();
   return out;
 }

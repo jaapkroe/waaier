@@ -9,6 +9,7 @@ import { FARM, FOREST, GRASS, HEATH, MEADOW, PAVED, TOWN } from './land.js';
 import { EX, MOUTH, ROAD_STEP } from './levels.js';
 import { noise, smooth, wrap } from './maths.js';
 import { LEVEL, MORE, WIDE } from './quays.js';
+import { layTrack, ontoTrack, slopesOf } from './track.js';
 
 // m from the asphalt's edge to where the road's own ground ends, at most.
 export const OUT = 9;
@@ -62,8 +63,18 @@ export function tiltRoad(W) {
     });
     p.bend = bend[n];
   });
+  // A velodrome's track is banked: flat from edge to edge, and its inner edge as high as the land, so its middle higher than that (lift).
+  slopesOf(W).forEach((c, n) => {
+    const p = road[n];
+    if (!c) return;
+    p.fall = p.has.track < 0 ? [c, -c] : [-c, c];
+    p.lift = (c * p.q.w) / 2;
+    p.z += p.lift;
+  });
+  for (const n of W.closes) road[n + 1].z -= 0.02; // just under it
+  for (const { n, up } of ontoTrack(W)) { road[n].lift = up; road[n].z += up; }
   // The surface at sample p, off m right of its middle.
-  const surface = (p, off) => p.z + riseOf(p.fall, off);
+  const surface = (p, off) => p.z + riseOf(p.fall, off, p.lift);
   Object.assign(W, { surface });
 }
 
@@ -73,7 +84,7 @@ export function shapeSides(W) {
     world, route, road, around, deck, onRoad, mouth, land, hill, S, cls, waterAt, bedAt, small, walked, bankedAt, blendTo, spare, lineBy, offOurs, bankAt, surface, detail, past,
     ditched, quayAt, tipAt,
   } = W;
-  const N = road.length;
+  const N = road.length, lap = (p, q) => p.has.track && p.has.track === q.has.track; // of a velodrome's track: the one goes on as the other
   const apart = (a, b) => { const d = Math.abs(a - b); return route.loop ? Math.min(d, route.total - d) : d; };
   const across = (p, off) => [p.x + Math.cos(p.dir) * off, p.y - Math.sin(p.dir) * off];
   // The land itself, brought to the road's height, d m from the middle of it
@@ -84,7 +95,8 @@ export function shapeSides(W) {
     const by = lies => { const line = lineBy(x, y, offOurs(x, y, d, n)); return line ? lies + (line[1] - lies) * line[0] : lies; };
     if (quay?.[0] > 0 && quay[0] < WIDE + 4) return by(quay[1]);
     if (w !== null) return w;
-    const q = small.other(x, y, n), far = q ? Math.hypot(q.x - x, q.y - y) : Infinity, own = 1 - blendTo(d - spare(n, x, y)), its = 1 - blendTo(far), z = road[n].z;
+    const q = small.other(x, y, n), far = q ? Math.hypot(q.x - x, q.y - y) : Infinity, own = 1 - blendTo(d - spare(n, x, y)), its = 1 - blendTo(far);
+    const z = road[n].z - (road[n].lift || 0);
     const bank = bankAt ? bankAt(x, y) : 0;
     let l = land.at(x, y);
     // Out in the water beside it, land lies as low as that.
@@ -101,7 +113,8 @@ export function shapeSides(W) {
   // How far out from each sample another stretch of our road comes nearer, m, on both sides: halfway to that, a line as even as the two are.
   const nearer = [-1, 1].map(s => road.map((p, n) => {
     if (!onRoad[n]) for (let m = 0.5, last = Infinity; m <= OUT; m += 0.5) {
-      const o = s * (p.q.w / 2 + m), x = p.x + p.ca * o, y = p.y - p.sa * o, q = small.other(x, y, n), left = q ? Math.hypot(q.x - x, q.y - y) - p.q.w / 2 - m : Infinity;
+      const o = s * (p.q.w / 2 + m), x = p.x + p.ca * o, y = p.y - p.sa * o, q = small.other(x, y, n);
+      const left = q && !lap(p, q) ? Math.hypot(q.x - x, q.y - y) - p.q.w / 2 - m : Infinity;
       if (left < 0) return m - (last < Infinity ? (0.5 * -left) / (last - left) : 0);
       last = left;
     }
@@ -110,7 +123,7 @@ export function shapeSides(W) {
   // What a side is like, before its points: how far it goes (to), what lies there (leg: another stretch of our road; water),
   // how high the land rises or falls (up), and whether another road runs along in it (way: from, to).
   road.forEach((p, n) => {
-    if (onRoad[n]) return;
+    if (onRoad[n] && !(p.has.track && n && !onRoad[n - 1])) return; // a track's go on up to where it has them
     const ca = Math.cos(p.dir), sa = Math.sin(p.dir);
     for (const e of [0, 1]) {
       const hw = p.reach[e], s = e ? 1 : -1, o = { n, s, to: OUT, leg: null, water: false, way: null, face: FOOT, open: !!mouth[e][n], h: 0, ditch: 0 };
@@ -118,19 +131,19 @@ export function shapeSides(W) {
       // Where it joins another stretch of itself there is no side on that one's asphalt, but where that only lies a little aside, is this
       // one on round a bend, or has ended.
       const [ex, ey] = across(p, s * (hw + 0.05)), on = p.gap[e] < Infinity ? null : small.other(ex, ey, n), [dx, dy] = on ? [ex - on.x, ey - on.y] : [];
-      if (on && Math.abs(on.z - p.z) < 1 && Math.abs(dx * on.ca - dy * on.sa) < on.q.w / 2 && Math.abs(dx * on.sa + dy * on.ca) < 2 * ROAD_STEP
+      if (on && !lap(p, on) && Math.abs(on.z - p.z) < 1 && Math.abs(dx * on.ca - dy * on.sa) < on.q.w / 2 && Math.abs(dx * on.sa + dy * on.ca) < 2 * ROAD_STEP
         && !past(Math.round(on.d / ROAD_STEP), ex, ey)) continue;
       beside[n][e] = o;
       o.hard = o.town || o.open || !!deck[n];
       // In a junction's mouth the other road lies on the land's small cells, which it follows: no further than there.
       if (o.open) o.to = MOUTH;
       const turn = p.bend * s;
-      if (turn > 0.02) o.to = Math.min(o.to, Math.max(0.5, 1 / turn - hw - 0.4));
+      if (turn > 0.02 && !p.has.track) o.to = Math.min(o.to, Math.max(0.5, 1 / turn - hw - 0.4));
       o.short = o.to < OUT;
       o.deck = !!deck[n]; // where the road is a bridge its side ends there (road.js)
       let best = Infinity;
       around(p.x, p.y, hw + CLOSE + 6, (q, k) => {
-        if (onRoad[k] || deck[k] === 2 || apart(q.d, p.d) <= 8) return;
+        if (onRoad[k] || deck[k] === 2 || apart(q.d, p.d) <= 8 || lap(p, q)) return;
         const dx = q.x - p.x, dy = q.y - p.y, off = (dx * ca - dy * sa) * s;
         if (off <= 0 || Math.abs(dx * sa + dy * ca) > 1.8) return;
         const far = off - hw - q.q.w / 2;
@@ -223,12 +236,14 @@ export function shapeSides(W) {
     const far = list.map(o => o?.way?.[1] ?? 99);
     list.forEach((o, n) => {
       if (!o?.way) return;
-      o.along = far[n] <= 4.5 && [-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].every(k => Math.abs((far[n + k] ?? 99) - far[n]) < 0.8);
+      o.along = !road[n].has.track && far[n] <= 4.5 && [-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].every(k => Math.abs((far[n + k] ?? 99) - far[n]) < 0.8);
     });
     list.forEach((o, n) => {
-      if (!o || o.deck || o.leg) return;
+      if (!o || o.deck || o.leg || o.s === road[n].has.track) return;
       const from = Math.min(...[-1, 0, 1].map(k => [list[n + k], k]).map(([q, k]) => (q?.by && !q.along ? (k ? q.way?.[0] : q.by) ?? Infinity : Infinity))) - 0.3;
-      if (from < o.to) Object.assign(o, { to: Math.min(o.to, Math.max(MOUTH, from)), cut: true, shut: from < MOUTH });
+      // Outside a track's wall the land is down at once.
+      const least = road[n].has.track ? 1 : MOUTH;
+      if (from < o.to) Object.assign(o, { to: Math.min(o.to, Math.max(least, from)), cut: true, shut: from < least });
     });
   });
   const roomOf = o => Math.min(o.to, o.room);
@@ -242,7 +257,7 @@ export function shapeSides(W) {
       if (o.leg) return o.leg.up < -1 ? o.up : 0;
       // Not on the inside of a hairpin; nor where another road goes up through it, only beyond one that runs along with ours.
       if (road[n].bend * o.s > 0.045 || o.cut) return 0;
-      if (road[n].has.dike?.[o.s > 0 ? 1 : 0]) return 0; // a slope from its foot on
+      if (road[n].has.dike?.[o.s > 0 ? 1 : 0] || road[n].has.track) return 0; // a slope from its foot on; or a wall of its own
       if (o.up > 1.1 && banked(n, o)) return Math.min(5.2, o.up * 0.72);
       if (o.up > 1.1 && hill) return Math.min(o.town ? 2.2 : FACE_MOST, o.up * 0.72, Math.max(low(n, o), o.up - LIES * (roomOf(o) - 1)));
       if (o.up < -1 && o.water) return o.up; // down to it, and level from there on
@@ -394,6 +409,7 @@ export function shapeSides(W) {
       }
       dive();
     };
+    if (p.has.track) { layTrack(o, o.s === p.has.track, set, landOn); return; }
     if (o.town && !o.open) {
       // Up to another road that runs along it, which lies as low as ours.
       const by = o.along || (o.way && o.way[0] < PAVEMENT + 1), wide = Math.min(PAVEMENT, Math.max(0.3, Math.min(to, by ? o.way[0] + 0.1 : Infinity) - 0.5));
