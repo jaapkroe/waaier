@@ -448,7 +448,7 @@ test('a power line hangs on pylons where the map has its points, its wires only 
 });
 
 // What one knows a road by (landmarks.js): each draws something whole, stands
-// on the ground, and costs no more than a street of houses.
+// on the ground, or lies on it as a square does, and costs no more than a street of houses.
 test('each landmark stands on its ground, whole, and is not dear', () => {
   for (const l of LANDMARKS) {
     assert.ok(l.draw || l.dress, 'it draws, or dresses what the map has');
@@ -458,7 +458,8 @@ test('each landmark stands on its ground, whole, and is not dear', () => {
       DRAW[l.draw](D, { ...l, x: 0, y: 0, ang: 0.4, z0: 100, rise: () => 100.3 });
       const { v, t } = m.all.near, z = v.map(p => p[2]);
       assert.ok(v.every(p => p.flat().every(Number.isFinite)), `${l.draw}: numbers`);
-      assert.ok(Math.min(...z) <= 100.3 && Math.max(...z) > 103, `${l.draw}: from ${Math.min(...z)} to ${Math.max(...z)}`);
+      const flat = l.draw === 'shell';
+      assert.ok(Math.min(...z) <= (flat ? 100.4 : 100.3) && Math.max(...z) > (flat ? 100.3 : 103), `${l.draw}: from ${Math.min(...z)} to ${Math.max(...z)}`);
       assert.ok(t.length < 3000, `${l.draw}: ${t.length} triangles`);
     }
   }

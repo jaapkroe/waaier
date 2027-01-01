@@ -24,6 +24,7 @@ const NONE = { mid: null, edge: null }, RED = { red: true, mid: null, edge: null
 //   kerb  false: no kerb and pavement, though houses stand there
 //   path  the asphalt of the path beside it, or of ours where we ride one, where its country has another
 //   surface what our road is of, where the map does not know it or is wrong: one of SURFACES (world/classes.js), or '': asphalt
+//   paving what its setts are instead: 'slabs', as wide as the street
 //   red   a red lane for cyclists down each side, a broken white line along it
 //   banks how high the land stands over a sunken road, left and right, m: earth, or what it was cut into (cut)
 //   dike  how high a dike along it stands over it, left and right, m: with a slope of grass on each side
@@ -238,7 +239,10 @@ export const STRETCHES = {
     { at: [43.8172, 7.8286], r: 250, has: { rows: [{ palm: 1 }, 7] } },
     { at: [43.8215, 7.7868], r: 900, has: { rows: [{ palm: 0.7, broad: 0.3 }, 11] } },
   ],
-  siena: [{ at: [43.275, 11.539], r: 4300, has: { bare: 'grass', cut: { wall: 0, rock: 0 }, rail: {}, kerb: false } }],
+  siena: [
+    { at: [43.275, 11.539], r: 4300, has: { bare: 'grass', cut: { wall: 0, rock: 0 }, rail: {}, kerb: false } },
+    { at: [43.3192, 11.3302], r: 290, has: { paving: 'slabs', kerb: false } },
+  ],
   // Big trees close together along its avenues.
   singapore: [{ at: [1.2905, 103.856], r: 1500, has: { rows: [{ broad: 1 }, 9] } }],
   sintra: [{ at: [38.71, -9.46], r: 3000, has: { path: '#8a5548' } }],

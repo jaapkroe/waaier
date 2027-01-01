@@ -1649,6 +1649,21 @@ test('a gate over a bridge of which the map has the roof alone stands on walls, 
   assert.ok(corners(dome.s, 'near').some(([x, y, z]) => Math.abs(x - 30) < 13 && Math.abs(y - 300) < 13 && z < 101), 'the walls under a dome');
 });
 
+// The Torre del Mangia stands against the Palazzo Pubblico, one building of parts to the map: each has the colours of its own mark
+// (landmarks.js), and the tower's crown, from 70 m up, is paler than its shaft.
+test('a tower that is part of a palace has its own walls, and a crown of its own stone', () => {
+  const from = [43.318289 - 300 / M, 11.332198 - 40 / (M * Math.cos((43.318289 * Math.PI) / 180))];
+  const { s } = world({ z: () => 320, land: 1, style: 'tuscany', from, parts: [[square(40, 300, 3.4, 3.4), 70, 0, 'flat', 0, '', ''], [square(40, 300, 4, 4), 87, 70, 'flat', 0, '', ''], [square(56, 300, 12, 10), 25, 0, 'flat', 0, '', '']] });
+  const light = (x0, x1, z0, z1) => { // of the corners of its walls between those heights
+    const all = [];
+    for (let i = 0; i < s.pos.length / 3; i++) if (s.pos[i * 3] > x0 && s.pos[i * 3] < x1 && Math.abs(s.pos[i * 3 + 1] - 300) < 11 && s.pos[i * 3 + 2] > 320 + z0 / EX && s.pos[i * 3 + 2] < 320 + z1 / EX) all.push(s.col[i * 4 + 2] / s.col[i * 4]);
+    assert.ok(all.length > 3, `nothing at ${z0} m`);
+    return all.reduce((a, b) => a + b) / all.length; // how blue against red: brick is not
+  };
+  const shaft = light(36.5, 43.5, 60, 70.5), crown = light(35.5, 44.5, 71, 87.5);
+  assert.ok(crown > shaft + 0.1, `the crown ${crown}, the shaft ${shaft}`);
+});
+
 test('no field lies on a slope too steep to till: it is meadow', () => {
   // How many corners there are of each on a slope up to the left of the road, beyond what holds it; a step in it lies level.
   const count = (slope, to) => {
