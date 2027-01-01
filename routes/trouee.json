@@ -1,0 +1,28 @@
+{
+  "name": "Trouée d’Arenberg",
+  "land": "FR",
+  "kind": "cobbles",
+  "hint": [
+    "De kasseien van Parijs–Roubaix dwars door het bos van Wallers",
+    "The cobbles of Paris–Roubaix, straight through the forest of Wallers",
+    "Das Pflaster von Paris–Roubaix, schnurgerade durch den Wald von Wallers",
+    "Les pavés de Paris–Roubaix, tout droit à travers la forêt de Wallers"
+  ],
+  "mood": ["race"],
+  "sky": { "season": "spring", "time": "day", "weather": "clouds" },
+  "view": { "at": 9562 },
+  "note": "Four stretches of cobbles of Paris–Roubaix, 105 to 79 km before its finish: from Haveluy to Wallers, by the mine of Arenberg down the Trouée through the forest, back by Wallers over the Pont Gibus to Hélesmes, and from Hornaing to Wandignies-Hamage.",
+  "src": "Overture Maps, © OpenStreetMap",
+  "licence": "ODbL",
+  "smooth": 200,
+  "way": {
+    "bbox": [3.28, 50.34, 3.49, 50.45],
+    "costs": {"residential": 1.1, "living_street": 1.2, "unclassified": 1, "tertiary": 1, "service": 2, "secondary": 1, "primary": 1.1, "track": 1.5},
+    "via": [
+      [50.35515, 3.39999], [50.35316, 3.39573], [50.35427, 3.38247], [50.36762, 3.38071], [50.37296, 3.37886], [50.38006, 3.43096], [50.38558, 3.42676],
+      [50.38748, 3.4248], [50.3884, 3.42388], [50.39509, 3.41701], [50.40557, 3.40602], [50.37972, 3.38768], [50.3843, 3.38083], [50.3896, 3.37261],
+      [50.37013, 3.32715], [50.3789, 3.31723], [50.39375, 3.31558]
+    ]
+  },
+  "world": { "margin": 900, "far": false, "style": "flemish", "fog": 3500 }
+}

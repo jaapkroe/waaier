@@ -14,7 +14,7 @@ export const FIRST = 'groesbeek';
 export const WENT = {
   alpe: { name: 'Alpe d’Huez', now: 'huez' },
   angliru: { name: 'Angliru', now: 'riosa' },
-  arenberg: { name: 'Trouée d’Arenberg', now: 'velodrome' },
+  arenberg: { name: 'Trouée d’Arenberg', now: 'trouee' },
   azami: { name: 'Fuji Azami Line', now: 'fuji' },
   ballon: { name: 'Ballon d’Alsace', now: 'freiburg' },
   bled: { name: 'Bled', now: 'vevey' },
