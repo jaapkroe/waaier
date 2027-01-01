@@ -398,12 +398,13 @@ asked.
 
 [If this server offers it. If not, leave this out.]
 
-When you explore, your browser asks our server from the start on for the land
-within 3 km of you that is not in the 3D world of the route, a square of 4 km at
-a time. If you start at a place of your own, it asks for a square round that as
-soon as you choose it; the place itself stays on your device. The server makes a
-3D world of that in the same way. So it gets to see where you explore, and
-Amazon and Mapterhorn see which area, not whose.
+When you explore, or ride on alone past the end of a route, your browser asks
+our server from then on for the land within 3 km of you that is not in the 3D
+world of the route, a square of 4 km at a time. If you start at a place of your
+own, it asks for a square round that as soon as you choose it; the place itself
+stays on your device. The server makes a 3D world of that in the same way. So it
+gets to see where you explore, and Amazon and Mapterhorn see which area, not
+whose.
 
 The server keeps the square for everyone who explores there, without who asked.
 It goes as the world of a route of your own does.

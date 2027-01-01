@@ -5,8 +5,9 @@
 // startIn: where in them one starts who names a place.
 // Explorer: the road that grows as one rides it, a route as any other (route.js)
 // that always lies some way ahead of the rider, the turns off it, and which
-// land is wanted next.
+// land is wanted next. onward: the same past the end of a route one rode.
 import { mainOf, rankOf, wayOut } from './junction.js';
+import { at, meters, surfaceAt, waterAt, widthAt } from './route.js';
 import { leewayOf } from './world/camera.js';
 import { surfaces } from './world/classes.js';
 import { M, ROAD_STEP } from './world/levels.js';
@@ -220,10 +221,14 @@ const RANK = ['service', 'living_street', 'residential', 'unclassified', 'tertia
 const kindOf = k => (RANK.includes(k) ? 'road' : k);
 
 // from: {lat, lon, dir} where one starts and which way one looks, degrees from the north. route: the road so far and AHEAD m on, a route
-// that grows (route.js): START m of it lie behind the start.
+// that grows (route.js), explored from `begun` m on: START m of it lie behind the start. ridden: {end, route}, in place of those the road up to there, `end` m along (onward).
+// shared: a group rides it, and every phone lays the same: nobody chooses, no land comes, and it waits for no world.
 export class Explorer {
-  constructor(graph, { lat, lon, dir, name = '' }) {
+  constructor(graph, { lat, lon, dir, name = '' }, { ridden = null, shared = false } = {}) {
     this.graph = graph;
+    this.shared = shared;
+    this.since = ridden ? ridden.end : 0; // m along: from where on one explores
+    this.off = 0; // m that the road there was higher than the map's: so from there on all of it is, without a step
     this.route = { name, loop: false, grows: 0, flat: false, step: STEP, n: 0, lat: [], lon: [], ele: [], total: 0, gain: 0 };
     this.own = [];     // of each point its road's class and surface, and whether it is on a bridge
     this.choice = null; // the turn that is chosen and can be taken back: {to, step: at whose end, plain: the steps without it}
@@ -235,16 +240,25 @@ export class Explorer {
     // The road behind the start: as if one rode off the other way, turned round.
     this.steps = this.#take([], [[first.e, -first.s]], first.s > 0 ? first.d - graph.edges[first.e].len : -first.d);
     this.#lay(this.steps, START);
-    const last = this.steps.findIndex(q => q.end >= START), back = this.steps.slice(0, last + 1).reverse();
-    this.steps = this.#take([], back.map(({ e, s }) => [e, -s]), START - back[0].end);
-    this.go(START);
+    const last = this.steps.findIndex(q => q.end >= START), back = this.steps.slice(0, last + 1).reverse(), start = ridden ? ridden.end : START;
+    this.steps = this.#take([], back.map(({ e, s }) => [e, -s]), start - back[0].end);
+    if (ridden) {
+      const { route } = ridden, { z } = graph.edges[first.e], f = (first.d / graph.edges[first.e].len) * (z.length - 1), i = Math.min(z.length - 2, Math.floor(f));
+      const high = z[i] + (z[i + 1] - z[i]) * (f - i);
+      if (route.flat) route.ele.fill(high); else this.off = route.ele.at(-1) - high;
+      Object.assign(this.route, route, { flat: false, n: route.lat.length, total: (route.lat.length - 1) * STEP });
+      this.own = route.lat.map(() => ['', '', false]);
+      this.before = route.surface;
+    }
+    this.route.begun = start;
+    this.go(start);
   }
 
   #xy(lat, lon) { const { lat0, lon0 } = this.graph; return [(lon - lon0) * M * Math.cos(lat0 * rad), (lat - lat0) * M]; }
 
   // The rider is d m along: the road goes on AHEAD m from there. Where the world is not built in time one turns round.
   go(d) {
-    if (this.built > d && this.built < d + TURNS) this.#back(this.built, d);
+    if (!this.shared && this.built > d && this.built < d + TURNS) this.#back(this.built, d);
     if (this.route.total < d + AHEAD) this.#on(d + AHEAD + MORE);
   }
 
@@ -255,10 +269,11 @@ export class Explorer {
     for (let k = 0, i = route.n; i * STEP <= m; i++) {
       while (this.steps[k].end < i * STEP) k++;
       own.push(put(graph, this.steps[k], i * STEP, route));
+      route.ele[i] += this.off;
     }
     route.n = route.lat.length;
     route.total = (route.n - 1) * STEP;
-    route.surface = surfaces({ own }, route);
+    route.surface = [...(this.before || []), ...surfaces({ own }, route)];
     route.grows++;
   }
 
@@ -508,7 +523,8 @@ export class Explorer {
   // placer, pathAt and riseAt). On a finished road it lies as that does; elsewhere on the land, with room for halfOf(its road) m to each side.
   course(d, { lat0, lon0, roads, leeway, falls }, ground, halfOf) {
     const from = Math.max(0, Math.floor((d - THERE) / STEP) * STEP), i = from / STEP, cut = a => a.slice(i), n = this.route.n - i, own = cut(this.own);
-    const route = { ...this.route, exact: true, grows: 0, n, total: (n - 1) * STEP, lat: cut(this.route.lat), lon: cut(this.route.lon), ele: cut(this.route.ele) };
+    const { lat, lon, ele } = this.route;
+    const route = { ...this.route, exact: true, grows: 0, n, total: (n - 1) * STEP, lat: cut(lat), lon: cut(lon), ele: cut(ele).map(z => z - this.off) };
     const there = placer(route, lat0, lon0), many = Math.ceil(route.total / ROAD_STEP) + 2;
     const z = new Float64Array(many), half = new Float32Array(many), sides = new Float32Array(2 * many);
     const SQUARE = 8, by = new Map(), key = (x, y) => cellKey(Math.floor(x / SQUARE), Math.floor(y / SQUARE));
@@ -557,6 +573,29 @@ export class Explorer {
       return Math.hypot(by.x - x, by.y - y) < NEAR ? [{ ...o, d: by.d, side }] : [];
     });
   }
+}
+
+// Who rode route up to `end` m, its finish or its end, rides on from there over these roads: an Explorer whose road begins with the one
+// ridden, so that every place on that stays the same many m along. Null where no road of the map goes on from there, as on a velodrome.
+const JOINS = 15;     // m from the end to that road at most
+export function onward(graph, route, end, shared = false) {
+  const p = at(route, end - 0.01), { dir } = at(route, end - 20);
+  const x = new Explorer(graph, { lat: p.lat, lon: p.lon, dir, name: route.name }, { ridden: { end, route: riddenTo(route, end) }, shared }), q = at(x.route, end + STEP);
+  return meters(p.lat, p.lon, q.lat, q.lon) < JOINS + STEP ? x : null;
+}
+// That road, in laps or there and back as it was ridden: a route's points, one every STEP m, and its lists.
+function riddenTo(route, end) {
+  const lat = [], lon = [], ele = [], list = of => {
+    const out = [];
+    for (let d = 0; d < end; d += STEP) {
+      const k = of(route, d), to = Math.min(end, d + STEP);
+      if (out.at(-1)?.[2] === k) out.at(-1)[1] = to; else out.push([d, to, k]);
+    }
+    return out;
+  };
+  for (let d = 0; d < end; d += STEP) { const p = at(route, d); lat.push(p.lat); lon.push(p.lon); ele.push(p.ele); }
+  return { lat, lon, ele, flat: route.flat, gain: route.gain * (end / route.total), surface: list(surfaceAt).filter(s => s[2]), width: list(widthAt),
+    water: list(waterAt).filter(s => s[2]).map(([a, b, k]) => [a, b, k - 1]), ...(route.loop || end > route.total ? {} : { around: route.around }) };
 }
 
 const NEAR = 120;     // m: a sound further from the road is not heard

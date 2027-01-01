@@ -51,7 +51,8 @@ up to the road over your own handlebars; drag it to look around.
 place on the map, and choose your own turns, left, right or straight on, for as
 long as you like: the server makes the land ahead of you as you ride. At a
 junction the way you take lies on the road in colour, with a white arrow for each
-other one, and where a road ends you turn round.
+other one, and where a road ends you turn round. Past the finish of a route you
+ride on the same way, to roll out and enjoy the view.
 
 <img src="docs/screenshots/explore.webp" width="840" alt="Before a junction in Amsterdam, with the way to the left on the road in colour and a white arrow for each other one">
 
