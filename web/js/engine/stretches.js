@@ -169,6 +169,12 @@ export const STRETCHES = {
   kigali2025: [
     { from: [-1.9641, 30.05611], to: [-1.9661, 30.0588], has: { ...NONE, kerb: false }, via: [[-1.96467, 30.05734], [-1.96542, 30.05763], [-1.96583, 30.05798]] },
   ],
+  // The Koppenberg: no pavement before the houses at its foot, and then down between two banks with trees on them.
+  koppenberg: [
+    { from: [50.81307, 3.57156], to: [50.81225, 3.57408], has: { kerb: false } },
+    { from: [50.81209, 3.57467], to: [50.8118, 3.5757], has: { banks: [2.5, 2.5] } },
+    { from: [50.8118, 3.5757], to: [50.81147, 3.57682], has: { banks: [1.8, 1.4] } },
+  ],
   kotor: [{ at: [42.401, 18.776], r: 1650, has: { ...NONE, rail: { of: 'wall' } } }, { at: [42.4125, 18.7905], r: 1300, has: { ...NONE, rail: { of: 'wall' } } }],
   kwaremont: [
     { from: [50.78062, 3.5257], to: [50.77886, 3.52545], has: { banks: [1.8, 1.8] }, via: [[50.7799, 3.5258]] },
