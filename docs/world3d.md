@@ -762,13 +762,16 @@ back fades just before it is where the camera goes.
 From your bike (`onBike`) you look over your hands and the bars, from the height
 of your chest: from your eyes only a very wide lens has both the bars and the
 road in it, and that draws out all that is aside and makes who rides ahead thin.
-The lens sees as far to its corners in every shape of picture. The camera goes
-aside with the leaning bike while the horizon stays level, and looks into a bend
-only a little. You and the road are seen through one lens, so the wheel stands on
-it. What you see of yourself is a finer model, without a head or a body, whose
-arms come from under the picture. Who is so near the
-camera that the lens would cut a hole in them is drawn last, through the same
-lens beginning nearer (`nearBy` in `passes.js`).
+The lens sees as far to its corners in every shape of picture. It looks along
+the road, which ends in the middle of the picture, with the bars at its foot; in
+a low picture it looks down a little, so that the bars stay in it. The camera
+goes aside with the leaning bike while the horizon stays level, and looks into a
+bend only a little. You and the road are seen through one lens, so the wheel
+stands on it. What you see of yourself is a finer model of your arms and the
+bike alone: no head, body or legs, also where you look down. The arms come from
+under the picture. Who is so near the camera that the lens would cut a hole in
+them is drawn last, through the same lens beginning nearer (`nearBy` in
+`passes.js`).
 
 A drag takes the camera round you, or from your bike turns your head
 (`dragged`, `turnedBy`); a tap sets it straight again. Beside you it comes
