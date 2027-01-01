@@ -43,6 +43,7 @@ import { Pictures, UNITS } from './pictures.js';
 import { linked, pause, program } from './programs.js';
 import { COVER_UNIT, RELIEF_UNIT, Relief } from './relief.js';
 import { RIDER_CORNER, laidOut, packed, riderModel } from './body3d.js';
+import { ready as folk } from './folk.js';
 import { bound, ready as body } from './human.js';
 import { lookFor, lowOf, pose, swing } from './rider3d.js';
 import { BOARD_VS, PATCH_FS, SIGN_FS } from './shaders/boards.js';
@@ -135,8 +136,8 @@ export class World3D {
     this.c.addEventListener('webglcontextlost', () => { this.failed = 'lost'; this.ready = false; });
   }
 
-  // Whether its season is one for a coat.
-  get #cold() { return this.sky.season === 'winter' || this.sky.season === 'autumn'; }
+  // What its season asks one to wear (folk.js's wears).
+  get #warm() { return { summer: 2, spring: 1 }[this.sky.season] ?? 0; }
 
   // What makes a sound near the road, for the sound of the ride (engine/sounds.js's nearby).
   get near() {
@@ -397,14 +398,14 @@ export class World3D {
     this.skyP = make(SKY_VS, SKY_FS);
     this.clouds = new Clouds(gl, make, LEVELS[this.detail].sky);
     // Who is along the road, and the word over the finish.
-    this.actors = new Actors(gl, make, !!this.shadows, this.#cold);
+    this.actors = new Actors(gl, make, !!this.shadows, this.#warm);
     this.fittings = new Fittings(gl, make, !!this.shadows);
     if (this.explorer) this.guide = new Guide(gl, make, getComputedStyle(document.documentElement).getPropertyValue('--go').trim());
     this.letters = new Letters(gl, make, !!this.shadows, target => this.#sharp(target));
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.forest = new Forest(gl, make, { detail: this.detail, shadows: !!this.shadows, still });
     if (LEVELS[this.detail].lawn) this.lawn = new Lawn(gl, make, { detail: this.detail, still, season: this.sky.season });
-    body().catch(() => {}); // the riders' own; #setup hears of it
+    for (const come of [body, folk]) come().catch(() => {}); // the riders' own, and who stands along the road; #setup hears of it
     this.linked = this.#link(all);
     this.linked.catch(() => {}); // who waits for it hears of it
   }
@@ -424,7 +425,7 @@ export class World3D {
   // And their shapes: the riders, and the trees as the season has them.
   async #setup(m) {
     if (!(await this.linked)) return false;
-    await body();
+    await Promise.all([body(), folk()]);
     const gl = this.gl;
     this.actors.land = m.land;
     this.fittings.say(wordsOf(m.style, m.land), target => this.#sharp(target));

@@ -15,9 +15,9 @@ import { PITCH, PLANTS, SHEETS } from '../engine/world/land.js';
 import { EX, M } from '../engine/world/levels.js';
 import { packWorld } from '../engine/world/pack.js';
 import { SIZE, putSign } from '../engine/world/signs.js';
-import { FOLK, SHAPES, modelOf } from './models3d.js';
+import { FOLK, POSES } from './folk.js';
+import { SHAPES, modelOf } from './models3d.js';
 import { MODES } from './rider3d.js';
-import { POSES } from './shaders/actors.js';
 
 // The stage: grass, flat, with a road north over x = 0. What stands on it, stands at (x, MID), m, its face to the road.
 const LONG = 600, STEP = 10, X = 40, WIDE = 180; // WIDE: the x of what is as large as a tower

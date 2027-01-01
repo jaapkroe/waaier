@@ -540,7 +540,7 @@ export function crowds(route, id, { lines = [], hairpins = [], views = [], race 
 
 // Who stands there: [{x, y, z, dir, size, seed, pose, d, side, rank}],
 // in up to three rows from 1 m off the road's edge, faces to the road and
-// to who comes. pose: cheer (both arms up), wave, clap or stand. FULL: the
+// to who comes. pose: cheer (arms up), wave, clap, film (with a phone) or stand. FULL: the
 // most to a m of road and side.
 const FULL = 1.5;
 const WALLED = [1.25, 2.5]; // m off the road where the wall or the rail beside a pavement or a verge stands, with room for who leans on it
@@ -572,7 +572,7 @@ export function people(land, crowd) {
         if (!o) continue;
         // Towards the road, and down it to who comes.
         const to = p.dir + Math.PI + side * (0.5 + 0.9 * look), lively = Math.min(1, 0.25 + k * 1.1);
-        const pose = u < 0.36 * lively ? 'cheer' : u < 0.6 * lively ? 'wave' : u < 0.88 * lively ? 'clap' : 'stand';
+        const pose = u < 0.16 * lively ? 'cheer' : u < 0.28 * lively ? 'wave' : u < 0.74 * lively ? 'clap' : u < 0.9 * lively ? 'film' : 'stand';
         out.push({ kind: 'person', x, y, z: z(x, y), dir: wrap(to), size: (child ? 0.66 : 0.94 + 0.13 * s), seed: s, pose, d: p.d, side: side * o, rank });
       }
     }

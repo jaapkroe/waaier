@@ -3,8 +3,8 @@
 The 3D world paints everything itself, down to the grass and the sky. A model
 can paint some of it better: the skies, what the ground, roads, houses and
 riders are made of, and the leaves, bark and plants. That happens once, on a
-computer with a GPU, not in the app. The [riders' bodies](#the-riders) are made
-beforehand too, and need no GPU.
+computer with a GPU, not in the app. The [riders' bodies](#the-riders) and the
+[people along the road](#the-crowd) are made beforehand too, and need no GPU.
 
 And of roads, walls, roofs, ground, leaves and bark there are photos to be had,
 for which no GPU is needed ([the scans](#the-scans), [real leaves and
@@ -127,6 +127,19 @@ and my own arms as I see them from the bike, and legs the app leaves out. It nee
 
 It takes the lengths of the bones from `web/js/view/rider3d.js`: after a change
 there, make it again.
+
+## The crowd
+
+Who stands along the road is made the same way and is in git too:
+`web/riders/crowd.bin`, some 200 kB, by `generate/crowd.py`, in a minute, from
+the same data. A man, an older one, a woman and a child, each in clothes that
+hang round the body at the width of a jacket, a sleeve or a trouser leg: a shape
+of their own, not paint on skin. Hair, caps, hoods and rucksacks are pieces
+apart, so that the app dresses each who stands there differently. Of each there
+are three, for near by, further on and far off. Beside what the riders need it
+takes scikit-image and fast-simplification:
+
+    make crowd DATA=/tmp/anny/anny/data/mpfb2 [PYTHON=…]
 
 ## The grade
 

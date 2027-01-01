@@ -71,20 +71,22 @@ class Model:
         self.weights /= np.maximum(self.weights.sum(1), 1e-9)[:, None]
         for e in self.eyes: self.weights[np.unique(e)] = np.eye(len(rig))[self.rig.index('head')]
 
-    def shape(self, sex, muscle, weight, more):
-        """Someone of 25, of no one land, m."""
+    def shape(self, sex, muscle, weight, more, ages=(('young', 1),), ideal=0.6):
+        """Someone of no one land, m; ages: of 25 (young), 1 to 12 (child) or 90 (old), and how much of each; ideal: how far they have the build of
+        a picture."""
         at = self.points.copy()
         def add(name, k):
             for line in gzip.open(f'{self.data}/targets/{name}.target.gz', 'rt'):
                 p = line.split()
                 if p and p[0][0] != '#': at[int(p[0])] += k * np.array([float(x) for x in p[1:4]])
         share = lambda v, n: [(f'average{n}', 1 - abs(v)), (f'max{n}' if v > 0 else f'min{n}', abs(v))]
-        for r in ('african', 'asian', 'caucasian'): add(f'macrodetails/{r}-{sex}-young', 1 / 3)
-        for m, a in share(muscle, 'muscle'):
-            for w, b in share(weight, 'weight'):
-                if a * b < 1e-6: continue
-                add(f'macrodetails/universal-{sex}-young-{m}-{w}', a * b)
-                add(f'macrodetails/proportions/{sex}-young-{m}-{w}-idealproportions', 0.6 * a * b)
+        for age, old in ages:
+            for r in ('african', 'asian', 'caucasian'): add(f'macrodetails/{r}-{sex}-{age}', old / 3)
+            for m, a in share(muscle, 'muscle'):
+                for w, b in share(weight, 'weight'):
+                    if a * b < 1e-6: continue
+                    add(f'macrodetails/universal-{sex}-{age}-{m}-{w}', old * a * b)
+                    if ideal: add(f'macrodetails/proportions/{sex}-{age}-{m}-{w}-idealproportions', ideal * old * a * b)
         for name, k in more: add(name, k)
         return np.stack([-at[:, 0], at[:, 2], at[:, 1]], 1) * 0.1
 
