@@ -1188,6 +1188,7 @@ try {
     }
     assert.equal(await q.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.hud')).stat), 'secs');
   }
+  await q.page.locator('.course').click(); // the road around me: on the whole route it is less than a finger's width
   await drag(q.page, 580);
   await q.page.getByText('Je bent langs de weg verzet: deze rit heeft geen finish meer.').waitFor();
   await peek(q.page, `(app) => { const { samples } = app.session.rec; while (samples.length < 40) samples.push([...samples.at(-1)]); }`);
