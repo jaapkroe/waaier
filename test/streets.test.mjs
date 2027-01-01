@@ -69,6 +69,8 @@ test('at places one knows, the street is the one that lies there', () => {
     ['rome', [41.899, 12.4812], 'Via del Corso'],
     ['rome', [41.861, 12.5106], 'Via Appia Antica'],
     ['ronde', [50.8106, 3.5841], 'Koppenberg'],
+    ['muur', [50.77157, 3.88834], 'Muur'], // van Geraardsbergen
+    ['trouee', [50.39509, 3.41701], "Drève des Boules d'Hérin"], // the Trouée d'Arenberg
     ['campo', [43.31954, 11.32812], 'Via Santa Caterina'], // the last climb of the Strade Bianche
     ['sunmoon', [23.8467, 120.932], 'Zhongzheng Road'], // at Ita Thao
   ]) {

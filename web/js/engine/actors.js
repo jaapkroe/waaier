@@ -84,7 +84,7 @@ const DRIVEN = Object.fromEntries(Object.entries(VEHICLES).map(([k, v]) => [k, v
 // How many come to watch on the climbs of our routes, 0..1: those everyone
 // knows are full near the top; any other route's have a few.
 export const FAME = {
-  huez: 1, bedoin: 0.9, ronde: 1, fleche: 1, velodrome: 0.9, liege: 0.7, paris: 0.7, nocturne: 0.5,
+  huez: 1, bedoin: 0.9, ronde: 1, muur: 1, fleche: 1, velodrome: 0.9, trouee: 1, liege: 0.7, paris: 0.7, nocturne: 0.5,
   riosa: 0.95, amstel: 0.9, prato: 0.75, sanremo: 0.8, kigali2025: 0.9, edelweiss: 0.6, tatra: 0.7, farellones: 0.3,
   groesbeek: 0.5, mclaren: 0.6, montreal: 0.45, campo: 0.6, freiburg: 0.4, reis: 0.3, bogota: 0.4, rio: 0.5,
   ghisallo: 0.6, sella: 0.5, madrid: 0.5, teide: 0.3, girona: 0.2,
