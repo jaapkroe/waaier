@@ -507,8 +507,8 @@ they move aside, you make room, and if that fails the car is not there. They
 follow the ride's clock, so everyone meets the same one.
 
 `actors3d.js` draws them, each kind a small model at its real size
-(`models3d.js`), with joints: cows graze, people clap, and in the rain half of
-them have an umbrella. Men, women and children stand there (`buildOf`), each in
+(`models3d.js`), with joints: cows graze, a marmot high in the Alps
+sits up to look round, people clap, and in the rain half of them have an umbrella. Men, women and children stand there (`buildOf`), each in
 clothes and hair of their own, and they turn their heads to who comes by. Some of
 who cheers has a flag, which streams with the ride's wind. What is near is also what
 you [hear](sound.md).

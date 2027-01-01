@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { marks } from '../web/js/engine/lines.js';
 import { unpack } from '../web/js/engine/route.js';
-import { CALLS, CUES, Countdown, NEAR, ambience, birds, coming, crossed, heard, loudest, stepCue, ticks } from '../web/js/engine/sounds.js';
+import { CALLS, CUES, Countdown, NEAR, ambience, birds, callers, coming, crossed, heard, loudest, stepCue, ticks } from '../web/js/engine/sounds.js';
 import { WORKOUTS, at, intervals, length } from '../web/js/engine/workout.js';
 import { ROADS } from './roads.mjs';
 
@@ -181,6 +181,10 @@ test('what stands by the road: the nearer the louder, from its own side, also ov
   assert.equal(heard(undefined, loop, 1000, 1010)[0].kind, 'crowd', 'people at the finish');
   assert.equal(heard(Array.from({ length: 30 }, () => near[0]), loop, 500).length, 6, 'a few at once');
   assert.deepEqual(heard([{ d: 500, side: 5, kind: 'donkey', n: 2 }], loop, 500), [], 'who makes no sound takes no place');
+  // Only who is near enough to be heard over the wind calls: not the first of a herd to come within earshot, at no volume at all.
+  const cows = [{ d: 500, side: 12, kind: 'cow', n: 4 }, { d: 505, side: 5, kind: 'stream', n: 1 }], by = d => callers(heard(cows, loop, d)).map(o => o.kind);
+  assert.equal(heard(cows, loop, 430).length, 2);
+  assert.deepEqual([by(430), by(455), by(480)], [[], [], ['cow']], 'a herd calls from near by, water never');
   const ventoux = roads.bedoin, up = [{ d: ventoux.total - 50, side: 8, kind: 'cow', n: 5 }];
   assert.equal(heard(up, ventoux, ventoux.total - 50)[0].kind, 'belled', 'high up cows wear bells');
   for (const calls of Object.values(NEAR)) assert.ok(calls.every(c => CALLS[c]));

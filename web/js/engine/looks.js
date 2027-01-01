@@ -24,7 +24,7 @@ export const HERDS = {
 const CITY_HERDS = { water: HERDS.water };
 const ALMS = { ...HERDS, open: { brown: 0.42, goat: 0.08, sheep: 0.09, horse: 0.05 }, farm: { brown: 0.15, sheep: 0.08, horse: 0.04 },
   heath: { brown: 0.2, goat: 0.15, sheep: 0.12 }, wet: { brown: 0.2 }, scrub: { goat: 0.14, sheep: 0.1 }, rock: { goat: 0.1 },
-  high: [1500, { sheep: 0.18, goat: 0.18, brown: 0.16 }] };
+  high: [1500, { sheep: 0.18, goat: 0.18, brown: 0.16, marmot: 0.03 }] };
 const SOUTH = { ...HERDS, open: { sheep: 0.36, goat: 0.14, donkey: 0.08, horse: 0.04 }, farm: { sheep: 0.14, goat: 0.05, donkey: 0.05 }, heath: { sheep: 0.2, goat: 0.18 },
   wet: { sheep: 0.15 }, scrub: { goat: 0.16, sheep: 0.14 }, rock: { goat: 0.12 } };
 export const TROPICAL = { open: { cow: 0.36, horse: 0.12, donkey: 0.07 }, farm: { cow: 0.15, donkey: 0.05 }, scrub: { cow: 0.15, goat: 0.12 }, forest: { monkey: 0.12 },
