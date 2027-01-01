@@ -527,8 +527,9 @@ ready.
 
 ## The season, the light and the weather
 
-The host picks them with the route. The choices, and what each does, are in
-`web/js/engine/sky.js`.
+Each of our routes proposes the ones it is best known for or looks best in, in
+`sky` of its entry (`routes/<id>.json`); the host may pick others. The choices,
+and what each does, are in `web/js/engine/sky.js`.
 
 The season is in what is built: the colour of the fields and the leaves, bare
 trees, and snow above its line but never on the road. The time of day and the

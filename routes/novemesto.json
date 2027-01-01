@@ -9,6 +9,7 @@
     "Du VTT sur les pistes de la Coupe du monde"
   ],
   "mood": ["race"],
+  "sky": { "season": "spring", "time": "day", "weather": "clear" },
   "view": { "at": 1025 },
   "note": "Nové Město na Moravě: a lap over the trails and forest tracks round the Vysočina Arena, close to the lap of the mountain bike World Cup in length and climbing, not its very line.",
   "src": "Overture Maps, © OpenStreetMap",

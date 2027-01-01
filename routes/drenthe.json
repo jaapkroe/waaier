@@ -9,6 +9,7 @@
     "Routes de brique entre les champs, et deux fois le VAM-berg"
   ],
   "mood": ["race"],
+  "sky": { "season": "spring", "time": "day", "weather": "clouds" },
   "view": { "at": 35995 },
   "note": "From the foot of the VAM-berg by farm roads and the brick lanes of the Ronde van Drenthe's country, and twice up the hill at the end.",
   "src": "Overture Maps, © OpenStreetMap",

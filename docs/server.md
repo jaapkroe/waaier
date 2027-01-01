@@ -152,7 +152,7 @@ The host's choice of route, workout, the way to ride together (`even`,
 on and reads little of it.
 
 **The sky** is part of it: `{season, time, weather}`, each left out when it is
-summer, day or clear. When the weather changes on the way, `changing` is a
+summer, day or clear. A route of ours chosen brings the one it proposes. When the weather changes on the way, `changing` is a
 number from which every phone works out the same showers (`skyNow` in
 `web/js/engine/sky.js`).
 

@@ -9,6 +9,7 @@
     "Le Glocknerkönig, de Bruck à l’Edelweißspitze"
   ],
   "mood": ["high"],
+  "sky": { "season": "spring", "time": "day", "weather": "clear" },
   "view": { "at": 22905 },
   "note": "The course of the Glocknerkönig: from Bruck through the valley by Fusch to Ferleiten, up the Hochalpenstraße, and by the last hairpins, of setts, to the Edelweißspitze.",
   "src": "Overture Maps, © OpenStreetMap",

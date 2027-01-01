@@ -9,6 +9,7 @@
     "Les Mondiaux 2025 : le mont Kigali et le Mur"
   ],
   "mood": ["race", "warm"],
+  "sky": { "season": "summer", "time": "day", "weather": "clouds" },
   "view": { "at": 21756 },
   "note": "Kigali: the long lap of the men's road race of the 2025 World Championships as far as its streets are known: from the Convention Centre by Kacyiru to the centre, over Mount Kigali, up the Mur and by the setts of Kimihurura back.",
   "src": "Overture Maps, © OpenStreetMap",

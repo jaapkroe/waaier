@@ -9,7 +9,8 @@
     "La montée finale de l’UAE Tour"
   ],
   "mood": ["race", "warm"],
-  "view": { "at": 5095, "time": "evening" },
+  "sky": { "season": "winter", "time": "evening", "weather": "clear" },
+  "view": { "at": 5095 },
   "note": "Al Ain: from the edge of the oasis over the plain to Green Mubazzarah and up Jebel Hafeet to the car park at its top.",
   "src": "Overture Maps, © OpenStreetMap",
   "licence": "ODbL",

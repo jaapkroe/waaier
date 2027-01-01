@@ -1,6 +1,7 @@
-// The sky over a ride: the season, the time of day and the weather. The
-// host chooses them with the route (the plan's `sky`), or they are as at
-// first: summer, by day, and clear. The weather may also change on the way
+// The sky over a ride: the season, the time of day and the weather. Each of
+// our routes proposes them (skyWith in roads.js) and the host may choose
+// others (the plan's `sky`); what it leaves out is as at first: summer, by
+// day, and clear. The weather may also change on the way
 // (the plan's `changing`; skyNow), and a wind may blow (its `wind`; below).
 // From them the light: the sky's colours,
 // where the sun stands, how far one sees; the

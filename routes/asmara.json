@@ -9,6 +9,7 @@
     "De la vallée aux palmiers d’Asmara"
   ],
   "mood": ["warm"],
+  "sky": { "season": "spring", "time": "morning", "weather": "clouds" },
   "view": { "at": 6785 },
   "note": "Eritrea: from the valley south of Nefasit up the old Italian road from Massawa to Asmara, to the end of Harnet Avenue.",
   "src": "Overture Maps, © OpenStreetMap",

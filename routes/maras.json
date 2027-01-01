@@ -9,6 +9,7 @@
     "Gravel sur le haut plateau, au-dessus de la Vallée sacrée"
   ],
   "mood": ["high"],
+  "sky": { "season": "summer", "time": "day", "weather": "clear" },
   "view": { "at": 10619 },
   "note": "Peru: from the Cusco road through Maras, over the fields of the plateau at 3,500 m, down past the Inca terraces of Moray and back to Maras.",
   "src": "Overture Maps, © OpenStreetMap",

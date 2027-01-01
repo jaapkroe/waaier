@@ -9,6 +9,7 @@
     "Le dernier tour : Ereffe, Cherave et le Mur de Huy"
   ],
   "mood": ["race"],
+  "sky": { "season": "spring", "time": "day", "weather": "clear" },
   "view": { "at": 14320 },
   "note": "A lap over the last climbs of the Flèche Wallonne: from the top of the Mur by La Sarte over the plateau, the Côte d’Ereffe, the valley of the Hoyoux, the Côte de Cherave, along the Meuse and up the Chemin des Chapelles (the Mur) to the line at its top.",
   "src": "Overture Maps, © OpenStreetMap",

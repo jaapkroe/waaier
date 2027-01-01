@@ -9,6 +9,7 @@
     "Le final des Jeux de Tokyo"
   ],
   "mood": ["high", "race"],
+  "sky": { "season": "autumn", "time": "day", "weather": "clear" },
   "view": { "at": 15360 },
   "note": "The final of the Tokyo 2020 road race: from the Fuji Speedway up the Mikuni Pass, along Lake Yamanaka, over the Kagosaka Pass and back by Subashiri.",
   "src": "Overture Maps, © OpenStreetMap",

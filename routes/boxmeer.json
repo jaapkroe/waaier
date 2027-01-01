@@ -9,6 +9,7 @@
     "Le critérium du lundi après le Tour"
   ],
   "mood": ["race"],
+  "sky": { "season": "summer", "time": "evening", "weather": "clear" },
   "view": { "at": 2313 },
   "note": "The lap of Daags na de Tour through the village.",
   "src": "Overture Maps, © OpenStreetMap",

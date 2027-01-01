@@ -9,6 +9,7 @@
     "Les 48 lacets, depuis la vallée"
   ],
   "mood": ["high", "race"],
+  "sky": { "season": "spring", "time": "day", "weather": "clear" },
   "view": { "at": 30499 },
   "note": "From the walled town of Glorenza down the valley to Prato, then the whole of the Stelvio by Gomagoi and Trafoi, to the pass.",
   "src": "Overture Maps, © OpenStreetMap",

@@ -9,6 +9,7 @@
     "Quarante lacets vers la neige au-dessus de Santiago"
   ],
   "mood": ["high"],
+  "sky": { "season": "spring", "time": "day", "weather": "clear" },
   "view": { "at": 27748 },
   "note": "Chile: from La Dehesa, the edge of Santiago, up the valley of the Mapocho and the forty numbered bends to the ski village of Farellones.",
   "src": "Overture Maps, © OpenStreetMap",
