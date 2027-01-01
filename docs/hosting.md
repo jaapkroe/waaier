@@ -1,6 +1,6 @@
 # Host it yourself
 
-Waaier is one small program with the web app inside. It needs a machine that
+Indoor Tourist is one small program with the web app inside. It needs a machine that
 stays on, a domain name, and a reverse proxy in front for https and websockets.
 No database, no accounts.
 
@@ -65,7 +65,7 @@ instead of building its own:
 From then on, a change merged into `main` reaches the riders by itself. GitHub
 runs the tests and builds the image with the worlds
 ([image.yml](../.github/workflows/image.yml)). The machine looks every ten
-minutes for a newer one, fetches it and restarts Waaier; who rides goes on.
+minutes for a newer one, fetches it and restarts Indoor Tourist; who rides goes on.
 GitHub needs no key to the machine. If the new one does not get to answer,
 podman goes back to the one before. Once a month GitHub builds the image again,
 with the newest map in its worlds.
@@ -88,7 +88,7 @@ Nginx Proxy Manager, Caddy and Traefik do this by themselves:
   with *Websockets Support* on and a certificate.
 - **Caddy**:
 
-      waaier.example.org {
+      indoor-tourist.example.org {
           reverse_proxy 127.0.0.1:8111
       }
 

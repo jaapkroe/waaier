@@ -10,7 +10,7 @@
   line.id = 'probe';
   line.style.cssText = 'position:fixed;top:40%;left:0;right:0;z-index:2147483647;margin:0;background:#fff;color:#000;font-size:11px;pointer-events:none;overflow-wrap:anywhere';
   const say = text => { line.textContent = 'probe: ' + text; (document.querySelector('dialog[open]') || document.body).append(line);
-    window.webkit?.messageHandlers?.waaier?.postMessage({ op: 'probe', text: line.textContent }).catch(() => {}); };
+    window.webkit?.messageHandlers?.indoorTourist?.postMessage({ op: 'probe', text: line.textContent }).catch(() => {}); };
   const sleep = ms => new Promise(r => setTimeout(r, ms));
   let doing = '';
   const until = async (what, fn, ms = 60000) => {
@@ -38,7 +38,7 @@
     const [{ app }, { me, saveMe, store, rides }, { net }, { profile }] = await Promise.all(['main', 'store', 'net', 'session'].map(f => import(new URL(`js/${f}.js`, document.baseURI).href)));
     Object.assign(found, { name: me.name, rides: (await rides.all()).length }); // what came along from the app before, and how (TakeOver.swift)
     if (globalThis.takeOver) found.before = globalThis.takeOver;
-    if (globalThis.waaierApp.server) {
+    if (globalThis.indoorTouristApp.server) {
       await until('the server', () => !app.config.offline);
       saveMe({ name: 'Probe' });
       net.join('', profile());

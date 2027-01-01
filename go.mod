@@ -1,4 +1,4 @@
-module waaier
+module indoortourist
 
 go 1.24
 

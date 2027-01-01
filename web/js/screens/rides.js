@@ -48,7 +48,7 @@ const or = list => list.flatMap((x, i) => (i ? [i === list.length - 1 ? T(' of '
 const two = n => String(n).padStart(2, '0');
 const stamp = (t, clock = true) => {
   const d = new Date(t);
-  return `waaier-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` + (clock ? `-${two(d.getHours())}${two(d.getMinutes())}` : '');
+  return `indoor-tourist-${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` + (clock ? `-${two(d.getHours())}${two(d.getMinutes())}` : '');
 };
 
 // ---------- the race ----------
@@ -588,10 +588,10 @@ export function summary(app, { ride, fresh, why = '', undo = () => {} }) {
         : saved ? [T('Bewaard als ', 'Saved as ', 'Gespeichert als ', 'Enregistré sous '),
         h('b', {}, name), T(', bij je downloads. Kies dat bestand bij ', ', in your downloads. Pick that file at ',
           ', bei deinen Downloads. Wähle diese Datei für ', ', dans tes téléchargements. Choisis ce fichier dans '), or(sites), '.']
-          : hand().length > 1 ? [T('Voor Strava en Garmin bewaart Waaier de rit en opent de pagina om hem op te zetten. Kies daar ',
-            'For Strava and Garmin, Waaier saves the ride and opens the page to put it on. There, pick ',
-            'Für Strava und Garmin speichert Waaier die Fahrt und öffnet die Seite zum Hochladen. Wähle dort ',
-            'Pour Strava et Garmin, Waaier enregistre la sortie et ouvre la page pour l’y mettre. Choisis-y '), h('b', {}, name), '.']
+          : hand().length > 1 ? [T('Voor Strava en Garmin bewaart Indoor Tourist de rit en opent de pagina om hem op te zetten. Kies daar ',
+            'For Strava and Garmin, Indoor Tourist saves the ride and opens the page to put it on. There, pick ',
+            'Für Strava und Garmin speichert Indoor Tourist die Fahrt und öffnet die Seite zum Hochladen. Wähle dort ',
+            'Pour Strava et Garmin, Indoor Tourist enregistre la sortie et ouvre la page pour l’y mettre. Choisis-y '), h('b', {}, name), '.']
             : [T('Bewaart de rit en opent importeren bij Garmin. Kies daar ', 'Saves the ride and opens import at Garmin. There, pick ',
               'Speichert die Fahrt und öffnet den Import bei Garmin. Wähle dort ',
               'Enregistre la sortie et ouvre l’import chez Garmin. Choisis-y '), h('b', {}, name), '.']),
@@ -777,7 +777,8 @@ function keepBoard(app, all, done) {
 // do on a device without rides).
 function restore(app, text, here, done) {
   const b = read(text);
-  if (!b) { note(T('Dit is geen back-up van Waaier.', 'This is not a Waaier backup.', 'Das ist kein Backup von Waaier.', 'Ce n’est pas une sauvegarde de Waaier.'),
+  if (!b) { note(T('Dit is geen back-up van Indoor Tourist.', 'This is not an Indoor Tourist backup.',
+    'Das ist kein Backup von Indoor Tourist.', 'Ce n’est pas une sauvegarde d’Indoor Tourist.'),
     { kind: 'bad', ms: 5000 }); return; }
   const { add, marked } = merge(here, b.rides);
   let all = !here.length;

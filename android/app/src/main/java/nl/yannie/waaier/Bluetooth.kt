@@ -37,7 +37,7 @@ import java.util.UUID
 
 /** What Bluetooth needs of the app round it (MainActivity). */
 interface Shell {
-    /** News for the page: window.__waaier. */
+    /** News for the page: window.__indoorTourist. */
     fun send(event: JSONObject)
     /** Asks the person for these; the answer is whether all are given. */
     fun allow(permissions: List<String>, answer: (Boolean) -> Unit)
@@ -51,7 +51,7 @@ interface Shell {
 
 /**
  * Web Bluetooth's calls from the page (app/bridge.js) on Android's GATT
- * (docs/apps.md, "The bridge"), as ios/Waaier/Bluetooth.swift has them on an
+ * (docs/apps.md, "The bridge"), as ios/IndoorTourist/Bluetooth.swift has them on an
  * iPhone's. Services and characteristics go by their full UUID in small
  * letters; values travel as base64. Every call is answered once: with a
  * value, or with an error the bridge makes the browser's. What is different
@@ -163,10 +163,10 @@ class Bluetooth(private val context: Context, private val shell: Shell) {
         val adapter = adapter ?: return reply(null, NONE)
         shell.allow(PERMISSIONS) { yes ->
             if (!yes) {
-                reply(null, "NotAllowedError: " + Words.t("Waaier mag Bluetooth niet gebruiken. Sta Apparaten in de buurt toe.",
-                    "Waaier may not use Bluetooth. Allow Nearby devices.",
-                    "Waaier darf Bluetooth nicht benutzen. Erlaube Geräte in der Nähe.",
-                    "Waaier n’a pas le droit d’utiliser le Bluetooth. Autorise Appareils à proximité."))
+                reply(null, "NotAllowedError: " + Words.t("Indoor Tourist mag Bluetooth niet gebruiken. Sta Apparaten in de buurt toe.",
+                    "Indoor Tourist may not use Bluetooth. Allow Nearby devices.",
+                    "Indoor Tourist darf Bluetooth nicht benutzen. Erlaube Geräte in der Nähe.",
+                    "Indoor Tourist n’a pas le droit d’utiliser le Bluetooth. Autorise Appareils à proximité."))
             } else if (adapter.isEnabled) {
                 go(adapter)
             } else {

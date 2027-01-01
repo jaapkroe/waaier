@@ -1,6 +1,6 @@
 # Contributing
 
-Waaier lets friends ride their home trainers together: a video call, workouts
+Indoor Tourist lets friends ride their home trainers together: a video call, workouts
 with a coach, real roads and a wheel to sit on. A Go server and a web app in
 plain JavaScript, in Dutch, English, German and French.
 
@@ -93,8 +93,11 @@ ride is on the drawn road, and a test that needs a world skips it and says so.
   `docs/privacy.md`; what a rider can do in `README.md`.
 - **Names others rely on stay**: the `waaier.` keys in localStorage and the
   rides in IndexedDB on riders' devices (a renamed one still reads the old),
-  the backup file, the game log's records, and the names and
-  port in `deploy/`.
+  the backup file, the game log's records, the id a ride has at Strava,
+  Endurain and intervals.icu, the apps' ID `nl.yannie.waaier` and the address
+  `waaier://app/`, under which an iPhone keeps the rides, and the names and
+  port in `deploy/`. Waaier is what the app was called before; elsewhere the
+  word is the Dutch for an echelon.
 - **Only what is, in git.** No mockups, analyses, plans, notes or old
   screenshots: a doc says what the app does now, a screenshot shows it as it
   is now, and why it changed goes in the commit message. No secrets, tokens,
@@ -125,12 +128,12 @@ ride is on the drawn road, and a test that needs a world skips it and says so.
 
 ## Licence and your contribution
 
-Waaier is free for noncommercial use, and only the owner may sell it
+Indoor Tourist is free for noncommercial use, and only the owner may sell it
 ([LICENSE](LICENSE)). So that a contribution can be part of both, you agree
 to this by opening a pull request:
 
 1. You keep the copyright of what you made.
-2. You give the owner of Waaier a worldwide, perpetual, irrevocable, free,
+2. You give the owner of Indoor Tourist a worldwide, perpetual, irrevocable, free,
    non-exclusive licence on it, which may be transferred and sublicensed, for
    any use, commercial too, and under any terms.
 3. The same goes for your patents, as far as your contribution needs them.

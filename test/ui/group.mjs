@@ -322,7 +322,7 @@ try {
   await until('three for Sanne too', async () => (await open(s).locator('.gsum').count()) === 3);
   assert.match(await open(s).textContent(), /genormaliseerd/);
   const [dl] = await Promise.all([s.page.waitForEvent('download'), open(s).getByRole('button', { name: 'Bewaar als bestand voor een spreadsheet' }).click()]);
-  assert.match(dl.suggestedFilename(), /^waaier-[A-Z]{4}-\d{4}-\d\d-\d\d\.csv$/);
+  assert.match(dl.suggestedFilename(), /^indoor-tourist-[A-Z]{4}-\d{4}-\d\d-\d\d\.csv$/);
   const rows = readFileSync(await dl.path(), 'utf8').split('\r\n').filter(Boolean);
   assert.equal(rows.length, 4, 'a head and three riders');
   assert.match(rows[0], /^\ufeffNaam,Tijd \(s\),km,Gemiddeld \(W\)/);

@@ -53,7 +53,7 @@ by name, the towns, and our own road with its class and surface. `decode` in
 ### Overture in JavaScript
 
 Overture Maps comes in Parquet files of many gigabytes, of which a route needs a
-corner. So Waaier has its own small readers: `parquet.js` for the files, by
+corner. So Indoor Tourist has its own small readers: `parquet.js` for the files, by
 byte range, `zstd.js` for their pages and `wkb.js` for the shapes. A plan says
 which parts of which file may hold something in a box. The server makes it, or
 `bake.mjs` does without one. The tests read small files made by

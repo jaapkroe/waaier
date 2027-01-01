@@ -33,7 +33,7 @@ try {
   await a.page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
   await until('loaded again', async () => !(await a.page.evaluate(() => window.before)) && (await heard()) === 'twee');
   // The home screen says which version it is.
-  await a.page.locator('.home-foot .version', { hasText: /^Waaier twee$/ }).waitFor();
+  await a.page.locator('.home-foot .version', { hasText: /^Indoor Tourist twee$/ }).waitFor();
   await a.page.unroute('**/api/config');
   await a.page.reload();
   console.log('ok  a new version is loaded by itself, and the home screen says which');
@@ -856,7 +856,7 @@ try {
   await z.page.getByText('Het bestand noemt geen FTP: de watts tellen als delen van jouw 250 W.', { exact: false }).waitFor();
   // A run from the same calendar is no ride.
   await pickFile('loop.zwo', '<workout_file><name>Duurloop</name><sportType>run</sportType><workout><SteadyState Duration="1800" Power="0.7"/></workout></workout_file>');
-  await z.page.getByText('Dit is een looptraining. Waaier rijdt alleen op de fiets.').waitFor();
+  await z.page.getByText('Dit is een looptraining. Indoor Tourist rijdt alleen op de fiets.').waitFor();
   const kept = await z.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.workouts')));
   assert.deepEqual(kept.map(x => x.name), ['kort', 'Vrij & vol']);
   assert.deepEqual(kept[0].steps, [{ s: 300, p: 0.5 }, { s: 180, p: 1 }]);

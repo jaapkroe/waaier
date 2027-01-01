@@ -1,9 +1,11 @@
-# Waaier
+# Indoor Tourist
 
-A *waaier* is the fan a group of riders makes in a crosswind, each tucked in
-behind the next. It is Dutch, and so is this app, though it speaks
-English, German and French as well. It puts you and your friends on your home trainers together: you see and
-hear each other, ride real roads, and sit on each other's wheels.
+**Real rides. Real training.**
+
+See the world from your home trainer. Indoor Tourist puts you and your friends
+on your trainers together: you ride real roads, from the Alpe d'Huez to the
+Golden Gate, see and hear each other, and sit on each other's wheels. The app
+is Dutch, and speaks English, German and French as well.
 
 It runs in the browser, needs no account and costs nothing.
 
@@ -60,7 +62,7 @@ ride on the same way, to roll out and enjoy the view.
 watts, the slope, the road and the air. Behind a wheel you catch over a third less
 wind, in a long line nearly half. And you can let it blow, up to nine Beaufort:
 into it you suffer, before it you fly, and with the wind from the side the group
-fans out across the road in a real waaier. No room left in it? Then you ride in
+fans out across the road in a real echelon. No room left in it? Then you ride in
 the gutter. Your trainer feels all of that, follows the slope, and gets heavier on
 gravel.
 
@@ -76,7 +78,7 @@ heart rate. No idea what your FTP is? There is a test for that, and it hurts.
 
 **Race.** To a line, on real watts and kilos, against your friends or against
 computer riders who jump along when you attack. There is a crowd on the climbs
-and confetti at the finish, and Waaier remembers your best time up every climb.
+and confetti at the finish, and Indoor Tourist remembers your best time up every climb.
 Alone, your best ride of that road rides along, see-through, to beat once more.
 
 <img src="docs/screenshots/finish.webp" width="840" alt="The last metres to the finish at the top of the Mont Ventoux, between the crowd">
@@ -94,7 +96,7 @@ The ? on the home screen explains the rest, in plain words.
 
 ## What you need
 
-A trainer with Bluetooth. Waaier controls the ones that speak FTMS, which is
+A trainer with Bluetooth. Indoor Tourist controls the ones that speak FTMS, which is
 most of them since about 2019, and Tacx's own FE-C. One that only sends its
 power works too, but then you shift yourself. ANT+ does not work: no browser
 can talk to it. In the phone apps your trainer and sensors come back by
@@ -105,11 +107,11 @@ Shimano through the app BikeControl.
 | | To ride | To join, call or coach |
 |---|---|---|
 | Computer (Windows, Mac, Linux, ChromeOS) | Chrome or Edge, and Bluetooth 4.0 or newer | any browser |
-| Android | Chrome or Edge, or the Waaier app | any browser |
-| iPhone, iPad | the Waaier app | any browser |
+| Android | Chrome or Edge, or the Indoor Tourist app | any browser |
+| iPhone, iPad | the Indoor Tourist app | any browser |
 
-If your device cannot do it, Waaier says why, and what to do about it. The
-phone apps are the same Waaier in a shell, and ride alone without internet too:
+If your device cannot do it, Indoor Tourist says why, and what to do about it. The
+phone apps are the same Indoor Tourist in a shell, and ride alone without internet too:
 [how to get and build them](docs/apps.md).
 
 ## Try it
@@ -147,7 +149,7 @@ through Overture Maps. The map after a ride and in the corner is
 [jannie](https://github.com/jaapkroe/jannie). The typeface is Overpass. The full
 list, with the licences, is in [web/notices.txt](web/notices.txt).
 
-Waaier is free to use, change, share and host for anyone who does not make
+Indoor Tourist is free to use, change, share and host for anyone who does not make
 money with it: the [PolyForm Noncommercial License](LICENSE). For a gym, a
 shop, a company, or to sell it, ask the owner first. Versions up to 22 December
 2026 were published under the AGPL-3.0 and stay so.

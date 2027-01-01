@@ -14,7 +14,7 @@ const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
 const shot = async (r, name) => { if (out) await r.page.screenshot({ path: `${out}/${name}.png` }); };
 const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(100)) if (await fn()) return; throw new Error('never: ' + what); };
-const dir = mkdtempSync(join(tmpdir(), 'waaier-games-'));
+const dir = mkdtempSync(join(tmpdir(), 'indoor-tourist-games-'));
 const log = t => readdirSync(dir).filter(f => f.endsWith('.jsonl')).flatMap(f => readFileSync(join(dir, f), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l))).filter(r => r.t === t);
 const stop = await serve({}, ['-games', dir]);
 const b = await launch();

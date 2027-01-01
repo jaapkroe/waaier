@@ -5,8 +5,8 @@ import WebKit
 // The web app in a WKWebView (docs/apps.md), from this app's own files
 // (SiteFiles). Its pages, and Strava's while it is linked, stay in the app;
 // any other address opens in Safari. The page talks to the shell through
-// the message handler `waaier` (app/bridge.js); answers come back as the
-// promise of postMessage, the devices' news through window.__waaier. The
+// the message handler `indoorTourist` (app/bridge.js); answers come back as the
+// promise of postMessage, the devices' news through window.__indoorTourist. The
 // page may have the camera and the microphone for a call, once the person
 // allows them for the app.
 final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandlerWithReply,
@@ -28,7 +28,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     override func loadView() {
         let config = WKWebViewConfiguration()
         let content = config.userContentController
-        content.addScriptMessageHandler(WeakHandler(self), contentWorld: .page, name: "waaier")
+        content.addScriptMessageHandler(WeakHandler(self), contentWorld: .page, name: "indoorTourist")
         config.setURLSchemeHandler(SiteFiles(), forURLScheme: SiteFiles.scheme)
         #if DEBUG
         // The probe (UITests) rides in the page itself and writes on it what came of it.
@@ -40,7 +40,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         config.allowsInlineMediaPlayback = true
         config.mediaTypesRequiringUserActionForPlayback = []
         // The page and the server's log can tell the app from Safari.
-        config.applicationNameForUserAgent = "Mobile/15E148 Waaier/\(Shell.version)"
+        config.applicationNameForUserAgent = "Mobile/15E148 IndoorTourist/\(Shell.version)"
 
         web = WKWebView(frame: .zero, configuration: config)
         web.navigationDelegate = self
@@ -210,7 +210,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         text.numberOfLines = 0
         text.textAlignment = .center
         var look = UIButton.Configuration.filled()
-        look.title = Shell.t("Terug naar Waaier", "Back to Waaier", "Zurück zu Waaier", "Retour à Waaier")
+        look.title = Shell.t("Terug naar Indoor Tourist", "Back to Indoor Tourist", "Zurück zu Indoor Tourist", "Retour à Indoor Tourist")
         look.baseBackgroundColor = Shell.green
         look.contentInsets = NSDirectionalEdgeInsets(top: 14, leading: 24, bottom: 14, trailing: 24)
         let again = UIButton(configuration: look, primaryAction: UIAction { [weak self] _ in
@@ -247,7 +247,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
         Ride.now.on = false
         bluetooth.reset()
         if let last = lastGone, Date().timeIntervalSince(last) < Self.crashWindow {
-            unreachable(NSError(domain: "Waaier", code: 1))
+            unreachable(NSError(domain: "Indoor Tourist", code: 1))
             return
         }
         lastGone = Date()
@@ -298,7 +298,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage,
                                replyHandler: @escaping (Any?, String?) -> Void) {
         guard message.frameInfo.isMainFrame, own(message.frameInfo.securityOrigin) else {
-            return replyHandler(nil, "SecurityError: Not from Waaier's own page.")
+            return replyHandler(nil, "SecurityError: Not from Indoor Tourist's own page.")
         }
         guard let m = message.body as? [String: Any], let op = m["op"] as? String else {
             return replyHandler(nil, "TypeError: A call without op.")
@@ -329,7 +329,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     // What a device said, or that it dropped off, to the page (bridge.js).
     private func send(_ event: [String: Any]) {
         guard let url = web.url, own(url) else { return }
-        web.callAsyncJavaScript("window.__waaier?.(e)", arguments: ["e": event], in: nil, in: .page, completionHandler: nil)
+        web.callAsyncJavaScript("window.__indoorTourist?.(e)", arguments: ["e": event], in: nil, in: .page, completionHandler: nil)
     }
 
     private func showList(_ choices: Choices) {
@@ -394,7 +394,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
     // climbs out of the folder.
     static func fileName(_ name: String?) -> String {
         let last = ((name ?? "") as NSString).lastPathComponent.replacingOccurrences(of: ":", with: "-")
-        return last.isEmpty || last == "." || last == ".." ? "waaier" : last
+        return last.isEmpty || last == "." || last == ".." ? "indoor-tourist" : last
     }
 
     func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {

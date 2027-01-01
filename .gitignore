@@ -3,8 +3,8 @@ shots
 *.fit
 *.env
 # made by XcodeGen and xcodebuild (make ios, the ios workflow)
-ios/Waaier.xcodeproj
-ios/Waaier/Info.plist
+ios/IndoorTourist.xcodeproj
+ios/IndoorTourist/Info.plist
 build
 # the 3D worlds of our routes, made with make worlds (routes/README.md)
 web/worlds/*.bin

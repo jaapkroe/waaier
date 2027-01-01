@@ -141,7 +141,7 @@ export function toZwo(w) {
       i += 2 * b.n;
     } else for (const end = i + b.n * b.steps.length; i < end; i++) els.push(element(w.steps[i], i, w.steps.length));
   }
-  return ['<workout_file>', '  <author>Waaier</author>', `  <name>${esc(w.name)}</name>`, `  <description>${esc(w.about || '')}</description>`,
+  return ['<workout_file>', '  <author>Indoor Tourist</author>', `  <name>${esc(w.name)}</name>`, `  <description>${esc(w.about || '')}</description>`,
     '  <sportType>bike</sportType>', '  <workout>', ...els.map(e => '    ' + e), '  </workout>', '</workout_file>', ''].join('\n');
 }
 

@@ -76,7 +76,7 @@ Until 1.1 the app showed the site, so its rides lie with the site's address.
 ### Building it
 
 **On a Mac** with Xcode and XcodeGen (`brew install xcodegen`):
-`APP_SERVER_WAAIER=https://... make ios`, open `ios/Waaier.xcodeproj`, choose
+`APP_SERVER_WAAIER=https://... make ios`, open `ios/IndoorTourist.xcodeproj`, choose
 your team under *Signing*, and run it on your phone. For a server on that Mac,
 `APP_SERVER_WAAIER=http://<mac>.local:8111`, and the server started with `-addr
 0.0.0.0:8111`.
@@ -93,7 +93,7 @@ the app with the server's address, signs it and uploads it.
 1. [Identifiers](https://developer.apple.com/account/resources/identifiers/list):
    an App ID `nl.yannie.waaier`, no capabilities needed.
 2. [App Store Connect](https://appstoreconnect.apple.com/apps), *New App*: iOS,
-   name *Waaier*, that bundle ID, SKU `waaier`.
+   name *Indoor Tourist*, that bundle ID, SKU `waaier`.
 3. The API key under *Users and Access*, *Integrations*, with the Admin role (to
    sign in the cloud), in the repository's secrets: `APP_STORE_CONNECT_API` (the
    text of the `.p8`), `ASC_KEY_ID`, `ASC_ISSUER_ID`, and `APPLE_TEAM_ID`; and
@@ -168,7 +168,7 @@ computer: `http://localhost:8111`, and `adb reverse tcp:8111 tcp:8111`.
 
 **On GitHub** the `android` workflow runs on every change of the app or of
 `web/`, and by hand. It makes the apk and rides in it on an emulator without a
-network (`android/probe.mjs`). `waaier-test.apk` is among the run's artifacts;
+network (`android/probe.mjs`). `indoor-tourist-test.apk` is among the run's artifacts;
 it has no server. It also makes the bundle Google Play takes, to know that it
 can.
 
@@ -184,7 +184,7 @@ can.
 2. **The secrets** of the repository: `ANDROID_KEYSTORE`, what `base64 -w0
    waaier.keystore` prints, and `ANDROID_KEYSTORE_PASSWORD`; and the server,
    `APP_SERVER_WAAIER`, which the iPhone app has too. Without the key each run
-   signs `waaier-test.apk` with one of its own: then a next one does not go over
+   signs `indoor-tourist-test.apk` with one of its own: then a next one does not go over
    it.
 3. **Google's verification.** Android is going to install only apps whose maker
    has registered with Google, in some countries since September 2026 and
@@ -195,7 +195,7 @@ can.
    for more, or for a subscription, there is the full one, with identity papers.
 4. **A release**: raise `app/version.txt`, then *Actions*, *android*, *Run
    workflow* with *release* ticked, or a tag `android-v<version>`. It puts
-   `waaier-<version>.apk` among the repository's releases. That apk is public,
+   `indoor-tourist-<version>.apk` among the repository's releases. That apk is public,
    and **who unpacks it reads the server's address in it**. Set
    `ANDROID_APP_URL` on the server to the release, and the help links to it.
 
@@ -208,8 +208,8 @@ and Google can replace it when it is lost. An apk from the releases and the app
 from Play then do not go over each other, so offer one of the two.
 
 *Actions*, *android*, *Run workflow* with *play* ticked makes
-`waaier-<version>-<build>.aab`, with the server's address, as the run's artifact
-`waaier-play`. Upload it in the
+`indoor-tourist-<version>-<build>.aab`, with the server's address, as the run's artifact
+`indoor-tourist-play`. Upload it in the
 [Play Console](https://play.google.com/console), first under *Internal testing*.
 Each upload needs a higher build number, which each run has. **For a day, whoever
 is signed in to GitHub can download it** and read the address in it; delete the

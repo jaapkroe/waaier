@@ -106,10 +106,10 @@ final class Bluetooth: NSObject, CBCentralManagerDelegate, CBPeripheralDelegate 
         case .poweredOn: go()
         case .unknown, .resetting: waiting.append((reply, go))
         case .unauthorized:
-            reply(nil, "NotAllowedError: " + Shell.t("Waaier mag Bluetooth niet gebruiken. Sta het toe bij Instellingen, Waaier.",
-                                                     "Waaier may not use Bluetooth. Allow it in Settings, Waaier.",
-                                                     "Waaier darf Bluetooth nicht benutzen. Erlaube es unter Einstellungen, Waaier.",
-                                                     "Waaier n’a pas le droit d’utiliser le Bluetooth. Autorise-le dans Réglages, Waaier."))
+            reply(nil, "NotAllowedError: " + Shell.t("Indoor Tourist mag Bluetooth niet gebruiken. Sta het toe bij Instellingen, Indoor Tourist.",
+                                                     "Indoor Tourist may not use Bluetooth. Allow it in Settings, Indoor Tourist.",
+                                                     "Indoor Tourist darf Bluetooth nicht benutzen. Erlaube es unter Einstellungen, Indoor Tourist.",
+                                                     "Indoor Tourist n’a pas le droit d’utiliser le Bluetooth. Autorise-le dans Réglages, Indoor Tourist."))
         case .poweredOff: reply(nil, "NotAllowedError: " + Shell.t("Bluetooth staat uit.",
                                                                    "Bluetooth is off.",
                                                                    "Bluetooth ist aus.",

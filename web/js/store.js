@@ -1,7 +1,7 @@
 // What stays on this device: settings in localStorage, rides in IndexedDB.
 import { CHOICES, COLOURS } from './engine/kit.js';
 
-const P = 'waaier.';
+const P = 'waaier.'; // as the app was called before: a new name would lose what is kept (the database below too)
 
 export const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(P + k)) ?? undefined; } catch { return undefined; } },

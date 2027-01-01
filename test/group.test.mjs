@@ -96,14 +96,14 @@ test('a club rides each week: the next ride, and its calendar entry', () => {
   assert.deepEqual(nextRide(thu, at(17, 20, 15)), at(17, 19, 30), 'under way: today');
   assert.deepEqual(nextRide(thu, at(17, 20, 45)), at(24, 19, 30), 'over: next week');
   assert.deepEqual(nextRide({ day: 0, min: 9 * 60 }, at(13, 8)), at(13, 9));
-  const url = 'https://waaier.example.org/c/wtc-de-waaier';
-  const cal = ics({ name: 'wtc-de-waaier', url, when: thu, title: 'Waaier: wtc-de-waaier', text: 'Samen fietsen, met de link:', now: at(13, 12) });
+  const url = 'https://indoor-tourist.example.org/c/wtc-de-waaier';
+  const cal = ics({ name: 'wtc-de-waaier', url, when: thu, title: 'Indoor Tourist: wtc-de-waaier', text: 'Samen fietsen, met de link:', now: at(13, 12) });
   assert.ok(cal.startsWith('BEGIN:VCALENDAR\r\n') && cal.endsWith('END:VCALENDAR\r\n'));
   for (const line of cal.split('\r\n')) assert.ok(line.length <= 75, line);
   const unfolded = cal.replace(/\r\n /g, '');
   assert.match(unfolded, /\r\nDTSTART:20261217T193000\r\n/, 'in floating time');
   assert.match(unfolded, /\r\nRRULE:FREQ=WEEKLY\r\n/);
-  assert.match(unfolded, /\r\nUID:wtc-de-waaier@waaier\.example\.org\r\n/);
+  assert.match(unfolded, /\r\nUID:wtc-de-waaier@indoor-tourist\.example\.org\r\n/);
   assert.ok(unfolded.includes(`DESCRIPTION:Samen fietsen\\, met de link:\\n${url}\r\n`));
 });
 

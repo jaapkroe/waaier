@@ -44,9 +44,9 @@ const fake = kind => {
   Object.defineProperty(navigator, 'bluetooth', { value: { requestDevice: async o => { window.asked = o; window.down = false; return device; }, getDevices: async () => [device] }, configurable: true });
 };
 
-const APP = 'https://testflight.apple.com/join/Waaier01';
+const APP = 'https://testflight.apple.com/join/Tourist1';
 // The game log, for who rides a group's ride from its start.
-const games = mkdtempSync(join(tmpdir(), 'waaier-games-'));
+const games = mkdtempSync(join(tmpdir(), 'indoor-tourist-games-'));
 const stop = await serve({ IOS_APP_URL: APP }, ['-games', games]);
 const logged = () => readdirSync(games).flatMap(f => readFileSync(join(games, f), 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)));
 // The records of the rides of one room, in the order written.
@@ -362,7 +362,7 @@ try {
   };
   await connect('ftms', 'Trainer');
   await connect('buttons', 'Schakelknoppen');
-  assert.deepEqual(await u.page.evaluate(() => window.wrote[0].slice(0, 3)), [4, 1, 6], 'the device hears who listens');
+  assert.deepEqual(await u.page.evaluate(() => window.wrote[0].slice(0, 3)), [4, 1, 'indoor-tourist'.length], 'the device hears who listens');
   const push = (...ids) => u.page.evaluate(async list => {
     const c = await (await window.device.gatt.connect()).getPrimaryServices().then(([x]) => x.getCharacteristic('d273f681-d548-419d-b9d1-fa0472345229'));
     for (const on of [1, 0]) { c.value = new DataView(Uint8Array.from([1, ...list.flatMap(id => [id, on])]).buffer); c.dispatchEvent(new Event('characteristicvaluechanged')); }
@@ -633,13 +633,13 @@ try {
   const IPAD = 'Mozilla/5.0 (iPad; CPU OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1';
   const STORE = 'https://apps.apple.com/app/id123';
   for (const [what, ua, standalone, says, link, ios = APP] of [
-    ['Safari', SAFARI, false, /Zelf fietsen kan met de Waaier-app voor iPhone/, true],
+    ['Safari', SAFARI, false, /Zelf fietsen kan met de Indoor Tourist-app voor iPhone/, true],
     ['Chrome on an iPhone', CHROME, false, /^Op een iPhone of iPad kan geen browser een trainer verbinden, ook Chrome niet/, true],
-    ['the web app', SAFARI, true, /Dit is Waaier als webapp op je beginscherm/, true],
-    ['the app', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Waaier/1.0', false, /De Waaier-app kon Bluetooth niet klaarzetten/, false],
+    ['the web app', SAFARI, true, /Dit is Indoor Tourist als webapp op je beginscherm/, true],
+    ['the app', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 IndoorTourist/1.0', false, /De Indoor Tourist-app kon Bluetooth niet klaarzetten/, false],
     ['Safari on a server without the app', SAFARI, false, /Deze server biedt de app niet aan/, false, ''],
-    ['Safari on an iPad', IPAD, false, /Zelf fietsen kan met de Waaier-app voor iPhone en iPad/, true],
-    ['Safari with the app in the App Store', SAFARI, false, /Zelf fietsen kan met de Waaier-app voor iPhone/, true, STORE],
+    ['Safari on an iPad', IPAD, false, /Zelf fietsen kan met de Indoor Tourist-app voor iPhone en iPad/, true],
+    ['Safari with the app in the App Store', SAFARI, false, /Zelf fietsen kan met de Indoor Tourist-app voor iPhone/, true, STORE],
   ]) {
     const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, locale: 'nl', hasTouch: true, userAgent: ua });
     await ctx.addInitScript(s => { Object.defineProperty(navigator, 'bluetooth', { value: undefined }); if (s) Object.defineProperty(navigator, 'standalone', { value: true }); }, standalone);
@@ -650,7 +650,7 @@ try {
     await phone.getByRole('button', { name: /Trainer verbinden/ }).click();
     await phone.getByText(says).waitFor({ timeout: 4000 });
     const flight = ios === APP;
-    const to = phone.getByRole('link', { name: flight ? 'Waaier-app via TestFlight' : 'Waaier in de App Store' });
+    const to = phone.getByRole('link', { name: flight ? 'Indoor Tourist-app via TestFlight' : 'Indoor Tourist in de App Store' });
     assert.equal(link ? await to.getAttribute('href') : await to.count(), link ? ios : 0, what);
     if (!ios) {
       await phone.getByText(/Of verbind je trainer met Chrome op een laptop of een Android-telefoon. Je iPhone kan dan meedoen/).waitFor();
@@ -659,7 +659,7 @@ try {
     if (link) {
       const device = ua === IPAD ? 'iPad' : 'iPhone';
       await phone.getByRole('button', { name: /Stap voor stap/ }).click();
-      const steps = phone.getByRole('dialog', { name: `De Waaier-app op je ${device}` });
+      const steps = phone.getByRole('dialog', { name: `De Indoor Tourist-app op je ${device}` });
       const firsts = (await steps.locator('ol li').allInnerTexts()).map(x => x.split(/[ :.]/)[0]);
       if (flight) {
         assert.deepEqual(firsts, ['Installeer', 'Open', 'Open', 'Tik'], what);
@@ -669,8 +669,8 @@ try {
       } else {
         // The store: install it there, and no word of TestFlight.
         assert.deepEqual(firsts, ['Installeer', 'Open', 'Tik'], what);
-        await steps.getByText('Installeer Waaier met de knop hieronder.').waitFor();
-        assert.equal(await steps.getByRole('link', { name: 'Waaier in de App Store' }).getAttribute('href'), STORE, what);
+        await steps.getByText('Installeer Indoor Tourist met de knop hieronder.').waitFor();
+        assert.equal(await steps.getByRole('link', { name: 'Indoor Tourist in de App Store' }).getAttribute('href'), STORE, what);
         assert.equal(await steps.getByText(/TestFlight/).count(), 0, what);
       }
     }
@@ -694,8 +694,8 @@ try {
     ['a laptop whose adapter is not there', WINDOWS, { error: 'Bluetooth adapter not available.' }, /Dit apparaat heeft geen Bluetooth LE, dus/, DONGLE],
     ['a laptop that says no and has no adapter', WINDOWS, { available: false, error: 'Bluetooth adapter not available.' }, /Dit apparaat heeft geen Bluetooth LE, dus/, DONGLE],
     ['a site that may not', WINDOWS, { available: false, error: 'User or their enterprise policy has disabled Web Bluetooth.' }, /Deze browser mag Bluetooth niet gebruiken/],
-    ['the app, not allowed', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Waaier/1.0',
-      { available: false }, /Waaier mag Bluetooth niet gebruiken. Open Instellingen, kies Waaier en zet Bluetooth aan/],
+    ['the app, not allowed', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 IndoorTourist/1.0',
+      { available: false }, /Indoor Tourist mag Bluetooth niet gebruiken. Open Instellingen, kies Indoor Tourist en zet Bluetooth aan/],
   ]) {
     const ctx = await b.newContext({ viewport: { width: 1280, height: 800 }, locale: 'nl', userAgent: ua, permissions: ['clipboard-read', 'clipboard-write'] });
     await ctx.addInitScript(o => Object.defineProperty(navigator, 'bluetooth', { value: o && { getAvailability: async () => o.available !== false, requestDevice: async () => { throw new DOMException(o.error, 'NotFoundError'); } } }), bt);
@@ -704,7 +704,7 @@ try {
     pc.on('pageerror', e => errors.push(e.message));
     await pc.goto(URL);
     await pc.getByRole('button', { name: /Trainer verbinden/ }).click();
-    if (bt?.available === false) await pc.getByText(/de browser mag het niet gebruiken|Waaier mag Bluetooth niet/).waitFor({ timeout: 4000 });
+    if (bt?.available === false) await pc.getByText(/de browser mag het niet gebruiken|Indoor Tourist mag Bluetooth niet/).waitFor({ timeout: 4000 });
     if (bt?.error) await pc.getByRole('button', { name: 'Verbinden', exact: true }).first().click();
     await pc.getByText(says).waitFor({ timeout: 4000 });
     await pc.getByText(/Meedoen met een groep, bellen en coachen kan hier wel/).waitFor();

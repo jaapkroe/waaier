@@ -175,12 +175,12 @@ export function describe({ meta: m, stats: s }) {
   const th = x => (Math.floor(x / 10) % 10 === 1 ? 'th' : ['th', 'st', 'nd', 'rd'][x % 10] || 'th');
   return [
     [`${m.name}${road ? ` op de route ${road}` : ''}${n ? `, met ${n === 1 ? 'één ander' : `${n} anderen`}` : ''}.`,
-      race && `${race.place}e van ${race.of}.`, `Gemiddeld ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[0]}.`, 'Gereden met Waaier.'],
+      race && `${race.place}e van ${race.of}.`, `Gemiddeld ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[0]}.`, 'Gereden met Indoor Tourist.'],
     [`${m.name}${road ? ` on the ${road} route` : ''}${n ? `, with ${n === 1 ? 'one other' : `${n} others`}` : ''}.`,
-      race && `${race.place}${th(race.place)} of ${race.of}.`, `Average ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[1]}.`, 'Ridden with Waaier.'],
+      race && `${race.place}${th(race.place)} of ${race.of}.`, `Average ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[1]}.`, 'Ridden with Indoor Tourist.'],
     [`${m.name}${road ? ` auf der Strecke ${road}` : ''}${n ? `, mit ${n === 1 ? 'einem anderen' : `${n} anderen`}` : ''}.`,
-      race && `${race.place}. von ${race.of}.`, `Im Schnitt ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[2]}.`, 'Gefahren mit Waaier.'],
+      race && `${race.place}. von ${race.of}.`, `Im Schnitt ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[2]}.`, 'Gefahren mit Indoor Tourist.'],
     [`${m.name}${road ? ` sur le parcours ${road}` : ''}${n ? `, avec ${n === 1 ? 'une autre personne' : `${n} autres`}` : ''}.`,
-      race && `${race.place}${race.place === 1 ? 'er' : 'e'} sur ${race.of}.`, `Moyenne ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[3]}.`, 'Roulé avec Waaier.'],
+      race && `${race.place}${race.place === 1 ? 'er' : 'e'} sur ${race.of}.`, `Moyenne ${s.power} W, NP ${s.np} W, TSS ${s.tss}${est[3]}.`, 'Roulé avec Indoor Tourist.'],
   ].map(x => x.filter(Boolean).join(' '));
 }

@@ -54,5 +54,5 @@ for (let y = 0; y < h; y++) {
 const ihdr = Buffer.from(head);
 ihdr[9] = 2;
 const out = Buffer.concat([png.subarray(0, 8), chunk('IHDR', ihdr), chunk('IDAT', deflateSync(rgb, { level: 9 })), chunk('IEND', Buffer.alloc(0))]);
-writeFileSync(new URL('./Waaier/Assets.xcassets/AppIcon.appiconset/icon.png', import.meta.url), out);
+writeFileSync(new URL('./IndoorTourist/Assets.xcassets/AppIcon.appiconset/icon.png', import.meta.url), out);
 console.log(`icon.png: ${w}×${h}, RGB, ${out.length} bytes`);

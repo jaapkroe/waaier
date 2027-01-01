@@ -45,7 +45,7 @@ test('read back: what is no backup, or no ride, stays out; the numbers are worke
   assert.equal(a.stats.power, 300);
   assert.equal(b.stats.power, 200, 'its own numbers, from its samples');
   assert.equal(b.meta.start, 11);
-  assert.equal(b.meta.name, 'Waaier');
+  assert.equal(b.meta.name, 'Indoor Tourist');
   assert.equal(b.meta.ftp, 0);
   assert.ok(!('partners' in b.meta) && !('race' in b.meta));
   assert.equal(b.strava, '123');
@@ -115,7 +115,7 @@ test('the clubs ridden with come along, at most three, those here first', () => 
 });
 
 test('a zip of FIT files, stored: each file whole, with its CRC, and a directory at the end', () => {
-  const files = [{ name: 'waaier-2026-12-14-0730.fit', bytes: encode(ride(Date.UTC(2026, 11, 14, 7, 30))), at: Date.UTC(2026, 11, 14, 7, 30) },
+  const files = [{ name: 'indoor-tourist-2026-12-14-0730.fit', bytes: encode(ride(Date.UTC(2026, 11, 14, 7, 30))), at: Date.UTC(2026, 11, 14, 7, 30) },
     { name: 'rit é.fit', bytes: Uint8Array.from([1, 2, 3]), at: 0 }];
   assert.equal(B.crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
   const z = B.zip(files);

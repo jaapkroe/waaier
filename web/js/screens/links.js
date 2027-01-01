@@ -130,10 +130,10 @@ export function stravaSheet() {
     };
     key.addEventListener('keydown', e => { if (e.key === 'Enter') go(); });
     return [
-      h('p', {}, T('Waaier zet je ritten op Strava met een Strava-app van jezelf. Die maak je één keer aan; Strava vraagt daarvoor een abonnement.',
-        'Waaier puts your rides on Strava with a Strava app of your own. You make it once; Strava asks for a subscription for it.',
-        'Waaier bringt deine Fahrten mit einer eigenen Strava-App auf Strava. Die legst du einmal an; Strava verlangt dafür ein Abo.',
-        'Waaier met tes sorties sur Strava avec ta propre application Strava. Tu la crées une fois ; Strava demande pour cela un abonnement.')),
+      h('p', {}, T('Indoor Tourist zet je ritten op Strava met een Strava-app van jezelf. Die maak je één keer aan; Strava vraagt daarvoor een abonnement.',
+        'Indoor Tourist puts your rides on Strava with a Strava app of your own. You make it once; Strava asks for a subscription for it.',
+        'Indoor Tourist bringt deine Fahrten mit einer eigenen Strava-App auf Strava. Die legst du einmal an; Strava verlangt dafür ein Abo.',
+        'Indoor Tourist met tes sorties sur Strava avec ta propre application Strava. Tu la crées une fois ; Strava demande pour cela un abonnement.')),
       h('ol', { class: 'how' },
         h('li', {}, T('Open ', 'Open ', 'Öffne ', 'Ouvre '),
           link('https://www.strava.com/settings/api', T('je API-instellingen bij Strava', 'your API settings at Strava',
@@ -153,12 +153,12 @@ export function stravaSheet() {
       why,
       btn(T('Naar Strava', 'To Strava', 'Zu Strava', 'Vers Strava'), go, { cls: 'go wide' }),
       h('p', { class: 'hint' }, T('Daar laat je je app toe, en dan kom je hier terug. ID, secret en de sleutels van Strava blijven op dit apparaat: '
-        + 'Waaier geeft ze alleen mee om te koppelen en als je een rit verstuurt.',
+        + 'Indoor Tourist geeft ze alleen mee om te koppelen en als je een rit verstuurt.',
       'There you let your app in, and then you come back here. The ID, the secret and Strava’s keys stay on this device: '
-        + 'Waaier only passes them along to link, and when you send a ride.',
-      'Dort lässt du deine App zu, und dann kommst du hierher zurück. ID, Secret und die Schlüssel von Strava bleiben auf diesem Gerät: Waaier gibt sie nur zum '
+        + 'Indoor Tourist only passes them along to link, and when you send a ride.',
+      'Dort lässt du deine App zu, und dann kommst du hierher zurück. ID, Secret und die Schlüssel von Strava bleiben auf diesem Gerät: Indoor Tourist gibt sie nur zum '
         + 'Verknüpfen mit und wenn du eine Fahrt sendest.',
-      'Là, tu autorises ton application, puis tu reviens ici. L’ID, le secret et les clés de Strava restent sur cet appareil : Waaier ne les transmet que pour '
+      'Là, tu autorises ton application, puis tu reviens ici. L’ID, le secret et les clés de Strava restent sur cet appareil : Indoor Tourist ne les transmet que pour '
         + 'lier le compte et quand tu envoies une sortie.')),
     ];
   });
@@ -211,13 +211,13 @@ export function intervalsSheet(done) {
       byItself('intervals.icu', want, v => { want = v; draw(); }),
       why,
       btn(T('Koppel intervals.icu', 'Connect intervals.icu', 'intervals.icu verknüpfen', 'Connecter intervals.icu'), go, { cls: 'go wide' }),
-      h('p', { class: 'hint' }, T('ID en sleutel blijven op dit apparaat. Waaier geeft ze alleen mee als je een rit verstuurt of je trainingen van vandaag ophaalt. '
+      h('p', { class: 'hint' }, T('ID en sleutel blijven op dit apparaat. Indoor Tourist geeft ze alleen mee als je een rit verstuurt of je trainingen van vandaag ophaalt. '
         + 'De sleutel opent je hele intervals.icu: geef je dit apparaat weg, ontkoppel dan en maak er daar een nieuwe.',
-      'The ID and key stay on this device. Waaier only passes them along when you send a ride or fetch your workouts of today. '
+      'The ID and key stay on this device. Indoor Tourist only passes them along when you send a ride or fetch your workouts of today. '
         + 'The key opens all of your intervals.icu: if you give this device away, disconnect and make a new one there.',
-      'ID und Schlüssel bleiben auf diesem Gerät. Waaier gibt sie nur mit, wenn du eine Fahrt sendest oder deine Trainings von heute holst. Der Schlüssel öffnet dein '
+      'ID und Schlüssel bleiben auf diesem Gerät. Indoor Tourist gibt sie nur mit, wenn du eine Fahrt sendest oder deine Trainings von heute holst. Der Schlüssel öffnet dein '
         + 'ganzes intervals.icu: Gibst du dieses Gerät weg, trenne die Verknüpfung und erstelle dort einen neuen.',
-      'L’ID et la clé restent sur cet appareil. Waaier ne les transmet que quand tu envoies une sortie ou récupères tes entraînements du jour. La clé ouvre tout '
+      'L’ID et la clé restent sur cet appareil. Indoor Tourist ne les transmet que quand tu envoies une sortie ou récupères tes entraînements du jour. La clé ouvre tout '
         + 'ton intervals.icu : si tu donnes cet appareil, déconnecte et crée une nouvelle clé là-bas.')),
     ];
   });
@@ -248,10 +248,10 @@ export function endurainSheet(done) {
       const k = endurain.tidy(key.value);
       const mine = endurain.where(at);
       if (!mine) {
-        why.textContent = at.trim() ? T('Dit adres kan Waaier niet gebruiken. Het begint met https:// en heeft geen poort of pad, zoals https://endurain.example.org.',
-          'Waaier cannot use this address. It starts with https:// and has no port or path, such as https://endurain.example.org.',
-          'Diese Adresse kann Waaier nicht benutzen. Sie beginnt mit https:// und hat keinen Port oder Pfad, wie https://endurain.example.org.',
-          'Waaier ne peut pas utiliser cette adresse. Elle commence par https:// et n’a ni port ni chemin, comme https://endurain.example.org.')
+        why.textContent = at.trim() ? T('Dit adres kan Indoor Tourist niet gebruiken. Het begint met https:// en heeft geen poort of pad, zoals https://endurain.example.org.',
+          'Indoor Tourist cannot use this address. It starts with https:// and has no port or path, such as https://endurain.example.org.',
+          'Diese Adresse kann Indoor Tourist nicht benutzen. Sie beginnt mit https:// und hat keinen Port oder Pfad, wie https://endurain.example.org.',
+          'Indoor Tourist ne peut pas utiliser cette adresse. Elle commence par https:// et n’a ni port ni chemin, comme https://endurain.example.org.')
           : T('Vul het adres van je Endurain in.', 'Fill in the address of your Endurain.', 'Gib die Adresse deines Endurain ein.', 'Indique l’adresse de ton Endurain.');
         address.focus();
         return;
@@ -272,10 +272,10 @@ export function endurainSheet(done) {
         'Endurain does not know this key. Has it expired or been revoked? Then make a new one.',
         'Endurain kennt diesen Schlüssel nicht. Ist er abgelaufen oder widerrufen? Erstelle dann einen neuen.',
         'Endurain ne connaît pas cette clé. A-t-elle expiré ou été révoquée ? Alors crée-en une nouvelle.')
-        : r === 'address' ? T('Dit adres kan Waaier niet bereiken. Je Endurain moet op internet staan, met https op poort 443.',
-          'Waaier cannot reach this address. Your Endurain must be on the internet, with https on port 443.',
-          'Diese Adresse kann Waaier nicht erreichen. Dein Endurain muss im Internet stehen, mit https auf Port 443.',
-          'Waaier ne peut pas joindre cette adresse. Ton Endurain doit être sur internet, en https sur le port 443.')
+        : r === 'address' ? T('Dit adres kan Indoor Tourist niet bereiken. Je Endurain moet op internet staan, met https op poort 443.',
+          'Indoor Tourist cannot reach this address. Your Endurain must be on the internet, with https on port 443.',
+          'Diese Adresse kann Indoor Tourist nicht erreichen. Dein Endurain muss im Internet stehen, mit https auf Port 443.',
+          'Indoor Tourist ne peut pas joindre cette adresse. Ton Endurain doit être sur internet, en https sur le port 443.')
           : T('Endurain is nu niet bereikbaar. Probeer het straks nog eens.', 'Endurain cannot be reached now. Try again later.',
             'Endurain ist gerade nicht erreichbar. Versuch es später noch einmal.', 'Endurain est injoignable pour le moment. Réessaie plus tard.');
     };
@@ -283,28 +283,28 @@ export function endurainSheet(done) {
     return [
       h('label', { class: 'field tall' }, h('b', {}, T('Adres van je Endurain', 'Address of your Endurain',
         'Adresse deines Endurain', 'Adresse de ton Endurain')), address,
-        h('small', {}, T('Op internet, met https: Waaier komt niet bij een adres in je eigen netwerk.',
-          'On the internet, with https: Waaier does not reach an address in your own network.',
-          'Im Internet, mit https: Eine Adresse in deinem eigenen Netzwerk erreicht Waaier nicht.',
-          'Sur internet, en https : Waaier n’atteint pas une adresse de ton propre réseau.'))),
+        h('small', {}, T('Op internet, met https: Indoor Tourist komt niet bij een adres in je eigen netwerk.',
+          'On the internet, with https: Indoor Tourist does not reach an address in your own network.',
+          'Im Internet, mit https: Eine Adresse in deinem eigenen Netzwerk erreicht Indoor Tourist nicht.',
+          'Sur internet, en https : Indoor Tourist n’atteint pas une adresse de ton propre réseau.'))),
       h('ol', { class: 'how' },
         h('li', {}, T('Open ', 'Open ', 'Öffne ', 'Ouvre '), security, '.'),
         h('li', {}, T('Kies Sessies en toegang, en dan ‘API-sleutel aanmaken’.', 'Choose Sessions & access, then ‘Create API key’.',
           'Wähle „Sessions & access“ und dann „Create API key“.', 'Choisis « Sessions & access », puis « Create API key ».')),
         h('li', {}, T('Zet bij Machtigingen alleen ', 'Under Permissions, turn on only ', 'Schalte bei den Berechtigungen nur ', 'Dans les autorisations, n’active que '),
           h('b', {}, T('Activiteitsbestanden uploaden', 'Upload activity files', 'Upload activity files', 'Upload activity files')),
-          T(' aan. Dan kan Waaier ritten toevoegen, en verder niets.', '. Then Waaier can add rides, and nothing else.',
-            ' ein. Dann kann Waaier Fahrten hinzufügen, und sonst nichts.', '. Waaier peut alors ajouter des sorties, et rien d’autre.')),
+          T(' aan. Dan kan Indoor Tourist ritten toevoegen, en verder niets.', '. Then Indoor Tourist can add rides, and nothing else.',
+            ' ein. Dann kann Indoor Tourist Fahrten hinzufügen, und sonst nichts.', '. Indoor Tourist peut alors ajouter des sorties, et rien d’autre.')),
         h('li', {}, T('Kopieer de sleutel en plak hem hier.', 'Copy the key and paste it here.',
           'Kopiere den Schlüssel und füge ihn hier ein.', 'Copie la clé et colle-la ici.'))),
       h('label', { class: 'field tall' }, h('b', {}, T('API-sleutel', 'API key', 'API-Schlüssel', 'Clé API')), key),
       byItself('Endurain', want, v => { want = v; draw(); }),
       why,
       btn(T('Koppel Endurain', 'Connect Endurain', 'Endurain verknüpfen', 'Connecter Endurain'), go, { cls: 'go wide' }),
-      h('p', { class: 'hint' }, T('Adres en sleutel blijven op dit apparaat. Waaier geeft ze alleen mee als je een rit verstuurt.',
-        'The address and key stay on this device. Waaier only passes them along when you send a ride.',
-        'Adresse und Schlüssel bleiben auf diesem Gerät. Waaier gibt sie nur mit, wenn du eine Fahrt sendest.',
-        'L’adresse et la clé restent sur cet appareil. Waaier ne les transmet que quand tu envoies une sortie.')),
+      h('p', { class: 'hint' }, T('Adres en sleutel blijven op dit apparaat. Indoor Tourist geeft ze alleen mee als je een rit verstuurt.',
+        'The address and key stay on this device. Indoor Tourist only passes them along when you send a ride.',
+        'Adresse und Schlüssel bleiben auf diesem Gerät. Indoor Tourist gibt sie nur mit, wenn du eine Fahrt sendest.',
+        'L’adresse et la clé restent sur cet appareil. Indoor Tourist ne les transmet que quand tu envoies une sortie.')),
     ];
   });
 }

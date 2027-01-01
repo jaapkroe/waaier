@@ -286,10 +286,10 @@ const WORDS = {
         + 'Rennen.',
       'La forme (TSB) est la condition moins la fatigue. Sous zéro, l’entraînement te fatigue : c’est ainsi que tu progresses. Vers zéro ou au-dessus, tu es frais, '
         + 'et prêt à courir.'),
-    T('Alleen de ritten op dit apparaat tellen. Rij je ook buiten, dan weet Waaier dat niet.',
-      'Only the rides on this device count. If you ride outside too, Waaier does not know.',
-      'Nur die Fahrten auf diesem Gerät zählen. Fährst du auch draußen, weiß Waaier das nicht.',
-      'Seules les sorties de cet appareil comptent. Si tu roules aussi dehors, Waaier ne le sait pas.')],
+    T('Alleen de ritten op dit apparaat tellen. Rij je ook buiten, dan weet Indoor Tourist dat niet.',
+      'Only the rides on this device count. If you ride outside too, Indoor Tourist does not know.',
+      'Nur die Fahrten auf diesem Gerät zählen. Fährst du auch draußen, weiß Indoor Tourist das nicht.',
+      'Seules les sorties de cet appareil comptent. Si tu roules aussi dehors, Indoor Tourist ne le sait pas.')],
 };
 
 export const KEYS = Object.keys(WORDS);

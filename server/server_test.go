@@ -815,12 +815,12 @@ func TestStravaAsksAfterItsOwn(t *testing.T) {
 // has nothing to pick up here, with the state alone. That the browser, which
 // sent no such state, takes nothing is in strava.js (test/ui/results.mjs).
 func TestStravaCodeIsTheBrowsers(t *testing.T) {
-	var waaier *httptest.Server
+	var indoorTourist *httptest.Server
 	fake := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/oauth/authorize" {
 			back, _ := url.Parse(r.URL.Query().Get("redirect_uri"))
 			q := url.Values{"state": {r.URL.Query().Get("state")}, "code": {"theirs1234"}, "scope": {"read,activity:write"}}
-			http.Redirect(w, r, waaier.URL+back.Path+"?"+q.Encode(), http.StatusFound)
+			http.Redirect(w, r, indoorTourist.URL+back.Path+"?"+q.Encode(), http.StatusFound)
 		}
 	}))
 	defer fake.Close()
@@ -829,14 +829,14 @@ func TestStravaCodeIsTheBrowsers(t *testing.T) {
 	mux := http.NewServeMux()
 	st.routes(mux)
 	mux.HandleFunc("GET /{$}", func(http.ResponseWriter, *http.Request) {})
-	waaier = httptest.NewServer(mux)
-	defer waaier.Close()
+	indoorTourist = httptest.NewServer(mux)
+	defer indoorTourist.Close()
 	stranger := strings.Repeat("5a", 32)
-	res, err := http.Get(waaier.URL + "/api/strava/start?c=12345&s=" + stranger)
+	res, err := http.Get(indoorTourist.URL + "/api/strava/start?c=12345&s=" + stranger)
 	if err != nil || res.Request.URL.Path != "/" || res.Request.URL.RawQuery != "" || res.Request.URL.Fragment != "code=theirs1234&state="+stranger+"&strava=ok" {
 		t.Fatalf("the rider's browser ends at %v (%v)", res.Request.URL, err)
 	}
-	res, _ = http.Post(waaier.URL+"/api/strava/claim", "application/json", strings.NewReader(`{"secret":"`+stranger+`"}`))
+	res, _ = http.Post(indoorTourist.URL+"/api/strava/claim", "application/json", strings.NewReader(`{"secret":"`+stranger+`"}`))
 	if res.StatusCode != 400 {
 		t.Errorf("the stranger claims with the state: %d", res.StatusCode)
 	}
