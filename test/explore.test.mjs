@@ -120,6 +120,28 @@ test('no road goes on from a velodrome, and in a group all ride the same one, wh
   assert.deepEqual(a.route.lon.slice(0, n), b.route.lon.slice(0, n));
 });
 
+// A group: who leads chooses, each phone goes through the same list, whenever it comes and however far each has laid the road by then; what the
+// screen asks in between changes nothing. The land to the north comes as one of them, and the road that ended there goes on.
+test('the turns and the land of a group give one road on every phone, also on one that comes in later', () => {
+  const start = where(0, -200, 0), made = () => new Explorer(graphOf(worldOf(TOWN)), start, { shared: true });
+  const north = graphOf({ ...worldOf([['tertiary', 'paved', [[-2000, 2000], [-2000, 3700]]], ['tertiary', 'paved', [[-2000, 3700], [-2000, 3900], [2500, 3900]]]]) }, { box: [-3700, 3700, 2000, 4000] });
+  const list = [{ d: 400, to: 'right' }, { d: 420, to: 'left' }, { d: 900, to: 'on' }, { d: 950, to: 'left' }, { d: 1400, land: [0, 1] }, { d: 2000, to: 'right' }, { d: 2500, to: 'left' }];
+  const heed = (x, { d, to, land }) => { x.go(d); if (to) x.turn(to, d); else x.add(land, structuredClone(north), 'north', d); };
+  const [a, b, c] = [made(), made(), made()];
+  let [i, j] = [0, 0];
+  for (let d = 0; d < 4000; d += 5) { a.go(d); while (list[i]?.d <= d) heed(a, list[i++]); }
+  // Ahead of the list, with a screen that looks; and the list a little late.
+  for (let d = 0; d < 4000; d += 45) { b.go(d); b.turns(d + 40); b.wanted(d); b.junction(d); b.end(d); while (list[j]?.d <= d - 35) heed(b, list[j++]); }
+  for (const x of list) heed(c, x);
+  c.go(4000);
+  const n = Math.min(a.route.n, b.route.n, c.route.n);
+  assert.ok(n > 400);
+  for (const x of [b, c]) for (const k of ['lat', 'lon', 'ele']) assert.deepEqual(x.route[k].slice(0, n), a.route[k].slice(0, n), k);
+  const plain = made();
+  plain.go(4000);
+  assert.notDeepEqual(plain.route.lat.slice(0, n), a.route.lat.slice(0, n), 'the list matters');
+});
+
 // A place of one's own: the land the server makes has it near its middle, and one starts on the nearest road that leads somewhere.
 test('who starts at a place of their own has land on every side, and the same land as who starts next to it', () => {
   for (const [lat, lon] of [[52.0016, 6.0092], [-33.92, 18.42], [0, 0], [MOST_LAT, 20], [-MOST_LAT, -70]]) {

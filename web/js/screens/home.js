@@ -166,7 +166,7 @@ function updateBoard(app) {
 }
 
 // An open ride, said: "Sweetspot 3×10 · 3 van 16 · rijdt nu".
-const openText = o => [o.workout || o.route || T('Vrij rijden', 'Free ride', 'Freies Fahren', 'Sortie libre'),
+const openText = o => [o.workout || o.route || (o.explore && T('Verkennen', 'Explore', 'Erkunden', 'Explorer')) || T('Vrij rijden', 'Free ride', 'Freies Fahren', 'Sortie libre'),
   T(`${o.riders} van ${o.max}`, `${o.riders} of ${o.max}`, `${o.riders} von ${o.max}`, `${o.riders} sur ${o.max}`),
   o.ride ? T('rijdt nu', 'riding now', 'fährt gerade', 'en route') : o.when ? nextText(o.when) : T('in de lobby', 'in the lobby',
     'in der Lobby', 'dans le salon')].join(' · ');

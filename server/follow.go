@@ -30,6 +30,7 @@ type led struct {
 	named        string
 	routeV, ride int
 	phase        string
+	way          []bend
 	clock        clock  // without Adj: each room's own
 	said         []byte // the coach's last word to everyone,
 	saidN        int    // ... counted
@@ -66,7 +67,7 @@ type trailer struct {
 func (r *room) publish() {
 	k := r.clock
 	k.Adj = nil
-	r.led.Store(&led{plan: r.plan, shows: r.shows, route: r.route, named: r.named, routeV: r.routeV, ride: r.ride, phase: r.phase, clock: k, said: r.said, saidN: r.saidN})
+	r.led.Store(&led{plan: r.plan, shows: r.shows, route: r.route, named: r.named, routeV: r.routeV, ride: r.ride, phase: r.phase, way: r.way, clock: k, said: r.said, saidN: r.saidN})
 	if r.club != "" {
 		r.hub.kept.touch()
 	}
@@ -214,7 +215,7 @@ func (r *room) takeOver() (changed, route bool) {
 	}
 	was := r.seen
 	r.seen = x
-	r.plan, r.shows = x.plan, x.shows
+	r.plan, r.shows, r.way = x.plan, x.shows, x.way
 	if route = was == nil || x.routeV != was.routeV; route {
 		r.route, r.named = x.route, x.named
 		r.routeV++

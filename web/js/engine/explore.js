@@ -1,4 +1,4 @@
-// Exploring: riding alone through a route's world and choosing one's turns
+// Exploring: riding through a route's world and choosing one's turns
 // (docs/world3d.md, "Exploring"). graphOf(world): the roads one can ride in it,
 // joined where the map joins them, with their heights; also those of a square
 // of land beside it (world/squares.js), and join puts the two together.
@@ -222,7 +222,8 @@ const kindOf = k => (RANK.includes(k) ? 'road' : k);
 
 // from: {lat, lon, dir} where one starts and which way one looks, degrees from the north. route: the road so far and AHEAD m on, a route
 // that grows (route.js), explored from `begun` m on: START m of it lie behind the start. ridden: {end, route}, in place of those the road up to there, `end` m along (onward).
-// shared: a group rides it, and every phone lays the same: nobody chooses, no land comes, and it waits for no world.
+// shared: a group rides it, and every phone lays the same: it waits for no world, and turns and land come for the same d on each, in one
+// order (screens/explore.js's Way). So what is asked of it in between (turns, wanted) changes nothing.
 export class Explorer {
   constructor(graph, { lat, lon, dir, name = '' }, { ridden = null, shared = false } = {}) {
     this.graph = graph;
@@ -333,7 +334,7 @@ export class Explorer {
     this.land.set(square.join(), { square, url });
     join(this.graph, roads);
     this.deep.clear();
-    const { steps } = this, plain = this.#plain(d), { choice } = this, c = choice ? plain.indexOf(choice.step) : -1;
+    const { steps } = this, plain = this.#plain(d), choice = this.#chosen(d), c = choice ? plain.indexOf(choice.step) : -1;
     const again = (list, keep) => {
       const out = list.slice(0, Math.max(keep, list.findIndex(q => !q.inner && q.end >= d + LEAST)) + 1);
       out.forEach((q, i) => { if (!q.inner && q.end >= d) { q.ways = null; this.#ways(out, i); } });
@@ -416,16 +417,15 @@ export class Explorer {
     return goes;
   }
 
-  // The road without the turn that is chosen, up to LEAST m before that: from there on it is the road.
-  #plain(d) {
-    if (this.choice?.step.end < d + LEAST) this.choice = null;
-    return this.choice ? this.#lay(this.choice.plain, d + AHEAD) : this.steps;
-  }
+  // The turn that is chosen, up to LEAST m before it; and the road without it: from there on it is the road.
+  #chosen(d) { return this.choice?.step.end >= d + LEAST ? this.choice : null; }
+  #plain(d) { const c = this.#chosen(d); return c ? this.#lay(c.plain, d + AHEAD) : this.steps; }
 
   // Where the road ends next, for who rides d m along, or did in the last `past` m, and one turns round: a dead end, the edge of the
   // world, or that of what is built, near by.
   end(d, past = 0) {
-    const { steps, built } = this, end = steps.find((q, i) => q.end > d - past && steps[i + 1]?.e === q.e && steps[i + 1].s !== q.s)?.end ?? Infinity;
+    const { steps } = this, built = this.shared ? Infinity : this.built;
+    const end = steps.find((q, i) => q.end > d - past && steps[i + 1]?.e === q.e && steps[i + 1].s !== q.s)?.end ?? Infinity;
     return built < Math.min(end, d + SOON) ? built : end;
   }
 
@@ -434,7 +434,7 @@ export class Explorer {
   // how many m the road ends and one turns round}. One is chosen at a time: left and right are the next of each on the road without it, at
   // least LEAST m ahead and as far as it is laid.
   turns(d) {
-    const steps = this.#plain(d), { to = '', nth = 0, step } = this.choice || {}, out = { left: null, right: null, chosen: to, back: this.end(d) - d };
+    const steps = this.#plain(d), { to = '', nth = 0, step } = this.#chosen(d) || {}, out = { left: null, right: null, chosen: to, back: this.end(d) - d };
     steps.forEach((q, i) => {
       if (q.inner || q.end < d + LEAST || q.end > d + AHEAD) return;
       const ways = this.#ways(steps, i);
@@ -450,7 +450,7 @@ export class Explorer {
   // Takes the next turn that way, 'left' or 'right', in place of the one that was chosen; asked for again, the next one on that side of the
   // junction, if there are more. 'on': only takes that back. Whether there is one.
   turn(to, d) {
-    const plain = this.#plain(d), { choice } = this;
+    const plain = this.#plain(d), choice = this.#chosen(d);
     if (to === 'on') { this.choice = null; if (choice) this.#follow(plain, d); return !!choice; }
     const i = plain.findIndex((q, k) => !q.inner && q.end >= d + LEAST && q.end <= d + AHEAD && this.#ways(plain, k)[to].length);
     if (i < 0) return false;

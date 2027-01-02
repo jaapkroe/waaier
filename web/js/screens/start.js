@@ -10,10 +10,11 @@ import { ZOOMS, centred, place, placeAt } from '../engine/tiles.js';
 import { MOST_LAT, Explorer, frameAt, startIn } from '../engine/explore.js';
 import { anew } from '../engine/sky.js';
 import { boxOf } from '../engine/world/squares.js';
-import { FIRST, nowOf, skyWith } from '../roads.js';
+import { unpack } from '../engine/route.js';
+import { FIRST, fetchRoad, nowOf, skyWith } from '../roads.js';
 import { square } from '../worlds.js';
 import { T, btn, fill, h, icon, landNames, note, sheet } from '../ui.js';
-import { explorerOf, roadsIn } from './explore.js';
+import { explorerOf, heed, roadsIn } from './explore.js';
 import { svg } from './graphs.js';
 import { lookMap } from './map.js';
 
@@ -37,16 +38,30 @@ export function landRound(place, changed, again = false) {
   const it = (round = { place, state: 'baking', queue: 0, explorer: null }), still = () => round === it;
   const say = s => { if (still() && (s.state !== it.state || s.queue !== it.queue)) { Object.assign(it, s); changed(); } };
   const come = async () => {
-    const url = await square(frameAt(place), [0, 0], still, ({ state, queue = 0 }) => { if (state !== 'done') say({ state, queue }); });
-    if (!url) return;
-    const graph = await roadsIn(url, { roads: { box: boxOf([0, 0]) } }), at = startIn(graph, place);
-    const name = at?.town || T('Eigen startplek', 'My own start', 'Eigener Startort', 'Mon point de départ');
-    say(at ? { state: 'ready', explorer: new Explorer(graph, { ...at, name }) } : { state: 'bare' });
+    const explorer = await explorerAt(place, false, still, ({ state, queue = 0 }) => { if (state !== 'done') say({ state, queue }); });
+    if (explorer !== undefined) say(explorer ? { state: 'ready', explorer } : { state: 'bare' });
   };
   come().catch(e => { console.warn('explore:', e); say({ state: 'failed' }); });
   return it;
 }
-const again = land => ['refused', 'failed'].includes(land?.state);
+// Who explores from there, as a group (shared) or alone; null: no road there; undefined: the server makes no land there now. still, told: square's.
+async function explorerAt(place, shared, still, told) {
+  const url = await square(frameAt(place), [0, 0], still, told);
+  if (!url) return undefined;
+  const graph = await roadsIn(url, { roads: { box: boxOf([0, 0]) } }), at = startIn(graph, place);
+  return at && new Explorer(graph, { ...at, name: at.town || T('Eigen startplek', 'My own start', 'Eigener Startort', 'Mon point de départ') }, { shared });
+}
+
+// For a group that explores by a plan: where it begins, as a ride's plan names it, and its roads, as they are by now (list: explore.js's heed).
+// Rejects where they do not come.
+export async function together(app, plan, list) {
+  const from = beginOf(app, plan), place = from.lat !== undefined, route = place ? null : unpack(await fetchRoad(from, true));
+  const explorer = place ? await explorerAt(from, true, () => true) : route && await explorerOf(from, route, true);
+  if (!explorer || !await heed(explorer, list)) throw new Error('no roads');
+  return { from: place ? 'place' : from, explorer };
+}
+
+export const again = land => ['refused', 'failed'].includes(land?.state);
 
 // Off: from one of our routes (id) once the roads of its world are here (coming: they are on their way), from a place of one's own (land:
 // landRound's) at once, or its land is asked for again. plan: the lobby's; still(): whether that is still what is asked for.
@@ -87,8 +102,8 @@ export function startPick(app, { plan, from, land, set }, pick) {
   return pick(r.name, T(`${where}, waar deze route begint`, `${where}, where this route starts`, `${where}, wo diese Strecke beginnt`,
     `${where}, là où commence ce parcours`), null, change);
 }
-// How the land is round a start of one's own (landRound); none: of ours, there already.
-export const landText = land => ({
+// How the land is round a start of one's own (landRound); none: of ours, there already. group: who leads chooses the way, for all.
+export const landText = (land, group) => ({
   queued: () => T(`De server maakt het land rond je start: wacht als nummer ${land.queue || 1} in de rij.`,
     `The server makes the land round your start: waiting, number ${land.queue || 1} in line.`,
     `Der Server erstellt das Land um deinen Start: Du wartest als Nummer ${land.queue || 1} in der Schlange.`,
@@ -107,8 +122,12 @@ export const landText = land => ({
     'Making the land round your start did not work out. Try again or pick another place.',
     'Das Land um deinen Start ließ sich nicht erstellen. Versuche es noch einmal oder wähle einen anderen Ort.',
     'La création du terrain autour de ton départ a échoué. Réessaie ou choisis un autre lieu.'),
-})[land?.state]?.() || T('Vanaf de start kies je zelf je weg: links, rechtdoor of rechts.', 'From the start you choose your own way: left, straight on or right.',
-  'Ab dem Start wählst du deinen Weg selbst: links, geradeaus oder rechts.', 'Dès le départ, tu choisis ta route : à gauche, tout droit ou à droite.');
+})[land?.state]?.() || (group ? T('Wie leidt, de coach of anders de host, kiest onderweg de afslagen voor iedereen. De hele groep ziet waar jullie beginnen.',
+  'Who leads, the coach or else the host, chooses the turns for everyone on the way. The whole group sees where you start.',
+  'Wer leitet, der Coach oder sonst der Host, wählt unterwegs die Abzweigungen für alle. Die ganze Gruppe sieht, wo ihr startet.',
+  'Celui qui dirige, le coach ou sinon l’hôte, choisit en route les virages pour tous. Tout le groupe voit d’où vous partez.')
+  : T('Vanaf de start kies je zelf je weg: links, rechtdoor of rechts.', 'From the start you choose your own way: left, straight on or right.',
+  'Ab dem Start wählst du deinen Weg selbst: links, geradeaus oder rechts.', 'Dès le départ, tu choisis ta route : à gauche, tout droit ou à droite.'));
 
 // from: where one starts now, the id of a route or {lat, lon}; done(from): called with the one chosen.
 export function startSheet(app, done, from) {

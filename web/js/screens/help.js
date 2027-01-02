@@ -200,14 +200,18 @@ function rideSheet() {
         'for the whole route, or just the road around you again.',
         'für die ganze Strecke, oder wieder nur die Straße um dich herum.', 'pour tout le parcours, ou de nouveau la route autour de toi.')],
       [T('Links, rechtdoor, rechts', 'Left, straight on, right', 'Links, geradeaus, rechts', 'À gauche, tout droit, à droite'),
-        T('kies je als je op verkenning bent: Alleen rijden, dan Verkennen. De pijltjestoetsen doen hetzelfde. '
-        + 'Zijn er aan een kant meer wegen, druk dan nog eens. Bij een kruising ligt jouw weg in kleur op de grond, met een witte pijl voor elke andere.',
-        'is for when you explore: Ride alone, then Explore. The arrow keys do the same. Where there are more roads on one side, press again. '
+        T('kies je als je op verkenning bent: bij de start koos je Verkennen. In een groep kiest wie leidt, voor iedereen. '
+        + 'De pijltjestoetsen doen hetzelfde. Zijn er aan een kant meer wegen, druk dan nog eens. '
+        + 'Bij een kruising ligt jouw weg in kleur op de grond, met een witte pijl voor elke andere.',
+        'is for when you explore: you chose Explore at the start. In a group who leads chooses, for everyone. '
+        + 'The arrow keys do the same. Where there are more roads on one side, press again. '
         + 'At a junction your way lies on the ground in colour, with a white arrow for each other one.',
-        'wählst du beim Erkunden: Allein fahren, dann Erkunden. Die Pfeiltasten tun dasselbe. Gibt es auf einer Seite mehrere Straßen, drück noch einmal. An einer '
-          + 'Kreuzung liegt dein Weg farbig auf dem Boden, mit einem weißen Pfeil für jeden anderen.',
-        'c’est pour l’exploration : Rouler seul, puis Explorer. Les flèches du clavier font pareil. S’il y a plusieurs routes d’un côté, appuie encore. À un '
-          + 'croisement, ta route est tracée au sol en couleur, avec une flèche blanche pour chaque autre.')],
+        'wählst du beim Erkunden: Am Start hast du Erkunden gewählt. In einer Gruppe wählt, wer leitet, für alle. '
+          + 'Die Pfeiltasten tun dasselbe. Gibt es auf einer Seite mehrere Straßen, drück noch einmal. '
+          + 'An einer Kreuzung liegt dein Weg farbig auf dem Boden, mit einem weißen Pfeil für jeden anderen.',
+        'c’est pour l’exploration : au départ, tu as choisi Explorer. En groupe, celui qui dirige choisit pour tous. '
+          + 'Les flèches du clavier font pareil. S’il y a plusieurs routes d’un côté, appuie encore. '
+          + 'À un croisement, ta route est tracée au sol en couleur, avec une flèche blanche pour chaque autre.')],
       [T('Een pijl met een getal', 'An arrow with a number', 'Ein Pfeil mit einer Zahl', 'Une flèche avec un chiffre'),
         T('is de wind, als je die koos: omlaag is tegen, omhoog is mee.',
         'is the wind, if you picked one: down is against you, up is with you.',

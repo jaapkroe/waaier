@@ -249,6 +249,10 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   for (const n of ['Christiaan', 'Bo', 'Marieke', 'Johannes']) friends.push(await rider(b, n, { ftp: 220, color: friends.length + 2 }, { path: code, width: 320, height: 300 }));
   await page.waitForFunction(() => document.querySelectorAll('.rider').length === 5);
   await see('lobby');
+  // As a group explores: by its plan, as this page is in 2D.
+  const plan = x => page.evaluate(async x => { const { net } = await import('/js/net.js'); net.send({ t: 'plan', plan: { ...net.room.plan, ...x } }); }, x);
+  await plan({ mode: 'explore', even: false, together: true }); await page.getByText(/kiest onderweg de afslagen/).waitFor(); await see('lobby-explore');
+  await plan({ mode: 'ride', even: true, together: false }); await page.getByText('FTP %-niveau').first().waitFor();
   // Who joins: what the host chose, each with its ?; on the bike later, the
   // others' tiles to tap for what their % is.
   const joined = friends[1].page;

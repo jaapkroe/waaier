@@ -189,8 +189,9 @@ hoogtes vier weken, zonder wie ze vroeg.
 Verken je, dan vraagt je browser onze server vanaf het begin om het land binnen
 3 km van je dat niet in de 3D-wereld van de route zit, steeds een vierkant van 4
 km. Begin je op een eigen plek op de kaart, dan vraagt hij zodra je die kiest om
-een vierkant eromheen; de plek zelf blijft op je toestel. De server maakt daar
-op dezelfde manier een 3D-wereld van. Hij krijgt dus te zien waar je verkent, en
+een vierkant eromheen; de plek zelf blijft op je toestel. In een groep krijgt
+iedereen die plek te zien, als plan van de rit, en de server bewaart haar zolang
+de groep of de club er is. De server maakt daar op dezelfde manier een 3D-wereld van. Hij krijgt dus te zien waar je verkent, en
 Amazon en Mapterhorn zien welk gebied, niet van wie.
 
 De server bewaart het vierkant voor iedereen die daar verkent, zonder wie erom
@@ -420,7 +421,9 @@ When you explore, or ride on alone past the end of a route, your browser asks
 our server from then on for the land within 3 km of you that is not in the 3D
 world of the route, a square of 4 km at a time. If you start at a place of your
 own, it asks for a square round that as soon as you choose it; the place itself
-stays on your device. The server makes a 3D world of that in the same way. So it
+stays on your device. In a group everyone in it gets to see that place, as the
+plan of the ride, and the server keeps it as long as the group or the club is
+there. The server makes a 3D world of that in the same way. So it
 gets to see where you explore, and Amazon and Mapterhorn see which area, not
 whose.
 

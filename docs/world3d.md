@@ -116,7 +116,7 @@ coarse (`farOf`).
 
 ### Exploring
 
-Who explores rides alone and chooses the turns. `graphOf` in
+Who explores chooses the turns, alone or [for a group](#exploring-as-a-group). `graphOf` in
 `web/js/engine/explore.js` joins the roads of a world where they share a point,
 without those no bicycle may ride (a motorway, a footpath, steps), and stops
 short of the edge of the world. Each road has heights of its own, so it is as
@@ -175,11 +175,21 @@ that is no loop (`endOf` in `engine/race.js`). `onward` lays a route that begins
 with the road as it was ridden, so every metre stays where it is, and goes on
 over the roads of the same world, as high as the route ended. The app fetches
 those roads some km before the end (`roadsOn` in `screens/explore.js`), and the
-world of the route is the first window. Alone you get the buttons past the line.
-In a group all go straight on without them, so that everyone rides the same road
-on every phone; no land is fetched there, and the road turns round at the edge.
+world of the route is the first window. You get the buttons past the line.
 Where no road of the map goes on from the end, as on the track of a velodrome,
 or the route has no world, you ride the road back.
+
+#### Exploring as a group
+
+A group rides one road, the same on every phone. Who leads, the coach or else the
+host, has the three buttons, on the bike or from the side; the others see on the
+road and in the line over it which way it goes. A turn counts for who rides in
+front: it can be taken until 55 m before the first rider gets there. What was
+chosen, and which land came, goes [through the server](server.md#exploring-together)
+in one list, and each phone lays its road by that (`Way` in `screens/explore.js`,
+and `shared` of `Explorer`). So it waits for no world: where a window is not
+built in time the road goes on over the bare land. Who cannot ride yet, as the
+roads are on their way, is [waited for](server.md#the-start).
 
 ## Region and country
 
