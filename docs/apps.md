@@ -52,6 +52,8 @@ it is in an app. The calls are at their code in `app/bridge.js`.
 - **Heat**: when the phone says it is hot, the 3D world draws fewer pixels.
 - **Sharing**: a ride's FIT file under its own name. On Android, what the page
   saves goes to Downloads.
+- **The host's pass**: what the phone's store sells and signed (`Pass.swift`,
+  `Pass.kt`).
 - **Other addresses** open in the phone's browser; signing in to Strava stays in
   the app.
 
@@ -215,3 +217,22 @@ Each upload needs a higher build number, which each run has. **For a day, whoeve
 is signed in to GitHub can download it** and read the address in it; delete the
 artifact once it is uploaded. Afterwards set `ANDROID_APP_URL` to the app's page
 on Play.
+
+## The host's pass, once
+
+Without these steps the apps work as they are, and nobody pays. What it is:
+[server.md](server.md#the-hosts-pass).
+
+1. **Apple**: in App Store Connect, under *Business*, the agreement for paid apps,
+   with the bank account and the tax forms. Then, at the app, *Subscriptions*: a
+   group with one subscription of a month, product ID `nl.yannie.waaier.host`,
+   its price, and an introductory offer: free, one month, for new subscribers.
+   It goes to Apple's review together with a new build.
+2. **Google**: in the Play Console a payments profile. Then *Subscriptions*: the
+   product ID `nl.yannie.waaier.host`, a base plan of a month that renews by
+   itself, and an offer on it for new customers with a free phase of a month.
+3. **Try it** in TestFlight and in Play's internal test, with a test account of
+   each store, on a server of your own with `HOST_PASS=on` and `PLAY_KEY`.
+4. **Switch it on**: those two settings on the server, once both stores sell it and
+   the riders' apps are new enough to buy it. Say it in the privacy statement
+   ([privacy.md](privacy.md)) and in the stores' descriptions, with the price.

@@ -5,6 +5,7 @@ import { me } from '../store.js';
 import * as icu from '../intervals.js';
 import { T, btn, h, sheet } from '../ui.js';
 import { APP } from '../where.js';
+import { passSheet } from './pass.js';
 import { glossary } from '../words.js';
 import { linkSheet } from './links.js';
 import { picture } from './picture.js';
@@ -40,6 +41,9 @@ const TOPICS = app => [
   ['together', T('Samen rijden', 'Riding together', 'Zusammen fahren', 'Rouler ensemble'),
     T('De link, bellen, de coach, een club', 'The link, the call, the coach, a club',
       'Der Link, das Gespräch, der Coach, ein Club', 'Le lien, l’appel, le coach, un club'), () => togetherSheet(app)],
+  app.config.pass && ['pass', T('Wat het kost', 'What it costs', 'Was es kostet', 'Ce que ça coûte'),
+    T('Alleen rijden en meedoen zijn gratis', 'Riding alone and joining are free', 'Allein fahren und mitmachen sind kostenlos', 'Rouler seul et rejoindre sont gratuits'),
+    () => passSheet(app)],
   ['rules', T('Huisregels', 'House rules', 'Hausregeln', 'Règles de la maison'),
     T('Blokkeren en melden', 'Block and report', 'Blockieren und melden', 'Bloquer et signaler'), () => safety(m => m.rulesSheet())],
   ['look', T('Beeld, geluid en je tenue', 'Picture, sound and your kit', 'Bild, Ton und dein Outfit', 'Image, son et ta tenue'),
@@ -63,9 +67,9 @@ export function helpSheet(app, topic) {
     TOPICS(app).map(([key, name, sub, open]) => h('div', { class: 'list-row' }, h('button', { type: 'button', class: 'pick', 'data-topic': key, onclick: open },
       h('span', { class: 'grow' }, h('b', {}, name), h('small', {}, sub))))),
     h('p', { class: 'hint' }, `Indoor Tourist ${(APP || app.config).version || ''}. `,
-      T('Gratis voor iedereen die er geen geld mee verdient. De broncode staat op ', 'Free for everyone who makes no money with it. The source is on ',
-        'Kostenlos für alle, die kein Geld damit verdienen. Der Quellcode steht auf ',
-        'Gratuit pour tous ceux qui n’en tirent pas d’argent. Le code source est sur '),
+      !app.config.pass && T('Gratis voor iedereen die er geen geld mee verdient. ', 'Free for everyone who makes no money with it. ',
+        'Kostenlos für alle, die kein Geld damit verdienen. ', 'Gratuit pour tous ceux qui n’en tirent pas d’argent. '),
+      T('De broncode staat op ', 'The source is on ', 'Der Quellcode steht auf ', 'Le code source est sur '),
       link('https://github.com/jaapkroe/waaier', 'GitHub'), T('. Wat van anderen is, staat bij de ', '. What others made is listed with the ',
         '. Was von anderen stammt, steht bei den ', '. Ce qui vient d’autres personnes figure dans les '),
       h('a', { href: '/notices.txt', onclick: e => { e.preventDefault(); notices(); } }, T('licenties', 'licences', 'Lizenzen', 'licences')), '.'),
@@ -74,7 +78,7 @@ export function helpSheet(app, topic) {
 }
 
 // Who runs this server and what it keeps, on pages of its own (PRIVACY_URL, SUPPORT_URL).
-function pages(app) {
+export function pages(app) {
   const { privacy, support } = app.config;
   return (privacy || support) && h('p', { class: 'hint' },
     privacy && link(privacy, T('Privacyverklaring', 'Privacy statement', 'Datenschutzerklärung', 'Politique de confidentialité')),

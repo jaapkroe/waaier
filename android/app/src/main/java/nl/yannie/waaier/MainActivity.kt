@@ -60,6 +60,7 @@ class MainActivity : Activity(), Shell {
     private lateinit var site: Site
     private lateinit var files: Files
     private lateinit var bluetooth: Bluetooth
+    private val pass = lazy { Pass(this) } // Play is asked only when the page asks
     private var page: JavaScriptReplyProxy? = null // the page's end of the port
     private var list: DeviceList? = null
     private var problem: View? = null
@@ -98,6 +99,7 @@ class MainActivity : Activity(), Shell {
     override fun onDestroy() {
         getSystemService(PowerManager::class.java).removeThermalStatusListener(warmer)
         bluetooth.close()
+        if (pass.isInitialized()) pass.value.close()
         web.destroy()
         super.onDestroy()
     }
@@ -292,6 +294,7 @@ class MainActivity : Activity(), Shell {
                         "Enregistré dans Téléchargements"), Toast.LENGTH_LONG).show()
                     reply(null, null)
                 }
+                "pass", "buy", "restore" -> pass.value.answer(op, m.optString("product"), reply)
                 else -> bluetooth.handle(op, m, reply)
             }
         } catch (e: Exception) {

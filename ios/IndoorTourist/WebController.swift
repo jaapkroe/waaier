@@ -73,6 +73,7 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
 
     override func viewDidLoad() {
         super.viewDidLoad()
+        Pass.listen()
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(away), name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(warmer), name: ProcessInfo.thermalStateDidChangeNotification, object: nil)
@@ -321,6 +322,8 @@ final class WebController: UIViewController, WKNavigationDelegate, WKUIDelegate,
             replyHandler(nil, nil)
         case "share":
             share(m, replyHandler)
+        case "pass", "buy", "restore":
+            Pass.answer(op, m["product"] as? String ?? "", replyHandler)
         default:
             bluetooth.handle(op, m, replyHandler)
         }
