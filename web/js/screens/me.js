@@ -3,7 +3,7 @@ import { sensors, supported } from '../ble/sensors.js';
 import { dial } from '../dial.js';
 import { LEVELS, fits } from '../engine/workout.js';
 import { changeMe } from '../main.js';
-import { learnBeat, myBeat, myFtp, myMaxHr, setOwn } from '../session.js';
+import { myFtp, myMaxHr, myNumbers, setOwn } from '../session.js';
 import { screenTab } from '../hud.js';
 import { me, store } from '../store.js';
 import { T, btn, choice, fill, fmt, h, named, note, relive, sheet, stepper, toggle } from '../ui.js';
@@ -114,37 +114,30 @@ export function profileSheet(app, { first = false, then } = {}) {
     // threshold heart rate, for who knows it, for ceilings and zones.
     const hrDial = number('maxhr', T('Maximale hartslag', 'Maximum heart rate', 'Maximalpuls', 'Fréquence cardiaque maximale'), 120, 230, '',
       { get: myMaxHr, show: v => [String(v), !me.maxhr && guessed],
-      set: v => { changeMe({ maxhr: Math.round(v) }); } });
+      set: v => changeMe({ maxhr: Math.round(v) }).then(heard) });
     // Under their heading, Heart rate: so short names do.
     const maxhr = field(T('Maximum', 'Maximum', 'Maximum', 'Maximum'), ask('heart',
       T('Tot je hem invult, rekenen we met 185.', 'Until you fill it in, we count with 185.', 'Bis du ihn einträgst, rechnen wir mit 185.',
         'Tant que tu ne l’indiques pas, nous comptons avec 185.')), hrDial);
     const lthr = field(T('Drempel', 'Threshold', 'Schwelle', 'Seuil'), ask('lthr'),
       number('lthr', T('Drempelhartslag', 'Threshold heart rate', 'Schwellenpuls', 'Fréquence cardiaque au seuil'),
-        100, 220, '', { free: Math.round(0.9 * myMaxHr()), show: unset }));
+        100, 220, '', { free: Math.round(0.9 * myMaxHr()), show: unset, set: v => changeMe({ lthr: Math.round(v) }).then(heard) }));
     // Zones of one's own, each kind in a sheet (zones.js); the button says whether they are.
     const zones = (key, name) => {
       const how = me[key] ? T('Eigen', 'Own', 'Eigene', 'Personnelles') : T('Standaard', 'Standard', 'Standard', 'Standard');
       return field(name, ask('zones'), btn(how, () => import('./zones.js').then(m => m.zonesSheet(key, name, draw), e => console.warn('zones:', e)),
         { 'aria-label': `${name}: ${how}` }));
     };
-    // How my heart usually beats, for the coach: off until turned on here, and what it says of me.
-    const told = h('p', { class: 'hint', 'aria-live': 'polite' }), tell = () => { told.textContent = !me.tells ? '' : myBeat()
-      ? T(`De groep krijgt: ${myBeat()} slagen rond je FTP.`, `The group gets: ${myBeat()} beats around your FTP.`, `Die Gruppe bekommt: ${myBeat()} Schläge rund um deine FTP.`,
-        `Le groupe reçoit : ${myBeat()} battements autour de ta FTP.`)
-      : T('Nog niet genoeg ritten met hartslag: het begint bij drie in acht weken.', 'Not enough rides with heart rate yet: it starts at three in eight weeks.',
-        'Noch nicht genug Fahrten mit Puls: Es beginnt bei drei in acht Wochen.', 'Pas encore assez de sorties avec fréquence cardiaque : il en faut trois en huit semaines.'); };
-    const tells = toggle(T('Mijn gewone hartslag delen', 'Share my usual heart rate', 'Meinen üblichen Puls teilen', 'Partager ma FC habituelle'),
-      T('Zo ziet de coach of hetzelfde vermogen je vandaag meer kost dan anders. Je toestel rekent uit je laatste ritten één getal uit: hoe snel je hart klopt rond je FTP. '
-        + 'Je groep krijgt dat getal, je ritten niet.',
-      'So the coach sees whether the same power costs you more today than usual. Your device works out one number from your last rides: '
-        + 'how fast your heart beats around your FTP. Your group gets that number, not your rides.',
-      'So sieht der Coach, ob dich dieselbe Leistung heute mehr kostet als sonst. Dein Gerät berechnet aus deinen letzten Fahrten eine Zahl: '
-        + 'wie schnell dein Herz rund um deine FTP schlägt. Deine Gruppe bekommt diese Zahl, deine Fahrten nicht.',
-      'Le coach voit ainsi si la même puissance te coûte plus que d’habitude. Ton appareil tire un seul nombre de tes dernières sorties : '
-        + 'à quelle vitesse ton cœur bat autour de ta FTP. Ton groupe reçoit ce nombre, pas tes sorties.'),
-      me.tells, v => { set({ tells: v }); learnBeat().then(() => draw()); });
-    tell();
+    // What my last rides say of me, in a sheet of its own (mine.js). It goes by the heart rates above: once one is changed, anew, and the
+    // FTP with it; with an FTP of theirs there is no level to guess it by.
+    const from = T('Uit je laatste ritten', 'From your last rides', 'Aus deinen letzten Fahrten', 'D’après tes dernières sorties');
+    const rides = () => {
+      const w = myNumbers()?.ftp;
+      return field(from, '', btn(w ? `${w} W` : T('Bekijk', 'View', 'Ansehen', 'Voir'),
+        () => import('./mine.js').then(m => m.mineSheet(app, draw), e => console.warn('my numbers:', e)), { 'aria-label': from + (w ? `: ${w} W` : '') }));
+    };
+    let rode = rides();
+    const heard = () => { ftpDial.update(); rode.replaceWith(rode = rides()); if (myNumbers()?.ftp) level.remove(); };
     // How strong, as one plain choice: picked, the FTP is guessed from it
     // again, and the best minute of a test goes with the FTP it gave.
     const levels = () => h('div', { class: 'field tall' }, named(T('Niveau', 'Level', 'Niveau', 'Niveau'),
@@ -222,10 +215,10 @@ export function profileSheet(app, { first = false, then } = {}) {
         [['rider', T('Renner', 'Rider', 'Fahrer', 'Cycliste')], ['body', T('Vorm', 'Fitness', 'Fitness', 'Forme')], ['ride', T('Rijden', 'Riding', 'Fahren', 'Rouler')],
         ['view', T('Beeld', 'View', 'Ansicht', 'Image')], ['screen', T('Scherm', 'Screen', 'Display', 'Écran')]], tab, v => { tab = v; draw(); })),
       tab === 'rider' && [who, closet.view(set)],
-      tab === 'body' && [percent, weight, ftp, !s && level, map,
+      tab === 'body' && [percent, weight, ftp, rode, !s && !myNumbers()?.ftp && level, map,
         zones('pzones', T('Vermogenszones', 'Power zones', 'Leistungszonen', 'Zones de puissance')),
         h('h3', {}, T('Hartslag', 'Heart rate', 'Puls', 'Fréquence cardiaque')), maxhr, lthr,
-        zones('hzones', T('Hartslagzones', 'Heart rate zones', 'Pulszonen', 'Zones de FC')), tells, told],
+        zones('hzones', T('Hartslagzones', 'Heart rate zones', 'Pulszonen', 'Zones de FC'))],
       // The devices first: one that dropped out is connected again, or swapped, here.
       tab === 'ride' && [h('h3', {}, T('Trainer en sensoren', 'Trainer and sensors', 'Trainer und Sensoren', 'Home-trainer et capteurs')), fill(kit, kitOf(app)),
         h('h3', {}, T('De trainer', 'The trainer', 'Der Trainer', 'Le home-trainer')), follows, steep, gears],

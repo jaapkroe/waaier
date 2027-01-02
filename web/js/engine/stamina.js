@@ -20,6 +20,8 @@ const [REST, RISE] = [0.273, 0.74]; // the heart rate to expect, of the threshol
 // The heart rate that goes with a share of the FTP, of the threshold heart rate: the line through the edges of Coggan's zones, which
 // give both. Null outside them: under half the FTP, over 105% of it, and of who gave no heart rate to count with.
 export const usual = (share, lthr) => (lthr > 0 && share >= 0.5 && share <= 1.05 ? lthr * (REST + RISE * share) : null);
+// And back: the share of the FTP that usually costs this heart rate.
+export const shareOf = (hr, lthr) => (hr / lthr - REST) / RISE;
 
 // A rider's ride, a second at a time. line: the threshold heart rate to expect by; 0: the one the start of this ride speaks for.
 export class Stamina {
@@ -50,7 +52,7 @@ export class Stamina {
       if (++this.n === TELLS) this.line = this.beats / this.due;
       return;
     }
-    const cost = Math.max(0.3, (hr / this.line - REST) / RISE);
+    const cost = Math.max(0.3, shareOf(hr, this.line));
     if (!this.cost) this.did = this.cost = this.slow;
     this.did += (this.slow - this.did) / SLOW;
     this.cost += (cost - this.cost) / SLOW;

@@ -204,6 +204,49 @@ try {
   await v.page.getByText(/208 min 0,7 keer je leeftijd\. Ben je 30, dan is dat 187; met 40 is het 180/).waitFor();
   await v.page.keyboard.press('Escape');
   assert.deepEqual(await v.page.evaluate(async () => { const p = (await import('/js/session.js')).profile(); return [p.maxhr, p.lthr, 'age' in p]; }), [0, 0, false]);
+  // What the last rides say (engine/numbers.js): with five of them and a maximum heart rate it is the FTP, until one is filled in, and it stays what was filled in.
+  const after = n => v.page.evaluate(async n => {
+    const { rides } = await import('/js/store.js'), { usual } = await import('/js/engine/stamina.js');
+    for (let k = 1; k <= n; k++) {
+      const id = Date.now() - k * 864e5, share = 0.6 + 0.07 * k;
+      const samples = Array.from({ length: 1500 }, (_, i) => [i, 220 * share, 90, usual(share, 170), 9, i * 9, 0, 0, 0]);
+      await rides.put({ id, meta: { start: id, name: 'x' }, samples, laps: [0], stats: {} });
+    }
+    await (await import('/js/main.js')).relearn();
+  }, n);
+  const level = v.page.getByRole('radiogroup', { name: 'Niveau' });
+  await after(4);
+  const says = v.page.getByRole('dialog', { name: 'Uit je laatste ritten' });
+  const reads = async (text, name) => { await v.page.getByRole('button', { name }).click(); await says.getByText(text).waitFor(); await v.page.keyboard.press('Escape'); };
+  await reads(/Vul daarvoor je maximale hartslag in\.$/, 'Uit je laatste ritten');
+  await v.page.evaluate(async () => { const m = await import('/js/main.js'); m.changeMe({ maxhr: 189 }); await m.relearn(); });
+  await reads(/^Nog te weinig ritten/, 'Uit je laatste ritten');
+  assert.equal(await level.count(), 1);
+  await after(5);
+  await tab('Rijden').click();
+  await tab('Vorm').click();
+  const ftp = () => v.page.evaluate(async () => (await import('/js/session.js')).myFtp());
+  const got = await ftp();
+  assert.ok(got >= 210 && got <= 235, `${got}`);
+  assert.match(await dial.innerText(), new RegExp(`^${got} W\\s+geschat$`));
+  assert.equal(await level.count(), 0, 'no level to guess by any more');
+  await dial.click();
+  await v.page.keyboard.type('180');
+  await v.page.keyboard.press('Enter');
+  await v.page.getByRole('button', { name: /^Uit je laatste ritten: \d+ W/ }).click();
+  await says.getByText('Je hebt zelf 180 W ingevuld. Dat blijft zo, tot je het hier verandert.').waitFor();
+  assert.equal(await ftp(), 180);
+  await says.getByRole('button', { name: `Volg mijn ritten: ${got} W` }).click();
+  await says.getByText(`Je rijdt nu met ${got} W.`, { exact: false }).waitFor();
+  assert.equal(await ftp(), got);
+  // How the heart usually beats, shared only when asked: of rides of a heart with its threshold at 170, about that.
+  assert.equal(await v.page.evaluate(async () => (await import('/js/session.js')).profile().beat), undefined);
+  await says.getByRole('switch', { name: 'Mijn gewone hartslag delen' }).click();
+  await says.getByText(/^De groep krijgt: 1[67]\d slagen rond je FTP\.$/).waitFor();
+  await says.getByRole('switch', { name: 'Mijn gewone hartslag delen' }).click();
+  await v.page.keyboard.press('Escape');
+  await v.page.evaluate(async () => { const m = await import('/js/main.js'); m.changeMe({ maxhr: 0 }); await m.relearn(); });
+  console.log('ok  the FTP of the last rides: from five on, until one is filled in, and back');
   // Zones of one's own: an edge takes the next along that it meets, a group hears them, zone 5 is the threshold; and back.
   const mineOf = () => v.page.evaluate(async () => { const p = (await import('/js/session.js')).profile(); return [p.pzones, p.hzones, p.lthr]; });
   assert.deepEqual(await mineOf(), [undefined, undefined, 0]);

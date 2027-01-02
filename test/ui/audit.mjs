@@ -106,6 +106,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   for (const [tab, screen] of [['Vorm', 'me-body'], ['Rijden', 'me-ride'], ['Beeld', 'me-view'], ['Scherm', 'me-screen']]) {
     await page.getByRole('radio', { name: tab, exact: true }).click(); await see(screen);
     if (screen === 'me-body') { await tap(/^Hartslagzones:/); await see('me-zones'); await page.keyboard.press('Escape'); }
+    if (screen === 'me-body') { await tap(/^Uit je laatste ritten/); await see('me-mine'); await page.keyboard.press('Escape'); }
   }
   // What a number of the cycle computer shows, out of the list.
   await tap(/^Getal 4/); await see('me-number'); await page.keyboard.press('Escape');
@@ -228,6 +229,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // The numbers of a workout, a word explained, and the rides before: by
   // week, fitness and form explained, the FTP over time, the records.
   const vo2 = await pastRides(page);
+  await page.evaluate(async () => (await import('/js/main.js')).relearn());
+  await settings(page, 'Vorm'); await tap(/^Uit je laatste ritten: \d+ W/); await see('me-mine-rides'); await page.keyboard.press('Escape'); await page.keyboard.press('Escape');
   await page.evaluate(async id => { const { rides } = await import('/js/store.js'); (await import('/js/main.js')).app.go('summary', { ride: await rides.get(id) }); }, vo2);
   await page.locator('.map.tiled .tiles img').first().waitFor();
   await page.waitForFunction(() => [...document.querySelectorAll('.map .tiles img')].every(i => i.complete)); await see('summary-workout');

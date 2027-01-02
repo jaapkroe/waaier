@@ -13,7 +13,7 @@ import { mateScreen } from './screens/mate.js';
 import { passSheet, showPass } from './screens/pass.js';
 import { rideScreen } from './screens/ride.js';
 import { list, summary } from './screens/rides.js';
-import { Session, keep, learnBeat, myFtp, profile, unbook } from './session.js';
+import { Session, keep, learn, myFtp, profile, unbook } from './session.js';
 import { Recorder } from './engine/recorder.js';
 import { me, saveMe, store } from './store.js';
 import { cue } from './sound.js';
@@ -97,7 +97,6 @@ async function open(code) {
   if (!store.get('rules')) { safety(m => m.agreeSheet(() => open(code))); return; }
   note(T('Verbinden…', 'Connecting…', 'Verbinden…', 'Connexion…'), { ms: 8000 });
   net.join(code, profile());
-  if (me.tells) learnBeat();
 }
 
 // A ride alone, or the one the room has started. Who leads it without a
@@ -161,6 +160,7 @@ async function finish({ why = '', drop = false } = {}) {
   lock?.release().catch(() => {});
   lock = null;
   const ride = await s.end(drop).catch(() => null);
+  if (ride) await relearn();
   hush();
   // My ride in a few numbers, for the group's overview after it.
   if (ride && s.sum && net.room) net.send({ t: 'sum', s: s.sum });
@@ -388,12 +388,20 @@ sensors.watch(() => {
   shown?.refresh?.();
 });
 call.onchange(() => shown?.refresh?.());
+relearn();
 
 export function changeMe(patch) {
-  const ftp = myFtp();
   saveMe(patch);
   if (net.room) net.profile(profile());
-  if (me.tells && myFtp() !== ftp) learnBeat(); // its line goes by the FTP
+  app.session?.renew();
+  shown?.refresh?.();
+  if (['ftp', 'maxhr', 'lthr', 'hzones', 'tells'].some(k => k in patch)) return relearn(); // what my rides say goes by these
+}
+// What my last rides say, and the FTP with it, anew.
+export async function relearn() {
+  const was = myFtp();
+  await learn();
+  if (myFtp() === was) return;
   app.session?.renew();
   shown?.refresh?.();
 }
@@ -517,5 +525,6 @@ export function unfinished() {
 }
 export async function saveUnfinished(l) {
   const ride = await keep(Recorder.from(l.rec), { lead: l.lead || 0, partners: [] });
+  await relearn();
   if (ride) go('summary', { ride, fresh: true, undo: () => unbook(l.booked) });
 }

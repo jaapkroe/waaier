@@ -35,12 +35,14 @@ try {
   assert.equal(await beat(), undefined, 'off until turned on');
   await carla.page.locator('.gear-btn, .me-btn').first().click();
   await open(carla).getByRole('radio', { name: 'Fitness', exact: true }).click();
+  await open(carla).getByRole('button', { name: /^From your last rides/ }).click();
   const share = carla.page.getByRole('switch', { name: 'Share my usual heart rate' });
   await share.click();
   await carla.page.getByText(/^The group gets: \d+ beats around your FTP\.$/).waitFor();
   await until('her usual heart rate at the coach', async () => (await beat()) > 120);
   await share.scrollIntoViewIfNeeded();
   await shot(carla, 'phone-share');
+  await carla.page.keyboard.press('Escape');
   await carla.page.keyboard.press('Escape');
   console.log('ok  how a rider’s heart usually beats reaches the coach only once the rider shares it');
   await p.page.getByRole('radio', { name: 'Training' }).click();

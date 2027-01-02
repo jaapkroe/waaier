@@ -61,13 +61,13 @@ invulde. Tijdens de rit ook je vermogen, trapfrequentie, hartslag, snelheid,
 waar je rijdt, en je tijden.
 
 Zet je *Mijn gewone hartslag delen* aan bij Instellingen, dan rekent je toestel
-uit je ritten van de laatste acht weken één getal uit: hoe snel je hart klopt
+uit je laatste twintig ritten één getal uit: hoe snel je hart klopt
 rond je FTP. De groep krijgt dat getal, zodat de coach ziet of hetzelfde
 vermogen je vandaag meer kost dan anders. Je ritten zelf blijven op je toestel.
 Het staat uit tot je het aanzet, en de server bewaart het alleen in het geheugen.
 
-Je gewicht krijgt de groep niet, en naar je leeftijd vraagt de app niet. Een geschatte FTP komt uit je
-gewicht en je niveau, dus die is afgerond op 25 W. Een geschatte maximale
+Je gewicht krijgt de groep niet, en naar je leeftijd vraagt de app niet. Een geschatte FTP komt
+uit je laatste ritten, of anders uit je gewicht en je niveau, en dan afgerond op 25 W. Een geschatte maximale
 hartslag blijft op je toestel. Stel je eigen zones in, dan krijgt de groep die wel. Je rijdt zelf ook
 met de afgeronde FTP, zodat je doelen en je zones niet meer verraden.
 
@@ -308,13 +308,13 @@ rate if you filled it in. During the ride also your power, cadence, heart rate,
 speed, where you ride, and your times.
 
 Turn on *Share my usual heart rate* in Settings, and your device works out one
-number from your rides of the last eight weeks: how fast your heart beats around
+number from your last twenty rides: how fast your heart beats around
 your FTP. The group gets that number, so that the coach sees whether the same
 power costs you more today than usual. The rides themselves stay on your device.
 It is off until you turn it on, and the server keeps it in memory only.
 
-The group does not get your weight, and the app does not ask your age. An estimated FTP comes from
-your weight and your level, so it is rounded to 25 W. An estimated maximum heart
+The group does not get your weight, and the app does not ask your age. An estimated FTP comes
+from your last rides, or else from your weight and your level, and is then rounded to 25 W. An estimated maximum heart
 rate stays on your device. Zones of your own, if you set them, do go to the group. You ride by that rounded
 FTP yourself too, so that your targets and your zones give nothing more away.
 

@@ -5,9 +5,9 @@ import { EFFORTS, against, countWith, describe, efforts, ftpFrom, ftpTrend, hrTi
 import { apart } from '../engine/kit.js';
 import { BADGES, earned, ranking, result, roadRecords, streak, update } from '../engine/race.js';
 import { fits } from '../engine/workout.js';
-import { changeMe } from '../main.js';
+import { changeMe, relearn } from '../main.js';
 import { got, net } from '../net.js';
-import { myFtp, myMaxHr } from '../session.js';
+import { myFtp, myMaxHr, myNumbers } from '../session.js';
 import { me, rides, store } from '../store.js';
 import { sensors } from '../ble/sensors.js';
 import * as endurain from '../endurain.js';
@@ -202,7 +202,7 @@ function graphBoard(ride, est, more) {
 function ftpNews(ride, last) {
   const m = ride.meta;
   const x = ftpFrom(ride, m.ftp || myFtp());
-  return x && { ...x, taken: me.ftp === x.ftp, offer: me.ftp !== x.ftp && last && m.ftp === myFtp() };
+  return x && { ...x, taken: me.ftp === x.ftp, offer: me.ftp !== x.ftp && last && m.ftp === myFtp() && (!!me.ftp || !myNumbers()?.ftp) };
 }
 
 // The FTP this ride speaks for, to take; or why a test gives none. A test
@@ -408,6 +408,7 @@ export function summary(app, { ride, fresh, why = '', undo = () => {} }) {
       ` Auf ${there.join(' und ')} bleibt sie stehen.`, ` Elle reste sur ${there.join(' et ')}.`) : ''))) return;
     gone = true;
     await rides.drop(ride.id);
+    relearn();
     undo();
     note(T('De rit is verwijderd.', 'The ride is deleted.', 'Die Fahrt ist gelöscht.', 'La sortie est supprimée.'));
     away();
@@ -812,6 +813,7 @@ function restore(app, text, here, done) {
       const { me: mine, ...rest } = patch;
       for (const [k, v] of Object.entries(rest)) store.set(k, v);
       if (mine) changeMe(mine);
+      relearn();
       close();
       note(add.length ? T(`${rideCount(add.length)} erbij.`, `${rideCount(add.length)} added.`,
         `${rideCount(add.length)} hinzugefügt.`, `Ajouté : ${rideCount(add.length)}.`) : T('Er was niets nieuws.', 'There was nothing new.',
@@ -859,7 +861,7 @@ export function list(app) {
         h('span', { class: 'nums' }, r.stats.power + ' W')),
         btn(T('Verwijder rit', 'Delete ride', 'Fahrt löschen', 'Supprimer la sortie'), async () => {
           if (confirm(T('Deze rit voorgoed verwijderen?', 'Delete this ride for good?',
-            'Diese Fahrt endgültig löschen?', 'Supprimer cette sortie pour de bon ?'))) { await rides.drop(r.id); refresh(); }
+            'Diese Fahrt endgültig löschen?', 'Supprimer cette sortie pour de bon ?'))) { await rides.drop(r.id); relearn(); refresh(); }
         }, { ic: 'trash', bare: true, cls: 'quiet' }))),
       part === 'rides' && keepBoard(app, all, refresh)]);
   };

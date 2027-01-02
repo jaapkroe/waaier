@@ -13,10 +13,13 @@ const WORDS = {
       'Workouts are scaled to it: 90% is just under it, 120% a good deal over. So one workout suits both you and your strongest friend.',
       'Trainings rechnen damit: Bei 90% fährst du knapp darunter, bei 120% ein gutes Stück darüber. So passt dasselbe Training zu dir und zu deinem stärksten Freund.',
       'Les entraînements s’y réfèrent : 90% est juste en dessous, 120% bien au-dessus. Le même entraînement convient ainsi à toi et à ton ami le plus fort.'),
-    T('Weet je hem niet? Dan schatten we hem uit je niveau en gewicht. Wil je het echt weten, doe dan de FTP-test bij Trainingen.',
-      'Don’t know yours? We guess it from your level and weight. To find out for real, do the FTP test in Workouts.',
-      'Kennst du sie nicht? Dann schätzen wir sie aus deinem Niveau und Gewicht. Willst du es genau wissen, mach den FTP-Test bei Trainings.',
-      'Tu ne la connais pas ? Nous l’estimons d’après ton niveau et ton poids. Pour la connaître vraiment, fais le test FTP dans Entraînements.')],
+    T('Weet je hem niet? Dan halen we hem uit je laatste ritten met hartslag, '
+        + 'of schatten we hem uit je niveau en gewicht. Wil je het echt weten, doe dan de FTP-test bij Trainingen.',
+      'Don’t know yours? We take it from your last rides with heart rate, or guess it from your level and weight. To find out for real, do the FTP test in Workouts.',
+      'Kennst du sie nicht? Dann nehmen wir sie aus deinen letzten Fahrten mit Puls, '
+        + 'oder schätzen sie aus Niveau und Gewicht. Willst du es genau wissen, mach den FTP-Test bei Trainings.',
+      'Tu ne la connais pas ? Nous la tirons de tes dernières sorties avec fréquence cardiaque, '
+        + 'ou l’estimons d’après ton niveau et ton poids. Pour la connaître vraiment, fais le test FTP dans Entraînements.')],
   pct: () => [T('% van je FTP', '% of your FTP', '% deiner FTP', '% de ta FTP'),
     T('Hoe hard iemand nu trapt, vergeleken met de eigen FTP. 60% is rustig, 100% hou je een uur vol, 120% maar een paar minuten.',
       'How hard someone is pedalling, next to their own FTP. 60% is easy, 100% you can hold for an hour, 120% only for a few minutes.',

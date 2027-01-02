@@ -37,11 +37,15 @@ export const gearOf = g => 1.12 ** g;
 // Only for who turned them on in Settings, or has buttons to shift with: else the road as it is.
 export const gearsOn = () => store.get('gears') === true || sensors.has('buttons');
 
-// Until it is set, the FTP is a guess from the level and the weight, to 25 W
-// (ftpFor); the maximum heart rate is 185, or one from the age of who gave that
-// while it was still asked; the threshold heart rate is where zone 5 of my own
-// zones starts, else 90% of the maximum.
-export const myFtp = () => me.ftp || W.ftpFor(me.level, me.kg);
+// Until it is set, the FTP is the one my last rides speak for (learn.js), to
+// 5 W; where they do not say, a guess from the level and the weight, to 25 W (ftpFor). The
+// maximum heart rate is 185, or one from the age of who gave that while it was
+// still asked; the threshold heart rate is where zone 5 of my own zones starts,
+// else 90% of the maximum.
+let [mine, beat] = [store.get('mine') || null, 0];
+export const myNumbers = () => mine;
+const ftpOf = x => me.ftp || (x?.ftp ? 5 * Math.round(x.ftp / 5) : W.ftpFor(me.level, me.kg));
+export const myFtp = () => ftpOf(mine);
 export const myMaxHr = () => me.maxhr || (me.age ? W.tanaka(me.age) : 185);
 export const myLthr = () => me.lthr || me.hzones?.[3] || Math.round(0.9 * myMaxHr());
 // est: the FTP is a guess, for the coach and the others to know; the
@@ -61,16 +65,10 @@ const told = () => ({ ftp: myFtp(), maxhr: me.maxhr || 0, lthr: me.lthr || me.hz
   ...(me.pzones ? { pzones: me.pzones } : {}), ...(me.hzones ? { hzones: me.hzones } : {}) });
 // How my heart usually beats, for the coach to hold today's against, of who turned that on (me.tells): the threshold heart rate my last
 // rides speak for (ownLine in engine/stamina.js), 0 without. Only that number leaves the device.
-const [BACK, LAST] = [56 * 864e5, 10]; // ms and rides it looks back
-let beat = 0;
 export const myBeat = () => (me.tells ? beat : 0);
-export async function learnBeat() {
-  beat = 0;
-  if (me.tells) try {
-    const ids = (await rides.ids()).filter(id => id > Date.now() - BACK).sort((a, b) => b - a).slice(0, LAST);
-    const [{ ownLine }, all] = await Promise.all([import('./engine/stamina.js'), Promise.all(ids.map(rides.get))]);
-    beat = ownLine(all.filter(r => r && !r.meta?.demo).map(r => r.samples.map(x => [x[1], x[3]])), myFtp());
-  } catch (e) { console.warn('my usual heart rate:', e); }
+// What my last rides say, anew: after one was added or taken away, or what it counts with changed.
+export async function learn() {
+  try { ({ mine, beat } = await (await import('./learn.js')).learn(ftpOf)); store.set('mine', mine || undefined); } catch (e) { console.warn('my last rides:', e); }
   net.profile(profile());
 }
 // My name as the others see it, also without one.

@@ -81,8 +81,10 @@ against its target, during the ride and after it, also as a file for a
 spreadsheet. If you choose to share how your heart usually beats, they see it
 beside your own earlier rides. No plan today?
 Set a goal of your own on any ride: watts, cadence or heart rate. No idea what
-your FTP is? There is a test for that, and it hurts. Your zones, of power and of
-heart rate, can be your own.
+your FTP is? With your maximum heart rate filled in, the app works it out from
+your last rides, all out or not, until you fill in your own. There is also a
+test for it, and it hurts. Your zones, of power and of heart rate, can be your
+own.
 
 <img src="docs/screenshots/coach.webp" width="840" alt="The coach's screen: six riders, five on target and one too low">
 

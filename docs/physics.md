@@ -324,8 +324,54 @@ then it holds a goal of watts of your own.
 - **Stalled legs**: under 50 rpm for 3 s halves the target, so that ERG does not
   grind you to a halt.
 
-An FTP you did not fill in is a guess: W/kg for your level, times (kg/75)^(2/3),
-to 25 W. That coarse, it does not give your weight away.
+An FTP you did not fill in is the one your last rides speak for (below). Of too
+few rides it is a guess: W/kg for your level, times (kg/75)^(2/3), to 25 W. That
+coarse, it does not give your weight away.
+
+### The FTP from your rides
+
+Training rides are seldom all out, and then the best powers alone come out low:
+Spragg et al. found the critical power in races, not in training. So the app
+goes by what the watts cost the heart (`web/js/engine/numbers.js`). Of each of
+the last 20 rides it takes the best 20 minutes, P, and the heart rate over them:
+
+    share = (heart rate / threshold heart rate − 0.273) / 0.74
+    FTP   = mean of P / share, a harder ride counting for more, / 0.963
+
+The share is the line that stamina uses too (below). 5% of the threshold heart
+rate harder counts 2.7 times as much. The 0.963 is measured: on a usual ride one does a little
+less at the same heart rate than on the day one goes for it. The FTP is never under
+0.95 · the best 20 minutes of these rides. The threshold heart rate is the one
+given, else 90% of the maximum given; without either there is no FTP, as the highest
+heart rate of easy rides is no maximum, and an FTP taken from it would sink on. It
+takes 5 rides with heart rate. Without an FTP of your own you ride by it, to 5 W,
+and it follows your rides; one you fill in stays until you change it.
+
+It was made on the rides of 95 riders and then tried on 52 others, of the public
+GCclean set (GoldenCheetah OpenData, CC0), against 95% of the best 20 minutes
+within 45 days that were all out by the heart rate. Off by, of those 52:
+
+| | on average | nine in ten within |
+|---|---|---|
+| the last 20 rides | 4% | 10% |
+| only 5 rides | 6% | 12% |
+| 20 rides, none over 82% of the maximum | 7% | 15% |
+| one FTP for everyone | 15% | 30% |
+
+From ride to ride it stayed the same three times in four, and moved by less than
+3% in 97 of 100. Those were mostly rides outside, by riders who train a lot.
+
+Tried on the same rides and left out, as they would say more than they know:
+
+- **VO2max**: the heart rate says nothing of it that the FTP does not, and the
+  formula from the best 5 minutes was up to 17 ml/kg/min off in others' hands.
+- **Endurance**, how much faster the heart beats after an hour at the same watts:
+  one period of 20 rides says too little of the next (r = 0.5).
+- **A reserve of one's own** for stamina, from the best 5 minutes: one period
+  says next to nothing of the next (r = 0.2). The middle one was 76 s, near the
+  70 s used for everyone.
+
+The best 5 s and 5 minutes of these rides are shown as they were ridden.
 
 On the bike (`web/js/engine/workout.js`) you see which interval of how many, the
 next step, your average of this one or, in the rest, of the interval before it,
@@ -460,8 +506,8 @@ and 19% less VO2max after 45 minutes at 35 °C; this gives 13%.
 - Without a heart rate only the watts count.
 
 The line needs a threshold heart rate. Who shares it has one from their own
-rides: the phone finds the one that fits the start of each of the last ten rides
-in eight weeks, at the FTP of now, and sends the middle one, from three rides on
+rides: the phone finds the one that fits the start of each of the last 20 rides,
+at the FTP of now, and sends the middle one, from three rides on
 (`ownLine`; the setting is off at first). Else it is the one they gave; else the
 one that fits the first 5 minutes of this ride that tell, which shows what the
 ride does, but not what kind of day it is.
