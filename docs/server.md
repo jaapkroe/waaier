@@ -25,6 +25,7 @@ is. The code of a message is in `room.go` and `hub.go`, on the app's side in
 | `remote {op}` | from a second screen, the only thing it may send: `mic`, `cam`, `call` or `hangup` |
 | `me {rider}` | who I am: name, colour, looks (`woman`, `skin`, `hair`, `kit`: the numbers of `engine/kit.js`), FTP (`est` when it is a guess), maximum and threshold heart rate (`lthr`), `ready`, `meter`, `own` (my own level in a workout) and `watch`. Never a weight |
 | `plan`, `route`, `start`, `stop` | the host's or the coach's; `start {ride}`, of a ride that waits: [wait for nobody any more](#the-start) |
+| `pass {pass}` | anyone's proof from a store, for [the whole group](#the-hosts-pass) |
 | `there {ride}` | my picture of this ride can be ridden |
 | `host {id}`, `coach {id}` | hand a role over; `coach` without an `id` takes it away |
 | `free {id}`, `kick {id}`, `unkick {id}` | free the place of a rider who is away; put a person out; let them back in |
@@ -56,7 +57,7 @@ is. The code of a message is in `room.go` and `hub.go`, on the app's side in
 | `pack` | everyone's last `pos` and its age, four times a second, the same for all |
 | `say`, `chat`, `cheer` | as sent, with who sent it; a countdown with the server's time it began |
 | `reported {id, no}` | your report is in the game log; or why not: `gone`, `slow` |
-| `no {code}` | that did not go: `taken`, `clubs`, `unknown`, `chain`, `slow`, `locked`, `full`, `refused`, `dropped`, `talk` |
+| `no {code}` | that did not go: `taken`, `clubs`, `unknown`, `chain`, `slow`, `locked`, `full`, `refused`, `dropped`, `talk`, `unpaid` (no start yet: [a pass](#the-hosts-pass) is needed), `pass` (that one does not count) |
 | `error {code}` | and that ends it: `unknown`, `slow`, `rooms`, `full`, `locked`, `out`, `elsewhere` (your place is open on another screen), `refused`, `mate`, `gone`, `name` (a name with a word that has no place here), `banned` |
 | `rtc`, `pong` | |
 
@@ -64,7 +65,7 @@ In `room`: who is here and who is away, the plan, the clock, the roles and who
 only stands in (`stands`), each rider's `times`, the places that went during the
 ride with their times (`done`), the riders' own numbers after it (`sums`), who
 was put out (`out`), the club and its next ride, the rooms that ride along
-(`trail`, or `follows`), in `ask` who wants whose place, and whom you `blocked`.
+(`trail`, or `follows`), whether a pass is still needed (`unpaid`), in `ask` who wants whose place, and whom you `blocked`.
 When it changes often, changes go out together, four times a second.
 
 ## The start
@@ -204,6 +205,26 @@ itself, so nothing is sent for that.
 A host can put the room on a list that everyone on the server sees under Join
 in: `GET /api/open`, with the host's name, the route, the workout and how many
 ride. Off by default, and `OPEN_RIDES=off` takes the whole list away.
+
+## The host's pass
+
+Off by default. With `HOST_PASS=on` a group starts a ride once someone in it has
+a pass: a subscription of the App Store or Google Play, bought in the phone app
+(`pass.go`, and `web/js/screens/pass.js` in the app). One pass is for the whole
+group, whoever shows it, and goes on counting for that room, and for a club over
+a restart, when its owner has left. Riding alone, opening a group, joining, the
+lobby and the call need none, nor do the clubs of `CLUBS`, nor a group that rides
+along with another.
+
+The phone sends what its store signed, and the server checks the signature
+itself: it asks no store, has no accounts, and keeps only until when the room may
+ride. Apple's proof is checked down to Apple's root certificate, and has the end
+of the month in it; purchases in Apple's test shop count too, as TestFlight and
+Apple's reviewers use that. Google's is checked with the licence key of the app,
+`PLAY_KEY`. It has no end in it: the app shows one only while the subscription
+runs, and it counts for eight days each time. So someone who keeps an old proof
+and writes a program for it can go on using it. That is accepted: to know better
+the server would have to ask Google about each rider.
 
 ## Two groups, one coach
 
@@ -373,7 +394,7 @@ statement and contact page are; without one, the help has no link to it.
 |---|---|
 | `/`, `/<CODE>`, `/c/<name>` | the app; a room; a club |
 | `/ws` | the websocket |
-| `GET /api/config` | what this server offers: photos, map, STUN, apps, the privacy and support pages, limits, version |
+| `GET /api/config` | what this server offers: photos, map, STUN, apps, the pass it asks for, the privacy and support pages, limits, version |
 | `GET /api/health` | `ok`, for the health check (`waaier -healthcheck`) |
 | `GET /api/open` | the open rides |
 | `POST /api/solo` | a ride alone, for the game log |
