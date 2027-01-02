@@ -673,7 +673,7 @@ export function rideScreen(app) {
     } else fill(faces);
 
     const leads = s.leads;
-    // Top right two by two, the settings and zen always in the same place. Who
+    // Top right two by two, the settings, zen and stop always in the same place. Who
     // leads the workout runs it: back (into a test too; yellow while it takes a
     // skip back) and next, pause and on. The goals: in a workout for who leads
     // it, else each one's own; ERG where the trainer can hold one. On the
@@ -694,8 +694,8 @@ export function rideScreen(app) {
     const boardBtn = board && !s.solo && leads && !boardOn && tool(T('Coachscherm', 'Coach screen', 'Coach-Bildschirm', 'Écran du coach'),
       () => { boardOn = true; refresh(); board.update(); }, 'list', { cls: 'board-btn' });
     const chat = !s.solo && chatBtn({ bare: true });
-    const pairs = !began ? [[boardBtn, gear], [chat, zenBtn], [null, stopBtn()]] : [[!boardOn && aimBtn, gear], [!boardOn && ergBtn, zenBtn], [boardBtn, chat],
-      !boardOn && play && [play[0], play[1]], [!boardOn && play && play[2], stopBtn()],
+    const pairs = !began ? [[boardBtn, gear], [chat, zenBtn], [null, stopBtn()]] : [[!boardOn && aimBtn, gear], [!boardOn && ergBtn, zenBtn],
+      [!boardOn && play && play[2], stopBtn()], !boardOn && play && [play[0], play[1]], [boardBtn, chat],
       legs && [tool(T('Proefbenen: lichter', 'Demo legs: easier', 'Demo-Beine: leichter', 'Jambes démo : moins fort'),
         () => push(-1), 'minus'), tool(T('Proefbenen: harder', 'Demo legs: harder', 'Demo-Beine: härter', 'Jambes démo : plus fort'), () => push(1), 'plus')]];
     fill(tools, pairs.filter(Boolean).map(([l, r]) => { l?.classList?.add('l'); return [l, r]; }));
@@ -1105,11 +1105,11 @@ export function rideScreen(app) {
         : best.gap > 0 ? T(`${x} voor op je beste rit`, `${x} ahead of your best ride`, `${x} vor deiner besten Fahrt`, `${x} d’avance sur ta meilleure sortie`)
         : T(`${x} achter op je beste rit`, `${x} behind your best ride`, `${x} hinter deiner besten Fahrt`, `${x} de retard sur ta meilleure sortie`);
     }
-    // On the way to the front, or at it: the wind is yours. What that means, once.
+    // Passing, or at the front: the wind is yours. What that means, once.
     const front = racing(road);
     mo.tick(a, (v.cadence || 0) > 0 || w > 20);
-    const lead = !line && front ? (front === 'lead' ? T('Op kop', 'On the front', 'Vorn im Wind', 'En tête') : T('Je gaat naar voren', 'You go to the front',
-      'Du gehst nach vorn', 'Tu passes devant')) : '';
+    const lead = !line && front ? (front === 'lead' ? T('Op kop', 'On the front', 'Vorn im Wind', 'En tête') : T('Je haalt in', 'You are passing',
+      'Du überholst', 'Tu doubles')) : '';
     if (lead) line = lead;
     // How to hand over, once on the way, and not over another note; not up a
     // climb, where the wheel saves little and the lead is no burden, nor in
@@ -1355,12 +1355,12 @@ export function rideScreen(app) {
     look = look === null || Math.abs(to - look) > 200 ? to : look + (to - look) * Math.min(1, dt * 2);
     return look;
   };
-  // How each rides, by its effort: relaxed, racing or sprinting (rider3d.js's riding).
+  // How each rides, by its effort: relaxed, racing, sprinting or climbing (rider3d.js's riding).
   const modes = new Map();
   const mode = (id, watts, ftp, cadence, dt) => {
     const o = riding(modes.get(id) || {}, (watts || 0) / (ftp || 250), cadence, dt);
     modes.set(id, o);
-    return { racing: o.racing, sprinting: o.sprinting };
+    return { racing: o.racing, sprinting: o.sprinting, climbing: o.climbing };
   };
   refresh();
   numbers();

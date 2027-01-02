@@ -51,7 +51,7 @@ const LENSES = [BLACK, BLACK, '#26314f', '#4a2d5c', '#5e3a14', '#2a4a3a'];
 // DESIGNS), where the shorts, the socks, the sleeves and the gloves begin or
 // end (cut, of their bones), whether it wears glasses, how thick it is built
 // (heavy: 0 as it is, 1 a heavy one), and how it rides: how its head
-// looks up (nod), its elbows out and its back more or less bent (hunch).
+// looks up (nod), its elbows and its knees out, its back more or less bent (hunch), and where on its way it looks about (curious).
 export function lookOf(who, color, { woman = false, kg = 0, skin = 0, hair = 0, kit } = {}) {
   const mine = kitOf(kit), r = seeded(`${mine.seed || who}`), pick = list => list[Math.floor(r() * list.length)], between = (a, b) => lerp(a, b, r());
   woman = !!woman;
@@ -76,7 +76,7 @@ export function lookOf(who, color, { woman = false, kg = 0, skin = 0, hair = 0, 
   const look = {
     woman, skin: tone + 1, hair: HAIRS.indexOf(by.hair) + 1, design, glasses: r() < 0.7, wear: by, paint: null,
     cut: [between(0.55, 0.75), between(0.55, 0.75), between(0.6, 0.85), gloves ? 0.95 : 2],
-    heavy, nod: between(0.1, 0.26), elbows: between(0.25, 0.6), hunch: between(-0.04, 0.06),
+    heavy, nod: between(0.06, 0.3), elbows: between(0.2, 0.75), hunch: between(-0.02, 0.09), knees: between(0.02, 0.24), curious: between(0, 1000),
   };
   // What it chose of its kit in place of what its name gives.
   for (const [k, part] of [['shorts', 'shorts'], ['helmet', 'helmet'], ['socks', 'socks'], ['bike', 'frame']]) if (mine[k]) by[part] = COLOURS[mine[k] - 1];
@@ -96,13 +96,16 @@ export function lookFor(r) {
 
 // How a rider rides (docs/world3d.md, "The riders"), by effort (watts over FTP):
 // relaxed; racing, low, from `on` and till below `off`; sprinting, out of
-// the saddle, likewise, and only while pedalling. Each comes and goes at its
+// the saddle, likewise, and only while pedalling; climbing, standing on the
+// pedals with the hands on the hoods, who pushes hard at a low cadence: below
+// the first of `slow`, till over the second. Each comes and goes at its
 // rate a second. o: the rider's from the frame before; for pose().
-export const MODES = { racing: { on: 0.8, off: 0.65, rate: 2 }, sprinting: { on: 1.5, off: 1.3, rate: 5, pedal: 30 } };
+export const MODES = { racing: { on: 0.8, off: 0.65, rate: 2 }, sprinting: { on: 1.5, off: 1.3, rate: 5, pedal: 30 },
+  climbing: { on: 0.7, off: 0.55, rate: 2.5, pedal: 30, slow: [64, 72] } };
 export function riding(o, effort, cadence, dt) {
   o.on ||= {};
   for (const [k, m] of Object.entries(MODES)) {
-    o.on[k] = (cadence || 0) > (m.pedal ?? -1) && (effort >= m.on || (o.on[k] && effort >= m.off));
+    o.on[k] = (cadence || 0) > (m.pedal ?? -1) && (cadence || 0) < (m.slow?.[o.on[k] ? 1 : 0] ?? Infinity) && (effort >= m.on || (o.on[k] && effort >= m.off));
     o[k] = (o[k] || 0) + ((o.on[k] ? 1 : 0) - (o[k] || 0)) * Math.min(1, dt * m.rate);
   }
   return o;
@@ -116,20 +119,28 @@ function bend(a, c, l0, l1, to) {
 }
 
 const PLAIN = lookOf('', '#888888');
-// Sprinting, the bike leans from side to side under the rider, about the road: rad.
-export const swing = (a, sprinting = 0) => Math.sin(a) * sprinting * 0.13;
+// Out of the saddle the bike leans from side to side under the rider, about the road, and a little under who works hard in it: rad.
+export const swing = (a, { racing = 0, sprinting = 0, climbing = 0 } = {}) => Math.sin(a) * (Math.max(racing * 0.012, sprinting * 0.13, climbing * 0.1));
+// Which way a rider looks, rad to the right of ahead, and how much of a look down that is, 0 to 1, m along: ahead, and now and then a while
+// to a side, at what is there or who is beside it, or down at the bars.
+export function glance(m, curious = 0) {
+  const at = (m + curious * 7) / 55, n = Math.floor(at), one = seeded(`${n} ${Math.round(curious)}`), what = one(), much = one(), from = 0.1 + 0.4 * one(), f = at - n;
+  const on = Math.min(1, Math.max(0, Math.min((f - from) / 0.06, (from + 0.14 + 0.25 * much - f) / 0.06))), k = on * on * (3 - 2 * on);
+  return { yaw: what < 0.55 ? k * (0.25 + 0.5 * much) * (what < 0.275 ? -1 : 1) : 0, down: what > 0.8 ? k : 0 };
+}
 // The bones of a rider, 16 numbers each, column by column. a: the cranks' angle, 0 with the right foot
 // down; rolled: m the wheels have gone; how: its modes (riding()), each 0 to 1; look: lookOf's. eyes: of my own as I see myself
 // from there (engine/world/camera.js's eyesAt), my arms come from under them, into the foot of the picture; a third number: how far they have, 0 to 1.
-export const lowOf = ({ racing = 0, sprinting = 0 }) => Math.max(racing, sprinting);
-export function pose(a, rolled = 0, { racing = 0, sprinting = 0 } = {}, look = PLAIN, eyes = null) {
-  const out = new Float32Array(16 * BONES_N), build = buildOf(look.woman), low = lowOf({ racing, sprinting });
+export const lowOf = ({ racing = 0, sprinting = 0, climbing = 0 }) => Math.max(racing * (1 - climbing), sprinting);
+export function pose(a, rolled = 0, how = {}, look = PLAIN, eyes = null) {
+  const { racing = 0, sprinting = 0 } = how, climbing = (how.climbing || 0) * (1 - sprinting), stands = Math.max(sprinting, climbing);
+  const out = new Float32Array(16 * BONES_N), build = buildOf(look.woman), low = lowOf({ racing, sprinting, climbing });
   const put = (k, x, y, z, at) => {
     const o = BONE[k] * 16;
     for (let i = 0; i < 3; i++) { out[o + i] = x[i]; out[o + 4 + i] = y[i]; out[o + 8 + i] = z[i]; out[o + 12 + i] = at[i]; }
     out[o + 15] = 1;
   };
-  const tilt = swing(a, sprinting), ct = Math.cos(tilt), st = Math.sin(tilt);
+  const tilt = swing(a, { racing, sprinting, climbing }), ct = Math.cos(tilt), st = Math.sin(tilt);
   const lean = ([x, y, z]) => [x * ct + z * st, y, z * ct - x * st];
   const X = lean([1, 0, 0]), Z = lean([0, 0, 1]), Y = [0, 1, 0];
   const turned = w => [add(Y.map(v => v * Math.cos(w)), Z, -Math.sin(w)), add(Y.map(v => v * Math.sin(w)), Z, Math.cos(w))];
@@ -139,13 +150,18 @@ export function pose(a, rolled = 0, { racing = 0, sprinting = 0 } = {}, look = P
   put('rear', X, ...turned(roll), lean(REAR));
   put('cranks', X, ...turned(a + Math.PI), lean(BOTTOM));
 
-  const sway = Math.sin(a) * (0.008 + sprinting * 0.02), hips = [sway, HIP[0] + racing * 0.02 + sprinting * 0.13, HIP[1] + sprinting * 0.052];
-  const tip = lerp(TIP.relaxed, TIP.racing, low) + look.hunch + sprinting * 0.045;
-  const up = [-sway * 0.8, Math.sin(tip), Math.cos(tip)], spine = unit(up), ahead = unit(cross(spine, [1, 0, 0])), right = cross(ahead, spine);
+  const sway = Math.sin(a) * (0.008 + stands * 0.02), hips = [sway, HIP[0] + racing * (1 - climbing) * 0.02 + sprinting * 0.13 + climbing * 0.16, HIP[1] + stands * 0.052];
+  // The back gives with each stroke: it bends over to the side that pushes, turns with it, and dips twice a turn, the more the harder one works.
+  const works = 0.35 + 0.65 * Math.max(racing, stands), give = Math.sin(a + 0.4) * works, turn = give * 0.045;
+  const tip = lerp(TIP.relaxed, TIP.racing, low) + look.hunch + sprinting * 0.045 + climbing * 0.06 + Math.cos(2 * a) * 0.008 * works;
+  const up = [-sway * 0.8 + give * 0.028, Math.sin(tip), Math.cos(tip)], spine = unit(up), ahead = unit(cross(spine, [Math.cos(turn), Math.sin(turn), 0])),
+    right = cross(ahead, spine);
   put('torso', right, ahead, spine, hips);
-  // The head looks ahead, not down with the back.
-  const neck = add(hips, spine, SPINE + 0.055), nod = look.nod;
-  put('head', [1, 0, 0], [0, Math.cos(nod), -Math.sin(nod)], [0, Math.sin(nod), Math.cos(nod)], neck);
+  // The head looks ahead, not down with the back; now and then about, but for who sprints.
+  const neck = add(hips, spine, SPINE + 0.055), { yaw, down } = glance(rolled, look.curious), w = yaw * (1 - sprinting),
+    nod = look.nod + down * 0.28 * (1 - sprinting) + 0.06 * stands;
+  const side = [Math.cos(w), -Math.sin(w), 0], fore = [Math.sin(w) * Math.cos(nod), Math.cos(w) * Math.cos(nod), -Math.sin(nod)];
+  put('head', side, fore, cross(side, fore), neck);
   // The two bones of a limb, from a by b, its knee or elbow, to c: both turn about that joint's one hinge, x (side: which way that goes).
   const limb = (k0, k1, a, b, c, side) => {
     const z0 = unit(sub(b, a)), z1 = unit(sub(c, b)), x = unit(cross(z0, z1)).map(v => v * side);
@@ -159,9 +175,9 @@ export function pose(a, rolled = 0, { racing = 0, sprinting = 0 } = {}, look = P
     const w = a + (s > 0 ? 0 : Math.PI);
     const pedal = lean(add(BOTTOM, [s * 0.115, -Math.sin(w) * CRANK, -Math.cos(w) * CRANK]));
     // The heel a little up behind and a little down in front, and up sprinting.
-    const heel = 0.22 + 0.16 * Math.sin(w) + 0.2 * sprinting, foot = [0, Math.cos(heel), -Math.sin(heel)], rise = [0, Math.sin(heel), Math.cos(heel)];
+    const heel = 0.22 + 0.16 * Math.sin(w) + 0.2 * stands, foot = [0, Math.cos(heel), -Math.sin(heel)], rise = [0, Math.sin(heel), Math.cos(heel)];
     const ankle = add(add(pedal, foot, -0.1), rise, 0.105), hip = add(hips, right, s * build.hip);
-    const knee = bend(hip, ankle, THIGH, SHIN, [s * 0.12, 1, 0.3]);
+    const knee = bend(hip, ankle, THIGH, SHIN, [s * look.knees, 1, 0.3]);
     limb('thigh' + k, 'shin' + k, hip, knee, ankle, 1);
     put('foot' + k, [1, 0, 0], foot, rise, ankle);
     const own = add(add(hips, spine, SPINE - 0.055), right, s * build.shoulder);

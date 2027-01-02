@@ -116,7 +116,12 @@ try {
   assert.equal(await a.page.getByRole('radio', { name: /^Ik weet mijn FTP/ }).getAttribute('aria-checked'), 'true');
   assert.match(await a.page.getByRole('button', { name: /^FTP \d/ }).innerText(), /^200 W\s+geschat$/);
   assert.equal((await mine()).ftp, 0, 'not an FTP of one’s own');
-  await a.page.getByRole('button', { name: 'FTP: meer' }).click();
+  await a.page.getByRole('button', { name: /^FTP \d/ }).click();
+  await a.page.getByRole('textbox', { name: 'FTP' }).fill('210');
+  // One tap ends the typing and opens the next number.
+  await a.page.getByRole('button', { name: /^Gewicht \d/ }).click();
+  await a.page.getByRole('textbox', { name: 'Gewicht' }).press('Escape');
+  await a.page.getByRole('button', { name: 'FTP: minder' }).click();
   const m = await mine();
   assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr], [61, 'fit', 205, 0, 0]);
   await a.page.evaluate(() => localStorage.setItem('waaier.view', '"street"'));
@@ -460,7 +465,7 @@ try {
   await until('my average of the interval', async () => /^gem\. \d+ W$/.test(await s.page.locator('.avg').innerText().catch(() => '')));
   console.log('ok  in a workout: the next step in watts, the time to go, the count, my average, my line over the bars; the workout by 1%, explained on a tap; ERG with a tap, big numbers in the settings; on to the next interval without the average of the rest');
   // Top right two by two, from a small phone up, each named: the settings and
-  // zen at the right edge, under them back and next, pause and stop; nothing
+  // zen at the right edge, under them pause and stop, back and next; nothing
   // over another, and no bar at the bottom.
   const grid = () => s.page.evaluate(() => ({ low: document.querySelector('.controls').offsetHeight,
     at: [...document.querySelectorAll('.tools .btn')].map(e => { const r = e.getBoundingClientRect(); return [e.getAttribute('aria-label') || e.textContent, Math.round(r.left), Math.round(r.top), r.width, r.height]; }) }));
@@ -469,7 +474,7 @@ try {
     await sleep(400);
     const { low, at } = await grid();
     assert.equal(low, 0, `${width} px: no bar`);
-    assert.deepEqual(at.map(x => x[0].replace('Verder', 'Pauze')), ['Doelen', 'Instellingen', 'ERGaan', 'Zen', 'Stap terug', 'Volgende stap', 'Pauze', 'Stop'], `${width} px`);
+    assert.deepEqual(at.map(x => x[0].replace('Verder', 'Pauze')), ['Doelen', 'Instellingen', 'ERGaan', 'Zen', 'Pauze', 'Stop', 'Stap terug', 'Volgende stap'], `${width} px`);
     for (let i = 0; i < 8; i += 2) assert.ok(at[i][2] === at[i + 1][2] && at[i + 1][1] === at[1][1] && at[i][1] === at[0][1] && at[i][3] >= 44 && at[i][4] >= 44, `${width} px: ${at}`);
     assert.ok(at[1][1] + at[1][3] > width - 12, 'at the right edge');
   }
@@ -1164,7 +1169,7 @@ try {
   const handed = []; // how to hand over the lead, as said
   const noteText = () => q.page.locator('#note.show').innerText().catch(() => '');
   await until('in first', async () => {
-    lead ||= await q.page.locator('.shelter.lead').count() > 0 && /^(Op kop|Je gaat naar voren)$/.test(await q.page.locator('.shelter').innerText());
+    lead ||= await q.page.locator('.shelter.lead').count() > 0 && /^(Op kop|Je haalt in)$/.test(await q.page.locator('.shelter').innerText());
     gap ||= (await q.page.locator('.tile:not(.mine) .gap:not(.up)').allTextContents()).some(t => /^\d+ s$/.test(t));
     if (!handed.length && /^Op kop: /.test(await noteText())) handed.push(await noteText());
     if (lead && gap) await legs(q.page, 420); // they sprint for the line: so do I

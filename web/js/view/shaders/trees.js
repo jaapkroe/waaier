@@ -170,6 +170,19 @@ void main() {
 // The pictures of SHEETS.
 const LEAVES = `uniform mediump sampler2DArray uLeaves;
 flat in vec2 vLies;
+// A card whose picture has not come yet: leaves that lie over each other each their own way, in a tuft with a ragged edge. How light it is
+// there, and how much there is of it.
+vec2 tuft(highp vec2 at) {
+  vec2 on = fract(at), lit = vec2(0.0);
+  for (int k = 0; k < 3; k++) {
+    vec2 q = on * 6.0 + float(k) * vec2(0.37, 0.61), i = floor(q), f = q - i - 0.5;
+    float n = fract(sin(dot(i, vec2(12.99, 78.23)) + float(k) * 3.7) * 437.58), a = 6.2832 * n;
+    f = mat2(cos(a), -sin(a), sin(a), cos(a)) * f;
+    float far = length((i + 0.5 - float(k) * vec2(0.37, 0.61)) / 6.0 - 0.5) + 0.12 * n;
+    if (far < 0.47 && abs(f.x) < 0.3 * (1.0 - 4.0 * f.y * f.y) + 0.02) lit = vec2(0.6 + 0.2 * float(k) + 0.25 * n, 1.0);
+  }
+  return lit;
+}
 // What a card has at a place on its picture. Where that lies on it more than once the card has a ragged edge of its own. on: where on the card.
 vec4 spray(highp vec2 at, highp vec2 on, float layer) {
   if (vLies.x < 1.5) return texture(uLeaves, vec3(at, layer));
@@ -184,7 +197,7 @@ vec4 spray(highp vec2 at, highp vec2 on, float layer) {
 // A card has the colours of its picture (SHEETS, tint), its tree's as that is
 // from the plain one; what the picture leaves open is open, alpha saying
 // how much of the pixel a leaf covers, the more of it kept the smaller it
-// is. Until its picture has come a card is a round spot.
+// is.
 const LEAFY = `
 in vec3 vCol;
 in float vTone;
@@ -199,7 +212,7 @@ vec4 leafy() {
   vec3 plain = SHEET[int(vOf.x + 0.5)];
   vec4 to = toward(vCol, plain);
   float layer = vOf.z;
-  if (layer < 0.0) { float r = length(fract(vAt) - 0.5); return vec4(vCol, vOf.y < 0.5 ? 1.0 : smoothstep(0.5, 0.42, r)); }
+  if (layer < 0.0) { vec2 t = vOf.y < 0.5 ? vec2(1.0) : tuft(vAt); return vec4(vCol * t.x, t.y); }
   vec4 t = spray(vAt, vOn, layer);
   if (vOf.y < 0.5) return vec4(tint(t.rgb, to), 1.0);
   highp vec2 at = vAt * vec2(textureSize(uLeaves, 0).xy), x = dFdx(at), y = dFdy(at);
@@ -287,7 +300,7 @@ flat in vec3 vOf;
 ${LEAVES}
 void main() {
   float layer = vOf.z;
-  if (vOf.y > 0.5 && (fleck(0.8) || (layer >= 0.0 ? spray(vAt, vOn, layer).a < 0.5 : length(fract(vAt) - 0.5) > 0.45))) discard;
+  if (vOf.y > 0.5 && (fleck(0.8) || (layer >= 0.0 ? spray(vAt, vOn, layer).a < 0.5 : tuft(vAt).y < 0.5))) discard;
 }`;
 
 // The picture of a kind, from one of VIEWS sides (uSide: towards who looks,

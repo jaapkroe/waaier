@@ -799,8 +799,8 @@ try {
   });
   const kept = () => n.page.evaluate(async () => (await (await import('/js/store.js')).rides.all()).length), book = () => n.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.records')));
   await ended();
-  for (const name of ['Bewaren', 'Verwijderen']) assert.equal(await n.page.getByRole('button', { name, exact: true }).count(), 2, `${name}: above and below`);
-  await n.page.getByRole('button', { name: 'Bewaren', exact: true }).first().click();
+  for (const name of ['Klaar', 'Verwijderen']) assert.equal(await n.page.getByRole('button', { name, exact: true }).count(), 2, `${name}: above and below`);
+  await n.page.getByRole('button', { name: 'Klaar', exact: true }).first().click();
   await n.page.locator('.home').waitFor();
   assert.equal(await kept(), 1);
   await ended();
@@ -813,7 +813,7 @@ try {
   assert.deepEqual([await kept(), await book()], [1, { amstel: { secs: 120, at: 1 }, huez: { secs: 9, at: 1 } }]);
   assert.deepEqual(n.errors, []);
   await n.ctx.close();
-  console.log('ok  a ride that ended: Save and Delete above and below it; deleted it is gone, and its times out of the record book');
+  console.log('ok  a ride that ended: Done and Delete above and below it; deleted it is gone, and its times out of the record book');
   }
 
   // All rides in one file, and all as FIT files in a zip; the file back on a

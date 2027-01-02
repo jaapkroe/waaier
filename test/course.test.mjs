@@ -4,7 +4,7 @@ import test from 'node:test';
 import { spans } from '../web/js/engine/lines.js';
 import { Trail } from '../web/js/engine/race.js';
 import { NEAR, apart, blowing, pile, scale, scaleAt, secs, stacks, tags } from '../web/js/view/course.js';
-import { fmt } from '../web/js/ui.js';
+import { fmt, slopeColour } from '../web/js/ui.js';
 
 test('every rider at the real place; too close together, one stack there, the front on top', () => {
   const at = (n, x, more = {}) => ({ n, x, d: x, ...more });
@@ -131,4 +131,11 @@ test('the clock goes round 24 hours, in every language', () => {
 
 test('a flat road, a little down by the metre, is 0.0% and no less', () => {
   assert.deepEqual([fmt.num(-0.04, 1), fmt.num(-0.4), fmt.num(-0), fmt.num(-0.06, 1), fmt.num(0.04, 1)], ['0.0', '0', '0', '-0.1', '0.0']);
+});
+
+// Who sees no red from green still sees which is the steeper: each colour up a climb is darker than the one before.
+test('a steeper slope is darker, to 12% and more', () => {
+  const light = g => { const c = slopeColour(g); return [1, 3, 5].reduce((sum, i, k) => sum + (parseInt(c.slice(i, i + 2), 16) / 255) ** 2.2 * [0.2126, 0.7152, 0.0722][k], 0); };
+  const climb = [0.03, 0.06, 0.09, 0.13].map(light);
+  for (let i = 1; i < climb.length; i++) assert.ok(climb[i] < climb[i - 1] * 0.75, climb.map(x => x.toFixed(2)).join(' '));
 });

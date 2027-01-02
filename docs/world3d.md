@@ -566,7 +566,9 @@ The view is dark under a bar that says what is being done (`loading.js`), also
 while the app still fetches the code of the 3D world. The start
 [waits for it](server.md#the-start), a minute at most; a ride under way goes on.
 When you change the detail on the way, the old world stays until the new one is
-ready.
+ready. A slow device shows the world before all its pictures are painted: those of
+the leaves come first, and a tree without them yet has plain leaves (`tuft` in
+`shaders/trees.js`).
 
 ## The season, the light and the weather
 
@@ -603,7 +605,7 @@ to every shader once a picture.
 ### The sky
 
 The app paints it: blue, deeper overhead, the sun, and clouds that drift with
-the wind: heaps on a flat foot, in ranks down to the horizon, white on the side
+the wind: heaps on a flat foot with torn edges, in ranks down to the horizon, white on the side
 of the sun, grey in their folds and shining at their edges before it, and high
 over them thin streaks of ice.
 
@@ -696,9 +698,11 @@ of wheels and grass round it (`fieldAt` in `land.js`, `parcel` in the shader).
 Too steep to till it is meadow (`TILLED` in `ground.js`).
 The gusts of the ride's wind run over the crops and the grass, light where they
 lay them over (`gusts`). Setts lie in rows across their road, and asphalt is worn where the wheels go.
-Where two meet, the grass stands over the gravel instead of fading into it. On a
-slope the picture lies against it: from above, at 45° or from the side,
-whichever is nearest, so that it is not drawn out. Rock has ledges where it is
+Where two meet, the grass stands over the gravel instead of fading into it, in
+tongues some metres long (`tongue` in the shader). On a slope the picture lies
+against it: from above, at 45° or from the side, whichever is nearest, so that it
+is not drawn out, with tufts and scrub over it (`tufts`), as one sees a slope
+from the front. Rock has ledges where it is
 steep, cracks and streaks of water (`ledges` in the shader). Far off it
 is only its mean colour. A wet road mirrors the sky, a little.
 
@@ -776,7 +780,11 @@ between the legs. What is painted, glass or steel shines (`GLOSS`). Far off a
 rider is a simpler model.
 
 By how hard you ride you sit up, get down in
-the drops, or stand and sprint. You wear what you picked in the wardrobe
+the drops, or stand and sprint; who pushes hard at a low cadence stands on the
+pedals with the hands on the hoods (`MODES`). Nobody sits still: the back and the
+shoulders give with each stroke, and now and then a rider looks about
+(`glance`). How upright one sits, and how far the elbows and the knees are out,
+is each one's own. You wear what you picked in the wardrobe
 (`wardrobe.js`, `kit.js`), and who picked nothing gets an outfit from their
 name, the same on every screen. Two in the same jersey? The second one's dot and
 tile get a lighter or darker shade.
@@ -819,7 +827,8 @@ them is drawn last, through the same lens beginning nearer (`nearBy` in
 
 A drag takes the camera round you, or from your bike turns your head
 (`dragged`, `turnedBy`); a tap sets it straight again. Beside you it comes
-nearer and sees wider, as there may be houses along the road.
+nearer and sees wider, as there may be houses along the road. From your bike your
+arms and bars go down out of the picture as you look aside.
 
 ## The drawn road
 

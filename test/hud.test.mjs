@@ -78,6 +78,8 @@ test('the text of each look reads on its pane, whatever is behind it', () => {
   const hex = v => [1, 3, 5].map(i => parseInt(v.slice(i, i + 2), 16));
   const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); return 0.2126 * r + 0.7152 * g + 0.0722 * b; };
   const ratio = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+  // Light and dark are for who finds the road behind the numbers in the way.
+  for (const v of [root, of('dark')]) assert.ok(+v.glass.match(/[\d.]+/g)[3] >= 0.95, `all but solid: ${v.glass}`);
   for (const [look, v] of [['light', root], ['dark', of('dark')], ['clear', of('clear')]]) {
     const at = k => hex(v[k].startsWith('var(') ? v[v[k].slice(6, -1)] : v[k]);
     const [r, g, b, a] = v.glass.match(/[\d.]+/g).map(Number);
