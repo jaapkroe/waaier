@@ -12,7 +12,7 @@ import { lightOf } from '../web/js/engine/sky.js';
 import { sights } from '../web/js/engine/world/camera.js';
 import { DRESS, GLOSS, PARTS, RIDER_CORNER, riderModel } from '../web/js/view/body3d.js';
 import { bound, human, ready } from '../web/js/view/human.js';
-import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, cross, lookFor, lookOf, lowOf, pose, riding, sub, swing } from '../web/js/view/rider3d.js';
+import { BONES, BONES_N, HAIRS, LOOKS, MODES, SKINS, cross, glance, lookFor, lookOf, lowOf, pose, riding, sub, swing } from '../web/js/view/rider3d.js';
 import * as ground from '../web/js/view/shaders/ground.js';
 import * as trees from '../web/js/view/shaders/trees.js';
 import { Frame } from '../web/js/view/passes.js';
@@ -35,7 +35,7 @@ const stands = (bones, m, woman = false) => {
   }
   return out;
 };
-const MODED = { relaxed: {}, racing: { racing: 1 }, sprinting: { racing: 1, sprinting: 1 } };
+const MODED = { relaxed: {}, racing: { racing: 1 }, sprinting: { racing: 1, sprinting: 1 }, climbing: { racing: 1, climbing: 1 } };
 
 // From the bike one looks over one's own bars, which are at the foot of the picture, as they are in life: one lens for them and for
 // the road, so the wheel stands on it, below the bars, and no higher in the picture sprinting than sitting up; the hands on the
@@ -46,7 +46,7 @@ test('from the bike one sees one’s hands on the bars at the foot of the pictur
   const place = { ride: (y, x) => ({ x, y, z: 0, dir: 0 }) };
   for (const [w, h] of [[1280, 720], [412, 650], [876, 324]]) for (const [name, mode] of Object.entries(MODED)) for (const roll of [0, mode.sprinting ? 0.1 : 0.3]) for (const a of [0.7, 2.3, 5]) {
     const who = { who: 'Anna', color: '#1f6feb', woman: true, ...mode }, low = lowOf(who), stance = { p: { x: 0, y: 100, z: 0 }, dir: 0, up: 0, roll };
-    const cam = onBike(place, 100, 0, { ...stance, roll: roll + swing(a, who.sprinting) / 2 }, low, null, 0, half({ w, h })), view = lens(cam, w, h, undefined, 0.1, 30), bones = pose(a, 0, who, lookFor(who), eyesAt(low));
+    const cam = onBike(place, 100, 0, { ...stance, roll: roll + swing(a, who) / 2 }, low, null, 0, half({ w, h })), view = lens(cam, w, h, undefined, 0.1, 30), bones = pose(a, 0, who, lookFor(who), eyesAt(low));
     // Where a point of one of its bones is in the picture, the bike leaning.
     const at = (k, p = [0, 0, 0]) => {
       const b = bone(bones, BONES.indexOf(k)), [x, y, z] = [0, 1, 2].map(c => b.x[c] * p[0] + b.y[c] * p[1] + b.z[c] * p[2] + b.at[c]);
@@ -266,7 +266,29 @@ test('a rider is relaxed, racing or sprinting by its effort', () => {
   assert.ok(ride(o, 1.6, 3, 0).sprinting < 0.01, 'no sprint without pedalling');
   assert.ok(ride(o, 1.6, 0.4).sprinting > 0.8 && o.racing > 0.5, 'a sprint in a fifth of a second, low');
   assert.ok(ride(o, 1.35, 2).sprinting > 0.97 && ride(o, 1.2, 1).sprinting < 0.01, 'seated below 130%');
-  assert.deepEqual(Object.keys(MODES), ['racing', 'sprinting']);
+  // Who pushes hard at a low cadence stands on the pedals, till it is over 72 or the effort is gone; who spins stays in the saddle.
+  assert.ok(ride(o, 0.85, 2, 60).climbing > 0.97 && ride(o, 0.85, 2, 70).climbing > 0.97, 'standing');
+  assert.ok(ride(o, 0.85, 3, 80).climbing < 0.01 && ride(o, 0.5, 2, 60).climbing < 0.01, 'and in the saddle again');
+  assert.deepEqual(Object.keys(MODES), ['racing', 'sprinting', 'climbing']);
+});
+
+// Riders are no dolls: along a road each looks about now and then, for a while and smoothly, never so far that the neck would break,
+// most of the time ahead, and not all at the same spot; and the back gives with each stroke.
+test('a rider looks about now and then, and moves with each stroke', () => {
+  let about = 0, most = 0, leap = 0;
+  const turned = [];
+  for (let m = 0; m < 4000; m += 0.5) {
+    const g = [3, 480].map(c => glance(m, c));
+    if (Math.abs(g[0].yaw) > 0.15 || g[0].down > 0.5) about++;
+    most = Math.max(most, Math.abs(g[0].yaw));
+    leap = Math.max(leap, Math.abs(g[0].yaw - glance(m + 0.5, 3).yaw));
+    if (Math.abs(g[0].yaw) > 0.2) turned.push(Math.abs(g[1].yaw) > 0.2);
+  }
+  assert.ok(about / 8000 > 0.1 && about / 8000 < 0.45, `${about / 80}% of the way`);
+  assert.ok(most > 0.5 && most < 0.8 && leap < 0.2, `${most}, ${leap}`);
+  assert.ok(turned.filter(Boolean).length < turned.length / 2, 'not all at once');
+  const torso = a => bone(pose(a, 0, { racing: 1 }), BONES.indexOf('torso')).x;
+  assert.ok(Math.hypot(...sub(torso(1), torso(1 + Math.PI))) > 0.05);
 });
 
 // Riders look alike only by chance: each by its name the same each time,

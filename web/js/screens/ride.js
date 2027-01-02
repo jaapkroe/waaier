@@ -1355,12 +1355,12 @@ export function rideScreen(app) {
     look = look === null || Math.abs(to - look) > 200 ? to : look + (to - look) * Math.min(1, dt * 2);
     return look;
   };
-  // How each rides, by its effort: relaxed, racing or sprinting (rider3d.js's riding).
+  // How each rides, by its effort: relaxed, racing, sprinting or climbing (rider3d.js's riding).
   const modes = new Map();
   const mode = (id, watts, ftp, cadence, dt) => {
     const o = riding(modes.get(id) || {}, (watts || 0) / (ftp || 250), cadence, dt);
     modes.set(id, o);
-    return { racing: o.racing, sprinting: o.sprinting };
+    return { racing: o.racing, sprinting: o.sprinting, climbing: o.climbing };
   };
   refresh();
   numbers();

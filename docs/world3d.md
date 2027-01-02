@@ -780,7 +780,11 @@ between the legs. What is painted, glass or steel shines (`GLOSS`). Far off a
 rider is a simpler model.
 
 By how hard you ride you sit up, get down in
-the drops, or stand and sprint. You wear what you picked in the wardrobe
+the drops, or stand and sprint; who pushes hard at a low cadence stands on the
+pedals with the hands on the hoods (`MODES`). Nobody sits still: the back and the
+shoulders give with each stroke, and now and then a rider looks about
+(`glance`). How upright one sits, and how far the elbows and the knees are out,
+is each one's own. You wear what you picked in the wardrobe
 (`wardrobe.js`, `kit.js`), and who picked nothing gets an outfit from their
 name, the same on every screen. Two in the same jersey? The second one's dot and
 tile get a lighter or darker shade.
