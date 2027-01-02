@@ -566,7 +566,9 @@ The view is dark under a bar that says what is being done (`loading.js`), also
 while the app still fetches the code of the 3D world. The start
 [waits for it](server.md#the-start), a minute at most; a ride under way goes on.
 When you change the detail on the way, the old world stays until the new one is
-ready.
+ready. A slow device shows the world before all its pictures are painted: those of
+the leaves come first, and a tree without them yet has plain leaves (`tuft` in
+`shaders/trees.js`).
 
 ## The season, the light and the weather
 

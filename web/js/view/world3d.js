@@ -376,12 +376,13 @@ export class World3D {
   }
 
   // What a piece has, as far as it is known (engine/world/pack.js's usesOf): the pictures of its materials, its trees' models and
-  // the pictures of their leaves and barks, those there are not yet.
+  // the pictures of their leaves and barks, those there are not yet. Those first: a slow device shows a world before all of them are
+  // painted (PAINT_WAIT), and a tree needs its leaves more than a road its stones.
   async #need({ mats, trees, bare }) {
-    this.made.want('ground', mats.filter(m => m <= MATERIALS.length).map(m => m - 1));
-    this.made.want('fronts', mats.filter(m => m >= FRONT_AT).map(m => m - FRONT_AT));
     await this.forest.grow(trees, bare);
     this.made.want('sheets', this.forest.sheets);
+    this.made.want('ground', mats.filter(m => m <= MATERIALS.length).map(m => m - 1));
+    this.made.want('fronts', mats.filter(m => m >= FRONT_AT).map(m => m - FRONT_AT));
   }
 
   // What every piece draws with is begun while the first is built, so that it
