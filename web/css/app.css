@@ -14,7 +14,7 @@
   --ink: #22223b; --soft: #5a5566; --line: #e0d3b8; --sky: #efe5cf; --paper: #fbf6ea;
   --field: #fffdf7; --tint: #f6efdf; --mute: #9a917f; --alert: #f6e2a4; --focus: #2a5fa8;
   --go: #1d6b66; --go-dark: #154f4b; --go-text: #155a55; --lead: #f2b81c; --on-lead: #22223b;
-  --bad: #a8321e; --bad-bg: #a8321e; --path: #c65b47; --glass: rgba(251, 246, 234, .78); --tiles: sepia(.25) saturate(.75);
+  --bad: #a8321e; --bad-bg: #a8321e; --path: #c65b47; --glass: rgba(251, 246, 234, .96); --tiles: sepia(.25) saturate(.75);
   --good-bg: #d7ecd9; --good: #2f7d4a; --near-bg: #f8e3a6; --near: #a8740a; --far-bg: #f3d0c4; --far: #a8321e;
   --heart: #b8322a; --spin: #2a5fa8; --ctl: #2a5fa8; --atl: #c8641e; --yellow: #f2c230; --red: #b8322a;
   --bands: linear-gradient(#2a5fa8 0 20%, #c8312b 20% 40%, #1d1d1d 40% 60%, #f2c230 60% 80%, #2f8f4e 80%);
@@ -33,11 +33,11 @@
 }
 /* The two other looks of what lies over the ride's picture (hud.js), not of
    the picture, the flags on it and the coach's screen: dark, light text on a
-   dark pane; and see-through, as thin as the ink still reads at 4.5:1 with
+   dark pane, both all but solid; and see-through, as thin as the ink still reads at 4.5:1 with
    black behind it (test/hud.test.mjs), where small words are in the ink too. */
 .ride[data-look=dark]:not(.boarded) > :not(.scene, .moment) {
   --ink: #fbf6ea; --soft: #d3ccbd; --line: #5b6078; --sky: #43485f; --paper: #2b2e42; --mute: #8f94ab;
-  --glass: rgba(27, 29, 46, .84); --go: #24807a; --go-text: #9fe3db; --bad: #ff9d8a; --focus: #a9cbff; --main: #86b8f5;
+  --glass: rgba(27, 29, 46, .96); --go: #24807a; --go-text: #9fe3db; --bad: #ff9d8a; --focus: #a9cbff; --main: #86b8f5;
   --good-bg: #1c4a30; --good: #62c98a; --near-bg: #5a4310; --near: #f2c230; --far-bg: #64281c; --far: #ff9d8a;
   color: var(--ink); color-scheme: dark;
 }
