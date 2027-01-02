@@ -41,6 +41,7 @@ type stay struct {
 	Route  json.RawMessage    `json:"route,omitempty"`
 	RouteV int                `json:"routev"`
 	Clock  clock              `json:"clock"`
+	Way    []bend             `json:"way,omitempty"`
 	Levels map[string]float64 `json:"levels,omitempty"` // adjP
 	Paid   time.Time          `json:"paid,omitzero"`
 	Out    map[string]string  `json:"out,omitempty"`
@@ -86,7 +87,7 @@ func (r *room) stay(now time.Time) json.RawMessage {
 	}
 	k := &stay{Code: r.code, Club: r.club, Fixed: r.fixed, When: r.when, Open: r.open, Rode: r.rode, Locked: r.locked,
 		Host: r.host, Coach: r.coach, HostP: r.hostP, CoachP: r.coachP, Phase: r.phase, Ride: r.ride,
-		Plan: r.plan, Route: r.route, RouteV: r.routeV, Clock: r.clock, Levels: r.adjP, Paid: r.paid, Out: r.out, Kicked: r.kicked, Blocks: r.blocks}
+		Plan: r.plan, Route: r.route, RouteV: r.routeV, Clock: r.clock, Way: r.way, Levels: r.adjP, Paid: r.paid, Out: r.out, Kicked: r.kicked, Blocks: r.blocks}
 	for _, s := range r.sums {
 		s.MaxHr, s.Hr, s.HrZones = 0, 0, nil
 		k.Sums = append(k.Sums, s)
@@ -215,7 +216,7 @@ func (h *hub) restore(k *stay, now time.Time) *room {
 	r.host, r.coach, r.hostP, r.coachP = k.Host, k.Coach, k.HostP, k.CoachP
 	r.phase, r.ride, r.clock, r.sums, r.kicked, r.blocks = k.Phase, k.Ride, k.Clock, k.Sums, k.Kicked, k.Blocks
 	r.paid = k.Paid
-	r.plan, r.shows, r.route, r.routeV = k.Plan, showing(k.Plan), k.Route, k.RouteV
+	r.plan, r.shows, r.route, r.routeV, r.way = k.Plan, showing(k.Plan), k.Route, k.RouteV, k.Way
 	if k.Route != nil {
 		r.named = routeName(k.Route)
 	}

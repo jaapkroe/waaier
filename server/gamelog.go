@@ -628,6 +628,7 @@ func (r *room) opts() map[string]any {
 type planShort struct {
 	Mode     string `json:"mode"`
 	Route    any    `json:"route"`
+	From     any    `json:"from"` // where who explore begin: one of ours, or a place
 	Even     *bool  `json:"even"`
 	Together *bool  `json:"together"`
 	Workout  *struct {
@@ -641,6 +642,12 @@ func (p planShort) opts(h *hub) map[string]any {
 	o := map[string]any{}
 	if p.Mode != "" {
 		o["mode"] = cut(p.Mode, 40)
+	}
+	// A group's plan still names the route it had before. Of a place no more than that it is one.
+	if p.Mode == "explore" && p.From != nil {
+		if p.Route = p.From; !isText(p.From) {
+			p.Route = "place"
+		}
 	}
 	if s, ok := p.Route.(string); ok && s != "" {
 		o["route"] = cut(s, 60)
@@ -659,6 +666,8 @@ func (p planShort) opts(h *hub) map[string]any {
 	}
 	return o
 }
+
+func isText(x any) bool { _, ok := x.(string); return ok }
 
 // cut keeps at most n bytes of s, and whole characters.
 func cut(s string, n int) string {

@@ -172,6 +172,7 @@ export class Session {
     if (this.began !== null) this.began -= off;
     this.left = new Map(this.others.map(o => [o.id, o.d]));
     this.solo = true;
+    if (this.explorer) this.explorer.shared = false; // from here on I choose
   }
 
   title() {
@@ -376,6 +377,8 @@ export class Session {
   get ends() { return this.roams ? 0 : endOf(this.finish, this.home); }
   // Whether d m along, where I am, is past that: one explores there.
   beyond(d = this.ride.d ?? 0) { return !!this.explorer && d >= this.explorer.since; }
+  // Where the first of us is, m along.
+  get front() { return Math.max(...this.others.map(o => o.d), this.ride.d ?? 0); }
   // Past that the road goes on by explorer's (explore.js's onward), which begins with the route as ridden up to there. Alone not when I
   // rode back meanwhile, as it came too late.
   goOn(explorer) {
@@ -497,7 +500,7 @@ export class Session {
     this.others = this.#seen(dt);
     if (this.wait > 0) { if (!this.watching) this.ride.d = this.#stand(); this.#beside(gone); return; }
     // In a group the road is laid for who is furthest on, on every phone the same.
-    if (!this.solo) this.explorer?.go(Math.max(...this.others.map(o => o.d), this.ride.d ?? 0));
+    if (!this.solo) this.explorer?.go(this.front);
     if (this.watching) { this.#beside(gone); this.#trail(this.others); return; }
     if (!this.#place()) return;
     const s = sensors.now();

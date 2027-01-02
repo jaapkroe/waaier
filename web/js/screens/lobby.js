@@ -70,10 +70,11 @@ function planBoard(app, ctx) {
       [['ride', T('Route rijden', 'Ride a route', 'Strecke fahren', 'Rouler un parcours')],
         ['workout', T('Training', 'Workout', 'Training', 'Entraînement')], ...(mayExplore(ctx) ? [['explore', T('Verkennen', 'Explore', 'Erkunden', 'Explorer')]] : [])],
       train ? 'workout' : roams ? 'explore' : 'ride',
-      // A group keeps together at first in a workout, and rides on the FTP % level on a route.
+      // A group keeps together at first in a workout and exploring, and rides on the FTP % level on a route.
       mode => set(withWay({ ...plan, mode, workout: mode === 'workout' ? plan.workout || plain(suggested()) : undefined },
-        solo ? wayOf(plan) : mode === 'workout' ? 'together' : 'even')))
-      : h('h2', {}, train ? T('Training', 'Workout', 'Training', 'Entraînement') : T('Route rijden', 'Ride a route', 'Strecke fahren', 'Rouler un parcours')),
+        solo ? wayOf(plan) : mode === 'ride' ? 'even' : 'together')))
+      : h('h2', {}, train ? T('Training', 'Workout', 'Training', 'Entraînement')
+        : roams ? T('Verkennen', 'Explore', 'Erkunden', 'Explorer') : T('Route rijden', 'Ride a route', 'Strecke fahren', 'Rouler un parcours')),
     train && w && pick(w.name, w.test ? untilDone(w) : T(`${fmt.time(length(w))}, voor jou tot ${most} W`,
       `${fmt.time(length(w))}, up to ${most} W for you`,
       `${fmt.time(length(w))}, für dich bis ${most} W`, `${fmt.time(length(w))}, jusqu’à ${most} W pour toi`) + guess, bars(w, { small: true }),
@@ -87,7 +88,7 @@ function planBoard(app, ctx) {
         : T('Vlak door de polder, zonder einde', 'Flat through the polder, no end', 'Flach durch den Polder, ohne Ende', 'À plat dans le polder, sans fin'),
           road && !road.flat && profileLine(road, { small: true }),
       () => routeSheet(app, ctx.setRoad, plan.route)),
-    roams && h('p', { class: 'hint', role: 'status' }, start?.landText(ctx.land)),
+    roams && h('p', { class: 'hint', role: 'status' }, start?.landText(ctx.land, !solo)),
     !roams && plan.route === 'gpx' && road?.lat && app.config.worlds && ownWorld(road, can, ctx.redraw),
     // The season, the time of day, the weather and the wind of the ride, with it.
     skyRow({ plan, own: skyWith(app.roads, roams ? ctx.from : plan.route), lat: ctx.from?.lat ?? road?.lat?.[0] ?? 52, can, solo, set, redraw: ctx.redraw }),
@@ -110,13 +111,19 @@ function planBoard(app, ctx) {
       `Ein Rennen: Das Ziel ist nach ${finishText(plan.finish, road)}`,
       `Une course : l’arrivée est après ${finishText(plan.finish, road)}`) + (plan.finish.km ? '.' : `, ${kmOf(line)} km.`)),
     // How we ride together, and alone who comes along: a row, its choices in a sheet.
-    !roams && groupRow(ctx, train, line),
+    !(roams && solo) && groupRow(ctx, train, line),
   ];
 }
 
-// Exploring (engine/explore.js): alone, and in 3D, in whose worlds the roads are.
-const mayExplore = ({ solo }) => solo && picture() !== '2d';
+// Exploring (engine/explore.js): in 3D, in whose worlds the roads are. In a group that does, who has 2D rides along.
+const mayExplore = ({ plan, solo }) => picture() !== '2d' || (!solo && plan.mode === 'explore');
 const exploring = ctx => ctx.plan.mode === 'explore' && mayExplore(ctx);
+// Where it starts, by its plan (start.js's beginOf), or null; start.js itself is fetched for it (changed(): it came).
+function beginning(app, ctx, changed) {
+  if (!exploring(ctx)) return null;
+  if (!start) import('./start.js').then(m => { start = m; changed(); }, e => console.warn('start:', e));
+  return start && start.beginOf(app, ctx.plan);
+}
 
 // How we ride together (one of WAYS) and, alone, the computer's riders: what was
 // chosen, in a row; for who may choose, a tap opens the choices.
@@ -344,8 +351,7 @@ export function soloSheet(app, workout) {
   const d = sheet(T('Alleen rijden', 'Ride alone', 'Allein fahren', 'Rouler seul'), (draw, close) => {
     redraw = draw;
     // road: an own GPX route, kept with the plan; one of ours comes from roads/.
-    const roams = exploring({ plan, solo: true }), from = roams && start ? start.beginOf(app, plan) : null, id = from || plan.route;
-    if (roams && !start) import('./start.js').then(m => { start = m; changed(); }, e => console.warn('start:', e));
+    const roams = exploring({ plan, solo: true }), from = beginning(app, { plan, solo: true }, changed), id = from || plan.route;
     const land = from?.lat !== undefined ? start.landRound(from, changed) : null;
     const w = land || id === 'gpx' || id === 'open' ? {} : ourRoad(id);
     const route = unpack(id === 'gpx' ? road : w.road), asked = plan;
@@ -611,6 +617,9 @@ export function lobby(app) {
     const coach = r.riders.find(x => x.id === r.coach);
     const mine = r.riders.find(x => x.id === net.you);
     const riding = r.phase === 'ride';
+    // Who may start has the land round a place of their own made now: then it is there for all.
+    const shown = () => { if (app.screen === 'lobby') refresh(); }, roams = exploring({ plan }), from = beginning(app, { plan }, shown);
+    const land = boss && !riding && !r.follows && from?.lat !== undefined ? start.landRound(from, shown) : null;
     fill(el,
       h('header', { class: 'bar' }, btn(T('Verlaten', 'Leave', 'Verlassen', 'Quitter'), leaveRoom,
         { ic: 'back', cls: 'quiet tool', 'aria-label': T('Groep verlaten', 'Leave the group',
@@ -693,7 +702,7 @@ export function lobby(app) {
           !riding && r.sums?.length > 0 && btn(T('De groep na de vorige rit', 'The group after the last ride',
             'Die Gruppe nach der letzten Fahrt', 'Le groupe après la dernière sortie'), () => groupSheet(!!mine?.watch),
             { ic: 'bars', cls: 'wide' }),
-          h('div', { class: 'board' }, planBoard(app, { plan, road, can: boss && !riding && !r.follows, set, redraw: refresh,
+          h('div', { class: 'board' }, planBoard(app, { plan, road, from, land, can: boss && !riding && !r.follows, set, redraw: refresh,
             wait: pending && { ...app.roads.find(x => x.id === pending), failed: false },
             setRoad: (id, p) => {
               if (!p || p.lat) { pending = null; set({ ...plan, route: id }); if (p) net.give(p); return; }
@@ -718,13 +727,15 @@ export function lobby(app) {
           // A phone beside the laptop: big numbers, and the call from there.
           !mine?.watch && btn(T('Telefoon als tweede scherm', 'Phone as a second screen', 'Handy als zweiter Bildschirm', 'Le téléphone comme second écran'),
             mateSheet, { ic: 'link', cls: 'wide quiet' }))),
-      h('footer', { class: 'lobby-go' }, riding ? btn(T('Aansluiten bij de rit', 'Join the ride', 'In die Fahrt einsteigen', 'Rejoindre la sortie'),
-        () => app.start(false, r.plan, road), { cls: 'go wide big' })
+      h('footer', { class: 'lobby-go' }, riding ? app.loads
+        ? h('p', { class: 'wait' }, T('De wegen laden…', 'Loading the roads…', 'Straßen laden…', 'Chargement des routes…'))
+        : btn(T('Aansluiten bij de rit', 'Join the ride', 'In die Fahrt einsteigen', 'Rejoindre la sortie'), () => { app.ride(true); refresh(); }, { cls: 'go wide big' })
         : r.follows ? h('p', { class: 'wait' }, T(`Wachten tot groep ${r.follows} start`, `Waiting for group ${r.follows} to start`,
           `Warten, bis Gruppe ${r.follows} startet`, `En attente du départ du groupe ${r.follows}`))
         : boss ? (pending ? h('p', { class: 'wait' }, T('Route laden…', 'Loading the route…', 'Strecke laden…', 'Chargement du parcours…'))
-          : btn(T('Start de rit', 'Start the ride', 'Fahrt starten', 'Lancer la sortie'),
-          () => { if (plan.wind?.any) set(anew(plan)); net.send({ t: 'start' }); }, { cls: 'go wide big' }))
+          : btn((roams && start?.goText(land)) || T('Start de rit', 'Start the ride', 'Fahrt starten', 'Lancer la sortie'),
+          () => { if (start?.again(land)) { start.landRound(from, shown, true); refresh(); return; } if (plan.wind?.any) set(anew(plan)); net.send({ t: 'start' }); },
+          { cls: 'go wide big', disabled: roams && !start?.mayGo(land, worldOf(from)) }))
           : h('p', { class: 'wait' }, T(`Wachten tot ${(coach || r.riders.find(x => x.id === r.host))?.name} start`,
             `Waiting for ${(coach || r.riders.find(x => x.id === r.host))?.name} to start`,
             `Warten, bis ${(coach || r.riders.find(x => x.id === r.host))?.name} startet`,

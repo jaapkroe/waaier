@@ -39,6 +39,7 @@ const (
 	maxTimes   = 16              // a rider's times in one ride: the finish, the climbs, the sprint
 	maxOut     = 2 * mostRiders  // who are kept out (kicked): past it the first put out may come back
 	maxLevels  = 4 * mostRiders  // each person's own level, kept from ride to ride (adjP)
+	maxWay     = 500             // turns and squares of land in one ride of who explore (bend)
 )
 
 // phrases are what the app says in each rider's own language (say, chat);
@@ -79,6 +80,28 @@ type message struct {
 	Reason string `json:"reason"` // why a rider is reported (reasons in safety.go)
 	S      *sum   `json:"s"`      // a rider's own numbers of the ride
 	Pass   *proof `json:"pass"`   // the host's pass (pass.go)
+	Way    *bend  `json:"way"`    // who explore: what changes on the road ahead
+}
+
+// bend is what changes on the road ahead of a group that explores, from who
+// leads: a turn taken, or a square of land that is there now. Every phone goes
+// through a ride's list of them in this order, and so rides the same road
+// (docs/server.md, "Exploring together").
+type bend struct {
+	D    int     `json:"d"`              // for who is so many m along: further than anyone is,
+	To   string  `json:"to,omitempty"`   // ... left, right, or on: the turn taken back
+	Land *[2]int `json:"land,omitempty"` // ... or that square
+}
+
+func (b *bend) ok() bool {
+	const far = 1000 // squares from the start, 4000 km
+	if b == nil || b.D < 0 || b.D > maxSoloM {
+		return false
+	}
+	if l := b.Land; l != nil {
+		return b.To == "" && max(l[0], l[1]) <= far && min(l[0], l[1]) >= -far
+	}
+	return b.To == "left" || b.To == "right" || b.To == "on"
 }
 
 // sum is a rider's own numbers of a ride, as their phone made them, for the
@@ -334,6 +357,7 @@ type room struct {
 	route  json.RawMessage
 	routeV int
 	clock  clock
+	way    []bend // of this ride, where the group explores
 	empty  time.Time
 	paid   time.Time          // until when a pass shown here counts (pass.go)
 	locked bool               // nobody new comes in
@@ -410,7 +434,7 @@ func (r *room) state() []byte {
 func (r *room) stateOf(riders []*rider) []byte {
 	return mustJSON(map[string]any{"t": "room", "now": time.Now().UnixMilli(), "room": map[string]any{
 		"code": r.code, "riders": riders, "host": r.host, "coach": r.coach, "phase": r.phase, "ride": r.ride,
-		"plan": r.plan, "routeV": r.routeV, "clock": r.clock, "locked": r.locked, "club": r.club, "when": r.when,
+		"plan": r.plan, "routeV": r.routeV, "clock": r.clock, "way": r.way, "locked": r.locked, "club": r.club, "when": r.when,
 		"open": r.open, "follows": r.leadAs, "trail": r.trailList(), "sums": r.sums, "out": r.kicked, "stands": r.stands(), "done": r.done, "unpaid": r.unpaid(time.Now()),
 	}})
 }
@@ -1132,6 +1156,14 @@ func (c *client) handle(m *message) {
 			return
 		}
 		p.There = true
+	case "way": // who leads, for everyone who explores
+		if !r.leads(p) || r.lead.Load() != nil || r.phase != "ride" || m.Ride != r.ride || !m.Way.ok() || len(r.way) >= maxWay {
+			return
+		}
+		if n := len(r.way); n > 0 { // never back: what lies behind is ridden
+			m.Way.D = max(m.Way.D, r.way[n-1].D)
+		}
+		r.way = append(slices.Clip(r.way), *m.Way) // the rooms that follow read the list as it was
 	case "pass": // anyone's, for the whole group
 		if !r.pay(p, m.Pass, time.Now()) {
 			return
@@ -1156,7 +1188,7 @@ func (c *client) handle(m *message) {
 		r.far = 0
 		// Each one's own level stays, from ride to ride.
 		r.clock = clock{At: time.Now().Add(waitMost + countdown).UnixMilli(), Run: true, Level: 1, Adj: r.clock.Adj, Own: r.clock.Own}
-		r.sums, r.done = nil, nil
+		r.sums, r.done, r.way = nil, nil, nil
 		for _, o := range r.riders {
 			o.pos, o.Times, o.far, o.There = nil, nil, false, false
 		}
@@ -1391,7 +1423,9 @@ func (r *room) listed() map[string]any {
 	if h := r.byID(r.host); h != nil {
 		e["host"] = h.Name
 	}
-	if !r.shows.open && r.named != "" {
+	if r.shows.explore {
+		e["explore"] = true
+	} else if !r.shows.open && r.named != "" {
 		e["route"] = r.named
 	}
 	if r.shows.workout {
@@ -1403,6 +1437,7 @@ func (r *room) listed() map[string]any {
 // shown is what the list of open rides shows of a plan.
 type shown struct {
 	open    bool   // the open road, no route
+	explore bool   // no route either: the group explores
 	workout bool   // a workout,
 	name    string // ... and its name
 }
@@ -1418,7 +1453,7 @@ func showing(b json.RawMessage) shown {
 		} `json:"workout"`
 	}
 	json.Unmarshal(b, &plan)
-	return shown{open: plan.Route == "open", workout: plan.Mode == "workout", name: short(plan.Workout.Name, 40)}
+	return shown{open: plan.Route == "open", explore: plan.Mode == "explore", workout: plan.Mode == "workout", name: short(plan.Workout.Name, 40)}
 }
 
 // routeName: the name a route carries (pack, in route.js).

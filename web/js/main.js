@@ -21,7 +21,7 @@ import { claim } from './strava.js';
 import { T, btn, h, lang, note, placeNote, relive, sheet } from './ui.js';
 import { APP, HOME, api, outdated } from './where.js';
 
-export const app = { screen: '', session: null, config: { offline: true }, roads: [], go, start, finish, open, refresh: () => shown?.refresh?.() };
+export const app = { screen: '', session: null, config: { offline: true }, roads: [], go, start, ride, finish, open, refresh: () => shown?.refresh?.() };
 const root = document.getElementById('app');
 const SCREENS = { home, lobby, ride: rideScreen, summary, rides: list, mate: mateScreen };
 let shown = null;
@@ -122,6 +122,33 @@ function start(solo, plan, route, explorer) {
   wake();
 }
 
+// The ride the room has started. Where the group explores its roads come first: until then the lobby says so (app.loads), and the
+// others wait for me; where they do not come its button asks again.
+let asked = 0; // for which ride they were
+async function ride(again = false) {
+  const r = net.room, { plan, ride: n } = r;
+  if (plan.mode !== 'explore') { start(false, plan, net.road(plan)); return; }
+  if (app.loads || (asked === n && !again)) return;
+  asked = n;
+  app.loads = true;
+  const list = () => (net.room?.ride === n ? net.room.way : null), here = () => net.room?.ride === n && net.room.phase === 'ride' && !app.session;
+  try {
+    const { together } = await import('./screens/start.js'), { from, explorer } = await together(app, plan, list);
+    app.loads = false;
+    if (!here()) return;
+    start(false, { ...plan, route: from, finish: undefined }, explorer.route, explorer);
+    was = { ride: n, phase: 'ride' };
+  } catch (e) {
+    console.warn('explore:', e);
+    app.loads = false;
+    if (here()) {
+      note(T('De wegen laden nu niet. Probeer het zo nog eens.', 'The roads do not load now. Try again in a moment.',
+        'Die Straßen laden gerade nicht. Versuch es gleich noch einmal.', 'Les routes ne se chargent pas pour l’instant. Réessaie dans un moment.'), { kind: 'bad' });
+    }
+  }
+  shown?.refresh?.();
+}
+
 // why: what ended it, when that was not me: the results say it, where a
 // note would lie over them; else a note says it. drop: the rider deleted the
 // ride; it goes where one too short to keep goes.
@@ -200,7 +227,7 @@ net.on('room', () => {
   }
   const riding = r.phase === 'ride';
   if (riding && !app.session && (was?.ride !== r.ride || was?.phase !== 'ride') && sameRoute(r)) {
-    start(false, r.plan, net.road(r.plan));
+    ride();
   } else if (!riding && app.session && !app.session.solo) {
     finish({ why: T('De rit is gestopt.', 'The ride has ended.', 'Die Fahrt ist beendet.', 'La sortie est terminée.') });
   }
@@ -220,8 +247,8 @@ net.on('room', () => {
 const sameRoute = r => !r.routeV || r.routeV === net.routeV;
 net.on('route', () => {
   if (!net.mate && net.room?.phase === 'ride' && !app.session && was?.ride !== net.room.ride) {
-    start(false, net.room.plan, net.road());
-    was = { ride: net.room.ride, phase: 'ride' };
+    ride();
+    if (app.session) was = { ride: net.room.ride, phase: 'ride' };
   }
   shown?.refresh?.();
 });

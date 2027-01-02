@@ -1052,6 +1052,7 @@ button.metric { min-height: 44px; }
 @container view (max-width: 539px) { .callbtns { right: auto; left: 8px; } }
 /* Who explores: which way, three large buttons over the row below; the one that is taken lit. */
 .turns { display: grid; grid-template-columns: 1fr minmax(max-content, 1fr) 1fr; gap: 8px; padding: 6px 12px 2px; }
+.turns[hidden] { display: none; }
 .turns .btn { min-height: 56px; min-width: 0; padding: 4px 8px; }
 .turns .btn > span:empty { display: none; }
 .turns .btn:disabled { color: var(--mute); }

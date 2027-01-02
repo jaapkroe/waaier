@@ -54,9 +54,9 @@ export const net = {
   mate: '', // the key I am a rider's second screen with, a phone beside the laptop: you is theirs
   on(t, fn) { handlers[t] = fn; },
   now: () => Date.now() + (offset || 0),
-  // The road a plan rides: none on the open road, while the route chosen
-  // before it stays in the room.
-  road(plan = this.room?.plan) { return plan?.route === 'open' ? null : unpack(this.route); },
+  // The road a plan rides: none on the open road, nor for who explore, while
+  // the route chosen before it stays in the room.
+  road(plan = this.room?.plan) { return plan?.route === 'open' || plan?.mode === 'explore' ? null : unpack(this.route); },
 
   // The road for the room (packed), but not what stands round one of ours:
   // that is most of it, and each app has it itself (ride.js).

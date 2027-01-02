@@ -26,6 +26,7 @@ is. The code of a message is in `room.go` and `hub.go`, on the app's side in
 | `me {rider}` | who I am: name, colour, looks (`woman`, `skin`, `hair`, `kit`: the numbers of `engine/kit.js`), FTP (`est` when it is a guess), maximum and threshold heart rate (`lthr`), `ready`, `meter`, `own` (my own level in a workout) and `watch`. Never a weight |
 | `plan`, `route`, `start`, `stop` | the host's or the coach's; `start {ride}`, of a ride that waits: [wait for nobody any more](#the-start) |
 | `pass {pass}` | anyone's proof from a store, for [the whole group](#the-hosts-pass) |
+| `way {ride, way}` | who leads, while the group explores: [what changes on the road ahead](#exploring-together) |
 | `there {ride}` | my picture of this ride can be ridden |
 | `host {id}`, `coach {id}` | hand a role over; `coach` without an `id` takes it away |
 | `free {id}`, `kick {id}`, `unkick {id}` | free the place of a rider who is away; put a person out; let them back in |
@@ -61,7 +62,7 @@ is. The code of a message is in `room.go` and `hub.go`, on the app's side in
 | `error {code}` | and that ends it: `unknown`, `slow`, `rooms`, `full`, `locked`, `out`, `elsewhere` (your place is open on another screen), `refused`, `mate`, `gone`, `name` (a name with a word that has no place here), `banned` |
 | `rtc`, `pong` | |
 
-In `room`: who is here and who is away, the plan, the clock, the roles and who
+In `room`: who is here and who is away, the plan, the clock, the `way` of who explore, the roles and who
 only stands in (`stands`), each rider's `times`, the places that went during the
 ride with their times (`done`), the riders' own numbers after it (`sums`), who
 was put out (`out`), the club and its next ride, the rooms that ride along
@@ -166,6 +167,20 @@ ride draws `from` anew and sends the plan again, just before `start`.
 says so with `time`. The server keeps them until the next start, so everyone
 sees one result, also after someone left.
 
+## Exploring together
+
+A group explores with the plan's `mode` on `explore`; `from` in it is where it
+starts, the id of a route of ours or a place `{lat, lon}`. Every phone makes the
+road ahead itself, and all must make the same one. So who leads chooses, and the
+server keeps one list for each ride, `way` in `room`: `{d, to}` is a turn
+(`left`, `right`, or `on` for straight on after all) and `{d, land}` a square of
+land that the server has made, each for who is `d` metres along (`bend` in
+`room.go`). The phone of who leads asks for both some way ahead of the first
+rider, so that no one is there yet, and the server lets `d` never go back. Every
+phone goes through the list in its order (`heed` in `screens/explore.js`), also
+one that comes in later or loads the page anew. A room that rides along takes the
+list over.
+
 ## Clubs
 
 A room with a name of its own, at `/c/<name>`. When the last one leaves it
@@ -203,8 +218,8 @@ itself, so nothing is sent for that.
 ## Open rides
 
 A host can put the room on a list that everyone on the server sees under Join
-in: `GET /api/open`, with the host's name, the route, the workout and how many
-ride. Off by default, and `OPEN_RIDES=off` takes the whole list away.
+in: `GET /api/open`, with the host's name, the route or that it explores, the
+workout and how many ride. Off by default, and `OPEN_RIDES=off` takes the whole list away.
 
 ## The host's pass
 
@@ -239,7 +254,7 @@ so the start waits for them too.
 
 With `ROOMS_FILE` a ride goes on over a restart (`rooms.go`). Told to stop
 (SIGTERM or SIGINT), the server writes each room that has riders to that file:
-its plan, route, ride, clock, roles and blocks, and of each rider the place, its
+its plan, route, ride, way, clock, roles and blocks, and of each rider the place, its
 key, the profile and the times. It leaves out addresses and heart rates. The
 server that starts next reads the file, removes it, and has the rooms there with
 every rider away.

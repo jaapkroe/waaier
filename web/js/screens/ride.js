@@ -148,7 +148,7 @@ export function rideScreen(app) {
   // The box over the profile: the workout and the goals (the plan, below).
   const planEl = h('div', { class: 'plan' });
   const acts = h('div', { class: 'acts' });
-  // Who explores: which way; on a route once past its end (beyond), and not in a group, where all ride on the same road.
+  // Who explores: which way; on a route once past its end (beyond).
   const turnsOf = () => new Turns(s, () => street?.setRoute(s.route));
   let choose = s.roams ? turnsOf() : null;
   const callEl = h('div', { class: 'callbtns' });
@@ -243,7 +243,7 @@ export function rideScreen(app) {
     },
     onpointerup: drop, onpointercancel: drop,
     onkeydown: e => {
-      const by = drags && !choose && ARROWS[e.key];
+      const by = drags && !choose?.shown && ARROWS[e.key];
       if (by) pull(...by.map(v => (v * scene.clientWidth) / 18)); else if (e.key === 'Enter' || e.key === ' ') tap(true); else return;
       e.preventDefault();
     } }, streetEl, worldEl);
@@ -559,7 +559,7 @@ export function rideScreen(app) {
       `Das Training bei ${fmt.pct(s.asked.x)}.`, `L’entraînement à ${fmt.pct(s.asked.x)}.`));
     return true;
   };
-  const steer = to => { choose?.take(to); return !!choose; }, step = go => { if (leading()) go(); return leading(); };
+  const steer = to => { choose?.take(to); return !!choose?.shown; }, step = go => { if (leading()) go(); return leading(); };
   const PRESS = {
     up: () => (s.shifts ? shift(s.gear + 1) : level(2)), down: () => (s.shifts ? shift(s.gear - 1) : level(-2)), gear: n => s.shifts && shift(n - GEARS - 1),
     harder: () => level(2), easier: () => level(-2), next: () => step(next), back: () => step(back),
@@ -582,6 +582,8 @@ export function rideScreen(app) {
       roadsOn(s, ends).then(x => { if (x && app.session === s) s.goOn(x); else if (x === undefined) asked = null; });
     }
     if (world3d && world3d.explorer !== s.explorer) world3d.goOn(s.explorer);
+    // In a group from when the roads past the end are here: another may be there before me.
+    if (!choose && s.explorer && (gone || !s.solo)) { choose = turnsOf(); acts.before(choose.el); }
     if (gone || s.roams || !s.beyond((s.watching ? look ?? 0 : s.ride.d ?? 0) - PASSED)) return;
     gone = true;
     [zoom, across] = ['near', []];
@@ -591,9 +593,6 @@ export function rideScreen(app) {
     corner?.el.remove();
     corner = null;
     street?.setRoute(s.route);
-    if (!s.solo) return;
-    choose = turnsOf();
-    acts.before(choose.el);
   }
 
   let drawn = '';
@@ -608,6 +607,7 @@ export function rideScreen(app) {
   function refresh() {
     pickWorld();
     beyond();
+    choose?.update();
     pickCorner();
     const { riders } = dress();
     el.classList.toggle('aimed', !s.workout && s.goals.length > 0);
@@ -1091,7 +1091,6 @@ export function rideScreen(app) {
     const saved = Math.round((1 - r.cf) * 100);
     const here = !line && placeName();
     if (here) line = here;
-    choose?.update();
     line ||= choose?.line || '';
     const free = !line && !s.workout && s.others.length > 0, air = free && 1 - r.cf > FELT, among = free && s.lee?.among(s.you);
     if (air) line = (among === 'echelon' ? T('In de waaier: ', 'In the echelon: ', 'In der Windstaffel: ', 'Dans l’éventail : ')

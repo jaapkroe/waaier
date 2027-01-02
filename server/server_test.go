@@ -12,6 +12,7 @@ import (
 	"os"
 	"runtime/debug"
 	"slices"
+	"reflect"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -49,6 +50,7 @@ type view struct {
 	Ice                     []map[string]any
 	Room                    struct {
 		Code, Host, Coach, Phase string
+		Way                      []bend
 		Ride                     int
 		Riders                   []rider
 		Clock                    clock
@@ -2686,4 +2688,57 @@ func TestFollowingIsTheLeadersToAllow(t *testing.T) {
 	if v := ps[0].until("no", func(v *view) bool { return v.T == "no" }); v.Code != "refused" {
 		t.Errorf("again: %s", v.Code)
 	}
+}
+
+// A group that explores: who leads, and nobody else, changes the road ahead; the list is the same for all, for who comes in later and for a
+// room that rides along, never goes back, and is a ride's own. Nonsense is not in it.
+func TestExploringTogether(t *testing.T) {
+	s, h := serve(t)
+	a, _ := enter(t, s, "", "", jaap, "Jaap")
+	b, _ := enter(t, s, a.code, "", sanne, "Sanne")
+	o, _ := enter(t, s, "", "", lotte, "Lotte")
+	o.say(`{"t":"follow","code":"` + a.code + `"}`)
+	o.until("following", func(v *view) bool { return v.Room.Follows != "" })
+	a.say(`{"t":"plan","plan":{"mode":"explore","route":"huez","from":{"lat":52.1234,"lon":5.4321}}}`)
+	a.say(`{"t":"way","ride":1,"way":{"d":5,"to":"left"}}`) // before the ride
+	a.say(`{"t":"start"}`)
+	if v := a.until("the ride", func(v *view) bool { return v.Room.Phase == "ride" }); v.Room.Way != nil {
+		t.Errorf("way %+v", v.Room.Way)
+	}
+	b.say(`{"t":"way","ride":1,"way":{"d":100,"to":"right"}}`)
+	b.said()
+	o.say(`{"t":"way","ride":1,"way":{"d":100,"to":"right"}}`)
+	o.said()
+	for _, w := range []string{`{"d":300,"to":"left"}`, `{"d":250,"land":[0,-1]}`, `{"d":310,"to":"back"}`, `{"d":-1,"to":"on"}`, `{"d":320,"to":"on","land":[1,1]}`, `{"d":330,"land":[5000,0]}`, `{"d":340}`, `null`, `{"d":350,"to":"on"}`} {
+		a.say(`{"t":"way","ride":1,"way":` + w + `}`)
+	}
+	a.say(`{"t":"way","ride":0,"way":{"d":400,"to":"left"}}`) // another ride's
+	a.said()
+	want := []bend{{D: 300, To: "left"}, {D: 300, Land: &[2]int{0, -1}}, {D: 350, To: "on"}}
+	whole := func(v *view) bool { return len(v.Room.Way) == len(want) }
+	c, _ := enter(t, s, a.code, "", bram, "Bram")
+	for _, p := range []*phone{b, o, c} {
+		if v := p.until("the way", whole); !reflect.DeepEqual(v.Room.Way, want) {
+			t.Errorf("way %+v", v.Room.Way)
+		}
+	}
+	// The coach leads once there is one.
+	a.say(`{"t":"coach","id":"` + b.me + `"}`)
+	b.until("the role", func(v *view) bool { return v.Room.Coach == b.me })
+	b.say(`{"t":"way","ride":1,"way":{"d":500,"to":"right"}}`)
+	a.until("her turn", func(v *view) bool { return len(v.Room.Way) == 4 })
+	// The game log says that it starts at a place, not where; and the list of open rides that it explores.
+	r := h.find(a.code)
+	r.mu.Lock()
+	if x := r.opts(); x["mode"] != "explore" || x["route"] != "place" || x["from"] != nil || len(x) != 3 {
+		t.Errorf("opts %v", x)
+	}
+	r.open, r.named = true, "Alpe"
+	r.mu.Unlock()
+	if e := r.listed(); e["explore"] != true || e["route"] != nil {
+		t.Errorf("listed %v", e)
+	}
+	a.say(`{"t":"stop"}`)
+	a.say(`{"t":"start"}`)
+	a.until("a new ride", func(v *view) bool { return v.Room.Ride == 2 && v.Room.Way == nil })
 }
