@@ -854,6 +854,23 @@ try {
   await w.page.getByRole('dialog', { name: 'Training maken' }).getByRole('button', { name: 'Sluiten' }).click();
   console.log('ok  a workout of one’s own: built, saved, ridden, changed, deleted; a guessed FTP said so, and set there');
 
+  // The connection away as the 3D world is fetched: this ride goes on on the
+  // drawn road, and 3D stays chosen for the next. Where the server has no
+  // such world, as before, 2D is chosen.
+  const lone = { mode: 'ride', route: 'groesbeek', even: false, together: false, bots: 0 };
+  for (const [name, answer, said, kept] of [['Weg', r => r.abort(), 'De 3D-wereld kon niet geladen worden; de getekende weg gaat door.', '3d'],
+    ['Leeg', r => r.fulfill({ status: 404 }), 'Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.', '2d']]) {
+    const off = await rider(b, name, { ftp: 250, kg: 75 }, { set: { solo: { plan: lone, road: null, v: 2 } }, before: ctx => ctx.route('**/worlds/*.bin*', answer) });
+    await demo(off.page);
+    await off.page.getByRole('button', { name: /Alleen rijden/ }).click();
+    await off.page.getByRole('button', { name: 'Start', exact: true }).click();
+    await off.page.getByText(said).waitFor({ timeout: 60000 });
+    assert.equal(await off.page.evaluate(async () => (await import('/js/screens/picture.js')).picture()), kept, name);
+    assert.deepEqual(off.errors, []);
+    await off.ctx.close();
+  }
+  console.log('ok  the 3D world not fetched: the drawn road for this ride, and 3D still chosen');
+
   // Files from elsewhere: a .zwo with ramps, riding free, all out and words
   // of its own; an .erg in watts that names no FTP. Out again as .zwo and as
   // a FIT workout. Ours each say in a sentence what they are for.

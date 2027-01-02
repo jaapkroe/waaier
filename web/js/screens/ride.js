@@ -299,6 +299,8 @@ export function rideScreen(app) {
   let meter = null;
   let loading = null;
   const view = el.querySelector('.view');
+  const unloaded = () => note(T('De 3D-wereld kon niet geladen worden; de getekende weg gaat door.', 'The 3D world could not be loaded; the drawn road goes on.',
+    'Die 3D-Welt konnte nicht geladen werden; die gezeichnete Straße geht weiter.', 'Le monde 3D n’a pas pu être chargé ; la route dessinée continue.'));
   function pickWorld() {
     const id = picture() !== '2d' && !broken && s.route ? worldFor(s) : null;
     // Another level of detail, or the textures on or off: built anew.
@@ -319,13 +321,13 @@ export function rideScreen(app) {
       load3d().then(ok => {
         if (ok || broken) return;
         broken = true;
-        note(T('De 3D-wereld kon niet geladen worden; de getekende weg gaat door.', 'The 3D world could not be loaded; the drawn road goes on.',
-          'Die 3D-Welt konnte nicht geladen werden; die gezeichnete Straße geht weiter.',
-          'Le monde 3D n’a pas pu être chargé ; la route dessinée continue.'));
+        unloaded();
       });
     } else if (id && !world3d) world3d = new World3D(world, id, s.home, sky, across, s.explorer);
     if (world3d?.failed) {
-      note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',
+      const away = world3d.failed === 'no answer';
+      if (away) unloaded();
+      else note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',
         'This server has no 3D world of this route; the drawn road goes on.',
         'Dieser Server hat keine 3D-Welt dieser Strecke; die gezeichnete Straße geht weiter.',
         'Ce serveur n’a pas de monde 3D de ce parcours ; la route dessinée continue.')
@@ -333,8 +335,8 @@ export function rideScreen(app) {
           'Die 3D-Welt klappt hier nicht; die gezeichnete Straße geht weiter.', 'Le monde 3D ne marche pas ici ; la route dessinée continue.'));
       console.warn('3D:', world3d.failed);
       broken = true;
-      // Not for good where it failed beside the one before (two at once).
-      if (picture() === '3d' && !was) setPicture('2d');
+      // Not for good where the connection was away, or it failed beside the one before (two at once).
+      if (picture() === '3d' && !was && !away) setPicture('2d');
     }
     if (world3d && (!id || world3d.failed)) { world3d.close(); world3d = null; }
     if (was && !world3d) { was.close(); was = null; }

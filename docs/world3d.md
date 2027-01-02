@@ -868,7 +868,9 @@ forth. In the apps a hot phone does the same.
 time each takes, triangles, draws and pixels.
 
 If the phone takes the GPU back, the world is built anew. If that happens again
-soon, or the browser cannot do WebGL2, the ride goes on on the drawn road.
+soon, or the browser cannot do WebGL2, the ride goes on on the drawn road, and
+the choice becomes 2D. Where the world could not be fetched the choice stays 3D,
+and the next ride tries again.
 
 ## Checking it
 
