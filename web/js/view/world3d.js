@@ -591,6 +591,8 @@ export class World3D {
   // (at: x, y and the height as drawn), and its bones there.
   #riders(view, w, s) {
     const { cam } = this, ground = this.parts.get(this.at).ground, out = [];
+    // From the bike, as my head turns aside, my bars and arms go down out of the picture: one hand alone at its edge is nobody's.
+    const sunk = 0.6 * smooth(0.4, 0.75, Math.abs(s.turned?.turn || 0)), sink = m => { for (let i = 14; i < m.length; i += 16) m[i] -= sunk; return m; };
     for (const r of s.riders) {
       const { p, off, dir, up, roll } = this.#stance(r), { x, y } = p;
       const mine = r.me && this.bars > 0, q = mine ? [w / 2, 0, 1, 1e3] : view.project(x, y, p.z + 0.04) || (this.bars ? this.nearView.project(x, y, p.z + 1) : null);
@@ -604,7 +606,7 @@ export class World3D {
       const ahead = [Math.sin(dir) * Math.cos(up), Math.cos(dir) * Math.cos(up), Math.sin(up)];
       out.push({ r, q, at, off, turned, ahead, look, close: !r.ghost && (mine || q[2] < view.near + LONG), fine: this.detail > 0 && !this.plain && q[3] > FINE,
         // As the camera comes onto my bike the rest of me fades (whole) right before it is where I am, and my arms go to where I see them from there.
-        bones: stand(null), own: mine && stand([...eyesAt(lowOf(r)), smooth(0.85, 1, this.bars)]), whole: mine ? 1 - smooth(0.8, 0.95, this.bars) : 0 });
+        bones: stand(null), own: mine && sink(stand([...eyesAt(lowOf(r)), smooth(0.85, 1, this.bars)])), whole: mine ? 1 - smooth(0.8, 0.95, this.bars) : 0 });
     }
     return out;
   }

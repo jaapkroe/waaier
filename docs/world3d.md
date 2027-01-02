@@ -823,7 +823,8 @@ them is drawn last, through the same lens beginning nearer (`nearBy` in
 
 A drag takes the camera round you, or from your bike turns your head
 (`dragged`, `turnedBy`); a tap sets it straight again. Beside you it comes
-nearer and sees wider, as there may be houses along the road.
+nearer and sees wider, as there may be houses along the road. From your bike your
+arms and bars go down out of the picture as you look aside.
 
 ## The drawn road
 
