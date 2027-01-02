@@ -185,6 +185,7 @@ type profile struct {
 	Est   bool    `json:"est,omitempty"`  // the FTP is a guess from level and weight
 	MaxHr int     `json:"maxhr"`          // the rider's own maximum heart rate; 0: not given (the app sends no guess)
 	Lthr  int     `json:"lthr,omitempty"` // the threshold heart rate, for a ceiling of it (clock.Lt)
+	Beat  int     `json:"beat,omitempty"` // the same as the rider's own last rides have it, of who turned that on: for the coach to hold today against
 	Own   float64 `json:"own,omitempty"`  // the rider's own level in a workout, on top of the coach's
 	Color int     `json:"color"`
 	Woman bool    `json:"woman,omitempty"` // the rider is drawn as a woman
@@ -248,6 +249,9 @@ func (p *profile) clean() {
 	}
 	if p.Lthr != 0 {
 		p.Lthr = min(220, max(80, p.Lthr))
+	}
+	if p.Beat != 0 {
+		p.Beat = min(220, max(80, p.Beat))
 	}
 	if p.Own != 0 {
 		p.Own = clamp(p.Own, 0.8, 1.2)

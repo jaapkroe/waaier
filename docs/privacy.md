@@ -60,6 +60,12 @@ geschat is), je drempelhartslag, en je maximale hartslag als je die zelf
 invulde. Tijdens de rit ook je vermogen, trapfrequentie, hartslag, snelheid,
 waar je rijdt, en je tijden.
 
+Zet je *Mijn gewone hartslag delen* aan bij Instellingen, dan rekent je toestel
+uit je ritten van de laatste acht weken één getal uit: hoe snel je hart klopt
+rond je FTP. De groep krijgt dat getal, zodat de coach ziet of hetzelfde
+vermogen je vandaag meer kost dan anders. Je ritten zelf blijven op je toestel.
+Het staat uit tot je het aanzet, en de server bewaart het alleen in het geheugen.
+
 Je gewicht en je leeftijd krijgt de groep niet. Een geschatte FTP komt uit je
 gewicht en je niveau, dus die is afgerond op 25 W. Een geschatte maximale
 hartslag komt uit je leeftijd, dus die blijft op je toestel. Je rijdt zelf ook
@@ -300,6 +306,12 @@ Your group sees your name, your colour, your rider and what it wears, your FTP
 (and whether it is estimated), your threshold heart rate, and your maximum heart
 rate if you filled it in. During the ride also your power, cadence, heart rate,
 speed, where you ride, and your times.
+
+Turn on *Share my usual heart rate* in Settings, and your device works out one
+number from your rides of the last eight weeks: how fast your heart beats around
+your FTP. The group gets that number, so that the coach sees whether the same
+power costs you more today than usual. The rides themselves stay on your device.
+It is off until you turn it on, and the server keeps it in memory only.
 
 The group does not get your weight and your age. An estimated FTP comes from
 your weight and your level, so it is rounded to 25 W. An estimated maximum heart

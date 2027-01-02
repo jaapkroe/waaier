@@ -13,7 +13,7 @@ import { mateScreen } from './screens/mate.js';
 import { passSheet, showPass } from './screens/pass.js';
 import { rideScreen } from './screens/ride.js';
 import { list, summary } from './screens/rides.js';
-import { Session, keep, profile, unbook } from './session.js';
+import { Session, keep, learnBeat, myFtp, profile, unbook } from './session.js';
 import { Recorder } from './engine/recorder.js';
 import { me, saveMe, store } from './store.js';
 import { cue } from './sound.js';
@@ -97,6 +97,7 @@ async function open(code) {
   if (!store.get('rules')) { safety(m => m.agreeSheet(() => open(code))); return; }
   note(T('Verbinden…', 'Connecting…', 'Verbinden…', 'Connexion…'), { ms: 8000 });
   net.join(code, profile());
+  if (me.tells) learnBeat();
 }
 
 // A ride alone, or the one the room has started. Who leads it without a
@@ -389,8 +390,10 @@ sensors.watch(() => {
 call.onchange(() => shown?.refresh?.());
 
 export function changeMe(patch) {
+  const ftp = myFtp();
   saveMe(patch);
   if (net.room) net.profile(profile());
+  if (me.tells && myFtp() !== ftp) learnBeat(); // its line goes by the FTP
   app.session?.renew();
   shown?.refresh?.();
 }

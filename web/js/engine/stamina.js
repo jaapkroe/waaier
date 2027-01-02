@@ -6,6 +6,9 @@
 export const RESERVE = 70;
 const AN_HOUR = 3600; // s at the FTP that take all there is in the legs
 const SMOOTH = 30;    // s over which the watts count for the legs, as for NP, and after which the heart follows them
+const SETTLE = 120;   // s ridden at the start that say nothing of the heart: it is still on its way up
+const TELLS = 300;    // s with a heart rate to expect at least, to say how the heart beats
+const RIDES = 3;      // rides at least that say so, for a line of one's own
 const MODEL = [120, 3600]; // s between which the FTP and the reserve say what one can hold
 
 // A rider's ride, a second at a time.
@@ -29,6 +32,23 @@ export class Stamina {
 // The heart rate that goes with a share of the FTP, of the threshold heart rate: the line through the edges of Coggan's zones, which
 // give both. Null outside them: under half the FTP, over 105% of it, and of who gave no heart rate to count with.
 export const usual = (share, lthr) => (lthr > 0 && share >= 0.5 && share <= 1.05 ? lthr * (0.273 + 0.74 * share) : null);
+
+// Of each second of a ride, [watts, beats], by a rider's `slow` of it, what the heart did and what one expects of it, [beats, expected]: those
+// that tell, with lthr 1 as shares of the threshold; null of too few.
+export function beside(seconds, lthr) {
+  const out = seconds.slice(SETTLE).map(([slow, hr]) => [hr, usual(slow, lthr)]).filter(([hr, aim]) => hr > 0 && aim);
+  return out.length < TELLS ? null : out;
+}
+
+// A rider's own line, from their rides ([[watts, beats] a second]): the threshold heart rate that puts the line above through the middle
+// one of them, at the FTP they have now; 0 of too few rides that tell.
+export function ownLine(rides, ftp) {
+  const lines = rides.map(ride => {
+    const s = new Stamina(ftp), got = beside(ride.map(([w, hr]) => { s.add(w); return [s.slow, hr]; }), 1);
+    return got && got.reduce((t, x) => t + x[0], 0) / got.reduce((t, x) => t + x[1], 0);
+  }).filter(Boolean).sort((a, b) => a - b);
+  return lines.length < RIDES ? 0 : Math.round(lines[Math.floor(lines.length / 2)]);
+}
 
 // The watts the FTP says one can hold for so many seconds, as a share of it; null where it says nothing.
 export const holds = secs => (secs >= MODEL[0] && secs <= MODEL[1] ? 1 + RESERVE / secs : null);

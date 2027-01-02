@@ -78,7 +78,8 @@ letters. Who coaches sees each one's watts against the target, their heart rate
 in its zones beside the one to expect, an estimate of what is left in the legs
 and their power curve; a table of everyone's numbers to sort, and every interval
 against its target, during the ride and after it, also as a file for a
-spreadsheet. No plan today?
+spreadsheet. If you choose to share how your heart usually beats, they see it
+beside your own earlier rides. No plan today?
 Set a goal of your own on any ride: watts, cadence or heart rate. No idea what
 your FTP is? There is a test for that, and it hurts.
 

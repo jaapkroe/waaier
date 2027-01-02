@@ -2,7 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { best } from '../web/js/engine/recorder.js';
-import { Stamina, curve, holds, usual } from '../web/js/engine/stamina.js';
+import { Stamina, curve, holds, ownLine, usual } from '../web/js/engine/stamina.js';
 import { Study } from '../web/js/engine/study.js';
 import { Team } from '../web/js/engine/team.js';
 import { WORKOUTS, loose, rampFtp, stairsOf } from '../web/js/engine/workout.js';
@@ -84,4 +84,15 @@ test('how far the heart beats from what one expects, only once it has settled an
   go(200, Math.round(usual(0.75, 170)) + 8);
   assert.equal(s.numbers('a', x).beats, 8);
   assert.equal(s.numbers('a', { ftp: 200 }).beats, null, 'of who gave no threshold or maximum');
+  assert.equal(s.numbers('a', { ...x, beat: 180 }).beats, 0, 'against one’s own earlier rides, where those are shared');
+});
+
+// A heart that beats as if its threshold were 158: a ride of it says so, whatever the watts.
+test('the usual heart rate of a rider’s own rides: the middle of three or more that tell something', () => {
+  const past = (share, lthr, secs = 900) => Array.from({ length: secs }, () => [200 * share, Math.round(usual(share, lthr))]);
+  const rides = [past(0.6, 158), past(0.75, 158), past(0.9, 175)];
+  assert.equal(ownLine(rides, 200), 158, 'one off day does not move it');
+  assert.equal(ownLine(rides.slice(1), 200), 0, 'two are too few');
+  assert.equal(ownLine([...rides.slice(1), past(0.7, 158, 300)], 200), 0, 'too short a ride tells nothing');
+  assert.equal(ownLine([...rides.slice(1), past(0.7, 158).map(([w]) => [w, 0])], 200), 0, 'nor does one without heart rate');
 });

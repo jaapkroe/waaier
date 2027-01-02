@@ -3,7 +3,7 @@ import { sensors, supported } from '../ble/sensors.js';
 import { dial } from '../dial.js';
 import { LEVELS, fits } from '../engine/workout.js';
 import { changeMe } from '../main.js';
-import { myFtp, myMaxHr, setOwn } from '../session.js';
+import { learnBeat, myBeat, myFtp, myMaxHr, setOwn } from '../session.js';
 import { screenTab } from '../hud.js';
 import { me, store } from '../store.js';
 import { T, btn, choice, fill, fmt, h, named, note, relive, sheet, stepper, toggle } from '../ui.js';
@@ -130,6 +130,23 @@ export function profileSheet(app, { first = false, then } = {}) {
     const lthr = field(T('Drempel', 'Threshold', 'Schwelle', 'Seuil'), ask('lthr'),
       number('lthr', T('Drempelhartslag', 'Threshold heart rate', 'Schwellenpuls', 'Fréquence cardiaque au seuil'),
         100, 220, '', { free: Math.round(0.9 * myMaxHr()), show: unset }));
+    // How my heart usually beats, for the coach: off until turned on here, and what it says of me.
+    const told = h('p', { class: 'hint', 'aria-live': 'polite' }), tell = () => { told.textContent = !me.tells ? '' : myBeat()
+      ? T(`De groep krijgt: ${myBeat()} slagen rond je FTP.`, `The group gets: ${myBeat()} beats around your FTP.`, `Die Gruppe bekommt: ${myBeat()} Schläge rund um deine FTP.`,
+        `Le groupe reçoit : ${myBeat()} battements autour de ta FTP.`)
+      : T('Nog niet genoeg ritten met hartslag: het begint bij drie in acht weken.', 'Not enough rides with heart rate yet: it starts at three in eight weeks.',
+        'Noch nicht genug Fahrten mit Puls: Es beginnt bei drei in acht Wochen.', 'Pas encore assez de sorties avec fréquence cardiaque : il en faut trois en huit semaines.'); };
+    const tells = toggle(T('Mijn gewone hartslag delen', 'Share my usual heart rate', 'Meinen üblichen Puls teilen', 'Partager ma FC habituelle'),
+      T('Zo ziet de coach of hetzelfde vermogen je vandaag meer kost dan anders. Je toestel rekent uit je laatste ritten één getal uit: hoe snel je hart klopt rond je FTP. '
+        + 'Je groep krijgt dat getal, je ritten niet.',
+      'So the coach sees whether the same power costs you more today than usual. Your device works out one number from your last rides: '
+        + 'how fast your heart beats around your FTP. Your group gets that number, not your rides.',
+      'So sieht der Coach, ob dich dieselbe Leistung heute mehr kostet als sonst. Dein Gerät berechnet aus deinen letzten Fahrten eine Zahl: '
+        + 'wie schnell dein Herz rund um deine FTP schlägt. Deine Gruppe bekommt diese Zahl, deine Fahrten nicht.',
+      'Le coach voit ainsi si la même puissance te coûte plus que d’habitude. Ton appareil tire un seul nombre de tes dernières sorties : '
+        + 'à quelle vitesse ton cœur bat autour de ta FTP. Ton groupe reçoit ce nombre, pas tes sorties.'),
+      me.tells, v => { set({ tells: v }); learnBeat().then(() => draw()); });
+    tell();
     // How strong, as one plain choice: picked, the FTP is guessed from it
     // again, and the best minute of a test goes with the FTP it gave.
     const level = h('div', { class: 'field tall' }, named(T('Niveau', 'Level', 'Niveau', 'Niveau'),
@@ -208,7 +225,7 @@ export function profileSheet(app, { first = false, then } = {}) {
         [['rider', T('Renner', 'Rider', 'Fahrer', 'Cycliste')], ['body', T('Vorm', 'Fitness', 'Fitness', 'Forme')], ['ride', T('Rijden', 'Riding', 'Fahren', 'Rouler')],
         ['view', T('Beeld', 'View', 'Ansicht', 'Image')], ['screen', T('Scherm', 'Screen', 'Display', 'Écran')]], tab, v => { tab = v; draw(); })),
       tab === 'rider' && [who, closet.view(set)],
-      tab === 'body' && [percent, weight, ftp, !s && level, map, h('h3', {}, T('Hartslag', 'Heart rate', 'Puls', 'Fréquence cardiaque')), maxhr, age, lthr],
+      tab === 'body' && [percent, weight, ftp, !s && level, map, h('h3', {}, T('Hartslag', 'Heart rate', 'Puls', 'Fréquence cardiaque')), maxhr, age, lthr, tells, told],
       // The devices first: one that dropped out is connected again, or swapped, here.
       tab === 'ride' && [h('h3', {}, T('Trainer en sensoren', 'Trainer and sensors', 'Trainer und Sensoren', 'Home-trainer et capteurs')), fill(kit, kitOf(app)),
         h('h3', {}, T('De trainer', 'The trainer', 'Der Trainer', 'Le home-trainer')), follows, steep, gears],

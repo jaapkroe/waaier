@@ -97,7 +97,7 @@ func (r *room) stay(now time.Time) json.RawMessage {
 	}
 	for _, p := range r.riders {
 		o := stayRider{ID: p.ID, Key: p.key, Person: p.person, Profile: p.profile, There: p.There, Times: p.Times, Mate: p.mate, MateR: p.mateR}
-		o.Profile.MaxHr, o.Profile.Lthr = 0, 0
+		o.Profile.MaxHr, o.Profile.Lthr, o.Profile.Beat = 0, 0, 0
 		if p.pos != nil {
 			o.At = &p.pos[0]
 		}

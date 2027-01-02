@@ -2,7 +2,7 @@
 // numbers, the intervals, the changes, what each has left and the slices of a
 // graph, for the coach to judge by. No DOM.
 import { best, normalized } from './recorder.js';
-import { Stamina, curve, usual } from './stamina.js';
+import { Stamina, beside, curve, usual } from './stamina.js';
 import { AIM, HR, RPM, STEP, W } from './team.js';
 import { judge, powerMargin } from './workout.js';
 
@@ -12,8 +12,10 @@ const some = a => a.filter(x => x > 0);
 const DRIFT = 1200;  // s ridden at least for the drift of the heart rate, 20 minutes
 const SETTLE = 120;  // s at the start that are no part of it: the heart is still on its way up
 const RUN = 30;      // s: the average now, and the one before it that it is held against
-const TELLS = 300;   // s with a heart rate to expect at least, to say how far from it the heart beats
 export const SOME = 200; // W: the FTP of who gave none
+
+// The threshold heart rate the one to expect counts with: as the rider's own rides have it, where they tell (beat, session.js), else as given.
+const lineOf = ({ beat = 0, lthr = 0 }) => beat || lthr;
 
 export class Study {
   constructor(team) { this.team = team; this.made = new Map(); }
@@ -37,8 +39,9 @@ export class Study {
   // The power curve of a rider's ride so far, over times up to `to` seconds (curve() in stamina.js).
   curve(id, to) { return curve(this.team.ridden(id).filter(Boolean).map(x => x[W]), to); }
 
-  // A rider's ride so far in numbers; null before it began. ftp: in watts, maxhr and lthr: 0 when not given.
-  numbers(id, { ftp, maxhr = 0, lthr = 0 }) {
+  // A rider's ride so far in numbers; null before it began. ftp: in watts, maxhr, lthr and beat: 0 when not given.
+  numbers(id, x) {
+    const { ftp, maxhr = 0 } = x;
     const got = this.team.ridden(id).filter(Boolean);
     if (!got.length) return null;
     const rest = this.stamina(id, ftp).filter(Boolean).map(x => x[0]);
@@ -46,20 +49,14 @@ export class Study {
     return { secs, power: Math.round(mean(w)), np, if: ftp ? np / ftp : 0, tss: ftp ? Math.round((secs * np * np) / (ftp * ftp * 36)) : 0,
       kj: Math.round(w.reduce((a, b) => a + b, 0) / 1000), cadence: Math.round(mean(some(got.map(x => x[RPM])))),
       hr, top: Math.max(0, ...hearts), share: maxhr ? hr / maxhr : 0, drift: drift(got), ...onTarget(got),
-      left: rest.at(-1), lowest: rest.reduce((a, b) => Math.min(a, b)), beats: this.#beats(id, ftp, lthr),
+      left: rest.at(-1), lowest: rest.reduce((a, b) => Math.min(a, b)), beats: this.#beats(id, ftp, lineOf(x)),
       best5: best(w, 5), best60: best(w, 60), best300: best(w, 300), best1200: best(w, 1200) };
   }
 
   // How many beats a minute the heart was over what one expects of the watts (usual() in stamina.js), on average; null of too little to tell.
   #beats(id, ftp, lthr) {
-    const a = this.riders.get(id), off = [];
-    let rode = 0;
-    this.stamina(id, ftp).forEach((x, i) => {
-      if (!x || rode++ < SETTLE || !a[i][HR]) return;
-      const aim = usual(x[2], lthr);
-      if (aim) off.push(a[i][HR] - aim);
-    });
-    return off.length < TELLS ? null : Math.round(mean(off));
+    const a = this.riders.get(id), got = beside(this.stamina(id, ftp).flatMap((x, i) => (x ? [[x[2], a[i][HR]]] : [])), lthr);
+    return got && Math.round(mean(got.map(([hr, aim]) => hr - aim)));
   }
 
   // What changed: the watts and the heart of the last half minute against the one before it, and how long a rider has
@@ -110,15 +107,15 @@ export class Study {
 
   // For a graph: the last `span` seconds (all of them: 0) in at most n slices, each {t: its middle, w, rpm, hr, aim,
   // left, legs, usual: the heart rate to expect}, a value null where there was none; the same seconds for every rider, so that they can
-  // be held beside each other. x: the rider's ftp and lthr, for the last three.
-  slices(id, span = 0, n = 120, { ftp = 0, lthr = 0 } = {}) {
+  // be held beside each other. x: the rider's ftp, lthr and beat, for the last three.
+  slices(id, span = 0, n = 120, x = {}) {
     const a = this.riders.get(id) || [], from = span ? Math.max(0, this.secs - span) : 0, all = (span || this.secs) || 1, many = Math.min(n, all);
-    const made = this.stamina(id, ftp);
+    const made = this.stamina(id, x.ftp), line = lineOf(x);
     return Array.from({ length: many }, (_, i) => {
-      const [x, y] = [i, i + 1].map(k => from + Math.floor((k * all) / many)), part = a.slice(x, y).filter(Boolean);
+      const [start, end] = [i, i + 1].map(k => from + Math.floor((k * all) / many)), part = a.slice(start, end).filter(Boolean);
       const of = (k, zero) => { const v = zero ? part.map(p => p[k]) : some(part.map(p => p[k])); return v.length ? mean(v) : null; };
-      const rest = made.slice(x, y).filter(Boolean), has = k => (rest.length ? mean(rest.map(p => p[k])) : null);
-      return { t: (x + y) / 2, w: of(W, true), rpm: of(RPM), hr: of(HR), aim: of(AIM), left: has(0), legs: has(1), usual: usual(has(2) || 0, lthr) };
+      const rest = made.slice(start, end).filter(Boolean), has = k => (rest.length ? mean(rest.map(p => p[k])) : null);
+      return { t: (start + end) / 2, w: of(W, true), rpm: of(RPM), hr: of(HR), aim: of(AIM), left: has(0), legs: has(1), usual: usual(has(2) || 0, line) };
     });
   }
 }

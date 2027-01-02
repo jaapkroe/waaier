@@ -76,14 +76,14 @@ const HINTS = {
     + 'gleich hoch.',
   'Les barres sont la puissance, dans la couleur de sa zone, la ligne au-dessus la cible, les tirets la FTP ; dessous, la fréquence cardiaque. Même hauteur pour tous au '
     + 'même % de FTP.'),
-  heart: () => T('De balken zijn de hartslag in de kleur van zijn zone. De lijn erover is de hartslag die bij deze watts te verwachten is, van de drempelhartslag. '
-    + 'Grijs: geen maximale hartslag opgegeven.',
-  'The bars are the heart rate in its zone’s colour. The line over them is the heart rate to expect at these watts, from the threshold heart rate. Grey: no maximum '
-    + 'heart rate given.',
-  'Die Balken sind der Puls in der Farbe seiner Zone. Die Linie darüber ist der Puls, der bei diesen Watt zu erwarten ist, nach dem Schwellenpuls. Grau: kein '
-    + 'Maximalpuls angegeben.',
-  'Les barres sont la fréquence cardiaque, dans la couleur de sa zone. La ligne au-dessus est celle qu’on attend à ces watts, selon la fréquence au seuil. Gris : '
-    + 'pas de maximum indiqué.'),
+  heart: () => T('De balken zijn de hartslag in de kleur van zijn zone. De lijn erover is de hartslag die bij deze watts te verwachten is: '
+    + 'van eigen eerdere ritten als de renner die deelt, anders van de drempelhartslag. Grijs: geen maximale hartslag opgegeven.',
+  'The bars are the heart rate in its zone’s colour. The line over them is the heart rate to expect at these watts: '
+    + 'from their own earlier rides if the rider shares that, else from the threshold heart rate. Grey: no maximum heart rate given.',
+  'Die Balken sind der Puls in der Farbe seiner Zone. Die Linie darüber ist der Puls, der bei diesen Watt zu erwarten ist: '
+    + 'nach eigenen früheren Fahrten, wenn der Fahrer das teilt, sonst nach dem Schwellenpuls. Grau: kein Maximalpuls angegeben.',
+  'Les barres sont la fréquence cardiaque, dans la couleur de sa zone. La ligne au-dessus est celle qu’on attend à ces watts : '
+    + 'selon ses propres sorties si le cycliste les partage, sinon selon la fréquence au seuil. Gris : pas de maximum indiqué.'),
   stamina: () => T('De balken zijn wat iemand nu nog over heeft. De lijn erboven is waar dat na rustig rijden weer op uitkomt: die zakt de hele rit. Een schatting '
     + 'uit de watts en de FTP.',
     'The bars are what someone has left now. The line above is what that comes back to after easy riding: it sinks all ride long. An estimate from the watts and the FTP.',
@@ -110,16 +110,20 @@ const ABOUT = {
   'Liegen die Balken auf oder unter der Linie, kostet diese Leistung nicht mehr als üblich. Liegen sie darüber, kostet sie mehr: durch Müdigkeit, einen schwächeren Tag, '
     + 'Wärme, zu wenig Trinken oder Kaffee.',
   'Barres sur la ligne ou dessous : cette puissance ne coûte pas plus que d’habitude. Au-dessus, elle coûte plus : fatigue, jour sans, chaleur, trop peu à boire, ou café.'),
-  T('De lijn komt uit een tabel die voor iedereen gelijk is, met de eigen drempelhartslag erin. Bij de een ligt het hart er altijd wat boven, bij de ander eronder. '
+  T('Deelt iemand de gewone hartslag (Instellingen, Vorm), dan gaat de lijn door de eigen laatste ritten. Anders komt hij uit een tabel die voor iedereen gelijk is.'
+    + ' Bij de een ligt het hart er altijd wat boven, bij de ander eronder. '
     + 'Vergelijk iemand dus met '
     + 'zichzelf: met een vorige rit, of met het begin van deze.',
-  'The line comes from a table that is the same for all, with one’s own threshold heart rate in it. One heart always beats a little above it, another below. So '
+  'If someone shares their usual heart rate (Settings, Fitness), the line runs through their own last rides. Else it comes from a table that is the same for all.'
+    + ' One heart always beats a little above it, another below. So '
     + 'compare someone with '
     + 'themselves: with an earlier ride, or the start of this one.',
-  'Die Linie kommt aus einer Tabelle, die für alle gleich ist, mit dem eigenen Schwellenpuls. Ein Herz liegt immer etwas darüber, ein anderes darunter. Vergleiche '
+  'Teilt jemand den üblichen Puls (Einstellungen, Fitness), geht die Linie durch die eigenen letzten Fahrten. Sonst kommt sie aus einer Tabelle, die für alle gleich ist.'
+    + ' Ein Herz liegt immer etwas darüber, ein anderes darunter. Vergleiche '
     + 'also jeden mit '
     + 'sich selbst: mit einer früheren Fahrt oder dem Anfang dieser.',
-  'La ligne vient d’un tableau identique pour tous, avec la fréquence au seuil de chacun. Un cœur est toujours un peu au-dessus, un autre en dessous. Compare donc chacun à '
+  'Si quelqu’un partage sa FC habituelle (Réglages, Forme), la ligne suit ses dernières sorties. Sinon, elle vient d’un tableau identique pour tous.'
+    + ' Un cœur est toujours un peu au-dessus, un autre en dessous. Compare donc chacun à '
     + 'lui-même : à une sortie précédente, ou au début de celle-ci.')],
   stamina: () => [T('Twee voorraden samen. De ene gaat op boven de FTP, in een minuut of zes op 120%, en vult zich weer als iemand rustig rijdt. De andere zit in de '
     + 'benen en komt deze rit '
@@ -178,7 +182,8 @@ export function graphs(team, { span = 0, pick = true, hue }) {
   const whole = (x, n) => ({
     power: () => [T(`gem. ${n.power} W`, `avg ${n.power} W`, `Ø ${n.power} W`, `moy. ${n.power} W`), `NP ${n.np} W`, n.hr > 0 && `♡ ${n.hr}`, n.cadence > 0 && `${n.cadence} rpm`],
     heart: () => (n.hr ? [T(`♡ gem. ${n.hr}`, `♡ avg ${n.hr}`, `♡ Ø ${n.hr}`, `♡ moy. ${n.hr}`), T(`hoogste ${n.top}`, `highest ${n.top}`, `höchster ${n.top}`, `max. ${n.top}`),
-      n.beats != null && signed(n.beats, '') + T(' t.o.v. verwacht', ' vs expected', ' ggü. erwartet', ' vs attendue'),
+      n.beats != null && signed(n.beats, '') + (x.beat ? T(' t.o.v. eigen ritten', ' vs own rides', ' ggü. eigenen Fahrten', ' vs ses sorties')
+        : T(' t.o.v. verwacht', ' vs expected', ' ggü. erwartet', ' vs attendue')),
       !heartOf(x) && T('geen max. opgegeven', 'no max given', 'kein Max. angegeben', 'pas de max. indiqué')] : []),
     stamina: () => [T(`nu ${share(n.left)}`, `now ${share(n.left)}`, `jetzt ${share(n.left)}`, `${share(n.left)} maintenant`), T(`laagste ${share(n.lowest)}`,
       `lowest ${share(n.lowest)}`, `niedrigste ${share(n.lowest)}`, `plus bas ${share(n.lowest)}`), estimated(x)],

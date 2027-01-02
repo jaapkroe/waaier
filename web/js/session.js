@@ -56,9 +56,24 @@ export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
 // coach sees my heart rate then in beats only, and my ride without heart
 // rate zones (sum); my own heart targets keep the guess from the age.
 const told = () => ({ ftp: myFtp(), maxhr: me.maxhr || 0, lthr: me.lthr || Math.round(0.9 * (me.maxhr || 0)) });
+// How my heart usually beats, for the coach to hold today's against, of who turned that on (me.tells): the threshold heart rate my last
+// rides speak for (ownLine in engine/stamina.js), 0 without. Only that number leaves the device.
+const [BACK, LAST] = [56 * 864e5, 10]; // ms and rides it looks back
+let beat = 0;
+export const myBeat = () => (me.tells ? beat : 0);
+export async function learnBeat() {
+  beat = 0;
+  if (me.tells) try {
+    const ids = (await rides.ids()).filter(id => id > Date.now() - BACK).sort((a, b) => b - a).slice(0, LAST);
+    const [{ ownLine }, all] = await Promise.all([import('./engine/stamina.js'), Promise.all(ids.map(rides.get))]);
+    beat = ownLine(all.filter(r => r && !r.meta?.demo).map(r => r.samples.map(x => [x[1], x[3]])), myFtp());
+  } catch (e) { console.warn('my usual heart rate:', e); }
+  net.profile(profile());
+}
 // My name as the others see it, also without one.
 export const myName = () => me.name || '?';
 export const profile = () => ({ name: myName(), ...told(), est: !me.ftp, color: me.color, ...looksOf(me), ready: sensors.ready,
+  ...(myBeat() ? { beat: myBeat() } : {}),
   ...(sensors.ready && !sensors.demo && sensors.slots.trainer?.state !== 'on' ? { meter: true } : {}),
   ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
 // My own level in a group's workout, a little above or below the coach's,

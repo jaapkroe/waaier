@@ -640,7 +640,7 @@ function roomRace(r) {
   return { line: train ? 0 : raceLength(r.plan.finish, road), even: !!r.plan.even, segs: train || !road ? [] : segments(road), riders };
 }
 
-const withLthr = x => ({ ...x, lthr: net.room?.riders.find(r => r.id === x.id)?.lthr || Math.round(0.9 * (x.maxhr || 0)) });
+const withHeart = x => { const r = net.room?.riders.find(y => y.id === x.id); return { ...x, lthr: r?.lthr || Math.round(0.9 * (x.maxhr || 0)), beat: r?.beat || 0 }; };
 
 // After the ride: everyone's ride side by side, as each phone sent it (sum);
 // the watts only for who leads. Shown as the numbers come in. watched: for
@@ -660,9 +660,9 @@ export function groupSheet(watched = false) {
     const kept = lead && team && last?.code === net.code && last.ride === r.ride && sums.some(x => last.team?.ridden(x.id).length) ? last : null;
     if (kept) mine ||= team.views({ ...kept, team: team.study(kept.team) }, ['sum', T('Samen', 'Overview', 'Überblick', 'Aperçu')], { hue, done: true });
     const shown = kept && mine.all.some(([k]) => k === look) ? look : 'sum';
-    const save = () => csvFile(sums.map(withLthr), kept ? team.columns(team.study(kept.team), kept.reps) : []);
-    // The threshold heart rate a rider's numbers after the ride are without, of who is still here.
-    if (shown !== 'sum') mine.made(shown).update(sums.map(withLthr));
+    const save = () => csvFile(sums.map(withHeart), kept ? team.columns(team.study(kept.team), kept.reps) : []);
+    // What of the heart a rider's numbers after the ride are without, of who is still here.
+    if (shown !== 'sum') mine.made(shown).update(sums.map(withHeart));
     return [
       kept && h('div', { class: 'cb-views' }, choice(T('Wat je ziet', 'What you see', 'Was du siehst', 'Ce que tu vois'), mine.all, shown, k => { look = k; draw(); })),
       shown !== 'sum' && mine.made(shown).el,

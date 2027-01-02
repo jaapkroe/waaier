@@ -5,7 +5,7 @@
 // About two minutes: node test/ui/coach.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
+import { demo, launch, legs, pastRides, peek, rider, serve, sleep } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -28,13 +28,27 @@ try {
   const riders = [anna, bert, carla];
   for (const r of riders) await demo(r.page);
   await until('three ready', () => peek(p.page, '(app, net) => net.room.riders.filter(x => x.ready).length === 3'));
+  const open = r => r.page.locator('dialog[open]').last();
+  // Carla lets the coach compare today with her own earlier rides: only once she turns it on, and only one number.
+  await pastRides(carla.page);
+  const beat = () => peek(p.page, "(app, net) => net.room.riders.find(x => x.name === 'Carla').beat");
+  assert.equal(await beat(), undefined, 'off until turned on');
+  await carla.page.locator('.gear-btn, .me-btn').first().click();
+  await open(carla).getByRole('radio', { name: 'Fitness', exact: true }).click();
+  const share = carla.page.getByRole('switch', { name: 'Share my usual heart rate' });
+  await share.click();
+  await carla.page.getByText(/^The group gets: \d+ beats around your FTP\.$/).waitFor();
+  await until('her usual heart rate at the coach', async () => (await beat()) > 120);
+  await share.scrollIntoViewIfNeeded();
+  await shot(carla, 'phone-share');
+  await carla.page.keyboard.press('Escape');
+  console.log('ok  how a rider’s heart usually beats reaches the coach only once the rider shares it');
   await p.page.getByRole('radio', { name: 'Training' }).click();
   await p.page.getByRole('button', { name: /Start de rit/ }).click();
   await p.page.locator('.cboard').waitFor();
   let board = p.page.locator('.cboard');
   const row = name => board.locator('.cb-row', { hasText: name }).locator('.cb-state');
   const says = async name => (await row(name).innerText()).replace(/\s+/g, ' ');
-  const open = r => r.page.locator('dialog[open]').last();
   const spoken = r => r.page.evaluate(() => document.querySelector('.shout.show strong')?.textContent || '');
   const aim = r => peek(r.page, '(app) => app.session.target().watts');
   await until('each on target', async () => { for (const n of ['Anna', 'Bert', 'Carla']) if (!/^op doel doel \d+ W$/.test(await says(n))) return false; return true; });

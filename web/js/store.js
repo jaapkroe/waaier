@@ -14,9 +14,9 @@ export const store = {
 // (none chosen) takes the first this server has (source() in
 // screens/picture.js). Whether photos show at all is the picture, store 'view'.
 // woman, skin, hair and kit (engine/kit.js): how I am drawn (view/rider3d.js's lookOf), 0 or none by my kit's seed, else my name;
-// color: my jersey's, of COLOURS there.
+// color: my jersey's, of COLOURS there. tells: a group hears how my heart usually beats (myBeat in session.js).
 const DEFAULT = { name: '', kg: 75, level: 'some', ftp: 0, maxhr: 0, age: 0, lthr: 0, map: 0, color: Math.floor(Math.random() * COLOURS.length), steep: 1, erg: true, street: 'off',
-  woman: false, skin: 0, hair: 0, kit: {} };
+  tells: false, woman: false, skin: 0, hair: 0, kit: {} };
 const saved = store.get('me');
 // Before the age was asked, everyone had 185 unasked: that was a guess.
 if (saved && saved.age === undefined && saved.maxhr === 185) saved.maxhr = 0;

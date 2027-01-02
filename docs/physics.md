@@ -453,7 +453,11 @@ of the threshold heart rate (0.273 + 0.74 · p), the line through the edges of
 Coggan's zones, which give both the power and the heart rate; p follows the watts
 with 30 s delay, as the heart does, and it counts from 50 to 105% of the FTP. A
 heart that beats above it pays more for the same watts: tired, hot, short of
-water, or a lesser day. Everyone has a distance to that line of their own, so it
-says most beside an earlier ride of the same rider, or the start of this one.
+water, or a lesser day. Everyone has a distance to that line of their own. Who
+shares it has the line through their own rides: the phone finds the threshold
+that fits each of the last ten rides in eight weeks, at the FTP of now, and
+sends the middle one, from three rides on (`ownLine`; the setting is off at
+first). Without it the line says most beside an earlier ride of the same rider,
+or the start of this one.
 The mean distance is in the table, after the first two minutes and from five
 minutes of it on. Of who gave neither a maximum nor a threshold there is none.
