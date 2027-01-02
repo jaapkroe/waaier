@@ -23,7 +23,7 @@ is. The code of a message is in `room.go` and `hub.go`, on the app's side in
 | `join {code, mate}` | come in as a rider's second screen |
 | `mate {new}` | ask for the key of a second screen; `new` makes another one, and ends the old |
 | `remote {op}` | from a second screen, the only thing it may send: `mic`, `cam`, `call` or `hangup` |
-| `me {rider}` | who I am: name, colour, looks (`woman`, `skin`, `hair`, `kit`: the numbers of `engine/kit.js`), FTP (`est` when it is a guess), maximum and threshold heart rate (`lthr`), `beat` (how my heart usually beats, only of who turned that on), `ready`, `meter`, `own` (my own level in a workout) and `watch`. Never a weight |
+| `me {rider}` | who I am: name, colour, looks (`woman`, `skin`, `hair`, `kit`: the numbers of `engine/kit.js`), FTP (`est` when it is a guess), maximum and threshold heart rate (`lthr`), `beat` (how my heart usually beats, only of who turned that on), `pzones` and `hzones` (the edges of zones of my own, if I set them), `ready`, `meter`, `own` (my own level in a workout) and `watch`. Never a weight |
 | `plan`, `route`, `start`, `stop` | the host's or the coach's; `start {ride}`, of a ride that waits: [wait for nobody any more](#the-start) |
 | `pass {pass}` | anyone's proof from a store, for [the whole group](#the-hosts-pass) |
 | `way {ride, way}` | who leads, while the group explores: [what changes on the road ahead](#exploring-together) |

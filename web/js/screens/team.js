@@ -3,7 +3,7 @@
 // from what this device kept of the ride (engine/team.js). The same after the
 // ride, in the group's overview. Facts, for the coach to judge: no advice.
 import { holds } from '../engine/stamina.js';
-import { SOME, Study } from '../engine/study.js';
+import { SOME, Study, given } from '../engine/study.js';
 import { hrBounds, hrZone, zoneOf } from '../engine/workout.js';
 import { T, ZONES, choice, fill, fmt, h, headed, icon, info } from '../ui.js';
 import { svg } from './graphs.js';
@@ -29,14 +29,15 @@ const stepsOf = (parts, k, y) => svg('path', { class: 'aim-line',
 const across = (n, y, cls) => svg('line', { x1: 0, x2: n, y1: y, y2: y, class: cls });
 
 // The power of slices (Team's), a bar each in its zone's colour, with the target as a line over them and a dashed one at the FTP. top: of the FTP.
-function powerPlot(parts, ftp, top, cls = '') {
+function powerPlot(parts, { ftp, pzones: own }, top, cls = '') {
+  ftp ||= SOME;
   const n = parts.length, y = w => 100 - Math.min(100, (w / ftp / top) * 100);
-  return plotOf(n, 'power ' + cls, ...barsOf(parts, 'w', y, w => ZONES[zoneOf(w, ftp)]), across(n, y(ftp), 'ftp'), stepsOf(parts, 'aim', y));
+  return plotOf(n, 'power ' + cls, ...barsOf(parts, 'w', y, w => ZONES[zoneOf(w, ftp, 0, own)]), across(n, y(ftp), 'ftp'), stepsOf(parts, 'aim', y));
 }
 
-// What a rider's heart rate zones count with, as on their own screen: the threshold where they gave one (the app sends 90% of the maximum
-// of who gave none), else the maximum; null of who gave neither.
-const heartOf = x => (x.maxhr > 0 || x.lthr > 0 ? { max: x.maxhr, lthr: x.lthr === Math.round(0.9 * x.maxhr) ? 0 : x.lthr || 0 } : null);
+// What a rider's heart rate zones count with, as on their own screen: the threshold where they gave one, else the maximum, or zones of their
+// own; null of who gave none of these.
+const heartOf = x => (x.maxhr > 0 || x.lthr > 0 ? { max: x.maxhr, lthr: given(x), own: x.hzones } : null);
 const beatsAt = x => { const top = x.maxhr || x.lthr / 0.9 || LOOSE; return v => 100 - Math.min(1, Math.max(0, (v / top - HEART[0]) / (HEART[1] - HEART[0]))) * 100; };
 // The heart rate as bars in the colours of its zones, grey of who gave no maximum, a faint line at each zone's edge, and as a line over them
 // the heart rate one expects of the watts; low: small, with the bars alone.
@@ -61,7 +62,7 @@ function curvePlot(parts, ftp, range) {
 const CURVE_LINES = [0.5, 1, 2, 4];
 
 // The last five minutes of a rider's power, small, for their row.
-export const trace = (team, x) => powerPlot(team.slices(x.id, 300, 60), x.ftp || SOME, TOP + 0.2, 'mini');
+export const trace = (team, x) => powerPlot(team.slices(x.id, 300, 60, x), x, TOP + 0.2, 'mini');
 
 const SPANS = () => [[300, '5 min'], [1200, '20 min'], [0, T('Hele rit', 'Whole ride', 'Ganze Fahrt', 'Toute la sortie')]];
 // What the large graph is of; the small one under it is the heart rate, or under another the power.
@@ -77,20 +78,24 @@ const HINTS = {
   'Les barres sont la puissance, dans la couleur de sa zone, la ligne au-dessus la cible, les tirets la FTP ; dessous, la fréquence cardiaque. Même hauteur pour tous au '
     + 'même % de FTP.'),
   heart: () => T('De balken zijn de hartslag in de kleur van zijn zone. De lijn erover is de hartslag die bij deze watts te verwachten is: '
-    + 'van eigen eerdere ritten als de renner die deelt, anders van de drempelhartslag. Grijs: geen maximale hartslag opgegeven.',
+    + 'van eigen eerdere ritten als de renner die deelt, anders van de drempelhartslag, en zonder die van de eerste minuten van deze rit. Grijs: geen maximale hartslag opgegeven.',
   'The bars are the heart rate in its zone’s colour. The line over them is the heart rate to expect at these watts: '
-    + 'from their own earlier rides if the rider shares that, else from the threshold heart rate. Grey: no maximum heart rate given.',
+    + 'from their own earlier rides if the rider shares that, else from the threshold heart rate, and without that from the first minutes of this ride. '
+    + 'Grey: no maximum heart rate given.',
   'Die Balken sind der Puls in der Farbe seiner Zone. Die Linie darüber ist der Puls, der bei diesen Watt zu erwarten ist: '
-    + 'nach eigenen früheren Fahrten, wenn der Fahrer das teilt, sonst nach dem Schwellenpuls. Grau: kein Maximalpuls angegeben.',
+    + 'nach eigenen früheren Fahrten, wenn der Fahrer das teilt, sonst nach dem Schwellenpuls, und ohne den nach den ersten Minuten dieser Fahrt. '
+    + 'Grau: kein Maximalpuls angegeben.',
   'Les barres sont la fréquence cardiaque, dans la couleur de sa zone. La ligne au-dessus est celle qu’on attend à ces watts : '
-    + 'selon ses propres sorties si le cycliste les partage, sinon selon la fréquence au seuil. Gris : pas de maximum indiqué.'),
+    + 'selon ses propres sorties si le cycliste les partage, sinon selon la fréquence au seuil, et sans elle selon les premières minutes de cette sortie. '
+    + 'Gris : pas de maximum indiqué.'),
   stamina: () => T('De balken zijn wat iemand nu nog over heeft. De lijn erboven is waar dat na rustig rijden weer op uitkomt: die zakt de hele rit. Een schatting '
-    + 'uit de watts en de FTP.',
-    'The bars are what someone has left now. The line above is what that comes back to after easy riding: it sinks all ride long. An estimate from the watts and the FTP.',
-    'Die Balken sind, was jemand jetzt noch übrig hat. Die Linie darüber ist, worauf das nach lockerem Fahren zurückkommt: Sie sinkt die ganze Fahrt. Eine Schätzung '
-      + 'aus Watt und FTP.',
-    'Les barres sont ce qu’il reste maintenant. La ligne au-dessus est le niveau retrouvé après avoir roulé doucement : elle baisse toute la sortie. Une estimation '
-      + 'selon les watts et la FTP.'),
+    + 'uit de watts en uit wat die het hart vandaag kosten.',
+  'The bars are what someone has left now. The line above is what that comes back to after easy riding: it sinks all ride long. An estimate from the watts '
+    + 'and from what they cost the heart today.',
+  'Die Balken sind, was jemand jetzt noch übrig hat. Die Linie darüber ist, worauf das nach lockerem Fahren zurückkommt: Sie sinkt die ganze Fahrt. Eine Schätzung '
+    + 'aus den Watt und daraus, was sie das Herz heute kosten.',
+  'Les barres sont ce qu’il reste maintenant. La ligne au-dessus est le niveau retrouvé après avoir roulé doucement : elle baisse toute la sortie. Une estimation '
+    + 'selon les watts et ce qu’ils coûtent au cœur aujourd’hui.'),
   curve: () => T('Het beste gemiddelde vermogen van deze rit over elke tijd, van 5 seconden af. De streepjes zijn wat iemand met deze FTP kan volhouden, van 2 '
     + 'minuten tot een uur: '
     + 'komt de lijn erboven, dan is de FTP hoger dan opgegeven.',
@@ -110,21 +115,14 @@ const ABOUT = {
   'Liegen die Balken auf oder unter der Linie, kostet diese Leistung nicht mehr als üblich. Liegen sie darüber, kostet sie mehr: durch Müdigkeit, einen schwächeren Tag, '
     + 'Wärme, zu wenig Trinken oder Kaffee.',
   'Barres sur la ligne ou dessous : cette puissance ne coûte pas plus que d’habitude. Au-dessus, elle coûte plus : fatigue, jour sans, chaleur, trop peu à boire, ou café.'),
-  T('Deelt iemand de gewone hartslag (Instellingen, Vorm), dan gaat de lijn door de eigen laatste ritten. Anders komt hij uit een tabel die voor iedereen gelijk is.'
-    + ' Bij de een ligt het hart er altijd wat boven, bij de ander eronder. '
-    + 'Vergelijk iemand dus met '
-    + 'zichzelf: met een vorige rit, of met het begin van deze.',
-  'If someone shares their usual heart rate (Settings, Fitness), the line runs through their own last rides. Else it comes from a table that is the same for all.'
-    + ' One heart always beats a little above it, another below. So '
-    + 'compare someone with '
-    + 'themselves: with an earlier ride, or the start of this one.',
-  'Teilt jemand den üblichen Puls (Einstellungen, Fitness), geht die Linie durch die eigenen letzten Fahrten. Sonst kommt sie aus einer Tabelle, die für alle gleich ist.'
-    + ' Ein Herz liegt immer etwas darüber, ein anderes darunter. Vergleiche '
-    + 'also jeden mit '
-    + 'sich selbst: mit einer früheren Fahrt oder dem Anfang dieser.',
-  'Si quelqu’un partage sa FC habituelle (Réglages, Forme), la ligne suit ses dernières sorties. Sinon, elle vient d’un tableau identique pour tous.'
-    + ' Un cœur est toujours un peu au-dessus, un autre en dessous. Compare donc chacun à '
-    + 'lui-même : à une sortie précédente, ou au début de celle-ci.')],
+  T('Het telt alleen de minuten waarin iemand gelijkmatig rijdt, na de eerste vijf. Deelt iemand de gewone hartslag (Instellingen, Vorm), dan zie je ook of het een '
+    + 'mindere dag is. Zonder die en zonder drempelhartslag zie je alleen of het in deze rit meer gaat kosten.',
+  'It counts only the minutes someone rides evenly, after the first five. If they share their usual heart rate (Settings, Fitness), you also see whether it is a '
+    + 'lesser day. Without that and without a threshold heart rate, you only see whether it comes to cost more during this ride.',
+  'Es zählen nur die Minuten, in denen jemand gleichmäßig fährt, nach den ersten fünf. Teilt jemand den üblichen Puls (Einstellungen, Fitness), siehst du auch, ob es ein '
+    + 'schwächerer Tag ist. Ohne ihn und ohne Schwellenpuls siehst du nur, ob es während dieser Fahrt mehr kostet.',
+  'Seules comptent les minutes roulées régulièrement, après les cinq premières. Si quelqu’un partage sa FC habituelle (Réglages, Forme), tu vois aussi si c’est un '
+    + 'jour sans. Sans elle et sans fréquence au seuil, tu vois seulement si l’effort coûte de plus en plus pendant cette sortie.')],
   stamina: () => [T('Twee voorraden samen. De ene gaat op boven de FTP, in een minuut of zes op 120%, en vult zich weer als iemand rustig rijdt. De andere zit in de '
     + 'benen en komt deze rit '
     + 'niet terug: een uur op FTP maakt hem leeg, op 75% ruim drie uur.',
@@ -137,12 +135,22 @@ const ABOUT = {
   'Deux réserves en une. La première se vide au-dessus de la FTP, en six minutes environ à 120%, et se remplit quand on roule doucement. La seconde est dans les '
     + 'jambes et ne revient pas '
     + 'pendant la sortie : une heure à la FTP la vide, un peu plus de trois heures à 75%.'),
-  T('Het is zo goed als de FTP klopt. Rijdt iemand op 0% gewoon door, dan staat die te laag. De schatting weet niets van een slechte dag: kijk daarvoor naar de hartslag.',
-    'It is as good as the FTP is right. If someone rides on at 0%, theirs is set too low. The estimate knows nothing of a bad day: look at the heart rate for that.',
-    'Sie ist so gut, wie die FTP stimmt. Fährt jemand bei 0% einfach weiter, steht sie zu niedrig. Von einem schlechten Tag weiß die Schätzung nichts: Schau dafür auf den Puls.',
-    'Elle vaut ce que vaut la FTP. Si quelqu’un continue à 0%, la sienne est trop basse. L’estimation ne sait rien d’un mauvais jour : regarde pour cela la '
-      + 'fréquence cardiaque.')],
+  T('Vandaag 90% betekent: dezelfde watts kosten het hart nu wat anders 11% meer watts kosten. Beide voorraden gaan dan sneller op, en een doel van 90% voelt als 100%. '
+    + 'Een paar procent erboven of eronder is gewoon: de hartslag verschilt van dag tot dag. Boven 100% telt niet mee, want een lage hartslag kan ook vermoeidheid zijn.',
+  'Today 90% means: the same watts now cost the heart what 11% more watts cost at other times. Both stores then run out faster, and a target of 90% feels like 100%. '
+    + 'A few per cent either way is normal: the heart rate differs from day to day. Over 100% does not count, as a low heart rate can be tiredness too.',
+  'Heute 90% heißt: Dieselben Watt kosten das Herz jetzt, was sonst 11% mehr Watt kosten. Beide Vorräte leeren sich dann schneller, und ein Ziel von 90% fühlt sich wie '
+    + '100% an. Ein paar Prozent darüber oder darunter sind normal: Der Puls schwankt von Tag zu Tag. Über 100% zählt nicht, denn ein niedriger Puls kann auch Müdigkeit sein.',
+  'Aujourd’hui 90% veut dire : les mêmes watts coûtent au cœur ce que coûtent d’habitude 11% de watts en plus. Les deux réserves se vident alors plus vite, et une cible de '
+    + '90% paraît être à 100%. Quelques pour cent d’écart sont normaux : la FC varie d’un jour à l’autre. Au-delà de 100%, rien ne change : une FC basse peut aussi '
+    + 'être de la fatigue.'),
+  T('Het is zo goed als de FTP klopt. Rijdt iemand op 0% gewoon door, dan staat die te laag. Zonder hartslagmeter telt alleen het vermogen.',
+    'It is as good as the FTP is right. If someone rides on at 0%, theirs is set too low. Without a heart rate sensor only the power counts.',
+    'Sie ist so gut, wie die FTP stimmt. Fährt jemand bei 0% einfach weiter, steht sie zu niedrig. Ohne Pulssensor zählt nur die Leistung.',
+    'Elle vaut ce que vaut la FTP. Si quelqu’un continue à 0%, la sienne est trop basse. Sans capteur de FC, seule la puissance compte.')],
 };
+const LESS = 0.95; // of the FTP: under it a rider's row says what it is today; nearer, it is a day like another
+const todayOf = v => T(`vandaag ${fmt.pct(v)} van FTP`, `today ${fmt.pct(v)} of FTP`, `heute ${fmt.pct(v)} der FTP`, `${fmt.pct(v)} de la FTP aujourd’hui`);
 const estimated = x => x.est && T('FTP geschat', 'FTP estimated', 'FTP geschätzt', 'FTP estimée');
 
 // Everyone's graphs, the same seconds and the same heights for all, so that one can be held beside another. A tap or the pointer
@@ -175,7 +183,7 @@ export function graphs(team, { span = 0, pick = true, hue }) {
     if (kind === 'curve') return watts.join(' · ');
     if (kind === 'heart') return [beats || '♡ –', p.usual && T(`verwacht ${Math.round(p.usual)}`, `expected ${Math.round(p.usual)}`, `erwartet ${Math.round(p.usual)}`,
       `attendue ${Math.round(p.usual)}`), ...watts].filter(Boolean).join(' · ');
-    if (kind === 'stamina') return [p.left !== null && share(p.left), p.legs !== null && after(p.legs), ...watts].filter(Boolean).join(' · ');
+    if (kind === 'stamina') return [p.left !== null && share(p.left), p.legs !== null && after(p.legs), p.today && todayOf(p.today), ...watts].filter(Boolean).join(' · ');
     return [...watts, p.aim > 0 && T(`doel ${Math.round(p.aim)}`, `target ${Math.round(p.aim)}`, `Ziel ${Math.round(p.aim)}`, `cible ${Math.round(p.aim)}`), beats,
       p.rpm && `${Math.round(p.rpm)} rpm`].filter(Boolean).join(' · ');
   };
@@ -183,10 +191,11 @@ export function graphs(team, { span = 0, pick = true, hue }) {
     power: () => [T(`gem. ${n.power} W`, `avg ${n.power} W`, `Ø ${n.power} W`, `moy. ${n.power} W`), `NP ${n.np} W`, n.hr > 0 && `♡ ${n.hr}`, n.cadence > 0 && `${n.cadence} rpm`],
     heart: () => (n.hr ? [T(`♡ gem. ${n.hr}`, `♡ avg ${n.hr}`, `♡ Ø ${n.hr}`, `♡ moy. ${n.hr}`), T(`hoogste ${n.top}`, `highest ${n.top}`, `höchster ${n.top}`, `max. ${n.top}`),
       n.beats != null && signed(n.beats, '') + (x.beat ? T(' t.o.v. eigen ritten', ' vs own rides', ' ggü. eigenen Fahrten', ' vs ses sorties')
-        : T(' t.o.v. verwacht', ' vs expected', ' ggü. erwartet', ' vs attendue')),
+        : given(x) ? T(' t.o.v. verwacht', ' vs expected', ' ggü. erwartet', ' vs attendue')
+          : T(' t.o.v. het begin', ' vs the start', ' ggü. dem Beginn', ' vs le début')),
       !heartOf(x) && T('geen max. opgegeven', 'no max given', 'kein Max. angegeben', 'pas de max. indiqué')] : []),
     stamina: () => [T(`nu ${share(n.left)}`, `now ${share(n.left)}`, `jetzt ${share(n.left)}`, `${share(n.left)} maintenant`), T(`laagste ${share(n.lowest)}`,
-      `lowest ${share(n.lowest)}`, `niedrigste ${share(n.lowest)}`, `plus bas ${share(n.lowest)}`), estimated(x)],
+      `lowest ${share(n.lowest)}`, `niedrigste ${share(n.lowest)}`, `plus bas ${share(n.lowest)}`), n.today && todayOf(n.today), estimated(x)],
     curve: () => [[60, n.best60], [300, n.best300], [1200, n.best1200]].map(([s, w]) => w > 0 && `${s / 60} min ${w} W`).concat(estimated(x)),
   })[kind]().filter(Boolean).join(' · ') || '–';
   const read = () => {
@@ -244,8 +253,8 @@ export function graphs(team, { span = 0, pick = true, hue }) {
     for (const [x, ps] of all) {
       const c = cards.get(x.id), ftp = x.ftp || SOME, own = ps.map(p => p.hr).filter(Boolean), y = beatsAt(x), heart = heartOf(x);
       c.parts = ps;
-      fill(c.large, kind === 'power' ? powerPlot(ps, ftp, top) : kind === 'heart' ? heartPlot(ps, x) : staminaPlot(ps));
-      fill(c.small, kind === 'power' ? own.length > 0 && heartPlot(ps, x, true) : powerPlot(ps, ftp, top, 'low'));
+      fill(c.large, kind === 'power' ? powerPlot(ps, x, top) : kind === 'heart' ? heartPlot(ps, x) : staminaPlot(ps));
+      fill(c.small, kind === 'power' ? own.length > 0 && heartPlot(ps, x, true) : powerPlot(ps, x, top, 'low'));
       c.small.parentNode.hidden = kind === 'power' && !own.length;
       axis(c, kind === 'power' ? [[`${ftp} W`, 100 - 100 / top]] : kind === 'stamina' ? [['50%', 50]] : (heart ? hrBounds(heart) : [120, 150]).map(v => [Math.round(v), y(v)]));
       c.time.classList.remove('at');
@@ -291,23 +300,24 @@ const COLUMNS = () => [
     'Combien de pulsations en plus coûtent les mêmes watts dans la seconde moitié, à partir de 20 minutes. Au-delà de 5%, on fatigue ou on boit trop peu.'),
   n => n.drift ?? -1, n => (n.drift == null ? '–' : signed(Math.round(n.drift * 100), '%'))],
   [T('♡ ± verwacht', '♡ ± expected', '♡ ± erwartet', '♡ ± attendue'),
-    T('Hoeveel slagen per minuut de hartslag boven (+) of onder (−) die ligt die bij de watts te verwachten is, gemiddeld. Vergelijk iemand met zichzelf: met een '
-      + 'vorige rit. Alleen van wie '
-      + 'een maximale of drempelhartslag opgaf.',
-    'How many beats a minute the heart rate is above (+) or below (−) the one to expect at these watts, on average. Compare someone with themselves: with an earlier '
-      + 'ride. Only of who gave a '
-      + 'maximum or threshold heart rate.',
-    'Wie viele Schläge pro Minute der Puls über (+) oder unter (−) dem liegt, der bei den Watt zu erwarten ist, im Schnitt. Vergleiche jeden mit sich selbst: mit '
-      + 'einer früheren Fahrt. Nur '
-      + 'bei wem Maximal- oder Schwellenpuls angegeben ist.',
-    'De combien de battements par minute la fréquence dépasse (+) celle qu’on attend à ces watts, ou reste dessous (−), en moyenne. Compare chacun à lui-même : à '
-      + 'une sortie précédente. '
-      + 'Seulement pour qui a indiqué une fréquence maximale ou au seuil.'),
+    T('Hoeveel slagen per minuut de hartslag boven (+) of onder (−) die ligt die bij de watts te verwachten is, gemiddeld: van eigen eerdere ritten, anders van de '
+      + 'drempelhartslag, anders van het begin van deze rit.',
+    'How many beats a minute the heart rate is above (+) or below (−) the one to expect at these watts, on average: from their own earlier rides, else from the '
+      + 'threshold heart rate, else from the start of this ride.',
+    'Wie viele Schläge pro Minute der Puls über (+) oder unter (−) dem liegt, der bei den Watt zu erwarten ist, im Schnitt: nach eigenen früheren Fahrten, sonst nach '
+      + 'dem Schwellenpuls, sonst nach dem Beginn dieser Fahrt.',
+    'De combien de battements par minute la fréquence dépasse (+) celle qu’on attend à ces watts, ou reste dessous (−), en moyenne : selon ses propres sorties, sinon '
+      + 'la fréquence au seuil, sinon le début de cette sortie.'),
   n => n.beats ?? -Infinity, n => (n.beats == null ? '–' : signed(n.beats, ''))],
-  [T('stamina', 'stamina', 'Stamina', 'réserve'), T('Wat iemand nu nog over heeft, en het laagste in deze rit: een schatting uit de watts en de FTP.',
-    'What someone has left now, and the lowest in this ride: an estimate from the watts and the FTP.', 'Was jemand jetzt noch übrig hat, und das Niedrigste dieser '
-      + 'Fahrt: eine Schätzung aus '
-      + 'Watt und FTP.', 'Ce qu’il reste maintenant, et le plus bas de cette sortie : une estimation selon les watts et la FTP.'),
+  [T('FTP vandaag', 'FTP today', 'FTP heute', 'FTP du jour'), T('Hoeveel van de FTP er vandaag is, zoals het hart het zegt: 90% is dat dezelfde watts meer kosten dan '
+    + 'anders. Een paar procent verschil is gewoon.',
+  'How much of the FTP there is today, as the heart has it: at 90% the same watts cost more than usual. A few per cent off is normal.',
+  'Wie viel von der FTP heute da ist, wie das Herz es zeigt: Bei 90% kosten dieselben Watt mehr als sonst. Ein paar Prozent Abweichung sind normal.',
+  'La part de la FTP disponible aujourd’hui, selon le cœur : à 90%, les mêmes watts coûtent plus que d’habitude. Quelques pour cent d’écart sont normaux.'),
+  n => n.today ?? -1, n => (n.today ? fmt.pct(n.today) : '–')],
+  [T('stamina', 'stamina', 'Stamina', 'réserve'), T('Wat iemand nu nog over heeft, en het laagste in deze rit: een schatting uit de watts en de hartslag.',
+    'What someone has left now, and the lowest in this ride: an estimate from the watts and the heart rate.', 'Was jemand jetzt noch übrig hat, und das Niedrigste '
+      + 'dieser Fahrt: eine Schätzung aus Watt und Puls.', 'Ce qu’il reste maintenant, et le plus bas de cette sortie : une estimation selon les watts et la FC.'),
   n => n.left, n => `${fmt.pct(n.left)} · ${fmt.pct(n.lowest)}`],
   ['rpm', T('De gemiddelde trapfrequentie, zolang iemand trapt.', 'The average cadence, while pedalling.', 'Die mittlere Trittfrequenz, solange jemand tritt.',
     'La cadence moyenne, en pédalant.'), n => n.cadence, n => plain(n.cadence)],
@@ -323,7 +333,7 @@ const COLUMNS = () => [
 ];
 
 const ANY = ['drift', 'beats', 'on', 'left', 'lowest']; // 0 and less are values too, not a number that is missing
-const SHARES = ['if', 'drift', 'share', 'left', 'lowest']; // not in whole numbers
+const SHARES = ['if', 'today', 'drift', 'share', 'left', 'lowest']; // not in whole numbers
 
 // Of one rider, each number with its name under it. → {el, update(rider)}
 export function facts(numbers) {
@@ -342,6 +352,7 @@ export function columns(team, reps) {
     [T('Hoogste hartslag', 'Highest heart rate', 'Höchster Puls', 'FC la plus haute'), of(n => n.top)],
     [T('Drift hartslag (%)', 'Heart rate drift (%)', 'Pulsdrift (%)', 'Dérive FC (%)'), of(n => n.drift && Math.round(n.drift * 100))],
     [T('Hartslag boven verwacht', 'Heart rate over expected', 'Puls über erwartet', 'FC au-dessus de l’attendue'), of(n => n.beats)],
+    [T('FTP vandaag (%)', 'FTP today (%)', 'FTP heute (%)', 'FTP du jour (%)'), of(n => n.today && Math.round(n.today * 100))],
     [T('Stamina aan het eind (%)', 'Stamina at the end (%)', 'Stamina am Ende (%)', 'Réserve à la fin (%)'), of(n => Math.round(n.left * 100))],
     [T('Laagste stamina (%)', 'Lowest stamina (%)', 'Niedrigste Stamina (%)', 'Réserve la plus basse (%)'), of(n => Math.round(n.lowest * 100))],
     ...reps.flatMap((_, i) => { const name = T(`Interval ${i + 1}`, `Interval ${i + 1}`, `Intervall ${i + 1}`, `Intervalle ${i + 1}`);
@@ -465,8 +476,9 @@ export function views({ team, w, reps }, first, o) {
 
 // What is left, and what changed of late, in a few words and arrows: off target for how long, the watts and the heart against half a minute ago.
 export function changed(team, x) {
-  const { id, ftp } = x, { secs, way } = team.off(id), c = team.change(id), left = team.stamina(id, ftp).at(-1)?.[0], out = [];
+  const { id } = x, { secs, way } = team.off(id), c = team.change(id), [left, , , today] = team.stamina(id, x).out.at(-1) || [], out = [];
   if (left != null) out.push(`${T('stamina', 'stamina', 'Stamina', 'réserve')} ${fmt.pct(left)}`);
+  if (today < LESS) out.push(todayOf(today));
   const under = Math.floor(secs / 5) * 5;
   if (secs >= 10) out.push(way > 0 ? T(`${fmt.time(under)} onder doel`, `${fmt.time(under)} under target`, `${fmt.time(under)} unter Ziel`, `${fmt.time(under)} sous la cible`)
     : T(`${fmt.time(under)} boven doel`, `${fmt.time(under)} over target`, `${fmt.time(under)} über Ziel`, `${fmt.time(under)} au-dessus`));

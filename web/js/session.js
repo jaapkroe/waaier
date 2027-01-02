@@ -38,11 +38,12 @@ export const gearOf = g => 1.12 ** g;
 export const gearsOn = () => store.get('gears') === true || sensors.has('buttons');
 
 // Until it is set, the FTP is a guess from the level and the weight, to 25 W
-// (ftpFor); the maximum heart rate one from the age (or 185); the threshold
-// heart rate 90% of the maximum.
-export const myFtp = () => me.ftp || W.ftpFor(me.level, me.kg, me.age);
+// (ftpFor); the maximum heart rate is 185, or one from the age of who gave that
+// while it was still asked; the threshold heart rate is where zone 5 of my own
+// zones starts, else 90% of the maximum.
+export const myFtp = () => me.ftp || W.ftpFor(me.level, me.kg);
 export const myMaxHr = () => me.maxhr || (me.age ? W.tanaka(me.age) : 185);
-export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
+export const myLthr = () => me.lthr || me.hzones?.[3] || Math.round(0.9 * myMaxHr());
 // est: the FTP is a guess, for the coach and the others to know; the
 // threshold heart rate for a ceiling of it; watch: no place on the road.
 // meter: ready with a power meter only, no trainer, for the lobby to say so.
@@ -54,8 +55,10 @@ export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
 // (sum) agree, and tell no more. A maximum heart rate the group hears only of
 // my own, else 0, and a threshold only of my own or of that maximum: the
 // coach sees my heart rate then in beats only, and my ride without heart
-// rate zones (sum); my own heart targets keep the guess from the age.
-const told = () => ({ ftp: myFtp(), maxhr: me.maxhr || 0, lthr: me.lthr || Math.round(0.9 * (me.maxhr || 0)) });
+// rate zones (sum); my own heart targets keep the guess. Zones of my own go too:
+// the coach sees me in their colours.
+const told = () => ({ ftp: myFtp(), maxhr: me.maxhr || 0, lthr: me.lthr || me.hzones?.[3] || Math.round(0.9 * (me.maxhr || 0)),
+  ...(me.pzones ? { pzones: me.pzones } : {}), ...(me.hzones ? { hzones: me.hzones } : {}) });
 // How my heart usually beats, for the coach to hold today's against, of who turned that on (me.tells): the threshold heart rate my last
 // rides speak for (ownLine in engine/stamina.js), 0 without. Only that number leaves the device.
 const [BACK, LAST] = [56 * 864e5, 10]; // ms and rides it looks back
@@ -712,7 +715,7 @@ export class Session {
       const g = told();
       this.sum = sumOf(this.rec.samples, stats(this.rec.samples, this.rec.meta.ftp),
         { ftp: me.ftp ? this.rec.meta.ftp : Math.round(this.rec.meta.ftp / 25) * 25, map: this.rec.meta.map, maxhr: g.maxhr, lthr: me.lthr || 0,
-          on: this.hit.on, aimed: this.hit.aimed });
+          pzones: me.pzones, hzones: me.hzones, on: this.hit.on, aimed: this.hit.aimed });
     }
     const race = this.race();
     const partners = (this.room || this.seenRoom)?.riders.filter(r => r.id !== this.you && !r.bot && !r.watch).map(r => r.name) || [];

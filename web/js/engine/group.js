@@ -33,13 +33,13 @@ export class OnTarget {
 
 // A ride in the numbers of the group's overview (sum, docs/server.md): from
 // the recorder's samples, [t, power, cadence, hr, v, d, ...], and its stats.
-// Heart rate zones only of a maximum or threshold that is known (not 0).
-export function sumOf(samples, stats, { ftp, map = 0, maxhr = 0, lthr = 0, on = 0, aimed = 0 }) {
+// Heart rate zones only of a maximum or threshold that is known (not 0), or of one's own; pzones, hzones: those (me, store.js).
+export function sumOf(samples, stats, { ftp, map = 0, maxhr = 0, lthr = 0, pzones = null, hzones = null, on = 0, aimed = 0 }) {
   const zones = Array(7).fill(0);
   const hrzones = Array(5).fill(0);
   for (const s of samples) {
-    zones[zoneOf(s[1], ftp, map) - 1]++;
-    if (s[3] > 0 && (maxhr || lthr)) hrzones[hrZone(s[3], { max: maxhr, lthr }) - 1]++;
+    zones[zoneOf(s[1], ftp, map, pzones) - 1]++;
+    if (s[3] > 0 && (maxhr || lthr || hzones)) hrzones[hrZone(s[3], { max: maxhr, lthr, own: hzones }) - 1]++;
   }
   return { secs: stats.secs, dist: Math.round(stats.dist), power: stats.power, np: stats.np, hr: stats.hr, on, aimed, zones, hrzones };
 }

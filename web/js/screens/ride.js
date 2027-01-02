@@ -949,7 +949,7 @@ export function rideScreen(app) {
         + (jr ? '' : ' rpm') : undefined],
       // Under a ceiling, the ceiling; else the zone, of the threshold when it is known.
       hr: () => [v.hr === undefined ? none : String(v.hr), jh, t.hr ? T(`tot ${t.hr}`, `max ${t.hr}`, `bis ${t.hr}`, `max. ${t.hr}`) + (jh ? '' : ' bpm')
-        : v.hr && 'bpm · zone\u00a0' + hrZone(v.hr, { max: myMaxHr(), lthr: me.lthr })],
+        : v.hr && 'bpm · zone\u00a0' + hrZone(v.hr, { max: myMaxHr(), lthr: me.lthr, own: me.hzones })],
       kmh: () => [fmt.num(r.speed * 3.6, 1)], vam: () => [vam === null ? none : String(Math.round(vam))], vavg: () => [fmt.num((whole?.v || 0) * 3.6, 1)],
       slope: () => [course?.grade === undefined ? none : fmt.num(course.grade * 100, 1)],
       km: () => [fmt.km((r.d || 0) - (s.rec.samples[0]?.[5] ?? r.d ?? 0), 2)], time: () => [fmt.time(time)], clock: () => [fmt.clock(new Date())],
@@ -978,7 +978,7 @@ export function rideScreen(app) {
     }
     plot.update(sec, t);
 
-    el.style.setProperty('--zone', ZONES[zoneOf(t.watts || w, s.ride.ftp, s.map)]);
+    el.style.setProperty('--zone', ZONES[zoneOf(t.watts || w, s.ride.ftp, s.map, me.pzones)]);
     if (s.workout || t.watts) {
       const free = a && !a.done && loose(a.step) && (a.step.max ? T('Alles wat je hebt!', 'All you have!', 'Alles, was du hast!', 'À fond !')
         : T('Vrij rijden', 'Ride free', 'Frei fahren', 'Allure libre'));

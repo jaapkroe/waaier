@@ -38,6 +38,8 @@ test('the time in each zone: of power, of the FTP ridden with; of the heart, whe
   const hearts = [100, 125, 140, 160, 175, 0].map(b => sample(200, b));
   assert.deepEqual(H.hrTimes(hearts, { max: 190 }), [1, 1, 1, 1, 1], 'of the maximum; 0 is not measured');
   assert.deepEqual(H.hrTimes(hearts, { max: 190, lthr: 160 }), [2, 1, 0, 0, 2], 'of the threshold heart rate');
+  assert.deepEqual(H.hrTimes(hearts, { max: 190, own: [110, 120, 130, 170] }), [1, 0, 1, 2, 1], 'in zones of one’s own');
+  assert.deepEqual(H.zoneTimes(samples, 250, 0, [30, 50, 80, 95, 130, 200]), [0, 600, 0, 0, 300, 60, 5]);
 });
 
 test('the best efforts: 5 s, a minute, 5 and 20, also of a ride kept before it had them', () => {

@@ -394,7 +394,7 @@ try {
   await sv.page.getByRole('button', { name: /Samen rijden/ }).click();
   await sv.page.waitForSelector('.code');
   const ruud = await bare(await sv.page.textContent('.code'), 'Ruud', 11);
-  // Henk gave his age, not his maximum heart rate: the group hears none.
+  // Henk gave his age, when that was still asked, not his maximum heart rate: the group hears none.
   const henk = await rider(b, 'Henk', { kg: 82, age: 63, color: 1 }, { set, path: await sv.page.textContent('.code'), width: 390, height: 844 });
   all.push(henk);
   await demo(henk.page);

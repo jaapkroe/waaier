@@ -8,18 +8,18 @@ export const store = {
   set(k, v) { try { if (v === undefined) localStorage.removeItem(P + k); else localStorage.setItem(P + k, JSON.stringify(v)); return true; } catch { return false; } },
 };
 
-// 0 is not known: ftp, maxhr, age, lthr (threshold heart rate) and map (the
-// best minute of a ramp test). level: for the guess of the FTP until then.
+// 0 is not known: ftp, maxhr, lthr (threshold heart rate) and map (the
+// best minute of a ramp test). pzones, hzones: zones of my own, null without:
+// the % of the FTP up to which the first six of power go, the beats at which
+// 2 to 5 of the heart start. level: for the guess of the FTP until then.
 // street: where street view's photos come from, 'open' or 'google'; 'off'
 // (none chosen) takes the first this server has (source() in
 // screens/picture.js). Whether photos show at all is the picture, store 'view'.
 // woman, skin, hair and kit (engine/kit.js): how I am drawn (view/rider3d.js's lookOf), 0 or none by my kit's seed, else my name;
 // color: my jersey's, of COLOURS there. tells: a group hears how my heart usually beats (myBeat in session.js).
-const DEFAULT = { name: '', kg: 75, level: 'some', ftp: 0, maxhr: 0, age: 0, lthr: 0, map: 0, color: Math.floor(Math.random() * COLOURS.length), steep: 1, erg: true, street: 'off',
-  tells: false, woman: false, skin: 0, hair: 0, kit: {} };
+const DEFAULT = { name: '', kg: 75, level: 'some', ftp: 0, maxhr: 0, lthr: 0, map: 0, pzones: null, hzones: null, color: Math.floor(Math.random() * COLOURS.length),
+  steep: 1, erg: true, street: 'off', tells: false, woman: false, skin: 0, hair: 0, kit: {} };
 const saved = store.get('me');
-// Before the age was asked, everyone had 185 unasked: that was a guess.
-if (saved && saved.age === undefined && saved.maxhr === 185) saved.maxhr = 0;
 // Open photos were on for everyone ('free') before they were a choice: off
 // now, as nobody knows who chose them; who chooses street view is told
 // what it sends where (streetSheet in screens/picture.js).

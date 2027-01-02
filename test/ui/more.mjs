@@ -64,7 +64,7 @@ try {
   // now, in plain words, gives a guess of the FTP that follows the weight; or
   // one's own FTP. The rest is in the settings.
   assert.deepEqual(await a.page.locator('dialog .field > b, dialog .field > span > b, dialog [role=radiogroup], dialog [role=switch]')
-    .evaluateAll(l => l.map(e => e.getAttribute('aria-label') || e.textContent)), ['Naam', 'Je renner', 'Gewicht', 'Leeftijd', 'Hoe fiets je nu?', 'Hoe fiets je nu?']);
+    .evaluateAll(l => l.map(e => e.getAttribute('aria-label') || e.textContent)), ['Naam', 'Je renner', 'Gewicht', 'Hoe fiets je nu?', 'Hoe fiets je nu?']);
   // The name typed changes nothing of the rider drawn.
   const drawn = () => a.page.evaluate(async () => {
     const [{ lookFor }, { looksOf }, { myName }, { me }] = await Promise.all(['/js/view/rider3d.js', '/js/engine/kit.js', '/js/session.js', '/js/store.js'].map(f => import(f)));
@@ -123,7 +123,7 @@ try {
   await a.page.getByRole('textbox', { name: 'Gewicht' }).press('Escape');
   await a.page.getByRole('button', { name: 'FTP: minder' }).click();
   const m = await mine();
-  assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr], [61, 'fit', 205, 0, 0]);
+  assert.deepEqual([m.kg, m.level, m.ftp, m.maxhr], [61, 'fit', 205, 0]);
   await a.page.evaluate(() => localStorage.setItem('waaier.view', '"street"'));
   await a.page.getByRole('button', { name: 'Verder' }).click();
   const code = (await a.page.textContent('.code')).trim();
@@ -193,15 +193,35 @@ try {
   await v.page.getByText('Dit gaat van 50 tot 600.').waitFor();
   assert.equal(await dial.innerText(), '600 W');
   await v.page.getByRole('radio', { name: 'Wedstrijd' }).click();
-  // The age, not set: said in words, not a dash to read as a number. It
-  // guesses the heart, and a group hears none of either, nor a threshold of them.
-  const age = v.page.getByRole('button', { name: /^Leeftijd [^:]/ });
-  assert.equal(await age.getAttribute('aria-label'), 'Leeftijd niet ingevuld');
-  assert.equal(await age.locator('b').evaluate(e => getComputedStyle(e).textDecorationLine), 'none', 'no dotted line under it');
-  await v.page.getByRole('button', { name: 'Leeftijd: meer' }).click();
-  assert.notEqual(await age.locator('b').evaluate(e => getComputedStyle(e).textDecorationLine), 'none', 'a number to tap has it');
-  assert.match(await v.page.getByRole('button', { name: /^Maximale hartslag \d/ }).innerText(), /^180\s+geschat$/, '208 − 0.7 × 40');
+  // A threshold not set: said in words, not a dash to read as a number. The maximum is a guess, of which a group hears nothing,
+  // and the age is not asked: what one may guess by it is behind the ?.
+  const unset = v.page.getByRole('button', { name: /^Drempelhartslag [^:]/ });
+  assert.equal(await unset.getAttribute('aria-label'), 'Drempelhartslag niet ingevuld');
+  assert.equal(await unset.locator('b').evaluate(e => getComputedStyle(e).textDecorationLine), 'none', 'no dotted line under it');
+  assert.match(await v.page.getByRole('button', { name: /^Maximale hartslag \d/ }).innerText(), /^185\s+geschat$/);
+  assert.equal(await v.page.getByText('Leeftijd', { exact: true }).count(), 0);
+  await v.page.getByRole('button', { name: 'Uitleg: Maximum' }).or(v.page.getByRole('button', { name: 'Uitleg: Maximale hartslag' })).first().click();
+  await v.page.getByText(/208 min 0,7 keer je leeftijd\. Ben je 30, dan is dat 187; met 40 is het 180/).waitFor();
+  await v.page.keyboard.press('Escape');
   assert.deepEqual(await v.page.evaluate(async () => { const p = (await import('/js/session.js')).profile(); return [p.maxhr, p.lthr, 'age' in p]; }), [0, 0, false]);
+  // Zones of one's own: an edge takes the next along that it meets, a group hears them, zone 5 is the threshold; and back.
+  const mineOf = () => v.page.evaluate(async () => { const p = (await import('/js/session.js')).profile(); return [p.pzones, p.hzones, p.lthr]; });
+  assert.deepEqual(await mineOf(), [undefined, undefined, 0]);
+  await v.page.getByRole('button', { name: 'Vermogenszones: Standaard' }).click();
+  const zones = v.page.getByRole('dialog', { name: 'Vermogenszones' });
+  await zones.getByRole('button', { name: /^2 Duur ≤ 75%/ }).click();
+  await v.page.keyboard.type('92');
+  await v.page.keyboard.press('Enter');
+  assert.deepEqual((await mineOf())[0], [55, 92, 93, 105, 120, 150]);
+  await v.page.keyboard.press('Escape');
+  await v.page.getByRole('button', { name: 'Vermogenszones: Eigen' }).click();
+  await zones.getByRole('button', { name: 'Terug naar standaard' }).click();
+  await zones.getByRole('button', { name: /^2 Duur ≤ 75%/ }).waitFor();
+  await v.page.keyboard.press('Escape');
+  await v.page.getByRole('button', { name: 'Hartslagzones: Standaard' }).click();
+  await v.page.getByRole('dialog', { name: 'Hartslagzones' }).getByRole('button', { name: '4 Drempel: meer' }).click();
+  await v.page.keyboard.press('Escape');
+  assert.deepEqual(await mineOf(), [undefined, [111, 130, 148, 168], 168]);
   // The threshold heart rate says what it is, and its ? how to find it.
   await v.page.getByRole('button', { name: 'Uitleg: Drempelhartslag' }).click();
   await v.page.getByRole('dialog', { name: 'Drempelhartslag' }).getByText(/De gemiddelde hartslag van de laatste 20 minuten is je drempel/).waitFor();

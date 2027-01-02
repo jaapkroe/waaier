@@ -1,51 +1,74 @@
-// How much a rider has left, and the heart rate to expect of their watts:
-// estimates of the FTP and the watts alone, and of the threshold heart rate,
-// so that they can be made of every rider. docs/physics.md, "Stamina". No DOM.
+// How much a rider has left, by the watts and by what those watts cost the
+// heart today, and the heart rate to expect of them: estimates.
+// docs/physics.md, "Stamina". No DOM.
 
 // What one can do above the FTP before it is gone, in seconds at the FTP (W′, the anaerobic work capacity).
 export const RESERVE = 70;
 const AN_HOUR = 3600; // s at the FTP that take all there is in the legs
 const SMOOTH = 30;    // s over which the watts count for the legs, as for NP, and after which the heart follows them
-const SETTLE = 120;   // s ridden at the start that say nothing of the heart: it is still on its way up
-const TELLS = 300;    // s with a heart rate to expect at least, to say how the heart beats
+const STEADY = 180;   // s of much the same watts before the heart rate says what they cost: after a hard effort it stays up for minutes
+const EVEN = 0.1;     // of the FTP, much the same
+const CALM = 60;      // s of that on end: a change of the watts passes by it too
+const SETTLE = 300;   // s at the start that say nothing of the heart: it is still on its way up
+export const TELLS = 300; // s that tell before they count: for a rider's own line, and for how far from it the heart beats
+const SLOW = 300;     // s over which the FTP of today follows the heart
+const LEAST = 0.7;    // of the FTP, the least it can be today: under it the strap is wrong rather than the rider
 const RIDES = 3;      // rides at least that say so, for a line of one's own
 const MODEL = [120, 3600]; // s between which the FTP and the reserve say what one can hold
+const [REST, RISE] = [0.273, 0.74]; // the heart rate to expect, of the threshold heart rate: at no watts, and how much more at the FTP
 
-// A rider's ride, a second at a time.
+// The heart rate that goes with a share of the FTP, of the threshold heart rate: the line through the edges of Coggan's zones, which
+// give both. Null outside them: under half the FTP, over 105% of it, and of who gave no heart rate to count with.
+export const usual = (share, lthr) => (lthr > 0 && share >= 0.5 && share <= 1.05 ? lthr * (REST + RISE * share) : null);
+
+// A rider's ride, a second at a time. line: the threshold heart rate to expect by; 0: the one the start of this ride speaks for.
 export class Stamina {
-  constructor(ftp) { Object.assign(this, { ftp, reserve: 1, legs: 1, slow: 0, last: [], sum: 0 }); }
+  constructor(ftp, line = 0) {
+    Object.assign(this, { ftp, line, reserve: 1, legs: 1, slow: 0, even: 0, secs: 0, calm: 0, tells: false, last: [], sum: 0, n: 0, beats: 0, due: 0, did: 0, cost: 0 });
+  }
 
-  add(watts) {
-    const over = watts / this.ftp - 1;
+  add(watts, hr = 0) {
+    const share = watts / this.ftp;
+    this.slow += (share - this.slow) / SMOOTH;
+    this.even += (share - this.even) / STEADY;
+    this.calm = Math.abs(this.slow - this.even) < EVEN ? this.calm + 1 : 0;
+    this.tells = ++this.secs > SETTLE && this.calm > CALM && hr > 0 && usual(this.slow, 1) !== null;
+    if (this.tells) this.#heart(hr);
+    const now = this.ftp * Math.min(1, this.today ?? 1), over = watts / now - 1;
     // Above the FTP the reserve runs out; under it, it fills again, the faster the easier one rides and the emptier it is.
     this.reserve = over > 0 ? Math.max(0, this.reserve - over / RESERVE) : 1 - (1 - this.reserve) * Math.exp(over / RESERVE);
     this.last.push(watts);
     this.sum += watts - (this.last.length > SMOOTH ? this.last.shift() : 0);
-    this.legs = Math.max(0, this.legs - (this.sum / this.last.length / this.ftp) ** 4 / AN_HOUR);
-    this.slow += (watts / this.ftp - this.slow) / SMOOTH;
+    this.legs = Math.max(0, this.legs - (this.sum / this.last.length / now) ** 4 / AN_HOUR);
   }
 
+  // The share of the FTP ridden, beside the one that goes with this heart rate.
+  #heart(hr) {
+    if (!this.line) {
+      this.beats += hr;
+      this.due += usual(this.slow, 1);
+      if (++this.n === TELLS) this.line = this.beats / this.due;
+      return;
+    }
+    const cost = Math.max(0.3, (hr / this.line - REST) / RISE);
+    if (!this.cost) this.did = this.cost = this.slow;
+    this.did += (this.slow - this.did) / SLOW;
+    this.cost += (cost - this.cost) / SLOW;
+  }
+
+  // The FTP of today as a share of the one given, as the heart has it: 0.9 when 200 W cost what 222 W do otherwise. Null before it tells.
+  get today() { return this.cost ? Math.max(LEAST, this.did / this.cost) : null; }
   // What is left now, 0 to 1; legs is what it comes back to after easy riding.
   get left() { return this.legs * this.reserve; }
 }
 
-// The heart rate that goes with a share of the FTP, of the threshold heart rate: the line through the edges of Coggan's zones, which
-// give both. Null outside them: under half the FTP, over 105% of it, and of who gave no heart rate to count with.
-export const usual = (share, lthr) => (lthr > 0 && share >= 0.5 && share <= 1.05 ? lthr * (0.273 + 0.74 * share) : null);
-
-// Of each second of a ride, [watts, beats], by a rider's `slow` of it, what the heart did and what one expects of it, [beats, expected]: those
-// that tell, with lthr 1 as shares of the threshold; null of too few.
-export function beside(seconds, lthr) {
-  const out = seconds.slice(SETTLE).map(([slow, hr]) => [hr, usual(slow, lthr)]).filter(([hr, aim]) => hr > 0 && aim);
-  return out.length < TELLS ? null : out;
-}
-
-// A rider's own line, from their rides ([[watts, beats] a second]): the threshold heart rate that puts the line above through the middle
-// one of them, at the FTP they have now; 0 of too few rides that tell.
+// A rider's own line, from their rides ([[watts, beats] a second]): the middle one of the threshold heart rates that the start of each
+// speaks for, at the FTP they have now; 0 of too few rides that tell.
 export function ownLine(rides, ftp) {
   const lines = rides.map(ride => {
-    const s = new Stamina(ftp), got = beside(ride.map(([w, hr]) => { s.add(w); return [s.slow, hr]; }), 1);
-    return got && got.reduce((t, x) => t + x[0], 0) / got.reduce((t, x) => t + x[1], 0);
+    const s = new Stamina(ftp);
+    for (const [w, hr] of ride) { s.add(w, hr); if (s.line) break; }
+    return s.line;
   }).filter(Boolean).sort((a, b) => a - b);
   return lines.length < RIDES ? 0 : Math.round(lines[Math.floor(lines.length / 2)]);
 }

@@ -66,9 +66,9 @@ rond je FTP. De groep krijgt dat getal, zodat de coach ziet of hetzelfde
 vermogen je vandaag meer kost dan anders. Je ritten zelf blijven op je toestel.
 Het staat uit tot je het aanzet, en de server bewaart het alleen in het geheugen.
 
-Je gewicht en je leeftijd krijgt de groep niet. Een geschatte FTP komt uit je
+Je gewicht krijgt de groep niet, en naar je leeftijd vraagt de app niet. Een geschatte FTP komt uit je
 gewicht en je niveau, dus die is afgerond op 25 W. Een geschatte maximale
-hartslag komt uit je leeftijd, dus die blijft op je toestel. Je rijdt zelf ook
+hartslag blijft op je toestel. Stel je eigen zones in, dan krijgt de groep die wel. Je rijdt zelf ook
 met de afgeronde FTP, zodat je doelen en je zones niet meer verraden.
 
 Twee dingen kan een slimme meekijker toch uitrekenen:
@@ -313,9 +313,9 @@ your FTP. The group gets that number, so that the coach sees whether the same
 power costs you more today than usual. The rides themselves stay on your device.
 It is off until you turn it on, and the server keeps it in memory only.
 
-The group does not get your weight and your age. An estimated FTP comes from
+The group does not get your weight, and the app does not ask your age. An estimated FTP comes from
 your weight and your level, so it is rounded to 25 W. An estimated maximum heart
-rate comes from your age, so it stays on your device. You ride by that rounded
+rate stays on your device. Zones of your own, if you set them, do go to the group. You ride by that rounded
 FTP yourself too, so that your targets and your zones give nothing more away.
 
 Two things a clever onlooker can still work out:

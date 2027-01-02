@@ -640,7 +640,10 @@ function roomRace(r) {
   return { line: train ? 0 : raceLength(r.plan.finish, road), even: !!r.plan.even, segs: train || !road ? [] : segments(road), riders };
 }
 
-const withHeart = x => { const r = net.room?.riders.find(y => y.id === x.id); return { ...x, lthr: r?.lthr || Math.round(0.9 * (x.maxhr || 0)), beat: r?.beat || 0 }; };
+const withHeart = x => {
+  const r = net.room?.riders.find(y => y.id === x.id);
+  return { ...x, lthr: r?.lthr || Math.round(0.9 * (x.maxhr || 0)), beat: r?.beat || 0, pzones: r?.pzones, hzones: r?.hzones };
+};
 
 // After the ride: everyone's ride side by side, as each phone sent it (sum);
 // the watts only for who leads. Shown as the numbers come in. watched: for

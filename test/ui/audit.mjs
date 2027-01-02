@@ -105,6 +105,7 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   await tap(/Wilhelmina/); await see('me');
   for (const [tab, screen] of [['Vorm', 'me-body'], ['Rijden', 'me-ride'], ['Beeld', 'me-view'], ['Scherm', 'me-screen']]) {
     await page.getByRole('radio', { name: tab, exact: true }).click(); await see(screen);
+    if (screen === 'me-body') { await tap(/^Hartslagzones:/); await see('me-zones'); await page.keyboard.press('Escape'); }
   }
   // What a number of the cycle computer shows, out of the list.
   await tap(/^Getal 4/); await see('me-number'); await page.keyboard.press('Escape');

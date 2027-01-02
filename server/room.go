@@ -180,21 +180,23 @@ type desc struct {
 // profile is what a rider shows the others: what the coach needs to set
 // targets, and how the 3D world draws them. The weight stays on the phone.
 type profile struct {
-	Name  string  `json:"name"`
-	Ftp   int     `json:"ftp"`
-	Est   bool    `json:"est,omitempty"`  // the FTP is a guess from level and weight
-	MaxHr int     `json:"maxhr"`          // the rider's own maximum heart rate; 0: not given (the app sends no guess)
-	Lthr  int     `json:"lthr,omitempty"` // the threshold heart rate, for a ceiling of it (clock.Lt)
-	Beat  int     `json:"beat,omitempty"` // the same as the rider's own last rides have it, of who turned that on: for the coach to hold today against
-	Own   float64 `json:"own,omitempty"`  // the rider's own level in a workout, on top of the coach's
-	Color int     `json:"color"`
-	Woman bool    `json:"woman,omitempty"` // the rider is drawn as a woman
-	Skin  int     `json:"skin,omitempty"`  // the rider's skin, 1 light to 7 dark; 0: by their name
-	Hair  int     `json:"hair,omitempty"`  // the rider's hair, 1 to 8 (web/js/view/rider3d.js's HAIRS); 0: by their name
-	Kit   kit     `json:"kit,omitzero"`    // what the rider wears
-	Ready bool    `json:"ready"`           // a trainer is connected, or a power meter
-	Meter bool    `json:"meter,omitempty"` // ready with a power meter only: no trainer
-	Watch bool    `json:"watch,omitempty"` // watches or coaches: no place on the road
+	Name   string  `json:"name"`
+	Ftp    int     `json:"ftp"`
+	Est    bool    `json:"est,omitempty"`    // the FTP is a guess from level and weight
+	MaxHr  int     `json:"maxhr"`            // the rider's own maximum heart rate; 0: not given (the app sends no guess)
+	Lthr   int     `json:"lthr,omitempty"`   // the threshold heart rate, for a ceiling of it (clock.Lt)
+	Beat   int     `json:"beat,omitempty"`   // the same as the rider's own last rides have it, of who turned that on: for the coach to hold today against
+	PZones []int   `json:"pzones,omitempty"` // zones of the rider's own, for the coach's graphs: the % of the FTP up to which each of the power goes but the last
+	HZones []int   `json:"hzones,omitempty"` // and the beats at which those of the heart start, from the second
+	Own    float64 `json:"own,omitempty"`    // the rider's own level in a workout, on top of the coach's
+	Color  int     `json:"color"`
+	Woman  bool    `json:"woman,omitempty"` // the rider is drawn as a woman
+	Skin   int     `json:"skin,omitempty"`  // the rider's skin, 1 light to 7 dark; 0: by their name
+	Hair   int     `json:"hair,omitempty"`  // the rider's hair, 1 to 8 (web/js/view/rider3d.js's HAIRS); 0: by their name
+	Kit    kit     `json:"kit,omitzero"`    // what the rider wears
+	Ready  bool    `json:"ready"`           // a trainer is connected, or a power meter
+	Meter  bool    `json:"meter,omitempty"` // ready with a power meter only: no trainer
+	Watch  bool    `json:"watch,omitempty"` // watches or coaches: no place on the road
 }
 
 // kit is what a rider wears, by the numbers of web/js/engine/kit.js (its
@@ -229,6 +231,19 @@ func (k *kit) clean() {
 	}
 }
 
+// rising is the edges of zones as they came: n of them, each above the last, from lo to hi; else none.
+func rising(x []int, n, lo, hi int) []int {
+	if len(x) != n || x[0] < lo || x[n-1] > hi {
+		return nil
+	}
+	for i := 1; i < n; i++ {
+		if x[i] <= x[i-1] {
+			return nil
+		}
+	}
+	return x
+}
+
 func (p *profile) clean() {
 	name := strings.Map(func(r rune) rune {
 		if !unicode.IsPrint(r) {
@@ -253,6 +268,7 @@ func (p *profile) clean() {
 	if p.Beat != 0 {
 		p.Beat = min(220, max(80, p.Beat))
 	}
+	p.PZones, p.HZones = rising(p.PZones, 6, 10, 500), rising(p.HZones, 4, 40, 230)
 	if p.Own != 0 {
 		p.Own = clamp(p.Own, 0.8, 1.2)
 	}

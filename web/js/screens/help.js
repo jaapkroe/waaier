@@ -383,13 +383,13 @@ function where(app) {
         + 'bis die nächste Fahrt beginnt. Löschst du die Fahrt beim Aufhören, bekommt die Gruppe nichts.',
       'Après la sortie, le groupe la reçoit en quelques chiffres : temps, distance, puissance, fréquence cardiaque, temps dans la cible et dans chaque zone. Pas ta '
         + 'trace, et seulement jusqu’au début de la sortie suivante. Si tu supprimes la sortie en t’arrêtant, le groupe ne reçoit rien.'),
-      T('Je gewicht en leeftijd krijgt de groep niet. Een geschatte FTP is afgerond op 25 W, en een geschatte maximale hartslag blijft hier. '
+      T('Je gewicht krijgt de groep niet. Een geschatte FTP is afgerond op 25 W, en een geschatte maximale hartslag blijft hier. '
         + 'Maar rij je op echte watts, zoals in een wedstrijd, dan valt je gewicht uit te rekenen uit je vermogen en je snelheid.',
-      'The group does not get your weight and age. An estimated FTP is rounded to 25 W, and an estimated maximum heart rate stays here. '
+      'The group does not get your weight. An estimated FTP is rounded to 25 W, and an estimated maximum heart rate stays here. '
         + 'But in a ride on real watts, such as a race, your weight can be worked out from your power and your speed.',
-      'Dein Gewicht und Alter bekommt die Gruppe nicht. Eine geschätzte FTP ist auf 25 W gerundet, und ein geschätzter Maximalpuls bleibt hier. Aber fährst du nach '
+      'Dein Gewicht bekommt die Gruppe nicht. Eine geschätzte FTP ist auf 25 W gerundet, und ein geschätzter Maximalpuls bleibt hier. Aber fährst du nach '
         + 'echten Watt, wie in einem Rennen, lässt sich dein Gewicht aus Leistung und Geschwindigkeit berechnen.',
-      'Le groupe ne reçoit ni ton poids ni ton âge. Une FTP estimée est arrondie à 25 W, et une fréquence cardiaque maximale estimée reste ici. Mais dans une '
+      'Le groupe ne reçoit pas ton poids. Une FTP estimée est arrondie à 25 W, et une fréquence cardiaque maximale estimée reste ici. Mais dans une '
         + 'sortie aux watts réels, comme une course, ton poids peut se déduire de ta puissance et de ta vitesse.')],
     // The game log (server -games): what the server keeps, or that it keeps nothing.
     [T('Deze server', 'This server', 'Dieser Server', 'Ce serveur'), app.config.games

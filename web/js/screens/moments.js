@@ -203,7 +203,7 @@ export function moments(s, { land, sky, scene, aimOf, watts, near = () => [] }) 
     const x = s.workout.steps[i];
     shown = i;
     const n = s.reps.findIndex(([a, b]) => i >= a && i < b);
-    const z = zone(Math.max(...[x.p].flat())), ic = { go: 'up', up: 'up', same: 'target' }[stepCue(s.workout, i, s.reps)] || 'down';
+    const z = zone(Math.max(...[x.p].flat()), me.pzones), ic = { go: 'up', up: 'up', same: 'target' }[stepCue(s.workout, i, s.reps)] || 'down';
     flag.show({ ic, title: x.max ? what(x) : `${what(x)} · ${fmt.time(x.s)}`, colour: ZONES[z], ink: z < 6 ? 'var(--ink)' : undefined, ms, w: WEIGHT.step,
       more: [[x.max && fmt.time(x.s), n >= 0 && T(`Interval ${n + 1} van ${s.reps.length}`, `Interval ${n + 1} of ${s.reps.length}`,
         `Intervall ${n + 1} von ${s.reps.length}`, `Intervalle ${n + 1} sur ${s.reps.length}`),

@@ -104,33 +104,30 @@ export function profileSheet(app, { first = false, then } = {}) {
     const say = () => { est.textContent = T(`Dan schatten we je FTP op ${myFtp()} W.`, `Then we estimate your FTP at ${myFtp()} W.`,
       `Dann schätzen wir deine FTP auf ${myFtp()} W.`, `Nous estimons alors ta FTP à ${myFtp()} W.`); };
     say();
-    // The weight, and the age below it, stay here: a group hears neither
-    // (profile), and of what comes from them a guess of the FTP to 25 W and
-    // none of the heart rate; what goes where says so.
+    // The weight stays here: a group does not hear it (profile), and of what
+    // comes from it a guess of the FTP to 25 W; what goes where says so.
     const weight = field(T('Gewicht', 'Weight', 'Gewicht', 'Poids'),
       T('Blijft op je toestel: een groep hoort hem niet.', 'Stays on your device: a group does not hear it.',
         'Bleibt auf deinem Gerät: Eine Gruppe erfährt es nicht.', 'Reste sur ton appareil : un groupe ne le reçoit pas.'),
     number('kg', T('Gewicht', 'Weight', 'Gewicht', 'Poids'), 35, 160, ' kg', { set: v => { changeMe({ kg: Math.round(v) }); ftpDial.update(); say(); } }));
-    // The heart: a maximum of one's own, or a guess from the age. The
+    // The heart: a maximum of one's own, or a guess. The
     // threshold heart rate, for who knows it, for ceilings and zones.
     const hrDial = number('maxhr', T('Maximale hartslag', 'Maximum heart rate', 'Maximalpuls', 'Fréquence cardiaque maximale'), 120, 230, '',
       { get: myMaxHr, show: v => [String(v), !me.maxhr && guessed],
       set: v => { changeMe({ maxhr: Math.round(v) }); } });
     // Under their heading, Heart rate: so short names do.
     const maxhr = field(T('Maximum', 'Maximum', 'Maximum', 'Maximum'), ask('heart',
-      T('Weet je hem? Typ hem. Anders schatten we hem uit je leeftijd.', 'Know it? Type it. Otherwise we estimate it from your age.',
-        'Kennst du ihn? Gib ihn ein. Sonst schätzen wir ihn aus deinem Alter.',
-        'Tu la connais ? Saisis-la. Sinon nous l’estimons d’après ton âge.')), hrDial);
-    const age = field(T('Leeftijd', 'Age', 'Alter', 'Âge'),
-      T('Voor de schatting van je FTP en je maximale hartslag. Je leeftijd blijft op je toestel: een groep hoort hem niet.',
-      'To estimate your FTP and your maximum heart rate. Your age stays on your device: a group does not hear it.',
-      'Für die Schätzung deiner FTP und deines Maximalpulses. Dein Alter bleibt auf deinem Gerät: Eine Gruppe erfährt es nicht.',
-      'Pour estimer ta FTP et ta fréquence cardiaque maximale. Ton âge reste sur ton appareil : un groupe ne le reçoit pas.'),
-      number('age', T('Leeftijd', 'Age', 'Alter', 'Âge'),
-        12, 99, '', { free: 40, show: unset, set: v => { changeMe({ age: Math.round(v) }); hrDial.update(); ftpDial.update(); say(); } }));
+      T('Tot je hem invult, rekenen we met 185.', 'Until you fill it in, we count with 185.', 'Bis du ihn einträgst, rechnen wir mit 185.',
+        'Tant que tu ne l’indiques pas, nous comptons avec 185.')), hrDial);
     const lthr = field(T('Drempel', 'Threshold', 'Schwelle', 'Seuil'), ask('lthr'),
       number('lthr', T('Drempelhartslag', 'Threshold heart rate', 'Schwellenpuls', 'Fréquence cardiaque au seuil'),
         100, 220, '', { free: Math.round(0.9 * myMaxHr()), show: unset }));
+    // Zones of one's own, each kind in a sheet (zones.js); the button says whether they are.
+    const zones = (key, name) => {
+      const how = me[key] ? T('Eigen', 'Own', 'Eigene', 'Personnelles') : T('Standaard', 'Standard', 'Standard', 'Standard');
+      return field(name, ask('zones'), btn(how, () => import('./zones.js').then(m => m.zonesSheet(key, name, draw), e => console.warn('zones:', e)),
+        { 'aria-label': `${name}: ${how}` }));
+    };
     // How my heart usually beats, for the coach: off until turned on here, and what it says of me.
     const told = h('p', { class: 'hint', 'aria-live': 'polite' }), tell = () => { told.textContent = !me.tells ? '' : myBeat()
       ? T(`De groep krijgt: ${myBeat()} slagen rond je FTP.`, `The group gets: ${myBeat()} beats around your FTP.`, `Die Gruppe bekommt: ${myBeat()} Schläge rund um deine FTP.`,
@@ -193,16 +190,14 @@ export function profileSheet(app, { first = false, then } = {}) {
     ];
     const who = h('label', { class: 'field' }, h('b', {}, T('Naam', 'Name', 'Name', 'Nom')), name);
     // The first time only what a first ride needs: a name, the rider, the
-    // weight, the age (without it the guess of the FTP and of the heart's
-    // maximum is far too high for who is 60), and how you ride now, in plain
-    // words, or your own FTP. It does not come back; the rest is in the settings.
+    // weight, and how you ride now, in plain words, or your own FTP. It does not come back; the rest is in the settings.
     if (first) {
       return [
         h('p', {}, T('Een paar vragen, zodat trainingen en je snelheid bij je passen. Alles kun je later veranderen bij Instellingen.',
           'A few questions, so that workouts and your speed suit you. You can change it all later in Settings.',
           'Ein paar Fragen, damit Trainings und Geschwindigkeit zu dir passen. Alles kannst du später in den Einstellungen ändern.',
           'Quelques questions, pour que les entraînements et ta vitesse te correspondent. Tu pourras tout changer plus tard dans les Réglages.')),
-        who, closet.view(set), weight, age,
+        who, closet.view(set), weight,
         h('div', { class: 'field tall' }, h('b', {}, T('Hoe fiets je nu?', 'How do you ride now?', 'Wie fährst du jetzt?', 'Comment roules-tu en ce moment ?')),
           choice(T('Hoe fiets je nu?', 'How do you ride now?', 'Wie fährst du jetzt?', 'Comment roules-tu en ce moment ?'),
             [...LEVELS.map(([id]) => [id, ...LEVEL()[id]]), ['own', T('Ik weet mijn FTP', 'I know my FTP', 'Ich kenne meine FTP', 'Je connais ma FTP'),
@@ -227,7 +222,10 @@ export function profileSheet(app, { first = false, then } = {}) {
         [['rider', T('Renner', 'Rider', 'Fahrer', 'Cycliste')], ['body', T('Vorm', 'Fitness', 'Fitness', 'Forme')], ['ride', T('Rijden', 'Riding', 'Fahren', 'Rouler')],
         ['view', T('Beeld', 'View', 'Ansicht', 'Image')], ['screen', T('Scherm', 'Screen', 'Display', 'Écran')]], tab, v => { tab = v; draw(); })),
       tab === 'rider' && [who, closet.view(set)],
-      tab === 'body' && [percent, weight, ftp, !s && level, map, h('h3', {}, T('Hartslag', 'Heart rate', 'Puls', 'Fréquence cardiaque')), maxhr, age, lthr, tells, told],
+      tab === 'body' && [percent, weight, ftp, !s && level, map,
+        zones('pzones', T('Vermogenszones', 'Power zones', 'Leistungszonen', 'Zones de puissance')),
+        h('h3', {}, T('Hartslag', 'Heart rate', 'Puls', 'Fréquence cardiaque')), maxhr, lthr,
+        zones('hzones', T('Hartslagzones', 'Heart rate zones', 'Pulszonen', 'Zones de FC')), tells, told],
       // The devices first: one that dropped out is connected again, or swapped, here.
       tab === 'ride' && [h('h3', {}, T('Trainer en sensoren', 'Trainer and sensors', 'Trainer und Sensoren', 'Home-trainer et capteurs')), fill(kit, kitOf(app)),
         h('h3', {}, T('De trainer', 'The trainer', 'Der Trainer', 'Le home-trainer')), follows, steep, gears],

@@ -323,22 +323,21 @@ export function load(w) {
 
 // The seven training zones (Coggan), 1 to 7, for a share of FTP: a step's.
 const BOUNDS = [0.55, 0.75, 0.9, 1.05, 1.2, 1.5];
-export const zone = share => BOUNDS.filter(z => share > z).length + 1;
+// own: bounds of a rider's own, in % of the FTP (me.pzones), as below; those know no MAP.
+export const zone = (share, own) => powerBounds(own).filter(z => share > z).length + 1;
+export const powerBounds = own => own?.map(z => z / 100) || BOUNDS;
 // The zone of watts ridden: its bounds are the watts of those shares as a
 // target gets them (base), so above FTP they lean on MAP as targets do, and
 // a step ridden on target is in the zone of its colour.
-export const zoneOf = (w, ftp, map = 0) => BOUNDS.filter(z => w > base(ftp, z, map) * z).length + 1;
+export const zoneOf = (w, ftp, map = 0, own = null) => powerBounds(own).filter(z => w > (own ? ftp : base(ftp, z, map)) * z).length + 1;
 
 // Someone who does not know their FTP picks a level: W/kg at 75 kg. Power
 // grows less than weight does, as kg^(2/3) (allometric): a heavy beginner is
 // not asked for the watts of a light racer. To 25 W: the guess is no finer
 // than that, and finer it would give the weight back to whoever sees the
-// watts it is ridden by (a group, in a workout on ERG). With the age (0: not
-// given) FALL less for each ten years over PEAK (docs/physics.md).
+// watts it is ridden by (a group, in a workout on ERG).
 export const LEVELS = [['new', 1.7], ['some', 2.4], ['fit', 3.1], ['race', 3.9]];
-const PEAK = 35, FALL = 0.07;
-export const ftpFor = (level, kg, age = 0) => Math.round(((LEVELS.find(l => l[0] === level) || LEVELS[1])[1] * 75 * (kg / 75) ** (2 / 3)
-  * (1 - FALL) ** (Math.max(0, age - PEAK) / 10)) / 25) * 25;
+export const ftpFor = (level, kg) => Math.round(((LEVELS.find(l => l[0] === level) || LEVELS[1])[1] * 75 * (kg / 75) ** (2 / 3)) / 25) * 25;
 
 // The ramp test: 75% of the best minute.
 const OF_BEST = 0.75;
@@ -426,10 +425,10 @@ export class RampWatch {
   get off() { return this.skips.length ? 'skip' : this.leveled ? 'level' : this.held ? 'hr' : this.high < SHORT ? 'short' : ''; }
 }
 
-// The heart: a maximum from the age (Tanaka, 2001), and the zones, 1 to 5,
-// of the threshold heart rate (Friel) when it is known, else of the maximum.
+// The heart: a maximum from the age (Tanaka, 2001), and the zones, 1 to 5: the rider's own (me.hzones, the beats at which
+// 2 to 5 start), or of the threshold heart rate (Friel) when it is known, else of the maximum.
 export const tanaka = age => Math.round(208 - 0.7 * age);
-export const hrBounds = ({ max, lthr = 0 }) => (lthr ? [0.81, 0.9, 0.94, 1].map(z => z * lthr) : [0.6, 0.7, 0.8, 0.9].map(z => z * max));
+export const hrBounds = ({ max, lthr = 0, own }) => own || (lthr ? [0.81, 0.9, 0.94, 1].map(z => z * lthr) : [0.6, 0.7, 0.8, 0.9].map(z => z * max));
 export const hrZone = (bpm, heart) => hrBounds(heart).filter(z => bpm >= z).length + 1;
 
 // Keeps a rider under a heart rate: 10 s above the ceiling takes 3% off the

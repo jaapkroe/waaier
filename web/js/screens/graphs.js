@@ -4,6 +4,7 @@
 import { reach } from '../engine/goals.js';
 import { COLOUR } from '../engine/lines.js';
 import { length, zone, zoneOf } from '../engine/workout.js';
+import { me } from '../store.js';
 import { T, ZONES, fill, fmt, h, slopeColour } from '../ui.js';
 
 export const svg = (tag, props, ...kids) => {
@@ -25,7 +26,7 @@ export function bars(w, { small = false, hot = null } = {}) {
     const y = p => H - (p / top) * H;
     const gap = Math.min(step.s * 0.12, total * 0.004);
     s.append(svg('polygon', { points: `${x},${H} ${x},${y(a)} ${x + step.s - gap},${y(b)} ${x + step.s - gap},${H}`,
-      style: `fill: ${step.free ? ZONES[1] : ZONES[zone((a + b) / 2)]}`, opacity: !hot || hot(i) ? 1 : 0.4 }));
+      style: `fill: ${step.free ? ZONES[1] : ZONES[zone((a + b) / 2, me.pzones)]}`, opacity: !hot || hot(i) ? 1 : 0.4 }));
     x += step.s;
   }
   return s;
@@ -146,7 +147,7 @@ function powerBars(parts, ftp, top, map) {
   const s = svg('svg', { class: 'graph tall', viewBox: `0 0 ${n} 100`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
   parts.forEach((p, i) => {
     const y = ((p || 0) / top) * 100;
-    s.append(svg('rect', { x: i, y: 100 - y, width: 1.02, height: y, style: `fill: ${ZONES[zoneOf(p || 0, ftp, map)]}` }));
+    s.append(svg('rect', { x: i, y: 100 - y, width: 1.02, height: y, style: `fill: ${ZONES[zoneOf(p || 0, ftp, map, me.pzones)]}` }));
   });
   s.append(svg('line', { x1: 0, x2: n, y1: 100 - (ftp / top) * 100, y2: 100 - (ftp / top) * 100, class: 'ftp' }));
   return s;

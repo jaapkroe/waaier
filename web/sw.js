@@ -145,6 +145,7 @@ const FILES = [
   '/js/screens/team.js',
   '/js/screens/start.js',
   '/js/screens/wardrobe.js',
+  '/js/screens/zones.js',
   '/js/session.js',
   '/js/sound.js',
   '/js/store.js',

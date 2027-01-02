@@ -325,8 +325,7 @@ then it holds a goal of watts of your own.
   grind you to a halt.
 
 An FTP you did not fill in is a guess: W/kg for your level, times (kg/75)^(2/3),
-less 7% for each ten years over 35 (Balmer, Bird and Davison, J Sports Sci
-2008), to 25 W. That coarse, it does not give your weight away.
+to 25 W. That coarse, it does not give your weight away.
 
 On the bike (`web/js/engine/workout.js`) you see which interval of how many, the
 next step, your average of this one or, in the rest, of the interval before it,
@@ -361,9 +360,9 @@ the coach's, and whoever is done just stops.
 
 ## Heart rate
 
-Your maximum, or else 208 − 0.7 · age (Tanaka, 2001), or else 185. The threshold
-heart rate is yours if you know it, or else 90% of the maximum. A guess stays on
-your phone, as it would give your age away.
+Your maximum, or else 185; who does not know theirs reads 208 − 0.7 · age
+(Tanaka, 2001) behind its *?*. The threshold heart rate is yours if you know it,
+or else 90% of the maximum. A guess stays on your phone.
 
 | Zone | of the maximum | of the threshold (Friel) |
 |---|---|---|
@@ -373,7 +372,9 @@ your phone, as it would give your age away.
 | 4 | 80–90% | 94–99% |
 | 5 | 90% and up | 100% and up |
 
-With a threshold filled in, the zones are of that.
+With a threshold filled in, the zones are of that. You can also set the edges
+of your own zones, of the heart and of the power (`web/js/screens/zones.js`);
+without a threshold of its own, the start of your zone 5 is it.
 
 ## After the ride
 
@@ -427,9 +428,9 @@ that of the intervals, during the ride and after it (`Study`,
 
 ## Stamina
 
-What a rider has left, for the coach (`web/js/engine/stamina.js`): an estimate
-of the watts and the FTP alone, as the group hears no more of a rider. With
-p = watts / FTP it is two stores, multiplied, each 1 at the start:
+What a rider has left, for the coach (`web/js/engine/stamina.js`). The workout
+sets the watts, the heart rate says what they cost today. With p = watts / the
+FTP of today it is two stores, multiplied, each 1 at the start:
 
 - **The reserve** is what one can do above the FTP before it is gone (W′, with
   the FTP for the critical power): 70 s · FTP, or 17 kJ at 240 W. Above the FTP
@@ -438,6 +439,37 @@ p = watts / FTP it is two stores, multiplied, each 1 at the start:
 - **The legs** lose p⁴ / 3600 a second, p over 30 s, so NP's own weight of hard
   riding: an hour at FTP empties them, 75% takes a good three hours. They do not
   come back during the ride.
+
+**The FTP of today** is the FTP times the share of it ridden / the share that
+goes with the heart rate, both over some 5 minutes. That share comes from **the
+heart rate to expect**: threshold heart rate · (0.273 + 0.74 · p), the line
+through the edges of Coggan's zones, which give both the power and the heart
+rate. A heart that beats above it pays more for the same watts: tired, hot, short
+of water, or a lesser day. Over a long ride or in heat it drifts up, and what one
+can do falls with it: Stevenson et al. (2022, Eur J Appl Physiol) measured 8%
+more beats and 10% less power at the first threshold after two hours, and this
+gives 11% less. Wingo et al. (2005, Med Sci Sports Exerc) measured 12% more beats
+and 19% less VO2max after 45 minutes at 35 °C; this gives 13%.
+
+- The heart rate tells only after the first 5 minutes, from 50 to 105% of the
+  FTP, and once the watts of 30 s and of 3 minutes have been within 10% of the
+  FTP for a minute: after a hard effort it stays up for minutes, and it is too slow for a sprint.
+- The FTP of today is never more than the FTP: a low heart rate can also be the
+  mark of too much training (Bosquet et al., 2008, Br J Sports Med). A few per
+  cent either way is the difference between one day and another.
+- Without a heart rate only the watts count.
+
+The line needs a threshold heart rate. Who shares it has one from their own
+rides: the phone finds the one that fits the start of each of the last ten rides
+in eight weeks, at the FTP of now, and sends the middle one, from three rides on
+(`ownLine`; the setting is off at first). Else it is the one they gave; else the
+one that fits the first 5 minutes of this ride that tell, which shows what the
+ride does, but not what kind of day it is.
+
+Garmin's Stamina too is made of the heart rate, VO2max and the power, in the
+same two parts, but how is not published. VO2max is not in this one: the FTP is
+what one can hold of it, in the watts that the workout sets, and needs no weight,
+which the group does not hear.
 
 The 70 s are near the 17.0 kJ beside an FTP of 249 W that Karsten et al. (2021),
 Frontiers in Physiology 11: 613151, measured of 17 riders. They also fit the app
@@ -448,16 +480,5 @@ rider's stamina can be well off. Who rides on at 0% has an FTP set too low.
 Measured recovery is often slower than this one; with the slower one of Skiba
 (2012) our own VO2max workout could not be finished.
 
-It knows nothing of a bad day. For that there is **the heart rate to expect**:
-of the threshold heart rate (0.273 + 0.74 · p), the line through the edges of
-Coggan's zones, which give both the power and the heart rate; p follows the watts
-with 30 s delay, as the heart does, and it counts from 50 to 105% of the FTP. A
-heart that beats above it pays more for the same watts: tired, hot, short of
-water, or a lesser day. Everyone has a distance to that line of their own. Who
-shares it has the line through their own rides: the phone finds the threshold
-that fits each of the last ten rides in eight weeks, at the FTP of now, and
-sends the middle one, from three rides on (`ownLine`; the setting is off at
-first). Without it the line says most beside an earlier ride of the same rider,
-or the start of this one.
-The mean distance is in the table, after the first two minutes and from five
-minutes of it on. Of who gave neither a maximum nor a threshold there is none.
+The mean distance from the line, in beats, and the FTP of today are in the
+coach's table too, the first from five minutes that tell on.

@@ -35,7 +35,7 @@ func TestARideOutlivesARestart(t *testing.T) {
 	a.say(`{"t":"coach","id":"` + b.me + `"}`)
 	a.say(`{"t":"plan","plan":{"mode":"workout","route":"gpx"}}`)
 	a.say(`{"t":"route","route":{"name":"Dijkje","d":[0,100]}}`)
-	c.say(`{"t":"me","rider":{"name":"Bram","ftp":250,"maxhr":185,"beat":164}}`)
+	c.say(`{"t":"me","rider":{"name":"Bram","ftp":250,"maxhr":185,"beat":164,"hzones":[110,125,140,160]}}`)
 	b.until("how his heart usually beats", func(v *view) bool { r := v.rider(c.me); return r != nil && r.Beat == 164 })
 	a.say(`{"t":"lock"}`)
 	a.say(`{"t":"start"}`)
@@ -50,7 +50,7 @@ func TestARideOutlivesARestart(t *testing.T) {
 
 	h.saveRooms(time.Now())
 	in := read(t, file)
-	for _, no := range []string{sanne, bram, "127.0.0", `"maxhr":185`, `"beat"`, `"hr":1`} {
+	for _, no := range []string{sanne, bram, "127.0.0", `"maxhr":185`, `"beat"`, `"hzones"`, `"hr":1`} {
 		if strings.Contains(in, no) {
 			t.Errorf("%q in the file:\n%s", no, in)
 		}

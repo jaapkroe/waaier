@@ -339,15 +339,18 @@ function zoneBoard(ride, est) {
   const heart = m.maxhr ? { max: m.maxhr, lthr: m.lthr || 0 } : { max: myMaxHr(), lthr: me.lthr || 0 };
   const guessed = m.maxhr ? m.hrEst : !me.maxhr;
   return h('div', { class: 'board' }, h('h2', {}, T('Tijd per zone', 'Time in each zone', 'Zeit pro Zone', 'Temps par zone')),
-    zoneBars(zoneTimes(samples, m.ftp, m.map), POWER_ZONES(), ZONES.slice(1)),
-    h('p', { class: 'hint' }, fits(m.ftp, m.map) ? T(`Zones van je ${est}FTP, ${m.ftp} W; erboven leunen ze op je beste minuut, ${m.map} W, zoals je doelen.`,
+    zoneBars(zoneTimes(samples, m.ftp, m.map, me.pzones), POWER_ZONES(), ZONES.slice(1)),
+    h('p', { class: 'hint' }, me.pzones ? T(`Je eigen zones, van je ${est}FTP, ${m.ftp} W.`, `Your own zones, of your ${est}FTP, ${m.ftp} W.`,
+      `Deine eigenen Zonen, nach deiner ${est}FTP, ${m.ftp} W.`, `Tes propres zones, selon ta FTP ${est}(${m.ftp} W).`)
+      : fits(m.ftp, m.map) ? T(`Zones van je ${est}FTP, ${m.ftp} W; erboven leunen ze op je beste minuut, ${m.map} W, zoals je doelen.`,
       `Zones of your ${est}FTP, ${m.ftp} W; above it they lean on your best minute, ${m.map} W, as your targets do.`,
       `Zonen deiner ${est}FTP, ${m.ftp} W; darüber richten sie sich nach deiner besten Minute, ${m.map} W, wie deine Ziele.`,
       `Zones de ta FTP ${est}(${m.ftp} W) ; au-dessus, elles s’appuient sur ta meilleure minute, ${m.map} W, comme tes cibles.`)
       : T(`Zones van je ${est}FTP, ${m.ftp} W.`, `Zones of your ${est}FTP, ${m.ftp} W.`,
         `Zonen deiner ${est}FTP, ${m.ftp} W.`, `Zones de ta FTP ${est}(${m.ftp} W).`), ask('zones')),
-    s.hr > 0 && [h('h3', {}, T('Hartslag', 'Heart rate', 'Puls', 'Fréquence cardiaque')), zoneBars(hrTimes(samples, heart), HEART_ZONES(), ZONES.slice(1)),
-      h('p', { class: 'hint' }, heart.lthr ? T(`Zones van je drempelhartslag, ${heart.lthr}.`, `Zones of your threshold heart rate, ${heart.lthr}.`,
+    s.hr > 0 && [h('h3', {}, T('Hartslag', 'Heart rate', 'Puls', 'Fréquence cardiaque')), zoneBars(hrTimes(samples, { ...heart, own: me.hzones }), HEART_ZONES(), ZONES.slice(1)),
+      h('p', { class: 'hint' }, me.hzones ? T('Je eigen zones.', 'Your own zones.', 'Deine eigenen Zonen.', 'Tes propres zones.')
+        : heart.lthr ? T(`Zones van je drempelhartslag, ${heart.lthr}.`, `Zones of your threshold heart rate, ${heart.lthr}.`,
         `Zonen deines Schwellenpulses, ${heart.lthr}.`, `Zones de ta fréquence cardiaque au seuil, ${heart.lthr}.`)
         : guessed ? T(`Zones van je geschatte maximale hartslag, ${heart.max}. Vul hem in bij Instellingen.`,
           `Zones of your estimated maximum heart rate, ${heart.max}. Fill it in in Settings.`,
