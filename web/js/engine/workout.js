@@ -429,9 +429,8 @@ export class RampWatch {
 // The heart: a maximum from the age (Tanaka, 2001), and the zones, 1 to 5,
 // of the threshold heart rate (Friel) when it is known, else of the maximum.
 export const tanaka = age => Math.round(208 - 0.7 * age);
-export function hrZone(bpm, { max, lthr = 0 }) {
-  return (lthr ? [0.81, 0.9, 0.94, 1].map(z => z * lthr) : [0.6, 0.7, 0.8, 0.9].map(z => z * max)).filter(z => bpm >= z).length + 1;
-}
+export const hrBounds = ({ max, lthr = 0 }) => (lthr ? [0.81, 0.9, 0.94, 1].map(z => z * lthr) : [0.6, 0.7, 0.8, 0.9].map(z => z * max));
+export const hrZone = (bpm, heart) => hrBounds(heart).filter(z => bpm >= z).length + 1;
 
 // Keeps a rider under a heart rate: 10 s above the ceiling takes 3% off the
 // watts, again every 10 s; 20 s at 4 beats below gives 2% back. Heart rate

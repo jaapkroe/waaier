@@ -1238,12 +1238,29 @@ button.metric { min-height: 44px; }
 .tm-graph { padding: 8px 10px; border-left: 8px solid var(--c); border-radius: 10px; background: var(--paper); }
 .tm-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; min-height: 24px; }
 .tm-top .readout { margin: 0; font-size: 14px; font-weight: 600; }
-.tm-plots { display: grid; gap: 4px; cursor: crosshair; touch-action: pan-y; }
-.tm-plots .graph.power { height: 76px; }
-.tm-plots .graph.heart { height: 34px; }
+/* The values of the large graph stand beside it, in a strip of their own. */
+.tm-plots { position: relative; display: grid; gap: 4px; padding-left: 46px; cursor: crosshair; touch-action: pan-y; }
+.tm-plots .graph { height: 100px; }
+.tm-plots .graph.low { height: 34px; }
 .tm-plots .area { position: relative; }
 .tm-plots .area[hidden] { display: none; }
-.tm-time { display: flex; justify-content: space-between; font-size: 13px; color: var(--soft); }
+.tm-axis { position: absolute; left: 0; top: 0; width: 42px; height: 100px; font-size: 13px; color: var(--soft); }
+.tm-axis span { position: absolute; right: 0; transform: translateY(-50%); white-space: nowrap; line-height: 1; }
+.tm-plots .aim-line { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.graph.curve path { fill: none; vector-effect: non-scaling-stroke; }
+.graph.curve .best { stroke: var(--main); stroke-width: 3; stroke-linejoin: round; stroke-linecap: round; }
+.tm-time { display: flex; justify-content: space-between; margin-left: 46px; min-height: 18px; font-size: 13px; color: var(--soft); }
+.tm-time.at { position: relative; }
+.tm-time.at span { position: absolute; transform: translateX(-50%); white-space: nowrap; }
+.tm-picks { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.tm-pick { flex: 1 1 340px; }
+.tm-pick:empty { display: none; }
+.tm-pick .choice { flex-wrap: nowrap; }
+.tm-pick .choice button { min-height: 44px; min-width: 44px; padding-inline: 4px; }
+@media (max-width: 360px) { .tm-pick { flex-basis: 100%; } .tm-pick .choice { gap: 4px; } .tm-pick .choice button { padding-inline: 2px; font-size: 15px; } }
+.tm-zones { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 14px; }
+.tm-zones i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 2px; }
+.tm-hint { display: flex; align-items: center; gap: 4px; }
 .tm-scroll { overflow-x: auto; border-radius: 10px; background: var(--paper); }
 .tm-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 16px; }
 .tm-table :is(th, td) { padding: 4px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }

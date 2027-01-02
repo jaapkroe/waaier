@@ -413,10 +413,47 @@ target and the seconds in each zone. Not the ride itself.
 Of what each phone says every moment, the device of who leads keeps a second at
 a time, in memory, as long as it leads and has the app open (`Team`,
 `web/js/engine/team.js`). Of that it makes the graphs, the table of numbers and
-that of the intervals, during the ride and after it. Two of them:
+that of the intervals, during the ride and after it (`Study`,
+`web/js/engine/study.js`). Three of them:
 
 - **Drift** is how much more heart rate the same watts cost in the second half
   of the ride than in the first, without the first two minutes: the watts a beat
   then against now. Only from 20 minutes on.
 - **An interval** is judged as a second is, by its average against the rider's
   own average target in it.
+- **The power curve** is the best average watts over every length of time, from
+  5 s to the whole ride, beside what the FTP says one can hold: FTP · (1 + 70/t)
+  for 2 minutes to an hour. Who comes above that has a higher FTP than they gave.
+
+## Stamina
+
+What a rider has left, for the coach (`web/js/engine/stamina.js`): an estimate
+of the watts and the FTP alone, as the group hears no more of a rider. With
+p = watts / FTP it is two stores, multiplied, each 1 at the start:
+
+- **The reserve** is what one can do above the FTP before it is gone (W′, with
+  the FTP for the critical power): 70 s · FTP, or 17 kJ at 240 W. Above the FTP
+  it loses (p − 1) / 70 a second; under it, it gets back (1 − p) / 70 of what is
+  missing (the differential form of W′ balance, of Froncioni, Clarke and Skiba).
+- **The legs** lose p⁴ / 3600 a second, p over 30 s, so NP's own weight of hard
+  riding: an hour at FTP empties them, 75% takes a good three hours. They do not
+  come back during the ride.
+
+The 70 s are near the 17.0 kJ beside an FTP of 249 W that Karsten et al. (2021),
+Frontiers in Physiology 11: 613151, measured of 17 riders. They also fit the app
+itself: the ramp test empties the reserve in about the minute that gives the
+FTP, and each of our workouts leaves something (`test/stamina.test.mjs`). In
+that study the critical power lay from 19 W under to 33 W over the FTP, so one
+rider's stamina can be well off. Who rides on at 0% has an FTP set too low.
+Measured recovery is often slower than this one; with the slower one of Skiba
+(2012) our own VO2max workout could not be finished.
+
+It knows nothing of a bad day. For that there is **the heart rate to expect**:
+of the threshold heart rate (0.273 + 0.74 · p), the line through the edges of
+Coggan's zones, which give both the power and the heart rate; p follows the watts
+with 30 s delay, as the heart does, and it counts from 50 to 105% of the FTP. A
+heart that beats above it pays more for the same watts: tired, hot, short of
+water, or a lesser day. Everyone has a distance to that line of their own, so it
+says most beside an earlier ride of the same rider, or the start of this one.
+The mean distance is in the table, after the first two minutes and from five
+minutes of it on. Of who gave neither a maximum nor a threshold there is none.

@@ -83,7 +83,8 @@ rit bij het stoppen verwijdert ook niet.
 
 Het toestel van wie de training leidt houdt tijdens de rit per seconde je
 vermogen, trapfrequentie en hartslag bij, voor de grafieken en tabellen van het
-coachscherm. Dat staat alleen in het geheugen van de app, tot de volgende rit
+coachscherm. Daaruit schat het ook wat je nog over hebt (stamina) en of je hart
+sneller klopt dan bij je watts te verwachten is. Dat staat alleen in het geheugen van de app, tot de volgende rit
 begint of de app dichtgaat. Wie leidt kan er een bestand van bewaren met
 gemiddelden, ook per interval. Naar de server gaat er niets van.
 
@@ -323,7 +324,8 @@ does who deletes the ride as they stop.
 
 During the ride the device of whoever leads the workout keeps your power,
 cadence and heart rate second by second, for the graphs and tables of the
-coach's screen. That is only in the app's memory, until the next ride starts or
+coach's screen. From those it also estimates what you have left (stamina) and
+whether your heart beats faster than your watts would suggest. That is only in the app's memory, until the next ride starts or
 the app closes. Whoever leads can save a file of it with averages, also of each
 interval. Nothing of it goes to the server.
 

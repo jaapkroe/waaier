@@ -257,7 +257,7 @@ export function riderBits(s, x, close) {
 // Of one who rides with me, all of their ride so far, for who leads: the graph and the numbers; kept up while the sheet is open (live).
 export function riderPast(s, x, live) {
   if (!team || !s.leads || !s.team?.ridden(x.id).length) return null;
-  const graph = team.graphs(s.team, { hue: s.hues }), numbers = team.facts(y => s.team.numbers(y.id, y));
+  const past = team.study(s.team), graph = team.graphs(past, { hue: s.hues }), numbers = team.facts(y => past.numbers(y.id, y));
   const draw = () => { const y = s.room?.riders.find(r => r.id === x.id) || x; graph.update([y]); numbers.update(y); };
   draw();
   live(draw);
@@ -277,7 +277,7 @@ export const toGo = m => { const x = m < 950 ? `${Math.max(50, Math.round(m / 50
 // heart rate and its share of their maximum (of who gave none, in beats
 // only), and their level. A face: the picture large; a row: the rider's level and a word to
 // them (open). In a workout − and + for that level are in the row, where there is room. Under the numbers the last five minutes,
-// and what changed. Beside this view three more of the whole ride (team.js): the graphs, the numbers and the intervals.
+// what is left and what changed. Beside this view three more of the whole ride (team.js): the graphs, the numbers and the intervals.
 // road: back to the road. tools: the goals, ERG, the settings and stop, top right as on the road, filled by the ride screen.
 let view = 'now';
 let last = null; // the ride as this device kept it, for after it: {code, ride, team, w, reps}
@@ -394,8 +394,8 @@ export function coachBoard(s, { open, road, harder }) {
       const at = road?.by.get(x.id);
       if (at?.fin) { n.in++; say(`${at.place} ${at.fin}`, null, icon('flag'), two(nth(at.place), fmt.time(at.fin))); }
       if (fresh && view === 'now') {
-        fill(e.trace, team.trace(rode, x));
-        fill(e.past, team.changed(rode, x.id));
+        fill(e.trace, team.trace(team.study(rode), x));
+        fill(e.past, team.changed(team.study(rode), x));
       }
       // Who rode and is not heard any more has not stopped pedalling: the connection is away, for how long.
       const silent = x.on && !at?.fin && rode.silent(x.id);
@@ -459,7 +459,7 @@ export function coachBoard(s, { open, road, harder }) {
     if (fresh && view !== 'now') three.made(view).update(riders);
   }
   withTeam(() => {
-    three = team.views(last, ['now', T('Nu', 'Now', 'Jetzt', 'En direct')], { span: 300, hue: s.hues, open, now });
+    three = team.views({ ...last, team: team.study(last.team) }, ['now', T('Nu', 'Now', 'Jetzt', 'En direct')], { span: 300, hue: s.hues, open, now });
     show(view);
   });
   return { el, tools, update, reset: () => { shape = ''; } };
@@ -543,13 +543,17 @@ export function leadSheet(r) {
           'Afficher un message ou un compte à rebours en grand sur tous les écrans.'),
         T('De rit voor iedereen stoppen.', 'Stop the ride for everyone.', 'Die Fahrt für alle beenden.', 'Arrêter la sortie pour tous.'),
       ].map(x => h('li', {}, x))),
-      h('p', {}, T('De coach ziet van iedereen het vermogen, de trapfrequentie en de hartslag. De telefoons van de anderen krijgen die ook binnen, '
+      h('p', {}, T('De coach ziet van iedereen het vermogen, de trapfrequentie, de hartslag en een schatting van wat er nog in de benen zit. '
+        + 'De telefoons van de anderen krijgen die getallen ook binnen, '
         + 'maar laten van jou alleen zien hoeveel procent van je FTP je trapt, en je hartslag.',
-      'The coach sees everyone’s power, cadence and heart rate. The others’ phones receive them too, but show of you only what share of your FTP you pedal, '
+      'The coach sees everyone’s power, cadence and heart rate, and an estimate of what is left in the legs. '
+        + 'The others’ phones receive those numbers too, but show of you only what share of your FTP you pedal, '
         + 'and your heart rate.',
-      'Der Coach sieht von allen Leistung, Trittfrequenz und Puls. Die Handys der anderen bekommen sie auch, zeigen von dir aber nur, wie viel Prozent deiner FTP du '
+      'Der Coach sieht von allen Leistung, Trittfrequenz, Puls und eine Schätzung, was noch in den Beinen steckt. '
+        + 'Die Handys der anderen bekommen die Werte auch, zeigen von dir aber nur, wie viel Prozent deiner FTP du '
         + 'trittst, und deinen Puls.',
-      'Le coach voit la puissance, la cadence et la fréquence cardiaque de tous. Les téléphones des autres les reçoivent aussi, mais ne montrent de toi que ton % '
+      'Le coach voit la puissance, la cadence et la fréquence cardiaque de tous, et une estimation de ce qu’il reste dans les jambes. '
+        + 'Les téléphones des autres reçoivent aussi ces valeurs, mais ne montrent de toi que ton % '
         + 'de FTP et ta fréquence cardiaque.')),
       own > 0 && h('p', {}, T(`In een training zet je je eigen niveau zelf iets hoger of lager, tot ${fmt.pct(own)} erbij of eraf. De coach ziet het.`,
         `In a workout you set your own level a little higher or lower yourself, up to ${fmt.pct(own)} either way. The coach sees it.`,
@@ -636,6 +640,8 @@ function roomRace(r) {
   return { line: train ? 0 : raceLength(r.plan.finish, road), even: !!r.plan.even, segs: train || !road ? [] : segments(road), riders };
 }
 
+const withLthr = x => ({ ...x, lthr: net.room?.riders.find(r => r.id === x.id)?.lthr || Math.round(0.9 * (x.maxhr || 0)) });
+
 // After the ride: everyone's ride side by side, as each phone sent it (sum);
 // the watts only for who leads. Shown as the numbers come in. watched: for
 // who watched without a bike, the race's result too.
@@ -652,10 +658,11 @@ export function groupSheet(watched = false) {
     timer = setInterval(() => { if (!d.open) clearInterval(timer); else if (now() !== seen) draw(); }, 1000);
     const lead = !!r && leaderOf(r) === net.you;
     const kept = lead && team && last?.code === net.code && last.ride === r.ride && sums.some(x => last.team?.ridden(x.id).length) ? last : null;
-    if (kept) mine ||= team.views(kept, ['sum', T('Samen', 'Overview', 'Überblick', 'Aperçu')], { hue, done: true });
+    if (kept) mine ||= team.views({ ...kept, team: team.study(kept.team) }, ['sum', T('Samen', 'Overview', 'Überblick', 'Aperçu')], { hue, done: true });
     const shown = kept && mine.all.some(([k]) => k === look) ? look : 'sum';
-    const save = () => csvFile(sums, kept ? team.columns(kept.team, kept.reps) : []);
-    if (shown !== 'sum') mine.made(shown).update(sums);
+    const save = () => csvFile(sums.map(withLthr), kept ? team.columns(team.study(kept.team), kept.reps) : []);
+    // The threshold heart rate a rider's numbers after the ride are without, of who is still here.
+    if (shown !== 'sum') mine.made(shown).update(sums.map(withLthr));
     return [
       kept && h('div', { class: 'cb-views' }, choice(T('Wat je ziet', 'What you see', 'Was du siehst', 'Ce que tu vois'), mine.all, shown, k => { look = k; draw(); })),
       shown !== 'sum' && mine.made(shown).el,

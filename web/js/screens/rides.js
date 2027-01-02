@@ -148,10 +148,10 @@ const badges = list => h('ul', { class: 'badges' }, list.map(b => h('li', {}, ba
 const stat = (v, unit, label, about) => h(about ? 'button' : 'div', { type: about && 'button', class: 'stat' + (about ? ' term' : ''), onclick: about },
   h('strong', {}, v, unit && h('small', {}, unit)), h('span', {}, label));
 
-const POWER_ZONES = () => [T('Herstel', 'Recovery', 'Erholung', 'Récupération'),
+export const POWER_ZONES = () => [T('Herstel', 'Recovery', 'Erholung', 'Récupération'),
   T('Duur', 'Endurance', 'Ausdauer', 'Endurance'), 'Tempo', T('Drempel', 'Threshold', 'Schwelle', 'Seuil'), 'VO2max', T('Anaeroob', 'Anaerobic', 'Anaerob', 'Anaérobie'),
   'Sprint'].map((x, i) => `${i + 1} ${x}`);
-const HEART_ZONES = () => [T('Herstel', 'Recovery', 'Erholung', 'Récupération'), T('Duur', 'Endurance', 'Ausdauer', 'Endurance'),
+export const HEART_ZONES = () => [T('Herstel', 'Recovery', 'Erholung', 'Récupération'), T('Duur', 'Endurance', 'Ausdauer', 'Endurance'),
   'Tempo', T('Drempel', 'Threshold', 'Schwelle', 'Seuil'), T('Maximaal', 'Maximum', 'Maximal', 'Maximum')]
   .map((x, i) => `${i + 1} ${x}`);
 const effortName = d => (d < 60 ? `${d} s` : `${d / 60} min`);

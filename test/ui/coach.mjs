@@ -1,7 +1,7 @@
 // A coach on a laptop without a bike, and three riders on their phones, one in
 // English: a ceiling for the heart rate, the messages, the group she comes
 // back to after her tab closed, a race to its finish as her screen has it; the
-// graphs and the numbers of the ride, during it and after it.
+// graphs (power, heart, stamina, curve) and the numbers of the ride, during it and after it.
 // About two minutes: node test/ui/coach.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -44,12 +44,29 @@ try {
   await until('some of the ride', () => peek(p.page, '(app) => app.session.team.secs > 12'));
   await pick(board, 'Grafieken');
   await until('a graph of each', async () => (await board.locator('.tm-graph .graph.power rect').count()) > 15 && (await board.locator('.tm-graph').count()) === 3);
-  const plot = board.locator('.tm-graph', { hasText: 'Bert' }).locator('.tm-plots'), size = await plot.boundingBox();
+  const plot = board.locator('.tm-graph', { hasText: 'Bert' }).locator('.large'), size = await plot.boundingBox();
   const last = await peek(p.page, '(app) => app.session.team.secs / 300'); // how far along the five minutes she rode
   await plot.click({ position: { x: size.width * (last > 1 ? 0.9 : 0.02), y: 20 } });
   const said = await board.locator('.tm-graph .readout').allInnerTexts();
   assert.ok(said.every(x => /^\d:\d\d: /.test(x)) && said.some(x => /\d+ W · \d+% · doel \d+/.test(x)), 'one moment, of all three: ' + said);
   await shot(p, 'coach-graphs');
+  // The same of the heart, in its zones (Bert gave no maximum: one grey), of what is left, and the curve, which has no span to pick.
+  const graph = async name => { await board.locator('.tm-pick').getByRole('radio', { name }).click(); };
+  const colours = name => board.locator('.tm-graph', { hasText: name }).locator('.large rect').evaluateAll(l => [...new Set(l.map(e => e.style.fill))]);
+  await graph('Hartslag');
+  await until('hearts, on average', async () => /♡ gem\. \d+/.test(await board.locator('.tm-graph', { hasText: 'Anna' }).innerText()));
+  assert.deepEqual(await colours('Bert'), ['var(--z1)']);
+  assert.match(await board.locator('.tm-graph', { hasText: 'Bert' }).innerText(), /geen max\. opgegeven/);
+  assert.equal(await board.locator('.tm-graph', { hasText: 'Anna' }).locator('.large .grid').count(), 4, 'the edges of five zones');
+  await shot(p, 'coach-heart');
+  await graph('Stamina');
+  await until('what each has left', async () => (await board.locator('.tm-graph .readout').allInnerTexts()).every(x => /^nu \d+% · laagste \d+%/.test(x)));
+  await shot(p, 'coach-stamina');
+  await graph('Curve');
+  await until('a curve of each', async () => (await board.locator('.graph.curve .best').count()) === 3);
+  assert.equal(await board.locator('.tm-pick').getByRole('radio', { name: '20 min' }).count(), 0);
+  await shot(p, 'coach-curve');
+  await graph('Vermogen');
   await pick(board, 'Cijfers');
   await board.getByRole('button', { name: 'gem. W' }).click();
   const col = await board.locator('.tm-table tbody tr:not(.mean) td:nth-of-type(2)').allInnerTexts();

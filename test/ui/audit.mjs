@@ -326,6 +326,9 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   for (const [name, shot] of [['Grafieken', 'graphs'], ['Cijfers', 'numbers'], ['Intervallen', 'intervals'], ['Nu', '']]) {
     await page.locator('.cb-views').getByRole('radio', { name }).click();
     if (shot) await see('coach-' + shot);
+    if (shot === 'graphs') for (const [k, as] of [['Hartslag', 'heart'], ['Stamina', 'stamina'], ['Curve', 'curve']]) {
+      await page.locator('.tm-pick').getByRole('radio', { name: k }).click(); await see('coach-' + as);
+    }
   }
   await tap('Aan iedereen'); await see('say'); await tap('Sprint!');
   await jo.locator('.shout.show').waitFor(); await look(jo, 'shout');
