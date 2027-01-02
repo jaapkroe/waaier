@@ -193,13 +193,13 @@ export function bigVideo(id, name) {
 
 // What the share on a rider's tile means.
 export const pctText = () => T('Het percentage is hoe hard iemand nu trapt, als deel van de eigen FTP: het vermogen dat je ongeveer een uur volhoudt. '
-  + 'Gemiddeld over 3 seconden. 100% is zwaar, 60 tot 75% is rustig duurtempo. Zo zie je hoe hard iedereen werkt, zonder de watts.',
+  + 'Gemiddeld over 3 seconden. 100% is zwaar, 60 tot 75% is rustig duurtempo. Zo zie je hoe hard iedereen werkt.',
 'The percentage is how hard someone pedals now, as a share of their own FTP: the power you can hold for about an hour. '
-  + 'Averaged over 3 seconds. 100% is hard, 60 to 75% an easy endurance pace. So you see how hard everyone works, without the watts.',
+  + 'Averaged over 3 seconds. 100% is hard, 60 to 75% an easy endurance pace. So you see how hard everyone works.',
 'Der Prozentsatz zeigt, wie hart jemand gerade tritt, als Anteil der eigenen FTP: der Leistung, die man etwa eine Stunde lang hält. Gemittelt über 3 Sekunden. 100% '
-  + 'ist hart, 60 bis 75% ist ruhiges Ausdauertempo. So siehst du, wie hart alle arbeiten, ohne die Watt.',
+  + 'ist hart, 60 bis 75% ist ruhiges Ausdauertempo. So siehst du, wie hart alle arbeiten.',
 'Le pourcentage indique l’effort de chacun, par rapport à sa propre FTP : la puissance qu’on peut tenir environ une heure. Moyenne sur 3 secondes. 100% c’est dur, '
-  + '60 à 75% une allure d’endurance tranquille. Tu vois ainsi l’effort de chacun, sans les watts.');
+  + '60 à 75% une allure d’endurance tranquille. Tu vois ainsi l’effort de chacun.');
 
 // What anyone can do about another rider in the ride: the picture large (a
 // tap on it and back), a thumbs-up, what the share on the tile means, who

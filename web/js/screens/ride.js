@@ -442,10 +442,8 @@ export function rideScreen(app) {
     // Who asks for the place is answered first.
     const group = boss() && [h('h3', {}, T('In de groep', 'In the group', 'In der Gruppe', 'Dans le groupe')), seatActs(s.room, r, close), lockToggle(s.room)];
     return [riderBits(s, r, close), !!r.ask && group, s.leads && s.workout && !r.watch && [
-      h('p', {}, T('Maak het voor één rijder zwaarder of lichter. Iedereen ziet alleen zijn eigen watts.',
-        'Make it harder or easier for one rider. Everyone sees only their own watts.',
-        'Mach es für einen Fahrer schwerer oder leichter. Alle sehen nur ihre eigenen Watt.',
-        'Rends l’effort plus dur ou plus facile pour un cycliste. Chacun ne voit que ses propres watts.')),
+      h('p', {}, T('Maak het voor één rijder zwaarder of lichter.', 'Make it harder or easier for one rider.',
+        'Mach es für einen Fahrer schwerer oder leichter.', 'Rends l’effort plus dur ou plus facile pour un cycliste.')),
       h('div', { class: 'field' }, h('b', {}, T(`Niveau van ${r.name}`, `Level of ${r.name}`, `Niveau von ${r.name}`, `Niveau de ${r.name}`)),
         stepper(r.name, fmt.pct(adj), x => s.op('adj', Math.round((adj + x * 0.05) * 100) / 100, r.id))),
       // What the rider set themselves comes on top: the coach sees it.
