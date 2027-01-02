@@ -11,16 +11,13 @@ import { markAt, streetAt } from '../engine/names.js';
 import { gap } from '../engine/race.js';
 import { ahead, heading, outlook, place, setts, startOf, surfaceAt } from '../engine/route.js';
 import { airAt } from '../engine/wind.js';
-import { T, fmt, h, icon, inkOn } from '../ui.js';
+import { T, fmt, h, icon, inkOn, slopeColour } from '../ui.js';
 
 // The one that follows the road: metres behind me, ahead, and a height every
 // so many metres. Me at a third, to see who comes behind as well as ahead.
 export const NEAR = { back: 500, len: 1000, step: 10 };
 const GRIP = 28;  // px: so near my dot a finger takes it up
 const STEP = 250; // m: what an arrow key moves it
-// Slope colours, as on the signs of a climb: steeper is warmer.
-export const SLOPE = [[0.08, '#d64532'], [0.05, '#f0883e'], [0.02, '#f2c94c'], [-0.02, '#b7d8a4'], [-1, '#b9d8ea']];
-const colour = g => SLOPE.find(([from]) => g >= from)[1];
 const LEAD = '#ffd23f';
 const INK = '#14303d';
 const MORE = '800 12px Overpass, system-ui, sans-serif';
@@ -270,7 +267,7 @@ export class Course {
     for (let i = 0; i + 1 < e.length; i++) {
       const a = Math.max(0, i - k);
       const b = Math.min(e.length - 1, i + k + 1);
-      g.fillStyle = colour((e[b] - e[a]) / ((b - a) * run));
+      g.fillStyle = slopeColour((e[b] - e[a]) / ((b - a) * run));
       g.beginPath();
       g.moveTo(px(i), hgt);
       g.lineTo(px(i), yOf(e[i]));

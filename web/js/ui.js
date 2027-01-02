@@ -204,6 +204,10 @@ export function inkOn(hex) {
 // The power zones' colours: variables of the look (app.css), for a style.
 export const ZONES = ['', ...[1, 2, 3, 4, 5, 6, 7].map(z => `var(--z${z})`)];
 
+// The colour of a slope, as on the signs of a climb: steeper is warmer, and darker, for who sees red and green alike.
+const SLOPE = [[0.12, '#8a1f3c'], [0.08, '#d64532'], [0.05, '#f0883e'], [0.02, '#f2c94c'], [-0.02, '#b7d8a4'], [-Infinity, '#b9d8ea']];
+export const slopeColour = g => SLOPE.find(([from]) => g >= from)[1];
+
 const written = {}; // how a number is written, by the language and its decimals: made once, as that takes longer than writing one
 
 // With its full stop, once: a short date may end in one of its own (1 janv.).

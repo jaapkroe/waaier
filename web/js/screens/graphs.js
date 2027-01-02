@@ -4,7 +4,7 @@
 import { reach } from '../engine/goals.js';
 import { COLOUR } from '../engine/lines.js';
 import { length, zone, zoneOf } from '../engine/workout.js';
-import { T, ZONES, fill, fmt, h } from '../ui.js';
+import { T, ZONES, fill, fmt, h, slopeColour } from '../ui.js';
 
 export const svg = (tag, props, ...kids) => {
   const e = document.createElementNS('http://www.w3.org/2000/svg', tag);
@@ -86,14 +86,13 @@ export function profileLine(r, { small = false } = {}) {
 }
 
 // The heights of a whole route of total m, each piece in the colour of how
-// steep it is: SLOPES, from a grade on. Its climbs, sprint and cobbles stand out as on the ride's profile (course.js): the air over each in
+// steep it is (slopeColour). Its climbs, sprint and cobbles stand out as on the ride's profile (course.js): the air over each in
 // the colour of its lines on the road, and a bar on top.
-const SLOPES = [[0.08, 6], [0.05, 5], [0.02, 4], [-0.02, 3], [-Infinity, 1]];
 export function slopeLine(r, total) {
   const n = r.n - 1, lo = Math.min(...r.ele), span = Math.max(60, Math.max(...r.ele) - lo), y = i => (94 - ((r.ele[i] - lo) / span) * 84).toFixed(1);
-  const zone = i => SLOPES.find(([g]) => (r.ele[i + 1] - r.ele[i]) / (total / n) >= g)[1];
+  const grade = i => (r.ele[i + 1] - r.ele[i]) / (total / n);
   const out = svg('svg', { class: 'graph slopes', viewBox: `0 0 ${n} 100`, preserveAspectRatio: 'none', 'aria-hidden': 'true' });
-  for (let i = 0; i < n; i++) out.append(svg('polygon', { points: `${i},100 ${i},${y(i)} ${i + 1.03},${y(i + 1)} ${i + 1.03},100`, style: `fill: ${ZONES[zone(i)]}` }));
+  for (let i = 0; i < n; i++) out.append(svg('polygon', { points: `${i},100 ${i},${y(i)} ${i + 1.03},${y(i + 1)} ${i + 1.03},100`, style: `fill: ${slopeColour(grade(i))}` }));
   // That of a loop may run on past its end: over its beginning.
   for (const [kind, from, to] of r.segs || []) for (const m of to > total ? [0, total] : [0]) {
     const [a, b] = [Math.max(0, from - m), Math.min(total, to - m)].map(d => (d / total) * n), k = Math.ceil(a), over = [];

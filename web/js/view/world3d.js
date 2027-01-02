@@ -376,12 +376,13 @@ export class World3D {
   }
 
   // What a piece has, as far as it is known (engine/world/pack.js's usesOf): the pictures of its materials, its trees' models and
-  // the pictures of their leaves and barks, those there are not yet.
+  // the pictures of their leaves and barks, those there are not yet. Those first: a slow device shows a world before all of them are
+  // painted (PAINT_WAIT), and a tree needs its leaves more than a road its stones.
   async #need({ mats, trees, bare }) {
-    this.made.want('ground', mats.filter(m => m <= MATERIALS.length).map(m => m - 1));
-    this.made.want('fronts', mats.filter(m => m >= FRONT_AT).map(m => m - FRONT_AT));
     await this.forest.grow(trees, bare);
     this.made.want('sheets', this.forest.sheets);
+    this.made.want('ground', mats.filter(m => m <= MATERIALS.length).map(m => m - 1));
+    this.made.want('fronts', mats.filter(m => m >= FRONT_AT).map(m => m - FRONT_AT));
   }
 
   // What every piece draws with is begun while the first is built, so that it
@@ -550,7 +551,7 @@ export class World3D {
     const me = s.bars && s.riders.find(r => r.me), dt = s.dt || 0.03, side = pathAt(this.path, this.route, s.d, s.eye || 0);
     const k = this.bars = me ? +s.bars : 0;
     const mine = k > 0 && this.#stance(me);
-    if (mine) mine.roll += swing(this.pedal.get(me.id) || 0, me.sprinting) / 2; // I go half as far aside as the bike under me
+    if (mine) mine.roll += swing(this.pedal.get(me.id) || 0, me) / 2; // I go half as far aside as the bike under me
     this.eyes = mine ? onBike(this.place, s.d, side, mine, lowOf(me), this.eyes, dt, half(fr, h)) : null;
     this.aim = k < 1 ? camera(this.place, s.d, side, this.aim, dt, room(fr.w, fr.h), BACK + (s.wider || 0), half(fr)) : null;
     const across = acrossAt(this.path, this.route, s.d), free = 1.9, ground = this.parts.get(this.at).ground, i = this.place.ride(s.d, side);
@@ -590,6 +591,8 @@ export class World3D {
   // (at: x, y and the height as drawn), and its bones there.
   #riders(view, w, s) {
     const { cam } = this, ground = this.parts.get(this.at).ground, out = [];
+    // From the bike, as my head turns aside, my bars and arms go down out of the picture: one hand alone at its edge is nobody's.
+    const sunk = 0.6 * smooth(0.4, 0.75, Math.abs(s.turned?.turn || 0)), sink = m => { for (let i = 14; i < m.length; i += 16) m[i] -= sunk; return m; };
     for (const r of s.riders) {
       const { p, off, dir, up, roll } = this.#stance(r), { x, y } = p;
       const mine = r.me && this.bars > 0, q = mine ? [w / 2, 0, 1, 1e3] : view.project(x, y, p.z + 0.04) || (this.bars ? this.nearView.project(x, y, p.z + 1) : null);
@@ -603,7 +606,7 @@ export class World3D {
       const ahead = [Math.sin(dir) * Math.cos(up), Math.cos(dir) * Math.cos(up), Math.sin(up)];
       out.push({ r, q, at, off, turned, ahead, look, close: !r.ghost && (mine || q[2] < view.near + LONG), fine: this.detail > 0 && !this.plain && q[3] > FINE,
         // As the camera comes onto my bike the rest of me fades (whole) right before it is where I am, and my arms go to where I see them from there.
-        bones: stand(null), own: mine && stand([...eyesAt(lowOf(r)), smooth(0.85, 1, this.bars)]), whole: mine ? 1 - smooth(0.8, 0.95, this.bars) : 0 });
+        bones: stand(null), own: mine && sink(stand([...eyesAt(lowOf(r)), smooth(0.85, 1, this.bars)])), whole: mine ? 1 - smooth(0.8, 0.95, this.bars) : 0 });
     }
     return out;
   }

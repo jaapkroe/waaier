@@ -511,7 +511,17 @@ void main() {
     vec4 wide = mix(texture(uWide, vec3(dot(t, vec2(5.0, 3.0)), dot(t, vec2(-3.0, 5.0)), 0.0)), texture(uWide, vec3(t.x + t.y, t.y - t.x, 0.0)), 0.75 * gone);
     // On a slope from the side, or it would be drawn out down it.
     float side = road ? 0.0 : smoothstep(0.92, 0.78, n.z);
-    if (side > 0.0) wide = mix(wide, over(vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), ex, ey, sides(n), ${f3(ORIGIN / 4)}), side);
+    // And there tufts and scrub, seen from the front as no level ground is: without them it would be one smooth green from where its
+    // picture is too fine to see.
+    vec3 tufts = vec3(1.0);
+    if (side > 0.0) {
+      highp vec3 at = vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)}));
+      vec3 from = sides(n);
+      wide = mix(wide, over(at, ex, ey, from, ${f3(ORIGIN / 4)}), side);
+      vec4 a = over(at, ex, ey, from, ${f3(ORIGIN / 16)}), b = over(at.yxz, ex.yxz, ey.yxz, from.yxz, ${f3(ORIGIN / 64)});
+      float tuft = 0.5 * a.g + 0.5 * b.r, scrub = smoothstep(0.52, 0.64, 0.45 * a.b + 0.55 * b.g);
+      tufts = mix(tufts, (1.0 + 1.3 * (tuft - 0.5)) * mix(vec3(1.0), vec3(0.6, 0.72, 0.62), scrub), side);
+    }
     // In patches of some metres the land is lusher and darker, or drier and thin.
     vec4 mid = near > 0.0 && !road ? texture(uWide, vec3(dot(t, vec2(17.0, 9.0)), dot(t, vec2(-9.0, 17.0)), 0.0)) : vec4(0.5);
     vec3 patchy = mix(vec3(1.0), mix(vec3(1.13, 1.04, 1.02), vec3(0.79, 0.87, 0.88), smoothstep(0.4, 0.62, 0.7 * mid.g + 0.3 * worn.b)), near);
@@ -542,6 +552,7 @@ void main() {
     float blows = 0.0; // of what is here the wind goes over
     high = 0.0;
     low = 0.5 - 0.35 * worn.r - 0.65 * wide.g;
+    float meet = road ? 0.0 : near, tongue = meet * (9.0 * (worn.b - 0.5) + 14.0 * (mix(mid.g, wide.g, side) - 0.5));
     for (int i = 0; i < 3; i++) if (w[i] > 0.0) {
       int m = vOf[i];
       vec3 own = of3[i];
@@ -562,11 +573,12 @@ void main() {
         vec2 of = LAID[m].zw;
         float dry = (wide.b + 0.5 * worn.b - 0.75) * of.y;
         p.rgb *= (1.0 + of.x * (0.95 * old * (2.0 * worn.r - 1.0) + 0.5 * (2.0 * wide.g - 1.0))) * (1.0 + of.y * (0.7 * (2.0 * worn.g - 1.0) + 1.1 * (2.0 * wide.g - 1.0)))
-          * (1.0 + dry * vec3(0.22, 0.02, -0.3)) * mix(vec3(1.0), patchy, MADE[m].y) * shore;
+          * (1.0 + dry * vec3(0.22, 0.02, -0.3)) * mix(vec3(1.0), patchy * tufts, MADE[m].y) * shore;
       }
       if (m == ${ROCK_AT} && face) p.rgb = ledges(p.rgb, vec3(vW, vZ + mod(uBase * ${f3(EX)}, ${f3(ORIGIN)})), ex, ey, steep, near * smoothstep(0.8, 0.6, abs(n.z)));
-      // Where two meet, the higher of them.
-      float at = w[i] * exp2(6.0 * near * (p.a - 0.5));
+      // Where two meet, the higher of them; what is bare reaches into what is green in tongues, and that into it, so that they
+      // meet in an edge, not in a smear as wide as a triangle.
+      float at = pow(w[i], 1.0 + 3.0 * meet) * exp2(6.0 * near * (p.a - 0.5) + (MADE[m].y > 0.55 ? tongue : -tongue));
       g += at * p.rgb;
       // A crop, and what is green or heath, but not a wood's floor.
       blows += at * (field ? 1.0 : step(0.55, MADE[m].y) * MADE[m].y * MADE[m].w);

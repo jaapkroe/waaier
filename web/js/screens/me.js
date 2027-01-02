@@ -88,10 +88,11 @@ export function profileSheet(app, { first = false, then } = {}) {
         'Pour un home-trainer à un seul pignon (comme un Zwift Cog), ou pour changer de vitesse à l’écran. Les vitesses de ton vélo '
           + 'marchent toujours.'), store.get('gears') === true,
       v => { store.set('gears', v); if (!v && app.session) app.session.gear = 0; draw(); app.refresh(); });
+    // A dial does not draw the sheet anew: the tap that ends its typing may be on the next one.
     // The FTP, one number. Until it is set, a guess from the level and the
     // weight, said so, and it follows the weight.
     const ftpDial = number('ftp', 'FTP', 50, 600, ' W', { step: 5, get: myFtp, show: v => [v + ' W', !me.ftp && guessed],
-      set: v => { const was = me.ftp; changeMe({ ftp: Math.round(v) }); if (!was) draw(); else fit(); } });
+      set: v => { const was = me.ftp; changeMe({ ftp: Math.round(v) }); if (!was) level.replaceWith(level = levels()); fit(); } });
     const ftp = field('FTP', ask('ftp'), ftpDial);
     // The guess; behind its ?, that it may stay as it is.
     const est = h('span');
@@ -114,7 +115,7 @@ export function profileSheet(app, { first = false, then } = {}) {
     // threshold heart rate, for who knows it, for ceilings and zones.
     const hrDial = number('maxhr', T('Maximale hartslag', 'Maximum heart rate', 'Maximalpuls', 'Fréquence cardiaque maximale'), 120, 230, '',
       { get: myMaxHr, show: v => [String(v), !me.maxhr && guessed],
-      set: v => { const was = me.maxhr; changeMe({ maxhr: Math.round(v) }); if (!was) draw(); } });
+      set: v => { changeMe({ maxhr: Math.round(v) }); } });
     // Under their heading, Heart rate: so short names do.
     const maxhr = field(T('Maximum', 'Maximum', 'Maximum', 'Maximum'), ask('heart',
       T('Weet je hem? Typ hem. Anders schatten we hem uit je leeftijd.', 'Know it? Type it. Otherwise we estimate it from your age.',
@@ -149,10 +150,11 @@ export function profileSheet(app, { first = false, then } = {}) {
     tell();
     // How strong, as one plain choice: picked, the FTP is guessed from it
     // again, and the best minute of a test goes with the FTP it gave.
-    const level = h('div', { class: 'field tall' }, named(T('Niveau', 'Level', 'Niveau', 'Niveau'),
+    const levels = () => h('div', { class: 'field tall' }, named(T('Niveau', 'Level', 'Niveau', 'Niveau'),
       me.ftp > 0 && T('Kies er een, dan schatten we je FTP weer.', 'Pick one to have your FTP estimated again.',
         'Wähle eins, dann schätzen wir deine FTP wieder.', 'Choisis-en un pour que nous estimions de nouveau ta FTP.')),
       choice(T('Niveau', 'Level', 'Niveau', 'Niveau'), LEVELS.map(([id]) => [id, LEVEL()[id][0]]), me.ftp ? '' : me.level, v => set({ level: v, ftp: 0, map: 0 })));
+    let level = levels();
     // The best minute of a ramp test, kept with its FTP: work above FTP leans
     // on it, while the two fit.
     const fitted = h('small', { 'aria-live': 'polite' });
