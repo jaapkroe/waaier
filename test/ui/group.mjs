@@ -471,13 +471,16 @@ try {
     const x = t.querySelector('.cap');
     return x && (x.scrollWidth > x.clientWidth + 1 || t.scrollWidth > t.clientWidth + 1);
   }).map(t => t.querySelector('.live').textContent));
-  for (const [width, height] of [[1180, 820], [820, 1180]]) {
+  // The others' pictures in them are large where there is room: on a phone sideways they are not.
+  for (const [width, height, face] of [[844, 390, 42], [1180, 820, 150], [820, 1180, 140]]) {
     await c.page.setViewportSize({ width, height });
     await sleep(600);
     assert.deepEqual(await cut(c), [], `tiles cut off at ${width} × ${height}`);
+    const faces = await c.page.evaluate(() => [...document.querySelectorAll('.tile.seen .shot')].map(x => x.offsetWidth));
+    assert.ok(faces.length === 2 && faces.every(w => (face < 50 ? w <= face : w >= face)), `the faces at ${width} × ${height}: ${faces} px`);
   }
   await c.page.setViewportSize({ width: 1180, height: 820 });
-  console.log('ok  the tiles whole on the tablet, as it lies and upright');
+  console.log('ok  the tiles whole on the tablet, as it lies and upright, with the others\' faces large');
   // Bram reloads his page: back on the road, and as fast as he went when it
   // was last kept (every ten seconds; the road is up and down here), not from
   // a standstill; his trainer comes back after it (the demo, again).

@@ -255,10 +255,13 @@ function togetherSheet(app) {
       `Tap Ride together and send the link. There is room for ${app.config.riders || 16} riders. With just the code, type it under Join in.`,
       `Tippe auf Zusammen fahren und schick den Link. Es ist Platz für ${app.config.riders || 16} Fahrer. Wer nur den Code hat, gibt ihn bei Mitmachen ein.`,
       `Touche Rouler ensemble et envoie le lien. Il y a de la place pour ${app.config.riders || 16} cyclistes. Avec le code seul, saisis-le sous Rejoindre.`)],
-    [T('Bellen.', 'Talk.', 'Reden.', 'Parler.'), T('In de groep staat een knop om mee te bellen, met beeld en geluid. Het gesprek loopt door tijdens en na de rit.',
-      'The group has a button for the video call. It goes on during the ride, and after.',
-      'In der Gruppe gibt es einen Knopf fürs Gespräch, mit Bild und Ton. Es läuft während der Fahrt und danach weiter.',
-      'Le groupe a un bouton pour l’appel, avec image et son. L’appel continue pendant la sortie, et après.')],
+    [T('Bellen.', 'Talk.', 'Reden.', 'Parler.'), T('In de groep staat een knop om mee te bellen, met beeld en geluid. Het gesprek loopt door tijdens en na de rit. '
+        + 'Tik op een gezicht om het groter te zien.',
+      'The group has a button for the video call. It goes on during the ride, and after. Tap a face to see it larger.',
+      'In der Gruppe gibt es einen Knopf fürs Gespräch, mit Bild und Ton. Es läuft während der Fahrt und danach weiter. '
+        + 'Tippe auf ein Gesicht, um es größer zu sehen.',
+      'Le groupe a un bouton pour l’appel, avec image et son. L’appel continue pendant la sortie, et après. '
+        + 'Touche un visage pour le voir en plus grand.')],
     [T('Niet even sterk?', 'Not equally strong?', 'Nicht gleich stark?', 'Pas la même force ?'),
       T('Voor de start kies je hoe jullie samen rijden: op FTP %-niveau, bij elkaar blijven, of ieder voor zich.',
       'Before the start you choose how to ride together: on the FTP % level, keep together, or each on their own.',

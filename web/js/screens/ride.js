@@ -396,7 +396,7 @@ export function rideScreen(app) {
   let free = null, between = null, tried = '';
   const measure = () => {
     // Its size (hud.js); the numbers beside the riders, not under them: tried again only when a size changes.
-    const sizes = [scene, dash].map(x => x.offsetHeight).join() + scene.offsetWidth + faces.children.length;
+    const sizes = [scene, dash].map(x => x.offsetHeight).join() + scene.offsetWidth + [faces.children.length, faces.querySelectorAll('.seen').length];
     settle(el, sizes !== tried);
     tried = sizes;
     const a = scene.getBoundingClientRect(), v = view.getBoundingClientRect();
@@ -659,7 +659,7 @@ export function rideScreen(app) {
           'sieht zu', 'regarde'));
         // Every tile is a button: the picture large, a thumbs-up, what its
         // share means; for the coach and the host more.
-        const f = h('button', { type: 'button', class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : '') + (asks ? ' asked' : ''), 'data-id': r.id,
+        const f = h('button', { type: 'button', class: 'tile' + (r.on ? '' : ' away') + (mineTile ? ' mine' : v ? ' seen' : '') + (asks ? ' asked' : ''), 'data-id': r.id,
           style: { '--c': s.hues.get(r.id), '--on': inkOn(s.hues.get(r.id)) }, 'aria-label': label, onclick: mineTile ? turnStat : () => riderSheet(r) },
           h('div', { class: 'shot' + (mineTile ? ' self' : '') },
             v || h('i', { class: 'jersey', 'aria-hidden': 'true' }, ([...(r.name || '').trim()][0] || '?').toUpperCase()),
