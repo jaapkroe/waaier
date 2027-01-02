@@ -410,7 +410,7 @@ try {
   assert.equal(await sv.page.locator('.dash').isVisible(), false, 'no numbers of her own');
   await until('the next step as a share of the FTP', async () => /daarna [\d:]+ op \d+%/.test(await sv.page.locator('.plan').innerText()));
   // Ruud's numbers stop a while, as on a lost connection, and come again:
-  // his row says what he does again, not "nothing yet" beside his watts.
+  // his row says how long he is gone, and then what he does again.
   let d = 0;
   const pos = () => ruud.send(JSON.stringify({ t: 'pos', p: [(d += 2), 5, 5, 150, 85, 150, 0, 150] }));
   // Unref'd, so that a check that fails still ends.
@@ -418,7 +418,7 @@ try {
   const said = async name => (await sv.page.locator('.cb-row', { hasText: name }).locator('.cb-state').innerText()).replace(/\s+/g, ' ');
   await until('Ruud on target', async () => (await said('Ruud')) === 'op doel doel 150 W');
   clearInterval(beat);
-  await until('Ruud silent', async () => (await said('Ruud')) === 'nog niets');
+  await until('Ruud silent', async () => /^geen verbinding \d/.test(await said('Ruud')));
   beat = setInterval(pos, 400).unref();
   await until('Ruud on target again', async () => (await said('Ruud')) === 'op doel doel 150 W', 5000);
   // Henk's heart rate in beats only: no share of a guess, no verdict on a

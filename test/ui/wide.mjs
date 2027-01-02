@@ -14,7 +14,7 @@ const alpe = world('huez'), ALPE = unpack(ROADS.find(r => r.id === 'huez'));
 const HAIRPIN = metreAt(ALPE, [45.0678, 6.04202]);
 const until = async (what, fn, ms = 20000) => { for (const t0 = Date.now(); Date.now() - t0 < ms; await sleep(150)) if (await fn().catch(() => false)) return; throw new Error('never: ' + what); };
 try {
-  const r = await rider(b, 'Jaap', { ftp: 250 }, { set: { wideSaid: false, gearsSaid: false, ...(!alpe && { world3d: false }),
+  const r = await rider(b, 'Jaap', { ftp: 250 }, { set: { wideSaid: false, gearsSaid: false, hud: { names: 'all' }, ...(!alpe && { world3d: false }),
     solo: { plan: { mode: 'ride', route: 'huez', even: true, together: true, bots: 2 }, road: null, v: 2 } } });
   const { page } = r;
   await demo(page);
