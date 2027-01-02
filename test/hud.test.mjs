@@ -6,13 +6,26 @@ import { readFileSync } from 'node:fs';
 
 const kept = { 'waaier.lang': '"nl"' };
 globalThis.localStorage = { getItem: k => kept[k] ?? null, setItem: (k, v) => { kept[k] = String(v); }, removeItem: k => { delete kept[k]; } };
-const { FIELDS, PARTS, hud, nextField, nextStat, setField, setHud, statOf } = await import('../web/js/hud.js');
+const { FIELDS, PARTS, hud, nameShows, nextField, nextStat, setField, setHud, statOf } = await import('../web/js/hud.js');
 const put = o => { for (const k of Object.keys(kept)) if (k !== 'waaier.lang') delete kept[k]; for (const [k, v] of Object.entries(o)) kept['waaier.' + k] = JSON.stringify(v); };
 
 test('nothing chosen: all of the ride but the map and the meter, normal and see-through', () => {
   put({});
   assert.deepEqual(hud(), { riders: true, positions: true, numbers: true, workout: true, profile: true, places: true, map: false, meter: false,
-    size: 'normal', look: 'clear', stat: '', fields: ['w', 'rpm', 'hr', 'kmh', 'km'] });
+    size: 'normal', look: 'clear', names: 'people', stat: '', fields: ['w', 'rpm', 'hr', 'kmh', 'km'] });
+});
+
+// The computer's riders have no name over them until chosen; a choice that is none of ours counts as none.
+test('whose name stands over the riders', () => {
+  const who = () => [{}, { bot: true }].map(r => nameShows(hud().names, r));
+  put({});
+  assert.deepEqual(who(), [true, false]);
+  setHud({ names: 'all' });
+  assert.deepEqual(who(), [true, true]);
+  setHud({ names: 'none' });
+  assert.deepEqual(who(), [false, false]);
+  setHud({ names: 'x' });
+  assert.deepEqual(who(), [true, false]);
 });
 
 // Until one chooses, a workout's tiles say how hard it is for each; a tap goes on from there, and holds in both.

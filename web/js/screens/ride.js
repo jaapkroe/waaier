@@ -21,7 +21,7 @@ import { KINDS } from './me.js';
 import { moments, nth, secsOf, stretch } from './moments.js';
 import { net } from '../net.js';
 import { fetchRoad } from '../roads.js';
-import { FIELDS, computer, hud, nextField, nextStat, setField, settle, statOf, wear } from '../hud.js';
+import { FIELDS, computer, hud, nameShows, nextField, nextStat, setField, settle, statOf, wear } from '../hud.js';
 import { GEARS, myFtp, myMaxHr, myName } from '../session.js';
 import { cue } from '../sound.js';
 import { me, store } from '../store.js';
@@ -118,7 +118,7 @@ export function rideScreen(app) {
   // The cycle computer: the numbers as chosen in the settings (hud.js); a
   // tap on one gives the next of its kind.
   const dash = h('div', { class: 'dash' });
-  let fields = [], cells = [], labels = {};
+  let fields = [], cells = [], labels = {}, called = 'none'; // called: whose name is drawn over them
   // A number that is not plain says what it is, as it comes.
   const SAYS = { wkg: () => T('W/kg: je watts gedeeld door je gewicht.', 'W/kg: your watts divided by your weight.',
     'W/kg: deine Watt geteilt durch dein Gewicht.', 'W/kg : tes watts divisés par ton poids.'),
@@ -138,6 +138,7 @@ export function rideScreen(app) {
   };
   const dress = () => {
     const o = wear(el, (s.room?.riders.length || 0) > 1);
+    called = o.names;
     if (o.look !== el.look) { el.look = o.look; course?.recolour(); }
     if (o.fields.join() === fields.join()) return o;
     [fields, labels] = [o.fields, {}];
@@ -1326,17 +1327,18 @@ export function rideScreen(app) {
         // In zen no names over us either: no text at all. My weight, which only my device knows, for my build.
         !s.watching && { id: s.you, who: myName(), ...looksOf(me), kg: me.kg, d, me: true, color: hexOf(me.color), cadence: cad,
           ...mode(s.you, s.ride.power, s.ride.ftp, cad, dt), v: s.ride.v, ...mine,
-          ...(wider > 5 && !zen ? { name: T('Jij', 'You', 'Du', 'Toi'), hue: hue.get(s.you) } : {}) },
+          ...(wider > 5 && !zen && called !== 'none' ? { name: T('Jij', 'You', 'Du', 'Toi'), hue: hue.get(s.you) } : {}) },
         ...line.map(o => {
           const r = s.room?.riders.find(x => x.id === o.id);
-          return { id: o.id, who: r?.name, ...looksOf(r), d: o.d, color: hexOf(r?.color), name: zen ? '' : r?.name, hue: hue.get(o.id),
+          return { id: o.id, who: r?.name, ...looksOf(r), d: o.d, color: hexOf(r?.color), name: !zen && nameShows(called, r) ? r?.name : '', hue: hue.get(o.id),
             cadence: o.cadence,
             ...mode(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: o.id === front,
             v: o.speed || 0, ...s.bunch.of(o.id, o.d, since) };
         }),
         // My best ride, on the other side of the lane, so that it does not ride through me.
         ghost && { id: 'ghost', ghost: true, who: myName(), ...looksOf(me), kg: me.kg, d: ghost.d, color: hexOf(me.color), cadence: 85, v: ghost.v,
-          side: (mine.side || 0) + ((mine.side || 0) > 0 ? -0.9 : 0.9), name: zen ? '' : T('Je beste', 'Your best', 'Deine beste', 'Ton record'), hue: hue.get(s.you) },
+          side: (mine.side || 0) + ((mine.side || 0) > 0 ? -0.9 : 0.9), name: zen || called === 'none' ? '' : T('Je beste', 'Your best', 'Deine beste',
+            'Ton record'), hue: hue.get(s.you) },
       ].filter(Boolean),
     });
     // On the profile: all of us, a dot each; who watches has none. With the

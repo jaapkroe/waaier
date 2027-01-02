@@ -87,7 +87,8 @@ Alone, your best ride of that road rides along, see-through, to beat once more.
 <img src="docs/screenshots/finish.webp" width="840" alt="The last metres to the finish at the top of the Mont Ventoux, between the crowd">
 
 **Look the part.** Choose your jersey, helmet, socks and bike. Everyone in the
-group sees you ride in it.
+group sees you ride in it. Whose name stands above them on the road you choose
+yourself: everyone's, all but the computer's riders, or nobody's.
 
 **Keep your rides.** They stay on your own device, with your power, zones,
 form and records. Send them to Strava, intervals.icu or your own Endurain with
