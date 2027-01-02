@@ -57,6 +57,8 @@ const ops = {
   share: m => { st.shared = m; if (st.cancel) throw new Error('AbortError: Share canceled'); },
   save: m => { st.saved = m; },
   settings: () => { st.settings = true; },
+  pass: m => ({ proof: null, price: '€ 2,00', trial: true, of: m.product }),
+  buy: () => { throw new Error('NetworkError: no store'); },
   hello: () => ({ platform: 'test', news: [{ type: 'heat', level: 1 }, { type: 'insets', t: 24.5, b: 16 }] }),
 };
 const answer = async m => { sent.push(structuredClone(m)); return (await ops[m.op]?.(m)) ?? null; };
@@ -213,6 +215,12 @@ test('the phone says how hot it is and what its bars take, and its settings open
   await until(() => heat() === 3);
   await indoorTouristApp.settings();
   assert.equal(st.settings, true);
+});
+
+// The page names the pass, and hears what the phone's store says (web/js/screens/pass.js).
+test('the host\'s pass is asked of the phone\'s store', async () => {
+  assert.deepEqual(await indoorTouristApp.pass('pass', 'a.pass'), { proof: null, price: '€ 2,00', trial: true, of: 'a.pass' });
+  await assert.rejects(indoorTouristApp.pass('buy', 'a.pass'), { name: 'NetworkError' });
 });
 
 // Android's back button: main.js's popstate closes the sheet or goes back.

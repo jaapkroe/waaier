@@ -280,7 +280,9 @@
   // ---------- the phone ----------
 
   // The app's page in the phone's settings, where Bluetooth is allowed.
-  if (window.indoorTouristApp) window.indoorTouristApp.settings = () => call('settings');
+  // And the host's pass at the phone's store (web/js/screens/pass.js): `pass` says what there is,
+  // {proof, price, trial}; `buy` opens the store's own window, {proof, pending}; `restore` asks the store once more, as `pass`.
+  if (window.indoorTouristApp) Object.assign(window.indoorTouristApp, { settings: () => call('settings'), pass: (op, product) => call(op, { product }) });
   // The shell knows the page is there, and says how the phone is.
   call('hello').then(h => { for (const e of h?.news || []) window.__indoorTourist(e); }, () => {});
 })();

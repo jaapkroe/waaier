@@ -59,5 +59,6 @@ android {
 
 dependencies {
     implementation("androidx.webkit:webkit:1.18.0")
+    implementation("com.android.billingclient:billing:9.2.1") // the host's pass (Pass.kt)
     testImplementation("junit:junit:4.13.2")
 }

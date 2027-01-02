@@ -131,6 +131,8 @@ type config struct {
 	Clubs               []clubConf     // CLUBS: club rooms there from the start, see clubs
 	ClubsFile           string         // CLUBS_FILE: where the clubs made in the app are kept (clubs.go), "" for nowhere
 	RoomsFile           string         // ROOMS_FILE: where the groups wait while the server restarts (rooms.go), "" for nowhere
+	HostPass            bool           // HOST_PASS=on: a group's ride starts once one of them has a pass (pass.go)
+	PlayKey             string         // PLAY_KEY: what Google Play signs the passes bought there with
 	NoOpen              bool           // OPEN_RIDES=off: no group is on the list of open rides
 	TileURL             string         // TILE_URL: the map's tiles, OpenStreetMap's own when not set; "" with TILES=off: none
 	TileCredit          string         // TILE_CREDIT: the name of their source, beside OpenStreetMap's
@@ -157,6 +159,7 @@ func fromEnv() config {
 		IOSApp: address(os.Getenv("IOS_APP_URL")), AndroidApp: address(os.Getenv("ANDROID_APP_URL")),
 		Privacy: address(os.Getenv("PRIVACY_URL")), Support: address(os.Getenv("SUPPORT_URL")),
 		Riders: riders(os.Getenv("MAX_RIDERS")), Clubs: clubs(os.Getenv("CLUBS")), ClubsFile: strings.TrimSpace(os.Getenv("CLUBS_FILE")), RoomsFile: strings.TrimSpace(os.Getenv("ROOMS_FILE")),
+		HostPass: on(os.Getenv("HOST_PASS")), PlayKey: os.Getenv("PLAY_KEY"),
 		NoOpen:  off(os.Getenv("OPEN_RIDES")),
 		TileURL: tileSource(os.Getenv("TILES"), os.Getenv("TILE_URL")), TileCredit: strings.TrimSpace(os.Getenv("TILE_CREDIT")), TileDir: tileDir(os.Getenv("TILE_DIR")), TileMB: tileSize(os.Getenv("TILE_CACHE_MB")),
 		Overture: overtureOf(os.Getenv("OVERTURE_RELEASE")), Bake: bakeOf(os.Getenv),
@@ -179,6 +182,15 @@ func fromEnv() config {
 func off(v string) bool {
 	switch strings.ToLower(strings.TrimSpace(v)) {
 	case "off", "0", "false", "no":
+		return true
+	}
+	return false
+}
+
+// on: a switch set to yes.
+func on(v string) bool {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "on", "1", "true", "yes":
 		return true
 	}
 	return false
@@ -314,14 +326,17 @@ func routes(h *hub, web fs.FS) http.Handler {
 	mux.HandleFunc("GET /ws", h.serveWS)
 	mux.HandleFunc("GET /api/health", func(w http.ResponseWriter, r *http.Request) { fmt.Fprintln(w, "ok") })
 	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
-		mapillary := ""
+		mapillary, product := "", ""
+		if h.payer != nil {
+			product = passProduct
+		}
 		if h.cfg.Photos {
 			mapillary = h.cfg.Mapillary
 		}
 		writeJSON(w, map[string]any{"photos": h.cfg.Photos, "mapillary": mapillary, "google": h.cfg.Google,
 			"stun": h.cfg.Stun, "ios": h.cfg.IOSApp, "android": h.cfg.AndroidApp, "privacy": h.cfg.Privacy, "support": h.cfg.Support, "app": oldestApp, "version": version,
 			"riders": h.cfg.Riders, "watchers": maxWatchers, "open": !h.cfg.NoOpen, "games": h.games != nil, "clubs": h.kept != nil, "rooms": h.cfg.RoomsFile != "",
-			"tiles": tl.about(), "worlds": ws != nil})
+			"tiles": tl.about(), "worlds": ws != nil, "pass": product})
 	})
 	// The open rides, for everyone's home screen.
 	mux.HandleFunc("GET /api/open", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.list()) })

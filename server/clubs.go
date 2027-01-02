@@ -30,6 +30,7 @@ type kept struct {
 	Coach string          `json:"coach,omitempty"`
 	Rode  bool            `json:"rode,omitempty"`
 	Empty time.Time       `json:"empty,omitzero"` // asleep, and empty since then
+	Paid  time.Time       `json:"paid,omitzero"`  // a pass was shown there, and counts until then (pass.go)
 	Plan  json.RawMessage `json:"plan"`
 	Route json.RawMessage `json:"route,omitempty"` // the road the plan rides
 }
@@ -104,6 +105,7 @@ func (h *hub) loadClubs(path string) {
 		r := newRoom(h, k.Code)
 		r.club, r.when, r.open, r.hostP, r.coachP, r.rode, r.idle = k.Name, k.When, k.Open, k.Host, k.Coach, k.Rode, true
 		r.plan, r.shows = k.Plan, showing(k.Plan)
+		r.paid = k.Paid
 		if k.Route != nil {
 			r.route, r.named, r.routeV = k.Route, routeName(k.Route), 1
 		}
@@ -192,7 +194,7 @@ func (r *room) kept() *kept {
 	if r.closed.Load() {
 		return nil
 	}
-	k := &kept{Name: r.club, Code: r.code, When: r.when, Open: r.open, Host: r.hostP, Coach: r.coachP, Rode: r.rode, Plan: r.plan}
+	k := &kept{Name: r.club, Code: r.code, When: r.when, Open: r.open, Host: r.hostP, Coach: r.coachP, Rode: r.rode, Paid: r.paid, Plan: r.plan}
 	if r.idle {
 		k.Empty = r.empty
 	}

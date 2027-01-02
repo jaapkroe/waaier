@@ -146,7 +146,8 @@ func TestTheClubsFileKeepsUp(t *testing.T) {
 	soon(t, "two in the file", func() bool { return strings.Count(read(t, file), "\n") == 2 })
 	r := h.find("ridden-club")
 	r.mu.Lock()
-	r.rode = true
+	paid := time.Now().Add(time.Hour).Truncate(time.Second)
+	r.rode, r.paid = true, paid
 	r.mu.Unlock()
 	for _, p := range []*phone{a, b} {
 		p.say(`{"t":"leave"}`)
@@ -161,6 +162,9 @@ func TestTheClubsFileKeepsUp(t *testing.T) {
 	h.tidy(time.Now())
 	if h.find("ridden-club") == nil || h.find("nobody-rode") == nil {
 		t.Fatal("a club went before its time")
+	}
+	if got := h.find("ridden-club").paid; !got.Equal(paid) {
+		t.Errorf("its pass until %v, want %v", got, paid)
 	}
 	h.tidy(time.Now().Add(2 * time.Hour))
 	if h.find("ridden-club") != nil || h.find("nobody-rode") != nil || h.clubs != 0 {

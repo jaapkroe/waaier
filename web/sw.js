@@ -132,6 +132,7 @@ const FILES = [
   '/js/screens/mate.js',
   '/js/screens/me.js',
   '/js/screens/moments.js',
+  '/js/screens/pass.js',
   '/js/screens/picture.js',
   '/js/screens/ride.js',
   '/js/screens/rides.js',

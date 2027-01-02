@@ -24,6 +24,7 @@ import { editor } from './editor.js';
 import { bars, profileLine, shapeOf } from './graphs.js';
 import { WAYS, codesSheet, groupSheet, leadSheet, ownText, safetyBtn, raceText, wayOf, wayText, withWay } from './coach.js';
 import { demoOn, profileSheet } from './me.js';
+import { passSheet } from './pass.js';
 import { picture, skyRow } from './picture.js';
 import { World3D, load3d, worldOf } from '../view/choice3d.js';
 import { bakeBar } from '../view/loading.js';
@@ -623,6 +624,12 @@ export function lobby(app) {
               : T('Code om mee te doen', 'Code to join', 'Code zum Mitmachen', 'Code pour rejoindre')),
             r.club ? h('strong', { class: 'code club' }, r.club) : h('strong', { class: 'code', 'aria-label': r.code.split('').join(' ') }, r.code)),
             btn(T('Deel link', 'Share link', 'Link teilen', 'Partager le lien'), () => share(HOME + net.path()), { ic: 'share', cls: 'go' })),
+          // Who leads hears it now, not at Start.
+          boss && r.unpaid && !r.follows && !riding && h('button', { type: 'button', class: 'board line', onclick: () => passSheet(app) }, icon('ask'),
+            h('span', { class: 'grow' }, h('b', {}, T('Voor de start is één groepspas nodig', 'One group pass is needed to start',
+              'Zum Start braucht ihr einen Gruppenpass', 'Il faut un pass de groupe pour partir')),
+            h('small', {}, T('Van jou of van iemand anders hier. De hele groep rijdt ermee.', 'Yours or anyone else’s here. The whole group rides on it.',
+              'Deinen oder den von jemand anderem hier. Die ganze Gruppe fährt damit.', 'Le tien ou celui d’un autre ici. Tout le groupe roule avec.')))),
           r.club && clubBoard(r, keeps),
           boss && !keeps && h('p', { class: 'hint' },
             T('Je neemt het over tot de host van de club er is. De vaste tijd, de open rit, meerijden en wie eruit moet, laat je aan de club zelf.',

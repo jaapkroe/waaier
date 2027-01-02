@@ -77,6 +77,7 @@ type message struct {
 	Text   string `json:"text"`   // ... or a message as typed; or what happened, in a report
 	Reason string `json:"reason"` // why a rider is reported (reasons in safety.go)
 	S      *sum   `json:"s"`      // a rider's own numbers of the ride
+	Pass   *proof `json:"pass"`   // the host's pass (pass.go)
 }
 
 // sum is a rider's own numbers of a ride, as their phone made them, for the
@@ -278,7 +279,8 @@ type rider struct {
 	mateC  *client // ... and that screen
 	talk   float64 // messages they may still send in a row (talks)
 	talkAt time.Time
-	st     *seat // its seat in the game log's ride, while it rides on it (gamelog.go)
+	showed time.Time // when they last showed a pass (pass.go)
+	st     *seat     // its seat in the game log's ride, while it rides on it (gamelog.go)
 }
 
 // said is when a place (pos) was true: at, in ms by this clock as the phone
@@ -332,6 +334,7 @@ type room struct {
 	routeV int
 	clock  clock
 	empty  time.Time
+	paid   time.Time          // until when a pass shown here counts (pass.go)
 	locked bool               // nobody new comes in
 	out    map[string]string  // the persons and places put out, who may not come back: by whose kick
 	kicked []kicked           // ... who they are, for the host or coach to let back (unkick)
@@ -407,7 +410,7 @@ func (r *room) stateOf(riders []*rider) []byte {
 	return mustJSON(map[string]any{"t": "room", "now": time.Now().UnixMilli(), "room": map[string]any{
 		"code": r.code, "riders": riders, "host": r.host, "coach": r.coach, "phase": r.phase, "ride": r.ride,
 		"plan": r.plan, "routeV": r.routeV, "clock": r.clock, "locked": r.locked, "club": r.club, "when": r.when,
-		"open": r.open, "follows": r.leadAs, "trail": r.trailList(), "sums": r.sums, "out": r.kicked, "stands": r.stands(), "done": r.done,
+		"open": r.open, "follows": r.leadAs, "trail": r.trailList(), "sums": r.sums, "out": r.kicked, "stands": r.stands(), "done": r.done, "unpaid": r.unpaid(time.Now()),
 	}})
 }
 
@@ -1124,6 +1127,10 @@ func (c *client) handle(m *message) {
 			return
 		}
 		p.There = true
+	case "pass": // anyone's, for the whole group
+		if !r.pay(p, m.Pass, time.Now()) {
+			return
+		}
 	case "start":
 		if !boss {
 			return
@@ -1134,6 +1141,10 @@ func (c *client) handle(m *message) {
 			}
 			r.clock.At = now.Add(countdown).UnixMilli()
 			break
+		}
+		if r.unpaid(time.Now()) {
+			c.send(map[string]string{"t": "no", "code": "unpaid"})
+			return
 		}
 		r.phase = "ride"
 		r.ride++

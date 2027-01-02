@@ -61,6 +61,7 @@ type hub struct {
 	cfg    config
 	games  *gameLog     // nil: no game log
 	bans   *bans        // ... and no ban file
+	payer  *payer       // nil: nobody needs a pass to start a group's ride (HOST_PASS)
 	safety *limit       // the blocks and reports of an address in the game log
 	kept   *clubFile    // nil: no file of clubs (CLUBS_FILE)
 	known  func() known // what the app has of its own, read once (knownOf); nil: none
@@ -86,7 +87,7 @@ func newHub(cfg config) *hub {
 	if cfg.Riders == 0 {
 		cfg.Riders = defRiders
 	}
-	h := &hub{cfg: cfg, safety: &limit{burst: safetyBurst, every: safetyEvery, busy: 1 << 20, busyIP: 1 << 20, wide: true}, rooms: map[string]*room{}, namers: map[string]string{}, conns: map[string]int{}, bigBy: map[string]int{}, bigFor: bigWithin,
+	h := &hub{cfg: cfg, payer: newPayer(cfg.HostPass, cfg.PlayKey), safety: &limit{burst: safetyBurst, every: safetyEvery, busy: 1 << 20, busyIP: 1 << 20, wide: true}, rooms: map[string]*room{}, namers: map[string]string{}, conns: map[string]int{}, bigBy: map[string]int{}, bigFor: bigWithin,
 		made: map[string]int{}, misses: map[string][]time.Time{}, listFor: listFor}
 	// The clubs of CLUBS are there from the start, asleep until someone
 	// comes, and stay; as many as there may be clubs.

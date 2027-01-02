@@ -25,6 +25,8 @@ strong legs can share a wheel: before the start you choose whether 80% of your
 FTP goes as fast as 80% of anyone's, whether the group holds you together, or
 whether it is each for themselves. Someone bothers you? A tap on their name
 blocks or reports them.
+Riding alone and joining are free; who runs the server may ask one pass for a
+whole group ([server.md](docs/server.md#the-hosts-pass)), and by default does not.
 
 **Ride real roads.** Nearly seventy routes in some forty countries, from a lap of
 a kilometre between the banks of London to the four passes of the Sellaronda,

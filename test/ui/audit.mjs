@@ -3,7 +3,7 @@
 // screen, and buttons with names. node test/ui/audit.mjs [folder] keeps a
 // picture of each screen there.
 import { mkdirSync } from 'node:fs';
-import { URL as HOME, bakery, demo, gpxFile, launch, pastRides, pieces, rider as anyone, serve, settings, sleep, tileHost } from './lib.mjs';
+import { URL as HOME, bakery, demo, gpxFile, launch, pastRides, pieces, peek, rider as anyone, serve, settings, sleep, tileHost } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -128,6 +128,9 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
     [/^Samen rijden/, 'help-together'], [/^Huisregels/, 'help-rules'], [/^Beeld, geluid/, 'help-look'], [/^Je ritten/, 'help-rides'], [/^Wie ziet wat/, 'help-where']]) {
     await page.locator('dialog[open]').getByRole('button', { name: topic }).click(); await see(name); await page.keyboard.press('Escape');
   }
+  // What it costs, where a group needs a pass (pass.mjs buys one).
+  await page.keyboard.press('Escape'); await peek(page, `app => { app.config.pass = 'x'; }`); await tap('Hulp en uitleg');
+  await tap(/^Wat het kost/); await see('help-pass'); await page.keyboard.press('Escape'); await peek(page, 'app => { delete app.config.pass; }');
   await page.keyboard.press('Escape');
   // Koppelen: each way out, Endurain, and intervals.icu linked: its rides
   // go by themselves, its workouts are in the list. Strava with an app of

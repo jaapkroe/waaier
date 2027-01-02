@@ -101,6 +101,15 @@ Alleen in zijn geheugen houdt de server bij vanaf welk netwerk een club zijn naa
 kreeg (de eerste drie getallen van een IPv4-adres, van een IPv6-adres de /48),
 niet het adres.
 
+### De groepspas
+
+[Alleen met `HOST_PASS=on`.] Wie een groep wil laten rijden, koopt een pas bij de
+App Store of Google Play. De betaling regelt die winkel, onder zijn eigen
+voorwaarden; wij krijgen je naam, adres en rekening niet. Je telefoon stuurt het
+bewijs van de winkel naar de server. Die kijkt of het echt is en onthoudt alleen
+tot wanneer jouw groep mag rijden, niet wie betaalde. Het bewijs zelf, met het
+nummer van je bestelling, bewaart hij niet.
+
 ### Het spellog
 
 [Als deze server het bijhoudt, met `-games`. Zo niet, laat dit dan weg.]
@@ -324,6 +333,15 @@ server restarts.]
 Only in its memory the server keeps from which network a club got its name (the
 first three numbers of an IPv4 address, the /48 of an IPv6 address), not the
 address.
+
+### The group pass
+
+[Only with `HOST_PASS=on`.] Who wants a group to ride buys a pass at the App Store
+or Google Play. That store handles the payment, under its own terms; we do not get
+your name, address or account. Your phone sends the store's proof to the server.
+It checks that the proof is real and remembers only until when your group may
+ride, not who paid. The proof itself, with the number of your order, it does not
+keep.
 
 ### The game log
 

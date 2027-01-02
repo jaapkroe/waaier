@@ -10,6 +10,7 @@ import { linkSheet } from './screens/links.js';
 import { askers, awaySheet, clubs, lobby, waitSheet } from './screens/lobby.js';
 import { profileSheet, sensorSheet } from './screens/me.js';
 import { mateScreen } from './screens/mate.js';
+import { passSheet, showPass } from './screens/pass.js';
 import { rideScreen } from './screens/ride.js';
 import { list, summary } from './screens/rides.js';
 import { Session, keep, profile, unbook } from './session.js';
@@ -209,6 +210,7 @@ net.on('room', () => {
     if (location.pathname !== net.path() && !app.config.offline) history.replaceState(history.state, '', net.path());
     clubs.keep(r);
   }
+  showPass(app, r);
   askers(r, app.screen === 'ride');
   leadNote(r);
   shown?.refresh?.();
@@ -239,7 +241,9 @@ net.on('remote', ({ op }) => {
   shown?.refresh?.();
 });
 // No, from the room, for one who stays in it.
-net.on('no', m => note({
+net.on('no', m => (m.code === 'unpaid' ? passSheet(app) : note({
+  pass: T('Deze groepspas telt hier niet (meer).', 'This group pass does not count here (any more).',
+    'Dieser Gruppenpass gilt hier nicht (mehr).', 'Ce pass de groupe n’est pas (ou plus) valable ici.'),
   taken: T('Die naam is al in gebruik, of kan niet. Kies een andere.', 'That name is taken, or cannot be. Pick another.',
     'Dieser Name ist schon vergeben oder geht nicht. Wähle einen anderen.', 'Ce nom est déjà pris, ou impossible. Choisis-en un autre.'),
   clubs: T('Er kan nu geen clublink meer bij: deze server heeft er genoeg, of er zijn er al veel van jouw netwerk.',
@@ -267,7 +271,7 @@ net.on('no', m => note({
   talk: T('Even rustig: je stuurt veel berichten achter elkaar. Over een paar tellen kan het weer.', 'Easy: you send many messages in a row. In a few seconds you can again.',
     'Ruhig Blut: Du schickst viele Nachrichten hintereinander. In ein paar Sekunden geht es wieder.',
     'Doucement : tu envoies beaucoup de messages à la suite. Réessaie dans quelques secondes.'),
-}[m.code] || m.code, { ms: 6000, kind: 'bad' }));
+}[m.code] || m.code, { ms: 6000, kind: 'bad' })));
 net.on('lost', () => {
   if (app.session) cue('lost');
   note(T('Verbinding weg. Fiets door, we verbinden opnieuw.', 'Connection lost. Keep riding, reconnecting.',
