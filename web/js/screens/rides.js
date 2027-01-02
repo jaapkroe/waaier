@@ -408,8 +408,7 @@ export function summary(app, { ride, fresh, why = '', undo = () => {} }) {
     undo();
     note(T('De rit is verwijderd.', 'The ride is deleted.', 'Die Fahrt ist gelöscht.', 'La sortie est supprimée.'));
     away();
-  }, { ic: 'trash' }), btn(T('Bewaren', 'Save', 'Speichern', 'Enregistrer'),
-  () => { note(T('De rit is bewaard.', 'The ride is saved.', 'Die Fahrt ist gespeichert.', 'La sortie est enregistrée.')); away(); }, { ic: 'check', cls: 'go grow' }));
+  }, { ic: 'trash' }), btn(T('Klaar', 'Done', 'Fertig', 'Terminé'), away, { ic: 'check', cls: 'go grow' }));
   const m = ride.meta;
   // Who comes in after me: the room still has their times, until the next
   // start; who turned to watching, in done. Who is not in yet, as far as
@@ -523,8 +522,8 @@ export function summary(app, { ride, fresh, why = '', undo = () => {} }) {
       h('header', { class: 'bar' }, btn(T('Terug', 'Back', 'Zurück', 'Retour'), away,
         { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, m.name)),
       h('p', { class: 'when' }, ended(fmt.date(ride.id) + (m.partners?.length ? T(', met ', ', with ', ', mit ', ', avec ') + m.partners.join(', ') : '')), ' ',
-        why && why + ' ', fresh && T('Kies je niets, dan blijft hij op dit apparaat.', 'Pick nothing, and it stays on this device.',
-          'Wählst du nichts, bleibt sie auf diesem Gerät.', 'Si tu ne choisis rien, elle reste sur cet appareil.')),
+        why && why + ' ', fresh && T('De rit is bewaard op dit apparaat.', 'The ride is saved on this device.',
+          'Die Fahrt ist auf diesem Gerät gespeichert.', 'La sortie est enregistrée sur cet appareil.')),
       ends(),
       // Ridden in a group: everyone's ride beside it, as their numbers come in.
       fresh && !!m.code && m.code === net.code && btn(T('De groep na de rit', 'The group after the ride', 'Die Gruppe nach der Fahrt', 'Le groupe après la sortie'),
