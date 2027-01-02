@@ -603,7 +603,7 @@ to every shader once a picture.
 ### The sky
 
 The app paints it: blue, deeper overhead, the sun, and clouds that drift with
-the wind: heaps on a flat foot, in ranks down to the horizon, white on the side
+the wind: heaps on a flat foot with torn edges, in ranks down to the horizon, white on the side
 of the sun, grey in their folds and shining at their edges before it, and high
 over them thin streaks of ice.
 

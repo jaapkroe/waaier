@@ -58,13 +58,13 @@ float dense(vec2 at, float h, float t, bool fine) {
   if (up >= 1.0) return 0.0;
   vec3 p = vec3(at, h * TALL);
   float a = textureLod(uPuffs, p / 1755.0, 0.0).r, b = textureLod(uPuffs, p.yxz / 768.0 + 0.37, 0.0).r;
-  float c = min(1.0, 2.4 * max(t - 0.04, 0.0)) * (1.0 - up * up * up) * smoothstep(0.0, 0.05, h) + 0.8 * a + 0.55 * b - 1.27;
-  if (!fine) return clamp(c * 3.0, 0.0, 1.0);
+  float c = min(1.0, 2.4 * max(t - 0.03, 0.0)) * (1.0 - up * up * up) * smoothstep(0.0, 0.08, h) + 0.75 * a + 0.6 * b - 1.13;
+  if (!fine) return clamp(c * 2.0, 0.0, 1.0);
   if (c <= 0.0) return 0.0;
-  // Heaps on its heaps, and at its edges shreds.
-  vec4 e = textureLod(uPuffs, p.yzx / 293.0 + 0.71, 0.0);
-  c -= (0.36 * (1.0 - e.r) + 0.16 * (1.0 - e.b)) * (1.0 - 0.75 * min(c * 1.6, 1.0));
-  return clamp(c * 3.6, 0.0, 1.0);
+  // Heaps on its heaps, and at its edges shreds, torn the way the air turns there, and the less the thicker it is.
+  vec4 e = textureLod(uPuffs, p.yzx / 293.0 + 0.71, 0.0), f = textureLod(uPuffs, (p.zxy + 90.0 * e.gbr) / 113.0 + 0.13, 0.0);
+  c -= (0.6 * (1.0 - e.r) + 0.6 * (1.0 - f.r) + 0.2 * (1.0 - f.b)) * (1.0 - 0.5 * min(t, 1.0)) - 0.12;
+  return clamp(c * 4.0, 0.0, 1.0);
 }
 float phase(float c, float g) { float k = 1.0 + g * g - 2.0 * g * c; return (1.0 - g * g) / (k * sqrt(k)); }
 void main() {
