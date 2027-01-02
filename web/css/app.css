@@ -1207,6 +1207,62 @@ button.metric { min-height: 44px; }
   .cb-num small { font-size: 12px; }
 }
 @media (max-width: 360px) { .cb-face { width: 50px; } .cb-face .shot { width: 40px; height: 40px; } .cb-num { padding-inline: 3px; } .cb-num b { font-size: 22px; } }
+/* Under a rider's numbers: the last five minutes of their power, and what changed. */
+.cb-past { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-height: 26px; }
+.cb-trace { flex: 1; min-width: 0; }
+.cb-past small { flex: 0 1 auto; display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 14px; font-weight: 600; color: var(--ink); }
+.cb-past .icon { width: 14px; height: 14px; stroke-width: 3; }
+.graph.mini { height: 26px; }
+.graph.power .aim-line { fill: none; stroke: var(--ink); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.graph.mini .ftp, .graph.power .ftp { stroke-width: 1; }
+.cb-level { flex: none; display: grid; gap: 4px; padding: 6px; }
+.cb-level .btn { min-height: 44px; min-width: 44px; }
+@media (max-width: 640px) { .cb-level { display: none; } } /* there they are in the rider's sheet */
+@media (min-width: 1100px) { /* beside the numbers, on one line */
+  .cb-main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) repeat(4, minmax(0, .8fr)) minmax(0, 3.6fr); }
+  .cb-past { grid-column: auto; }
+  .cb-past .graph.mini { height: 40px; }
+  .cb-past small { flex-direction: column; min-width: 92px; }
+  .cb-level { grid-auto-flow: column; align-content: center; direction: rtl; }
+}
+.sheet:has(.cb-views) { width: min(1000px, 100%); }
+.tm-facts { margin-top: 12px; }
+.cb-views { flex: none; }
+.cb-views .choice { flex-wrap: nowrap; }
+.cb-views .choice button { min-height: 44px; min-width: 44px; padding-inline: 4px; }
+@media (max-width: 360px) { .cb-views .choice { display: grid; grid-template-columns: 1fr 1fr; } }
+.cb-rows[hidden], .cb-more:empty { display: none; }
+/* The team's graphs and tables (screens/team.js). */
+.tm { display: flex; flex-direction: column; gap: 8px; }
+.tm-graphs { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 8px; }
+.tm-graph { padding: 8px 10px; border-left: 8px solid var(--c); border-radius: 10px; background: var(--paper); }
+.tm-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; min-height: 24px; }
+.tm-top .readout { margin: 0; font-size: 14px; font-weight: 600; }
+.tm-plots { display: grid; gap: 4px; cursor: crosshair; touch-action: pan-y; }
+.tm-plots .graph.power { height: 76px; }
+.tm-plots .graph.heart { height: 34px; }
+.tm-plots .area { position: relative; }
+.tm-plots .area[hidden] { display: none; }
+.tm-time { display: flex; justify-content: space-between; font-size: 13px; color: var(--soft); }
+.tm-scroll { overflow-x: auto; border-radius: 10px; background: var(--paper); }
+.tm-table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 16px; }
+.tm-table :is(th, td) { padding: 4px 8px; text-align: right; white-space: nowrap; border-bottom: 1px solid var(--line); }
+.tm-table tbody :is(th, td) { height: 48px; font-weight: 600; }
+.tm-table :is(th:first-child) { position: sticky; left: 0; z-index: 1; text-align: left; background: var(--paper); }
+.tm-table tbody th { border-left: 8px solid var(--c); max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.tm-table tbody th button { min-height: 44px; min-width: 44px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; font-weight: 800; }
+.tm-table thead :is(th, button) { font-size: 14px; font-weight: 600; color: var(--soft); }
+.tm-table thead button { min-height: 44px; min-width: 44px; text-align: right; }
+.tm-table thead i::after { content: ''; display: inline-block; width: 10px; }
+.tm-table [aria-sort=descending] i::after { content: '▾'; }
+.tm-table [aria-sort=ascending] i::after { content: '▴'; }
+.tm-table [aria-sort$=ending] button { color: var(--ink); }
+.tm-table .mean :is(th, td) { border-bottom: 0; background: var(--tint); }
+.tm-table .mean th { border-left-color: transparent; }
+.tm-table.reps td { border-left: 2px solid var(--paper); }
+.tm-table.reps td b, .tm-table.reps td small, .tm-table.reps thead :is(b, small) { display: block; }
+.tm-table.reps td small { font-size: 13px; color: var(--ink); }
+.tm-table.reps .now { color: var(--ink); box-shadow: inset 0 -4px var(--lead); }
 .live .role { font-weight: 600; }
 /* The coach's word: big, over everything, long enough to read on the bike. */
 .shout { position: fixed; z-index: 60; top: 32%; left: 50%; transform: translate(-50%, -50%); width: max-content; max-width: min(560px, calc(100% - 24px)); padding: 14px 22px 12px; border-radius: 14px; background: var(--ink); color: var(--paper); text-align: center; pointer-events: none; }

@@ -40,7 +40,7 @@ import { ask } from '../words.js';
 import { keyNow, stateNow } from '../worlds.js';
 import { lockToggle, seatActs, watchMe } from './lobby.js';
 import { Turns, roadsOn } from './explore.js';
-import { ceiling, chatBtn, coachBoard, codesSheet, modeText, ownText, riderBits, toGo, unread } from './coach.js';
+import { ceiling, chatBtn, coachBoard, codesSheet, modeText, ownText, riderBits, riderPast, safetyBtn, toGo, unread } from './coach.js';
 
 const HISTORY = 120; // s of power and heart rate behind their numbers
 const LOST_AGAIN = 120_000; // ms: a 3D world that loses the GPU twice within this is too much for the device
@@ -262,7 +262,7 @@ export function rideScreen(app) {
   // without a bike starts there (also when the start just made it so, and
   // the room has yet to say: net.watch); who rides opens it top right.
   let boardOn = (s.watching || net.watch) && s.leads;
-  const board = s.solo ? null : coachBoard(s, { open: x => riderSheet(x), road: () => { boardOn = false; refresh(); } });
+  const board = s.solo ? null : coachBoard(s, { open: x => riderSheet(x), harder: (id, by) => harder(id, by), road: () => { boardOn = false; refresh(); } });
   if (board) el.append(board.el);
   // Who watches has no rider: the road follows the group.
   let look = null;
@@ -439,16 +439,21 @@ export function rideScreen(app) {
 
   // The host and the coach: the roles, the places, the lock, during the ride too.
   const boss = () => !s.solo && !!s.room && (s.room.host === s.you || s.room.coach === s.you);
+  // A rider's own level on top of the workout's, 5% a tap, from their sheet or the coach's screen.
+  const harder = (id, by) => s.op('adj', Math.round(((s.clock.adj?.[id] || 1) + by * 0.05) * 100) / 100, id);
+  // A rider's ride so far in their sheet is kept up each second, until it closes.
+  let keepUp = 0;
+  const past = draw => { clearInterval(keepUp); keepUp = setInterval(() => (document.querySelector('.tm-one') ? draw() : clearInterval(keepUp)), 1000); };
   const riderSheet = was => sheet(was.name, (_, close) => {
     const r = s.room?.riders.find(x => x.id === was.id) || was; // as it is now: away, asked for
     const adj = s.clock.adj?.[r.id] || 1;
     // Who asks for the place is answered first.
     const group = boss() && [h('h3', {}, T('In de groep', 'In the group', 'In der Gruppe', 'Dans le groupe')), seatActs(s.room, r, close), lockToggle(s.room)];
-    return [riderBits(s, r, close), !!r.ask && group, s.leads && s.workout && !r.watch && [
+    return [!!r.ask && group, s.leads && s.workout && !r.watch && [
       h('p', {}, T('Maak het voor één rijder zwaarder of lichter.', 'Make it harder or easier for one rider.',
         'Mach es für einen Fahrer schwerer oder leichter.', 'Rends l’effort plus dur ou plus facile pour un cycliste.')),
       h('div', { class: 'field' }, h('b', {}, T(`Niveau van ${r.name}`, `Level of ${r.name}`, `Niveau von ${r.name}`, `Niveau de ${r.name}`)),
-        stepper(r.name, fmt.pct(adj), x => s.op('adj', Math.round((adj + x * 0.05) * 100) / 100, r.id))),
+        stepper(r.name, fmt.pct(adj), x => harder(r.id, x))),
       // What the rider set themselves comes on top: the coach sees it.
       r.own && h('p', { class: 'hint' }, T(`Eigen niveau van ${r.name}: ${ownText(r.own)}, bovenop dit.`,
         `${r.name}’s own level: ${ownText(r.own)}, on top of this.`,
@@ -467,7 +472,8 @@ export function rideScreen(app) {
             + 'Einstellungen eintragen.',
           `${r.name} n’a pas indiqué de fréquence cardiaque maximale : la limite s’appuie sur une estimation. La cible baisse trop tôt ? Demande à ${r.name} `
             + 'd’indiquer son maximum dans les Réglages.'))],
-    !r.ask && group];
+    riderBits(s, r, close), !r.watch && !r.bot && riderPast(s, r, past), !r.ask && group,
+    !s.solo && !r.bot && r.id !== s.you && safetyBtn(r, close)];
   }, { live: () => JSON.stringify([s.clock.adj, s.room?.locked, s.room?.riders.find(x => x.id === was.id)]) });
   const goals = () => goalSheet(s, () => { refresh(); numbers(); });
   // Kept, or deleted after a second question that says what goes, and in a

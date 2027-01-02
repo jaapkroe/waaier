@@ -409,3 +409,14 @@ screen says so. Without a workout it has each one's place, the gap to who is in
 front, and the time at the finish. After the ride each phone sends its
 own numbers: time, distance, average and normalized watts, heart rate, time on
 target and the seconds in each zone. Not the ride itself.
+
+Of what each phone says every moment, the device of who leads keeps a second at
+a time, in memory, as long as it leads and has the app open (`Team`,
+`web/js/engine/team.js`). Of that it makes the graphs, the table of numbers and
+that of the intervals, during the ride and after it. Two of them:
+
+- **Drift** is how much more heart rate the same watts cost in the second half
+  of the ride than in the first, without the first two minutes: the watts a beat
+  then against now. Only from 20 minutes on.
+- **An interval** is judged as a second is, by its average against the rider's
+  own average target in it.

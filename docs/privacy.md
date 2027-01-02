@@ -81,6 +81,12 @@ watts laat de app alleen zien aan wie de training leidt. De server houdt ze vast
 tot de volgende rit begint. Wie meekijkt zonder fiets stuurt niets, en wie de
 rit bij het stoppen verwijdert ook niet.
 
+Het toestel van wie de training leidt houdt tijdens de rit per seconde je
+vermogen, trapfrequentie en hartslag bij, voor de grafieken en tabellen van het
+coachscherm. Dat staat alleen in het geheugen van de app, tot de volgende rit
+begint of de app dichtgaat. Wie leidt kan er een bestand van bewaren met
+gemiddelden, ook per interval. Naar de server gaat er niets van.
+
 ### Een open rit en een club
 
 De host of de coach kan de rit open zetten. Dan ziet iedereen op deze server de
@@ -314,6 +320,12 @@ power as a share of your FTP, heart rate, time on target and time in each zone.
 The app shows your watts only to whoever leads the workout. The server holds
 them until the next ride starts. Who watches without a bike sends nothing, nor
 does who deletes the ride as they stop.
+
+During the ride the device of whoever leads the workout keeps your power,
+cadence and heart rate second by second, for the graphs and tables of the
+coach's screen. That is only in the app's memory, until the next ride starts or
+the app closes. Whoever leads can save a file of it with averages, also of each
+interval. Nothing of it goes to the server.
 
 ### An open ride and a club
 

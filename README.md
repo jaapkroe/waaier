@@ -74,8 +74,11 @@ gravel.
 **Train.** Pick a workout or a plan of a few weeks, build your own, or open a
 `.zwo`, `.erg` or `.mrc`. A coach can make it harder or easier for everyone or
 for one, set a cadence, and put a word of encouragement on your screen in large
-letters. No plan today? Set a goal of your own on any ride: watts, cadence or
-heart rate. No idea what your FTP is? There is a test for that, and it hurts.
+letters. Who coaches sees each one's watts, heart rate and target as a graph, a
+table of everyone's numbers to sort, and every interval against its target,
+during the ride and after it, also as a file for a spreadsheet. No plan today?
+Set a goal of your own on any ride: watts, cadence or heart rate. No idea what
+your FTP is? There is a test for that, and it hurts.
 
 <img src="docs/screenshots/coach.webp" width="840" alt="The coach's screen: six riders, five on target and one too low">
 

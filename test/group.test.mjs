@@ -165,6 +165,9 @@ test('the overview as a file for a spreadsheet: quoted, and never a formula', ()
   assert.ok(lines[2].startsWith(`"'=1+1, ""ja""",600,`), lines[2]);
   // A maximum not given is no number.
   assert.equal(csv([{ ...one, maxhr: 0 }], labels).split('\r\n')[1], 'Jaap,600,5.12,200,210,250,84,140,,300,400,1,2,3,4,5,6,7,1,2,3,4,5');
+  // What the coach's device kept besides, in columns after them; empty where it has none.
+  const more = csv([one], labels, [['Interval 1 (W)', x => x.power + 30], ['Interval 2 (W)', () => null]]).split('\r\n');
+  assert.ok(more[0].endsWith(',Hartslagzone 5,Interval 1 (W),Interval 2 (W)') && more[1].endsWith(',5,230,'), more.join());
 });
 
 test('who leads, and why that changed', () => {

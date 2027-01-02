@@ -4,6 +4,7 @@ import { sensors } from './ble/sensors.js';
 import { Bunch } from './engine/bunch.js';
 import { Company, MOST, RIDERS, companyEffort, likeYou, pickRiders } from './engine/company.js';
 import { OnTarget, sumOf } from './engine/group.js';
+import { Team } from './engine/team.js';
 import { COLOURS, hues, looksOf, outfit, seeded } from './engine/kit.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, crrOf, slopeOf } from './engine/physics.js';
@@ -127,6 +128,7 @@ export class Session {
     this.marks = [];   // the stretches that have lines across the road, from the screen, which paints them
     this.countdown = new Countdown(cue);
     this.trails = new Map(); // id: where each one was when, for the gaps
+    this.team = solo ? null : new Team(); // each rider's ride a second at a time, for who leads (coach.js)
     // A GPX of another's, the host's, not on this device: where it starts
     // may be their home. It is ridden, but kept without its places and its
     // name, so that it goes to no Strava or the like of mine.
@@ -311,6 +313,17 @@ export class Session {
     const colors = COLOURS.map((_, k) => k).filter(k => k !== me.color);
     names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, ...RIDERS[name], color: colors[i], kit: outfit(colors[i], seeded(name)), ftp: myFtp(),
       maxhr: 185, on: true, bot: true }));
+  }
+
+  // The ride so far of each who rides, for who leads the group, on the ride's clock: of the seconds before they led, or in
+  // which this page was held up, it knows nothing.
+  #team() {
+    const { team } = this, secs = Math.floor(this.since), fresh = performance.now() - 3000;
+    while (team.secs < secs - 1) team.tick([]);
+    if (team.secs >= secs) return;
+    const at = this.workout && W.at(this.workout, this.elapsed), v = sensors.now();
+    team.tick(!this.leads ? [] : [...this.others.filter(o => o.at > fresh), ...(this.watching ? []
+      : [{ id: this.you, power: v.power, cadence: v.cadence, hr: v.hr, aim: this.target().watts }])], at && !at.done && this.clock.run ? at.i : -1);
   }
 
   // The others as my rider sees them; before the start, and until a phone
@@ -499,6 +512,7 @@ export class Session {
       w && this.wait === 0 ? W.at(w, at).i : undefined, i => stepCue(w, i, this.reps));
     this.others = this.#seen(dt);
     if (this.wait > 0) { if (!this.watching) this.ride.d = this.#stand(); this.#beside(gone); return; }
+    if (this.team) this.#team();
     // In a group the road is laid for who is furthest on, on every phone the same.
     if (!this.solo) this.explorer?.go(this.front);
     if (this.watching) { this.#beside(gone); this.#trail(this.others); return; }

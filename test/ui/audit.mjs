@@ -28,8 +28,8 @@ const check = () => {
     if ((r.width < 44 || r.height < 44) && e.tagName !== 'A' && e.type !== 'range') bad.push(`small target ${Math.round(r.width)}×${Math.round(r.height)} ${name(e)}`);
     if (e.scrollWidth > e.clientWidth + 1 && e.tagName === 'BUTTON' && !e.closest('.tile')) bad.push(`the text does not fit ${name(e)}`);
     for (const c of e.matches('.tile') ? [e.querySelector('.cap')] : []) if (c.getBoundingClientRect().bottom > r.bottom + 1) bad.push(`caption cut off ${name(e)}`);
-    // The row of riders scrolls when more ride than fit, and so does what is asked for at the route choice.
-    if ((r.right > innerWidth + 1 || r.left < -1) && !e.closest('.faces, .ask-row')) bad.push(`off the screen ${name(e)}`);
+    // The row of riders scrolls when more ride than fit, and so do what is asked for at the route choice and the coach's tables.
+    if ((r.right > innerWidth + 1 || r.left < -1) && !e.closest('.faces, .ask-row, .tm-scroll')) bad.push(`off the screen ${name(e)}`);
     if (!(e.getAttribute('aria-label') || e.textContent.trim() || e.placeholder || e.closest('label'))) bad.push(`no name ${name(e)}`);
     for (const o of top.querySelectorAll('button')) {
       if (o === e || o.contains(e) || e.contains(o) || o.closest('.faces') || e.closest('.faces') || e.closest('.sheet-head, .lobby-go, .sheet-go') || o.closest('.sheet-head, .lobby-go, .sheet-go')
@@ -54,11 +54,11 @@ const check = () => {
     const range = document.createRange();
     range.selectNodeContents(walk.currentNode);
     const t = range.getBoundingClientRect();
-    for (let c = e; c && c !== top; c = c.parentElement) {
+    for (let c = e; c && c !== top && !c.matches('.tm-scroll'); c = c.parentElement) {
       const cs = getComputedStyle(c);
       if (cs.overflowX === 'hidden' || cs.overflowX === 'clip') { if (t.right > c.getBoundingClientRect().right + 2 && cs.textOverflow !== 'ellipsis') bad.push(`cut off ${name(e)}`); break; }
     }
-    if (t.right > innerWidth + 2 && !e.closest('.faces, .ask-row')) bad.push(`text off the screen ${name(e)}`);
+    if (t.right > innerWidth + 2 && !e.closest('.faces, .ask-row, .tm-scroll')) bad.push(`text off the screen ${name(e)}`);
   }
   return [...new Set(bad)];
 };
@@ -323,6 +323,10 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // rider's own level, and another rider's tile.
   const jo = friends[3].page;
   await tap('Coachscherm'); await see('coach-board');
+  for (const [name, shot] of [['Grafieken', 'graphs'], ['Cijfers', 'numbers'], ['Intervallen', 'intervals'], ['Nu', '']]) {
+    await page.locator('.cb-views').getByRole('radio', { name }).click();
+    if (shot) await see('coach-' + shot);
+  }
   await tap('Aan iedereen'); await see('say'); await tap('Sprint!');
   await jo.locator('.shout.show').waitFor(); await look(jo, 'shout');
   await tap('Rijscherm');
@@ -332,7 +336,8 @@ for (const [size, [width, height]] of Object.entries(SIZES)) {
   // After the ride, the group's numbers side by side; and who leads, for the others.
   await page.evaluate(async () => { const { app } = await import('/js/main.js'); const { samples } = app.session.rec; while (!samples.length) await new Promise(r => setTimeout(r, 200)); while (samples.length < 40) samples.push([...samples.at(-1)]); });
   await tap('Stop', { exact: true }); await tap('Stop de rit voor iedereen');
-  await tap('De groep na de rit'); await page.locator('dialog .gsum').first().waitFor(); await see('group-after'); await page.keyboard.press('Escape');
+  await tap('De groep na de rit'); await page.locator('dialog .gsum').first().waitFor(); await see('group-after');
+  await page.locator('dialog .cb-views').getByRole('radio', { name: 'Cijfers' }).click(); await see('group-after-numbers'); await page.keyboard.press('Escape');
   // (Who rode for half a minute by then, on a slow machine, has a ride of their own to see first.)
   const lobby = jo.locator('.lobby'), back = jo.getByRole('button', { name: 'Terug', exact: true });
   await lobby.or(back).first().waitFor();

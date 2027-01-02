@@ -46,13 +46,13 @@ export function sumOf(samples, stats, { ftp, map = 0, maxhr = 0, lthr = 0, on = 
 
 // The overview as a file for a spreadsheet, a row a rider. labels: the
 // column names in the reader's language. A maximum heart rate not given is
-// left empty.
-export function csv(sums, labels) {
+// left empty. more: columns after these, [[name, sum => its value or null]].
+export function csv(sums, labels, more = []) {
   const L = labels;
   const head = [L.name, L.secs, L.km, L.power, L.np, L.ftp, L.pct, L.hr, L.maxhr, L.on, L.aimed,
-    ...[1, 2, 3, 4, 5, 6, 7].map(z => `${L.zone} ${z}`), ...[1, 2, 3, 4, 5].map(z => `${L.hrzone} ${z}`)];
+    ...[1, 2, 3, 4, 5, 6, 7].map(z => `${L.zone} ${z}`), ...[1, 2, 3, 4, 5].map(z => `${L.hrzone} ${z}`), ...more.map(([name]) => name)];
   const rows = sums.map(s => [s.name, s.secs, (s.dist / 1000).toFixed(2), s.power, s.np, s.ftp, Math.round((100 * s.np) / s.ftp), s.hr, s.maxhr || '',
-    s.on, s.aimed, ...s.zones, ...s.hrzones]);
+    s.on, s.aimed, ...s.zones, ...s.hrzones, ...more.map(([, of]) => of(s) ?? '')]);
   // A name is as typed: quoted where it must be, and never a formula.
   const cell = v => {
     if (typeof v !== 'string') return String(v);

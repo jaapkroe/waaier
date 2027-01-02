@@ -201,7 +201,7 @@ try {
   // A step to ride free, as an imported workout has: no target, so nobody on one.
   const tally = () => board.locator('.cb-tally > span').first().innerText();
   await peek(s.page, '(app) => { app.session.target().at.step.free = true; }');
-  await until('riding free, none on target', async () => /^3 op de fiets · vrij rijden$/.test((await tally()).trim()));
+  await until('riding free, none on target', async () => /^3 op de fiets · vrij rijden( · (gemiddeld|hartslag) .*)?$/.test((await tally()).trim()));
   await peek(s.page, '(app) => { delete app.session.target().at.step.free; }');
   await until('on target again', async () => / op doel/.test(await tally()));
   await shot(s, 'coach-board-sideways');
