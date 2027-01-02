@@ -181,6 +181,13 @@ try {
   await v.page.getByRole('radio', { name: 'Wedstrijd' }).click();
   assert.match(await dial.innerText(), /^300 W\s+geschat$/, '3.9 W/kg of 75 kg, to 25 W');
   assert.equal(await v.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 0);
+  // Typed past the most there is: that, and a word on why it is not what was typed.
+  await dial.click();
+  await v.page.keyboard.type('700');
+  await v.page.keyboard.press('Enter');
+  await v.page.getByText('Dit gaat van 50 tot 600.').waitFor();
+  assert.equal(await dial.innerText(), '600 W');
+  await v.page.getByRole('radio', { name: 'Wedstrijd' }).click();
   // The age, not set: said in words, not a dash to read as a number. It
   // guesses the heart, and a group hears none of either, nor a threshold of them.
   const age = v.page.getByRole('button', { name: /^Leeftijd [^:]/ });
