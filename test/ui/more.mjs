@@ -116,7 +116,12 @@ try {
   assert.equal(await a.page.getByRole('radio', { name: /^Ik weet mijn FTP/ }).getAttribute('aria-checked'), 'true');
   assert.match(await a.page.getByRole('button', { name: /^FTP \d/ }).innerText(), /^200 W\s+geschat$/);
   assert.equal((await mine()).ftp, 0, 'not an FTP of one’s own');
-  await a.page.getByRole('button', { name: 'FTP: meer' }).click();
+  await a.page.getByRole('button', { name: /^FTP \d/ }).click();
+  await a.page.getByRole('textbox', { name: 'FTP' }).fill('210');
+  // One tap ends the typing and opens the next number.
+  await a.page.getByRole('button', { name: /^Gewicht \d/ }).click();
+  await a.page.getByRole('textbox', { name: 'Gewicht' }).press('Escape');
+  await a.page.getByRole('button', { name: 'FTP: minder' }).click();
   const m = await mine();
   assert.deepEqual([m.kg, m.level, m.ftp, m.age, m.maxhr], [61, 'fit', 205, 0, 0]);
   await a.page.evaluate(() => localStorage.setItem('waaier.view', '"street"'));
