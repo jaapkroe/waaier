@@ -12,7 +12,7 @@ import { cue, say } from '../sound.js';
 import { T, ZONES, btn, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
 import { nth, secsOf } from './moments.js';
 import { raceBoard, stretchBoard } from './rides.js';
-import { safety } from '../main.js';
+import { app, safety } from '../main.js';
 import { ask } from '../words.js';
 
 // What the coach and the riders say with one tap, in each one's own
@@ -95,15 +95,25 @@ let chatList = null;
 const here = () => (chats = chats.filter(c => c.code === net.code));
 function log(m) {
   here().push({ ...m, code: net.code });
-  if (chats.length > 20) chats.shift();
+  if (chats.length > 50) chats.shift();
   if (chatList) drawChats();
+}
+// How many of the riders' words came in since the list was last open: on its button.
+export const unread = () => here().filter(c => c.fresh).length;
+export function chatBtn(o) {
+  const n = unread(), name = T('Berichten', 'Messages', 'Nachrichten', 'Messages');
+  const b = btn(n ? T(`${name}, ${n} nieuw`, `${name}, ${n} new`, `${name}, ${n} neu`, `${name}, ${n} non lus`) : name, chatSheet, { ic: 'chat', ...o });
+  if (n && o.bare) b.append(h('i', { class: 'fresh', 'aria-hidden': 'true' }, n > 9 ? '9+' : n));
+  return b;
 }
 // unsay: of one I blocked.
 export const unsay = id => { chats = chats.filter(c => c.from !== id); if (chatList) drawChats(); };
 // The riders' own words: a note as well.
 export function heard(m) {
-  log(m);
-  if (m.from !== net.you) note(`${m.name}: ${words(m)}`, { ms: 6000 });
+  const mine = m.from === net.you, text = `${m.name}: ${words(m)}`;
+  log({ ...m, fresh: !mine && !chatList });
+  if (!mine && !chatList) note(text, { ms: 5000 + 60 * text.length }); // long enough to read on the bike
+  app.refresh();
 }
 // Who said it, and to whom: of the coach's words; whom: the name of the one I wrote to.
 const whose = c => (c.from === net.you ? T('Jij', 'You', 'Du', 'Toi') + (c.whom ? T(`, alleen aan ${c.whom}`, `, to ${c.whom} alone`,
@@ -113,8 +123,11 @@ export const safetyBtn = (p, close) => btn(T('Blokkeren of melden', 'Block or re
   () => { close(); safety(m => m.personSheet(p)); }, { cls: 'wide' });
 const writer = c => (c.from === net.you ? h('b', {}, whose(c))
   : h('button', { type: 'button', class: 'who', onclick: () => safety(m => m.personSheet({ ...c, id: c.from })) }, whose(c)));
-const drawChats = () => fill(chatList, here().length ? chats.slice(-8).map(c => h('li', {}, writer(c), ' ', words(c)))
-  : h('li', { class: 'hint' }, T('Nog niemand zei iets.', 'Nobody said anything yet.', 'Noch hat niemand etwas gesagt.', 'Personne n’a encore rien dit.')));
+function drawChats() {
+  fill(chatList, here().length ? chats.map(c => h('li', { class: c.from === net.you ? 'mine' : '' }, writer(c), ' ', words(c)))
+    : h('li', { class: 'hint' }, T('Nog niemand zei iets.', 'Nobody said anything yet.', 'Noch hat niemand etwas gesagt.', 'Personne n’a encore rien dit.')));
+  chatList.scrollTop = chatList.scrollHeight; // the newest is at the foot
+}
 
 export const cheered = m => {
   cue('thumb');
@@ -126,9 +139,9 @@ export function cheer(x) {
   note(T(`Duim omhoog voor ${x.name}.`, `Thumbs-up for ${x.name}.`, `Daumen hoch für ${x.name}.`, `Un pouce levé pour ${x.name}.`));
 }
 
-// A short text of one's own: at most 60 characters, as the server keeps.
-function typed(label, send) {
-  const input = h('input', { class: 'text', maxlength: 60, autocomplete: 'off', enterkeyhint: 'send', placeholder: T('Typ zelf iets', 'Type something',
+// A text of one's own: at most as long as the server keeps (maxText and maxChat in room.go).
+function typed(label, send, most = 60) {
+  const input = h('input', { class: 'text', maxlength: most, autocomplete: 'off', enterkeyhint: 'send', placeholder: T('Typ zelf iets', 'Type something',
     'Schreib selbst etwas', 'Écris quelque chose'), 'aria-label': label });
   return h('form', { class: 'say-form', onsubmit: e => { e.preventDefault(); const t = input.value.trim(); if (t) { send(t); input.value = ''; } } },
     input, h('button', { type: 'submit', class: 'btn go' }, T('Stuur', 'Send', 'Senden', 'Envoyer')));
@@ -158,20 +171,24 @@ export function saySheet(to = null) {
   });
 }
 
-// The riders' own words to the room, small; and what was said.
-export function chatSheet() {
+// The riders' own words to the room, before, during and after a ride; and what was said.
+function chatSheet() {
   const d = sheet(T('Berichten', 'Messages', 'Nachrichten', 'Messages'), () => {
-    chatList = h('ol', { class: 'chats', 'aria-live': 'polite' });
-    drawChats();
+    chatList = h('ol', { class: 'chats', 'aria-live': 'polite', tabindex: 0 });
+    for (const c of here()) c.fresh = false;
     const send = m => net.send({ t: 'chat', ...m });
     return [
       chatList,
+      typed(T('Je eigen bericht', 'Your own message', 'Deine eigene Nachricht', 'Ton propre message'), text => send({ text }), 200),
       h('div', { class: 'phrases' }, RIDER.map(k => btn(T(...PHRASES[k]), () => send({ k })))),
-      typed(T('Je eigen bericht', 'Your own message', 'Deine eigene Nachricht', 'Ton propre message'), text => send({ text })),
-      h('p', { class: 'hint' }, T('Iedereen in de groep ziet het, even bovenin.', 'Everyone in the group sees it, a moment, at the top.',
-        'Alle in der Gruppe sehen es, kurz am oberen Rand.', 'Tout le groupe le voit, un instant, en haut.')),
+      h('p', { class: 'hint' }, T('Voor iedereen die nu in de groep is. Het komt even bovenin beeld, en blijft hier staan zolang jullie samen zijn.',
+        'For everyone who is in the group now. It shows at the top for a moment, and stays here while you are together.',
+        'Für alle, die jetzt in der Gruppe sind. Es erscheint kurz oben und bleibt hier stehen, solange ihr zusammen seid.',
+        'Pour tous ceux qui sont dans le groupe en ce moment. Il s’affiche un instant en haut, et reste ici tant que vous êtes ensemble.')),
     ];
   });
+  drawChats();
+  app.refresh(); // its button: all read
   d.addEventListener('close', () => { chatList = null; });
 }
 
@@ -266,7 +283,7 @@ export function coachBoard(s, { open, road }) {
     fill(head, h('h2', {}, T('De groep', 'The group', 'Die Gruppe', 'Le groupe')),
       h('div', { class: 'cb-acts' },
         btn(T('Aan iedereen', 'To everyone', 'An alle', 'À tous'), () => saySheet(), { ic: 'chat', cls: 'go' }),
-        btn(T('Berichten', 'Messages', 'Nachrichten', 'Messages'), chatSheet),
+        chatBtn({ ic: '' }),
         call.supported() && (call.in
           ? [btn(call.mic ? T('Microfoon uit', 'Microphone off', 'Mikrofon aus', 'Couper le micro') : T('Microfoon aan', 'Microphone on',
             'Mikrofon an', 'Activer le micro'), () => call.toggle('mic'),

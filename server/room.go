@@ -32,7 +32,8 @@ const (
 	maxSDP     = 16 << 10
 	ownLimit   = 0.05            // how far a rider may set their own level, unless the coach says otherwise
 	maxOwn     = 0.1             // ... and at most
-	maxText    = 60              // characters in a message
+	maxText    = 60              // characters in the coach's word, big on a screen,
+	maxChat    = 200             // ... and in a rider's message
 	talkMost   = 6               // messages, thumbs and the coach's words in a row,
 	talkEvery  = 2 * time.Second // ... then one each this long
 	maxTimes   = 16              // a rider's times in one ride: the finish, the climbs, the sprint
@@ -1014,7 +1015,11 @@ func (c *client) handle(m *message) {
 			return
 		}
 	case "say", "chat": // who leads, to everyone (or one: to), big on the screen; anyone, to everyone
-		text := short(m.Text, maxText)
+		most := maxChat
+		if m.T == "say" {
+			most = maxText
+		}
+		text := short(m.Text, most)
 		if m.T == "say" && !r.leads(p) || m.K == "" && text == "" || m.K != "" && !phrases[m.K] || m.K == "count" && m.T != "say" {
 			return
 		}

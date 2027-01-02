@@ -1989,8 +1989,8 @@ func TestWords(t *testing.T) {
 		t.Errorf("to one %+v", v[len(v)-1])
 	}
 	c.say(`{"t":"chat","k":"count","n":5}`) // the coach's alone
-	c.say(`{"t":"chat","text":"` + strings.Repeat("ha", 50) + `"}`)
-	if v := words(c, "his own chat", func(v *view) bool { return v.T == "chat" }); len(v) != 1 || v[0].From != c.me || len(v[0].Text) != maxText || v[0].K != "" {
+	c.say(`{"t":"chat","text":"` + strings.Repeat("ha", maxChat) + `"}`)
+	if v := words(c, "his own chat", func(v *view) bool { return v.T == "chat" }); len(v) != 1 || v[0].From != c.me || len(v[0].Text) != maxChat || v[0].K != "" {
 		t.Errorf("chat %+v", v)
 	}
 	c.say(`{"t":"cheer","id":"` + b.me + `"}`)
