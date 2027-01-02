@@ -262,6 +262,12 @@ function togetherSheet(app) {
         + 'Tippe auf ein Gesicht, um es größer zu sehen.',
       'Le groupe a un bouton pour l’appel, avec image et son. L’appel continue pendant la sortie, et après. '
         + 'Touche un visage pour le voir en plus grand.')],
+    [T('Berichten.', 'Messages.', 'Nachrichten.', 'Messages.'),
+      T('Typ iets, of stuur een vaste zin met één tik: in de groep, en onderweg met de knop rechtsboven. Een cijfer op de knop zegt hoeveel er nieuw zijn.',
+        'Type something, or send a set phrase with one tap: in the group, and on the road with the button at the top right. A number on it says how many are new.',
+        'Schreib etwas, oder schick einen festen Satz mit einem Tipp: in der Gruppe, und unterwegs mit dem Knopf oben rechts. Eine Zahl darauf sagt, wie viele neu sind.',
+        'Écris quelque chose, ou envoie une phrase toute faite d’une touche : dans le groupe, et en route avec le bouton en haut à droite. Un chiffre indique les '
+          + 'nouveaux.')],
     [T('Niet even sterk?', 'Not equally strong?', 'Nicht gleich stark?', 'Pas la même force ?'),
       T('Voor de start kies je hoe jullie samen rijden: op FTP %-niveau, bij elkaar blijven, of ieder voor zich.',
       'Before the start you choose how to ride together: on the FTP % level, keep together, or each on their own.',

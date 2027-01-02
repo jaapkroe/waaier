@@ -36,7 +36,7 @@ is. The code of a message is in `room.go` and `hub.go`, on the app's side in
 | `let {id, ok}` | yes or no to who asks for a place (`as`) |
 | `clock {op, x, id}` | the coach's knobs: `run` `pause` `seek` `level` `rpm`, `hr` (a ceiling of the maximum heart rate) or `lt` (of the threshold), `adj` (one rider's level) and `own` (how far riders may set their own) |
 | `say {k, n, text, to}` | the coach's word, large, to all or to one. `k` is a phrase each app says in its own language, or `count` for a countdown of `n` seconds; else `text` |
-| `chat {k, text}`, `cheer {id}` | anyone's small word to the room, or a thumbs-up |
+| `chat {k, text}`, `cheer {id}` | anyone's message to who is in the room, before a ride too, or a thumbs-up; the server passes it on and keeps none, but for a [report](#blocking-and-reporting) |
 | `block {id, ok}`, `report {id, reason, text}` | [block](#blocking-and-reporting) a rider, or no longer; report one, also who just left. `reason` is `grof`, `seksueel`, `bedreigend` or `anders` |
 | `pos {p, at}` | four times a second: metres, speed (twice), watts, rpm, bpm, flags (2: passing, 4: a ceiling of the heart rate holds my target back), that target in watts, where I ride across the road (m right of its middle) and, in a wind, where I do for the lee (the same); `at` is when, by the server's clock |
 | `time {id, x}` | a time I rode: `fin` at the finish, `k1`, `k2`, … a climb, `s` the sprint |

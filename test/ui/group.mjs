@@ -64,6 +64,19 @@ try {
   console.log('ok  with others in the group each is asked to join the call, with one tap; not now is not asked again');
   for (const r of all) await until(`${r.name} sees the others`, () => peek(r.page, '(app, net, call) => net.room?.riders.length === 3 && net.room.riders.every(x => x.ready && call.video(x.id)?.videoWidth > 0)'));
   console.log('ok  three riders, everyone sees everyone');
+  const open = r => r.page.locator('dialog[open]').last();
+  // Words before the ride: a whole sentence, and how many I did not read yet on the button.
+  const say = 'Ik ben er over vijf minuten, want mijn band is zacht en de pomp ligt nog in de schuur bij de buren.';
+  await s.page.getByRole('button', { name: 'Berichten' }).click();
+  await open(s).getByRole('textbox').fill(say);
+  await open(s).getByRole('button', { name: 'Stuur' }).click();
+  await until('her own word in the list', async () => (await open(s).locator('.chats .mine').textContent()).includes(say));
+  await s.page.keyboard.press('Escape');
+  await a.page.getByRole('button', { name: 'Berichten, 1 nieuw' }).click();
+  await open(a).locator('.chats li', { hasText: say }).waitFor();
+  await a.page.keyboard.press('Escape');
+  await a.page.getByRole('button', { name: 'Berichten', exact: true }).waitFor();
+  console.log('ok  messages in the group before the ride, and how many are new');
   await shot(a, 'lobby-phone');
   // A safety code for each two, from their keys: the same on both screens.
   const codes = {};
@@ -157,7 +170,6 @@ try {
   await until('Bram a little less', async () => (await want(c)) === Math.round(310 * 1.15 * 0.99 * 0.95));
   assert.equal(await want(a), 296, 'the others stay as they were');
   await s.page.keyboard.press('Escape');
-  const open = r => r.page.locator('dialog[open]').last();
   // Each rider a little harder or easier, as far as the coach allows.
   await settings(a.page, 'Vorm');
   for (let i = 0; i < 2; i++) { await a.page.getByRole('button', { name: 'Mijn eigen niveau: meer' }).click(); await sleep(300); }
@@ -225,6 +237,7 @@ try {
   await c.page.getByRole('button', { name: 'Berichten' }).click();
   await open(c).getByRole('button', { name: 'Lekker bezig!' }).click();
   await until('Jaap reads it', async () => (await noteOf(a)) === 'Bram: Lekker bezig!', 3000);
+  assert.equal(await a.page.getByRole('button', { name: 'Berichten, 1 nieuw' }).innerText(), '1', 'and its button says one is new');
   await until('in Bram\'s list', async () => /Jij Lekker bezig!/.test(await open(c).textContent()), 3000);
   await shot(c, 'chat-tablet');
   await c.page.keyboard.press('Escape');

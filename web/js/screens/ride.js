@@ -40,7 +40,7 @@ import { ask } from '../words.js';
 import { keyNow, stateNow } from '../worlds.js';
 import { lockToggle, seatActs, watchMe } from './lobby.js';
 import { Turns, roadsOn } from './explore.js';
-import { ceiling, chatSheet, coachBoard, codesSheet, modeText, ownText, riderBits, toGo } from './coach.js';
+import { ceiling, chatBtn, coachBoard, codesSheet, modeText, ownText, riderBits, toGo, unread } from './coach.js';
 
 const HISTORY = 120; // s of power and heart rate behind their numbers
 const LOST_AGAIN = 120_000; // ms: a 3D world that loses the GPU twice within this is too much for the device
@@ -625,7 +625,7 @@ export function rideScreen(app) {
     const key = JSON.stringify([room.riders.map(r => [r.id, r.name, r.on, r.color, !!call.video(r.id), call.lost(r.id), r.call?.mic, r.ask, r.watch, !!r.call, r.own]),
       s.you, riders, room.coach, room.host, room.follows, c.run, s.goals.length > (s.workout ? 1 : 0), s.erg, call.in, call.mic, call.cam, call.busy, call.up > 0, !!sensors.demo,
       KINDS().map(([k]) => sensors.slots[k]?.state), !!undo, s.workout && s.elapsed >= length(s.workout),
-      climbing, me.erg, s.shifts, s.gear, began, boardOn, s.leads, s.watching, s.solo]);
+      climbing, me.erg, s.shifts, s.gear, began, boardOn, s.leads, s.watching, s.solo, unread()]);
     if (key === drawn) return;
     drawn = key;
     el.classList.toggle('boarded', !!board && boardOn);
@@ -693,8 +693,8 @@ export function rideScreen(app) {
     const legs = sensors.demo && !s.erg;
     const boardBtn = board && !s.solo && leads && !boardOn && tool(T('Coachscherm', 'Coach screen', 'Coach-Bildschirm', 'Écran du coach'),
       () => { boardOn = true; refresh(); board.update(); }, 'list', { cls: 'board-btn' });
-    const chatBtn = !s.solo && tool(T('Berichten', 'Messages', 'Nachrichten', 'Messages'), chatSheet, 'chat');
-    const pairs = !began ? [[boardBtn, gear], [chatBtn, zenBtn], [null, stopBtn()]] : [[!boardOn && aimBtn, gear], [!boardOn && ergBtn, zenBtn], [boardBtn, chatBtn],
+    const chat = !s.solo && chatBtn({ bare: true });
+    const pairs = !began ? [[boardBtn, gear], [chat, zenBtn], [null, stopBtn()]] : [[!boardOn && aimBtn, gear], [!boardOn && ergBtn, zenBtn], [boardBtn, chat],
       !boardOn && play && [play[0], play[1]], [!boardOn && play && play[2], stopBtn()],
       legs && [tool(T('Proefbenen: lichter', 'Demo legs: easier', 'Demo-Beine: leichter', 'Jambes démo : moins fort'),
         () => push(-1), 'minus'), tool(T('Proefbenen: harder', 'Demo legs: harder', 'Demo-Beine: härter', 'Jambes démo : plus fort'), () => push(1), 'plus')]];

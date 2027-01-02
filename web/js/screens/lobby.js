@@ -22,7 +22,7 @@ import { T, btn, choice, fill, fmt, h, headed, icon, info, landNames, lang, name
 import { ask } from '../words.js';
 import { editor } from './editor.js';
 import { bars, profileLine, shapeOf } from './graphs.js';
-import { WAYS, codesSheet, groupSheet, leadSheet, ownText, safetyBtn, raceText, wayOf, wayText, withWay } from './coach.js';
+import { WAYS, chatBtn, codesSheet, groupSheet, leadSheet, ownText, safetyBtn, raceText, wayOf, wayText, withWay } from './coach.js';
 import { demoOn, profileSheet } from './me.js';
 import { passSheet } from './pass.js';
 import { picture, skyRow } from './picture.js';
@@ -686,7 +686,8 @@ export function lobby(app) {
               T('Open rit: iedereen op deze server ziet de groep, en kan meedoen.', 'Open ride: everyone on this server sees the group, and can join.',
                 'Offene Fahrt: Alle auf diesem Server sehen die Gruppe und können mitmachen.',
                 'Sortie ouverte : tout le monde sur ce serveur voit le groupe et peut le rejoindre.'))),
-          callRow(r)),
+          callRow(r),
+          r.riders.length > 1 && chatBtn({ cls: 'wide' })),
         h('div', { class: 'col' },
           // The last ride, side by side, as each one's phone sent it.
           !riding && r.sums?.length > 0 && btn(T('De groep na de vorige rit', 'The group after the last ride',
