@@ -696,9 +696,11 @@ of wheels and grass round it (`fieldAt` in `land.js`, `parcel` in the shader).
 Too steep to till it is meadow (`TILLED` in `ground.js`).
 The gusts of the ride's wind run over the crops and the grass, light where they
 lay them over (`gusts`). Setts lie in rows across their road, and asphalt is worn where the wheels go.
-Where two meet, the grass stands over the gravel instead of fading into it. On a
-slope the picture lies against it: from above, at 45° or from the side,
-whichever is nearest, so that it is not drawn out. Rock has ledges where it is
+Where two meet, the grass stands over the gravel instead of fading into it, in
+tongues some metres long (`tongue` in the shader). On a slope the picture lies
+against it: from above, at 45° or from the side, whichever is nearest, so that it
+is not drawn out, with tufts and scrub over it (`tufts`), as one sees a slope
+from the front. Rock has ledges where it is
 steep, cracks and streaks of water (`ledges` in the shader). Far off it
 is only its mean colour. A wet road mirrors the sky, a little.
 
