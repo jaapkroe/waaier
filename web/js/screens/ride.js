@@ -793,7 +793,7 @@ export function rideScreen(app) {
 
   // What to say about the targets, once one has been missed for a while.
   function coach({ jp, jr, jh, t, v }) {
-    if (jh && offFor.hr >= 5) return t.watts ? T(`Hartslag boven ${t.hr}. Rustiger: de watts zakken vanzelf mee.`,
+    if (jh && offFor.hr >= 5) return t.watts && s.erg ? T(`Hartslag boven ${t.hr}. Rustiger: de watts zakken vanzelf mee.`,
       `Heart rate above ${t.hr}. Ease off: the watts come down by themselves.`,
       `Puls über ${t.hr}. Ruhiger: Die Watt sinken von selbst mit.`,
       `Fréquence cardiaque au-dessus de ${t.hr}. Plus doucement : les watts baissent d’eux-mêmes.`)

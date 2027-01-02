@@ -56,6 +56,14 @@ try {
   await shot(p, 'coach-held');
   await shot(anna, 'phone-held');
   await shot(carla, 'phone-held-sideways');
+  // Where the trainer holds the target the watts come down by themselves;
+  // where it follows the road it is up to the legs, and the app says so.
+  const line = r => r.page.evaluate(() => document.querySelector('.shelter')?.textContent || ''), erg = on => carla.page.evaluate(async x => (await import('/js/main.js')).changeMe({ erg: x }), on);
+  await until('the trainer does it', async () => /^Heart rate above \d+\. Ease off: the watts come down by themselves\.$/.test(await line(carla)));
+  await erg(false);
+  await until('the legs do it', async () => /^Heart rate above \d+\. Ease off a little\.$/.test(await line(carla)));
+  await erg(true);
+  console.log('ok  over the ceiling, the watts are said to come down by themselves only where the trainer holds them');
   await board.locator('.cb-row', { hasText: 'Bert' }).locator('.cb-main').click();
   await open(p).getByText(/^Bert vulde geen maximale hartslag in: de grens rekent met een schatting/).waitFor();
   await shot(p, 'coach-bert');
