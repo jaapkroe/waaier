@@ -176,7 +176,7 @@ a.btn { text-decoration: none; }
 /* A tap anywhere on the row is one on the switch; the ? beside its name lies over it. */
 .toggle > button { flex: none; display: flex; align-items: center; min-height: 44px; }
 .toggle > button::before { content: ''; position: absolute; inset: 0; }
-.toggle .ask { position: relative; }
+.toggle .ask { position: relative; z-index: 1; }
 .toggle i { flex: none; width: 56px; height: 34px; border-radius: 17px; background: var(--mute); position: relative; transition: background .15s; }
 .toggle i::after { content: ''; position: absolute; top: 4px; left: 4px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .15s; }
 .toggle [aria-checked=true] i { background: var(--go); }

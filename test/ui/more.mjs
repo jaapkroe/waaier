@@ -194,6 +194,17 @@ try {
   await v.page.getByRole('button', { name: 'Uitleg: Drempelhartslag' }).click();
   await v.page.getByRole('dialog', { name: 'Drempelhartslag' }).getByText(/De gemiddelde hartslag van de laatste 20 minuten is je drempel/).waitFor();
   await v.page.keyboard.press('Escape');
+  // The ? beside a switch explains it, and leaves the switch as it was: the
+  // switch's row is its target, and lies under the ?.
+  await tab('Rijden').click();
+  await v.page.getByRole('button', { name: 'Uitleg: Virtuele versnellingen' }).click();
+  await v.page.getByRole('dialog', { name: 'Virtuele versnellingen' }).getByText(/^Voor een trainer met één tandwiel/).waitFor();
+  await v.page.keyboard.press('Escape');
+  const gears = v.page.getByRole('switch', { name: 'Virtuele versnellingen' });
+  assert.equal(await gears.getAttribute('aria-checked'), 'false', 'the ? does not turn it on');
+  await v.page.locator('.toggle', { has: gears }).click({ position: { x: 8, y: 8 } });
+  assert.equal(await gears.getAttribute('aria-checked'), 'true', 'the rest of the row does');
+  await gears.click();
   console.log('ok  the settings afterwards, in tabs: the FTP one number, the level one plain choice that guesses it again; the threshold heart rate explained');
   // Another language, a tap beside the settings on the home screen, which
   // shows the language it is in, and one of the four, each by its own name:
