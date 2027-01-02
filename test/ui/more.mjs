@@ -465,7 +465,7 @@ try {
   await until('my average of the interval', async () => /^gem\. \d+ W$/.test(await s.page.locator('.avg').innerText().catch(() => '')));
   console.log('ok  in a workout: the next step in watts, the time to go, the count, my average, my line over the bars; the workout by 1%, explained on a tap; ERG with a tap, big numbers in the settings; on to the next interval without the average of the rest');
   // Top right two by two, from a small phone up, each named: the settings and
-  // zen at the right edge, under them back and next, pause and stop; nothing
+  // zen at the right edge, under them pause and stop, back and next; nothing
   // over another, and no bar at the bottom.
   const grid = () => s.page.evaluate(() => ({ low: document.querySelector('.controls').offsetHeight,
     at: [...document.querySelectorAll('.tools .btn')].map(e => { const r = e.getBoundingClientRect(); return [e.getAttribute('aria-label') || e.textContent, Math.round(r.left), Math.round(r.top), r.width, r.height]; }) }));
@@ -474,7 +474,7 @@ try {
     await sleep(400);
     const { low, at } = await grid();
     assert.equal(low, 0, `${width} px: no bar`);
-    assert.deepEqual(at.map(x => x[0].replace('Verder', 'Pauze')), ['Doelen', 'Instellingen', 'ERGaan', 'Zen', 'Stap terug', 'Volgende stap', 'Pauze', 'Stop'], `${width} px`);
+    assert.deepEqual(at.map(x => x[0].replace('Verder', 'Pauze')), ['Doelen', 'Instellingen', 'ERGaan', 'Zen', 'Pauze', 'Stop', 'Stap terug', 'Volgende stap'], `${width} px`);
     for (let i = 0; i < 8; i += 2) assert.ok(at[i][2] === at[i + 1][2] && at[i + 1][1] === at[1][1] && at[i][1] === at[0][1] && at[i][3] >= 44 && at[i][4] >= 44, `${width} px: ${at}`);
     assert.ok(at[1][1] + at[1][3] > width - 12, 'at the right edge');
   }

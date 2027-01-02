@@ -673,7 +673,7 @@ export function rideScreen(app) {
     } else fill(faces);
 
     const leads = s.leads;
-    // Top right two by two, the settings and zen always in the same place. Who
+    // Top right two by two, the settings, zen and stop always in the same place. Who
     // leads the workout runs it: back (into a test too; yellow while it takes a
     // skip back) and next, pause and on. The goals: in a workout for who leads
     // it, else each one's own; ERG where the trainer can hold one. On the
@@ -694,8 +694,8 @@ export function rideScreen(app) {
     const boardBtn = board && !s.solo && leads && !boardOn && tool(T('Coachscherm', 'Coach screen', 'Coach-Bildschirm', 'Écran du coach'),
       () => { boardOn = true; refresh(); board.update(); }, 'list', { cls: 'board-btn' });
     const chat = !s.solo && chatBtn({ bare: true });
-    const pairs = !began ? [[boardBtn, gear], [chat, zenBtn], [null, stopBtn()]] : [[!boardOn && aimBtn, gear], [!boardOn && ergBtn, zenBtn], [boardBtn, chat],
-      !boardOn && play && [play[0], play[1]], [!boardOn && play && play[2], stopBtn()],
+    const pairs = !began ? [[boardBtn, gear], [chat, zenBtn], [null, stopBtn()]] : [[!boardOn && aimBtn, gear], [!boardOn && ergBtn, zenBtn],
+      [!boardOn && play && play[2], stopBtn()], !boardOn && play && [play[0], play[1]], [boardBtn, chat],
       legs && [tool(T('Proefbenen: lichter', 'Demo legs: easier', 'Demo-Beine: leichter', 'Jambes démo : moins fort'),
         () => push(-1), 'minus'), tool(T('Proefbenen: harder', 'Demo legs: harder', 'Demo-Beine: härter', 'Jambes démo : plus fort'), () => push(1), 'plus')]];
     fill(tools, pairs.filter(Boolean).map(([l, r]) => { l?.classList?.add('l'); return [l, r]; }));
