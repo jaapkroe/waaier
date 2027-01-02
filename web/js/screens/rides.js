@@ -15,7 +15,7 @@ import * as icu from '../intervals.js';
 import * as strava from '../strava.js';
 import { WENT } from '../roads.js';
 import { auto, endurainSheet, intervalsSheet, linkSheet, stravaSheet } from './links.js';
-import { T, ZONES, btn, choice, fill, fmt, h, headed, info, lang, note, saveFile, sheet, toggle } from '../ui.js';
+import { T, ZONES, btn, choice, ended, fill, fmt, h, headed, info, lang, note, saveFile, sheet, toggle } from '../ui.js';
 import { ftpSteps, heights, loadLines, rideGraphs, zoneBars } from './graphs.js';
 import { track } from './map.js';
 import { ask, meaning } from '../words.js';
@@ -522,7 +522,7 @@ export function summary(app, { ride, fresh, why = '', undo = () => {} }) {
     fill(el,
       h('header', { class: 'bar' }, btn(T('Terug', 'Back', 'Zurück', 'Retour'), away,
         { ic: 'back', bare: true, cls: 'quiet' }), h('h1', {}, m.name)),
-      h('p', { class: 'when' }, fmt.date(ride.id), m.partners?.length ? T(', met ', ', with ', ', mit ', ', avec ') + m.partners.join(', ') : '', '. ',
+      h('p', { class: 'when' }, ended(fmt.date(ride.id) + (m.partners?.length ? T(', met ', ', with ', ', mit ', ', avec ') + m.partners.join(', ') : '')), ' ',
         why && why + ' ', fresh && T('Kies je niets, dan blijft hij op dit apparaat.', 'Pick nothing, and it stays on this device.',
           'Wählst du nichts, bleibt sie auf diesem Gerät.', 'Si tu ne choisis rien, elle reste sur cet appareil.')),
       ends(),
@@ -785,7 +785,7 @@ function restore(app, text, here, done) {
   sheet(T('Back-up terugzetten', 'Put a backup back', 'Backup zurückspielen', 'Restaurer une sauvegarde'), (draw, close) => [
     h('p', {}, T(`In dit bestand: ${rideCount(b.rides.length)}`, `In this file: ${rideCount(b.rides.length)}`,
       `In dieser Datei: ${rideCount(b.rides.length)}`, `Dans ce fichier : ${rideCount(b.rides.length)}`),
-      b.at > 0 && T(`, bewaard op ${fmt.date(b.at)}`, `, kept on ${fmt.date(b.at)}`, `, gesichert am ${fmt.date(b.at)}`, `, sauvegardé le ${fmt.date(b.at)}`), '. ',
+      b.at > 0 ? ended(T(`, bewaard op ${fmt.date(b.at)}`, `, kept on ${fmt.date(b.at)}`, `, gesichert am ${fmt.date(b.at)}`, `, sauvegardé le ${fmt.date(b.at)}`)) : '.', ' ',
       h('b', {}, add.length ? T(`Nieuw hier: ${rideCount(add.length)}.`, `New here: ${rideCount(add.length)}.`,
         `Neu hier: ${rideCount(add.length)}.`,
         `Nouveau ici : ${rideCount(add.length)}.`) : T('Ze staan hier allemaal al.', 'They are all here already.',
@@ -841,7 +841,7 @@ export function list(app) {
         'Noch keine Fahrten. Nach deiner ersten Fahrt steht sie hier.', 'Pas encore de sorties. Ta première s’affichera ici.')),
         keepBoard(app, all, refresh)],
       all.length > 0 && [h('div', { class: 'board' },
-        h('p', {}, h('b', {}, `${fmt.km(km)} km in ${rideCount(all.length)}`),
+        h('p', {}, h('b', {}, `${fmt.km(km)} km ${T('in', 'in', 'in', 'en')} ${rideCount(all.length)}`),
           weeks > 1 ? T(`, ${weeks} weken op rij.`, `, ${weeks} weeks in a row.`, `, ${weeks} Wochen in Folge.`, `, ${weeks} semaines d’affilée.`) : '.',
           week.n > 0 && T(` Deze week ${fmt.time(week.secs)}, ${fmt.km(week.dist)} km.`, ` This week ${fmt.time(week.secs)}, ${fmt.km(week.dist)} km.`,
             ` Diese Woche ${fmt.time(week.secs)}, ${fmt.km(week.dist)} km.`, ` Cette semaine ${fmt.time(week.secs)}, ${fmt.km(week.dist)} km.`)),

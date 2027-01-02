@@ -23,8 +23,10 @@ const SPANS = {};
 let c = BUILD;
 for (const [k, share] of STAGES) SPANS[k] = [c, (c += share * (UPLOAD - BUILD))];
 
-// The file, telling how much of it is in, when the server says its size.
-async function download(url) {
+// The file, telling how much of it is in, when the server says its size. One
+// that does not come whole, or a server that is down, is 'no answer'.
+const download = url => answer(url).catch(e => { throw e.message === 'no world' ? e : new Error('no answer', { cause: e }); });
+async function answer(url) {
   tell('fetch', 0, FETCH);
   const res = await fetch(url);
   // A server without the worlds of our routes (make worlds) has none.

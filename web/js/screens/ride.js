@@ -299,6 +299,8 @@ export function rideScreen(app) {
   let meter = null;
   let loading = null;
   const view = el.querySelector('.view');
+  const unloaded = () => note(T('De 3D-wereld kon niet geladen worden; de getekende weg gaat door.', 'The 3D world could not be loaded; the drawn road goes on.',
+    'Die 3D-Welt konnte nicht geladen werden; die gezeichnete Straße geht weiter.', 'Le monde 3D n’a pas pu être chargé ; la route dessinée continue.'));
   function pickWorld() {
     const id = picture() !== '2d' && !broken && s.route ? worldFor(s) : null;
     // Another level of detail, or the textures on or off: built anew.
@@ -319,13 +321,13 @@ export function rideScreen(app) {
       load3d().then(ok => {
         if (ok || broken) return;
         broken = true;
-        note(T('De 3D-wereld kon niet geladen worden; de getekende weg gaat door.', 'The 3D world could not be loaded; the drawn road goes on.',
-          'Die 3D-Welt konnte nicht geladen werden; die gezeichnete Straße geht weiter.',
-          'Le monde 3D n’a pas pu être chargé ; la route dessinée continue.'));
+        unloaded();
       });
     } else if (id && !world3d) world3d = new World3D(world, id, s.home, sky, across, s.explorer);
     if (world3d?.failed) {
-      note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',
+      const away = world3d.failed === 'no answer';
+      if (away) unloaded();
+      else note(world3d.failed === 'no world' ? T('Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.',
         'This server has no 3D world of this route; the drawn road goes on.',
         'Dieser Server hat keine 3D-Welt dieser Strecke; die gezeichnete Straße geht weiter.',
         'Ce serveur n’a pas de monde 3D de ce parcours ; la route dessinée continue.')
@@ -333,8 +335,8 @@ export function rideScreen(app) {
           'Die 3D-Welt klappt hier nicht; die gezeichnete Straße geht weiter.', 'Le monde 3D ne marche pas ici ; la route dessinée continue.'));
       console.warn('3D:', world3d.failed);
       broken = true;
-      // Not for good where it failed beside the one before (two at once).
-      if (picture() === '3d' && !was) setPicture('2d');
+      // Not for good where the connection was away, or it failed beside the one before (two at once).
+      if (picture() === '3d' && !was && !away) setPicture('2d');
     }
     if (world3d && (!id || world3d.failed)) { world3d.close(); world3d = null; }
     if (was && !world3d) { was.close(); was = null; }
@@ -442,10 +444,8 @@ export function rideScreen(app) {
     // Who asks for the place is answered first.
     const group = boss() && [h('h3', {}, T('In de groep', 'In the group', 'In der Gruppe', 'Dans le groupe')), seatActs(s.room, r, close), lockToggle(s.room)];
     return [riderBits(s, r, close), !!r.ask && group, s.leads && s.workout && !r.watch && [
-      h('p', {}, T('Maak het voor één rijder zwaarder of lichter. Iedereen ziet alleen zijn eigen watts.',
-        'Make it harder or easier for one rider. Everyone sees only their own watts.',
-        'Mach es für einen Fahrer schwerer oder leichter. Alle sehen nur ihre eigenen Watt.',
-        'Rends l’effort plus dur ou plus facile pour un cycliste. Chacun ne voit que ses propres watts.')),
+      h('p', {}, T('Maak het voor één rijder zwaarder of lichter.', 'Make it harder or easier for one rider.',
+        'Mach es für einen Fahrer schwerer oder leichter.', 'Rends l’effort plus dur ou plus facile pour un cycliste.')),
       h('div', { class: 'field' }, h('b', {}, T(`Niveau van ${r.name}`, `Level of ${r.name}`, `Niveau von ${r.name}`, `Niveau de ${r.name}`)),
         stepper(r.name, fmt.pct(adj), x => s.op('adj', Math.round((adj + x * 0.05) * 100) / 100, r.id))),
       // What the rider set themselves comes on top: the coach sees it.
@@ -793,7 +793,7 @@ export function rideScreen(app) {
 
   // What to say about the targets, once one has been missed for a while.
   function coach({ jp, jr, jh, t, v }) {
-    if (jh && offFor.hr >= 5) return t.watts ? T(`Hartslag boven ${t.hr}. Rustiger: de watts zakken vanzelf mee.`,
+    if (jh && offFor.hr >= 5) return t.watts && s.erg ? T(`Hartslag boven ${t.hr}. Rustiger: de watts zakken vanzelf mee.`,
       `Heart rate above ${t.hr}. Ease off: the watts come down by themselves.`,
       `Puls über ${t.hr}. Ruhiger: Die Watt sinken von selbst mit.`,
       `Fréquence cardiaque au-dessus de ${t.hr}. Plus doucement : les watts baissent d’eux-mêmes.`)

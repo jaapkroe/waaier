@@ -1,5 +1,5 @@
 // A number to change: − and +, typed after a tap, or swiped sideways.
-import { T, btn, fill, h } from './ui.js';
+import { T, btn, fill, h, note } from './ui.js';
 
 const clamp = (x, lo, hi) => Math.min(hi, Math.max(lo, x));
 
@@ -84,7 +84,12 @@ export function dial({ label, get, set, lo, hi, step = 1, px = 8, free = 0, name
       open = false;
       const v = input.value.trim() ? read(input.value) : free ? 0 : NaN;
       if (box.isConnected) box.replaceWith(num);
-      if (keep && input.value !== was && !Number.isNaN(v)) { trail = []; put(free && !v ? 0 : clamp(v, lo, hi)); }
+      if (!keep || input.value === was || Number.isNaN(v)) return;
+      trail = [];
+      put(free && !v ? 0 : clamp(v, lo, hi));
+      // Another number than was typed: say why.
+      if (!(free && !v) && v !== clamp(v, lo, hi)) note(T(`Dit gaat van ${text(lo)} tot ${text(hi)}.`, `This goes from ${text(lo)} to ${text(hi)}.`,
+        `Das geht von ${text(lo)} bis ${text(hi)}.`, `Cela va de ${text(lo)} à ${text(hi)}.`));
     };
     if (mask) input.addEventListener('input', () => { input.value = mask(input.value); });
     input.addEventListener('blur', () => close(true));

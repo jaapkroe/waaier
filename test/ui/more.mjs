@@ -181,6 +181,13 @@ try {
   await v.page.getByRole('radio', { name: 'Wedstrijd' }).click();
   assert.match(await dial.innerText(), /^300 W\s+geschat$/, '3.9 W/kg of 75 kg, to 25 W');
   assert.equal(await v.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 0);
+  // Typed past the most there is: that, and a word on why it is not what was typed.
+  await dial.click();
+  await v.page.keyboard.type('700');
+  await v.page.keyboard.press('Enter');
+  await v.page.getByText('Dit gaat van 50 tot 600.').waitFor();
+  assert.equal(await dial.innerText(), '600 W');
+  await v.page.getByRole('radio', { name: 'Wedstrijd' }).click();
   // The age, not set: said in words, not a dash to read as a number. It
   // guesses the heart, and a group hears none of either, nor a threshold of them.
   const age = v.page.getByRole('button', { name: /^Leeftijd [^:]/ });
@@ -194,6 +201,17 @@ try {
   await v.page.getByRole('button', { name: 'Uitleg: Drempelhartslag' }).click();
   await v.page.getByRole('dialog', { name: 'Drempelhartslag' }).getByText(/De gemiddelde hartslag van de laatste 20 minuten is je drempel/).waitFor();
   await v.page.keyboard.press('Escape');
+  // The ? beside a switch explains it, and leaves the switch as it was: the
+  // switch's row is its target, and lies under the ?.
+  await tab('Rijden').click();
+  await v.page.getByRole('button', { name: 'Uitleg: Virtuele versnellingen' }).click();
+  await v.page.getByRole('dialog', { name: 'Virtuele versnellingen' }).getByText(/^Voor een trainer met één tandwiel/).waitFor();
+  await v.page.keyboard.press('Escape');
+  const gears = v.page.getByRole('switch', { name: 'Virtuele versnellingen' });
+  assert.equal(await gears.getAttribute('aria-checked'), 'false', 'the ? does not turn it on');
+  await v.page.locator('.toggle', { has: gears }).click({ position: { x: 8, y: 8 } });
+  assert.equal(await gears.getAttribute('aria-checked'), 'true', 'the rest of the row does');
+  await gears.click();
   console.log('ok  the settings afterwards, in tabs: the FTP one number, the level one plain choice that guesses it again; the threshold heart rate explained');
   // Another language, a tap beside the settings on the home screen, which
   // shows the language it is in, and one of the four, each by its own name:
@@ -835,6 +853,23 @@ try {
   assert.equal(await w.page.evaluate(() => JSON.parse(localStorage.getItem('waaier.me')).ftp), 230, 'kept as the FTP');
   await w.page.getByRole('dialog', { name: 'Training maken' }).getByRole('button', { name: 'Sluiten' }).click();
   console.log('ok  a workout of one’s own: built, saved, ridden, changed, deleted; a guessed FTP said so, and set there');
+
+  // The connection away as the 3D world is fetched: this ride goes on on the
+  // drawn road, and 3D stays chosen for the next. Where the server has no
+  // such world, as before, 2D is chosen.
+  const lone = { mode: 'ride', route: 'groesbeek', even: false, together: false, bots: 0 };
+  for (const [name, answer, said, kept] of [['Weg', r => r.abort(), 'De 3D-wereld kon niet geladen worden; de getekende weg gaat door.', '3d'],
+    ['Leeg', r => r.fulfill({ status: 404 }), 'Deze server heeft geen 3D-wereld van deze route; de getekende weg gaat door.', '2d']]) {
+    const off = await rider(b, name, { ftp: 250, kg: 75 }, { set: { solo: { plan: lone, road: null, v: 2 } }, before: ctx => ctx.route('**/worlds/*.bin*', answer) });
+    await demo(off.page);
+    await off.page.getByRole('button', { name: /Alleen rijden/ }).click();
+    await off.page.getByRole('button', { name: 'Start', exact: true }).click();
+    await off.page.getByText(said).waitFor({ timeout: 60000 });
+    assert.equal(await off.page.evaluate(async () => (await import('/js/screens/picture.js')).picture()), kept, name);
+    assert.deepEqual(off.errors, []);
+    await off.ctx.close();
+  }
+  console.log('ok  the 3D world not fetched: the drawn road for this ride, and 3D still chosen');
 
   // Files from elsewhere: a .zwo with ramps, riding free, all out and words
   // of its own; an .erg in watts that names no FTP. Out again as .zwo and as

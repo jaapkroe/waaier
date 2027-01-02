@@ -405,6 +405,24 @@ try {
   await page.getByRole('radio', { name: 'Verloop' }).click();
   await page.locator('.board', { has: page.getByRole('heading', { name: 'Fitheid en vorm' }) }).getByText(/^fitheid vermoeidheid, sinds \d+ \w+\.$/).waitFor();
   console.log('ok  a new rider: fitness and form since the first ride');
+
+  // In French: words of its own, and one full stop after a month cut short.
+  const fr = await rider(b, 'Margaux', { ftp: 250, kg: 72 }, { lang: 'fr' });
+  const jan = Date.UTC(2026, 0, 2, 12);
+  await fr.page.evaluate(async start => {
+    const { rides } = await import('/js/store.js');
+    const { Recorder, stats } = await import('/js/engine/recorder.js');
+    const rec = new Recorder({ start, ftp: 250, kg: 72, name: 'Première' });
+    for (let k = 0; k <= 800; k++) { rec.add({ power: 200, cadence: 90, v: 9, d: k * 9 }); rec.samples.at(-1)[0] = k; }
+    await rides.put({ id: start, meta: rec.meta, samples: rec.samples, laps: rec.laps, stats: stats(rec.samples, 250) });
+    (await import('/js/main.js')).app.go('rides');
+  }, jan);
+  await fr.page.getByText('7,2 km en 1 sortie').waitFor();
+  await fr.page.evaluate(async id => (await import('/js/main.js')).app.go('summary', { ride: await (await import('/js/store.js')).rides.get(id) }), jan);
+  assert.equal((await fr.page.locator('.when').innerText()).trim(), 'ven. 2 janv.');
+  assert.deepEqual(fr.errors, []);
+  await fr.ctx.close();
+  console.log('ok  in French: the distance of all rides, and a date with one full stop');
   assert.deepEqual(r.errors, []);
 
   // The numbers of a workout just ridden: power, heart and legs on one time,
