@@ -4,6 +4,7 @@ import { sensors } from './ble/sensors.js';
 import { Bunch } from './engine/bunch.js';
 import { Company, MOST, RIDERS, companyEffort, likeYou, pickRiders } from './engine/company.js';
 import { OnTarget, sumOf } from './engine/group.js';
+import { Team } from './engine/team.js';
 import { COLOURS, hues, looksOf, outfit, seeded } from './engine/kit.js';
 import { Recorder, stats } from './engine/recorder.js';
 import { DRIVE, crrOf, slopeOf } from './engine/physics.js';
@@ -36,12 +37,17 @@ export const gearOf = g => 1.12 ** g;
 // Only for who turned them on in Settings, or has buttons to shift with: else the road as it is.
 export const gearsOn = () => store.get('gears') === true || sensors.has('buttons');
 
-// Until it is set, the FTP is a guess from the level and the weight, to 25 W
-// (ftpFor); the maximum heart rate one from the age (or 185); the threshold
-// heart rate 90% of the maximum.
-export const myFtp = () => me.ftp || W.ftpFor(me.level, me.kg, me.age);
+// Until it is set, the FTP is the one my last rides speak for (learn.js), to
+// 5 W; where they do not say, a guess from the level and the weight, to 25 W (ftpFor). The
+// maximum heart rate is 185, or one from the age of who gave that while it was
+// still asked; the threshold heart rate is where zone 5 of my own zones starts,
+// else 90% of the maximum.
+let [mine, beat] = [store.get('mine') || null, 0];
+export const myNumbers = () => mine;
+const ftpOf = x => me.ftp || (x?.ftp ? 5 * Math.round(x.ftp / 5) : W.ftpFor(me.level, me.kg));
+export const myFtp = () => ftpOf(mine);
 export const myMaxHr = () => me.maxhr || (me.age ? W.tanaka(me.age) : 185);
-export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
+export const myLthr = () => me.lthr || me.hzones?.[3] || Math.round(0.9 * myMaxHr());
 // est: the FTP is a guess, for the coach and the others to know; the
 // threshold heart rate for a ceiling of it; watch: no place on the road.
 // meter: ready with a power meter only, no trainer, for the lobby to say so.
@@ -53,11 +59,22 @@ export const myLthr = () => me.lthr || Math.round(0.9 * myMaxHr());
 // (sum) agree, and tell no more. A maximum heart rate the group hears only of
 // my own, else 0, and a threshold only of my own or of that maximum: the
 // coach sees my heart rate then in beats only, and my ride without heart
-// rate zones (sum); my own heart targets keep the guess from the age.
-const told = () => ({ ftp: myFtp(), maxhr: me.maxhr || 0, lthr: me.lthr || Math.round(0.9 * (me.maxhr || 0)) });
+// rate zones (sum); my own heart targets keep the guess. Zones of my own go too:
+// the coach sees me in their colours.
+const told = () => ({ ftp: myFtp(), maxhr: me.maxhr || 0, lthr: me.lthr || me.hzones?.[3] || Math.round(0.9 * (me.maxhr || 0)),
+  ...(me.pzones ? { pzones: me.pzones } : {}), ...(me.hzones ? { hzones: me.hzones } : {}) });
+// How my heart usually beats, for the coach to hold today's against, of who turned that on (me.tells): the threshold heart rate my last
+// rides speak for (ownLine in engine/stamina.js), 0 without. Only that number leaves the device.
+export const myBeat = () => (me.tells ? beat : 0);
+// What my last rides say, anew: after one was added or taken away, or what it counts with changed.
+export async function learn() {
+  try { ({ mine, beat } = await (await import('./learn.js')).learn(ftpOf)); store.set('mine', mine || undefined); } catch (e) { console.warn('my last rides:', e); }
+  net.profile(profile());
+}
 // My name as the others see it, also without one.
 export const myName = () => me.name || '?';
 export const profile = () => ({ name: myName(), ...told(), est: !me.ftp, color: me.color, ...looksOf(me), ready: sensors.ready,
+  ...(myBeat() ? { beat: myBeat() } : {}),
   ...(sensors.ready && !sensors.demo && sensors.slots.trainer?.state !== 'on' ? { meter: true } : {}),
   ...(net.watch ? { watch: true } : {}), ...(myOwn() !== 1 ? { own: myOwn() } : {}) });
 // My own level in a group's workout, a little above or below the coach's,
@@ -127,6 +144,7 @@ export class Session {
     this.marks = [];   // the stretches that have lines across the road, from the screen, which paints them
     this.countdown = new Countdown(cue);
     this.trails = new Map(); // id: where each one was when, for the gaps
+    this.team = solo ? null : new Team(); // each rider's ride a second at a time, for who leads (coach.js)
     // A GPX of another's, the host's, not on this device: where it starts
     // may be their home. It is ridden, but kept without its places and its
     // name, so that it goes to no Strava or the like of mine.
@@ -311,6 +329,17 @@ export class Session {
     const colors = COLOURS.map((_, k) => k).filter(k => k !== me.color);
     names.forEach((name, i) => this.local.riders.push({ id: 'bot' + i, name, ...RIDERS[name], color: colors[i], kit: outfit(colors[i], seeded(name)), ftp: myFtp(),
       maxhr: 185, on: true, bot: true }));
+  }
+
+  // The ride so far of each who rides, for who leads the group, on the ride's clock: of the seconds before they led, or in
+  // which this page was held up, it knows nothing.
+  #team() {
+    const { team } = this, secs = Math.floor(this.since), fresh = performance.now() - 3000;
+    while (team.secs < secs - 1) team.tick([]);
+    if (team.secs >= secs) return;
+    const at = this.workout && W.at(this.workout, this.elapsed), v = sensors.now();
+    team.tick(!this.leads ? [] : [...this.others.filter(o => o.at > fresh), ...(this.watching ? []
+      : [{ id: this.you, power: v.power, cadence: v.cadence, hr: v.hr, aim: this.target().watts }])], at && !at.done && this.clock.run ? at.i : -1);
   }
 
   // The others as my rider sees them; before the start, and until a phone
@@ -499,6 +528,7 @@ export class Session {
       w && this.wait === 0 ? W.at(w, at).i : undefined, i => stepCue(w, i, this.reps));
     this.others = this.#seen(dt);
     if (this.wait > 0) { if (!this.watching) this.ride.d = this.#stand(); this.#beside(gone); return; }
+    if (this.team) this.#team();
     // In a group the road is laid for who is furthest on, on every phone the same.
     if (!this.solo) this.explorer?.go(this.front);
     if (this.watching) { this.#beside(gone); this.#trail(this.others); return; }
@@ -683,7 +713,7 @@ export class Session {
       const g = told();
       this.sum = sumOf(this.rec.samples, stats(this.rec.samples, this.rec.meta.ftp),
         { ftp: me.ftp ? this.rec.meta.ftp : Math.round(this.rec.meta.ftp / 25) * 25, map: this.rec.meta.map, maxhr: g.maxhr, lthr: me.lthr || 0,
-          on: this.hit.on, aimed: this.hit.aimed });
+          pzones: me.pzones, hzones: me.hzones, on: this.hit.on, aimed: this.hit.aimed });
     }
     const race = this.race();
     const partners = (this.room || this.seenRoom)?.riders.filter(r => r.id !== this.you && !r.bot && !r.watch).map(r => r.name) || [];

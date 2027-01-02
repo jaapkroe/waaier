@@ -5,9 +5,9 @@ import { EFFORTS, against, countWith, describe, efforts, ftpFrom, ftpTrend, hrTi
 import { apart } from '../engine/kit.js';
 import { BADGES, earned, ranking, result, roadRecords, streak, update } from '../engine/race.js';
 import { fits } from '../engine/workout.js';
-import { changeMe } from '../main.js';
+import { changeMe, relearn } from '../main.js';
 import { got, net } from '../net.js';
-import { myFtp, myMaxHr } from '../session.js';
+import { myFtp, myMaxHr, myNumbers } from '../session.js';
 import { me, rides, store } from '../store.js';
 import { sensors } from '../ble/sensors.js';
 import * as endurain from '../endurain.js';
@@ -148,10 +148,10 @@ const badges = list => h('ul', { class: 'badges' }, list.map(b => h('li', {}, ba
 const stat = (v, unit, label, about) => h(about ? 'button' : 'div', { type: about && 'button', class: 'stat' + (about ? ' term' : ''), onclick: about },
   h('strong', {}, v, unit && h('small', {}, unit)), h('span', {}, label));
 
-const POWER_ZONES = () => [T('Herstel', 'Recovery', 'Erholung', 'Récupération'),
+export const POWER_ZONES = () => [T('Herstel', 'Recovery', 'Erholung', 'Récupération'),
   T('Duur', 'Endurance', 'Ausdauer', 'Endurance'), 'Tempo', T('Drempel', 'Threshold', 'Schwelle', 'Seuil'), 'VO2max', T('Anaeroob', 'Anaerobic', 'Anaerob', 'Anaérobie'),
   'Sprint'].map((x, i) => `${i + 1} ${x}`);
-const HEART_ZONES = () => [T('Herstel', 'Recovery', 'Erholung', 'Récupération'), T('Duur', 'Endurance', 'Ausdauer', 'Endurance'),
+export const HEART_ZONES = () => [T('Herstel', 'Recovery', 'Erholung', 'Récupération'), T('Duur', 'Endurance', 'Ausdauer', 'Endurance'),
   'Tempo', T('Drempel', 'Threshold', 'Schwelle', 'Seuil'), T('Maximaal', 'Maximum', 'Maximal', 'Maximum')]
   .map((x, i) => `${i + 1} ${x}`);
 const effortName = d => (d < 60 ? `${d} s` : `${d / 60} min`);
@@ -202,7 +202,7 @@ function graphBoard(ride, est, more) {
 function ftpNews(ride, last) {
   const m = ride.meta;
   const x = ftpFrom(ride, m.ftp || myFtp());
-  return x && { ...x, taken: me.ftp === x.ftp, offer: me.ftp !== x.ftp && last && m.ftp === myFtp() };
+  return x && { ...x, taken: me.ftp === x.ftp, offer: me.ftp !== x.ftp && last && m.ftp === myFtp() && (!!me.ftp || !myNumbers()?.ftp) };
 }
 
 // The FTP this ride speaks for, to take; or why a test gives none. A test
@@ -339,15 +339,18 @@ function zoneBoard(ride, est) {
   const heart = m.maxhr ? { max: m.maxhr, lthr: m.lthr || 0 } : { max: myMaxHr(), lthr: me.lthr || 0 };
   const guessed = m.maxhr ? m.hrEst : !me.maxhr;
   return h('div', { class: 'board' }, h('h2', {}, T('Tijd per zone', 'Time in each zone', 'Zeit pro Zone', 'Temps par zone')),
-    zoneBars(zoneTimes(samples, m.ftp, m.map), POWER_ZONES(), ZONES.slice(1)),
-    h('p', { class: 'hint' }, fits(m.ftp, m.map) ? T(`Zones van je ${est}FTP, ${m.ftp} W; erboven leunen ze op je beste minuut, ${m.map} W, zoals je doelen.`,
+    zoneBars(zoneTimes(samples, m.ftp, m.map, me.pzones), POWER_ZONES(), ZONES.slice(1)),
+    h('p', { class: 'hint' }, me.pzones ? T(`Je eigen zones, van je ${est}FTP, ${m.ftp} W.`, `Your own zones, of your ${est}FTP, ${m.ftp} W.`,
+      `Deine eigenen Zonen, nach deiner ${est}FTP, ${m.ftp} W.`, `Tes propres zones, selon ta FTP ${est}(${m.ftp} W).`)
+      : fits(m.ftp, m.map) ? T(`Zones van je ${est}FTP, ${m.ftp} W; erboven leunen ze op je beste minuut, ${m.map} W, zoals je doelen.`,
       `Zones of your ${est}FTP, ${m.ftp} W; above it they lean on your best minute, ${m.map} W, as your targets do.`,
       `Zonen deiner ${est}FTP, ${m.ftp} W; darüber richten sie sich nach deiner besten Minute, ${m.map} W, wie deine Ziele.`,
       `Zones de ta FTP ${est}(${m.ftp} W) ; au-dessus, elles s’appuient sur ta meilleure minute, ${m.map} W, comme tes cibles.`)
       : T(`Zones van je ${est}FTP, ${m.ftp} W.`, `Zones of your ${est}FTP, ${m.ftp} W.`,
         `Zonen deiner ${est}FTP, ${m.ftp} W.`, `Zones de ta FTP ${est}(${m.ftp} W).`), ask('zones')),
-    s.hr > 0 && [h('h3', {}, T('Hartslag', 'Heart rate', 'Puls', 'Fréquence cardiaque')), zoneBars(hrTimes(samples, heart), HEART_ZONES(), ZONES.slice(1)),
-      h('p', { class: 'hint' }, heart.lthr ? T(`Zones van je drempelhartslag, ${heart.lthr}.`, `Zones of your threshold heart rate, ${heart.lthr}.`,
+    s.hr > 0 && [h('h3', {}, T('Hartslag', 'Heart rate', 'Puls', 'Fréquence cardiaque')), zoneBars(hrTimes(samples, { ...heart, own: me.hzones }), HEART_ZONES(), ZONES.slice(1)),
+      h('p', { class: 'hint' }, me.hzones ? T('Je eigen zones.', 'Your own zones.', 'Deine eigenen Zonen.', 'Tes propres zones.')
+        : heart.lthr ? T(`Zones van je drempelhartslag, ${heart.lthr}.`, `Zones of your threshold heart rate, ${heart.lthr}.`,
         `Zonen deines Schwellenpulses, ${heart.lthr}.`, `Zones de ta fréquence cardiaque au seuil, ${heart.lthr}.`)
         : guessed ? T(`Zones van je geschatte maximale hartslag, ${heart.max}. Vul hem in bij Instellingen.`,
           `Zones of your estimated maximum heart rate, ${heart.max}. Fill it in in Settings.`,
@@ -405,6 +408,7 @@ export function summary(app, { ride, fresh, why = '', undo = () => {} }) {
       ` Auf ${there.join(' und ')} bleibt sie stehen.`, ` Elle reste sur ${there.join(' et ')}.`) : ''))) return;
     gone = true;
     await rides.drop(ride.id);
+    relearn();
     undo();
     note(T('De rit is verwijderd.', 'The ride is deleted.', 'Die Fahrt ist gelöscht.', 'La sortie est supprimée.'));
     away();
@@ -809,6 +813,7 @@ function restore(app, text, here, done) {
       const { me: mine, ...rest } = patch;
       for (const [k, v] of Object.entries(rest)) store.set(k, v);
       if (mine) changeMe(mine);
+      relearn();
       close();
       note(add.length ? T(`${rideCount(add.length)} erbij.`, `${rideCount(add.length)} added.`,
         `${rideCount(add.length)} hinzugefügt.`, `Ajouté : ${rideCount(add.length)}.`) : T('Er was niets nieuws.', 'There was nothing new.',
@@ -856,7 +861,7 @@ export function list(app) {
         h('span', { class: 'nums' }, r.stats.power + ' W')),
         btn(T('Verwijder rit', 'Delete ride', 'Fahrt löschen', 'Supprimer la sortie'), async () => {
           if (confirm(T('Deze rit voorgoed verwijderen?', 'Delete this ride for good?',
-            'Diese Fahrt endgültig löschen?', 'Supprimer cette sortie pour de bon ?'))) { await rides.drop(r.id); refresh(); }
+            'Diese Fahrt endgültig löschen?', 'Supprimer cette sortie pour de bon ?'))) { await rides.drop(r.id); relearn(); refresh(); }
         }, { ic: 'trash', bare: true, cls: 'quiet' }))),
       part === 'rides' && keepBoard(app, all, refresh)]);
   };

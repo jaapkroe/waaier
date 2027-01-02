@@ -12,10 +12,10 @@ const avg = a => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : 0);
 export const EFFORTS = [5, 60, 300, 1200];
 
 // Seconds in each power zone, 1 to 7 (Coggan), of the FTP ridden with and
-// above it the MAP the targets leaned on (zoneOf).
-export function zoneTimes(samples, ftp, map = 0) {
+// above it the MAP the targets leaned on, or in zones of one's own (zoneOf).
+export function zoneTimes(samples, ftp, map = 0, own = null) {
   const out = Array(7).fill(0);
-  if (ftp > 0) for (const s of samples) out[zoneOf(s[1], ftp, map) - 1]++;
+  if (ftp > 0) for (const s of samples) out[zoneOf(s[1], ftp, map, own) - 1]++;
   return out;
 }
 

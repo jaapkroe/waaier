@@ -74,8 +74,17 @@ gravel.
 **Train.** Pick a workout or a plan of a few weeks, build your own, or open a
 `.zwo`, `.erg` or `.mrc`. A coach can make it harder or easier for everyone or
 for one, set a cadence, and put a word of encouragement on your screen in large
-letters. No plan today? Set a goal of your own on any ride: watts, cadence or
-heart rate. No idea what your FTP is? There is a test for that, and it hurts.
+letters. Who coaches sees each one's watts against the target, their heart rate
+in its zones beside the one to expect, an estimate of what is left in the legs
+and their power curve; a table of everyone's numbers to sort, and every interval
+against its target, during the ride and after it, also as a file for a
+spreadsheet. If you choose to share how your heart usually beats, they see it
+beside your own earlier rides. No plan today?
+Set a goal of your own on any ride: watts, cadence or heart rate. No idea what
+your FTP is? With your maximum heart rate filled in, the app works it out from
+your last rides, all out or not, until you fill in your own. There is also a
+test for it, and it hurts. Your zones, of power and of heart rate, can be your
+own.
 
 <img src="docs/screenshots/coach.webp" width="840" alt="The coach's screen: six riders, five on target and one too low">
 
@@ -87,7 +96,8 @@ Alone, your best ride of that road rides along, see-through, to beat once more.
 <img src="docs/screenshots/finish.webp" width="840" alt="The last metres to the finish at the top of the Mont Ventoux, between the crowd">
 
 **Look the part.** Choose your jersey, helmet, socks and bike. Everyone in the
-group sees you ride in it.
+group sees you ride in it. Whose name stands above them on the road you choose
+yourself: everyone's, all but the computer's riders, or nobody's.
 
 **Keep your rides.** They stay on your own device, with your power, zones,
 form and records. Send them to Strava, intervals.icu or your own Endurain with

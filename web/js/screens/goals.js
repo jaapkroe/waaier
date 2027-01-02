@@ -5,6 +5,7 @@ import { Trace, length, loose, zone } from '../engine/workout.js';
 import { myFtp } from '../session.js';
 import { T, choice, fmt, h, sheet, stepper } from '../ui.js';
 import { ask } from '../words.js';
+import { me } from '../store.js';
 import { GoalGraph } from './graphs.js';
 
 const NAME = { w: () => T('Vermogen', 'Power', 'Leistung', 'Puissance'), rpm: () => T('Trapfrequentie', 'Cadence', 'Trittfrequenz', 'Cadence'),
@@ -103,14 +104,15 @@ export class GoalPlot {
       const w = s.workout, own = kindOf(s.goals[1]), k = own || (w.steps.some(x => x.rpm) ? 'rpm' : w.steps.some(x => x.hr || x.lt) ? 'hr' : '');
       const of = own ? () => t[k] : x => (k === 'rpm' ? x.rpm : s.beats(x));
       // Riding free is grey, as in the lists: no target.
-      this.graph.draw(0, length(w), [{ k: 'w', ask: asked(w, x => x.p), runs: this.traces.w.runs(), zones: w.steps.filter(x => x.p).map(x => (x.free ? 1 : zone(mean(x.p)))) },
+      this.graph.draw(0, length(w), [{ k: 'w', ask: asked(w, x => x.p), runs: this.traces.w.runs(),
+        zones: w.steps.filter(x => x.p).map(x => (x.free ? 1 : zone(mean(x.p), me.pzones))) },
         k && { k, ask: asked(w, of), runs: this.traces[k].runs() }]);
       return;
     }
     const from = Math.max(0, sec - LATELY), to = from + SPAN;
     this.graph.draw(from, to, sets.filter(o => o.k).map(({ k, list }) => {
       const ask = held(list, to).filter(x => x[1] > from);
-      return { k, ask, runs: rode(s.rec.samples, COLUMN[k], from, { zero: k === 'w' }), zones: k === 'w' && ask.map(([, , x]) => zone(x / s.ride.ftp)) };
+      return { k, ask, runs: rode(s.rec.samples, COLUMN[k], from, { zero: k === 'w' }), zones: k === 'w' && ask.map(([, , x]) => zone(x / s.ride.ftp, me.pzones)) };
     }));
     this.head.style.left = `${((sec - from) / SPAN) * 100}%`;
   }

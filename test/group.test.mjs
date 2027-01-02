@@ -149,6 +149,7 @@ test('a ride in the numbers of the overview: time in each power and heart rate z
   // Of one who gave neither, none: the group hears no guess of a maximum.
   assert.deepEqual(sumOf(samples, stats(samples, 250), { ftp: 250, maxhr: 0 }).hrzones, [0, 0, 0, 0, 0]);
   assert.deepEqual(sumOf(samples, stats(samples, 250), { ftp: 250, maxhr: 0, lthr: 160 }).hrzones, [0, 7, 4, 4, 5], 'a threshold alone will do');
+  assert.equal(sumOf(samples, stats(samples, 250), { ftp: 250, hzones: [40, 41, 42, 43] }).hrzones[4], 20, 'or zones of one’s own');
   // Above FTP leaning on MAP as the targets do: 335 W of 265 W and a best minute of 400 W is zone 5.
   const vo2 = Array(20).fill(335).map((w, i) => [i, w, 90, 0, 10, i * 10, null, null, 0]);
   assert.deepEqual(sumOf(vo2, stats(vo2, 265), { ftp: 265, map: 400, maxhr: 200 }).zones, [0, 0, 0, 0, 20, 0, 0]);
@@ -165,6 +166,9 @@ test('the overview as a file for a spreadsheet: quoted, and never a formula', ()
   assert.ok(lines[2].startsWith(`"'=1+1, ""ja""",600,`), lines[2]);
   // A maximum not given is no number.
   assert.equal(csv([{ ...one, maxhr: 0 }], labels).split('\r\n')[1], 'Jaap,600,5.12,200,210,250,84,140,,300,400,1,2,3,4,5,6,7,1,2,3,4,5');
+  // What the coach's device kept besides, in columns after them; empty where it has none.
+  const more = csv([one], labels, [['Interval 1 (W)', x => x.power + 30], ['Interval 2 (W)', () => null]]).split('\r\n');
+  assert.ok(more[0].endsWith(',Hartslagzone 5,Interval 1 (W),Interval 2 (W)') && more[1].endsWith(',5,230,'), more.join());
 });
 
 test('who leads, and why that changed', () => {

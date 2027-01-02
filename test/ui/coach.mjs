@@ -1,10 +1,11 @@
 // A coach on a laptop without a bike, and three riders on their phones, one in
 // English: a ceiling for the heart rate, the messages, the group she comes
-// back to after her tab closed, a race to its finish as her screen has it.
+// back to after her tab closed, a race to its finish as her screen has it; the
+// graphs (power, heart, stamina, curve) and the numbers of the ride, during it and after it.
 // About two minutes: node test/ui/coach.mjs [folder for screenshots]
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
-import { demo, launch, legs, peek, rider, serve, sleep } from './lib.mjs';
+import { demo, launch, legs, pastRides, peek, rider, serve, sleep } from './lib.mjs';
 
 const out = process.argv[2];
 if (out) mkdirSync(out, { recursive: true });
@@ -27,16 +28,73 @@ try {
   const riders = [anna, bert, carla];
   for (const r of riders) await demo(r.page);
   await until('three ready', () => peek(p.page, '(app, net) => net.room.riders.filter(x => x.ready).length === 3'));
+  const open = r => r.page.locator('dialog[open]').last();
+  // Carla lets the coach compare today with her own earlier rides: only once she turns it on, and only one number.
+  await pastRides(carla.page);
+  const beat = () => peek(p.page, "(app, net) => net.room.riders.find(x => x.name === 'Carla').beat");
+  assert.equal(await beat(), undefined, 'off until turned on');
+  await carla.page.locator('.gear-btn, .me-btn').first().click();
+  await open(carla).getByRole('radio', { name: 'Fitness', exact: true }).click();
+  await open(carla).getByRole('button', { name: /^From your last rides/ }).click();
+  const share = carla.page.getByRole('switch', { name: 'Share my usual heart rate' });
+  await share.click();
+  await carla.page.getByText(/^The group gets: \d+ beats around your FTP\.$/).waitFor();
+  await until('her usual heart rate at the coach', async () => (await beat()) > 120);
+  await share.scrollIntoViewIfNeeded();
+  await shot(carla, 'phone-share');
+  await carla.page.keyboard.press('Escape');
+  await carla.page.keyboard.press('Escape');
+  console.log('ok  how a rider’s heart usually beats reaches the coach only once the rider shares it');
   await p.page.getByRole('radio', { name: 'Training' }).click();
   await p.page.getByRole('button', { name: /Start de rit/ }).click();
   await p.page.locator('.cboard').waitFor();
   let board = p.page.locator('.cboard');
   const row = name => board.locator('.cb-row', { hasText: name }).locator('.cb-state');
   const says = async name => (await row(name).innerText()).replace(/\s+/g, ' ');
-  const open = r => r.page.locator('dialog[open]').last();
   const spoken = r => r.page.evaluate(() => document.querySelector('.shout.show strong')?.textContent || '');
   const aim = r => peek(r.page, '(app) => app.session.target().watts');
   await until('each on target', async () => { for (const n of ['Anna', 'Bert', 'Carla']) if (!/^op doel doel \d+ W$/.test(await says(n))) return false; return true; });
+
+  // The ride so far, kept on her device: a graph of each, the numbers to sort by; a rider's level in the row.
+  const pick = (where, name) => where.locator('.cb-views').getByRole('radio', { name }).click();
+  await until('some of the ride', () => peek(p.page, '(app) => app.session.team.secs > 12'));
+  await pick(board, 'Grafieken');
+  await until('a graph of each', async () => (await board.locator('.tm-graph .graph.power rect').count()) > 15 && (await board.locator('.tm-graph').count()) === 3);
+  const plot = board.locator('.tm-graph', { hasText: 'Bert' }).locator('.large'), size = await plot.boundingBox();
+  const last = await peek(p.page, '(app) => app.session.team.secs / 300'); // how far along the five minutes she rode
+  await plot.click({ position: { x: size.width * (last > 1 ? 0.9 : 0.02), y: 20 } });
+  const said = await board.locator('.tm-graph .readout').allInnerTexts();
+  assert.ok(said.every(x => /^\d:\d\d: /.test(x)) && said.some(x => /\d+ W · \d+% · doel \d+/.test(x)), 'one moment, of all three: ' + said);
+  await shot(p, 'coach-graphs');
+  // The same of the heart, in its zones (Bert gave no maximum: one grey), of what is left, and the curve, which has no span to pick.
+  const graph = async name => { await board.locator('.tm-pick').getByRole('radio', { name }).click(); };
+  const colours = name => board.locator('.tm-graph', { hasText: name }).locator('.large rect').evaluateAll(l => [...new Set(l.map(e => e.style.fill))]);
+  await graph('Hartslag');
+  await until('hearts, on average', async () => /♡ gem\. \d+/.test(await board.locator('.tm-graph', { hasText: 'Anna' }).innerText()));
+  assert.deepEqual(await colours('Bert'), ['var(--z1)']);
+  assert.match(await board.locator('.tm-graph', { hasText: 'Bert' }).innerText(), /geen max\. opgegeven/);
+  assert.equal(await board.locator('.tm-graph', { hasText: 'Anna' }).locator('.large .grid').count(), 4, 'the edges of five zones');
+  await shot(p, 'coach-heart');
+  await graph('Stamina');
+  await until('what each has left', async () => (await board.locator('.tm-graph .readout').allInnerTexts()).every(x => /^nu \d+% · laagste \d+%/.test(x)));
+  await shot(p, 'coach-stamina');
+  await graph('Curve');
+  await until('a curve of each', async () => (await board.locator('.graph.curve .best').count()) === 3);
+  assert.equal(await board.locator('.tm-pick').getByRole('radio', { name: '20 min' }).count(), 0);
+  await shot(p, 'coach-curve');
+  await graph('Vermogen');
+  await pick(board, 'Cijfers');
+  await board.getByRole('button', { name: 'gem. W' }).click();
+  const col = await board.locator('.tm-table tbody tr:not(.mean) td:nth-of-type(2)').allInnerTexts();
+  assert.deepEqual(col.map(Number), col.map(Number).sort((x, y) => y - x), 'sorted by the watts, the most first');
+  assert.equal(await board.locator('.tm-table [aria-sort=descending]').innerText(), 'gem. W');
+  await shot(p, 'coach-numbers');
+  await pick(board, 'Nu');
+  await board.getByRole('button', { name: 'Bert: zwaarder' }).click();
+  await until('Bert’s level', async () => /niveau 105%/.test(await board.locator('.cb-row', { hasText: 'Bert' }).innerText()));
+  await board.getByRole('button', { name: 'Bert: lichter' }).click();
+  await until('Bert’s level again', async () => /niveau 100%/.test(await board.locator('.cb-row', { hasText: 'Bert' }).innerText()));
+  console.log('ok  the coach has a graph of each rider, their numbers to sort by, and each one’s level in the row');
 
   // A low ceiling: the app lowers each one's target, and her screen has the
   // target the rider's own screen asks, that the heart rate lowered it, and
@@ -106,6 +164,11 @@ try {
   await p.page.getByRole('button', { name: 'Stop', exact: true }).click();
   await p.page.getByRole('button', { name: /Stop de rit voor/ }).click();
   await until('the group again', () => peek(p.page, '(app, net) => net.room.phase === "lobby"'));
+  // What her device heard since she came back is there after the ride too.
+  await until('the group after it', async () => (await open(p).locator('.gsum').count()) === 3);
+  await pick(open(p), 'Cijfers');
+  assert.equal(await open(p).locator('.tm-table tbody tr').count(), 4, 'three riders and their mean');
+  await shot(p, 'coach-after');
   await p.page.keyboard.press('Escape');
   console.log('ok  after her tab closed the home screen leads back to the group that rides on');
 

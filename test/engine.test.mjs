@@ -721,7 +721,7 @@ test('a workout gives each rider their own watts', () => {
   assert.ok(W.fits(250, 400) && W.fits(300, 360) && !W.fits(300, 300) && !W.fits(200, 90));
   assert.equal(W.watts(200, 2.96), 592, 'the last stair of the ramp');
   near(W.at(w, 240).p, 0.585, 0.001, 'half of the warm-up');
-  assert.deepEqual([0.5, 0.7, 0.9, 1, 1.2, 1.3, 1.6].map(W.zone), [1, 2, 3, 4, 5, 6, 7]);
+  assert.deepEqual([0.5, 0.7, 0.9, 1, 1.2, 1.3, 1.6].map(p => W.zone(p)), [1, 2, 3, 4, 5, 6, 7]);
   assert.equal(W.elapsed({ pos: 10, at: 1000, run: true }, 6000), 15);
   assert.equal(W.elapsed({ pos: 10, at: 1000, run: false }, 6000), 10);
 });
@@ -851,8 +851,6 @@ test('the FTP until it is known: a level, allometric in the weight', () => {
   // weight no finer, as 71 to 79 kg are all 175 W now and then.
   for (const [level] of W.LEVELS) for (let kg = 35; kg <= 160; kg++) assert.equal(W.ftpFor(level, kg) % 25, 0, `${level} ${kg} kg`);
   assert.deepEqual(new Set([71, 73, 76, 79].map(kg => W.ftpFor('some', kg))), new Set([175]));
-  // Seven percent less for each ten years over 35; no age given: none.
-  assert.deepEqual([0, 20, 35, 45, 63, 80].map(age => W.ftpFor('some', 82, age)), [200, 200, 200, 175, 150, 150]);
   assert.equal(W.rampFtp(347), 260);
 });
 
@@ -1007,6 +1005,10 @@ test('the heart: a maximum from the age, the zones, and a power meter matched', 
   assert.deepEqual([20, 40, 65].map(W.tanaka), [194, 180, 163]);
   assert.deepEqual([100, 120, 140, 150, 170].map(b => W.hrZone(b, { max: 180 })), [1, 2, 3, 4, 5]);
   assert.deepEqual([120, 135, 150, 157, 168].map(b => W.hrZone(b, { max: 180, lthr: 165 })), [1, 2, 3, 4, 5], 'of the threshold (Friel)');
+  assert.deepEqual([119, 120, 139, 140, 170].map(b => W.hrZone(b, { max: 180, lthr: 165, own: [120, 130, 140, 150] })), [1, 2, 3, 4, 5], 'the rider’s own');
+  const own = [50, 70, 85, 100, 115, 160];
+  assert.deepEqual([125, 126, 250, 251, 288, 410].map(w => W.zoneOf(w, 250, 400, own)), [1, 2, 4, 5, 6, 7], 'of the FTP, without MAP');
+  assert.deepEqual([0.5, 0.51, 1, 1.01, 1.7].map(p => W.zone(p, own)), [1, 2, 4, 5, 7]);
   // The meter reads 12 W more than the trainer: the trainer is told 12 W less.
   const m = new W.PowerMatch();
   for (let i = 0; i < 30; i++) m.tick(212 + (i % 3) - 1, 200);

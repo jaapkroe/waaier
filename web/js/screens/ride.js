@@ -21,7 +21,7 @@ import { KINDS } from './me.js';
 import { moments, nth, secsOf, stretch } from './moments.js';
 import { net } from '../net.js';
 import { fetchRoad } from '../roads.js';
-import { FIELDS, computer, hud, nextField, nextStat, setField, settle, statOf, wear } from '../hud.js';
+import { FIELDS, computer, hud, nameShows, nextField, nextStat, setField, settle, statOf, wear } from '../hud.js';
 import { GEARS, myFtp, myMaxHr, myName } from '../session.js';
 import { cue } from '../sound.js';
 import { me, store } from '../store.js';
@@ -40,7 +40,7 @@ import { ask } from '../words.js';
 import { keyNow, stateNow } from '../worlds.js';
 import { lockToggle, seatActs, watchMe } from './lobby.js';
 import { Turns, roadsOn } from './explore.js';
-import { ceiling, chatBtn, coachBoard, codesSheet, modeText, ownText, riderBits, toGo, unread } from './coach.js';
+import { ceiling, chatBtn, coachBoard, codesSheet, modeText, ownText, riderBits, riderPast, safetyBtn, toGo, unread } from './coach.js';
 
 const HISTORY = 120; // s of power and heart rate behind their numbers
 const LOST_AGAIN = 120_000; // ms: a 3D world that loses the GPU twice within this is too much for the device
@@ -118,7 +118,7 @@ export function rideScreen(app) {
   // The cycle computer: the numbers as chosen in the settings (hud.js); a
   // tap on one gives the next of its kind.
   const dash = h('div', { class: 'dash' });
-  let fields = [], cells = [], labels = {};
+  let fields = [], cells = [], labels = {}, called = 'none'; // called: whose name is drawn over them
   // A number that is not plain says what it is, as it comes.
   const SAYS = { wkg: () => T('W/kg: je watts gedeeld door je gewicht.', 'W/kg: your watts divided by your weight.',
     'W/kg: deine Watt geteilt durch dein Gewicht.', 'W/kg : tes watts divisés par ton poids.'),
@@ -138,6 +138,7 @@ export function rideScreen(app) {
   };
   const dress = () => {
     const o = wear(el, (s.room?.riders.length || 0) > 1);
+    called = o.names;
     if (o.look !== el.look) { el.look = o.look; course?.recolour(); }
     if (o.fields.join() === fields.join()) return o;
     [fields, labels] = [o.fields, {}];
@@ -261,7 +262,7 @@ export function rideScreen(app) {
   // without a bike starts there (also when the start just made it so, and
   // the room has yet to say: net.watch); who rides opens it top right.
   let boardOn = (s.watching || net.watch) && s.leads;
-  const board = s.solo ? null : coachBoard(s, { open: x => riderSheet(x), road: () => { boardOn = false; refresh(); } });
+  const board = s.solo ? null : coachBoard(s, { open: x => riderSheet(x), harder: (id, by) => harder(id, by), road: () => { boardOn = false; refresh(); } });
   if (board) el.append(board.el);
   // Who watches has no rider: the road follows the group.
   let look = null;
@@ -438,16 +439,21 @@ export function rideScreen(app) {
 
   // The host and the coach: the roles, the places, the lock, during the ride too.
   const boss = () => !s.solo && !!s.room && (s.room.host === s.you || s.room.coach === s.you);
+  // A rider's own level on top of the workout's, 5% a tap, from their sheet or the coach's screen.
+  const harder = (id, by) => s.op('adj', Math.round(((s.clock.adj?.[id] || 1) + by * 0.05) * 100) / 100, id);
+  // A rider's ride so far in their sheet is kept up each second, until it closes.
+  let keepUp = 0;
+  const past = draw => { clearInterval(keepUp); keepUp = setInterval(() => (document.querySelector('.tm-one') ? draw() : clearInterval(keepUp)), 1000); };
   const riderSheet = was => sheet(was.name, (_, close) => {
     const r = s.room?.riders.find(x => x.id === was.id) || was; // as it is now: away, asked for
     const adj = s.clock.adj?.[r.id] || 1;
     // Who asks for the place is answered first.
     const group = boss() && [h('h3', {}, T('In de groep', 'In the group', 'In der Gruppe', 'Dans le groupe')), seatActs(s.room, r, close), lockToggle(s.room)];
-    return [riderBits(s, r, close), !!r.ask && group, s.leads && s.workout && !r.watch && [
+    return [!!r.ask && group, s.leads && s.workout && !r.watch && [
       h('p', {}, T('Maak het voor één rijder zwaarder of lichter.', 'Make it harder or easier for one rider.',
         'Mach es für einen Fahrer schwerer oder leichter.', 'Rends l’effort plus dur ou plus facile pour un cycliste.')),
       h('div', { class: 'field' }, h('b', {}, T(`Niveau van ${r.name}`, `Level of ${r.name}`, `Niveau von ${r.name}`, `Niveau de ${r.name}`)),
-        stepper(r.name, fmt.pct(adj), x => s.op('adj', Math.round((adj + x * 0.05) * 100) / 100, r.id))),
+        stepper(r.name, fmt.pct(adj), x => harder(r.id, x))),
       // What the rider set themselves comes on top: the coach sees it.
       r.own && h('p', { class: 'hint' }, T(`Eigen niveau van ${r.name}: ${ownText(r.own)}, bovenop dit.`,
         `${r.name}’s own level: ${ownText(r.own)}, on top of this.`,
@@ -466,7 +472,8 @@ export function rideScreen(app) {
             + 'Einstellungen eintragen.',
           `${r.name} n’a pas indiqué de fréquence cardiaque maximale : la limite s’appuie sur une estimation. La cible baisse trop tôt ? Demande à ${r.name} `
             + 'd’indiquer son maximum dans les Réglages.'))],
-    !r.ask && group];
+    riderBits(s, r, close), !r.watch && !r.bot && riderPast(s, r, past), !r.ask && group,
+    !s.solo && !r.bot && r.id !== s.you && safetyBtn(r, close)];
   }, { live: () => JSON.stringify([s.clock.adj, s.room?.locked, s.room?.riders.find(x => x.id === was.id)]) });
   const goals = () => goalSheet(s, () => { refresh(); numbers(); });
   // Kept, or deleted after a second question that says what goes, and in a
@@ -942,7 +949,7 @@ export function rideScreen(app) {
         + (jr ? '' : ' rpm') : undefined],
       // Under a ceiling, the ceiling; else the zone, of the threshold when it is known.
       hr: () => [v.hr === undefined ? none : String(v.hr), jh, t.hr ? T(`tot ${t.hr}`, `max ${t.hr}`, `bis ${t.hr}`, `max. ${t.hr}`) + (jh ? '' : ' bpm')
-        : v.hr && 'bpm · zone\u00a0' + hrZone(v.hr, { max: myMaxHr(), lthr: me.lthr })],
+        : v.hr && 'bpm · zone\u00a0' + hrZone(v.hr, { max: myMaxHr(), lthr: me.lthr, own: me.hzones })],
       kmh: () => [fmt.num(r.speed * 3.6, 1)], vam: () => [vam === null ? none : String(Math.round(vam))], vavg: () => [fmt.num((whole?.v || 0) * 3.6, 1)],
       slope: () => [course?.grade === undefined ? none : fmt.num(course.grade * 100, 1)],
       km: () => [fmt.km((r.d || 0) - (s.rec.samples[0]?.[5] ?? r.d ?? 0), 2)], time: () => [fmt.time(time)], clock: () => [fmt.clock(new Date())],
@@ -971,7 +978,7 @@ export function rideScreen(app) {
     }
     plot.update(sec, t);
 
-    el.style.setProperty('--zone', ZONES[zoneOf(t.watts || w, s.ride.ftp, s.map)]);
+    el.style.setProperty('--zone', ZONES[zoneOf(t.watts || w, s.ride.ftp, s.map, me.pzones)]);
     if (s.workout || t.watts) {
       const free = a && !a.done && loose(a.step) && (a.step.max ? T('Alles wat je hebt!', 'All you have!', 'Alles, was du hast!', 'À fond !')
         : T('Vrij rijden', 'Ride free', 'Frei fahren', 'Allure libre'));
@@ -1326,17 +1333,18 @@ export function rideScreen(app) {
         // In zen no names over us either: no text at all. My weight, which only my device knows, for my build.
         !s.watching && { id: s.you, who: myName(), ...looksOf(me), kg: me.kg, d, me: true, color: hexOf(me.color), cadence: cad,
           ...mode(s.you, s.ride.power, s.ride.ftp, cad, dt), v: s.ride.v, ...mine,
-          ...(wider > 5 && !zen ? { name: T('Jij', 'You', 'Du', 'Toi'), hue: hue.get(s.you) } : {}) },
+          ...(wider > 5 && !zen && called !== 'none' ? { name: T('Jij', 'You', 'Du', 'Toi'), hue: hue.get(s.you) } : {}) },
         ...line.map(o => {
           const r = s.room?.riders.find(x => x.id === o.id);
-          return { id: o.id, who: r?.name, ...looksOf(r), d: o.d, color: hexOf(r?.color), name: zen ? '' : r?.name, hue: hue.get(o.id),
+          return { id: o.id, who: r?.name, ...looksOf(r), d: o.d, color: hexOf(r?.color), name: !zen && nameShows(called, r) ? r?.name : '', hue: hue.get(o.id),
             cadence: o.cadence,
             ...mode(o.id, o.power, o.ftp || r?.ftp, o.cadence, dt), lead: o.id === front,
             v: o.speed || 0, ...s.bunch.of(o.id, o.d, since) };
         }),
         // My best ride, on the other side of the lane, so that it does not ride through me.
         ghost && { id: 'ghost', ghost: true, who: myName(), ...looksOf(me), kg: me.kg, d: ghost.d, color: hexOf(me.color), cadence: 85, v: ghost.v,
-          side: (mine.side || 0) + ((mine.side || 0) > 0 ? -0.9 : 0.9), name: zen ? '' : T('Je beste', 'Your best', 'Deine beste', 'Ton record'), hue: hue.get(s.you) },
+          side: (mine.side || 0) + ((mine.side || 0) > 0 ? -0.9 : 0.9), name: zen || called === 'none' ? '' : T('Je beste', 'Your best', 'Deine beste',
+            'Ton record'), hue: hue.get(s.you) },
       ].filter(Boolean),
     });
     // On the profile: all of us, a dot each; who watches has none. With the

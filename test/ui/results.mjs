@@ -657,7 +657,7 @@ try {
   // What it was ridden for stands on top; and the heart rate it went up to,
   // over the maximum the app counted with, is offered as the maximum.
   const rampRide = await ridden('FTP-test (ramp)', 340, 600, { test: true, maxhr: 185, hrEst: true }, 110, 197);
-  await jp.evaluate(async () => (await import('/js/main.js')).changeMe({ maxhr: 0, age: 0 }));
+  await jp.evaluate(async () => (await import('/js/main.js')).changeMe({ maxhr: 0 }));
   await at(rampRide);
   assert.match(await jp.locator('.page > .board').first().innerText(), /^Je FTP volgens deze test/, 'on top');
   await jp.getByText('Je hartslag kwam tot 197. Je maximum was geschat op 185.').waitFor();

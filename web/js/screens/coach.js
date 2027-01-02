@@ -6,14 +6,18 @@ import { call } from '../call.js';
 import { Mean, csv, leadChange, leaderOf } from '../engine/group.js';
 import { hexOf, hues } from '../engine/kit.js';
 import { raceLength, segments } from '../engine/race.js';
-import { judge, loose, powerMargin } from '../engine/workout.js';
+import { intervalOf, judge, loose, powerMargin } from '../engine/workout.js';
 import { got, net } from '../net.js';
 import { cue, say } from '../sound.js';
-import { T, ZONES, btn, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
+import { T, ZONES, btn, choice, fill, fmt, h, icon, inkOn, note, sheet } from '../ui.js';
 import { nth, secsOf } from './moments.js';
 import { raceBoard, stretchBoard } from './rides.js';
 import { app, safety } from '../main.js';
 import { ask } from '../words.js';
+
+// The graphs and the tables of the team (team.js), fetched with the coach's screen or the group's overview: the home page goes without.
+let team = null;
+const withTeam = then => (team ? then() : import('./team.js').then(m => { team = m; then(); }, e => console.warn('team:', e)));
 
 // What the coach and the riders say with one tap, in each one's own
 // language; the server knows them by name (phrases in room.go).
@@ -248,8 +252,16 @@ export function riderBits(s, x, close) {
     r && leaderOf(r) === x.id && btn(T(`${x.name} leidt de training: wat kan de coach?`, `${x.name} leads the workout: what can the coach do?`,
       `${x.name} leitet das Training: Was kann der Coach?`, `${x.name} dirige l’entraînement : que peut faire le coach ?`),
       () => { close(); leadSheet(r); }, { cls: 'wide' }),
-    !s.solo && !x.bot && x.id !== s.you && safetyBtn(x, close),
   ];
+}
+// Of one who rides with me, all of their ride so far, for who leads: the graph and the numbers; kept up while the sheet is open (live).
+export function riderPast(s, x, live) {
+  if (!team || !s.leads || !s.team?.ridden(x.id).length) return null;
+  const past = team.study(s.team), graph = team.graphs(past, { hue: s.hues }), numbers = team.facts(y => past.numbers(y.id, y));
+  const draw = () => { const y = s.room?.riders.find(r => r.id === x.id) || x; graph.update([y]); numbers.update(y); };
+  draw();
+  live(draw);
+  return h('div', { class: 'tm-one' }, graph.el, numbers.el);
 }
 
 // ---------- the coach's screen ----------
@@ -264,17 +276,34 @@ export const toGo = m => { const x = m < 950 ? `${Math.max(50, Math.round(m / 50
 // gap to who is in front, and their time at the finish), the cadence, the
 // heart rate and its share of their maximum (of who gave none, in beats
 // only), and their level. A face: the picture large; a row: the rider's level and a word to
-// them (open). road: back to the road. tools: the goals, ERG, the settings and stop,
-// top right as on the road, filled by the ride screen.
-export function coachBoard(s, { open, road }) {
+// them (open). In a workout − and + for that level are in the row, where there is room. Under the numbers the last five minutes,
+// what is left and what changed. Beside this view three more of the whole ride (team.js): the graphs, the numbers and the intervals.
+// road: back to the road. tools: the goals, ERG, the settings and stop, top right as on the road, filled by the ride screen.
+let view = 'now';
+let last = null; // the ride as this device kept it, for after it: {code, ride, team, w, reps}
+export function coachBoard(s, { open, road, harder }) {
+  last = { code: net.code, ride: s.rideNo, team: s.team, w: s.workout, reps: s.reps };
   const mean = new Mean();
   const head = h('div', { class: 'cb-head' });
   const tools = h('span', { class: 'cb-tools' });
   // How many on target, too low, too high; with a ? for what on target is.
   const tallyText = new Text();
   const tally = h('p', { class: 'cb-tally beside', 'aria-live': 'off' }, h('span', {}, tallyText), ask('aim'));
-  const list = h('div', { class: 'cb-rows', role: 'list' });
-  const el = h('section', { class: 'cboard', 'aria-label': T('Coachscherm', 'Coach screen', 'Coach-Bildschirm', 'Écran du coach') }, head, tally, list);
+  const list = h('div', { class: 'cb-rows', role: 'list' }), views = h('div', { class: 'cb-views' }), more = h('div', { class: 'cb-more' });
+  const el = h('section', { class: 'cboard', 'aria-label': T('Coachscherm', 'Coach screen', 'Coach-Bildschirm', 'Écran du coach') }, head, tally, views, list, more);
+  // The views; now(): the interval that runs, from 0, or -1.
+  let three = null;
+  const now = () => { const a = s.target().at, i = a && !a.done && intervalOf(s.workout, a.i, s.reps); return i?.on ? i.n - 1 : -1; };
+  let second = -1; // of the ride, for which what the team's graphs and numbers are was last drawn
+  const show = k => {
+    const { all, made } = three;
+    view = all.some(([v]) => v === k) ? k : 'now';
+    fill(views, choice(T('Wat je ziet', 'What you see', 'Was du siehst', 'Ce que tu vois'), all, view, show));
+    list.hidden = view !== 'now';
+    fill(more, view !== 'now' && made(view).el);
+    second = -1;
+    update();
+  };
   let shape = '';
   let cells = new Map();
   const way = j => icon(j.state === 'good' ? 'check' : j.way > 0 ? 'up' : 'down');
@@ -311,7 +340,11 @@ export function coachBoard(s, { open, road }) {
         h('button', { type: 'button', class: 'cb-main', onclick: () => open(x) },
           h('span', { class: 'cb-name' }, h('b', {}, x.id === s.you ? T('Jij', 'You', 'Du', 'Toi') : x.name), (c.level = h('small', {}))),
           (c.state = h('span', { class: 'cb-state' })),
-          num('w', 'W'), num('pct', '% FTP'), num('rpm', 'rpm'), num('hr', T('hartslag', 'heart rate', 'Puls', 'FC'))));
+          num('w', 'W'), num('pct', '% FTP'), num('rpm', 'rpm'), num('hr', T('hartslag', 'heart rate', 'Puls', 'FC')),
+          h('span', { class: 'cb-past' }, c.trace = h('span', { class: 'cb-trace' }), c.past = h('small'))),
+        s.workout && !s.test && h('div', { class: 'cb-level' }, [['plus', 1, T('zwaarder', 'harder', 'schwerer', 'plus dur')], ['minus', -1, T('lichter', 'easier',
+          'leichter', 'plus facile')]]
+          .map(([ic, by, word]) => btn(`${x.name}: ${word}`, () => harder(x.id, by), { ic, bare: true }))));
     }) : h('p', { class: 'hint' }, T('Nog niemand op de fiets.', 'Nobody on the bike yet.', 'Noch niemand auf dem Rad.', 'Personne encore sur le vélo.')));
   }
 
@@ -329,8 +362,11 @@ export function coachBoard(s, { open, road }) {
     const free = on && loose(t.at.step) && (t.at.step.max ? T('alles wat je hebt', 'all you have', 'alles, was du hast', 'à fond') : T('vrij rijden', 'riding free',
       'frei fahren', 'allure libre'));
     const running = on && !free;
-    const now = performance.now();
-    const n = { good: 0, low: 0, high: 0, away: 0, in: 0 };
+    const now = performance.now(), rode = s.team;
+    // Each second; the graphs and tables of the whole ride every five, and as they are opened: of a long one they take work.
+    const fresh = !!team && (second < 0 || rode.secs >= second + (view === 'now' ? 1 : 5));
+    if (fresh) second = rode.secs;
+    const n = { good: 0, low: 0, high: 0, away: 0, in: 0, on: 0 }, pcts = [], hearts = [];
     const road = s.wait > 0 ? null : s.field(true);
     for (const x of riders) {
       const e = cells.get(x.id);
@@ -357,16 +393,27 @@ export function coachBoard(s, { open, road }) {
       // On the road: the place, and the time of who is in, whom that says all of.
       const at = road?.by.get(x.id);
       if (at?.fin) { n.in++; say(`${at.place} ${at.fin}`, null, icon('flag'), two(nth(at.place), fmt.time(at.fin))); }
-      if (!x.on || !p) {
-        if (!x.on && !at?.fin) n.away++;
+      if (fresh && view === 'now') {
+        fill(e.trace, team.trace(team.study(rode), x));
+        fill(e.past, team.changed(team.study(rode), x));
+      }
+      // Who rode and is not heard any more has not stopped pedalling: the connection is away, for how long.
+      const silent = x.on && !at?.fin && rode.silent(x.id);
+      if (!x.on || !p || silent) {
+        if ((!x.on || silent) && !at?.fin) n.away++;
         for (const k of ['w', 'pct', 'rpm']) put(k, '–');
         put('hr', '–', null, T('hartslag', 'heart rate', 'Puls', 'FC'));
-        const idle = !x.on ? T('even weg', 'away', 'kurz weg', 'absent') : at ? T('rijdt niet', 'not riding', 'fährt nicht', 'ne roule pas')
+        const idle = silent ? T(`geen verbinding ${fmt.time(silent)}`, `no connection ${fmt.time(silent)}`, `keine Verbindung ${fmt.time(silent)}`,
+          `pas de connexion ${fmt.time(silent)}`)
+          : !x.on ? T('even weg', 'away', 'kurz weg', 'absent') : at ? T('rijdt niet', 'not riding', 'fährt nicht', 'ne roule pas')
           : T('nog niets', 'nothing yet', 'noch nichts', 'rien encore');
         if (!at?.fin) say(idle, null, h('span', { class: 'idle' }, idle));
         continue;
       }
       const w = mean.add(x.id, now, p.power);
+      n.on++;
+      if (w > 0) pcts.push(w / (x.ftp || 200));
+      if (p.hr > 0 && x.maxhr > 0) hearts.push(p.hr / x.maxhr);
       put('w', String(Math.round(w)));
       put('pct', String(Math.round((100 * w) / (x.ftp || 200))));
       put('rpm', p.cadence > 0 ? String(Math.round(p.cadence)) : '–', t.rpm && p.cadence > 0 ? judge(p.cadence, t.rpm, 5) : null);
@@ -397,16 +444,28 @@ export function coachBoard(s, { open, road }) {
     }
     const line = [s.wait > 0 && !s.holds && T(`Start over ${Math.ceil(s.wait)} s`, `Starts in ${Math.ceil(s.wait)} s`,
       `Start in ${Math.ceil(s.wait)} s`, `Départ dans ${Math.ceil(s.wait)} s`),
-      riders.length && T(`${riders.length} op de fiets`, `${riders.length} on the bike`, `${riders.length} auf dem Rad`, `${riders.length} sur le vélo`),
+      riders.length && T(`${n.on} op de fiets`, `${n.on} on the bike`, `${n.on} auf dem Rad`, `${n.on} sur le vélo`),
         free, running && T(`${n.good} op doel`, `${n.good} on target`, `${n.good} auf Zielwert`, `${n.good} dans la cible`),
       n.low && T(`${n.low} te laag`, `${n.low} too low`, `${n.low} zu niedrig`, `${n.low} trop bas`), n.high && T(`${n.high} te hoog`, `${n.high} too high`,
         `${n.high} zu hoch`, `${n.high} trop haut`),
       n.in && T(`${n.in} binnen`, `${n.in} in`, `${n.in} angekommen`, `${n.in} à l’arrivée`),
-        n.away && T(`${n.away} even weg`, `${n.away} away`, `${n.away} kurz weg`, `${n.away} hors ligne`)].filter(Boolean).join(' · ');
+        n.away && T(`${n.away} even weg`, `${n.away} away`, `${n.away} kurz weg`, `${n.away} hors ligne`),
+      // The group as one: how hard it works, and how high its hearts are.
+      pcts.length > 1 && T(`gemiddeld ${fmt.pct(avg(pcts))} FTP`, `average ${fmt.pct(avg(pcts))} FTP`, `im Schnitt ${fmt.pct(avg(pcts))} FTP`,
+        `en moyenne ${fmt.pct(avg(pcts))} FTP`),
+      hearts.length > 1 && T(`hartslag ${fmt.pct(avg(hearts))} van max`, `heart rate ${fmt.pct(avg(hearts))} of max`, `Puls ${fmt.pct(avg(hearts))} vom Maximum`,
+        `fréquence cardiaque ${fmt.pct(avg(hearts))} du max.`)].filter(Boolean).join(' · ');
     if (tallyText.data !== line) tallyText.data = line;
+    if (fresh && view !== 'now') three.made(view).update(riders);
   }
+  withTeam(() => {
+    three = team.views({ ...last, team: team.study(last.team) }, ['now', T('Nu', 'Now', 'Jetzt', 'En direct')], { span: 300, hue: s.hues, open, now });
+    show(view);
+  });
   return { el, tools, update, reset: () => { shape = ''; } };
 }
+
+const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
 
 // A rider's heart rate ceiling: the coach's, else the step's, of their
 // maximum or their threshold; 0, none to judge by, of one they did not give.
@@ -484,13 +543,17 @@ export function leadSheet(r) {
           'Afficher un message ou un compte à rebours en grand sur tous les écrans.'),
         T('De rit voor iedereen stoppen.', 'Stop the ride for everyone.', 'Die Fahrt für alle beenden.', 'Arrêter la sortie pour tous.'),
       ].map(x => h('li', {}, x))),
-      h('p', {}, T('De coach ziet van iedereen het vermogen, de trapfrequentie en de hartslag. De telefoons van de anderen krijgen die ook binnen, '
+      h('p', {}, T('De coach ziet van iedereen het vermogen, de trapfrequentie, de hartslag en een schatting van wat er nog in de benen zit. '
+        + 'De telefoons van de anderen krijgen die getallen ook binnen, '
         + 'maar laten van jou alleen zien hoeveel procent van je FTP je trapt, en je hartslag.',
-      'The coach sees everyone’s power, cadence and heart rate. The others’ phones receive them too, but show of you only what share of your FTP you pedal, '
+      'The coach sees everyone’s power, cadence and heart rate, and an estimate of what is left in the legs. '
+        + 'The others’ phones receive those numbers too, but show of you only what share of your FTP you pedal, '
         + 'and your heart rate.',
-      'Der Coach sieht von allen Leistung, Trittfrequenz und Puls. Die Handys der anderen bekommen sie auch, zeigen von dir aber nur, wie viel Prozent deiner FTP du '
+      'Der Coach sieht von allen Leistung, Trittfrequenz, Puls und eine Schätzung, was noch in den Beinen steckt. '
+        + 'Die Handys der anderen bekommen die Werte auch, zeigen von dir aber nur, wie viel Prozent deiner FTP du '
         + 'trittst, und deinen Puls.',
-      'Le coach voit la puissance, la cadence et la fréquence cardiaque de tous. Les téléphones des autres les reçoivent aussi, mais ne montrent de toi que ton % '
+      'Le coach voit la puissance, la cadence et la fréquence cardiaque de tous, et une estimation de ce qu’il reste dans les jambes. '
+        + 'Les téléphones des autres reçoivent aussi ces valeurs, mais ne montrent de toi que ton % '
         + 'de FTP et ta fréquence cardiaque.')),
       own > 0 && h('p', {}, T(`In een training zet je je eigen niveau zelf iets hoger of lager, tot ${fmt.pct(own)} erbij of eraf. De coach ziet het.`,
         `In a workout you set your own level a little higher or lower yourself, up to ${fmt.pct(own)} either way. The coach sees it.`,
@@ -577,11 +640,16 @@ function roomRace(r) {
   return { line: train ? 0 : raceLength(r.plan.finish, road), even: !!r.plan.even, segs: train || !road ? [] : segments(road), riders };
 }
 
+const withHeart = x => {
+  const r = net.room?.riders.find(y => y.id === x.id);
+  return { ...x, lthr: r?.lthr || Math.round(0.9 * (x.maxhr || 0)), beat: r?.beat || 0, pzones: r?.pzones, hzones: r?.hzones };
+};
+
 // After the ride: everyone's ride side by side, as each phone sent it (sum);
 // the watts only for who leads. Shown as the numbers come in. watched: for
 // who watched without a bike, the race's result too.
 export function groupSheet(watched = false) {
-  let seen = '';
+  let seen = '', look = 'sum', mine = null; // mine: the views of the ride as this device kept it, for who led it
   let timer = 0;
   const now = () => JSON.stringify([net.room?.sums || [], watched && [...(net.room?.riders || []), ...(net.room?.done || [])].map(x => x.times)]);
   const d = sheet(T('De groep na de rit', 'The group after the ride', 'Die Gruppe nach der Fahrt', 'Le groupe après la sortie'), draw => {
@@ -592,11 +660,19 @@ export function groupSheet(watched = false) {
     clearInterval(timer);
     timer = setInterval(() => { if (!d.open) clearInterval(timer); else if (now() !== seen) draw(); }, 1000);
     const lead = !!r && leaderOf(r) === net.you;
+    const kept = lead && team && last?.code === net.code && last.ride === r.ride && sums.some(x => last.team?.ridden(x.id).length) ? last : null;
+    if (kept) mine ||= team.views({ ...kept, team: team.study(kept.team) }, ['sum', T('Samen', 'Overview', 'Überblick', 'Aperçu')], { hue, done: true });
+    const shown = kept && mine.all.some(([k]) => k === look) ? look : 'sum';
+    const save = () => csvFile(sums.map(withHeart), kept ? team.columns(team.study(kept.team), kept.reps) : []);
+    // What of the heart a rider's numbers after the ride are without, of who is still here.
+    if (shown !== 'sum') mine.made(shown).update(sums.map(withHeart));
     return [
-      race && [raceBoard(race), stretchBoard(race)],
+      kept && h('div', { class: 'cb-views' }, choice(T('Wat je ziet', 'What you see', 'Was du siehst', 'Ce que tu vois'), mine.all, shown, k => { look = k; draw(); })),
+      shown !== 'sum' && mine.made(shown).el,
+      shown === 'sum' && race && [raceBoard(race), stretchBoard(race)],
       !sums.length && h('p', {}, T('Nog geen getallen: die komen zodra de rijders stoppen.', 'No numbers yet: they come as the riders stop.',
         'Noch keine Werte: Sie kommen, sobald die Fahrer aufhören.', 'Pas encore de chiffres : ils arrivent quand les cyclistes s’arrêtent.')),
-      sums.map(x => h('div', { class: 'gsum', style: { '--c': hue.get(x.id) || hexOf(x.color) } },
+      shown === 'sum' && sums.map(x => h('div', { class: 'gsum', style: { '--c': hue.get(x.id) || hexOf(x.color) } },
         h('b', {}, x.name + (x.id === net.you ? T(' (jij)', ' (you)', ' (du)', ' (toi)') : '')),
         h('div', { class: 'stats' },
           stat(fmt.time(x.secs), T('gereden', 'ridden', 'gefahren', 'de route')), stat(fmt.km(x.dist), T('km', 'km', 'km', 'km')),
@@ -611,7 +687,7 @@ export function groupSheet(watched = false) {
             `auf Zielwert, ${fmt.time(x.on)}`, `dans la cible, ${fmt.time(x.on)}`))),
         zoneBar(x.zones, ZONES.slice(1), T('Vermogenszones', 'Power zones', 'Leistungszonen', 'Zones de puissance')),
         x.hrzones.some(Boolean) && zoneBar(x.hrzones, ZONES.slice(1), T('Hartslagzones', 'Heart rate zones', 'Pulszonen', 'Zones de fréquence cardiaque')))),
-      sums.length > 0 && h('p', { class: 'hint' }, lead ? T('Alleen wie de training leidt, ziet de watts.', 'Only who leads the workout sees the watts.',
+      shown === 'sum' && sums.length > 0 && h('p', { class: 'hint' }, lead ? T('Alleen wie de training leidt, ziet de watts.', 'Only who leads the workout sees the watts.',
         'Nur wer das Training leitet, sieht die Watt.', 'Seul celui qui dirige l’entraînement voit les watts.')
         : T('De watts ziet alleen wie de training leidt.', 'Only who leads the workout sees the watts.',
           'Die Watt sieht nur, wer das Training leitet.', 'Seul celui qui dirige l’entraînement voit les watts.'), ask('aim',
@@ -620,7 +696,7 @@ export function groupSheet(watched = false) {
           'Die Zeit in jeder Zone, von Zone 1 (sehr locker) bis zur höchsten. Auf Zielwert: innerhalb von 5% (mindestens 8 W) des eigenen Ziels, über 3 Sekunden.',
           'Le temps dans chaque zone, de la zone 1 (très facile) à la plus haute. Dans la cible : à 5% près (au moins 8 W) de sa propre cible, sur 3 secondes.'))),
       lead && sums.length > 0 && btn(T('Bewaar als bestand voor een spreadsheet', 'Save as a file for a spreadsheet',
-        'Als Datei für eine Tabelle speichern', 'Enregistrer en fichier pour un tableur'), () => save(sums), { ic: 'download', cls: 'wide' }),
+        'Als Datei für eine Tabelle speichern', 'Enregistrer en fichier pour un tableur'), save, { ic: 'download', cls: 'wide' }),
     ];
   });
   d.addEventListener('close', () => clearInterval(timer));
@@ -638,14 +714,14 @@ function zoneBar(secs, colors, label) {
 }
 
 // The overview into a file for a spreadsheet, made here: nothing is sent.
-function save(sums) {
+function csvFile(sums, more) {
   const text = csv(sums, { name: T('Naam', 'Name', 'Name', 'Nom'), secs: T('Tijd (s)', 'Time (s)', 'Zeit (s)', 'Temps (s)'),
     km: 'km', power: T('Gemiddeld (W)', 'Average (W)', 'Durchschnitt (W)', 'Moyenne (W)'),
     np: T('Genormaliseerd (W)', 'Normalized (W)', 'Normalisiert (W)', 'Normalisée (W)'),
       ftp: 'FTP (W)', pct: '% FTP', hr: T('Hartslag', 'Heart rate', 'Puls', 'Fréquence cardiaque'), maxhr: T('Max. hartslag', 'Max. heart rate', 'Max. Puls', 'FC max.'),
     on: T('Op doel (s)', 'On target (s)', 'Auf Zielwert (s)', 'Dans la cible (s)'), aimed: T('Met doel (s)', 'With a target (s)',
       'Mit Ziel (s)', 'Avec une cible (s)'), zone: T('Zone (s)', 'Zone (s)', 'Zone (s)', 'Zone (s)'),
-    hrzone: T('Hartslagzone (s)', 'Heart rate zone (s)', 'Pulszone (s)', 'Zone FC (s)') });
+    hrzone: T('Hartslagzone (s)', 'Heart rate zone (s)', 'Pulszone (s)', 'Zone FC (s)') }, more);
   const day = new Date().toISOString().slice(0, 10);
   const a = h('a', { href: URL.createObjectURL(new Blob(['﻿' + text], { type: 'text/csv' })), download: `indoor-tourist-${net.room?.club || net.code || 'groep'}-${day}.csv`,
     hidden: true });

@@ -20,13 +20,13 @@ const KINDS = {
 const isCool = b => b && b.n === 1 && b.steps.length === 1 && Array.isArray(b.steps[0].p) && b.steps[0].p[1] < b.steps[0].p[0];
 
 const r4 = x => Math.round(x * 1e4) / 1e4;
-const colour = p => ZONES[zone(Array.isArray(p) ? (p[0] + p[1]) / 2 : p)];
+const colour = p => ZONES[zone(Array.isArray(p) ? (p[0] + p[1]) / 2 : p, me.pzones)];
 
 // workout: what to start from, or null. done(workout), or done(null) to
 // delete it, when `old` says it is one's own already.
 export function editor(workout, done, old = false) {
   let ftp = myFtp();
-  const guess = !me.ftp; // a guess from level, weight and age: said so, and here to set
+  const guess = !me.ftp; // a guess from level and weight: said so, and here to set
   const w = { name: workout?.name || T('Mijn training', 'My workout', 'Mein Training', 'Mon entraînement'),
     blocks: structuredClone(workout?.blocks || (workout ? blocksOf(workout.steps) : [KINDS.warm(), KINDS.interval(), KINDS.cool()])) };
   let open = workout ? -1 : 1;

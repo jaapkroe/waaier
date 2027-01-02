@@ -60,9 +60,15 @@ geschat is), je drempelhartslag, en je maximale hartslag als je die zelf
 invulde. Tijdens de rit ook je vermogen, trapfrequentie, hartslag, snelheid,
 waar je rijdt, en je tijden.
 
-Je gewicht en je leeftijd krijgt de groep niet. Een geschatte FTP komt uit je
-gewicht en je niveau, dus die is afgerond op 25 W. Een geschatte maximale
-hartslag komt uit je leeftijd, dus die blijft op je toestel. Je rijdt zelf ook
+Zet je *Mijn gewone hartslag delen* aan bij Instellingen, dan rekent je toestel
+uit je laatste twintig ritten één getal uit: hoe snel je hart klopt
+rond je FTP. De groep krijgt dat getal, zodat de coach ziet of hetzelfde
+vermogen je vandaag meer kost dan anders. Je ritten zelf blijven op je toestel.
+Het staat uit tot je het aanzet, en de server bewaart het alleen in het geheugen.
+
+Je gewicht krijgt de groep niet, en naar je leeftijd vraagt de app niet. Een geschatte FTP komt
+uit je laatste ritten, of anders uit je gewicht en je niveau, en dan afgerond op 25 W. Een geschatte maximale
+hartslag blijft op je toestel. Stel je eigen zones in, dan krijgt de groep die wel. Je rijdt zelf ook
 met de afgeronde FTP, zodat je doelen en je zones niet meer verraden.
 
 Twee dingen kan een slimme meekijker toch uitrekenen:
@@ -80,6 +86,13 @@ vermogen als deel van je FTP, hartslag, tijd op doel en tijd in elke zone. Je
 watts laat de app alleen zien aan wie de training leidt. De server houdt ze vast
 tot de volgende rit begint. Wie meekijkt zonder fiets stuurt niets, en wie de
 rit bij het stoppen verwijdert ook niet.
+
+Het toestel van wie de training leidt houdt tijdens de rit per seconde je
+vermogen, trapfrequentie en hartslag bij, voor de grafieken en tabellen van het
+coachscherm. Daaruit schat het ook wat je nog over hebt (stamina) en of je hart
+sneller klopt dan bij je watts te verwachten is. Dat staat alleen in het geheugen van de app, tot de volgende rit
+begint of de app dichtgaat. Wie leidt kan er een bestand van bewaren met
+gemiddelden, ook per interval. Naar de server gaat er niets van.
 
 ### Een open rit en een club
 
@@ -294,9 +307,15 @@ Your group sees your name, your colour, your rider and what it wears, your FTP
 rate if you filled it in. During the ride also your power, cadence, heart rate,
 speed, where you ride, and your times.
 
-The group does not get your weight and your age. An estimated FTP comes from
-your weight and your level, so it is rounded to 25 W. An estimated maximum heart
-rate comes from your age, so it stays on your device. You ride by that rounded
+Turn on *Share my usual heart rate* in Settings, and your device works out one
+number from your last twenty rides: how fast your heart beats around
+your FTP. The group gets that number, so that the coach sees whether the same
+power costs you more today than usual. The rides themselves stay on your device.
+It is off until you turn it on, and the server keeps it in memory only.
+
+The group does not get your weight, and the app does not ask your age. An estimated FTP comes
+from your last rides, or else from your weight and your level, and is then rounded to 25 W. An estimated maximum heart
+rate stays on your device. Zones of your own, if you set them, do go to the group. You ride by that rounded
 FTP yourself too, so that your targets and your zones give nothing more away.
 
 Two things a clever onlooker can still work out:
@@ -314,6 +333,13 @@ power as a share of your FTP, heart rate, time on target and time in each zone.
 The app shows your watts only to whoever leads the workout. The server holds
 them until the next ride starts. Who watches without a bike sends nothing, nor
 does who deletes the ride as they stop.
+
+During the ride the device of whoever leads the workout keeps your power,
+cadence and heart rate second by second, for the graphs and tables of the
+coach's screen. From those it also estimates what you have left (stamina) and
+whether your heart beats faster than your watts would suggest. That is only in the app's memory, until the next ride starts or
+the app closes. Whoever leads can save a file of it with averages, also of each
+interval. Nothing of it goes to the server.
 
 ### An open ride and a club
 

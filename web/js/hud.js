@@ -85,6 +85,9 @@ export const STATS = () => [
   ['pct', T('% van FTP', '% of FTP', '% der FTP', '% de FTP'), T('Hoe hard dat voor henzelf is', 'How hard that is for them',
     'Wie hart das für sie selbst ist', 'À quel point c’est dur pour eux')],
 ];
+// Whose name stands over them on the road. The computer's riders go without until chosen otherwise.
+export const NAMES = ['all', 'people', 'none'];
+export const nameShows = (names, r) => names === 'all' || (names === 'people' && !r?.bot);
 const FIRST = ['w', 'rpm', 'hr', 'kmh', 'km']; // the large one, then the four small
 // The large one takes a number that stays short.
 const LARGE = ['w', 'wkg', 'w3', 'wavg', 'np', 'hr', 'rpm', 'kmh'];
@@ -107,6 +110,7 @@ export function hud() {
     ...Object.fromEntries(PARTS().map(([k, , , on]) => [k, [own[k], was[k], on].find(x => typeof x === 'boolean')])),
     size: own.size === 'big' || (!own.size && store.get('big') === true) ? 'big' : 'normal',
     look: ['dark', 'light'].includes(own.look) ? own.look : 'clear',
+    names: NAMES.includes(own.names) ? own.names : 'people',
     stat: STATS().some(([k]) => k === own.stat) ? own.stat : '',
     fields: five(Array.isArray(own.fields) ? own.fields : [old.power, 'rpm', 'hr', old.speed, old.dist]),
   };
@@ -275,6 +279,9 @@ export function screenTab(app, draw) {
           'Unterwegs bringt ein Tipp auf deinen eigenen Namen das Nächste.', 'En route, touche ton propre nom pour passer au suivant.')),
         choice(T('Bij elke renner', 'With each rider', 'Bei jedem Fahrer', 'Pour chaque cycliste'),
           STATS().map(([k, name]) => [k, name]), statOf(!!s?.workout), v => set({ stat: v })))]),
+    row(T('Namen boven de renners op de weg', 'Names over the riders on the road', 'Namen über den Fahrern auf der Straße', 'Noms au-dessus des cyclistes sur la route'),
+      [['all', T('Iedereen', 'Everyone', 'Alle', 'Tous')], ['people', T('Geen computerrijders', 'Not the computer’s', 'Ohne Computerfahrer', 'Sauf les virtuels')],
+        ['none', T('Niemand', 'Nobody', 'Niemand', 'Personne')]], o.names, 'names'),
     row(T('Grootte', 'Size', 'Größe', 'Taille'), [['normal', T('Normaal', 'Normal', 'Normal', 'Normal')], ['big', T('Groot', 'Large', 'Groß', 'Grand')]], o.size, 'size'),
     row(T('Uiterlijk', 'Look', 'Aussehen', 'Apparence'),
       [['light', T('Licht', 'Light', 'Hell', 'Clair')], ['dark', T('Donker', 'Dark', 'Dunkel', 'Sombre')], ['clear',
