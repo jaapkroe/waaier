@@ -1105,11 +1105,11 @@ export function rideScreen(app) {
         : best.gap > 0 ? T(`${x} voor op je beste rit`, `${x} ahead of your best ride`, `${x} vor deiner besten Fahrt`, `${x} d’avance sur ta meilleure sortie`)
         : T(`${x} achter op je beste rit`, `${x} behind your best ride`, `${x} hinter deiner besten Fahrt`, `${x} de retard sur ta meilleure sortie`);
     }
-    // On the way to the front, or at it: the wind is yours. What that means, once.
+    // Passing, or at the front: the wind is yours. What that means, once.
     const front = racing(road);
     mo.tick(a, (v.cadence || 0) > 0 || w > 20);
-    const lead = !line && front ? (front === 'lead' ? T('Op kop', 'On the front', 'Vorn im Wind', 'En tête') : T('Je gaat naar voren', 'You go to the front',
-      'Du gehst nach vorn', 'Tu passes devant')) : '';
+    const lead = !line && front ? (front === 'lead' ? T('Op kop', 'On the front', 'Vorn im Wind', 'En tête') : T('Je haalt in', 'You are passing',
+      'Du überholst', 'Tu doubles')) : '';
     if (lead) line = lead;
     // How to hand over, once on the way, and not over another note; not up a
     // climb, where the wheel saves little and the lead is no burden, nor in

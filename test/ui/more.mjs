@@ -1169,7 +1169,7 @@ try {
   const handed = []; // how to hand over the lead, as said
   const noteText = () => q.page.locator('#note.show').innerText().catch(() => '');
   await until('in first', async () => {
-    lead ||= await q.page.locator('.shelter.lead').count() > 0 && /^(Op kop|Je gaat naar voren)$/.test(await q.page.locator('.shelter').innerText());
+    lead ||= await q.page.locator('.shelter.lead').count() > 0 && /^(Op kop|Je haalt in)$/.test(await q.page.locator('.shelter').innerText());
     gap ||= (await q.page.locator('.tile:not(.mine) .gap:not(.up)').allTextContents()).some(t => /^\d+ s$/.test(t));
     if (!handed.length && /^Op kop: /.test(await noteText())) handed.push(await noteText());
     if (lead && gap) await legs(q.page, 420); // they sprint for the line: so do I
