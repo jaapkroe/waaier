@@ -205,6 +205,10 @@ export function inkOn(hex) {
 export const ZONES = ['', ...[1, 2, 3, 4, 5, 6, 7].map(z => `var(--z${z})`)];
 
 const written = {}; // how a number is written, by the language and its decimals: made once, as that takes longer than writing one
+
+// With its full stop, once: a short date may end in one of its own (1 janv.).
+export const ended = text => text.replace(/\.?$/, '.');
+
 export const fmt = {
   time(s) {
     s = Math.max(0, Math.round(s));

@@ -187,7 +187,7 @@ export function viewField(app, draw, { world = true, street = true } = {}) {
           'Straßenbilder bietet dieser Server nicht an.', 'Ce serveur ne propose pas la vue de rue.'))),
       choice(T('Wereld', 'World', 'Welt', 'Monde'), views, views.some(o => o[0] === v) ? v : '3d', set),
       without && h('p', { class: 'hint' }, without)),
-    v !== '2d' && h('div', { class: 'field' }, h('b', {}, 'Detail'),
+    v !== '2d' && h('div', { class: 'field' }, h('b', {}, T('Detail', 'Detail', 'Details', 'Détails')),
       choice(T('Detail van de 3D-wereld', 'Detail of the 3D world', 'Details der 3D-Welt', 'Détail du monde 3D'),
         [[0, T('Laag', 'Low', 'Niedrig', 'Bas')], [1, T('Normaal', 'Normal', 'Normal', 'Normal')], [2, T('Hoog', 'High', 'Hoch', 'Haut')]], detail3d(),
         x => { store.set('detail3d', x); draw(); app.refresh(); })),
